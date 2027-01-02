@@ -25,6 +25,10 @@
 #define CARD_RESULT_CANCELED        -14
 #define CARD_RESULT_FATAL_ERROR     -128
 
+// A file's attributes: who may use it.
+#define CARD_ATTR_PUBLIC            0x04    // every game
+#define CARD_ATTR_COMPANY           0x40    // the games of the same company
+
 // An open file on a card.
 typedef struct CARDFileInfo {
     s32  chan;                  // 0x00
@@ -53,6 +57,30 @@ typedef struct CARDStat {
 } CARDStat;
 LAYOUT_ASSERT(CARDStat, 0x6C);
 
+// What CARDStat.bannerFormat, iconFormat and iconSpeed hold, and the macros that set them (nFrame is an
+// icon frame).
+#define CARD_STAT_BANNER_NONE       0
+#define CARD_STAT_BANNER_RGB5A3     2
+#define CARD_STAT_BANNER_MASK       3
+#define CARD_STAT_ICON_RGB5A3       2
+#define CARD_STAT_ICON_MASK         3
+#define CARD_STAT_ANIM_LOOP         0
+#define CARD_STAT_ANIM_MASK         4
+#define CARD_STAT_SPEED_END         0       // no such frame: the animation ends
+#define CARD_STAT_SPEED_SLOW        3
+#define CARD_STAT_SPEED_MASK        3
+
+#define CARDSetBannerFormat(pStat, nFormat) \
+    ((pStat)->bannerFormat = (u8)(((pStat)->bannerFormat & ~CARD_STAT_BANNER_MASK) | (nFormat)))
+#define CARDSetIconAnim(pStat, nAnim) \
+    ((pStat)->bannerFormat = (u8)(((pStat)->bannerFormat & ~CARD_STAT_ANIM_MASK) | (nAnim)))
+#define CARDSetIconFormat(pStat, nFrame, nFormat) \
+    ((pStat)->iconFormat = (u16)(((pStat)->iconFormat & ~(CARD_STAT_ICON_MASK << (2 * (nFrame)))) | \
+                                 ((nFormat) << (2 * (nFrame)))))
+#define CARDSetIconSpeed(pStat, nFrame, nSpeed) \
+    ((pStat)->iconSpeed = (u16)(((pStat)->iconSpeed & ~(CARD_STAT_SPEED_MASK << (2 * (nFrame)))) | \
+                                ((nSpeed) << (2 * (nFrame)))))
+
 // Called when an asynchronous operation ends, with the channel and the result.
 typedef void (*CARDCallback)(s32 nChan, s32 nResult);
 
@@ -80,6 +108,7 @@ s32  CARDProbeEx(s32 nChan, s32* pnMemSize, s32* pnSectorSize);
 s32  CARDRead(CARDFileInfo* pFile, void* pBuf, s32 nLen, s32 nOffset);
 s32  CARDSetStatus(s32 nChan, s32 nFileNo, CARDStat* pStat);
 s32  CARDUnmount(s32 nChan);
-s32  __CARDEnableGlobal(s32 bEnable);   // CARD_PATCH_2003; returns the previous setting
+s32  __CARDEnableGlobal(s32 bEnable);   // whether CARD_ATTR_COMPANY files of other games can be used;
+                                       // returns the previous setting
 
 #endif

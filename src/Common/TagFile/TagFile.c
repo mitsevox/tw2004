@@ -354,9 +354,9 @@ static int TagFile_Decode(void* pData, u32 uSize) {
 
 // Operation steps (most start one asynchronous SFIO call) ------------------------------------
 
-static int TagFile_StartOpen(const char* pName, int eDevice, int uSearchDirection, int eOperation) {
+static int TagFile_StartOpen(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort, int eOperation) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
-    eError = fn_8017009C_OpenStart(pName, eDevice, uSearchDirection);
+    eError = SFIOOpenStart(pName, eDevice, eSort);
     _TagFile_pData->eOperation = eOperation;
     _TagFile_pData->eStep = 4;
     _TagFile_pData->Map.uNumEntries = 0;
@@ -368,14 +368,14 @@ static int TagFile_StartOpen(const char* pName, int eDevice, int uSearchDirectio
 static int TagFile_SeekToStart(void) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
     _TagFile_pData->eStep = 9;
-    eError = SFIOSeek(&_TagFile_pData->Session.Sfio, 0, SFIO_SEEK_SET);
+    eError = SFIOSeekStart(&_TagFile_pData->Session.Sfio, 0, SFIO_SEEK_SET);
     return TagFile_SFIOError(eError);
 }
 
 static int TagFile_ReadHeader(void) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
     _TagFile_pData->eStep = 7;
-    eError = SFIORead(&_TagFile_pData->Session.Sfio, _TagFile_pData->pHeader, TagFile_GetBufferSize(0, 1));
+    eError = SFIOReadStart(&_TagFile_pData->Session.Sfio, _TagFile_pData->pHeader, TagFile_GetBufferSize(0, 1));
     return TagFile_SFIOError(eError);
 }
 
@@ -396,7 +396,7 @@ static int TagFile_ProcessHeader(void) {
     if (_TagFile_pData->Map.uNextOffset == uOffset) {
         return TAG_ERROR_MAP_FULL;
     }
-    eSFIOError = SFIOSeek(&_TagFile_pData->Session.Sfio, _TagFile_pData->Map.uNextOffset, SFIO_SEEK_SET);
+    eSFIOError = SFIOSeekStart(&_TagFile_pData->Session.Sfio, _TagFile_pData->Map.uNextOffset, SFIO_SEEK_SET);
     return TagFile_SFIOError(eSFIOError);
 }
 
@@ -418,7 +418,8 @@ static int TagFile_WriteRecord(void) {
     if (eError != 0) {
         return eError;
     }
-    eSFIOError = SFIOWrite(&_TagFile_pData->Session.Sfio, pHeader, TagFile_GetBufferSize(_TagFile_pData->uSize, 2));
+    eSFIOError = SFIOWriteStart(&_TagFile_pData->Session.Sfio, pHeader,
+                                TagFile_GetBufferSize(_TagFile_pData->uSize, 2));
     return TagFile_SFIOError(eSFIOError);
 }
 
@@ -427,7 +428,8 @@ static int TagFile_ReadRecord(void) {
     SFIOErrorE eSFIOError = SFIO_ERROR_NONE;
     _TagFile_pData->eStep = 0xA;
     pHeader = TagFile_GetHeader(_TagFile_pData->pBuffer, FALSE);
-    eSFIOError = SFIORead(&_TagFile_pData->Session.Sfio, pHeader, TagFile_GetBufferSize(_TagFile_pData->uSize, 1));
+    eSFIOError = SFIOReadStart(&_TagFile_pData->Session.Sfio, pHeader,
+                               TagFile_GetBufferSize(_TagFile_pData->uSize, 1));
     return TagFile_SFIOError(eSFIOError);
 }
 
@@ -570,30 +572,30 @@ int TagFile_Shutdown(void) {
     return 0;
 }
 
-int TagFile_Create(const char* pName, int eDevice, int uSearchDirection) {
+int TagFile_Create(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
     _TagFile_pData->eOperation = 1;
     _TagFile_pData->eStep = 1;
-    eError = SFIOCreateStart(pName, eDevice, uSearchDirection);
+    eError = SFIOCreateStart(pName, eDevice, eSort);
     return TagFile_SFIOError(eError);
 }
 
-int fn_80174DF0_Delete(const char* pName, int eDevice, int uSearchDirection) {
+int fn_80174DF0_Delete(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
     _TagFile_pData->eOperation = 2;
     _TagFile_pData->eStep = 2;
-    eError = fn_8016FBB8_DeleteStart(pName, eDevice, uSearchDirection);
+    eError = SFIODeleteStart(pName, eDevice, eSort);
     return TagFile_SFIOError(eError);
 }
 
 // Re-open the file a saved session refers to; the map read back must match its checksum.
 int TagFile_Reopen(TagSession* pSession) {
     memcpy(&_TagFile_pData->Session, pSession, sizeof(TagSession));
-    return TagFile_StartOpen(pSession->Sfio.szName, pSession->Sfio.eDevice, -1, 5);
+    return TagFile_StartOpen(pSession->Sfio.aSharedName, pSession->Sfio.eDevice, SFIO_SORT_INVALID, 5);
 }
 
-int TagFile_Open(const char* pName, int eDevice, int uSearchDirection) {
-    return TagFile_StartOpen(pName, eDevice, uSearchDirection, 4);
+int TagFile_Open(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort) {
+    return TagFile_StartOpen(pName, eDevice, eSort, 4);
 }
 
 int TagFile_End(TagSession* pSession) {
@@ -603,7 +605,7 @@ int TagFile_End(TagSession* pSession) {
     _TagFile_pData->Map.uNextOffset = 0;
     _TagFile_pData->eOperation = 3;
     _TagFile_pData->eStep = 3;
-    eError = SFIOEnd(&pSession->Sfio);
+    eError = SFIOCloseStart(&pSession->Sfio);
     return TagFile_SFIOError(eError);
 }
 
@@ -632,7 +634,7 @@ int TagFile_Write(TagSession* pSession, u32 uTag, u32 uIndex, void* pBuffer, u32
         uOffset = pEntry->uOffset;
         TagFile_UpdateEntryChecksum(uTag, uIndex, &_TagFile_pData->uRecordChecksum);
     }
-    eSFIOError = SFIOSeek(&pSession->Sfio, uOffset, SFIO_SEEK_SET);
+    eSFIOError = SFIOSeekStart(&pSession->Sfio, uOffset, SFIO_SEEK_SET);
     return TagFile_SFIOError(eSFIOError);
 }
 
@@ -655,7 +657,7 @@ int TagFile_Read(TagSession* pSession, u32 uTag, u32 uIndex, void* pBuffer, u32 
     }
     uOffset = pEntry->uOffset;
     _TagFile_pData->uReadOffset = uOffset;
-    eSFIOError = SFIOSeek(&pSession->Sfio, uOffset, SFIO_SEEK_SET);
+    eSFIOError = SFIOSeekStart(&pSession->Sfio, uOffset, SFIO_SEEK_SET);
     return TagFile_SFIOError(eSFIOError);
 }
 
@@ -735,7 +737,7 @@ int TagFile_Update(SFIOProcessE* pProcess, int* pResult) {
     if (pResult == NULL) {
         return TAG_ERROR_BAD_PARAM;
     }
-    eSFIOError = SFIOUpdate(pProcess, pResult);
+    eSFIOError = SFIOProcess(pProcess, pResult);
     if (*pProcess == SFIO_PROCESS_NONE && _TagFile_pData->eOperation != 0) {
         return TAG_ERROR_BUSY;
     }
@@ -796,7 +798,7 @@ int TagFile_Update(SFIOProcessE* pProcess, int* pResult) {
                     _TagFile_pData->bBusy = FALSE;
                     return TagFile_SFIOError(eSFIOError);
                 }
-                eSFIOError = SFIOGetSessionInfo(&_TagFile_pData->Session.Sfio);
+                eSFIOError = SFIOGetStorageMediaInfo(&_TagFile_pData->Session.Sfio);
 #line 2686
                 SFIO_ASSERT(SFIO_ERROR_NONE == eSFIOError);
                 *pProcess = SFIO_PROCESS_CONTINUE;
@@ -857,12 +859,12 @@ int TagFile_Update(SFIOProcessE* pProcess, int* pResult) {
     return TagFile_SFIOError(eSFIOError);
 }
 
-int TagFile_SetDescriptor(SFIODescriptor* pDescriptor) {
+int TagFile_SetDescriptor(SFIOSystemDataT* pDescriptor) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
     if (!TagFile_IsInitialised()) {
         return TAG_ERROR_NOT_INITIALISED;
     }
-    eError = SFIOSetDescriptor(pDescriptor);
+    eError = SFIOSetSystemData(pDescriptor);
     return TagFile_SFIOError(eError);
 }
 

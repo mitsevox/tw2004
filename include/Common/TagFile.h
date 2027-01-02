@@ -31,7 +31,7 @@ typedef struct CryptType_t {
 
 // The caller's session block (0x48 bytes): the SFIO session plus the map's checksum.
 typedef struct {
-    SFIOSession Sfio;     // 0x00
+    SFIOFileDescriptorT Sfio;     // 0x00
     u32  uChecksum;       // 0x44  checksum of the map, written by TagFile_End
 } TagSession;
 LAYOUT_ASSERT(TagSession, 0x48);
@@ -52,10 +52,10 @@ const CryptTypeT* CryptXORQueryType(void);
 int TagFile_IsInitialised(void);
 int TagFile_Init(const TagFileInitParams* pParams);
 int TagFile_Shutdown(void);
-int TagFile_Create(const char* pName, int eDevice, int uSearchDirection);
-int fn_80174DF0_Delete(const char* pName, int eDevice, int uSearchDirection);
+int TagFile_Create(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
+int fn_80174DF0_Delete(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
 int TagFile_Reopen(TagSession* pSession);
-int TagFile_Open(const char* pName, int eDevice, int uSearchDirection);
+int TagFile_Open(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
 int TagFile_End(TagSession* pSession);
 int TagFile_Write(TagSession* pSession, u32 uTag, u32 uIndex, void* pBuffer, u32 uSize);
 int TagFile_Read(TagSession* pSession, u32 uTag, u32 uIndex, void* pBuffer, u32 uSize);

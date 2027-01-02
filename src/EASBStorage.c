@@ -2165,7 +2165,7 @@ EASBErrorE fn_8012C888(u32* pOut) {
 EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
     u32 uRecordSize;
     u32 uEntries;
-    SFIODescriptor desc;
+    SFIOSystemDataT desc;
     u32 i;
 
     *puSize = 0;
@@ -2176,8 +2176,8 @@ EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
         *puSize += uRecordSize;
     }
     if (bCard == 1) {
-        desc.uDataSize = *puSize;
-        desc.uFirstPartSize = 0x2000;
+        desc.uNumBytesData = *puSize;
+        desc.uNumBytesIcon = SFIO_HEADER_SIZE;
         fn_8017124C(&desc, puSize, &uEntries);
     }
     return EASB_ERROR_NONE;
@@ -2329,5 +2329,5 @@ s32 fn_8012CCC0(void) {
 }
 
 void fn_8012CCCC(int uHandle) {
-    gpEASBStorage->session.Sfio.uHandle = uHandle;
+    gpEASBStorage->session.Sfio.iHandle = uHandle;
 }

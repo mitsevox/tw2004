@@ -747,7 +747,7 @@ static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
 }
 
 // Describe the open file's banner and icon in its directory entry: the banner and icon images
-// start at 0x40 (SaveImage.aBanner), both in format 2, the icon shown at speed 3 and looping, and
+// start at 0x40 (SaveImage.aBanner), both RGB5A3, the icon shown slowly and looping, and
 // the comment strings at the start.
 static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     CARDStat stat;
@@ -756,10 +756,10 @@ static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     if (nResult != 0) return nResult;
     stat.commentAddr = 0;
     stat.iconAddr = 0x40;
-    stat.iconFormat = (stat.iconFormat & ~3) | 2;
-    stat.bannerFormat = (stat.bannerFormat & ~3) | 2;
-    stat.iconSpeed = (stat.iconSpeed & ~3) | 3;
-    stat.bannerFormat &= ~4;
+    CARDSetIconFormat(&stat, 0, CARD_STAT_ICON_RGB5A3);
+    CARDSetBannerFormat(&stat, CARD_STAT_BANNER_RGB5A3);
+    CARDSetIconSpeed(&stat, 0, CARD_STAT_SPEED_SLOW);
+    CARDSetIconAnim(&stat, CARD_STAT_ANIM_LOOP);
     nResult = fn_8009E360(nPort, nSlot, nFile, &stat);
     if (nResult != 0) return nResult;
     return 0;
@@ -1201,7 +1201,7 @@ static s32 fn_8009F4D8(const void* pA, const void* pB) {
     return uTimeA < uTimeB;
 }
 
-// Create pName with nLen bytes (only the EA Sports Bio's "EASB"), set its attribute bit 0x40 and
+// Create pName with nLen bytes (only the EA Sports Bio's "EASB"), share it with EA's other games and
 // note it as the file to open (gMCCurrentFile). An I/O error marks the card damaged.
 s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
     CARDFileInfo file;
@@ -1210,7 +1210,7 @@ s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
     if (strcmp("EASB", pName) == 0) {
         nResult = fn_8009DFD8(nPort, nSlot, pName, nLen, &file);
         CARDGetAttributes(nPort, file.fileNo, &uAttr);
-        uAttr |= 0x40;
+        uAttr |= CARD_ATTR_COMPANY;
         CARDSetAttributes(nPort, file.fileNo, uAttr);
         gMCCurrentFile = file.fileNo;
         if (nResult == MC_ERR_IOERROR) {

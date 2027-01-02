@@ -239,8 +239,8 @@ order	area	file	task	scope	state
 236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_pGetMC	open
 237	Save data	MC_Gc.c	whole-file review	the whole file	open
 238	Save data	EASportsBio.c	pass	the whole file	open
-239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	fn_8016CFF8_SetSaveDescriptor .. SFIOGetSessionInfo	open
-240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	fn_8016FBB8_DeleteStart .. SFIOGetHeaderSize	open
+239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	fn_8016CFF8_SetSaveDescriptor .. SFIOGetStorageMediaInfo	open
+240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetHeaderSize	open
 241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	open
 242	Save data	EASBStorage.c	chunk 1/3	fn_80127D84 .. fn_80129218	open
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. fn_8012B190	open
