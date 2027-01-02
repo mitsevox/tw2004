@@ -2063,12 +2063,12 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     }
 }
 
-// Each frame before drawing: every character loses bit 0x1000 of uCharFlags, and one with bit 2
-// (the flagstick, GoDynObj.c) is hidden while the current view has the flag out and shown while it has
-// not. Then every character whose body or shadow is in view (nClipResult or nShadowClipResult not
+// Each frame before drawing: every character loses bit 0x1000 of uCharFlags, and the flag
+// (CHARACTER_HIDE_WITH_FLAG_OUT) is CHARACTER_HIDDEN while the current view has the flag out. Then
+// every character whose body or shadow is in view (nClipResult or nShadowClipResult not
 // CLIP_OUT_OF_VIEW), that is not the player CameraController_GetClippedGolfer names, has none of
-// bit 0x1000, CHARACTER_NOT_DRAWN and CHARACTER_HIDDEN and is not posed yet (bPosed 0) gets its skins
-// posed on its model (SKN_PoseCharacter).
+// bit 0x1000, CHARACTER_NOT_DRAWN and CHARACTER_HIDDEN in uCharFlags and is not posed yet (bPosed 0)
+// gets its skins posed on its model (SKN_PoseCharacter).
 void Character_PreRenderAll(void) {
     int i;
     int iPlayer2Clip;
@@ -2080,7 +2080,7 @@ void Character_PreRenderAll(void) {
     for (i = 0; i < gNumCharacters; i++) {
         iPlayer2Clip = CameraController_GetClippedGolfer();
         gCharacters[i]->uCharFlags &= ~0x1000;
-        if (gCharacters[i]->uCharFlags & 2) {
+        if (gCharacters[i]->uCharFlags & CHARACTER_HIDE_WITH_FLAG_OUT) {
             if (ViewController_GetCurrentViewController()->bFlagOut) {
                 gCharacters[i]->uCharFlags |= CHARACTER_HIDDEN;
             } else {
@@ -2090,8 +2090,8 @@ void Character_PreRenderAll(void) {
         bState = Character_GetClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW;
         bPreRender = bState || Character_GetShadowClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW;
         bPreRender = bPreRender && iPlayer2Clip != gCharacters[i]->nPlayer;
-        bPreRender = bPreRender
-                     && !(gCharacters[i]->uCharFlags & (0x1000 | CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN));
+        bPreRender = bPreRender && !(gCharacters[i]->uCharFlags
+                                     & (0x1000 | CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN));
         // fake match: the original turns bPreRender into 0/1 again (neg; or; srwi)
         bPreRender = bPreRender != 0;
         if (bPreRender && gCharacters[i]->bPosed == 0) {
@@ -2804,7 +2804,7 @@ void Character_UnregisterGolferStreamClient(void) {
 }
 
 // Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
-// 'SKLO' object, such as the flag) with neither CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN, whose
+// 'SKLO' object, such as the flag) that is neither CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN and whose
 // shadow is in view (nShadowClipResult not CLIP_OUT_OF_VIEW): into the shadow texture
 // (Shadow_DrawCharacterIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
 // single view only.

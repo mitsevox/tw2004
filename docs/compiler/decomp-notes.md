@@ -528,9 +528,9 @@ The fixes that come up most often. Each points to its full entry below.
   `&p->data[p->uPos]`) adds the index to the struct pointer first and folds the array offset into the
   loads (Stream_ParseBufs exact).
 - **[verified] A list walked with a signed index gets folded into one walking pointer; EA's code keeps the
-  list start and a byte offset apart.** The cast in the index, `list[(u32)i]`, brings EA's form back;
-  declaring the variable `u32` does not (GoTerrain Ter_DrawPatchPass 96.27 -> 100, Ter_DrawFarClipPatches 89.62 -> 100;
-  a `PlayerNumber_t` index does it with no cast in GameHoleContests HoleContest_RankResults).
+  list start and a byte offset apart.** An index of an enum type brings EA's form back, and so does a cast,
+  `list[(u32)i]`; declaring the variable `u32` does not (GoTerrain Ter_DrawPatchPass and Ter_DrawPatchLayer3
+  with a `DC_EClippingMethod`, GameHoleContests HoleContest_RankResults with a `PlayerNumber_t`).
 - **[verified] Write index loops, not pointer walks**: EA's pointer registers come from CodeWarrior
   strength-reducing `p[i]`. LLFont FO_WordWrapString 7 -> 0 (`pLine[n]` instead of a `pCut` walk),
   LLDynTex DynTex_RecolorTexture 123 -> 105 (`pIndices[i]`).

@@ -637,8 +637,8 @@ typedef struct TCharacterStyle {
                                 //       golfer's SaveProfile.nGolferGlove, else 0
     u8   unk3[5];
     u64  aUnreadNames[NUM_STYLE_NAMES]; // 0x08  names, each packed into 64 bits (SKA_PackName)
-    u8   nBallLogo;             // 0x38  the logo on the golfer's ball: the golfer record's, or the created
-                                //       golfer's
+    u8   nBallLogo;             // 0x38  the logo on the golfer's ball (a row of gGolfBallLogoTextureNames,
+                                //       0xFF none; read as s8): the golfer record's, or the created golfer's
     u8   nUnreadBallType;       // 0x39  0..3, from the SPIN attribute for a pro
     u8   unk3A[6];
 } TCharacterStyle;
@@ -952,8 +952,8 @@ typedef struct GameState {
                                 //        modes pick the previous target
     void (*pfnCollisionActor)(int PlayerID, int actorID);   // 0x268  the ball hit the world object
                                 //        with this actor id (event.c)
-    s32  (*pfnGreenType)(int PlayerID, int nGreenIndex);    // 0x26C  which marker model a target
-                                //        shows (GoDynObj.c)
+    s32  (*pfnGreenType)(int PlayerID, int nGreenIndex);    // 0x26C  a target's TargetType, which
+                                //        picks the models it is drawn with (GoDynObj.c)
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes

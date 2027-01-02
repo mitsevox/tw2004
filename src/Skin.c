@@ -322,13 +322,13 @@ static void SKN_DrawBoneTri(Character* pChar, int nView) {
 }
 
 // SKN_DrawBoneTri for view nView on every character made so far that is not a golfer
-// (Character_IsGolfer), nor hidden or marked not to be drawn.
+// (Character_IsGolfer) and is neither CHARACTER_NOT_DRAWN nor CHARACTER_HIDDEN.
 void SKN_DrawBoneTris(int nView) {
     int i;
 
     for (i = 0; i < gNumCharacters; i++) {
-        if (!Character_IsGolfer(gCharacters[i])
-            && !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
+        if (!Character_IsGolfer(gCharacters[i]) && !(gCharacters[i]->uCharFlags
+                                                     & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
             SKN_DrawBoneTri(gCharacters[i], nView);
         }
     }

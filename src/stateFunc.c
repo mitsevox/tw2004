@@ -229,9 +229,9 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
 }
 
 // State 1 update: addressing the ball. The game's 0x238 hook can skip to state 2 (not in
-// CAMMODE_SHOT_SETUP or CAMMODE_PRE_SHOT). The golfer's animation places the ball: while its event 3 is
-// pending the ball rides in the hand, and once it fires the ball is set down (on the tee: 2 units up and
-// teed); events 0x10 and 0x11 are the golfer dropping grass to test the wind
+// CAMMODE_SHOT_SETUP or CAMMODE_PRE_SHOT). The golfer's animation places the ball: until its
+// SKATAG_BALL_RELEASED the ball rides in the hand, and then it is set down (on the tee: 2 units up and
+// teed); from SKATAG_GRASS_START to SKATAG_GRASS_STOP the golfer drops grass to test the wind
 // (PsBallFx_StartGrassSprinkle). A ball still moving is stepped. Any button (any pad for a CPU) starts a
 // fade out; a CPU also rehearses here once its ball is still. Once CameraController_IsFadeOutDone(view)
 // holds (and the camera allows) the ball is put in place and it is state 2; after 10 s on a camera it is
@@ -252,9 +252,9 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         return;
     }
     if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_DROP_BALL) {
-        if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)) {
-            if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 3)) {
-                Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 3);
+        if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+            if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+                Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED);
                 if (!Physics_SetBallPosition(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos)) {
                     Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos);
                 }
@@ -264,24 +264,25 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
                 bInHand = 1;
             }
         }
-    } else if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 0x10)) {
-        if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 0x10)) {
+    } else if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_GRASS_START)) {
+        if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_GRASS_START)) {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, vHand);
-            Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 0x10);
+            Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_GRASS_START);
             PsBallFx_StartGrassSprinkle(vHand, nPlayer);
         }
-    } else if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 0x11)) {
-        if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 0x11)) {
-            Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 0x11);
+    } else if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_GRASS_STOP)) {
+        if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_GRASS_STOP)) {
+            Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_GRASS_STOP);
             PsBallFx_StopGrassSprinkle(nPlayer);
         } else {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, vHand);
             PsBallFx_MoveGrassSprinkle(vHand, nPlayer);
         }
     }
-    if (gPlayers[nPlayer].ball.nLie == 0 && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)) {
-        if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 3)) {
-            Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 3);
+    if (gPlayers[nPlayer].ball.nLie == LIE_TEE_e
+        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+        if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+            Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED);
             gPlayers[nPlayer].ball.vPos[1] += 2.0f;
             Physics_InitBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos, nPlayer);
             DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
@@ -291,7 +292,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
                                                  pTeeMgr->vAngles);
             bInHand = 1;
         }
-    } else if (gPlayers[nPlayer].ball.nLie == 0) {
+    } else if (gPlayers[nPlayer].ball.nLie == LIE_TEE_e) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
     }
     if (gPlayers[nPlayer].ball.nState != 0 && gPlayers[nPlayer].ball.nCollideCount == 0) {
@@ -731,8 +732,8 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
     }
 }
 
-// State 11: the swing animation in slow motion. Nothing more until it passes its ball-hit event
-// (2). Then in a replay the ball launches and it is state 12; otherwise once
+// State 11: the swing animation in slow motion. Nothing more until it passes its
+// SKATAG_BALL_HIT. Then in a replay the ball launches and it is state 12; otherwise once
 // GolfCamera_NumCompletedReplayCams(view) reaches GolfCamera_HowManyReplaySwings(view) event 0xA
 // fires, the ball launches and it is state 12; before that the slow-mo camera advances
 // (GolfCamera_PickNextSwingReplayCam) and one of two swing blends restarts.
@@ -1722,11 +1723,11 @@ static void STATEFUNC_RemoveBallInit(int nPlayer) {
 
 // State 18, holed out: CHARANIM_REMOVE_BALL, the golfer picks the ball out of the cup and tosses it.
 // While the ball is in the hand it follows the hand bone (kept at least a real ball's radius,
-// 0.84 in, above the ground). From the animation's event 4 it follows the hand, and at event 3
-// (after 4) it is thrown: a real launch of the kept ball along the hand's motion, at 0.5 x 60 x 60
-// x FRAME_RATE x (yards moved / 1760) - the hand's speed in miles per hour, halved. Then the thrown
-// ball is stepped 20 ticks a frame and the live ball follows it. CAMMODE_IN_HOLE (with a fade in) once
-// CHARANIM_REMOVE_BALL runs.
+// 0.84 in, above the ground). From the animation's SKATAG_BALL_PICKED_UP it follows the hand, and at a
+// later SKATAG_BALL_RELEASED it is thrown: a real launch of the kept ball along the hand's motion, at
+// 0.5 x 60 x 60 x FRAME_RATE x (yards moved / 1760) - the hand's speed in miles per hour, halved. Then
+// the thrown ball is stepped 20 ticks a frame and the live ball follows it. CAMMODE_IN_HOLE (with a fade
+// in) once CHARANIM_REMOVE_BALL runs.
 static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1759,16 +1760,16 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
             }
         }
     } else if (gSession.fFrameTime > 0.0f) {
-        if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 4)
-            && Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 4)) {
+        if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP)
+            && Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP)) {
             Player* p     = &gPlayers[nPlayer];
             Ball*   pB    = &p->ball;
             f32*    pPrev = p->ball.vPrev;
             vec4flt_Copy3(pB->vPos, pPrev);
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, pB->vPos);
-            if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 3)) {
-                f32 fT4 = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 4);
-                if (Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 3) > fT4) {
+            if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+                f32 fT4 = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP);
+                if (Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED) > fT4) {
                     fn_80062DDC(pB->vPos, pPrev, vDir);
                     fSpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vDir));
                     if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
@@ -1776,16 +1777,16 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
                     }
                     fSpeed = 60.0f * (60.0f * (FRAME_RATE * (fSpeed / 1760.0f)));
                     fSpeed = fSpeed / 2.0f;
-                    Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, 4);
+                    Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP);
                     gPlayers[nPlayer].estimatedBall.bHoled = 0;
                     Physics_ThrowBall(&p->estimatedBall, vDir, fSpeed, pB->vPos);
                 }
             }
         }
-        if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)
-            && Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, 3)) {
-            f32 fT4 = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 4);
-            if (Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 3) > fT4) {
+        if (Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)
+            && Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+            f32 fT4 = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP);
+            if (Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED) > fT4) {
                 s32 nState = gPlayers[nPlayer].estimatedBall.nState;
                 if (nState != 1 && nState != 5 && nState != 0) {
                     Player* p;
