@@ -220,7 +220,7 @@ goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
 hlaudemitter.c	done	6e08fca1b823	claude-review
-hlaudemitterpool.c	open		
+hlaudemitterpool.c	done	6791c5c3	claude-review
 hlaudmic.c	done	b1dd4c3b	claude-review
 hlaudmovie.c	done	04715458	claude-review
 hlaudsession.c	done	d962878a	claude-review
