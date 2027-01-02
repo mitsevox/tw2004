@@ -148,7 +148,7 @@ LLVideo.c	done	14ce4d80	claude-review
 LadderMap.c	done	8af28b75	claude-review
 LadderedMode.c	done	1a69726c	claude-review
 MC.c	done	2539f2b8	claude-review
-MC_Gc.c	open		
+MC_Gc.c	done	20c83767	claude-review
 Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
