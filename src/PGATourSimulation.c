@@ -18,18 +18,19 @@ static void GM_PgaTourSim_SelectEntrants(PgaTourSim_Entrant_MC_t* pEntrants, s16
 static s32  IntCompareIncreasing(const void* arg1, const void* arg2);
 static s32  HistoricalScoreRankCompareIncreasing(const void* arg1, const void* arg2);
 static void GM_PgaTourSim_DetermineTargetScores(PlayerNumber_t userID, int lowRoundScore);
-static s32  GetLastHoleToScore(PlayerNumber_t nPlayer, int nEntrant, u8 b);
-static s32  CalculateCutRow(PlayerNumber_t nPlayer);
-static s32  FindFirstCutEntrantIndex(PlayerNumber_t nPlayer);
-static void GM_PgaTourSim_SimEntrantScoresOnHole(PlayerNumber_t nPlayer, int nRound, int nEntrant, int nHole);
-static s32  TotalEntrantHoleScores(int nEntrant);
-static void GM_PgaTourSim_SimAdjustEntrantScores(PlayerNumber_t nPlayer, int nEntrant, int nRound);
-static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t nPlayer, int nRound, int nEntrant, int nHole);
-static void CalcAllStatsIfDirty(PlayerNumber_t nPlayer);
-static void CalcScoreRankings(PlayerNumber_t nPlayer);
-static void CalcScoreRankingsForCutEntrants(PlayerNumber_t nPlayer);
-static void CalcScoreRankingsIfDirty(PlayerNumber_t nPlayer);
-static void CalcRankingsForStat(PlayerNumber_t nPlayer, GM_Pga_StatTypes_t nStat);
+static s32  GetLastHoleToScore(PlayerNumber_t userID, int entrantID, u8 includeCurrHole);
+static s32  CalculateCutRow(PlayerNumber_t userID);
+static s32  FindFirstCutEntrantIndex(PlayerNumber_t userID);
+static void GM_PgaTourSim_SimEntrantScoresOnHole(PlayerNumber_t userID, int round, int entrantID,
+                                                 int holeNum);
+static s32  TotalEntrantHoleScores(int entrantID);
+static void GM_PgaTourSim_SimAdjustEntrantScores(PlayerNumber_t userID, int entrantID, int round);
+static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t userID, int round, int entrantID, int holeNum);
+static void CalcAllStatsIfDirty(PlayerNumber_t userID);
+static void CalcScoreRankings(PlayerNumber_t userID);
+static void CalcScoreRankingsForCutEntrants(PlayerNumber_t userID);
+static void CalcScoreRankingsIfDirty(PlayerNumber_t userID);
+static void CalcRankingsForStat(PlayerNumber_t userID, GM_Pga_StatTypes_t statType);
 static void CalcSimplePlayerStats(PlayerNumber_t nPlayer, int nGolfer);
 static void CalcAllSimpleStats(PlayerNumber_t nPlayer);
 static void CalcAllSimpleRankings(PlayerNumber_t nPlayer);
@@ -620,7 +621,7 @@ static void GM_PgaTourSim_DetermineTargetScores(PlayerNumber_t userID, int lowRo
     s32 roundParScore;
     s32 lowAbsoluteScore;
     s32 score;
-    s32 entrantID;
+    s32 swap;
     s32 i;
     s32 iSwap;
 
@@ -637,9 +638,9 @@ static void GM_PgaTourSim_DetermineTargetScores(PlayerNumber_t userID, int lowRo
         iSwap = i + (s32)fabsf(3.0f * Misc_RandFuncg(RANDOM_GAME));
         iSwap = (iSwap <= nEntrants - 1) ? iSwap : nEntrants - 1;
         if (iSwap != i && !GM_PgaTourSim_IsEntrantUser(userID, rowEntrantTargetOrderMap[iSwap])) {
-            entrantID = rowEntrantTargetOrderMap[iSwap];
+            swap = rowEntrantTargetOrderMap[iSwap];
             rowEntrantTargetOrderMap[iSwap] = rowEntrantTargetOrderMap[i];
-            rowEntrantTargetOrderMap[i] = entrantID;
+            rowEntrantTargetOrderMap[i] = swap;
         }
     }
     roundParScore = GM_GetCurrentCourseTotalPar(gSession.nTeeSet[0]) * PGA_MAX_ROUNDS;
@@ -748,646 +749,661 @@ s32 GM_PgaTourSim_GetGolferIDFromEntrantID(PlayerNumber_t userID, int entrantID)
     return GetEntrantMCPtr(userID, entrantID)->nGolfer;
 }
 
-// How many of the entrant's holes this round count in its score: its current hole number, one more
-// for the player with b (the hole being played), one fewer for another entrant without b; at most
-// 18.
-static s32 GetLastHoleToScore(PlayerNumber_t nPlayer, int nEntrant, u8 b) {
-    s32 nHole;
-    s32 nRet;
+// How many of the entrant's holes this round count in its score, at most 18. For the player that is the
+// finished holes, and with includeCurrHole the one being played too; for any other entrant it is the
+// finished holes, less the latest one without includeCurrHole.
+static s32 GetLastHoleToScore(PlayerNumber_t userID, int entrantID, u8 includeCurrHole) {
+    s32 lastHole;
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
 
-    nHole = GetEntrantNonMCPtr(nEntrant)->nCurrentHole;
-    if (GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrant)) {
-        if (b) {
-            nHole++;
+    lastHole = pEntrant_NonMC->nCurrentHole;
+    if (GM_PgaTourSim_IsEntrantUser(userID, entrantID)) {
+        if (includeCurrHole) {
+            lastHole++;
         }
-    } else if (!b) {
-        nHole--;
+    } else if (!includeCurrHole) {
+        lastHole--;
     }
-    nRet = 18;
-    if (nHole <= 18) {
-        nRet = nHole;
-    }
-    return nRet;
+    return lastHole <= 18 ? lastHole : 18;
 }
 
-// The entrant's strokes in the tournament so far: every round played plus the counted holes of the
-// current one (GetLastHoleToScore, which takes b). In game type 3 before the first round, all four
-// rounds' saved scores.
-s32 GM_PgaTourSim_GetTotalScoreFromEntrantID(PlayerNumber_t nPlayer, int nEntrant, u8 b) {
-    PgaTourSim_Entrant_NonMC_t* pEntrant;
-    s32 nStrokes;
-    s32 nHoles;
+// The entrant's strokes in the tournament so far: the rounds played and the holes of the current one that
+// count (GetLastHoleToScore). In the menus before a tournament's first round the field is still the last
+// tournament's, so all four of its saved rounds count.
+s32 GM_PgaTourSim_GetTotalScoreFromEntrantID(PlayerNumber_t userID, int entrantID, u8 includeCurrHole) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+    s32 result = 0;
+    s32 lastHole;
     s32 i;
 
-    GetEntrantMCPtr(nPlayer, nEntrant);
-    pEntrant = GetEntrantNonMCPtr(nEntrant);
-    nStrokes = 0;
-    if (gSession.nGameType == GAMESTATE_FE_RUN && gpSaveData[nPlayer].tour.nRound == 0) {
+    if (gSession.nGameType == GAMESTATE_FE_RUN && gpSaveData[userID].tour.nRound == 0) {
         for (i = 0; i < PGA_MAX_ROUNDS; i++) {
-            nStrokes += GM_PgaTourSim_GetRoundScoreFromEntrantID(nPlayer, nEntrant, i);
+            result += GM_PgaTourSim_GetRoundScoreFromEntrantID(userID, entrantID, i);
         }
     } else {
-        for (i = 0; i < gpSaveData[nPlayer].tour.nRound; i++) {
-            nStrokes += GM_PgaTourSim_GetRoundScoreFromEntrantID(nPlayer, nEntrant, i);
+        for (i = 0; i < gpSaveData[userID].tour.nRound; i++) {
+            result += GM_PgaTourSim_GetRoundScoreFromEntrantID(userID, entrantID, i);
         }
-        if (gpSaveData[nPlayer].tour.nRound < PGA_MAX_ROUNDS) {
-            nHoles = GetLastHoleToScore(nPlayer, nEntrant, b);
-            for (i = 0; i < nHoles; i++) {
-                nStrokes += pEntrant->nHoleStrokes[i];
+        if (gpSaveData[userID].tour.nRound < PGA_MAX_ROUNDS) {
+            lastHole = GetLastHoleToScore(userID, entrantID, includeCurrHole);
+            for (i = 0; i < lastHole; i++) {
+                result += pEntrant_NonMC->nHoleStrokes[i];
             }
         }
     }
-    return nStrokes;
+    return result;
 }
 
-// The entrant's score to par so far: GM_PgaTourSim_GetTotalScoreFromEntrantID's strokes less the
-// par of each round played (the course of that round from the tournament's course list; in game
-// type 3 before the first round, all four) and of the counted holes of the current round (b as
-// there). The compilation courses (Tiger's Dream 18 and Compilation 1..6: courses 22 and 24..29)
-// take each hole's course and hole number from the compilation table. The tournament is the
-// current one, or the season's last once the season is over (nEvent -1).
-int GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerNumber_t nPlayer, int nEntrant, u8 b) {
-    s32 aCourses[PGA_MAX_ROUNDS];
-    s32 nEvent;
-    s32 nScore;
-    s32 nHoles;
+// The entrant's score to par so far: the strokes GM_PgaTourSim_GetTotalScoreFromEntrantID counts, less the
+// par of the same rounds and holes on the tournament's courses. The holes of Tiger's Dream 18 and the
+// Compilation courses are other courses' holes, so their pars are looked up there. Once the season is over
+// the tournament is its last one. In the menus before a tournament's first round the strokes are the last
+// tournament's but the pars the coming one's.
+int GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerNumber_t userID, int entrantID, u8 includeCurrHole) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC;
+    s32 courses[PGA_MAX_ROUNDS];
+    s32 eventID;
+    s32 result;
+    s32 lastHole;
     s32 nCourse;
-    s32 nPar;
+    s32 par;
     s32 i;
 
-    nEvent = gpSaveData[nPlayer].tour.nEvent;
-    if (nEvent == -1) {
-        nEvent = GameModeDriverPGATour_GetFinalEventOfSeason();
+    eventID = gpSaveData[userID].tour.nEvent;
+    if (eventID == -1) {
+        eventID = GameModeDriverPGATour_GetFinalEventOfSeason();
     }
-    GameModeDriverPGATour_GetCourses(GameModeDriverPGATour_GetEventInfo(nEvent), aCourses);
-    GetEntrantNonMCPtr(nEntrant);
-    nScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, nEntrant, b);
-    if (gSession.nGameType == GAMESTATE_FE_RUN && gpSaveData[nPlayer].tour.nRound == 0) {
+    GameModeDriverPGATour_GetCourses(GameModeDriverPGATour_GetEventInfo(eventID), courses);
+    pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+    result = GM_PgaTourSim_GetTotalScoreFromEntrantID(userID, entrantID, includeCurrHole);
+    if (gSession.nGameType == GAMESTATE_FE_RUN && gpSaveData[userID].tour.nRound == 0) {
         for (i = 0; i < PGA_MAX_ROUNDS; i++) {
-            nScore -= GM_GetTotalPar(aCourses[i], 0);
+            result -= GM_GetTotalPar(courses[i], 0);
         }
     } else {
-        for (i = 0; i < gpSaveData[nPlayer].tour.nRound; i++) {
-            nScore -= GM_GetTotalPar(aCourses[i], 0);
+        for (i = 0; i < gpSaveData[userID].tour.nRound; i++) {
+            result -= GM_GetTotalPar(courses[i], 0);
         }
-        if (gpSaveData[nPlayer].tour.nRound < PGA_MAX_ROUNDS) {
-            nHoles = GetLastHoleToScore(nPlayer, nEntrant, b);
-            for (i = 0; i < nHoles; i++) {
-                if (aCourses[gpSaveData[nPlayer].tour.nRound] == COURSE_TIGERS_DREAM_18) {
+        if (gpSaveData[userID].tour.nRound < PGA_MAX_ROUNDS) {
+            lastHole = GetLastHoleToScore(userID, entrantID, includeCurrHole);
+            for (i = 0; i < lastHole; i++) {
+                if (courses[gpSaveData[userID].tour.nRound] == COURSE_TIGERS_DREAM_18) {
                     nCourse = GM_CourseInfo_GetCompilationCourse(COURSE_TIGERS_DREAM_18, i);
-                    nPar = GM_GetHolePar(nCourse,
-                                       GM_CourseInfo_GetCompilationHole(COURSE_TIGERS_DREAM_18, i) - 1);
-                } else if (aCourses[gpSaveData[nPlayer].tour.nRound] >= COURSE_COMPILATION_1
-                           && aCourses[gpSaveData[nPlayer].tour.nRound] < NUM_COURSES) {
-                    nCourse = GM_CourseInfo_GetCompilationCourse(aCourses[gpSaveData[nPlayer].tour.nRound],
-                            i);
-                    nPar = GM_GetHolePar(nCourse,
-                                       GM_CourseInfo_GetCompilationHole(
-                                               aCourses[gpSaveData[nPlayer].tour.nRound], i) - 1);
+                    par = GM_GetHolePar(nCourse,
+                                        GM_CourseInfo_GetCompilationHole(COURSE_TIGERS_DREAM_18, i) - 1);
+                } else if (courses[gpSaveData[userID].tour.nRound] >= COURSE_COMPILATION_1
+                           && courses[gpSaveData[userID].tour.nRound] < NUM_COURSES) {
+                    nCourse = GM_CourseInfo_GetCompilationCourse(courses[gpSaveData[userID].tour.nRound], i);
+                    par = GM_GetHolePar(nCourse,
+                                        GM_CourseInfo_GetCompilationHole(
+                                                courses[gpSaveData[userID].tour.nRound], i) - 1);
                 } else {
-                    nPar = GM_GetHolePar(aCourses[gpSaveData[nPlayer].tour.nRound], i);
+                    par = GM_GetHolePar(courses[gpSaveData[userID].tour.nRound], i);
                 }
-                nScore -= nPar;
+                result -= par;
             }
         }
     }
-    return nScore;
+    return result;
 }
 
-// The best score to par among the entrants still in the tournament other than the player
-// (0x7FFFFFFF if none; b as for GM_PgaTourSim_GetRelativeScoreFromEntrantID), for
-// GameModeDriverPGATour's lead and putt-for-the-lead checks.
-s32 GM_PgaTourSim_GetBestOpponentRelativeScore(PlayerNumber_t nPlayer, u8 b) {
-    s32 nBest = 0x7FFFFFFF;
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 i;
+// The best score to par among the player's opponents who have not been cut: what the player has to beat to
+// lead or win (GameModeDriverPGATour.c).
+s32 GM_PgaTourSim_GetBestOpponentRelativeScore(PlayerNumber_t userID, u8 includeCurrHole) {
+    s32 result = 0x7FFFFFFF;
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 iEntrant;
 
-    for (i = 0; i < nEntrants; i++) {
-        if (!GM_PgaTourSim_IsEntrantUser(nPlayer, i) && !GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, i)) {
-            nBest = (nBest <= GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, i, b)) ? nBest : GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, i, b);
+    for (iEntrant = 0; iEntrant < nEntrants; iEntrant++) {
+        if (!GM_PgaTourSim_IsEntrantUser(userID, iEntrant)
+            && !GM_PgaTourSim_GetWasCutFromEntrantID(userID, iEntrant)) {
+            result = result <= GM_PgaTourSim_GetRelativeScoreFromEntrantID(userID, iEntrant, includeCurrHole)
+                         ? result
+                         : GM_PgaTourSim_GetRelativeScoreFromEntrantID(userID, iEntrant, includeCurrHole);
         }
     }
-    return nBest;
+    return result;
 }
 
-// The entrant's strokes in a round: for the round being played (outside game type 3) the holes
-// so far, otherwise the round's saved total.
-s32 GM_PgaTourSim_GetRoundScoreFromEntrantID(PlayerNumber_t nPlayer, int nEntrant, int nRound) {
-    PgaTourSim_Entrant_MC_t* pEntrantMC = GetEntrantMCPtr(nPlayer, nEntrant);
-    PgaTourSim_Entrant_NonMC_t* pEntrant = GetEntrantNonMCPtr(nEntrant);
-    s32 nStrokes;
-    s32 i;
+// The entrant's strokes in a round: on the holes finished so far if it is the round being played, else
+// the round's saved score. In the menus it is always the saved score.
+s32 GM_PgaTourSim_GetRoundScoreFromEntrantID(PlayerNumber_t userID, int entrantID, int round) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+    s32 result;
+    s32 iHoleNum;
 
-    if (nRound == gpSaveData[nPlayer].tour.nRound && gSession.nGameType != GAMESTATE_FE_RUN) {
-        nStrokes = 0;
-        for (i = 0; i < pEntrant->nCurrentHole; i++) {
-            nStrokes += (s16)pEntrant->nHoleStrokes[i];
+    if (round == gpSaveData[userID].tour.nRound && gSession.nGameType != GAMESTATE_FE_RUN) {
+        result = 0;
+        for (iHoleNum = 0; iHoleNum < pEntrant_NonMC->nCurrentHole; iHoleNum++) {
+            result += (s16)pEntrant_NonMC->nHoleStrokes[iHoleNum];
         }
     } else {
-        nStrokes = pEntrantMC->aRoundStrokes[nRound];
+        result = pEntrant_MC->aRoundStrokes[round];
     }
-    return nStrokes;
+    return result;
 }
 
-u8 GM_PgaTourSim_GetWasCutFromEntrantID(PlayerNumber_t nPlayer, int nEntrant) {
-    return GetEntrantMCPtr(nPlayer, nEntrant)->bWasCut;
+u8 GM_PgaTourSim_GetWasCutFromEntrantID(PlayerNumber_t userID, int entrantID) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+
+    return pEntrant_MC->bWasCut;
 }
 
-// The entrant in row nRow of the score order (row 0 leads), the order sorted again first if the
-// scores changed.
-s32 GM_PgaTourSim_GetEntrantIDFromScoreRow(PlayerNumber_t nPlayer, int nRow) {
-    CalcScoreRankingsIfDirty(nPlayer);
-    return gPgaScoreRanking.aEntrants[nRow];
+// The entrant in a row of the score order (row 0 leads).
+s32 GM_PgaTourSim_GetEntrantIDFromScoreRow(PlayerNumber_t userID, int row) {
+    CalcScoreRankingsIfDirty(userID);
+    return gPgaScoreRanking.aEntrants[row];
 }
 
-// Whether another entrant (cut ones included) shares the entrant's place, for the leaderboards' tie
-// mark.
-u8 GM_PgaTourSim_IsEntrantTied(PlayerNumber_t nPlayer, int nEntrant) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 nRank = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, nEntrant);
-    s32 i;
+// Whether another entrant shares the entrant's place: the "T" before it on the leaderboards. The entrants
+// who were cut all share one place.
+u8 GM_PgaTourSim_IsEntrantTied(PlayerNumber_t userID, int entrantID) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 rank = GM_PgaTourSim_GetScoreRankFromEntrantID(userID, entrantID);
+    s32 iEntrant;
 
-    for (i = 0; i < nEntrants; i++) {
-        if (i != nEntrant && gPgaScoreRanking.aRanks[i] == nRank) {
+    for (iEntrant = 0; iEntrant < nEntrants; iEntrant++) {
+        if (iEntrant != entrantID && gPgaScoreRanking.aRanks[iEntrant] == rank) {
             return 1;
         }
     }
     return 0;
 }
 
-// The player's strokes so far on the hole being played (GameManager, as strokes are added): in a
-// playoff they go to gPgaUserPlayoffScore, otherwise to the player's entrant's current hole.
-void GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t nPlayer, int nStrokes) {
-    PgaTourSim_Entrant_NonMC_t* pUser = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
+// Takes the player's strokes so far on the hole being played, after each stroke and penalty (GameMode.c).
+// A playoff hole's are kept apart, so they do not change the score the player was tied on.
+void GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t userID, int strokes) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
 
-    if (pUser->bInPlayoff) {
-        gPgaUserPlayoffScore = nStrokes;
+    if (pEntrant_NonMC->bInPlayoff) {
+        gPgaUserPlayoffScore = strokes;
     } else {
-        pUser->nHoleStrokes[pUser->nCurrentHole] = nStrokes;
+        pEntrant_NonMC->nHoleStrokes[pEntrant_NonMC->nCurrentHole] = strokes;
         gbScoresDirty = 1;
     }
 }
 
-// Moves the player's entrant to hole nHole (GameModeDriverPGATour_EndHole: the next one after a
-// hole ends); the score order is sorted again.
-void GM_PgaTourSim_AdvancePlayer(PlayerNumber_t nPlayer, int nHole) {
-    GetEntrantNonMCPtr(PGA_USER_ENTRANT)->nCurrentHole = nHole;
+// Moves the player on to the next hole once one is finished (GameModeDriverPGATour_EndHole), so that the
+// finished hole counts in the score order.
+void GM_PgaTourSim_AdvancePlayer(PlayerNumber_t userID, int holeNum) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
+
+    pEntrant_NonMC->nCurrentHole = holeNum;
     gbScoresDirty = 1;
 }
 
-// Before each of the player's holes (GameModeDriverPGATour_PostHoleLoadInit) every other entrant
-// moves on 0 to 2 holes at random, kept at least one hole ahead of the player and at most 18 (the
-// round finished).
-void GM_PgaTourSim_AdvanceField(PlayerNumber_t nPlayer) {
+// Moves the field on before each of the player's holes (GameModeDriverPGATour_PostHoleLoadInit): every
+// opponent finishes up to two more holes at random, and always stays at least one ahead of the player until
+// its 18 are done.
+void GM_PgaTourSim_AdvanceField(PlayerNumber_t userID) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC;
+    PgaTourSim_Entrant_MC_t* pEntrant_MC;
+    s32 iEntrant;
+    s32 userHole;
     s32 nEntrants;
-    PgaTourSim_Entrant_NonMC_t* pEntrant;
-    s32 nMinHole;
-    s32 i;
 
-    nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    pEntrant = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
-    GetEntrantMCPtr(nPlayer, PGA_USER_ENTRANT);
-    nMinHole = pEntrant->nCurrentHole;
-    nMinHole++;                 // fake match: one statement, "+ 1", swaps the saved registers
-    for (i = 1; i < nEntrants; i++) {
-        pEntrant = GetEntrantNonMCPtr(i);
-        pEntrant->nCurrentHole += Misc_RandFunc(RANDOM_GAME) % 3;
-        pEntrant->nCurrentHole = pEntrant->nCurrentHole <= nMinHole ? nMinHole : pEntrant->nCurrentHole;
-        pEntrant->nCurrentHole = 18 < pEntrant->nCurrentHole ? 18 : pEntrant->nCurrentHole;
+    nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    pEntrant_NonMC = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
+    pEntrant_MC = GetEntrantMCPtr(userID, PGA_USER_ENTRANT);
+    userHole = pEntrant_NonMC->nCurrentHole;
+    for (iEntrant = 1; iEntrant < nEntrants; iEntrant++) {
+        pEntrant_NonMC = GetEntrantNonMCPtr(iEntrant);
+        pEntrant_NonMC->nCurrentHole += Misc_RandFunc(RANDOM_GAME) % 3;
+        pEntrant_NonMC->nCurrentHole
+            = pEntrant_NonMC->nCurrentHole <= userHole + 1 ? userHole + 1 : pEntrant_NonMC->nCurrentHole;
+        pEntrant_NonMC->nCurrentHole = 18 < pEntrant_NonMC->nCurrentHole ? 18 : pEntrant_NonMC->nCurrentHole;
     }
     gbScoresDirty = 1;
 }
 
-// The entrant's current hole in the round being played: the holes it has finished, 0 to 18.
-s32 GM_PgaTourSim_GetCurrentHoleFromEntrantID(PlayerNumber_t nPlayer, int nEntrant) {
-    return GetEntrantNonMCPtr(nEntrant)->nCurrentHole;
+// How many holes of the round the entrant has finished.
+s32 GM_PgaTourSim_GetCurrentHoleFromEntrantID(PlayerNumber_t userID, int entrantID) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+
+    return pEntrant_NonMC->nCurrentHole;
 }
 
-// The entrant's prize money from the tournament (PgaTourSim_Entrant_MC_t.nWinnings, set when the purse is
-// split, SplitWinnings).
-s32 GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(PlayerNumber_t nPlayer, int nEntrant) {
-    return GetEntrantMCPtr(nPlayer, nEntrant)->nWinnings;
+// The entrant's prize money from the tournament, 0 until the purse is split (SplitWinnings).
+s32 GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(PlayerNumber_t userID, int entrantID) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+
+    return pEntrant_MC->nWinnings;
 }
 
-// The cut row: the first score row placed below 70th (the top 70 and ties play on); if there is
-// none, the last row (so the last entrant is cut all the same).
-static s32 CalculateCutRow(PlayerNumber_t nPlayer) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 nRow = nEntrants - 1;
+// The first row of the score order that misses the cut: the top 70 and ties play on. With no one below
+// 70th place it is the last row.
+static s32 CalculateCutRow(PlayerNumber_t userID) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 result = nEntrants - 1;
     s32 i;
+    s32 entrantID;
 
-    CalcScoreRankingsIfDirty(nPlayer);
+    CalcScoreRankingsIfDirty(userID);
     for (i = 0; i < nEntrants; i++) {
-        if (gPgaScoreRanking.aRanks[gPgaScoreRanking.aEntrants[i]] > 70) {
-            nRow = i;
+        entrantID = gPgaScoreRanking.aEntrants[i];
+        if (gPgaScoreRanking.aRanks[entrantID] > 70) {
+            result = i;
             break;
         }
     }
-    return nRow;
+    return result;
 }
 
-// The first score row holding an entrant who was cut, or -1 (the score order as it is).
-static s32 FindFirstCutEntrantIndex(PlayerNumber_t nPlayer) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 nRow = -1;
+// The first row of the score order with an entrant who was cut, or -1 if no one was.
+static s32 FindFirstCutEntrantIndex(PlayerNumber_t userID) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 result = -1;
     s32 i;
+    s32 entrantID;
 
     for (i = 0; i < nEntrants; i++) {
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, gPgaScoreRanking.aEntrants[i])) {
-            nRow = i;
+        entrantID = gPgaScoreRanking.aEntrants[i];
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(userID, entrantID)) {
+            result = i;
             break;
         }
     }
-    return nRow;
+    return result;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 0.0 right
-// after the int-to-float constant, before GM_PgaTourSim_SimEntrantScoresOnHole's 0.25; its body is
-// unknown, this one only reproduces the order.
-static f32 PGATourSimulation_StrippedFn(f32 x) {
+// fake match: never called, puts 0.0 in order among the file's constants
+static f32 PGATourSimulation_OrderConstants(f32 x) {
     if (x > 0.0f) return x;
     return 0.0f;
 }
 
-// Simulates an entrant's strokes on a hole: the pro's scoring average for the hole's par (the
-// player's entrant uses the first pro's), scaled so the round's holes add up to a quarter of the
-// entrant's target score, plus a normal random spread that grows with the par; 1 to 10 strokes.
-static void GM_PgaTourSim_SimEntrantScoresOnHole(PlayerNumber_t nPlayer, int nRound, int nEntrant,
-                                                 int nHole) {
-    PgaTourSim_Entrant_MC_t* pEntrantMC = GetEntrantMCPtr(nPlayer, nEntrant);
-    PgaTourSim_Entrant_NonMC_t* pEntrant = GetEntrantNonMCPtr(nEntrant);
+// Simulates an entrant's strokes on a hole, 1 to 10: the pro's scoring average for the hole's par, scaled
+// so that the pro's average round on this course comes to a quarter of the entrant's four-round target,
+// plus a normal random spread that grows with the par. The player's own holes are never simulated.
+static void GM_PgaTourSim_SimEntrantScoresOnHole(PlayerNumber_t userID, int round, int entrantID,
+                                                 int holeNum) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
     GM_Pga_HistoricalStats_t* pPro;
-    s32 nPar;
-    f32 fScale;
-    f32 fRound;                 // the pro's average round on this course
-    f32 fPar3;
-    f32 fPar4;
-    f32 fPar5;
+    f32 expectedRoundScore;
+    f32 targetRoundScore;
+    f32 targetExpectedRatio;
+    f32 adjustedPar3Performance;
+    f32 adjustedPar4Performance;
+    f32 adjustedPar5Performance;
     f32 fStrokes;
-    s32 nStrokes;
+    s32 strokes;
+    s32 par;
 
-    if (GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrant)) {
+    if (GM_PgaTourSim_IsEntrantUser(userID, entrantID)) {
         pPro = &gPgaPros[0];
     } else {
-        pPro = &gPgaPros[pEntrantMC->nGolfer];
+        pPro = &gPgaPros[pEntrant_MC->nGolfer];
     }
-    nPar = GM_GetHoleIndexPar(nHole);
-    fRound = pPro->stat[GM_PGA_STAT_PAR3PERFORMANCE] * GM_CurrentCourseTotalParXHoles(3)
-           + pPro->stat[GM_PGA_STAT_PAR4PERFORMANCE] * GM_CurrentCourseTotalParXHoles(4)
-           + pPro->stat[GM_PGA_STAT_PAR5PERFORMANCE] * GM_CurrentCourseTotalParXHoles(5);
-    fScale = 0.25f * pEntrantMC->nTargetScore / fRound;
-    fPar3 = fScale * pPro->stat[GM_PGA_STAT_PAR3PERFORMANCE];
-    fPar4 = fScale * pPro->stat[GM_PGA_STAT_PAR4PERFORMANCE];
-    fPar5 = fScale * pPro->stat[GM_PGA_STAT_PAR5PERFORMANCE];
-    switch (nPar) {
+    par = GM_GetHoleIndexPar(holeNum);
+    expectedRoundScore
+        = pPro->stat[GM_PGA_STAT_PAR3PERFORMANCE] * GM_CurrentCourseTotalParXHoles(3)
+        + pPro->stat[GM_PGA_STAT_PAR4PERFORMANCE] * GM_CurrentCourseTotalParXHoles(4)
+        + pPro->stat[GM_PGA_STAT_PAR5PERFORMANCE] * GM_CurrentCourseTotalParXHoles(5);
+    targetRoundScore = 0.25f * pEntrant_MC->nTargetScore;
+    targetExpectedRatio = targetRoundScore / expectedRoundScore;
+    adjustedPar3Performance
+        = targetExpectedRatio * pPro->stat[GM_PGA_STAT_PAR3PERFORMANCE];
+    adjustedPar4Performance
+        = targetExpectedRatio * pPro->stat[GM_PGA_STAT_PAR4PERFORMANCE];
+    adjustedPar5Performance
+        = targetExpectedRatio * pPro->stat[GM_PGA_STAT_PAR5PERFORMANCE];
+    switch (par) {
     case 3:
-        fStrokes = 0.5f * Misc_RandFuncg(RANDOM_GAME) + fPar3;
+        fStrokes = 0.5f * Misc_RandFuncg(RANDOM_GAME) + adjustedPar3Performance;
         break;
     case 4:
-        fStrokes = 0.6f * Misc_RandFuncg(RANDOM_GAME) + fPar4;
+        fStrokes = 0.6f * Misc_RandFuncg(RANDOM_GAME) + adjustedPar4Performance;
         break;
     case 5:
-        fStrokes = 0.7f * Misc_RandFuncg(RANDOM_GAME) + fPar5;
+        fStrokes = 0.7f * Misc_RandFuncg(RANDOM_GAME) + adjustedPar5Performance;
         break;
     }
-    nStrokes = (s32)(0.5f + fStrokes);
-    nStrokes = nStrokes > 1 ? nStrokes : 1;
-    pEntrant->nHoleStrokes[nHole] = nStrokes > 10 ? 10 : nStrokes;
+    strokes = (s32)(0.5f + fStrokes);
+    strokes = strokes > 1 ? strokes : 1;
+    pEntrant_NonMC->nHoleStrokes[holeNum] = strokes > 10 ? 10 : strokes;
 }
 
-// The entrant's strokes on all 18 holes of the round (the running total
-// GM_PgaTourSim_SimAdjustEntrantScores brings to its target).
-static s32 TotalEntrantHoleScores(int nEntrant) {
-    PgaTourSim_Entrant_NonMC_t* pEntrant = GetEntrantNonMCPtr(nEntrant);
-    s32 nTotal = 0;
+// The entrant's strokes on all 18 holes of the round, finished or not.
+static s32 TotalEntrantHoleScores(int entrantID) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+    s32 result = 0;
     int i;
 
     for (i = 0; i < 18; i++) {
-        nTotal += pEntrant->nHoleStrokes[i];
+        result += pEntrant_NonMC->nHoleStrokes[i];
     }
-    return nTotal;
+    return result;
 }
 
-// Brings an entrant's simulated round to its target: in the first three rounds a quarter of the
-// entrant's target score plus a normal random number, kept within 3 strokes of it and rounded; in
-// the last, what is left of the target after the strokes so far. Strokes come off random holes (a 2
-// only very rarely becomes a 1) or go on them (a hole already at 6 or more only rarely, never past
-// 10) until the round adds up. The statistics and score order are marked for working out again.
-static void GM_PgaTourSim_SimAdjustEntrantScores(PlayerNumber_t nPlayer, int nEntrant, int nRound) {
-    PgaTourSim_Entrant_MC_t* pEntrantMC = GetEntrantMCPtr(nPlayer, nEntrant);
-    PgaTourSim_Entrant_NonMC_t* pEntrant = GetEntrantNonMCPtr(nEntrant);
-    s32 nTarget;
-    f32 fTarget;
-    f32 fScore;
+// Brings an entrant's simulated round to its target. In the first three rounds that is a quarter of the
+// entrant's four-round target, give or take a normal random number of at most 3 strokes; in the last, what
+// is left of the four-round target. Strokes come off holes from a random one on, or go on them, until the
+// round adds up: a hole in one is made this way only very rarely, a hole of 7 or more only rarely, and no
+// hole goes over 10.
+static void GM_PgaTourSim_SimAdjustEntrantScores(PlayerNumber_t userID, int entrantID, int round) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+    s32 totalStrokes;
+    f32 fQuarterTarget;
+    f32 fTotalStrokes;
 
     gbStatsDirty = 1;
     gbScoresDirty = 1;
-    if (nRound < PGA_MAX_ROUNDS - 1) {
-        fTarget = 0.25f * pEntrantMC->nTargetScore;
-        fScore = fTarget + Misc_RandFuncg(RANDOM_GAME);
-        fScore = fScore <= fTarget - 3.0f ? fTarget - 3.0f : fScore;
-        fScore = fScore <= 3.0f + fTarget ? fScore : 3.0f + fTarget;
-        nTarget = (s32)(0.5f + fScore);
+    if (round < PGA_MAX_ROUNDS - 1) {
+        fQuarterTarget = 0.25f * pEntrant_MC->nTargetScore;
+        fTotalStrokes = fQuarterTarget + Misc_RandFuncg(RANDOM_GAME);
+        fTotalStrokes = fTotalStrokes <= fQuarterTarget - 3.0f ? fQuarterTarget - 3.0f : fTotalStrokes;
+        fTotalStrokes = fTotalStrokes <= 3.0f + fQuarterTarget ? fTotalStrokes : 3.0f + fQuarterTarget;
+        totalStrokes = (s32)(0.5f + fTotalStrokes);
     } else {
-        nTarget = pEntrantMC->nTargetScore - GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, nEntrant, 0);
+        totalStrokes = pEntrant_MC->nTargetScore
+                     - GM_PgaTourSim_GetTotalScoreFromEntrantID(userID, entrantID, 0);
     }
-    while (TotalEntrantHoleScores(nEntrant) > nTarget) {
-        s32 nHole = Misc_RandFunc(RANDOM_GAME) % 18;
-        u8 bDone = 0;
+    while (TotalEntrantHoleScores(entrantID) > totalStrokes) {
+        s32 holeNum = Misc_RandFunc(RANDOM_GAME) % 18;
+        u8 adjusted = 0;
 
-        while (!bDone) {
-            if (pEntrant->nHoleStrokes[nHole] > 1) {
-                if (pEntrant->nHoleStrokes[nHole] == 2) {
+        while (!adjusted) {
+            if (pEntrant_NonMC->nHoleStrokes[holeNum] > 1) {
+                if (pEntrant_NonMC->nHoleStrokes[holeNum] == 2) {
                     if (Misc_RandFuncf(RANDOM_GAME) < 0.0005f) {
-                        bDone = 1;
-                        pEntrant->nHoleStrokes[nHole]--;
+                        adjusted = 1;
+                        pEntrant_NonMC->nHoleStrokes[holeNum]--;
                     }
                 } else {
-                    pEntrant->nHoleStrokes[nHole]--;
-                    bDone = 1;
+                    pEntrant_NonMC->nHoleStrokes[holeNum]--;
+                    adjusted = 1;
                 }
             }
-            nHole++;
-            if (nHole >= 18) {
-                nHole = 0;
+            holeNum++;
+            if (holeNum >= 18) {
+                holeNum = 0;
             }
         }
     }
-    while (TotalEntrantHoleScores(nEntrant) < nTarget) {
-        s32 nHole = Misc_RandFunc(RANDOM_GAME) % 18;
-        u8 bDone = 0;
+    while (TotalEntrantHoleScores(entrantID) < totalStrokes) {
+        s32 holeNum = Misc_RandFunc(RANDOM_GAME) % 18;
+        u8 adjusted = 0;
 
-        while (!bDone) {
-            if (pEntrant->nHoleStrokes[nHole] < 10) {
-                if (pEntrant->nHoleStrokes[nHole] >= 6) {
+        while (!adjusted) {
+            if (pEntrant_NonMC->nHoleStrokes[holeNum] < 10) {
+                if (pEntrant_NonMC->nHoleStrokes[holeNum] >= 6) {
                     if (Misc_RandFuncf(RANDOM_GAME) < 0.01f) {
-                        bDone = 1;
-                        pEntrant->nHoleStrokes[nHole]++;
+                        adjusted = 1;
+                        pEntrant_NonMC->nHoleStrokes[holeNum]++;
                     }
                 } else {
-                    pEntrant->nHoleStrokes[nHole]++;
-                    bDone = 1;
+                    pEntrant_NonMC->nHoleStrokes[holeNum]++;
+                    adjusted = 1;
                 }
             }
-            nHole++;
-            if (nHole >= 18) {
-                nHole = 0;
+            holeNum++;
+            if (holeNum >= 18) {
+                holeNum = 0;
             }
         }
     }
 }
 
-// One hole of a simulated round counted in the entrant's season statistics: the hole, round and
-// tournament counts, the score against par, and a green in regulation, a drive, the putts, a
-// fairway and a bunker save made up from the pro's season form (the player's entrant would use the
-// first pro's; GM_PgaTourSim_SimStats skips it).
-static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t nPlayer, int nRound, int nEntrant, int nHole) {
-    PgaTourSim_Entrant_MC_t* pEntrantMC = GetEntrantMCPtr(nPlayer, nEntrant);
-    PgaTourSim_Entrant_NonMC_t* pEntrant = GetEntrantNonMCPtr(nEntrant);
+// Counts a hole of an entrant's round in its golfer's season statistics. Only the strokes were simulated, so
+// the green, the drive, the putts, the fairway and any bunker are made up here from the pro's historical
+// statistics. The player's own are never made up (GM_PgaTourSim_SimStats).
+static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t userID, int round, int entrantID,
+                                                int holeNum) {
+    PgaTourSim_Entrant_MC_t* pEntrant_MC = GetEntrantMCPtr(userID, entrantID);
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
     GM_Pga_HistoricalStats_t* pPro;
-    GM_Pga_StatCounts* pStats = &gpSaveData[nPlayer].tour.aStats[pEntrantMC->nGolfer];
-    s32 nPar;
-    s32 nStrokes;
-    u16 bGIR;
-    s32 bHit;
-    f32 fDrive;
-    f32 fRandom;
-    s32 nDrive;
-    s32 nPutts;
+    GM_Pga_StatCounts* pStatCounts = &gpSaveData[userID].tour.aStats[pEntrant_MC->nGolfer];
+    s32 par;
+    s32 strokes;
+    f32 driveDist;
+    u16 driveDistInt;
+    u16 gir;
+    s32 putts;
+    u16 fairway;
+    u16 bunkerSave;
 
     gbStatsDirty = 1;
     gbScoresDirty = 1;
-    if (pEntrantMC->nGolfer != PGA_USER_GOLFER) {
-        pPro = &gPgaPros[pEntrantMC->nGolfer];
+    if (pEntrant_MC->nGolfer != PGA_USER_GOLFER) {
+        pPro = &gPgaPros[pEntrant_MC->nGolfer];
     } else {
         pPro = &gPgaPros[0];
     }
-    nPar = GM_GetHoleIndexPar(nHole);
-    nStrokes = pEntrant->nHoleStrokes[nHole];
+    par = GM_GetHoleIndexPar(holeNum);
+    strokes = pEntrant_NonMC->nHoleStrokes[holeNum];
 
-    pStats->nHoles++;
-    if (nHole == 0) {
-        pStats->nRounds++;
-        if (nRound == 0) {
-            pStats->nEvents++;
+    pStatCounts->nHoles++;
+    if (holeNum == 0) {
+        pStatCounts->nRounds++;
+        if (round == 0) {
+            pStatCounts->nEvents++;
         }
     }
-    pStats->nStrokes += (u16)nStrokes;
-    if (nStrokes < nPar) {
-        if (nStrokes < nPar - 1) {
-            pStats->nEagles++;
+    pStatCounts->nStrokes += (u16)strokes;
+    if (strokes < par) {
+        if (strokes < par - 1) {
+            pStatCounts->nEagles++;
         }
-        pStats->nBirdies++;
-    } else if (nStrokes > nPar) {
-        pStats->nBogeysOrWorse++;
+        pStatCounts->nBirdies++;
+    } else if (strokes > par) {
+        pStatCounts->nBogeysOrWorse++;
     }
-    if (nHole > 0 && nStrokes < nPar && pEntrant->nHoleStrokes[nHole - 1] > GM_GetHoleIndexPar(nHole - 1)) {
-        pStats->nBirdiesAfterBogey++;
+    if (holeNum > 0 && strokes < par
+        && pEntrant_NonMC->nHoleStrokes[holeNum - 1] > GM_GetHoleIndexPar(holeNum - 1)) {
+        pStatCounts->nBirdiesAfterBogey++;
     }
-    switch (nPar) {
+    switch (par) {
     case 3:
-        pStats->nPar3Holes++;
-        pStats->nPar3Strokes += (u16)nStrokes;
-        if (nStrokes < nPar) {
-            pStats->nPar3Birdies++;
+        pStatCounts->nPar3Holes++;
+        pStatCounts->nPar3Strokes += (u16)strokes;
+        if (strokes < par) {
+            pStatCounts->nPar3Birdies++;
         }
         break;
     case 4:
-        pStats->nPar4Holes++;
-        pStats->nPar4Strokes += (u16)nStrokes;
-        if (nStrokes < nPar) {
-            pStats->nPar4Birdies++;
+        pStatCounts->nPar4Holes++;
+        pStatCounts->nPar4Strokes += (u16)strokes;
+        if (strokes < par) {
+            pStatCounts->nPar4Birdies++;
         }
         break;
     case 5:
-        pStats->nPar5Holes++;
-        pStats->nPar5Strokes += (u16)nStrokes;
-        if (nStrokes < nPar) {
-            pStats->nPar5Birdies++;
+        pStatCounts->nPar5Holes++;
+        pStatCounts->nPar5Strokes += (u16)strokes;
+        if (strokes < par) {
+            pStatCounts->nPar5Birdies++;
         }
         break;
     }
 
-    // A green in regulation: the pro's historical percent of holes.
-    bGIR = 0;
+    // A green in regulation, as often as the pro hits one.
+    gir = 0;
     if (Misc_RandFuncf(RANDOM_GAME) * 100.0f < pPro->stat[GM_PGA_STAT_GIR]) {
-        bGIR = 1;
+        gir = 1;
     }
-    pStats->nGreensHit += bGIR;
-    if (nStrokes < nPar && bGIR) {
-        pStats->nGIRBirdies++;
+    pStatCounts->nGreensHit += gir;
+    if (strokes < par && gir) {
+        pStatCounts->nGIRBirdies++;
     }
-    if (nStrokes <= nPar && !bGIR) {
-        pStats->nNonGIRPars++;
-    }
-
-    // The drive: the pro's average plus 30 x a normal random number, no longer than the hole;
-    // one over 520 loses up to 50.
-    fRandom = 30.0f * Misc_RandFuncg(RANDOM_GAME) + pPro->stat[GM_PGA_STAT_DRIVING];
-    fDrive = (fRandom > 0.0f) ? fRandom : 0.0f;
-    if (fDrive > GM_GetHoleIndexTeeDistance(nHole, 0)) {
-        fDrive = GM_GetHoleIndexTeeDistance(nHole, 0);
-    }
-    if (fDrive > 520.0f) {
-        fDrive -= 50.0f * Misc_RandFuncf(RANDOM_GAME);
-    }
-    nDrive = fDrive;
-    pStats->longestDrive = ((u16)nDrive <= pStats->longestDrive) ? pStats->longestDrive : nDrive;
-    if (GM_GetHoleIndexCountsForDrivingStat(nHole)) {
-        pStats->nDrives++;
-        pStats->totalDriveDistance += (u16)nDrive;
+    if (strokes <= par && !gir) {
+        pStatCounts->nNonGIRPars++;
     }
 
-    // The putts: the pro's average per hole, never more than the strokes less one.
-    nPutts = 0.5f + (0.3f * Misc_RandFuncg(RANDOM_GAME) + pPro->stat[GM_PGA_STAT_PUTTSPERROUND] / 18.0f);
-    if (nPutts <= 0) {
+    // The drive: around the pro's average, no longer than the hole. One over 520 yards loses up to 50.
+    driveDist = 30.0f * Misc_RandFuncg(RANDOM_GAME) + pPro->stat[GM_PGA_STAT_DRIVING];
+    driveDist = (driveDist > 0.0f) ? driveDist : 0.0f;
+    if (driveDist > GM_GetHoleIndexTeeDistance(holeNum, 0)) {
+        driveDist = GM_GetHoleIndexTeeDistance(holeNum, 0);
+    }
+    if (driveDist > 520.0f) {
+        driveDist -= 50.0f * Misc_RandFuncf(RANDOM_GAME);
+    }
+    driveDistInt = driveDist;
+    pStatCounts->longestDrive
+        = (driveDistInt <= pStatCounts->longestDrive) ? pStatCounts->longestDrive : driveDistInt;
+    if (GM_GetHoleIndexCountsForDrivingStat(holeNum)) {
+        pStatCounts->nDrives++;
+        pStatCounts->totalDriveDistance += driveDistInt;
+    }
+
+    // The putts: around the pro's average for a hole, rarely none, and fewer than the strokes.
+    putts = 0.5f + (0.3f * Misc_RandFuncg(RANDOM_GAME)
+                    + pPro->stat[GM_PGA_STAT_PUTTSPERROUND] / 18.0f);
+    if (putts <= 0) {
         if (Misc_RandFuncf(RANDOM_GAME) < 0.05f) {
-            nPutts = 0;
+            putts = 0;
         } else {
-            nPutts = 1;
+            putts = 1;
         }
     }
-    nPutts = (nPutts <= nStrokes - 1) ? nPutts : nStrokes - 1;
-    if (bGIR) {
-        pStats->nGIRPutts += (u16)nPutts;
+    putts = (putts <= strokes - 1) ? putts : strokes - 1;
+    if (gir) {
+        pStatCounts->nGIRPutts += (u16)putts;
     }
-    pStats->nPutts += (u16)nPutts;
+    pStatCounts->nPutts += (u16)putts;
 
-    // A fairway on a par 4 or 5: the pro's historical percent of them.
-    if (nPar >= 4) {
-        bHit = 0;
+    // The fairway of a par 4 or 5, as often as the pro hits one.
+    if (par >= 4) {
+        fairway = 0;
         if (Misc_RandFuncf(RANDOM_GAME) * 100.0f < pPro->stat[GM_PGA_STAT_FAIRWAYS]) {
-            bHit = 1;
+            fairway = 1;
         }
-        pStats->nFairwaysHit += bHit;
-        pStats->nFairwaysPossible++;
+        pStatCounts->nFairwaysHit += fairway;
+        pStatCounts->nFairwaysPossible++;
     }
 
-    // A bunker on one hole in ten not under par, saved the pro's historical percent of the time.
-    if (nStrokes >= nPar && Misc_RandFuncf(RANDOM_GAME) < 0.1f) {
-        bHit = 0;
+    // A bunker on one in ten of the holes not under par, saved as often as the pro saves one.
+    if (strokes >= par && Misc_RandFuncf(RANDOM_GAME) < 0.1f) {
+        bunkerSave = 0;
         if (Misc_RandFuncf(RANDOM_GAME) * 100.0f < pPro->stat[GM_PGA_STAT_SAVES]) {
-            bHit = 1;
+            bunkerSave = 1;
         }
-        pStats->nBunkerSaves += bHit;
-        pStats->nBunkers++;
+        pStatCounts->nBunkerSaves += bunkerSave;
+        pStatCounts->nBunkers++;
     }
 }
 
-// The season statistics of the current round for every CPU entrant still playing (everyone in the
-// first two rounds, then those who made the cut), hole by hole
-// (GM_PgaTourSim_SimEntrantStatsOnHole).
-void GM_PgaTourSim_SimStats(PlayerNumber_t nPlayer) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    int i;
-    s32 nHole;
+// Counts the current round in the season statistics of every opponent who played it: all of them in the
+// first two rounds, then those who made the cut. The player's come from the play itself
+// (GameModeDriverPGATour_EndHole).
+void GM_PgaTourSim_SimStats(PlayerNumber_t userID) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    int iEntrant;
+    s32 iHole;
 
-    for (i = 0; i < nEntrants; i++) {
-        if (!GM_PgaTourSim_IsEntrantUser(nPlayer, i)
-            && (gpSaveData[nPlayer].tour.nRound <= 1 || !GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, i))) {
-            for (nHole = 0; nHole < 18; nHole++) {
-                GM_PgaTourSim_SimEntrantStatsOnHole(nPlayer, gpSaveData[nPlayer].tour.nRound, i, nHole);
+    for (iEntrant = 0; iEntrant < nEntrants; iEntrant++) {
+        if (!GM_PgaTourSim_IsEntrantUser(userID, iEntrant)
+            && (gpSaveData[userID].tour.nRound <= 1
+                || !GM_PgaTourSim_GetWasCutFromEntrantID(userID, iEntrant))) {
+            for (iHole = 0; iHole < 18; iHole++) {
+                GM_PgaTourSim_SimEntrantStatsOnHole(userID, gpSaveData[userID].tour.nRound, iEntrant, iHole);
             }
         }
     }
 }
 
-// Starts a playoff: every entrant placed first is in it, the others out, and the player's playoff
-// strokes cleared.
-void GM_PgaTourSim_InitPlayoff(PlayerNumber_t nPlayer) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 i;
-    PgaTourSim_Entrant_NonMC_t* pEntrant;
+// Puts every entrant in first place in the playoff, after the last round. With no tie that is the winner
+// alone, and no playoff is played.
+void GM_PgaTourSim_InitPlayoff(PlayerNumber_t userID) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 iEntrant;
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC;
 
-    for (i = 0; i < nEntrants; i++) {
-        pEntrant = GetEntrantNonMCPtr(i);
-        pEntrant->bInPlayoff = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, i) == 1;
+    for (iEntrant = 0; iEntrant < nEntrants; iEntrant++) {
+        pEntrant_NonMC = GetEntrantNonMCPtr(iEntrant);
+        pEntrant_NonMC->bInPlayoff = GM_PgaTourSim_GetScoreRankFromEntrantID(userID, iEntrant) == 1;
     }
     gPgaUserPlayoffScore = 0;
 }
 
-// The number of entrants still in the playoff.
-s32 GM_PgaTourSim_GetNumPlayoffEntrants(PlayerNumber_t nPlayer) {
+// How many entrants are still in the playoff.
+s32 GM_PgaTourSim_GetNumPlayoffEntrants(PlayerNumber_t userID) {
     s32 nEntrants;
-    s32 i;
-    s32 nCount = 0;
+    s32 iEntrant;
+    s32 result = 0;
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC;
 
-    nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    for (i = 0; i < nEntrants; i++) {
-        if (GetEntrantNonMCPtr(i)->bInPlayoff) {
-            nCount++;
+    nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    for (iEntrant = 0; iEntrant < nEntrants; iEntrant++) {
+        pEntrant_NonMC = GetEntrantNonMCPtr(iEntrant);
+        if (pEntrant_NonMC->bInPlayoff) {
+            result++;
         }
     }
-    return nCount;
+    return result;
 }
 
-u8 GM_PgaTourSim_EntrantIsInPlayoff(PlayerNumber_t nPlayer, int nEntrant) {
-    return GetEntrantNonMCPtr(nEntrant)->bInPlayoff;
+u8 GM_PgaTourSim_EntrantIsInPlayoff(PlayerNumber_t userID, int entrantID) {
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(entrantID);
+
+    return pEntrant_NonMC->bInPlayoff;
 }
 
-// A playoff hole is over (nHole: its index in each entrant's nHoleStrokes). The player's strokes on
-// it are lbl_80282504 (GM_PgaTourSim_SetUserEntrantHoleStrokes). The first opponent still in the
-// playoff who took fewer knocks the player out and ends the check (the opponents after him are left
-// as they are); an opponent who took more drops out; the same strokes play on.
-void GM_PgaTourSim_UpdatePlayoffs(PlayerNumber_t nPlayer, int nHole) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 i;
-    PgaTourSim_Entrant_NonMC_t* pEntrant;
-    PgaTourSim_Entrant_NonMC_t* pUser;
+// Settles a playoff hole. An opponent's strokes on it are the ones it took there in the last round. Each
+// opponent who took more than the player drops out, up to the first who took fewer: that one puts the
+// player out, and the opponents after it are not checked.
+void GM_PgaTourSim_UpdatePlayoffs(PlayerNumber_t userID, int holeNum) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 iEntrant;
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC;
+    PgaTourSim_Entrant_NonMC_t* pUserEntrant_NonMC;
 
-    for (i = 1; i < nEntrants; i++) {
-        pEntrant = GetEntrantNonMCPtr(i);
-        if (pEntrant->bInPlayoff) {
-            if (pEntrant->nHoleStrokes[nHole] < gPgaUserPlayoffScore) {
-                pUser = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
-                pUser->bInPlayoff = 0;
+    for (iEntrant = 1; iEntrant < nEntrants; iEntrant++) {
+        pEntrant_NonMC = GetEntrantNonMCPtr(iEntrant);
+        if (pEntrant_NonMC->bInPlayoff) {
+            if (pEntrant_NonMC->nHoleStrokes[holeNum] < gPgaUserPlayoffScore) {
+                pUserEntrant_NonMC = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
+                pUserEntrant_NonMC->bInPlayoff = 0;
                 return;
             }
-            if (pEntrant->nHoleStrokes[nHole] > gPgaUserPlayoffScore) {
-                pEntrant->bInPlayoff = 0;
+            if (pEntrant_NonMC->nHoleStrokes[holeNum] > gPgaUserPlayoffScore) {
+                pEntrant_NonMC->bInPlayoff = 0;
             }
         }
     }
 }
 
-// The fewest strokes on a playoff hole among the player's opponents still in the playoff (entrants
-// 1 on), 999 when none is left. GameModeDriverPGATour.c compares it with the player's strokes for
-// the lead and the putt to win.
-s32 GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(PlayerNumber_t nPlayer, int nHole) {
-    s32 i;
-    s32 nBest = 999;
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    PgaTourSim_Entrant_NonMC_t* pEntrant;
+// The fewest strokes on a playoff hole among the opponents still in the playoff: what the player has to
+// beat (GameModeDriverPGATour.c).
+s32 GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(PlayerNumber_t userID, int holeNum) {
+    s32 iEntrant;
+    s32 result = 999;
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC;
 
-    for (i = 1; i < nEntrants; i++) {
-        pEntrant = GetEntrantNonMCPtr(i);
-        if (pEntrant->bInPlayoff) {
-            nBest = nBest <= pEntrant->nHoleStrokes[nHole] ? nBest : pEntrant->nHoleStrokes[nHole];
+    for (iEntrant = 1; iEntrant < nEntrants; iEntrant++) {
+        pEntrant_NonMC = GetEntrantNonMCPtr(iEntrant);
+        if (pEntrant_NonMC->bInPlayoff) {
+            result = result <= pEntrant_NonMC->nHoleStrokes[holeNum] ? result
+                                                                     : pEntrant_NonMC->nHoleStrokes[holeNum];
         }
     }
-    return nBest;
+    return result;
 }
 
-// Every statistic and ranking worked out again (CalcAllStats) if the counts changed since the last
-// time (gbStatsDirty). Every statistic getter calls it first.
-static void CalcAllStatsIfDirty(PlayerNumber_t nPlayer) {
+// Works every statistic and its ranking out again if the counts have changed. The getters of a
+// statistic's value, row and place all call it first.
+static void CalcAllStatsIfDirty(PlayerNumber_t userID) {
     if (gbStatsDirty) {
-        CalcAllStats(nPlayer);
+        CalcAllStats(userID);
         gbStatsDirty = 0;
     }
 }
 
-// The score order: every entrant sorted by score (TournamentRankIncreasing; gPgaScoreSort tells it
-// the player), then each given its place, entrants on the same score sharing it. A score counts the
-// holes each entrant has finished; a cut entrant counts as the worst score, the winner as the best,
-// so after a playoff the winner has first place alone.
-static void CalcScoreRankings(PlayerNumber_t nPlayer) {
+// Puts the field in score order and gives every entrant its place, shared by entrants on the same score.
+// Only finished holes count. Everyone who was cut comes last, on one shared place, and a tournament's winner
+// comes first, so that after a playoff the winner has first place alone.
+static void CalcScoreRankings(PlayerNumber_t userID) {
     s32 i;
-    s32 nEntrant;
-    s32 nScore;
-    s32 nRank;
-    s32 nPrevScore;
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
+    s32 entrantID;
+    s32 score;
+    s32 lastRank;
+    s32 lastScore;
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
 
     if (nEntrants == 0) return;
     for (i = 0; i < nEntrants; i++) {
@@ -1396,109 +1412,107 @@ static void CalcScoreRankings(PlayerNumber_t nPlayer) {
     for (i = nEntrants; i < PGA_MAX_ENTRANTS; i++) {
         gPgaScoreRanking.aEntrants[i] = -1;
     }
-    gPgaScoreSort.nPlayer = nPlayer;
+    gPgaScoreSort.nPlayer = userID;
     qsort(gPgaScoreRanking.aEntrants, nEntrants, sizeof(gPgaScoreRanking.aEntrants[0]),
           TournamentRankIncreasing);
     gPgaScoreSort.nPlayer = 0;
-    nPrevScore = 0;
-    nRank = 0;
+    lastScore = 0;
+    lastRank = 0;
     for (i = 0; i < nEntrants; i++) {
-        nEntrant = gPgaScoreRanking.aEntrants[i];
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, nEntrant)) {
-            nScore = PGA_SCORE_CUT;
-        } else if (nEntrant == gpSaveData[nPlayer].tour.field.nWinner) {
-            nScore = PGA_SCORE_WINNER;
+        entrantID = gPgaScoreRanking.aEntrants[i];
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(userID, entrantID)) {
+            score = PGA_SCORE_CUT;
+        } else if (entrantID == gpSaveData[userID].tour.field.nWinner) {
+            score = PGA_SCORE_WINNER;
         } else {
-            nScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrant, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrant));
+            score = GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+                userID, entrantID, !GM_PgaTourSim_IsEntrantUser(userID, entrantID));
         }
-        if (i == 0 || nPrevScore != nScore) {
-            nRank = i + 1;
-            nPrevScore = nScore;
+        if (i == 0 || lastScore != score) {
+            lastRank = i + 1;
+            lastScore = score;
         }
-        gPgaScoreRanking.aRanks[nEntrant] = nRank;
+        gPgaScoreRanking.aRanks[entrantID] = lastRank;
     }
 }
 
-// After CalcScoreRankings: the cut entrants, who all sorted last as the same worst score and so by
-// name, are sorted again among themselves by their real score
-// (TournamentRankIncreasingForCutEntrants), so the leader board lists them in score order. The
-// places are then given again as there; the cut entrants still share one place.
-static void CalcScoreRankingsForCutEntrants(PlayerNumber_t nPlayer) {
-    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(nPlayer);
-    s32 nCutRow;
+// Puts the entrants who were cut, last in the order CalcScoreRankings made, in the order of their own
+// scores for the leaderboard. The places are given again the same way, so those entrants still share one.
+static void CalcScoreRankingsForCutEntrants(PlayerNumber_t userID) {
+    s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
+    s32 firstCutEntrantIndex;
     s32 i;
-    s32 nEntrant;
-    s32 nScore;
-    s32 nRank;
-    s32 nPrevScore;
+    s32 entrantID;
+    s32 score;
+    s32 lastRank;
+    s32 lastScore;
 
     if (nEntrants == 0) return;
-    gPgaScoreSort.nPlayer = nPlayer;
-    nCutRow = FindFirstCutEntrantIndex(nPlayer);
-    if (nCutRow != -1) {
-        qsort(&gPgaScoreRanking.aEntrants[nCutRow], nEntrants - nCutRow,
+    gPgaScoreSort.nPlayer = userID;
+    firstCutEntrantIndex = FindFirstCutEntrantIndex(userID);
+    if (firstCutEntrantIndex != -1) {
+        qsort(&gPgaScoreRanking.aEntrants[firstCutEntrantIndex], nEntrants - firstCutEntrantIndex,
               sizeof(gPgaScoreRanking.aEntrants[0]), TournamentRankIncreasingForCutEntrants);
     }
     gPgaScoreSort.nPlayer = 0;
-    nPrevScore = 0;
-    nRank = 0;
+    lastScore = 0;
+    lastRank = 0;
     for (i = 0; i < nEntrants; i++) {
-        nEntrant = gPgaScoreRanking.aEntrants[i];
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, nEntrant)) {
-            nScore = PGA_SCORE_CUT;
-        } else if (nEntrant == gpSaveData[nPlayer].tour.field.nWinner) {
-            nScore = PGA_SCORE_WINNER;
+        entrantID = gPgaScoreRanking.aEntrants[i];
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(userID, entrantID)) {
+            score = PGA_SCORE_CUT;
+        } else if (entrantID == gpSaveData[userID].tour.field.nWinner) {
+            score = PGA_SCORE_WINNER;
         } else {
-            nScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nEntrant, !GM_PgaTourSim_IsEntrantUser(nPlayer, nEntrant));
+            score = GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+                userID, entrantID, !GM_PgaTourSim_IsEntrantUser(userID, entrantID));
         }
-        if (i == 0 || nPrevScore != nScore) {
-            nRank = i + 1;
-            nPrevScore = nScore;
+        if (i == 0 || lastScore != score) {
+            lastRank = i + 1;
+            lastScore = score;
         }
-        gPgaScoreRanking.aRanks[nEntrant] = nRank;
+        gPgaScoreRanking.aRanks[entrantID] = lastRank;
     }
 }
 
-// The score order and places made again (CalcScoreRankings, then CalcScoreRankingsForCutEntrants)
-// if a score changed since the last time (gbScoresDirty). Every score-rank getter calls it first.
-static void CalcScoreRankingsIfDirty(PlayerNumber_t nPlayer) {
+// Makes the score order and places again if a score has changed.
+static void CalcScoreRankingsIfDirty(PlayerNumber_t userID) {
     if (gbScoresDirty) {
-        CalcScoreRankings(nPlayer);
+        CalcScoreRankings(userID);
         gbScoresDirty = 0;
-        CalcScoreRankingsForCutEntrants(nPlayer);
+        CalcScoreRankingsForCutEntrants(userID);
     }
 }
 
-// Ranks every tour golfer in a statistic: sorts them with the statistic's comparison (lbl_80193FF8:
-// StatRankIncreasing or StatRankDecreasing; lbl_80281840 tells it the statistic and the player),
-// then gives each its place. Golfers whose values print the same share the place.
-static void CalcRankingsForStat(PlayerNumber_t nPlayer, GM_Pga_StatTypes_t nStat) {
-    PgaTourSim_SeasonStats_t* pRanking = &gPgaStatRankings[nStat];
-    char* szValue;
-    s32 nRow;
-    s32 nGolfer;
-    s32 nRank;
-    char szPrev[16];
+// Ranks every tour golfer, the player included, in a statistic, best first. Golfers whose values read the
+// same as text share a place.
+static void CalcRankingsForStat(PlayerNumber_t userID, GM_Pga_StatTypes_t statType) {
+    PgaTourSim_SeasonStats_t* pRanking = &gPgaStatRankings[statType];
+    char* valstr;
+    s32 row;
+    s32 golferID;
+    s32 lastRank;
+    char lastvalstr[16];
     int i;
 
     for (i = 0; i < PGA_NUM_GOLFERS; i++) {
         pRanking->aGolfers[i] = i;
     }
-    gPgaStatSort.nPlayer = nPlayer;
-    gPgaStatSort.nStat = nStat;
-    qsort(pRanking->aGolfers, PGA_NUM_GOLFERS, sizeof(pRanking->aGolfers[0]), gPgaStatCompares[nStat]);
+    gPgaStatSort.nPlayer = userID;
+    gPgaStatSort.nStat = statType;
+    qsort(pRanking->aGolfers, PGA_NUM_GOLFERS, sizeof(pRanking->aGolfers[0]), gPgaStatCompares[statType]);
     gPgaStatSort.nStat = GM_PGA_STAT_NONE;
     gPgaStatSort.nPlayer = 0;
-    sprintf(szPrev, "");
-    nRank = 0;
-    for (nRow = 0; nRow < PGA_NUM_GOLFERS; nRow++) {
-        nGolfer = pRanking->aGolfers[nRow];
-        szValue = pRanking->aValues[nGolfer].szValue;
-        if (strcmp(szPrev, szValue) != 0) {
-            nRank = nRow + 1;
-            strcpy(szPrev, szValue);
+    sprintf(lastvalstr, "");
+    lastRank = 0;
+    for (row = 0; row < PGA_NUM_GOLFERS; row++) {
+        golferID = pRanking->aGolfers[row];
+        valstr = pRanking->aValues[golferID].szValue;
+        if (strcmp(lastvalstr, valstr) != 0) {
+            lastRank = row + 1;
+            strcpy(lastvalstr, valstr);
         }
-        pRanking->aRanks[nGolfer] = nRank;
+        pRanking->aRanks[golferID] = lastRank;
     }
 }
 
