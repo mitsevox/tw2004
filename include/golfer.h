@@ -326,7 +326,7 @@ typedef struct Player {
     u8   gir[18];               // 0x2F6  per hole: a green in regulation (on it in par - 2 strokes
                                 //        or fewer)
     s32  roundEventFlag;        // 0x308  ROUNDEVENT_*, this round (GM_RecordBonusShotStats)
-    u8   hitObstacle;            // 0x30C  the shot hit a course object (event 36, Collision)
+    u8   hitObstacle;           // 0x30C  the shot hit a course object (event 36, Collision)
     u8   hitFlag;               // 0x30D  the shot hit the flagstick (event 38, Collision)
     u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   hitSandThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
@@ -1153,7 +1153,7 @@ void SW_vImpact(int nPlayer);
 void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
 void SW_vCloseSpinWindow(int nPlayer);
 f32  Vec4_LengthSqClamped(f32* pV);
-u8   Player_IsHoledNotConceded(int PlayerID);
+u8   PLR_HoledOutNotConceded(int PlayerID);
 u8   PLR_IsAITeam(int teamID);
 u8   PLR_IsHumanPlayer(int PlayerID);
 u8   PLR_AddClub(int PlayerID, int club);

@@ -81,8 +81,8 @@ static u8 GameModeFourBall_TeamConceded(int teamNum) {
         plr2 = 1;
     }
     bConceded = 0;
-    if (PLR_HoledOut(plr1) && !Player_IsHoledNotConceded(plr1) &&
-        PLR_HoledOut(plr2) && !Player_IsHoledNotConceded(plr2)) {
+    if (PLR_HoledOut(plr1) && !PLR_HoledOutNotConceded(plr1) &&
+        PLR_HoledOut(plr2) && !PLR_HoledOutNotConceded(plr2)) {
         bConceded = 1;
     }
     return bConceded;

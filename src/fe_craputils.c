@@ -116,7 +116,7 @@ u8 UserInfo_GetUserFlag(SaveProfile* pProfile, int flagType) {
     return BitArray_TestBit(pProfile->aUserFlags, flagType);
 }
 
-// Whether the profile can play as the data: unlocked in the profile, or available to everyone.
+// Whether the profile can play as the golfer: unlocked in the profile, or available to everyone.
 u8 UserInfo_IsGolferAvailable(int nProfile, int golferID) {
     if (golferID < FIRST_CREATED_GOLFER) {
         if (gpSaveData[nProfile].aGolferUnlocked[golferID]) {

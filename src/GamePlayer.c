@@ -208,11 +208,11 @@ s8 PLR_GetStat(Player* pPlayer, int stat, int type) {
         if (PLR_IsAIController(pPlayer->Controller) && pPlayer->data.ID < FIRST_CREATED_GOLFER &&
             (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & SESSION_ALT_ATTRIBUTES))) {
             nBase = (s8)pPlayer->data.crapStats[stat]
-                   + GolferStats_GetBonusStatForModLevel(pPlayer->data.modLevel[stat]);
+                  + GolferStats_GetBonusStatForModLevel(pPlayer->data.modLevel[stat]);
             return_value = nBase;
         } else {
             nBase = (s8)pPlayer->data.baseStats[stat]
-                   + GolferStats_GetBonusStatForModLevel(pPlayer->data.modLevel[stat]);
+                  + GolferStats_GetBonusStatForModLevel(pPlayer->data.modLevel[stat]);
             return_value = nBase;
         }
     }
@@ -362,13 +362,13 @@ u8 PLR_OnTee(int PlayerID) {
     return gPlayers[PlayerID].ball.nLie == LIE_TEE_e;
 }
 
-// Whether the player's ball is in the cup. A conceded hole counts too (Player_IsHoledNotConceded).
+// Whether the player's ball is in the cup. A conceded hole counts too (PLR_HoledOutNotConceded).
 u8 PLR_HoledOut(int PlayerID) {
     return gPlayers[PlayerID].ball.nLie == LIE_INCUP_e;
 }
 
 // Whether the player finished the hole by playing it out, not by conceding it.
-u8 Player_IsHoledNotConceded(int PlayerID) {
+u8 PLR_HoledOutNotConceded(int PlayerID) {
     int bPlayedOut = 0;
 
     if (gPlayers[PlayerID].ball.nLie == LIE_INCUP_e
