@@ -216,8 +216,8 @@ static void Stm_AdvanceReadPos(TPerf* pperf, u32 uLen) {
     pperf->u.stm.uReadPos = uLoop;
 }
 
-// A read is in the track's buffer: sends it on to the voices, unless the track has been stopped or started
-// again since it was asked for.
+// A read is in the track's buffer: sends it on to the voices, unless Stm_Stop has stopped the track, or it
+// has been freed or started again, since it was asked for.
 static void Stm_ReadDoneCB(void* pDst, int nBytes, TPerf* pperf, u8 nId) {
     if (pperf->u.stm.nReadId != nId || pperf->pTmpl == NULL || pperf->pTmpl->data.pPlayList == NULL ||
         pperf->u.stm.pStream == NULL) {
@@ -337,9 +337,10 @@ void Stm_Stop(TPerf* pperf) {
 
 // Runs a streamed track for one frame. It resumes voices left paused by Voc_PauseAll once the disc drive
 // is fine, and starts them once their first blocks are in. While they play it pauses them when they have
-// almost caught up with what has been read, and each time a half of their buffers has been played it queues
-// the next read; at the stream's end it queues silence, and stops the voices half a buffer later. A stopped
-// track with a play list or stream waiting is started again. Returns 0 once it has stopped for good.
+// almost caught up with what has been read. As they start, and each time a half of their buffers has been
+// played, it queues the next read, unless the track is stopping; at the stream's end it queues silence
+// instead, and the time after that it stops the voices. A stopped track with a play list or stream waiting
+// is started again. Returns 0 once it has stopped for good.
 u8 Stm_Tick(TPerf* pperf) {
     u8 bFeed;
     TStmPlayList* plist;
@@ -485,9 +486,10 @@ void Stm_SetPlayList(TPerf* pperf, u8 playlistID) {
     AudLock_Unlock("Stm_SetPlayList");
 }
 
-// Gives a track stream streamID of its play list; STM_STREAM_RANDOM picks one, not the last one again. A
-// track that has started plays it once it has stopped. COMMENT_PLAY_NOW has its voices fade out to bring
-// that on, and COMMENT_PLAY_IF_IDLE drops the stream and whatever else was waiting.
+// Gives a track stream streamID of its play list; STM_STREAM_RANDOM picks one, and not the last
+// one again if the list has others. A track that has started plays it once it has stopped. COMMENT_PLAY_NOW
+// has its voices fade out to bring that on, and COMMENT_PLAY_IF_IDLE drops the stream and whatever else was
+// waiting.
 void Stm_SetStream(TPerf* pperf, u16 streamID, EStmPlayMode mode) {
     TTrack* ptrk;
     TStmPlayList* plist;

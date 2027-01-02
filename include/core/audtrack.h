@@ -345,7 +345,8 @@ typedef struct AudTrackStm {
     u16  nNextStream;           // 0x86   the stream waiting, or STM_STREAM_NONE
     u8   nNextPlayList;         // 0x88   the play list waiting, or STM_PLAYLIST_NONE
     AudTrackStmFlags flags;     // 0x89
-    u8   nReadId;               // 0x8A   tells this start's reads from an older one's; STM_READ_NONE
+    u8   nReadId;               // 0x8A   the id of this start's reads: one with another id is ignored.
+                                //        STM_READ_NONE when it has not started or was stopped (Stm_Stop)
 } AudTrackStm;
 
 // The lists of the tracks in use (gTrkPerfLists).
@@ -556,7 +557,7 @@ typedef struct AudStreamRead {
     u8*  pDst;                  // 0x4
     u32  uLen;                  // 0x8
     u32  uOffset;               // 0xC
-    void (*pfnDone)(void* pDst, int nBytes, TPerf* pTrack, u8 nId);  // 0x10
+    void (*pfnDone)(void* pDst, int nBytes, TPerf* pperf, u8 nId);   // 0x10
     TPerf* pTrack;              // 0x14
     u8   nId;                   // 0x18
     u8   bLegacy;               // 0x19  File_ReadAsyncEx's legacy: always 0 (the callback takes 4 arguments)
@@ -569,7 +570,7 @@ LAYOUT_ASSERT(AudStreamRead, 0x1C);
 // The stream read queue and its buffer.
 typedef struct AudStreamQueue {
     TQueue        queue;        // 0x0
-    u8            bBusy;        // 0x18   a read is under way
+    u8            bBusy;        // 0x18   a read or a block of silence is under way
     AudStreamRead aReads[STM_NUM_READS];    // 0x1C
 } AudStreamQueue;
 LAYOUT_ASSERT(AudStreamQueue, 0xFC);
