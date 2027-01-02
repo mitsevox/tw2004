@@ -8,6 +8,7 @@
 #include "game/modes/mode22.h"
 #include "game/modes/mode26.h"
 #include "core/gameaudio.h"
+#include "core/memcard.h"
 
 #define GUI_MAX_CONTROLLERS 9
 

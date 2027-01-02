@@ -5088,9 +5088,9 @@ static void GM_vSetFEStateB10(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 335, also the round's command 164: whether the card in port pArgs[0] has had an
-// I/O error (fn_8009F728: gbMCCardIOError, set on CARD_RESULT_IOERROR).
+// I/O error (MC_GetCardIOError: gbMCCardIOError, set on CARD_RESULT_IOERROR).
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_8009F728(pArgs[0].i);
+    pResult->i = MC_GetCardIOError(pArgs[0].i);
 }
 
 // Front-end message 336: always answers 0.

@@ -2163,7 +2163,6 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg);
 void EVENT_InitForGame(void);
 void GUI_ClubSelected(void);
 
-void MC_ParkSaveImages(void);
 void Gaud_StopShotClock(void);
 void Gaud_InitTopOfArcBuildup(void);
 void Gaud_ExitTopOfArcBuildup(void);
