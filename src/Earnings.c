@@ -75,8 +75,8 @@ s32 gAwardMessageIds[SAVE_NUM_AWARDS] = {
     9, 17, 2,
 };
 
-// Per finishing place 1..70, its share of a tournament's purse (GM_Earnings_TournamentPayout).
-f32 gTournamentPayoutShares[70] = {
+// Per finishing place from first on, its share of a tournament's purse (GM_Earnings_TournamentPayout).
+f32 gTournamentPayoutShares[PGA_NUM_PAID_PLACES] = {
     0.18f, 0.108f, 0.068f, 0.048f, 0.04f, 0.036f, 0.0335f, 0.031f, 0.029f, 0.027f,
     0.025f, 0.023f, 0.021f, 0.019f, 0.018f, 0.017f, 0.016f, 0.015f, 0.014f, 0.013f,
     0.012f, 0.0112f, 0.0104f, 0.0096f, 0.0088f, 0.008f, 0.0077f, 0.0074f, 0.0071f, 0.0068f,
@@ -157,9 +157,9 @@ static f32 Earnings_StrippedFn(f32 x) {
 }
 
 // A PGA TOUR tournament's prize for finishing place nRow (0 the winner;
-// GM_PgaTourSim_DistributeWinnings pays places 0..69 and splits ties). The winner gets n, the first
-// prize, as it is. Any other place gets its share of the purse nTotal (lbl_80191AA4[nRow]: 18% for
-// first down to 0.2% for 70th) times (1 - n / nTotal) / (1 - 18%), so the other places share what
+// GM_PgaTourSim_DistributeWinnings pays PGA_NUM_PAID_PLACES places and splits ties). The winner gets n,
+// the first prize, as it is. Any other place gets its share of the purse nTotal (lbl_80191AA4[nRow]: 18% for
+// first down to 0.2% for the last) times (1 - n / nTotal) / (1 - 18%), so the other places share what
 // the given first prize leaves as the table shares it; rounded to the nearest $10.
 s32 GM_Earnings_TournamentPayout(int nTotal, int n, int nRow) {
     f32 f;
@@ -562,7 +562,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
 }
 
 // At the end of a round, for a human player with an active profile; nothing in speed golf
-// (GM_IsSpeedGolfMode) or with mulligans. GameManager calls it after the round's last hole outside a
+// (GM_IsSpeedGolfMode) or with mulligans. GameMode.c calls it after the round's last hole outside a
 // playoff (bRoundOver 0) and, with gpGame->bPayRoundGoals, when the game is over (bRoundOver 1).
 // Without bRoundOver the round records are checked first (HighScoreRecords_GetEndOfGameRecord), with a
 // message for each new best (kind 2 or 4 in lbl_80200448, ids in lbl_802004C0). Then the hole goals
@@ -850,10 +850,11 @@ static u8 Earnings_TestBit(u32 uMask, int nBit) {
 // lbl_80200380 after the multipliers, message ids lbl_802003F8), keeping of goals with the same
 // nonzero id only the biggest nValue. Nothing is found in the demo set-up (SESSION_DEMO_SETUP), for
 // a player who cannot earn (GM_Earnings_AwardShotBonusToUser), during a challenge that is not a
-// ladder event, or with mulligans. While it runs the holes still to come count 999 strokes and
-// putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities or Earnings_CheckPuttAwards) the
-// hole counts one more stroke and putt (the ball dropping now), flag tests 2 and 5 are skipped, the
-// PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is posted.
+// ladder event, or with mulligans. While it runs the holes still to come count HOLE_NOT_FINISHED
+// strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities or
+// Earnings_CheckPuttAwards) the hole counts one more stroke and putt (the ball dropping now), flag
+// tests 2 and 5 are skipped, the PGA TOUR awards (23..38) are left out and no EA Sports Bio
+// accomplishment is posted.
 void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     s32 aPrizeIds[10];
     s32 aAwardIds[10];
@@ -872,8 +873,8 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = 999;
-        gPlayers[nPlayer].putts[i] = 999;
+        gPlayers[nPlayer].strokes[i] = HOLE_NOT_FINISHED;
+        gPlayers[nPlayer].putts[i] = HOLE_NOT_FINISHED;
     }
     if (bPreview) {
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
@@ -1028,9 +1029,10 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 // the 18th hole of a full round; with bRoundOver (the game over) only the others. Nothing is found
 // in the demo set-up (SESSION_DEMO_SETUP), for a player who cannot earn
 // (GM_Earnings_AwardShotBonusToUser) or with mulligans. While it runs the holes still to come count
-// 999 strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities) this hole counts
-// one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and the others)
-// predict, the PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is posted.
+// HOLE_NOT_FINISHED strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities)
+// this hole counts one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and
+// the others) predict, the PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is
+// posted.
 void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     s32 aPrizeIds[10];
     s32 aAwardIds[10];
@@ -1050,8 +1052,8 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = 999;
-        gPlayers[nPlayer].putts[i] = 999;
+        gPlayers[nPlayer].strokes[i] = HOLE_NOT_FINISHED;
+        gPlayers[nPlayer].putts[i] = HOLE_NOT_FINISHED;
     }
     if (bPreview) {
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
@@ -2581,8 +2583,8 @@ s32 Earnings_GetHoleAwardId(s32 i) {
 // event) and 15 or more events played: 24 a top 25 in every event played, 25 leading 15 of the 28
 // tour statistics, 26 leading the par 3, 4 and 5 birdie statistics, 27 over 4.25 birdies a round,
 // 30 under par in every event played, 33 a scoring average under 68.17. The others at any time: 23
-// more than 18 holes in one (SaveProfile.nHolesInOne), 28 GameMode5's PlayNow_GetCalendarFlag with
-// the best medal (PlayNow_GetMedal 0), 29 leading the career money list, 31 tour.nWinStreak over
+// more than 18 holes in one (SaveProfile.nHolesInOne), 28 gold in the special Play Now challenge
+// (PlayNow_IsSpecialChallenge, PlayNow_GetMedal), 29 leading the career money list, 31 tour.nWinStreak over
 // 11, 32 a round under 59 strokes, 34 more than 100 events (nEventsStarted) with over 28% won, 35
 // nParRoundStreak over 66, 36 nMajorWins over 18, 37 ten or more wins in a season, 38 more season
 // winnings than Tiger Woods's $9,188,321 of 2000.
@@ -2650,8 +2652,8 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
             return 1;
         }
         return 0;
-    case 28:
-        if (PlayNow_GetCalendarFlag() && PlayNow_GetMedal() == 0) return 1;
+    case AWARD_SPECIAL_CHALLENGE:
+        if (PlayNow_IsSpecialChallenge() && PlayNow_GetMedal() == CHALLENGE_MEDAL_GOLD) return 1;
         return 0;
     case 29:
         return GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, GM_PGA_STAT_CAREER_WINNINGS) != 0;

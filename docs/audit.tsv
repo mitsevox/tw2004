@@ -47,7 +47,7 @@ GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	done	38653f9f	claude-review
 GameMode.c	open		
-GameMode11.c	open		
+GameMode11.c	done	80e3c3cb	claude-review
 GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	done	3f3b0512	claude-review
 GameMode26.c	done	f864457b	claude-review
@@ -55,7 +55,7 @@ GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
-GameModeCore.c	open		
+GameModeCore.c	done	e19cf60b	claude-review
 GameModeDriverPGATour.c	open		
 GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
 GameMode_AlternateShot.c	done	984487ba	claude-review
@@ -153,7 +153,7 @@ MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
-PGATourSimulation.c	open		
+PGATourSimulation.c	done	cc4f5819	claude-review
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review

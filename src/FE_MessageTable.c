@@ -1072,8 +1072,8 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[691] = LadderMenu_GetNodeState;
     gFEMessageHandlers[692] = GM_vSetLongDriveOptions;
     gFEMessageHandlers[693] = FE_IsSherwoodTargetEntered;
-    gFEMessageHandlers[694] = FE_SetPlayNowCalendarFlag;
-    gFEMessageHandlers[695] = FE_GetPlayNowCalendarFlag;
+    gFEMessageHandlers[694] = FE_SetPlayNowSpecialChallenge;
+    gFEMessageHandlers[695] = FE_IsPlayNowSpecialChallenge;
     gFEMessageHandlers[696] = GM_vTrophyRoomGetStatus;
     gFEMessageHandlers[697] = PGASponsor_PickStartingSponsor;
     gFEMessageHandlers[698] = PGASponsor_CollectItems;
@@ -2640,7 +2640,7 @@ static void GM_vFEMessage140_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 141: how many challenge groups in a row, from the first, save profile pArgs[0]
-// has a medal in (aMedal not 3): the count stops at the first group without one.
+// has a medal in: the count stops at the first group without one.
 static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
@@ -3156,8 +3156,8 @@ static void GM_vGetProfileNumLadderEventsWon(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = n;
 }
 
-// Front-end message 175: one per challenge group save profile pArgs[0] has any medal in (aMedal not
-// 3), plus one when it has a TOUR card (nTourCardLevel 1 or more).
+// Front-end message 175: one per challenge group save profile pArgs[0] has any medal in, plus one
+// when it has a TOUR card (nTourCardLevel 1 or more).
 static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
@@ -3174,38 +3174,36 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = n;
 }
 
-// Front-end message 176: how many challenge groups save profile pArgs[0] has medal 2 in (aMedal: 0
-// the best, 3 none).
+// Front-end message 176: how many challenge groups save profile pArgs[0] has bronze in.
 static void GM_vCountMedal2(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 2) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_BRONZE) {
             n++;
         }
     }
     pResult->i = n;
 }
 
-// Front-end message 177: how many challenge groups save profile pArgs[0] has medal 1 in (aMedal: 0
-// the best, 3 none).
+// Front-end message 177: how many challenge groups save profile pArgs[0] has silver in.
 static void GM_vCountMedal1(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 1) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_SILVER) {
             n++;
         }
     }
     pResult->i = n;
 }
 
-// Front-end message 178: how many challenge groups save profile pArgs[0] has the best medal (0) in,
-// plus one when it has a TOUR card (nTourCardLevel 1 or more).
+// Front-end message 178: how many challenge groups save profile pArgs[0] has gold in, plus one when it
+// has a TOUR card (nTourCardLevel 1 or more).
 static void GM_vCountBestMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
@@ -3215,7 +3213,7 @@ static void GM_vCountBestMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
         n = 1;
     }
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 0) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_GOLD) {
             n++;
         }
     }
@@ -3521,7 +3519,7 @@ static void GM_vFEMessage198_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 199: the best medal save slot pArgs[0]'s profile has won in challenge group
-// pArgs[1] (SaveProfile.aMedal: 0 the best, 3 none).
+// pArgs[1] (a MedalType).
 static void GM_vGetChallengeMedal(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].aMedal[pArgs[1].i];
 }
@@ -5888,7 +5886,7 @@ static void GM_vPlayNowGetGroupDescription(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 682: profile pArgs[0]'s best medal in Play Now challenge group pArgs[1],
-// counted from 1 (SaveProfile.aMedal: 0 the best, 3 none).
+// counted from 1 (a MedalType).
 static void GM_vPlayNowGetGroupMedal(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].aMedal[pArgs[1].i - 1];
 }

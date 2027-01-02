@@ -104,6 +104,8 @@ typedef struct PGATourSeason_EventData {
 #define PGA_USER_ENTRANT    0       // the player's entrant number, when in a tournament's field
 #define PGA_MAX_ENTRANTS    128     // the table of a tournament's field
 #define PGA_MIN_ENTRANTS    100     // the smallest field
+#define PGA_CUT_PLACE       70      // the last place that makes the cut, ties included
+#define PGA_NUM_PAID_PLACES 70      // the places with a share of the purse
 
 // One golfer's season counts, from which each tour statistic is worked out (0x58 bytes). The
 // profile keeps one per tour golfer (PGATourSimulation.c simulates the pros'); the player's round
@@ -142,8 +144,8 @@ typedef struct GM_Pga_StatCounts {
     u16  nPar5Strokes;          // 0x3C
     u8   unk3E[2];
     u32  seasonWinnings;        // 0x40
-    u32  monthlyWinnings;       // 0x44  the leader at a month's end gets that month's award, then
-                                //       every golfer's is cleared
+    u32  monthlyWinnings;       // 0x44  at a month's end the player gets that month's award if no pro
+                                //       has more, then every golfer's is cleared
                                 //       (GM_PgaTourSim_CheckEndOfTournamentAward)
     u16  nSeasonWins;           // 0x48
     u8   playerOfYearPoints;    // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
@@ -354,6 +356,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
+#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
+#define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
@@ -443,9 +447,9 @@ typedef struct SaveProfile {
     u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
     s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
-    s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
-    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group (0
-                                //          best, 3 none)
+    s32  nUnreadMedal;          // 0x05168  set to CHALLENGE_MEDAL_NONE with the medals by the profile setup
+    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group
+                                //          (MedalType)
     u8   unk51E0[4];
     u16  aMedalDate[SAVE_NUM_CHALLENGE_GROUPS]; // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];

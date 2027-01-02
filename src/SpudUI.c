@@ -4,8 +4,8 @@
 #include "golfer.h"
 #include "game.h"
 
-// A hole with this many putts or more is left out of the putting statistics: 999 is stored for a hole the
-// player gave up or ran out of strokes on.
+// A hole with this many putts or more is left out of the putting statistics: HOLE_NOT_FINISHED is stored
+// for a hole the player gave up or ran out of strokes on.
 #define GUI_SPUD_PUTTS_NOT_COUNTED 10
 
 static u8 gSpecialHUDStatShown[GUI_SPUD_NUM_STATS];     // per statistic: already shown this hole
