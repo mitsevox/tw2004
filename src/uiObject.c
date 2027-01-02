@@ -368,8 +368,8 @@ static void UI_Obj_DrawSpinModel(void) {
     gUIObjLights.apLights[0]->u.ambient.vColor[1] = gUIObjLightGreen;
     gUIObjLights.apLights[0]->u.ambient.vColor[2] = gUIObjLightBlue;
     gUIObjLights.apLights[0]->u.ambient.vColor[3] = 0.0f;
-    LI_LoadLightGroup(&gUIObjLights);
-    fn_8006EADC(gpUIObjModel);
+    LI_vApplyLightingEnvironment(&gUIObjLights);
+    LI_SetGXObjectLights(gpUIObjModel);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(1);
     RenderState_SetConstantAlpha(255.0f * gUIObjAlpha);
@@ -380,7 +380,7 @@ static void UI_Obj_DrawSpinModel(void) {
     RenderState_SetClipMode(GX_CLIP_DISABLE);
     RenderState_Flush();
     UI_Obj_DrawMesh(gpUIObjModel->pModel->apLod[0]);
-    fn_8006ED70();
+    LI_ResetGXLights();
 }
 
 // Make pLens the current render context's lens (GoRenderCtx_Gc.c RC_vSetRenderCtxCamera).

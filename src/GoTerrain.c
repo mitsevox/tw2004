@@ -55,7 +55,7 @@ static void  Ter_DrawMeshCurrentPart(UObjMesh* pMesh);
 static void  Ter_ResetObjectRenderState(void);
 static f32*  Ter_GetMeshBounds(UObjMesh* pMesh);
 static u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
-static void  LF_SetCurrentDefaultLights(void);
+static void  LF_vInitStandardLightingEnvironment(void);
 static void  Ter_DrawGrassPatches(int nRenderPass);
 static void  Ter_DrawGrassPatchesPass3(void);
 static void  Ter_BuildGrassPatchList(void* pUnused);
@@ -1992,7 +1992,7 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
     LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_DEFAULT);
-    LF_SetCurrentDefaultLights();
+    LF_vInitStandardLightingEnvironment();
     LF_ResetCurrentFogSettings();
     pGlow = gTerRenderer.pCourse->pGlow;
     if (pGlow != NULL) {
@@ -2494,10 +2494,10 @@ void LF_ResetCurrentFogSettings(void) {
     FG_SetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
 
-// Gives the current light-fog environment the default lights (fn_8006EDC0).
+// Gives the current light-fog environment the default lights (LI_vInitLightingEnvironment).
 // Ter_CourseLoadCallback calls it for LF_ENV_DEFAULT.
-static void LF_SetCurrentDefaultLights(void) {
-    fn_8006EDC0(&LF_spGetCurrentLightFogEnvironment()->group);
+static void LF_vInitStandardLightingEnvironment(void) {
+    LI_vInitLightingEnvironment(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
 // Hands the renderer the blended fog: its colour, a start at 0.375 x its distance and an end at

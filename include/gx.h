@@ -236,9 +236,13 @@ typedef struct GXTexRegion {
 // The channels lighting makes (GXChannelID), where their colors come from (GXColorSrc), and their
 // lighting (GXDiffuseFn, GXAttnFn).
 #define GX_AF_NONE    2
+#define GX_ALPHA0     2
+#define GX_COLOR0     0
 #define GX_COLOR0A0   4
 #define GX_COLOR_NULL 0xFF
+#define GX_DF_CLAMP   2
 #define GX_DF_NONE    0
+#define GX_LIGHT0     1     // light n's bit is GX_LIGHT0 << n
 #define GX_SRC_REG    0
 #define GX_SRC_VTX    1
 

@@ -23,7 +23,7 @@ void LF_vInitModule(void) {
         spLightFogEnvironment++;
     }
     LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
-    LF_LoadCurrentLights();
+    LF_vApplyLightingEnvironment();
     LF_UseCurrentFogSettings();
 }
 

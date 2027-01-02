@@ -876,7 +876,7 @@ void FE_vUpdateGolferAll(void) {
                 LF_vSetLightModifiers(pLight);
             }
         }
-        LF_LoadCurrentLights();
+        LF_vApplyLightingEnvironment();
     }
     LF_UseCurrentFogSettings();
 }

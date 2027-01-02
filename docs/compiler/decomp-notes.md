@@ -886,7 +886,7 @@ The fixes that come up most often. Each points to its full entry below.
   code is a `goto` to a label after that code (char GetTerrainHeightAndNormal); a duplicated tail is
   written twice (`if (n < 30) { if (x) return 1; return t; } return t;`, fe_craputils UserInfo_IsGolferAvailable).
 - **[verified] A switch's compare tree shows its empty cases**: add `case 0: case 3: break;` to get it
-  (GoAnimalActors ActAnimal_Update, GoLighting fn_8006E7A4); a one-case switch with default gives `beq A; b B`
+  (GoAnimalActors ActAnimal_Update, GoLighting LI_vUseLightingEnvironment); a one-case switch with default gives `beq A; b B`
   where if/else gives `bne` (char_state UpdateSKAState).
 - **[verified] Block-scoped locals per switch case** allocate differently from one function-level local
   (EventInfo PGATourPopup_GetRow_EventInProgress); case labels merged into `default` (`case 3: default:`) reshape the compare
@@ -1006,7 +1006,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A shared product kept in a local sets the `fmadds` operand order** (UMatFlt mat44flt_EulerAngles).
 - **[verified] Angles: write `x / 180.0f * PI`, not `DEG(x)`.** MWCC rounds some `DEG()` products one bit
   off EA's constants (175, -17, -5 degrees); objdiff masks it, constcheck catches it (GoLighting
-  fn_8006EDC0).
+  LI_vInitLightingEnvironment).
 - **[verified] `(int)` before a float-to-u8 conversion** gives `fctiwz` + `clrlwi` (GoComicCam ComicCam_Init9ScreenRapidMode).
 - **[verified] `(u32)` of a float held in a local calls `__cvt_fp2unsigned`**; the same cast of a literal is
   folded (DynChain DynChain_CalcSwaySpeed 75.5 -> 95.4).
