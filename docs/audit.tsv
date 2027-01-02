@@ -41,7 +41,7 @@ FE_Manager.c	open
 FE_MessageTable.c	open		
 FE_PGATourMessages.c	done	8eea52bd6	claude-review
 FE_TrophyRoom.c	done	66dfd6ca	claude-review
-FEgolferanim.c	open		
+FEgolferanim.c	done	2675f3cb7	claude-review
 GameAudio.c	open		
 GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
