@@ -1421,7 +1421,7 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
         CameraController_SetCameraMode(pV, CAMMODE_IN_HOLE, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
     }
     if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION) {
-        if ((fn_80062C1C(gPlayers[nPlayer].pCharacterAnim) != 0
+        if ((Character_IsAnimationPaused(gPlayers[nPlayer].pCharacterAnim) != 0
              || fn_80062C10(gPlayers[nPlayer].pCharacterAnim) != 0) &&
             !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
             GolfCamera_CutToGolferDoneAnimatingCam(pV, nPlayer);
@@ -1494,8 +1494,8 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         !SKABlender_IsNotSingleSKA(&gPlayers[nPlayer].pCharacterAnim->blend)) {
         CameraController_SetCameraMode(pV, CAMMODE_POST_SHOT, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
     }
-    if ((fn_80062C1C(gPlayers[nPlayer].pCharacterAnim) != 0 || fn_80062C10(gPlayers[nPlayer].pCharacterAnim)
-         != 0) &&
+    if ((Character_IsAnimationPaused(gPlayers[nPlayer].pCharacterAnim) != 0
+         || fn_80062C10(gPlayers[nPlayer].pCharacterAnim) != 0) &&
         CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION
                 && !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
         GolfCamera_CutToGolferDoneAnimatingCam(pV, nPlayer);
@@ -1512,7 +1512,8 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         if (CameraController_IsFadeOn(pV)) return;
         if (!GolfCamera_IsPostShotCamFinalCutDone(pV)
             && CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION) {
-            if (!(fn_80062C28(gPlayers[nPlayer].pCharacterAnim) >= gpCamTuning->fFadeTime / 2.0f ||
+            if (!(Character_GetAnimationTimeLeft(gPlayers[nPlayer].pCharacterAnim)
+                      >= gpCamTuning->fFadeTime / 2.0f ||
                   pV->script.fScriptTime > 1.0f)) {
                 return;
             }
@@ -1889,10 +1890,10 @@ static void STATEFUNC_InitialFlyByUpdate(int nPlayer) {
             if (Input_AnyPadPressed(Input_uiMap(INPUT_ANY, 0)) || fn_80062B90()) {
                 if (fn_80062B88(nPlayer)) {
                     bDone = 1;
-                    fn_80062B84(0);
+                    STATEFUNC_NotifySkipOrQuit_Empty(0);
                     Gaud_StopComment();
                 } else if (fn_80062B7C()) {
-                    fn_80062B84(0);
+                    STATEFUNC_NotifySkipOrQuit_Empty(0);
                 }
             }
         }
@@ -2128,7 +2129,9 @@ static u8 fn_80062B7C(void) {
     return 1;
 }
 
-void fn_80062B84(int a) {
+// Does nothing. Called with 0 when a button is pressed during the hole flyover, and with 6 when a
+// player leaves an online round.
+void STATEFUNC_NotifySkipOrQuit_Empty(int a) {
 }
 
 static u8 fn_80062B88(int nPlayer) {
@@ -2171,12 +2174,13 @@ int fn_80062C10(Character* pChar) {
     return pChar->anim.uFlags & SKATIME_AT_END;
 }
 
-int fn_80062C1C(Character* pChar) {
+// Whether the animation is held where it is.
+int Character_IsAnimationPaused(Character* pChar) {
     return pChar->anim.uFlags & SKATIME_HELD;
 }
 
 // How far the animation still has to run.
-f32 fn_80062C28(Character* pChar) {
+f32 Character_GetAnimationTimeLeft(Character* pChar) {
     return pChar->anim.fEnd - pChar->anim.fTime;
 }
 
