@@ -11,42 +11,64 @@
 
 struct TGD_TerrainInfo;
 struct TStreamData;
-struct UObjMesh;                    // dynobj.h: the hole data is a tree of them
-                                    // (Ter_GetMeshNext..Ter_GetHoleModelRoot)
+struct UObjMesh;                    // dynobj.h: the hole's model is a tree of them
+struct UObjModelRoot;
 
-// A patch of ground to draw (0x34 bytes). Ter_BuildPatchLists fills
-// Ter_TerrainRendererMgr.pPatchList with them and chains each into pSortedPatchList by the bits of
-// uGroundFlags2.
+// The passes a view's ground is drawn in, in this order.
+enum {
+    TER_PASS_0 = 0,                 // most of the ground
+    TER_PASS_1 = 1,
+    TER_PASS_LAKES = 2,             // the lakes' surfaces, drawn without depth writes
+    TER_NUM_PASSES = 3
+};
+
+#define TER_NUM_LAYERS 4        // the layers a patch's ground can have, drawn one over the other
+#define TER_NUM_CLIP_LISTS 3    // DC_CLIP_PARTLY_IN_VIEW to DC_CLIP_IN_VIEW
+
+// A patch of ground to draw. Ter_BuildPatchLists makes one for each patch in view and chains it into
+// Ter_TerrainRendererMgr.pSortedPatchList once for each layer its ground has.
 typedef struct Ter_PatchReference {
-    void*  pGround;             // 0x00
-    void*  pObjects;            // 0x04
-    f32    fDistance;           // 0x08  from the camera, less the radius
+    struct UObjMesh* pGround;   // 0x00
+    struct UObjMesh* pObjects;  // 0x04  holds its object lists; NULL: it has no objects
+    f32    fDistance;           // 0x08  from the camera to its bounding sphere, 0 inside it
     f32    fBoundingRadius;     // 0x0C
-    s32    eClipMethod;         // 0x10  how it is clipped (0..2; 3, off screen, is not listed): the
-                                //       last index of its pSortedPatchList rows
-    s32    iRenderPass;         // 0x14  0..2: the first index of its pSortedPatchList rows
-    s32    uGroundFlags3;       // 0x18  } bytes of its model (Ter_GetMeshFlags 3, 2, 1)
-    s32    uGroundFlags2;       // 0x1C  }   bits 0x1, 0x2, 0x4: the passes it is drawn in; with 0x80,
-    s32    uPatchFlags1;        // 0x20  }   the lists it goes in
-    struct Ter_PatchReference* pNext[4];   // 0x24  the next in each of its lists
+    s32    eClipMethod;         // 0x10  DC_EClippingMethod
+    s32    iRenderPass;         // 0x14  TER_PASS_*
+    s32    uGroundFlags3;       // 0x18  flag byte 3 of its ground's mesh
+    s32    uGroundFlags2;       // 0x1C  flag byte 2 of its ground's mesh: TER_GROUND_F2_*
+    s32    uPatchFlags1;        // 0x20  flag byte 1 of its own mesh: TER_PATCH_F1_*
+    struct Ter_PatchReference* pNext[TER_NUM_LAYERS];   // 0x24  the next in each layer's list
 } Ter_PatchReference;
 LAYOUT_ASSERT(Ter_PatchReference, 0x34);
 
-// An object to sort by distance (0x30 bytes).
+// Ter_PatchReference.uPatchFlags1.
+#define TER_PATCH_F1_PINS   0x0F    // the pin positions it is used with, a bit each; none: all of them
+#define TER_PATCH_F1_PASS_1 0x40    // drawn in TER_PASS_1
+#define TER_PATCH_F1_LAKE   0x80    // a lake's surface, drawn in TER_PASS_LAKES
+
+// Ter_PatchReference.uGroundFlags2.
+#define TER_GROUND_F2_LAYER_0 0x01  // } it has this layer
+#define TER_GROUND_F2_LAYER_1 0x02  // }
+#define TER_GROUND_F2_LAYER_2 0x04  // }
+#define TER_GROUND_F2_LAYER_3 0x80  // }
+#define TER_GROUND_F2_NOT_IN_SPLIT_SCREEN 0x08  // layer 3 is not drawn in split screen
+
+#define TER_NUM_LODS 3          // an object's levels of detail, 0 the finest
+
+// A course object that may be drawn this frame, to sort by distance (Ter_AddPatchObjects).
 typedef struct Ter_ObjectReference {
-    struct UObjMesh* apObject[3];   // 0x00  its model at each level of detail
-                                    //       (Ter_BuildObjectDrawLists)
-    struct Ter_PatchReference* pContainerPatch; // 0x0C  the patch it is in (Ter_AddPatchObjects)
-    f32  fDistanceSquared;      // 0x10  the sort key (Ter_SortObjects, smallest first)
-    f32  fXZDistanceSquared;    // 0x14  } Ter_BuildObjectDrawLists draws it opaque when this is beyond
-    f32  fDistanceAhead;        // 0x18  }   fXZDistanceToClosestBallSquared and fDistanceAhead is above 0
-    s8   nLODs;                 // 0x1C  how many levels of detail its model has
+    struct UObjMesh* apObject[TER_NUM_LODS];    // 0x00  its mesh at each level of detail
+    struct Ter_PatchReference* pContainerPatch; // 0x0C  the patch it is in; nothing reads it
+    f32  fDistanceSquared;      // 0x10  from the camera to its bounds, 0 inside them
+    f32  fXZDistanceSquared;    // 0x14  from the camera to its center, across the ground
+    f32  fDistanceAhead;        // 0x18  how far in front of the camera its center is
+    s8   nLODs;                 // 0x1C  1 or TER_NUM_LODS: how many of apObject are set
     s8   iOpaqueLOD;            // 0x1D  the level drawn opaque
     s8   iTranslucentLOD;       // 0x1E  the level faded in over it
     u8   unk1F;
     f32  fAlpha;                // 0x20  how far the fade has gone, 0..1
     s32  iGlobalObjectIndex;    // 0x24  its row of pObjectStateList
-    s32  eClipMethod;           // 0x28
+    s32  eClipMethod;           // 0x28  DC_EClippingMethod
     u8   unk2C[0x30 - 0x2C];
 } Ter_ObjectReference;
 LAYOUT_ASSERT(Ter_ObjectReference, 0x30);
@@ -66,9 +88,25 @@ typedef struct Ter_ObjectDrawData {
 } Ter_ObjectDrawData;
 LAYOUT_ASSERT(Ter_ObjectDrawData, 0x20);
 
-#define TER_NUM_OBJECTS 650     // Ter_TerrainRendererMgr.pObjectStateList's length
+#define TER_NUM_OBJECTS 650     // the course objects there is room for: the length of
+                                // Ter_TerrainRendererMgr.pObjectStateList
 
-// The state of one course object (0x40 bytes). Found by patch:
+// Ter_ObjectFadeState.nFadeState. Nothing starts a fade (TER_FADING_OUT or TER_FADING_IN), so every
+// object stays TER_FADED_IN.
+typedef enum Ter_EObjectFadeDirection {
+    TER_FADING_OUT = 0,
+    TER_FADED_OUT = 1,
+    TER_FADING_IN = 2,
+    TER_FADED_IN = 3
+} Ter_EObjectFadeDirection;
+
+// How far an object has faded into one view. Only Ter_AnimateObjects reads it.
+typedef struct Ter_ObjectFadeState {
+    f32  fFade;                 // 0x0  0..1; 1 when nFadeState is TER_FADED_IN
+    s32  nFadeState;            // 0x4  Ter_EObjectFadeDirection
+} Ter_ObjectFadeState;
+
+// The state of one course object. Found by patch:
 // iPatchFirstObjectInstanceIndex[patch] + the object's number in it.
 typedef struct Ter_ObjectState {
     f32  fPeriod;               // 0x00  Ter_vInitModule: fTreeMinPeriod plus a random share of
@@ -82,18 +120,15 @@ typedef struct Ter_ObjectState {
     f32  fPoseChangeTimer;      // 0x14  nPose stays as it is while this is above 0
     s32  nPose;                 // 0x18  the child mesh that is drawn (Ter_AddObjectDraw)
     s32  nTargetPose;           // 0x1C  the pose nPose is stepped to (gTerCrowdPoseSteps)
-    s32  aFlags[4];             // 0x20  four flag words read from the object's model (Ter_GetMeshFlags, 0..3)
-    struct {
-        f32  fFade;             // 0x0   goes to 1 or 0 at 4 a second (Ter_AnimateObjects);
-                                //       Ter_BuildObjectDrawLists sets 1 and nFadeState 3 for an object it
-                                //       draws opaque
-        s32  nFadeState;        // 0x4   0 fading out, 1 out, 2 fading in, 3 in
-    } aView[VIEWCONTROLLER_NUM_COURSE_VIEWS];   // 0x30  one per view
+    s32  aFlags[4];             // 0x20  the first four flag bytes of its mesh (UOBJMESH_F0_* to
+                                //       UOBJMESH_F3_*), copied when it is put in the sort list
+    Ter_ObjectFadeState aView[VIEWCONTROLLER_NUM_COURSE_VIEWS];   // 0x30  one per view
                                 //       (Ter_TerrainRendererMgr.iCurrentViewContext)
 } Ter_ObjectState;
 LAYOUT_ASSERT(Ter_ObjectState, 0x40);
 
-// A level of detail's distance range.
+// The distances a level of detail is drawn between. Two levels' ranges overlap: an object in the
+// overlap fades from one to the other.
 typedef struct Ter_LODPlane {
     f32  fBegin;                // 0x0
     f32  fEnd;                  // 0x4
@@ -108,30 +143,41 @@ typedef struct TerPosData {
     u8   nIndex;                // 0x1C  its row of TGD_TerrainInfo.tee or TGD_TerrainInfo.pin
 } TerPosData;
 
-// What Ter_BeginRender hands to row 4 of the table SD_SetShaderTypeParameters calls through: four
-// values that swing between 0 and 1 over cycles of different lengths, and the frame count they were made for.
+// What SD_TYPE_PRELIT_RGBA_UV_ANIMATION's objects are drawn with (Ter_SetDrawState).
 typedef struct TerWaveData {
-    f32  aWave[4];              // 0x00
-    u32  nFrame;                // 0x10  gSession.nFrameCount
+    f32  aUnreadWaves[4];       // 0x00  waves between 0 and 1, each slower than the last
+    u32  nFrame;                // 0x10  gSession.nFrameCount, which the texture animations are moved to
 } TerWaveData;
 
-// The data of the 'tLOD' chunk (Ter_LODLoadCallback); only two values are read.
+// The data of the 'tLOD' chunk (Ter_LODLoadCallback).
 typedef struct TerLODData {
     u8   unk0[0xC];
-    f32  fNear;                 // 0xC  } made whole numbers into gTerLODDataNear and gTerLODDataFar
-    f32  fFar;                  // 0x10 }
+    f32  fLOD1Begin;            // 0xC  } the distances where levels of detail 1 and 2 start to show
+    f32  fLOD2Begin;            // 0x10 }
 } TerLODData;
 
-// The terrain renderer (0x11C8 bytes). Ter_GetTGD returns pCourse.
+// The lengths of Ter_TerrainRendererMgr's lists.
+#define TER_MAX_PATCHES 1024            // pPatchList and iPatchFirstObjectInstanceIndex
+#define TER_MAX_POST_DRAW_PATCHES 20    // pPostDrawTerrainList
+#define TER_MAX_TRANSLUCENT_OBJECTS 200 // pTranslucentObjectList
+#define TER_MAX_NEARBY_OBJECTS 70       // pNearbyObjectList
+#define TER_MAX_DEFERRED_ITEMS 50       // pDeferredItemsList
+#define TER_MAX_PANORAMA_ITEMS 300      // pPanoramaItemsList
+#define TER_MAX_POST_DRAW_ITEMS 400     // pPostDrawItemsList
+#define TER_MAX_GRASS_PATCHES 128       // xpGrassPatchList
+
+// The terrain renderer. Ter_GetTGD returns pCourse.
 typedef struct Ter_TerrainRendererMgr {
-    void*        pCurrentHoleData;              // 0x000  made from the 'ter ' chunk's data
-                                                //        (LLObj_CreateModel)
+    struct UObjModelRoot* pCurrentHoleData;     // 0x000  the hole's model, made from the 'ter ' chunk;
+                                                //        NULL until loaded. Its root holds a mesh per
+                                                //        patch (dynobj.h UObjMesh)
     struct TStreamData* pCurrentHoleDataStreamData;     // 0x004  the 'ter ' chunk
     struct TGD_TerrainInfo* pCourse;                 // 0x008  NULL until loaded
     struct TStreamData* pCourseStreamData;      // 0x00C  the chunk pCourse came in
     Ter_PatchReference*  pPatchList;            // 0x010  iTotalPatches of them
     Ter_PatchReference*  pPostDrawTerrainList;  // 0x014  iTotalPostDrawTerrainPatches of them
-    Ter_ObjectReference* pObjectSortList;       // 0x018  iTotalSortObjects of them
+    Ter_ObjectReference* pObjectSortList;       // 0x018  iTotalSortObjects of them (at most
+                                                //        TER_NUM_OBJECTS, like pOpaqueObjectList)
     Ter_ObjectDrawData*  pOpaqueObjectList;     // 0x01C  } iOpaqueObjects of them, and so on
     Ter_ObjectDrawData*  pTranslucentObjectList;    // 0x020  }
     Ter_ObjectDrawData*  pNearbyObjectList;     // 0x024  }
@@ -139,33 +185,39 @@ typedef struct Ter_TerrainRendererMgr {
     Ter_ObjectDrawData*  pPanoramaItemsList;    // 0x02C  }
     Ter_ObjectDrawData*  pPostDrawItemsList;    // 0x030  }
     Ter_ObjectState*     pObjectStateList;      // 0x034  TER_NUM_OBJECTS of them
-    Ter_PatchReference*  pSortedPatchList[3][4][3];     // 0x038  the heads of the patch lists
-    s32          iPatchFirstObjectInstanceIndex[1024];  // 0x0C8  a patch's first object in pObjectStateList
+    Ter_PatchReference*  pSortedPatchList[TER_NUM_PASSES][TER_NUM_LAYERS][TER_NUM_CLIP_LISTS];
+                                                // 0x038  the heads of the patch lists, by pass, layer and
+                                                //        clip method; layer 3's are all in TER_PASS_0
+    s32          iPatchFirstObjectInstanceIndex[TER_MAX_PATCHES];   // 0x0C8  a patch's first object in
+                                                //        pObjectStateList
     s32          iTotalPatches;                 // 0x10C8
-    s32          iTotalPostDrawTerrainPatches;  // 0x10CC
+    s32          iTotalPostDrawTerrainPatches;  // 0x10CC  always 0: nothing adds to the list
     s32          iTotalSortObjects;             // 0x10D0
     s32          iOpaqueObjects;                // 0x10D4
     s32          iTranslucentObjects;           // 0x10D8
     s32          iNearbyObjects;                // 0x10DC
     s32          iDeferredItems;                // 0x10E0
     s32          iPostDrawItems;                // 0x10E4
-    f32          xCameraReferencePos[4];        // 0x10E8
-    f32          xCameraLookVector[4];          // 0x10F8
-    f32          fXZDistanceToClosestBallSquared;   // 0x1108
-    f32          fCameraMinHalfFieldOfViewTan;  // 0x110C
-    Ter_LODPlane LODPlanes[3];                  // 0x1110  filled by Ter_SetLODPlanes
+    f32          xCameraReferencePos[4];        // 0x10E8  the camera's position
+    f32          xCameraLookVector[4];          // 0x10F8  the way it looks
+    f32          fXZDistanceToClosestBallSquared;   // 0x1108  from the camera, across the ground
+    f32          fCameraMinHalfFieldOfViewTan;  // 0x110C  of the smaller of the view's two angles
+    Ter_LODPlane LODPlanes[TER_NUM_LODS];       // 0x1110  filled by Ter_SetLODPlanes
     s32          iLOD0End;                      // 0x1128
     s32          iLOD1Begin;                    // 0x112C
     s32          iLOD1End;                      // 0x1130
     s32          iLOD2Begin;                    // 0x1134
     f32          fDetailMipmapBias;             // 0x1138
     f32          fLakeSurfaceMipmapBias;        // 0x113C
-    f32          fDefaultObjectMipmapBias[3];   // 0x1140  a row of gTerCourseMipmapBias
+    f32          fDefaultObjectMipmapBias[TER_NUM_LODS];    // 0x1140  a row of gTerCourseMipmapBias
                                                 //         (Ter_SetCourseMipmapBias)
-    u8           bObjectTestMode;               // 0x114C
+    u8           bObjectTestMode;               // 0x114C  draw only the model's objects: nothing turns
+                                                //         it on
     u8           unk114D[3];
     s32          iCurrentViewContext;           // 0x1150  a view number (ViewController_GetCameraControl)
-    s32          iLowLODListOffset;             // 0x1154  -1 once unloaded
+    s32          iLowLODListOffset;             // 0x1154  a patch's object lists 1 + this and 2 + this are
+                                                //         levels of detail 1 and 2; -1 until the hole's
+                                                //         first objects are seen
     f32          fTreeOverdrive;                // 0x1158
     f32          fTreeMinPeriod;                // 0x115C
     f32          fTreeDiffPeriod;               // 0x1160
@@ -179,20 +231,22 @@ typedef struct Ter_TerrainRendererMgr {
     f32          fCrowdFadeDistanceMax;         // 0x1180
     s32          iCrowdPose;                    // 0x1184
     f32          fCrowdInterpValue;             // 0x1188
-    f32          fGolferDistanceToCup;          // 0x118C
-    f32          fCrowdFullMaxDistanceFromGolfer;   // 0x1190
-    f32          fCrowdHalfMaxDistanceFromGolfer;   // 0x1194
-    f32          fTreeDampingDistance;          // 0x1198
+    f32          fGolferDistanceToCup;          // 0x118C  nothing reads it
+    f32          fCrowdFullMaxDistanceFromGolfer;   // 0x1190  } in yards: the whole crowd is drawn up to
+    f32          fCrowdHalfMaxDistanceFromGolfer;   // 0x1194  } the first, part of it up to the second
+    f32          fTreeDampingDistance;          // 0x1198  squared
     f32          fTreeDampingMaxForce;          // 0x119C
-    f32          fFOVScale;                     // 0x11A0
+    f32          fFOVScale;                     // 0x11A0  how much farther off things show their detail:
+                                                //         1 for a 60-degree lens, more when zoomed in
     f32          fDistanceCullYardsBase;        // 0x11A4
-    f32          fDistanceCullFrameYardsSquared;    // 0x11A8  (fFOVScale x fDistanceCullYardsBase)^2
+    f32          fDistanceCullFrameYardsSquared;    // 0x11A8  UOBJMESH_F2_POST_DRAW objects farther from
+                                                //         the camera are not drawn this frame
     u8           boManageZUpdate;               // 0x11AC  Ter_SetZWrite passes its value on only when set
     u8           unk11AD[3];
-    s32          eTerrainFilterMin;             // 0x11B0
-    s32          eTerrainFilterMag;             // 0x11B4
-    s32          eObjectFilterMin;              // 0x11B8  } passed on to Ter_DrawObjectList, which does not
-    s32          eObjectFilterMag;              // 0x11BC  } read them
+    s32          eTerrainFilterMin;             // 0x11B0  } passed on to Ter_DrawObjectList, which does not
+    s32          eTerrainFilterMag;             // 0x11B4  } read them
+    s32          eObjectFilterMin;              // 0x11B8  }
+    s32          eObjectFilterMag;              // 0x11BC  }
     Ter_PatchReference* xpGrassPatchList;       // 0x11C0
     s32          iNumGrassPatches;              // 0x11C4
 } Ter_TerrainRendererMgr;
@@ -214,28 +268,33 @@ typedef struct TerPoseStep {
 
 extern TerPoseStep gTerCrowdPoseSteps[6]; // Ter_AnimateObjects: for objects without bit 0x40 of word 3
 extern TerPoseStep gTerCrowdPoseStepsFlag40[2]; // Ter_AnimateObjects: for objects with it
-extern f32 gTerTreePeriodRandom;           // Ter_vInitModule's random number, 0..1, stepped once per object
-extern s32 gTerLowBitCounts[5][32];     // [n][k]: how many of k's lowest n bits are set (Ter_vInitModule);
-                                    // Ter_DrawPatchGround picks a ground's mesh by it
+extern f32 gTerTreePeriodRandom;
 
-extern f32 gTerCourseMipmapBias[21][3];     // rows Ter_SetCourseMipmapBias copies into
-                                            // fDefaultObjectMipmapBias
+// The bits of the mask that says which meshes a patch's ground has (Ter_DrawPatchGround).
+#define TER_NUM_GROUND_MESH_BITS 5
+extern s32 gTerLowBitCounts[TER_NUM_GROUND_MESH_BITS][1 << TER_NUM_GROUND_MESH_BITS];
+
+#define TER_NUM_MIPMAP_BIAS_COURSES 21  // the courses with a row of their own; the rest use the first
+extern f32 gTerCourseMipmapBias[TER_NUM_MIPMAP_BIAS_COURSES][TER_NUM_LODS];
 extern f32 gTerLastObjectAlpha;
 extern s8  gTerLastZWrite;
-extern u8  gTerDrawPanoramaList0;          // } 1: Ter_DrawPanoramaList draws object list 0, list 2
-extern u8  gTerDrawPanoramaList2;          // }
-extern s32 gTerPanoramaList2HiddenCount;   // how many of list 2's last objects Ter_DrawPanoramaList
-                                           // leaves out
-extern s32 gTerLOD0Steps;                  // } Ter_SetLODPlanes's arguments (the LOD planes); 26 and
-extern s32 gTerLOD1Steps;                  // } 16 once unloaded, else set by
-extern f32 gTerLODStepSize;                // } Ter_LODStepsFromDistances from the 'tLOD' chunk
-extern s32 gTerLOD1OverlapSteps;           // }
-extern s32 gTerLOD2OverlapSteps;           // }
-extern s32 gTerLODDataNear;                // } from the 'tLOD' chunk (Ter_LODLoadCallback); -1
-extern s32 gTerLODDataFar;                 // } until then
+extern u8  gTerDrawPanoramaList0;
+extern u8  gTerDrawPanoramaList2;
+extern s32 gTerPanoramaList2HiddenCount;
+
+// gTerLOD0Steps and gTerLOD1Steps for a hole without a 'tLOD' chunk.
+#define TER_DEFAULT_LOD0_STEPS 26
+#define TER_DEFAULT_LOD1_STEPS 16
+extern s32 gTerLOD0Steps;
+extern s32 gTerLOD1Steps;
+extern f32 gTerLODStepSize;
+extern s32 gTerLOD1OverlapSteps;
+extern s32 gTerLOD2OverlapSteps;
+extern s32 gTerLOD1Begin;
+extern s32 gTerLOD2Begin;
 
 // GoTerrain.c
-void Ter_vCloseModule(void);             // frees the terrain
+void Ter_vCloseModule(void);
 void Ter_vInitModule(void);
 void Ter_AnimateObjects(void);
 void Ter_DrawHoleView(int nView);

@@ -101,9 +101,9 @@ order	area	file	task	scope	state
 99	Golfers	GamePlayer.c	pass	the whole file	done
 100	Golfers	ai_brain.c	pass	the whole file	done
 101	Golfers	emotion.c	pass	the whole file	done
-102	Golfers	target.c	chunk 1/2	target_StrippedFn .. PlaceBall_UpdateMomentums	open
-103	Golfers	target.c	chunk 2/2	PlaceBall_MoveForward .. FO_spGetCurrentFont	open
-104	Golfers	target.c	whole-file review	the whole file	open
+102	Golfers	Target.c	chunk 1/2	Target_StrippedFn .. PlaceBall_UpdateMomentums	done
+103	Golfers	Target.c	chunk 2/2	PlaceBall_MoveForward .. FO_spGetCurrentFont	open
+104	Golfers	Target.c	whole-file review	the whole file	open
 105	Golfers	stateFunc.c	chunk 1/3	stateFunc_StrippedFn .. STATEFUNC_ReplaySwingUpdate	open
 106	Golfers	stateFunc.c	chunk 2/3	STATEFUNC_ReplaySwingExit .. STATEFUNC_FadeToTapInInit	open
 107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. fn_80062DDC	open
@@ -148,7 +148,7 @@ order	area	file	task	scope	state
 145	Characters	char.c	whole-file review	the whole file	open
 146	The round	SpudUI.c	pass	the whole file	done
 147	The round	AnalysisUtilities.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	done
-148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	open
+148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	done
 149	The round	AnalysisUtilities.c	whole-file review	the whole file	open
 150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	done
@@ -328,7 +328,7 @@ order	area	file	task	scope	state
 320	Rendering	GoBreakLine.c	pass	the whole file	done
 321	Rendering	GoPostFx.c	pass	the whole file	done
 322	Rendering	shadow.c	pass	the whole file	done
-323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_StrippedFn .. Ter_LODStepsFromDistances	open
+323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_OrderConstants .. Ter_ComputeLODBinCounts	done
 324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_StrippedFn4 .. Ter_SetObjectRenderState	open
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdAnimation .. Ter_DrawGrassPatchesPass3	open
 326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. CharacterRender_RenderSetup	open

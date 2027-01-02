@@ -328,21 +328,23 @@ int  GameAnalysis_NumEaglesSoFarThisRound(int playerID, u8 includeCurrentHole, u
 int  GameAnalysis_CurrentBirdieStreak(int playerID, u8 includeCurrentHole);
 int  GameAnalysis_CurrentEagleStreak(int playerID, u8 includeCurrentHole);
 f32  GameAnalysis_GetPuttBreakAngle(int PlayerID);                   // in radians
-int  GameAnalysis_IsPuttFor(int nPlayer);
+int  GameAnalysis_IsPuttFor(int playerID);
 u8   GameAnalysis_LastHoleWasTied(void);
-u32  GameAnalysis_GetInitialStartingLie(int nPlayer);
-u8   GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie);
-u8   GameAnalysis_GetFairwayDrive(int nPlayer);
-int  GameAnalysis_CountHoleScoresOrBetter(int nPlayer, int nToPar);
-int  GameAnalysis_CountHolesOverPar(int nPlayer);
-int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
-int  GameAnalysis_CountTotalFairways(int nPlayer);
-int  GameAnalysis_CountStreakFairways(int nPlayer);
-int  GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged);
-int  GameAnalysis_CountStreakGIRs(int nPlayer);
-int  GameAnalysis_CountTotalPutts(int nPlayer);
-int  GameAnalysis_vGetPlayerWindDirection(int nPlayer);
-int  GameAnalysis_GetSidehillLie(int nPlayer);
+u32  GameAnalysis_GetInitialStartingLie(int PlayerID);               // a SurfaceClass_t
+u8   GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted);
+u8   GameAnalysis_GetFairwayDrive(int PlayerID);
+#define RELATIVESCORE_HOLE_IN_ONE (-5)  // as relativeScore below: counts only holes in one, since no
+                                        // score is 5 under par
+int  GameAnalysis_CountTotalHoleScores(int PlayerID, int relativeScore);
+int  GameAnalysis_CountBogeysOrWorse(int PlayerID);
+int  GameAnalysis_CountStreakHoleScores(int PlayerID, int relativeScore);
+int  GameAnalysis_CountTotalFairways(int PlayerID);
+int  GameAnalysis_CountStreakFairways(int PlayerID);
+int  GameAnalysis_CountTotalGIRs(int PlayerID, u8 onlyCompletedHoles);
+int  GameAnalysis_CountStreakGIRs(int PlayerID);
+int  GameAnalysis_CountTotalPutts(int PlayerID);
+int  GameAnalysis_vGetPlayerWindDirection(int PlayerID);             // a SitDev_WindDirections_t
+int  GameAnalysis_GetSidehillLie(int PlayerID);                      // in degrees
 
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
@@ -1232,20 +1234,25 @@ int  DiscCheck_AreOptionsLoaded(void);
 int  DiscCheck_GetDisc(void);               // GAME_DISC_1 or 2: in the drive, or asked for
 DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // of the front end's disc change
 
-// target.c
-void PlaceBall_ResetPBNetwork(void);
+// Target.c
 void TARGET_Init(void);
-void TARGET_RenderMarker(int nPlayer);
-void TARGET_ResetMomentums(int nPlayer);
-void Target_RotateLeft(int nPlayer);
-void Target_RotateRight(int nPlayer);
-void Target_MoveForward(int nPlayer);
-void Target_MoveBack(int nPlayer);
-void PlaceBall_ResetMomentums(int nPlayer);
+void TARGET_RenderMarker(int PlayerID);
+void TARGET_SetupTarget(int PlayerID);
+void TARGET_ResetMomentums(int PlayerID);
+u8   TARGET_UpdateMomentums(int PlayerID);      // 1 when the aim point was turned or pushed
+void Target_RotateLeft(int PlayerID);
+void Target_RotateRight(int PlayerID);
+void Target_MoveForward(int PlayerID);
+void Target_MoveBack(int PlayerID);
+void PlaceBall_Set(int PlayerID, f32* targetPos);
+void PlaceBall_ResetMomentums(int PlayerID);
+u8   PlaceBall_UpdateMomentums(int PlayerID, f32 tappaScale);  // 0 when the placement point was stopped
 void PlaceBall_MoveForward(int nPlayer);
 void PlaceBall_MoveBack(int nPlayer);
 void PlaceBall_MoveLeft(int nPlayer);
 void PlaceBall_MoveRight(int nPlayer);
+void PlaceBall_SetupTarget(int nPlayer);
+void PlaceBall_ResetPBNetwork(void);
 void GUI_UpdateWindUIData(void);
 // weather.c
 void Weather_Init(void);
