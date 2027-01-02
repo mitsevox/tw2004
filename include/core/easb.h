@@ -105,7 +105,8 @@ typedef enum EASBSortAccomplishmentE {
     EASB_SORT_BY_TIME = 1           // the latest first
 } EASBSortAccomplishmentE;
 
-// The Bio's totals over every product record (EASBState.totals; EASB_AddProductToTotals adds a record in).
+// The Bio's totals over every game that has joined it, those whose record has made way for another's included
+// (EASBState.totals, EASBStorage.totals).
 typedef struct EASBTotals {
     u32 nGamePlaySeconds;           // 0x00: EASBProduct.nGamePlaySeconds
     u32 nOtherSeconds;              // 0x04: EASBProduct.nOtherSeconds
@@ -176,7 +177,7 @@ typedef struct EASBState {
 
 #define EASB_PRODUCT_BUFFER_SIZE (EASB_MAX_PRODUCTS * sizeof(EASBProduct))     // 0x1B328
 
-#define EASB_ICON_SIZE SFIO_HEADER_SIZE     // the save's banner and icon block
+#define EASB_ICON_SIZE SFIO_HEADER_SIZE     // the save's comment and icon block
 
 // What the game passes to EASB_Init to start the library.
 typedef struct EASBInitParams_t {
@@ -195,8 +196,12 @@ typedef u32 EASTimeT;
 
 // TibExt.c: the library's memory and clock. The heap id is not used: memory comes from the game's current
 // heap (Circular_GetCurrentMemType).
+// The shared file library passes TibExtMemAlloc two arguments more and has its own prototypes
+// (Common/TibExtMem.h).
+#ifndef COMMON_TIBEXTMEM_H
 void* TibExtMemAlloc(u32 uID, u32 uSize, u32 uAlign);
 void TibExtMemFree(u32 uID, void* pMem, u32 uSize, u32 uAlign);
+#endif
 EASTimeT TibExtCurrentTimeGet(void);        // the console's clock
 
 // SharedFileIOCallbacks.c: the memory-card callbacks.
@@ -227,8 +232,8 @@ typedef struct EASBStorageArgs {
     EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
     EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (EASB_RunReadImagesStep)
     EASBImage_t* pImage;            // 0x10
-    void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
-    int eDevice;                    // 0x18: where to create the file (TagFileCreateStart)
+    void* pHeader;                  // 0x14: the save's comment and icon block (fn_8016CFF8_SetSaveDescriptor)
+    SFIODeviceE eDevice;            // 0x18: where to create the file
 } EASBStorageArgs;                  // size 0x1C
 
 #define EASB_MAX_STEPS 8            // the most steps an operation can list, its EASB_STEP_END included
@@ -237,8 +242,8 @@ typedef struct EASBStorageArgs {
 // tag-file library first and shuts it down after, and its steps in order.
 typedef struct EASBStorageOp {
     s32 nOperation;                 // 0x00: its own number
-    u8 bStartTagFile;               // 0x04: EASB_StartOperation starts the library (fn_8012CAA8)
-    u8 bStopTagFile;                // 0x05: fn_8012C03C shuts it down (fn_8012CC48)
+    u8 bStartTagFile;               // 0x04: EASB_StartOperation starts the library (EASB_StartTagFile)
+    u8 bStopTagFile;                // 0x05: EASB_FinishOperation shuts it down (EASB_StopTagFile)
     u8 unk6[2];
     s32 aSteps[EASB_MAX_STEPS];     // 0x08: EASB_STEP_*; EASB_STEP_END ends the list
 } EASBStorageOp;                    // size 0x28
@@ -247,14 +252,14 @@ enum {
     EASB_OPERATION_CREATE = 0,
     EASB_OPERATION_DELETE = 1,
     EASB_OPERATION_REPAIR = 2,      // open, rewrite the corrupt records, close; never started
-    EASB_OPERATION_REOPEN_REPAIR = 3,   // the same after a reopen; never started
+    EASB_OPERATION_REOPEN_REPAIR = 3,   // reopen, rewrite only the corrupt PROD records, close; never started
     EASB_OPERATION_OPEN = 4,        // the first time: also picks this game's record
     EASB_OPERATION_REOPEN = 5,
     EASB_OPERATION_CLOSE = 6,
     EASB_OPERATION_SAVE = 7,
     EASB_OPERATION_LOAD_PRODUCTS = 8,
     EASB_OPERATION_LOAD_IMAGES = 9, // never started
-    EASB_OPERATION_ERROR = 10,      // clean-up after a failed operation (fn_8012C1AC)
+    EASB_OPERATION_ERROR = 10,      // clean-up after a failed operation (EASB_ProcessFailedStep)
     EASB_OPERATION_NONE = 11        // EASBStorage.nOperation when nothing runs
 };
 
@@ -299,15 +304,16 @@ typedef struct EASBStorage {
     TagFileDescriptorT savedSession;    // 0x044: the open file, kept between operations
     u32 uHeapID;                    // 0x08C
     u8 bOpenedBefore;               // 0x090: the save file has been opened or created; the next open picks
-                                    //        its operation by it
+                                    //        its operation by it. Cleared when a failed first open or create
+                                    //        is cleaned up, but not by a delete
     u8 bFileOpen;                   // 0x091
-    u8 bCanReopen;                  // 0x092: set as the file is opened or created, cleared by a delete; while
-                                    //        it is 0 opening it again fails (EASB_ERROR_CANNOT_REOPEN)
+    u8 bCanReopen;                  // 0x092: set and cleared with bOpenedBefore, and cleared by a delete too;
+                                    //        after that an open fails (EASB_ERROR_CANNOT_REOPEN)
     u8 unk93;
     s32 nSlotKind;                  // 0x094: an EASBSlotKind, how nSlot was picked (EASB_RunFindSlotStep)
     u8 nSlot;                       // 0x098: this game's record, or EASB_PRODUCT_NONE
     u8 unk99[3];
-    u8* pBuffer;                    // 0x09C: one record's packed bytes (fn_8012CAA8)
+    u8* pBuffer;                    // 0x09C: one record's packed bytes (EASB_StartTagFile)
     u32 nBufferSize;                // 0x0A0: the size of the biggest record, an image
     s32 nHeadState;                 // 0x0A4: the HEAD record, EASB_RECORD_*
     s32 aProductStates[EASB_MAX_PRODUCTS];  // 0x0A8: the same for each PROD record
@@ -319,11 +325,11 @@ typedef struct EASBStorage {
     u32 nOldestTime;                // 0x16C: the oldest record seen by EASB_RunFindSlotStep
     s32 nFoundKind;                 // 0x170: how nFoundSlot was picked (becomes nSlotKind)
     s32 nLastError;                 // 0x174: the tag-file library's last error (EASB_ErrorFromTagError)
-    s32 nResult;                    // 0x178: the error that stopped nLastOperation (fn_8012C1AC)
-    s32 nLastOperation;             // 0x17C: the operation that failed
+    s32 nResult;                    // 0x178: the error that stopped nFailedOperation (EASB_ProcessFailedStep)
+    s32 nFailedOperation;           // 0x17C: the operation that failed
     EASBStorageArgs args;           // 0x180: the running operation's arguments
     s32 nOperation;                 // 0x19C: EASB_OPERATION_NONE when idle
-    s32* pnSteps;                   // 0x1A0: the running operation's steps (EASBStorageOp.aSteps)
+    s32* pStep;                     // 0x1A0: the running step, in its operation's EASBStorageOp.aSteps
     EASBProcessE eStepProcess;      // 0x1A4: where the running step has got to (EASB_StorageUpdate)
 } EASBStorage;
 LAYOUT_ASSERT(EASBStorage, 0x1A8);
@@ -363,15 +369,17 @@ EASBErrorE EASB_StartSave(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage_
 u8 EASB_IsFileOpen(void);
 u8 EASB_CanReopen(void);
 EASBErrorE EASB_GetSlot(u8* pnSlot); // the storage code's slot number (EASB_PRODUCT_NONE: none)
-EASBErrorE EASB_GetStorageSlotKind(u32* pOut);
+EASBErrorE EASB_GetStorageSlotKind(s32* pnSlotKind);
 EASBErrorE EASB_CheckIcon(void* pIcon, u32 uHeapID);
 EASBErrorE EASB_StorageInit(u32 uHeapID, SFIOCallbacksT* pCallbacks);
 EASBErrorE EASB_StorageShutdown(void);
 EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation);
-EASBErrorE EASB_StartCreate(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
+EASBErrorE EASB_StartCreate(EASBTotals* pTotals, EASBProduct* pProduct, SFIODeviceE eDevice, void* pHeader,
                             EASBImage_t* pImage);
-s32 EASB_GetFailedOperation(void);  // EASBStorage.nLastOperation
-void fn_8012CCCC(int uHandle);
+s32 EASB_GetFailedOperation(void);
+EASBErrorE EASB_CalcFileSize(u32* pnSize, u8 bOnCard);
+EASBErrorE EASB_ErrorFromTagError(TagErrorE eTagError);
+void EASB_SetFileHandle(int nHandle);
 
 // EASB.c
 EASBErrorE EASB_Init(EASBInitParams_t* pParams);
@@ -381,7 +389,7 @@ EASBErrorE EASB_CreateFile(void* pIcon, EASBImage_t* pImage);
 EASBErrorE EASB_DeleteFile(void);
 EASBErrorE EASB_LoadProducts(void);
 EASBErrorE EASB_UnloadProducts(void);
-EASBErrorE EASB_GetSlotKind(u32* pnSlotKind);
+EASBErrorE EASB_GetSlotKind(s32* pnSlotKind);
 EASBErrorE EASB_SaveFile(EASBImage_t* pImage);
 EASBErrorE EASB_UnloadImages(void);
 EASBErrorE EASB_UpdateOperation(EASBProcessE* peProcess);
@@ -446,7 +454,7 @@ enum {
 typedef struct EASBio_MgrT {
     void* pCurrentGameImage;        // 0x00: a picture for the game picked in the list: always NULL
     void* pOurGameImage;            // 0x04: a picture to save with this game's record: always NULL
-    void* pIcon;                    // 0x08: the save's banner and icon block, while in the front end
+    void* pIcon;                    // 0x08: the save's comment and icon block, while in the front end
     u8 bBioLoaded;                  // 0x0C: a Bio has been opened, and not deleted since
     u8 bGameWon;                    // 0x0D: the game now ending counts as won
     u16 nCurLevel;                  // 0x0E: the level last noted or reported (EASBio_GetGameLevel's)

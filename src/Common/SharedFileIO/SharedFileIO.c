@@ -3,12 +3,11 @@
 
 #include "Common/TagFile.h"
 #include "Common/TibExtMem.h"
+#include "core/easb.h"
 
 SFIOActionDataT* SFIO_pActionData = NULL;
 SFIOLibraryDataT* SFIO_pLibData = NULL;
 
-extern void  fn_8012C8D0(u32* pSize, int unused);   // adds up the save's record sizes
-extern int   EASB_ErrorFromTagError(TagErrorE eTagError);
 static u32 SFIOGetHeaderSize(void);
 static int SFIONumDevicesInMask(u16 uDeviceMask);
 static int SFIOFirstDeviceFromMask(u16 uDeviceMask);
@@ -25,12 +24,12 @@ static const u32 gSFIODefaultDescriptor[14] = {
 int fn_8016CFF8_SetSaveDescriptor(void* pHeader) {
     SFIOSystemDataT desc;
     TagErrorE eTagError = TAG_ERROR_NONE;
-    int eError = 0;
+    EASBErrorE eError = EASB_ERROR_NONE;
     if (pHeader == NULL) return 3;
     desc.pIconBuffer = pHeader;
     desc.uNumBytesIcon = SFIO_HEADER_SIZE;
     desc.uNumBytesExtra = 0;
-    fn_8012C8D0(&desc.uNumBytesData, 0);
+    EASB_CalcFileSize(&desc.uNumBytesData, 0);
     eTagError = TagFileSetSystemData(&desc);
     eError = EASB_ErrorFromTagError(eTagError);
     return eError;
