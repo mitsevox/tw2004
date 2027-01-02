@@ -1638,7 +1638,7 @@ void SW_vCloseSpinWindow(int nPlayer) {
 }
 
 // Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option
-// on while the spin button (Input_uiMap(0x20)) is held and the window is open
+// on while the spin button (INPUT_BUTTON_SPIN) is held and the window is open
 // (bCanSpin): sends event 0x2E, grows the amount (nSpinBoost) one a frame up to 20 (a third of a
 // second for full spin), and takes the stick as the direction (nSpinCtrlX/Y) whenever either axis
 // is outside 96..160. The direction starts at x 128, y 255 (full y deflection) until the stick
@@ -1649,7 +1649,7 @@ static void SW_vUpdateSpinControl(int nPlayer) {
     if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.options.bSpinEnabled == 0) return;
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
-    if (!(uButtons & Input_uiMap(0x20, 0))) return;
+    if (!(uButtons & Input_uiMap(INPUT_BUTTON_SPIN, 0))) return;
     if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
     EVENT_Trigger(nPlayer, 0x2E, 0, 0);
     nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));

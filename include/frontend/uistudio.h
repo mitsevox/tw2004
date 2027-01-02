@@ -237,19 +237,22 @@ typedef struct UISVector_t {
 } UISVectorT;
 
 // The callbacks the game hands the studio (uiProcessInterface.c sets them).
-// The game's UI_RunGameMessage: command nCmd of screen (nGroup, nScreen) with nParams arguments;
-// the arguments' and the answer's addresses as words.
-typedef void UISMessageFncT(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr, s32 nResultAddr);
+// The game's UI_RunGameMessage: command MessageID of a screen, with nParam arguments at pParam and the
+// place for its answer.
+typedef void UISMessageFncT(s32 MessageID, s32 idxGrp, s32 idxScreen, u32 nParam, void* pParam,
+                            void* pReturn);
 // Returns the screen's UI file, still unfixed (the game's UI_ResLoad, which ignores the group).
-typedef void* UISResLoadFncT(u16 uGroup, u16 uScreen);
-typedef void UISResUnloadFncT(u16 uGroup, u16 uScreen, void* pData);
+typedef void* UISResLoadFncT(u16 Group, u16 Screen);
+typedef void UISResUnloadFncT(u16 Group, u16 Screen, void* pData);
 // Never set.
 typedef UISVectorT UISLocalizeFncT();
 typedef void UISScreenActivatedFncT(u16 uGroup, u16 uScreen);
-typedef void UISScreenDrawDebugFncT(u16 uGroup, u16 uScreen, s32 n);
-// The table at UISInfoT.Plugins: pVar is the handler's variable in the screen file, nMsg the
-// message, then nParams arguments at pParams and the answer's address as a word.
-typedef void UISPluginFncT(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+// Given a text by a screen's script.
+typedef void UISScreenDrawDebugFncT(u16 Group, u16 Screen, const char* szText);
+// The table at UISInfoT.Plugins: pObjData is the handler's variable in the screen file, ProcessID the
+// message, then nParam arguments at pParam and the place for the answer, both NULL for most of the
+// studio's own messages.
+typedef void UISPluginFncT(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
 // The messages the studio itself sends the handlers; a screen's script sends the rest
 // (UIS_PROCESS_OBJECT), each handler's own.

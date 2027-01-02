@@ -168,7 +168,7 @@ void CameraController_Idle(View* pView, int nPlayer) {
     case 20:
         GolfCamera_Process3ScreenCamera(pView, nPlayer);
         break;
-    case 21:
+    case CAMMODE_HEARTBEAT:
         GolfCamera_ProcessHeartBeatCamera(pView, nPlayer);
         break;
     case 22:
@@ -298,7 +298,7 @@ void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int n
     case 20:
         GolfCamera_Init3ScreenCamera(pView, nPlayer);
         break;
-    case 21:
+    case CAMMODE_HEARTBEAT:
         GolfCamera_InitHeartBeatCamera(pView, nPlayer);
         break;
     case 22:

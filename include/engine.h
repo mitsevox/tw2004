@@ -1872,6 +1872,10 @@ extern s8   gInputControlSet;          // GoRenderCtx_Gc.c: the row of gInputBut
                                         // (Input_vSelectControlSet)
 #define INPUT_NUM_BUTTONS 58            // the game's buttons, each with a pad mask in gInputButtonMap
 extern u32  gInputButtonMap[][INPUT_NUM_BUTTONS];
+// The game's buttons, as Input_uiMap takes them.
+typedef enum InputButton {
+    INPUT_BUTTON_SPIN = 0x20,           // Z: held after impact to spin the ball with the stick
+} InputButton;
 u8   Input_AnyPadPressed(u32 whichbutton);              // any pad has one of these buttons down (0: any)
 void Input_vStopAllVibration(void);                     // GoRenderCtx_Gc.c: every pad's rumble off
 

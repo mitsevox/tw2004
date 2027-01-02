@@ -172,10 +172,13 @@ static void UIText_OnScreenLoad_Empty(UIText* pText) {
 // Handles a text's messages: the UI Studio library's own, and those a screen's script sends to set up the
 // text or read it back (UITextMessage). pArgs holds the values that come with the message, pResult takes
 // the answer.
-void UIText_ProcessMessage(UIText* pText, int nMsg, s32 nParams, MsgArg* pArgs, MsgArg* pResult) {
+void UIText_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
+    UIText* pText = pObjData;
+    MsgArg* pArgs = pParam;
+    MsgArg* pResult = pReturn;
     u32 uValue;
 
-    switch (nMsg) {
+    switch (ProcessID) {
     case UISPLUGIN_INITIALIZE:
         UIText_OnScreenLoad_Empty(pText);
         return;

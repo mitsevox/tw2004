@@ -566,8 +566,8 @@ void GUI_SendLongDriveText(char* pStr) {
     GameMsg_SendString(90, pStr);
 }
 
-// The front end's fade-to-black flag (gUIState.bFadeToBlack): set when the round or the menus
-// are left, and UI_ExitFade darkens the screen while it is.
+// The front end's fade-to-black flag (gUIState.bFadeToBlack): set when start-up, the menus or a
+// round is left, and UI_ExitFade darkens the screen while it is.
 static u8 GUI_GetFadeToBlack(void) {
     return gUIState.bFadeToBlack;
 }

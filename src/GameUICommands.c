@@ -661,10 +661,10 @@ static void GM_vClosePauseMenu(MsgArg* pArgs, MsgArg* pResult) {
     HoleLoader_ResetQueueNextHole();
 }
 
-// Message 9: pause: notes whether the scorecard was down (gbPausedWithoutScoreCard), pauses the
+// Message 9: pause: notes whether the scorecard was down (gbUnreadPausedWithoutScoreCard), pauses the
 // sound and opens the pause menu.
 static void GM_vPauseGame(MsgArg* pArgs, MsgArg* pResult) {
-    gbPausedWithoutScoreCard = GUI_ScoreCardUp() == 0;
+    gbUnreadPausedWithoutScoreCard = GUI_ScoreCardUp() == 0;
     Gaud_Pause(1);
     GUI_OpenPauseMenu();
 }

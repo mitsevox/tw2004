@@ -583,6 +583,7 @@ LAYOUT_ASSERT(CameraScriptSettings_t, 0x118);
 typedef enum CameraMode_t {
     CAMMODE_GREEN_ZOOM_TO_AIM = 2,      // the zoom-to-aim camera on the green
     CAMMODE_GREEN             = 4,      // the green camera: what it sees is scaled by View.vViewScale
+    CAMMODE_HEARTBEAT         = 21,     // the heartbeat camera: a cut to a new angle on each beat
     CAMMODE_FRONT_END         = 23,     // the menu screens' camera
     CAMMODE_STILL             = 25      // no camera of its own: the view stays put but for a shake; its fade
                                         // still runs

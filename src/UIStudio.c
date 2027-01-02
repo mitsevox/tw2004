@@ -25,7 +25,7 @@ static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxContro
                     if (pfnHandler != NULL) {
                         pfnHandler(pObj->pData != NULL ? (u8*)pScreen->pScrData + *pObj->pData
                                                                : NULL,
-                                   FncID, 0, NULL, 0);
+                                   FncID, 0, NULL, NULL);
                     }
                 }
                 pObj->bInitialized = 1;
@@ -41,7 +41,7 @@ static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxContro
                 } else if (pObj->PluginIndex < pInfo->NumPlugins) {
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                     if (pfnHandler != NULL) {
-                        pfnHandler((u8*)pScreen->pScrData + *pObj->pData, FncID, 0, NULL, 0);
+                        pfnHandler((u8*)pScreen->pScrData + *pObj->pData, FncID, 0, NULL, NULL);
                         pObj->bInitialized = bInitCopy | bInit;  // fake match: an OR with its own copy
                     }
                 }
@@ -159,7 +159,7 @@ static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisib
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                     if (pfnHandler != NULL) {
                         pfnHandler((u8*)pScreen->pScrData + *pObj->pData, UISPLUGIN_SET_VISIBILITY, 1,
-                                   &uNewVisibility, 0);
+                                   &uNewVisibility, NULL);
                     }
                 }
             }
@@ -216,7 +216,7 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
                 if (pfnHandler != NULL) {
                     pfnHandler(pObj->pData != NULL ? (u8*)pScreen->pScrData + *pObj->pData
                                                            : NULL,
-                               FncID, 0, NULL, 0);
+                               FncID, 0, NULL, NULL);
                 }
             }
         }
@@ -245,7 +245,7 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
                         } else if (pObj->bInitialized != 0 && pObj->PluginIndex < pInfo->NumPlugins) {
                             UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                             if (pfnHandler != NULL) {
-                                pfnHandler((u8*)pScreen->pScrData + *pObj->pData, FncID, 0, NULL, 0);
+                                pfnHandler((u8*)pScreen->pScrData + *pObj->pData, FncID, 0, NULL, NULL);
                             }
                         }
                     }

@@ -260,12 +260,14 @@ void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nU
 // picture, UISPLUGIN_DRAW draws it, UISPLUGIN_SHUTDOWN marks the picture to be freed; 0 sets corner
 // pArgs[0]'s position (pArgs[1..3]), 1 its texture coordinates (pArgs[1..2]); 2 sets the colour
 // (pArgs[1..3], red, green, blue) and 3 the alpha (pArgs[1]) of corner pArgs[0], or of all four for
-// -1; 5 sets the UI file entry, unless pArgs[0] is -1: with bSplit 1 from one number (low 16 bits
+// -1; 5 sets the UI file entry, unless pArgs[0] is -1: with one argument from one number (low 16 bits
 // the entry, high 16 the table), else table pArgs[0], entry pArgs[1]; 6 is taken and ignored.
-void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs) {
+void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
+    FEQuad* pQuad = pObjData;
+    FEMsgArg* pArgs = pParam;
     s16 nOld;
 
-    switch (nMsg) {
+    switch (ProcessID) {
     case UISPLUGIN_INITIALIZE:
         UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
@@ -317,7 +319,7 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     case 5:
         if (pArgs[0].n != -1) {
             nOld = pQuad->nEntry;
-            if (bSplit == 1) {
+            if (nParam == 1) {
                 pQuad->nEntry = pArgs[0].n;
                 pQuad->nTable = (u32)pArgs[0].n >> 16;
             } else {

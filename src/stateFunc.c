@@ -674,7 +674,8 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
         if (GolfCamera_Choose3ScreenCam(pV, nPlayer)) {
             CameraController_SetCameraMode(pV, 0x14, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
         } else if (GolfCamera_ChooseHeartBeatCam(pV, nPlayer)) {
-            CameraController_SetCameraMode(pV, 0x15, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
+            CameraController_SetCameraMode(pV, CAMMODE_HEARTBEAT, nPlayer,
+                                           gPlayers[nPlayer].viewControllerID[0]);
         } else if (GolfCamera_ChooseShutterCam(pV, nPlayer)) {
             CameraController_SetCameraMode(pV, 0x16, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
         } else {

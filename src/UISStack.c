@@ -167,7 +167,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                 pVar = NULL;
             }
             pArgs = pStackState->pStack - n;
-            pInfo->Plugins[i].pFnc(pVar, n2, n, pArgs, (s32)(pArgs - 1));
+            pInfo->Plugins[i].pFnc(pVar, n2, n, pArgs, pArgs - 1);
             break;
         }
         case UIS_HINT: {  // send event 9 with n words
@@ -193,7 +193,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             n = *--pStackState->pStack;
             pStackState->pStack--;
             pArgs = pStackState->pStack - n;
-            pInfo->pMessageFnc(pArgs[0], uGroup, uScreen, n, (s32)(pArgs + 1), (s32)(pArgs - 1));
+            pInfo->pMessageFnc(pArgs[0], uGroup, uScreen, n, pArgs + 1, pArgs - 1);
             break;
         }
         case UIS_PROCESS_EVENT: {  // send event 7 with two words and n more
@@ -1373,7 +1373,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
 
             pText = (UISStringT*)*--pStackState->pStack;
             if (pText != NULL && pInfo->pScreenDrawDebugFnc != NULL && pScreen != NULL) {
-                pInfo->pScreenDrawDebugFnc(pScreen->GroupID, pScreen->ScreenID, (s32)pText->ptr);
+                pInfo->pScreenDrawDebugFnc(pScreen->GroupID, pScreen->ScreenID, pText->ptr);
             }
             break;
         }

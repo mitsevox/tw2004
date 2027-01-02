@@ -1280,7 +1280,7 @@ static void GM_vGetNumPlayers(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 22: player pArgs[0] uses controller pArgs[1]. -1 stands for the CPU;
-// a real controller is also marked in gUIState.abAssigned.
+// a real controller is also marked in gUIState.aPadsAssigned.
 static void GM_vSetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController;
 
@@ -1290,7 +1290,7 @@ static void GM_vSetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     gSession.nController[pArgs[0].i] = nController;
-    gUIState.abAssigned[pArgs[1].i] = 1;
+    gUIState.aPadsAssigned[pArgs[1].i] = 1;
 }
 
 // Front-end message 23: the golfer player pArgs[0] plays.
@@ -1384,7 +1384,7 @@ static void GM_vFEMessage31_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 32: whether controller pArgs[0]'s buttons reach the menu UI (pArgs[1] nonzero:
-// yes), through gUIState.abInputEnabled (UI_SetControllerEnabled), which uiProcessInterface.c's
+// yes), through gUIState.aPadsEnabled (UI_SetControllerEnabled), which uiProcessInterface.c's
 // UI_ReadControllers tests.
 static void GM_vSetControllerInputEnabled(MsgArg* pArgs, MsgArg* pResult) {
     UI_SetControllerEnabled(pArgs[0].i, (u8)pArgs[1].i);
@@ -1546,7 +1546,7 @@ static void GM_vIsGolferAvailable(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (s8)FE_spGetGolfer(pArgs[0].i)->available;
 }
 
-// Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.abPluggedIn). The
+// Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.aPadsPluggedIn). The
 // CPU's always is.
 static void GM_vIsControllerPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
     s32 n;
@@ -1556,7 +1556,7 @@ static void GM_vIsControllerPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 1;
         return;
     }
-    pResult->i = gUIState.abPluggedIn[n];
+    pResult->i = gUIState.aPadsPluggedIn[n];
 }
 
 // Front-end message 49: 1 when the memory card in port pArgs[0], slot pArgs[1] is formatted
@@ -2249,20 +2249,20 @@ static void GM_vGetNumControllersPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gUIState.nNumPluggedIn;
 }
 
-// Front-end message 96: whether controller pArgs[0] has been given to a player (gUIState.abAssigned,
+// Front-end message 96: whether controller pArgs[0] has been given to a player (gUIState.aPadsAssigned,
 // set by GM_vSetPlayerController, cleared by GM_vClearControllerAssigned and when the menus start).
 static void GM_vIsControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gUIState.abAssigned[pArgs[0].i];
+    pResult->i = gUIState.aPadsAssigned[pArgs[0].i];
 }
 
 // Front-end message 97: clears the mark that controller pArgs[0] (0..3; others are ignored) has
-// been given to a player (gUIState.abAssigned).
+// been given to a player (gUIState.aPadsAssigned).
 static void GM_vClearControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     s32 n;
 
     n = pArgs[0].i;
     if (n < 4) {
-        gUIState.abAssigned[n] = 0;
+        gUIState.aPadsAssigned[n] = 0;
     }
 }
 

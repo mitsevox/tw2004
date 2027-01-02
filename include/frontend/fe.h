@@ -66,23 +66,24 @@ extern f32 gFELockedGolferShade;        // uiProcessPolygon.c's (= 0.25f); nothi
 
 // The UI's controller input and fade state (gUIState, 0x4C bytes).
 typedef struct UIState {
-    u8  bFadeToBlack;           // 0x00  the fade to black runs (set when the round or the menus
-                                //       are left; uiProcessInterface.c draws it and clears it)
-    u8  abPluggedIn[4];         // 0x01  per controller: plugged in (UI_ReadControllers); read by a
+    u8  bFadeToBlack;           // 0x00  the exit fade to black runs (set when start-up, the menus or
+                                //       a round is left; UI_ExitFade draws it, UI_OpenInterface
+                                //       clears it)
+    u8  aPadsPluggedIn[4];      // 0x01  per controller: plugged in (UI_ReadControllers); read by a
                                 //       menu message (GM_vIsControllerPluggedIn: 1 for index 9)
     u8  unk5[3];
-    u32 auLastButtons[4];       // 0x08  per controller: the buttons held last frame, cleared when
-                                //       they have been held past 8 frames (so they count as
-                                //       pressed again)
-    u32 anHeldFrames[4];        // 0x18  per controller: frames the same buttons have been held,
-                                //       restarted past 8; cleared by UI_vInitModule
-    u8  abPluggedInLast[4];     // 0x28  per controller: abPluggedIn, copied at the end of each
-                                //       UI_ReadControllers; nothing reads it
-    u8  abAssigned[4];          // 0x2C  per controller: given to a player (GM_vSetPlayerController;
+    u32 aLastButtons[4];        // 0x08  per controller: what UI_ReadControllers read last frame,
+                                //       cleared after 9 frames without a change (so a held
+                                //       direction counts as pressed again)
+    u32 aHeldFrames[4];         // 0x18  per controller: frames without a change in aLastButtons,
+                                //       restarted after 9; cleared by UI_vInitModule
+    u8  aUnreadPadsPluggedIn[4];    // 0x28  per controller: aPadsPluggedIn, copied at the end of each
+                                //       UI_ReadControllers
+    u8  aPadsAssigned[4];       // 0x2C  per controller: given to a player (GM_vSetPlayerController;
                                 //       GM_vIsControllerAssigned reads it)
-    u8  abInputEnabled[4];      // 0x30  per controller: its buttons reach the UI
+    u8  aPadsEnabled[4];        // 0x30  per controller: its buttons reach the UI
                                 //       (UI_SetControllerEnabled; UI_vInitModule enables all four)
-    s32 nFramesNoPad;           // 0x34  frames with no controller plugged in (UI_ReadControllers)
+    s32 nUnreadFramesNoPad;     // 0x34  frames with no controller plugged in (UI_ReadControllers)
     s32 nNumPluggedIn;          // 0x38  controllers plugged in, counted every frame
                                 //       (UI_ReadControllers; GM_vGetNumControllersPluggedIn)
     s32 nPictureTable;          // 0x3C  the UI file table holding the picture entries
@@ -90,7 +91,9 @@ typedef struct UIState {
     u8  bButtonsBlocked;        // 0x40  no button reaches the UI: a two-player mode (7 or 26) in
                                 //       the menus has too few controllers (UI_ReadControllers)
     u8  unk41[0x44 - 0x41];
-    f32 fFade;                  // 0x44  the fade to black before a movie, 0 to 1
+    f32 fFade;                  // 0x44  how black the screen is, 0 to 1: the exit fade (UI_ExitFade)
+                                //       and the one before a movie (FE_movieFade);
+                                //       UI_OpenInterface clears it
     u8  bUnread;                // 0x48  cleared by UI_vInitModule; nothing else uses it
     u8  bHideMenuGolfer;        // 0x49  set with bButtonsBlocked: the menu golfer is not drawn
                                 //       (FEgolferanim.c FE_IsGolferRenderAllowed)
@@ -172,7 +175,7 @@ void FE_InitGolferTextures(void);  // FEgolferanim.c (FE_Manager.c, uiProcessInt
 
 // uiProcessPolygon.c: the quads' message handler (the studio's handler 0, uiProcessInterface.c
 // UI_OpenInterface).
-void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs);
+void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
 // Four floats each, set by uiProcessPolygon.c UIPoly_Draw: UIPoly_TintVertex tints a vertex colour to
 // gpUIPolyColourMul * (colour + gpUIPolyColourAdd).
