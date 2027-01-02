@@ -150,7 +150,7 @@ typedef struct Ter_LODPlane {
 } Ter_LODPlane;
 LAYOUT_ASSERT(Ter_LODPlane, 8);
 
-// The data of the chunks Ter_TeeLoadCallback and Ter_PinLoadCallback are given (by UKernel.c): the
+// The data of the chunks Ter_ParseTeeActor and Ter_ParseCupActor are given (by UKernel.c): the
 // position of one tee or one pin.
 typedef struct TerPosData {
     u8   unk0[0x10];
@@ -238,7 +238,7 @@ typedef struct Ter_TerrainRendererMgr {
     f32          fTreeDiffPeriod;               // 0x1160
     f32          fTreeNoisePeriodScale;         // 0x1164
     f32          fTreeNoiseAmplitudeScale;      // 0x1168
-    f32          fCrowdAnimationDelayedStartTimer;      // 0x116C  -1 after Ter_StopCrowdAnimation
+    f32          fCrowdAnimationDelayedStartTimer;      // 0x116C  -1 after Ter_StopCrowdCheerAnimation
     f32          fCrowdAnimationDelayedStartPercentage; // 0x1170  GameManager's crowd flyby wants 0.5
     f32          fCrowdAnimationDelayedStartDuration;   // 0x1174
     f32          fCrowdAnimationCountdown;      // 0x1178  GameManager's crowd flyby wants 5
@@ -273,16 +273,17 @@ extern Ter_TerrainRendererMgr gTerRenderer;
 // is nPose and its target nTargetPose, its fInterpValue is eased toward fEndValue; once there it takes the
 // pose nNextPose and fInterpValue starts from fNextStartValue. An animal's pose steps the same way
 // (GoAnimalActors.c; its blend is DynObjAnimal.fPoseBlend).
-typedef struct TerPoseStep {
+typedef struct Ter_AnimationTransitionDesc {
     s32  nPose;                 // 0x00
     s32  nTargetPose;           // 0x04
     s32  nNextPose;             // 0x08
     f32  fEndValue;             // 0x0C
     f32  fNextStartValue;       // 0x10
-} TerPoseStep;
+} Ter_AnimationTransitionDesc;
 
-extern TerPoseStep gTerCrowdPoseSteps[6]; // Ter_AnimateObjects: for objects without bit 0x40 of word 3
-extern TerPoseStep gTerCrowdPoseStepsFlag40[2]; // Ter_AnimateObjects: for objects with it
+// Ter_AnimateObjects: for objects without bit 0x40 of word 3, and for objects with it
+extern Ter_AnimationTransitionDesc gTerCrowdPoseSteps[6];
+extern Ter_AnimationTransitionDesc gTerCrowdPoseStepsFlag40[2];
 extern f32 gTerTreePeriodRandom;
 
 // The bits of the mask that says which meshes a patch's ground has (Ter_DrawPatchGround).
@@ -317,12 +318,12 @@ void Ter_AddPostDrawTerrainToDisplayList(void);
 void Ter_AddNearbyObjectsToDisplayList(void);
 void Ter_vRegisterStreamClients(void);
 void Ter_vUnregisterStreamClients(void);
-void Ter_StopCrowdAnimation(u8 bReset);
-f32  Ter_GetCrowdAnimationCountdown(void);
-f32  Ter_GetCrowdAnimationDelayedStartPercentage(void);
+void Ter_StopCrowdCheerAnimation(u8 bReset);
+f32  Ter_fCurrentCrowdCheerLength(void);
+f32  Ter_fCurrentCrowdCheerIntensity(void);
 f32  Math_Floor(f32 x);            // floor
-void Ter_TeeLoadCallback(struct TStreamData* pObject);     // a tee's position (TerPosData)
-u8   Ter_PinLoadCallback(struct TStreamData* pObject);     // a pin's position (TerPosData)
+void Ter_ParseTeeActor(struct TStreamData* pObject);       // a tee's position (TerPosData)
+u8   Ter_ParseCupActor(struct TStreamData* pObject);       // a pin's position (TerPosData)
 void RenderState_SetBlendFactors(int a, int b);     // renderer state: nBlendSrc and nBlendDst
 void RenderState_SetConstantAlphaOn(u8 b);             // renderer state
 void RenderState_SetConstantAlpha(u8 b);             // renderer state
@@ -333,10 +334,10 @@ void RenderState_SetFogColour(u8 r, u8 g, u8 b);
 void CharacterRender_SetCurrentBuffer(s32 iBuffer);
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
-void Ter_UnloadHole(void);
-void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay);
-void Ter_SetObjectHit(u16 nPatch, u16 nObject);
-void Ter_UpdateFlagForWind(void);
+void Ter_DeInitForHole(void);
+void Ter_StartCrowdCheerAnimation(f32 fPercentage, f32 fDuration, f32 fDelay);
+void Ter_UpdateObjectRenderStateForCollision(u16 nPatch, u16 nObject);
+void Ter_OrientFlagForWindDirection(void);
 void Ter_RenderGrass(void);
 u8   Ter_SetManageZUpdate(u8 b);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);

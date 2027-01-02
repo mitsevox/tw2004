@@ -91,7 +91,7 @@ void HoleLoader_CloseCurrentHole(void) {
     AnimStream_WaitForRead();
     if (gpHoleLoader->bHoleLoaded != 0) {
         Grass_DeInitForHole();
-        Ter_UnloadHole();
+        Ter_DeInitForHole();
         DynObj_DeInitForHole();
         StaticCam_Reset();
         FstPart_FreeAllEmitters();

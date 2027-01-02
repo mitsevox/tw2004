@@ -1490,7 +1490,7 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
 // Starts the crowd's animation: after fDelay seconds when that is above 0 (Ter_AnimateObjects counts it
 // down, then calls here again), otherwise now, for fDuration, each crowd object from a
 // pseudo-random point of its cycle. The share of the crowd that starts (fPercentage) is always set to 1.
-void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
+void Ter_StartCrowdCheerAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
     f32 fRand = 0.0f;
     int i;
 
@@ -1533,7 +1533,7 @@ void Ter_StartCrowdAnimation(f32 fPercentage, f32 fDuration, f32 fDelay) {
 
 // Stops the crowd's animation and puts every object with bits 0 and 1 of aFlags[0] back: nTargetPose
 // to 0, and fPoseChangeTimer to fPoseChangeDelay, or with bReset fPoseChangeTimer and nPose to 0.
-void Ter_StopCrowdAnimation(u8 bReset) {
+void Ter_StopCrowdCheerAnimation(u8 bReset) {
     int i;
 
     gTerRenderer.fCrowdAnimationDelayedStartTimer = -1.0f;
@@ -1566,17 +1566,17 @@ void Ter_StopCrowdAnimation(u8 bReset) {
     }
 }
 
-f32 Ter_GetCrowdAnimationCountdown(void) {
+f32 Ter_fCurrentCrowdCheerLength(void) {
     return gTerRenderer.fCrowdAnimationCountdown;
 }
 
-f32 Ter_GetCrowdAnimationDelayedStartPercentage(void) {
+f32 Ter_fCurrentCrowdCheerIntensity(void) {
     return gTerRenderer.fCrowdAnimationDelayedStartPercentage;
 }
 
 // The ball hit object nObject of patch nPatch (event.c): its state's nTargetPose becomes 1 when bit
 // 0x1 of its word 3 is set (Ter_AnimateObjects then raises that object).
-void Ter_SetObjectHit(u16 nPatch, u16 nObject) {
+void Ter_UpdateObjectRenderStateForCollision(u16 nPatch, u16 nObject) {
     Ter_ObjectState* pState =
         &gTerRenderer.pObjectStateList[gTerRenderer.iPatchFirstObjectInstanceIndex[nPatch] + nObject];
 
@@ -1587,7 +1587,7 @@ void Ter_SetObjectHit(u16 nPatch, u16 nObject) {
 
 // The crowd's pose steps (Ter_AnimateObjects): for crowd objects without bit 0x40 of word 3, and
 // (gTerCrowdPoseStepsFlag40) for those with it
-TerPoseStep gTerCrowdPoseSteps[6] = {
+Ter_AnimationTransitionDesc gTerCrowdPoseSteps[6] = {
     { 0, 3, 1, 0.5f, 0.0f },
     { 1, 3, 2, 1.0f, 0.0f },
     { 2, 3, 3, 1.0f, 0.5f },
@@ -1596,7 +1596,7 @@ TerPoseStep gTerCrowdPoseSteps[6] = {
     { 1, 0, 0, 0.0f, 0.5f },
 };
 
-TerPoseStep gTerCrowdPoseStepsFlag40[2] = {
+Ter_AnimationTransitionDesc gTerCrowdPoseStepsFlag40[2] = {
     { 0, 1, 1, 1.0f, 0.5f },
     { 1, 0, 0, 0.5f, 1.0f },
 };
@@ -1630,14 +1630,14 @@ void Ter_AnimateObjects(void) {
     if (gTerRenderer.fCrowdAnimationDelayedStartTimer > 0.0f) {
         gTerRenderer.fCrowdAnimationDelayedStartTimer -= fTime;
         if (gTerRenderer.fCrowdAnimationDelayedStartTimer <= 0.0f) {
-            Ter_StartCrowdAnimation(gTerRenderer.fCrowdAnimationDelayedStartPercentage,
+            Ter_StartCrowdCheerAnimation(gTerRenderer.fCrowdAnimationDelayedStartPercentage,
                         gTerRenderer.fCrowdAnimationDelayedStartDuration, 0.0f);
         }
     }
     if (gTerRenderer.fCrowdAnimationCountdown > 0.0f) {
         gTerRenderer.fCrowdAnimationCountdown -= fTime;
         if (gTerRenderer.fCrowdAnimationCountdown <= 0.0f) {
-            Ter_StopCrowdAnimation(0);
+            Ter_StopCrowdCheerAnimation(0);
         }
     }
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
@@ -1932,8 +1932,8 @@ static void Ter_HoleDataLoadCallback(TStreamData* pObject) {
     gTerRenderer.pCurrentHoleData = LLObj_CreateModel(pObject->pData, 0);
 }
 
-// The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_TeeLoadCallback and
-// Ter_PinLoadCallback fill them), readies the collision data, fills LF_ENV_TERRAIN, _CHARACTERS and
+// The 'tgd ' (course) chunk arrived: clears the pin and tee positions (Ter_ParseTeeActor and
+// Ter_ParseCupActor fill them), readies the collision data, fills LF_ENV_TERRAIN, _CHARACTERS and
 // _OBJECTS from the hole's lights and fog, gives LF_ENV_DEFAULT the defaults and leaves it current, and
 // hands the glows the course's values (pGlow, or defaults).
 // The light vector gSession.vSunPos is the hole's own
@@ -2039,8 +2039,8 @@ static void Ter_SetCourseMipmapBias(int n) {
 
 // Unloads the hole's terrain (HoleLoader_CloseCurrentHole): stops the crowd, frees the 'ter '
 // and 'tgd ' chunks, and puts the levels of detail back to their defaults.
-void Ter_UnloadHole(void) {
-    Ter_StopCrowdAnimation(1);
+void Ter_DeInitForHole(void) {
+    Ter_StopCrowdCheerAnimation(1);
     if (gTerRenderer.pCurrentHoleData != NULL) {
         LLObj_DestroyModel(gTerRenderer.pCurrentHoleData);
         gTerRenderer.pCurrentHoleData = NULL;
@@ -2058,7 +2058,7 @@ void Ter_UnloadHole(void) {
 }
 
 // A tee's position arrived: into its row of the course's tees, if the course is loaded.
-void Ter_TeeLoadCallback(TStreamData* pObject) {
+void Ter_ParseTeeActor(TStreamData* pObject) {
     TerPosData* pTee = (TerPosData*)pObject->pData;
 
     if (gTerRenderer.pCourse != NULL) {
@@ -2073,7 +2073,7 @@ void Ter_TeeLoadCallback(TStreamData* pObject) {
 // A pin position arrived (UKernel.c hands it on). With GM_Currently_SkillZoneMode set it goes to
 // GameModeSkillZoneBase_AddCup; otherwise a pin the course already has (w not 0) is copied into the
 // chunk, and a missing one is taken from it.
-u8 Ter_PinLoadCallback(TStreamData* pObject) {
+u8 Ter_ParseCupActor(TStreamData* pObject) {
     TerPosData* pPin = (TerPosData*)pObject->pData;
 
     if (gTerRenderer.pCourse != NULL) {
@@ -2096,7 +2096,7 @@ u8 Ter_PinLoadCallback(TStreamData* pObject) {
 
 // The flag follows the wind: it turns to face it and plays "flagcalm" below 5, "flagbrzy" below
 // 13, else "flagwind".
-void Ter_UpdateFlagForWind(void) {
+void Ter_OrientFlagForWindDirection(void) {
     f32 vWind[4];
     f32 fSpeed = Wind_GetPhysicsWindVelocity(vWind);
     Character* pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);

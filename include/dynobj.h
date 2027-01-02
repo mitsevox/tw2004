@@ -47,9 +47,9 @@ typedef enum DynObjValue {
 typedef enum DynObjType {
     DYNOBJ_TYPE_BASE = 0,       // the base type, with no behavior of its own (GoDynObjBase.c)
     DYNOBJ_TYPE_TURNING = 2,    // it turns at a steady speed (GoDynObjBase.c)
-    DYNOBJ_TYPE_TEE = 5,        // a tee's position, for Ter_TeeLoadCallback
+    DYNOBJ_TYPE_TEE = 5,        // a tee's position, for Ter_ParseTeeActor
     DYNOBJ_TYPE_PIN = 6,        // a pin position: Kernel_DownloadActors hands the actor to
-                                // Ter_PinLoadCallback, which always answers 0, so no object of
+                                // Ter_ParseCupActor, which always answers 0, so no object of
                                 // this type is made
     DYNOBJ_TYPE_EMITTER = 7,    // a particle emitter, for FstPart_StartActorEmitter
     DYNOBJ_TYPE_IGNORED = 8,    // freed as it arrives, with nothing read but its type

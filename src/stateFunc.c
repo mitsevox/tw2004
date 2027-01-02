@@ -1867,7 +1867,7 @@ static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
     CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_PRESHOT);
-    Ter_StartCrowdAnimation(1.0f, 12.0f, 0.1f);
+    Ter_StartCrowdCheerAnimation(1.0f, 12.0f, 0.1f);
     GameEffects_ResetGameEffectSettings();
     for (i = 0; i < gNumPlayersSetUp; i++) {
         ViewController_GetIndexedViewController(gPlayers[i].viewControllerID[0])->bFlagOut = 0;

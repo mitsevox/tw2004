@@ -57,7 +57,7 @@ void Wind_SetPhysicsWind(f32 velocity, int direction) {
     if (velocity <= 0.0f) {
         gWindSpeed = 0.1f;
     }
-    Ter_UpdateFlagForWind();
+    Ter_OrientFlagForWindDirection();
 }
 
 // Sets the hole's wind as the hole starts. A mode can turn the wind off; otherwise a hole with a wind
