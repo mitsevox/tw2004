@@ -323,7 +323,7 @@ order	area	file	task	scope	state
 315	Rendering	goballfx.c	pass	the whole file	done
 316	Rendering	SunFlr.c	pass	the whole file	open
 317	Rendering	LLPrims_Gc.c	pass	the whole file	done
-318	Rendering	GoGreenGrid.c	pass	the whole file	open
+318	Rendering	GoGreenGrid.c	pass	the whole file	done
 319	Rendering	DepthField.c	pass	the whole file	done
 320	Rendering	GoBreakLine.c	pass	the whole file	done
 321	Rendering	GoPostFx.c	pass	the whole file	done
