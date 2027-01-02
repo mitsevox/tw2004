@@ -1144,6 +1144,7 @@ config.libs = [
             Object(Matching, "gbacable.c"),
             Object(Matching, "GoShaderObject_PrelitTexturedLine_Gc.c"),
             Object(Matching, "EASportsBio.c"),
+            Object(Matching, "FE_TrophyRoom.c"),
             Object(Matching, "GameMode22.c"),
             Object(Matching, "GoSignature.c"),
             Object(Matching, "SkinBurn.c"),

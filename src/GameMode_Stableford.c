@@ -267,7 +267,8 @@ static void GameModeStableford_EndGame(void) {
                             bFirstWinner = 0;
                         }
                         if (baseearned) {
-                            GUI_QueueMessage(0, 0x75, baseearned, userID);
+                            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_STABLEFORD, baseearned,
+                                                    userID);
                         }
                         GM_Earnings_AwardMoney(i, totalearned, NULL);
                     }

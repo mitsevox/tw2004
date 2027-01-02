@@ -215,7 +215,8 @@ void HoleContest_PlayerTookShot(int nPlayer) {
             GM_Earnings_AwardMoney(nPlayer, HOLECONTEST_HOLE_IN_ONE_PRIZE, &money);
             nProfile = gPlayers[nPlayer].PlayerID;
             if (gpSaveData[nProfile].bActive) {
-                GUI_QueueMessage(0, 0x74, HOLECONTEST_HOLE_IN_ONE_PRIZE, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_HOLE_IN_ONE,
+                                        HOLECONTEST_HOLE_IN_ONE_PRIZE, nProfile);
             }
         }
     }

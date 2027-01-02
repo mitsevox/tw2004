@@ -442,7 +442,8 @@ static void GameModeFourBall_EndGame(void) {
             }
             for (i = 0, plr = plr1; i < 2; i++, plr++) {
                 if (gpSaveData[PLAYER(plr)->PlayerID].bActive && totalearned) {
-                    GUI_QueueMessage(0, 0x6B, baseearned, PLAYER(plr)->PlayerID);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_MATCH_PLAY, baseearned,
+                                            PLAYER(plr)->PlayerID);
                     GM_Earnings_AwardMoney(plr, totalearned, NULL);
                     PLAYER(plr)->money.matchPlayMoneyThisCourse += totalearned;
                 }

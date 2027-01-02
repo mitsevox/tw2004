@@ -144,56 +144,56 @@ static void GameModeDriverRTE_QueueWinMessages(void) {
     u8 bFirst = 0;
     u8 bSaid;
     if (!GM_RealtimeMode_GetNEventsWon()) {
-        GUI_QueueMessage(10, 0, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0, 0, 0);
         bFirst = 1;
     }
     bSaid = 1;
     switch (gRTESelectedEvent) {
     case 0:
-        GUI_QueueMessage(10, 0xD, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0xD, 0, 0);
         break;
     case 2:
     case 6:
-        GUI_QueueMessage(10, 0xE, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0xE, 0, 0);
         break;
     case 7:
-        GUI_QueueMessage(10, 0xF, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0xF, 0, 0);
         break;
     case 18:
     case 14:
-        GUI_QueueMessage(10, 0x10, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x10, 0, 0);
         break;
     case 22:
-        GUI_QueueMessage(10, 0x11, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x11, 0, 0);
         break;
     case 31:
-        GUI_QueueMessage(10, 0x12, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x12, 0, 0);
         break;
     case 65:
-        GUI_QueueMessage(10, 0x13, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x13, 0, 0);
         break;
     case 85:
-        GUI_QueueMessage(10, 0x14, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x14, 0, 0);
         break;
     case 93:
-        GUI_QueueMessage(10, 0x15, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x15, 0, 0);
         break;
     case 109:
-        GUI_QueueMessage(10, 0x16, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x16, 0, 0);
         break;
     case 110:
-        GUI_QueueMessage(10, 0x17, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x17, 0, 0);
         break;
     case 111:
-        GUI_QueueMessage(10, 0x18, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x18, 0, 0);
         break;
     case 86:
     case 23:
-        GUI_QueueMessage(10, 0x19, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 0x19, 0, 0);
         break;
     case 24:
     case 30:
-        GUI_QueueMessage(10, 5, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 5, 0, 0);
         break;
     default:
         bSaid = 0;
@@ -202,16 +202,16 @@ static void GameModeDriverRTE_QueueWinMessages(void) {
     if (!bFirst && !bSaid) {
         switch (Misc_RandFunc(RANDOM_GAME) & 3) {
         case 0:
-            GUI_QueueMessage(10, 2, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 2, 0, 0);
             return;
         case 1:
-            GUI_QueueMessage(10, 3, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 3, 0, 0);
             return;
         case 2:
-            GUI_QueueMessage(10, 4, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 4, 0, 0);
             return;
         default:
-            GUI_QueueMessage(10, 7, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_EVENT_WON, 7, 0, 0);
             break;
         }
     }
@@ -224,7 +224,7 @@ static void GameModeDriverRTE_EndGame(void) {
     if (PlayNow_GetMedal() != CHALLENGE_MEDAL_NONE) {
         nReward = gRTEs.aChallenges[gRTEs.aEvents[gRTESelectedEvent].nChallenge - 1].aMedal[0].nReward;
         GM_Earnings_AwardMoney(0, nReward, NULL);
-        GUI_QueueMessage(0, 0x6F, nReward, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_GOLD_MEDAL, nReward, 0);
         GameModeDriverRTE_QueueWinMessages();
         GM_Earnings_GiveAwardToUser(0, &gpSaveData->aRTEAward[gRTEs.aEvents[gRTESelectedEvent].nTrophyGroup]);
     }

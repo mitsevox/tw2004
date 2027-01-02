@@ -210,7 +210,7 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 31; i++) {
         gpPasswordUnlocks->aTourWins[i].award.bWon = 0;
     }
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < NUM_TOUR_AWARDS; i++) {
         gpPasswordUnlocks->aTourAward[i].bWon = 0;
     }
     for (i = 0; i < 3; i++) {
@@ -346,7 +346,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 31; i++) {
         pProfile->aTourWins[i].award.bWon = 0;
     }
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < NUM_TOUR_AWARDS; i++) {
         pProfile->aTourAward[i].bWon = 0;
     }
     for (i = 0; i < 3; i++) {

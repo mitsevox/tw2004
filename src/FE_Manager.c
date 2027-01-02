@@ -586,7 +586,7 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
 //   20 n challenge groups whose aMedal is not 0 (a TOUR card counts as one more)
 //   21 award n; 22 n of the first 23      23 award 23 + n (a bonus trophy ball)
 //   24 n bonus trophy balls, but the count never runs
-//   25 aTourAward[12 + n]; 26 n of aTourAward[12..15] 27 TOUR card level n
+//   25 the PGA TOUR season's trophy n; 26 n of the four      27 TOUR card level n
 // Kinds 3 and 13 are always locked; -1, 4, 28 and the rest never.
 u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
     int aBits[5] = {1, 2, 3, 4, 5};
@@ -748,11 +748,11 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         }
         break;
     case 25:
-        bLocked = !pProfile->aTourAward[n + 12].bWon;
+        bLocked = !pProfile->aTourAward[n + TOURAWARD_ROOKIE_OF_YEAR].bWon;
         break;
     case 26:
         bLocked = 1;
-        for (i = 12; i < 16; i++) {
+        for (i = TOURAWARD_ROOKIE_OF_YEAR; i < NUM_TOUR_AWARDS; i++) {
             if (pProfile->aTourAward[i].bWon) {
                 nCount++;
             }

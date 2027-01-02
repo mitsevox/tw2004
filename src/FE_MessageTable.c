@@ -2569,42 +2569,42 @@ static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 130: a record of kind 0, the round's strokes (FE_GetRecordEntry).
 static void GM_vGetLowRoundRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(0, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_LOW_ROUND, pArgs, pResult);
 }
 
 // Front-end message 131: a record of kind 1, the longest drive (FE_GetRecordEntry).
 static void GM_vGetLongestDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(1, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_LONGEST_DRIVE, pArgs, pResult);
 }
 
 // Front-end message 132: a record of kind 2, the longest putt (FE_GetRecordEntry).
 static void GM_vGetLongestPuttRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(2, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_LONGEST_PUTT, pArgs, pResult);
 }
 
 // Front-end message 133: a record of kind 3, the round's greens in regulation (FE_GetRecordEntry).
 static void GM_vGetGreensInRegRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(3, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_GREENS, pArgs, pResult);
 }
 
 // Front-end message 134: a record of kind 4, the fewest putts in a round (FE_GetRecordEntry).
 static void GM_vGetFewestPuttsRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(4, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_FEWEST_PUTTS, pArgs, pResult);
 }
 
 // Front-end message 135: a record of kind 5, the round's fairways hit (FE_GetRecordEntry).
 static void GM_vGetFairwaysHitRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(5, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_FAIRWAYS, pArgs, pResult);
 }
 
 // Front-end message 136: a record of kind 6, the round's eagles or better (FE_GetRecordEntry).
 static void GM_vGetEaglesRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(6, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_EAGLES, pArgs, pResult);
 }
 
 // Front-end message 137: a record of kind 7, the round's birdies or better (FE_GetRecordEntry).
 static void GM_vGetBirdiesRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(7, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_BIRDIES, pArgs, pResult);
 }
 
 // Front-end message 138: loads replay pArgs[2] from the memory card in port pArgs[0], slot pArgs[1]
@@ -4777,13 +4777,15 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].szName);
         break;
-    case 0:
-        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][0][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aLongDriveRecords[pArgs[0].i][0][pArgs[2].i].szName);
+    case LONGDRIVE_VARIANT_TOTAL:
+        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].szName);
         break;
-    case 1:
-        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][1][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aLongDriveRecords[pArgs[0].i][1][pArgs[2].i].szName);
+    case LONGDRIVE_VARIANT_BEST:
+        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_BEST][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_BEST][pArgs[2].i].szName);
         break;
     }
 }
@@ -5930,15 +5932,15 @@ static void GM_vSetLongDriveOptions(MsgArg* pArgs, MsgArg* pResult) {
         case 0:
         default:
             nMode = GM_LongDriveRace_mode;
-            n = 0;
+            n = LONGDRIVE_VARIANT_TOTAL;
             break;
         case 1:
             nMode = GM_LongDrive_mode;
-            n = 0;
+            n = LONGDRIVE_VARIANT_TOTAL;
             break;
         case 2:
             nMode = GM_LongDrive_mode;
-            n = 1;
+            n = LONGDRIVE_VARIANT_BEST;
             break;
         }
         GM_SetModeType(nMode);

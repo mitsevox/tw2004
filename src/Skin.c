@@ -197,7 +197,7 @@ static int SKN_GetLightCourse(void) {
     int nCourse;
 
     nCourse = Game_GetCourse();
-    if (nCourse == 7) {
+    if (nCourse == COURSE_SKILLZ) {
         switch (Game_GetCurHoleNum()) {
         case 0:
             return nCourse;
