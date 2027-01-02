@@ -247,7 +247,7 @@ target.c	open
 uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
 uiLoadFile.c	done	61b9095c	claude-review
-uiObject.c	open		
+uiObject.c	done	a433b770	claude-review
 uiPicture.c	done	98a74091	claude-review
 uiProcessInterface.c	done	013bc327	claude-review
 uiProcessPolygon.c	done	4f73148cd	claude-review
