@@ -10,10 +10,10 @@
 
 static f32  DynChain_CalcSwaySpeed(u32 nFrame, f32 fPhase, f32 fWindSpeed);
 static f32  DynChain_CalcWindSpeed(void);
-static void DynChain_DoBoobSimulation(CharModel* pModel, DynChain* pChain, f32 fDelta);
-static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta);
-static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta);
-static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelta);
+static void DynChain_DoBoobSimulation(TSkeleton* pModel, DynChain* pChain, f32 fDelta);
+static void DynChain_UpdateTail(TSkeleton* pModel, DynChain* pChain, f32 fDelta);
+static void DynChain_UpdatePant(TSkeleton* pModel, DynChain* pChain, f32 fDelta);
+static void DynChain_UpdateSleeve(TSkeleton* pModel, DynChain* pChain, f32 fDelta);
 static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
@@ -97,7 +97,7 @@ void DynChain_Shutdown(void) {
 }
 
 // Sets up a link on bone nBone as the model stands now.
-static void DynChain_InitLink(DynChainLink* pLink, CharModel* pModel, int nBone, s32 nType) {
+static void DynChain_InitLink(DynChainLink* pLink, TSkeleton* pModel, int nBone, s32 nType) {
     f32 vParent[4];
     f32 vBone[4];
     f32 vDiff[4];
@@ -125,7 +125,7 @@ static void DynChain_InitLink(DynChainLink* pLink, CharModel* pModel, int nBone,
 
 // Sets up every link as the model stands now, and has the next update do it again. The links go on
 // the bones from the chain's top one on, by index.
-void DynChain_Reset(DynChain* pChain, CharModel* pModel) {
+void DynChain_Reset(DynChain* pChain, TSkeleton* pModel) {
     int i;
     int nBone;
 
@@ -140,7 +140,7 @@ void DynChain_Reset(DynChain* pChain, CharModel* pModel) {
 
 // Makes a chain from bone nBone down, with a link for it, its first child, that one's first child and
 // so on. NULL without the bone. nIndex: which of the model's chains of this type it is.
-DynChain* DynChain_Create(CharModel* pModel, int nBone, s32 nType, s32 nIndex) {
+DynChain* DynChain_Create(TSkeleton* pModel, int nBone, s32 nType, s32 nIndex) {
     DynChain* pChain;
     int nLinks;
     int nNext;
@@ -191,7 +191,7 @@ static void DynChain_RotateVector(const f32 (*pMtx)[4], const f32* pIn, f32* pOu
 
 // Updates a chain by fDelta seconds, after setting it up again if DynChain_Reset asked for it. Does
 // nothing when no time has passed.
-void DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta) {
+void DynChain_Update(TSkeleton* pModel, DynChain* pChain, f32 fDelta) {
     if (fDelta && pChain != NULL) {
         if (pChain->bReset) {
             DynChain_Reset(pChain, pModel);
@@ -219,7 +219,7 @@ void DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta) {
 // moves back toward there with a velocity that gravity pulls down and drag slows. The model's
 // fChestSwing scales its top speed and how far off it may be (0.4 at 1); it never moves off along the
 // bone's y axis. The bone then turns by the angle between its z axis and the tip. Not in the front end.
-static void DynChain_DoBoobSimulation(CharModel* pModel, DynChain* pChain, f32 fDelta) {
+static void DynChain_DoBoobSimulation(TSkeleton* pModel, DynChain* pChain, f32 fDelta) {
     f32 mScale[4][4];
     f32 mRot[4][4];
     f32 qTurn[4];
@@ -347,7 +347,7 @@ static void DynChain_DoBoobSimulation(CharModel* pModel, DynChain* pChain, f32 f
 // or more away goes all the way at once. It is then kept from passing 0.025 along the top bone's z
 // axis and put fLength from its parent. Each bone but the last then turns as its direction to the
 // next one did.
-static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta) {
+static void DynChain_UpdateTail(TSkeleton* pModel, DynChain* pChain, f32 fDelta) {
     f32 mScale[4][4];
     f32 mRot[4][4];
     f32 vNowToNext[4];
@@ -517,7 +517,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
 // fPantWindEffect), the bigger the stronger the wind up to nMidWindSpeed, and the faster the stronger
 // the wind. The bones are posed with the sway, and their local rotations then put back. Not in the
 // front end.
-static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta) {
+static void DynChain_UpdatePant(TSkeleton* pModel, DynChain* pChain, f32 fDelta) {
     f32 vFirstAxis[4];
     f32 vSecondAxis[4];
     f32 vFixedWind[4];
@@ -712,7 +712,7 @@ static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta)
 // level the sleeve is, and the nearer its parent's pitch is to gDynChainSleeveAngles, the more it
 // bends down (fSleeveMaxBend at most, times the model's fSleeveBend). It then sways by a sine wave
 // about an axis at right angles to itself. Not in the front end.
-static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelta) {
+static void DynChain_UpdateSleeve(TSkeleton* pModel, DynChain* pChain, f32 fDelta) {
     f32 qTurn[4];
     f32 vSleeveDir[4];
     f32 vSleeve[4];
@@ -826,9 +826,9 @@ static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelt
                 !(fabsf(vFromParent[2]) < 0.001f)) {
                 LLMath_Normalize3(vFromParent, vBentDir);
                 if (pChain->nIndex < DYNCHAIN_FIRST_LEFT_SLEEVE) {
-                    nUpperArm = CharModel_GetBoneIndex(pModel, SKEL_BONE_RBICTWST);
+                    nUpperArm = SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RBICTWST);
                 } else {
-                    nUpperArm = CharModel_GetBoneIndex(pModel, SKEL_BONE_LBICTWST);
+                    nUpperArm = SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LBICTWST);
                 }
                 LLMath_Subtract(pModel->pMatrices[nUpperArm][3],
                                 pModel->pMatrices[pChain->pLinks->nParent][3], vUpperArm);

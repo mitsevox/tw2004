@@ -423,7 +423,7 @@ void GR_DrawGreenGrid(s32 viewport) {
     if (currentState == GS_SHOT_SETUP || currentState == GS_ZOOM || currentState == GS_ELEVATOR
         || currentState == GS_SWING || currentState == GS_GREEN_REVERSE_PUTT || currentState == GS_KNEE_CAM
         || currentState == GS_GREEN_MORPH) {
-        switch (gPlayers[PlayerID].swing.nState) {
+        switch (gPlayers[PlayerID].swing.state) {
         case SW_IDLE_SWING:
             break;
         default:

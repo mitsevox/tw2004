@@ -1308,7 +1308,7 @@ void GM_vGetEquippedCrAPItemInSubcategory(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 730: for part 13 (custom animations), whether the animation of choice pArgs[2] under
-// entry pArgs[1] is in the menu golfer's animation library (AnimLib_FindByName); always 1 for other
+// entry pArgs[1] is in the menu golfer's animation library (SKALIB_FindClipByName); always 1 for other
 // parts, and when there is no menu golfer slot.
 void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
     char szName[64];
@@ -1319,7 +1319,7 @@ void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
 
     if (gpCrAPState->pShown != NULL && nPart == CRAP_CATEGORY_ANIMATIONS) {
         FE_CrAP_GetPartVariantName(nPart, nEntry, nChoice, szName);
-        if (AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName) == NULL) {
+        if (SKALIB_FindClipByName(gpCrAPState->pShown->pChar->pLib, szName) == NULL) {
             bFound = 0;
         }
     }
