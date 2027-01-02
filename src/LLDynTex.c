@@ -12,7 +12,7 @@
 
 static void DynTex_RecolorTexture(TexEntry* pTexture, u8* pBuffer, f32 (*mRecolor)[3], s32 nRecolorMode);
 static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TexEntry* spSrcTexture, TexPalette* pSrcPalette,
-                             u8* pPixels, u8* pColors, void* pRecolor, s32 nRecolorMode);
+                             u8* pPixels, u8* pColors, f32 (*pRecolor)[3], s32 nRecolorMode);
 static s32 DynTex_GetTextureBytes(TexEntry* pTexture);
 static void DynTex_InitLoadRequestQueue(void);
 static DynTexLoadRequestT* DynTex_PopLoadRequestFromQueue(void);
@@ -28,7 +28,7 @@ void DynTex_InitModule(int nReadBufferSize) {
     gpDynTexState->pLoadInfo = NULL;
     gpDynTexState->bTextureDone = 1;
     gpDynTexState->bReadDone = 1;
-    gpDynTexState->eLoadState = DYNTEX_LOAD_IDLE;
+    gpDynTexState->nLoadState = DYNTEX_LOAD_IDLE;
     gpDynTexState->nReadBufferSize = nReadBufferSize;
     DynTex_InitLoadRequestQueue();
 }
@@ -42,7 +42,7 @@ void DynTex_CloseModule(void) {
 
 // The group's texture bank is registered with the texture group manager, so its textures are found
 // by name like any other.
-DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nVRAMOffset, int nNumBlocks,
+DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int iVramBase, int iVramSize,
                             int nUnread) {
     s32 nBytes;
     DynTexGroupT* pDynTex;
@@ -68,8 +68,8 @@ DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int nVRAMO
     pTextureGroup->bUnread = 0;
     pDynTex->nTextureGroupSlot = TG_iAddTextureGroup(pDynTex->pTextureGroup);
     pDynTex->pTextureGroup->nUnread = nUnread;
-    pDynTex->pTextureGroup->nVRAMOffset = nVRAMOffset;
-    pDynTex->pTextureGroup->nUnreadNumBlocks = nNumBlocks;
+    pDynTex->pTextureGroup->nVRAMOffset = iVramBase;
+    pDynTex->pTextureGroup->nUnreadNumBlocks = iVramSize;
     return pDynTex;
 }
 
@@ -79,28 +79,28 @@ void DynTex_Free(DynTexGroupT* pDynTex) {
     Circular_MemFreeFunc(pDynTex);
 }
 
-// Empties pDestTex, then adds every texture of pSrcTex to it.
-void DynTex_Copy(DynTexGroupT* pSrcTex, DynTexGroupT* pDestTex) {
+// Empties pDynDestTex, then adds every texture of pDynSrcTex to it.
+void DynTex_Copy(DynTexGroupT* pDynSrcTex, DynTexGroupT* pDynDestTex) {
     int i;
     u8* pPixels;
     u8* pColors;
     TexEntry* pTexture;
     TexPalette* pPalette;
 
-    DynTex_Reset(pDestTex);
-    pPixels = pSrcTex->pTextureGroup->pPixels;
-    pColors = pSrcTex->pTextureGroup->pColors;
-    for (i = 0; i < pSrcTex->nTextures; i++) {
-        pTexture = &pSrcTex->pTextureGroup->pTextures[i];
+    DynTex_Reset(pDynDestTex);
+    pPixels = pDynSrcTex->pTextureGroup->pPixels;
+    pColors = pDynSrcTex->pTextureGroup->pColors;
+    for (i = 0; i < pDynSrcTex->nTextures; i++) {
+        pTexture = &pDynSrcTex->pTextureGroup->pTextures[i];
         pPalette = NULL;
         if (pTexture->nPalette != -1) {
-            pPalette = &pSrcTex->pTextureGroup->pPalettes[i];
+            pPalette = &pDynSrcTex->pTextureGroup->pPalettes[i];
         }
         if (pPalette != NULL) {
-            DynTex_AddTexture(pDestTex, pTexture, pPalette, pPixels + pTexture->aMips[0].uPixels,
+            DynTex_AddTexture(pDynDestTex, pTexture, pPalette, pPixels + pTexture->aMips[0].uPixels,
                               pColors + pPalette->uColors, NULL, DYNTEX_RECOLOR_SCREEN);
         } else {
-            DynTex_AddTexture(pDestTex, pTexture, NULL, pPixels + pTexture->aMips[0].uPixels, NULL, NULL,
+            DynTex_AddTexture(pDynDestTex, pTexture, NULL, pPixels + pTexture->aMips[0].uPixels, NULL, NULL,
                               DYNTEX_RECOLOR_SCREEN);
         }
     }
@@ -165,7 +165,6 @@ static void DynTex_RecolorTexture(TexEntry* pTexture, u8* pBuffer, f32 (*mRecolo
             vIn[1] = (f32)(u32)((uOld0 & 0x7E0) >> 3) / 255.0f;
             vIn[2] = (f32)(u32)((uOld0 & 0x1F) << 3) / 255.0f;
             DynTex_RecolorRGB(vIn, vOut, mRecolor, nRecolorMode);
-            // fake match: the (u8) on the blue term, which changes no value.
             uNew0 = (u16)((((u8)(int)(vOut[0] * 255.0f + 0.5f) >> 3) << 11) |
                           (((u8)(int)(vOut[1] * 255.0f + 0.5f) >> 2) << 5) |
                           (u8)((u8)(int)(vOut[2] * 255.0f + 0.5f) >> 3));
@@ -289,7 +288,7 @@ void DynTex_Compact(DynTexGroupT* pDynTex) {
         pDynTexture = &pDynTex->pDynTextures[iTexture];
         if (pDynTexture->uId == 0) {
             bAnyCompacted = 1;
-            for (iMipmap = 0; pDynTexture->nMips > iMipmap; iMipmap++) {  // fake match: the operands' order
+            for (iMipmap = 0; pDynTexture->nMips > iMipmap; iMipmap++) {
                 iSrcSizeOffset += pDynTexture->aMipBytes[iMipmap];
             }
             iSrcSizeOffset += pDynTexture->nPaletteBytes;
@@ -377,8 +376,8 @@ static s32 DynTex_CalcTextureSizes(TexEntry* pTexture, TexPalette* pPalette, Dyn
 
 // Gives a texture new pixels (pPixels holds its levels back to back; NULL: the ones it has), puts
 // them through the color matrix pRecolor (NULL: no change) and flushes them out to the GPU.
-void DynTex_UpdateTexturePixels(DynTexGroupT* pDynTex, int iTexture, u8* pPixels, void* pRecolor,
-                                s32 nRecolorMode) {
+void DynTex_UpdateTexturePixels(DynTexGroupT* pDynTex, int iTexture, u8* pPixels,
+                                f32 (*pRecolor)[3], s32 nRecolorMode) {
     DynTextureT* pDynTexture = &pDynTex->pDynTextures[iTexture];
     TexEntry* pTexture = &pDynTex->pTextureGroup->pTextures[iTexture];
     u32 nBase = pTexture->aMips[0].uPixels;
@@ -399,8 +398,8 @@ void DynTex_UpdateTexturePixels(DynTexGroupT* pDynTex, int iTexture, u8* pPixels
 
 // Gives a texture a new palette (NULL: the one it has) and flushes it out to the GPU. pRecolor and
 // nRecolorMode are not used.
-void DynTex_UpdateTexturePalette(DynTexGroupT* pDynTex, int iTexture, s16* pPalette, void* pRecolor,
-                                 s32 nRecolorMode) {
+void DynTex_UpdateTexturePalette(DynTexGroupT* pDynTex, int iTexture, s16* pPalette,
+                                 f32 (*pRecolor)[3], s32 nRecolorMode) {
     DynTextureT* pDynTexture = &pDynTex->pDynTextures[iTexture];
     TexPalette* pTexPalette = &pDynTex->pTextureGroup->pPalettes[iTexture];
 
@@ -416,7 +415,7 @@ void DynTex_UpdateTexturePalette(DynTexGroupT* pDynTex, int iTexture, s16* pPale
 // for the loader to fill. Copied pixels go through the color matrix pRecolor (NULL: no change).
 // Returns the texture's index, or 0 when the buffer has no room for it.
 static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TexEntry* spSrcTexture, TexPalette* pSrcPalette,
-                             u8* pPixels, u8* pColors, void* pRecolor, s32 nRecolorMode) {
+                             u8* pPixels, u8* pColors, f32 (*pRecolor)[3], s32 nRecolorMode) {
     char szName[16];
     s32 iDynTexture;
     TexEntry* pTexture;
@@ -588,8 +587,8 @@ void DynTex_RemoveAllLoadRequests(void) {
     while (gpDynTexState->nQueued != 0) {
         DynTex_PopLoadRequestFromQueue()->bUsed = 0;
     }
-    if (gpDynTexState->eLoadState != DYNTEX_LOAD_IDLE) {
-        gpDynTexState->eLoadState = DYNTEX_LOAD_CANCELLED;
+    if (gpDynTexState->nLoadState != DYNTEX_LOAD_IDLE) {
+        gpDynTexState->nLoadState = DYNTEX_LOAD_CANCELLED;
     }
 }
 
@@ -664,7 +663,7 @@ static s32 DynTex_CompareLoadOrder(const void* pA, const void* pB) {
 // Puts the texture named TexID, and the one paired with it, on the list of textures to load, with
 // the color matrix their colors go through (NULL: none). A name the character's bank does not have
 // is left out.
-void DynTex_AddTextureToAsyncLoadList(u64 TexID, void* pRecolor, s32 nRecolorMode) {
+void DynTex_AddTextureToAsyncLoadList(u64 TexID, f32 (*pRecolor)[3], s32 nRecolorMode) {
     char szName[16];
     int iTexture = TX_uiFindTextureIndexFromID(gpDynTexState->pLoadInfo->pBank, TexID);
 
@@ -706,7 +705,7 @@ void DynTex_BeginAsyncLoading(DynTexGroupT* pDynTex) {
     gpDynTexState->bReadDone = 1;
     gpDynTexState->nBytesRead = 0;
     gpDynTexState->nNextTexture = 0;
-    gpDynTexState->eLoadState = DYNTEX_LOAD_RUNNING;
+    gpDynTexState->nLoadState = DYNTEX_LOAD_RUNNING;
     qsort(gpDynTexState->aLoadTextures, gpDynTexState->nLoadTextures, sizeof(DynTexLoadTextureT),
           DynTex_CompareLoadOrder);
 }
@@ -714,7 +713,7 @@ void DynTex_BeginAsyncLoading(DynTexGroupT* pDynTex) {
 static u8 DynTex_IsAsyncLoadingDone(void) {
     int bDone = 0;
 
-    if (gpDynTexState->nQueued == 0 && gpDynTexState->eLoadState == DYNTEX_LOAD_IDLE) {
+    if (gpDynTexState->nQueued == 0 && gpDynTexState->nLoadState == DYNTEX_LOAD_IDLE) {
         bDone = 1;
     }
     return bDone;
@@ -752,20 +751,20 @@ u8 DynTex_ProgressAsyncLoading(void) {
     u32 bReady;
     s32 nLen;
 
-    if (gpDynTexState->eLoadState == DYNTEX_LOAD_CANCELLED) {
+    if (gpDynTexState->nLoadState == DYNTEX_LOAD_CANCELLED) {
         if (gpDynTexState->bReadDone != 0) {
-            gpDynTexState->eLoadState = DYNTEX_LOAD_IDLE;
+            gpDynTexState->nLoadState = DYNTEX_LOAD_IDLE;
             return 0;
         }
         return 1;
     }
-    if (gpDynTexState->eLoadState == DYNTEX_LOAD_IDLE) {
+    if (gpDynTexState->nLoadState == DYNTEX_LOAD_IDLE) {
         if (gpDynTexState->nQueued != 0) {
             gpDynTexState->pCurRequest = DynTex_PopLoadRequestFromQueue();
             gpDynTexState->pCurRequest->pfnBegin(gpDynTexState->pCurRequest->pChar);
             if (gpDynTexState->pLoadInfo->hFile < 0) {
                 gpDynTexState->pCurRequest->pfnEnd(gpDynTexState->pCurRequest->pChar);
-                gpDynTexState->eLoadState = DYNTEX_LOAD_IDLE;
+                gpDynTexState->nLoadState = DYNTEX_LOAD_IDLE;
                 gpDynTexState->pCurRequest->bUsed = 0;
                 return 0;
             }
@@ -787,7 +786,7 @@ u8 DynTex_ProgressAsyncLoading(void) {
             gpDynTexState->nCopyOffset = 0;
         }
         if (gpDynTexState->bTextureDone) {
-            if (gpDynTexState->eLoadState == DYNTEX_LOAD_RUNNING) {
+            if (gpDynTexState->nLoadState == DYNTEX_LOAD_RUNNING) {
                 // The texture being read is all in: recolor it and flush it out to the GPU.
                 if (gpDynTexState->nBytesRead != 0 && gpDynTexState->nNextTexture > 0) {
                     DynTex_UpdateTexturePixels(
@@ -808,7 +807,7 @@ u8 DynTex_ProgressAsyncLoading(void) {
                 if (gpDynTexState->nNextTexture == gpDynTexState->nLoadTextures) {
                     gpDynTexState->pCurRequest->pfnEnd(gpDynTexState->pCurRequest->pChar);
                     gpDynTexState->pCurRequest->bUsed = 0;
-                    gpDynTexState->eLoadState = DYNTEX_LOAD_IDLE;
+                    gpDynTexState->nLoadState = DYNTEX_LOAD_IDLE;
                     return 0;
                 }
                 // The next texture: add it to the group and work out the sectors it lies in.
