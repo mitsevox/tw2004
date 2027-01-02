@@ -162,7 +162,7 @@ void fn_80062B78(int nPlayer);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
-void fn_80062CB0(int a, u8 b);
+void GUI_UpdateSplitScreenShot(int nSlot, u8 bUpdate);
 void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
@@ -792,6 +792,7 @@ typedef enum GameMessage {
     GAMEMSG_TIMER = 17,                     // the clock: frames left, or speed golf's SPEED_GOLF_CLOCK_*
     GAMEMSG_REQUEST_TIMER = 18,             // the player; the HUD hands the clock's time back
     GAMEMSG_SPEED_GOLF_HOLE_STARTED = 19,   // Player.nUISlot, 1
+    GAMEMSG_SPLIT_SCREEN_SHOT = 20,         // Player.nUISlot, 1: that player's shot is set up or changed
     GAMEMSG_SPEED_GOLF_POINTS = 21,
     GAMEMSG_SPEED_GOLF_POINTS_GAIN = 22,
     GAMEMSG_SPEED_GOLF_EVENT = 23,
@@ -805,11 +806,11 @@ typedef enum GameMessage {
     GAMEMSG_SPECIAL_HUD = 33,               // a GUI_SpecialHudStats_t
     GAMEMSG_CADDIE_TIP = 34,                // CADDIETIP_*, a CaddieTip_StringIndex_t
     GAMEMSG_REPLAY_LOGO = 35,               // shown or not
-    GAMEMSG_SPEED_GOLF_BALL_DIRECTION = 37,
+    GAMEMSG_SPEED_GOLF_BALL_DIRECTION = 37, // Player.nUISlot, an SGBallDirection (GameMode8.c)
     GAMEMSG_LESSON_HIGHLIGHT = 38,          // a HUD item, highlighted or not
     GAMEMSG_PAUSE_MENU_CLOSED = 39,
     GAMEMSG_LESSON_ASK_CONTINUE = 40,
-    GAMEMSG_SPEED_GOLF_RUN_TIP = 41,
+    GAMEMSG_SPEED_GOLF_RUN_TIP = 41,        // Player.nUISlot, an SGRunTip (GameMode8.c)
     GAMEMSG_ADVANCE_POST_SHOT = 42,         // the player counted from 1
     GAMEMSG_LESSON_HINT_PHASE = 43,
     GAMEMSG_SPEED_GOLF_STOP_BALL = 44,

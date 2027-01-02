@@ -323,10 +323,10 @@ typedef struct CourseMoneyTracking {
 #define PLAYER_SG_ENDED_LOSSES  0x80000 // }
 #define PLAYER_SG_SHOT_PUT_OFF  0x100000    // the golfer could not go back to the shot state, as the other
                                             // player did in the same frame; looked at after the next shot
-#define PLAYER_SG_RUN_TIP1      0x200000    // } tips still to show while running: the first hole has 1 and 2,
-#define PLAYER_SG_RUN_TIP2      0x400000    // } the second 3
+#define PLAYER_SG_RUN_TIP1      0x200000    // } the run's tips still to show: for standing still and for
+#define PLAYER_SG_RUN_TIP2      0x400000    // } moving on the first hole, and for moving on the second
 #define PLAYER_SG_RUN_TIP3      0x800000    // }
-#define PLAYER_SG_RUN_TIP_TIMED 0x1000000   // tip 2 or 3 is up, for Player.nSGTimer frames
+#define PLAYER_SG_RUN_TIP_TIMED 0x1000000   // a tip for moving is up, for Player.nSGTimer frames
 #define PLAYER_SG_HOLE_OVER 0x2000000   // the hole is over for the player (mode 7 only)
 #define PLAYER_SG_TIME_OUT  0x4000000   // the hole's time ran out before the shot; mode 13 sets it too
 #define PLAYER_SG_GAME_DECIDED  (PLAYER_SG_GAME_ENDING | PLAYER_SG_GAME_OVER)

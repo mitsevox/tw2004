@@ -187,7 +187,7 @@ static void EVENT_NextClub(int nPlayer, int nEvent, void* pData, int nArg) {
     Character_InitNewClubAndShotType(nPlayer);
     gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].type] = gPlayers[nPlayer].club;
     if (gSession.nSplitScreen) {
-        fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+        GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
     }
 }
 
@@ -232,19 +232,19 @@ static void EVENT_PrevClub(int nPlayer, int nEvent, void* pData, int nArg) {
     Character_InitNewClubAndShotType(nPlayer);
     gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].type] = gPlayers[nPlayer].club;
     if (gSession.nSplitScreen) {
-        fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+        GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
     }
 }
 
 // kEventID_NextShotType (the shot-kind button): the next shot kind with its club (NextShotType), and in split
-// screen the front end is sent message 0x14 with the player's nUISlot. Nothing when a lesson blocks
-// it or in the long-drive modes 22 and 26.
+// screen the player's HUD is told (GUI_UpdateSplitScreenShot). Nothing when a lesson blocks it or in the
+// long-drive modes 22 and 26.
 static void EVENT_NextShotType(int nPlayer, int nEvent, void* pData, int nArg) {
     if (Lessons_OnEvent(nPlayer, kEventID_NextShotType) || GM_GetModeType() == GM_LongDriveRace_mode ||
         GM_GetModeType() == GM_LongDrive_mode) return;
     NextShotType(nPlayer);
     if (gSession.nSplitScreen) {
-        fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+        GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
     }
 }
 
@@ -307,26 +307,26 @@ static void EVENT_MoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg)
     }
 }
 
-// Event 23 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum,
-// not the turn despite the event's name) ramps toward -1 (PlaceBall_MoveRight).
+// kEventID_PlaceBallRotateRight (placing the ball): the placement cursor's sideways move input
+// (BPXdistanceTargetMomentum, not the turn despite the event's name) ramps toward -1 (PlaceBall_MoveRight).
 static void EVENT_PlaceBallRotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveRight(nPlayer);
 }
 
-// Event 22 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum,
-// not the turn despite the event's name) ramps toward +1 (PlaceBall_MoveLeft).
+// kEventID_PlaceBallRotateLeft (placing the ball): the placement cursor's sideways move input
+// (BPXdistanceTargetMomentum, not the turn despite the event's name) ramps toward +1 (PlaceBall_MoveLeft).
 static void EVENT_PlaceBallRotateLeft(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveLeft(nPlayer);
 }
 
-// Event 24 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps
-// toward +1 (PlaceBall_MoveForward).
+// kEventID_PlaceBallMoveTargetForward (placing the ball): the placement cursor's move input
+// (BPZdistanceTargetMomentum) ramps toward +1 (PlaceBall_MoveForward).
 static void EVENT_PlaceBallMoveTargetForward(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveForward(nPlayer);
 }
 
-// Event 25 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps
-// toward -1 (PlaceBall_MoveBack).
+// kEventID_PlaceBallMoveTargetBack (placing the ball): the placement cursor's move input
+// (BPZdistanceTargetMomentum) ramps toward -1 (PlaceBall_MoveBack).
 static void EVENT_PlaceBallMoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveBack(nPlayer);
 }

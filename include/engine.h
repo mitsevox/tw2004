@@ -2123,6 +2123,10 @@ typedef enum EVENTID_e {
     kEventID_RotateRight = 19,      // }
     kEventID_MoveTargetForward = 20,    // }
     kEventID_MoveTargetBack = 21,   // }
+    kEventID_PlaceBallRotateLeft = 22,          // } the D-pad as the ball is placed, every frame it is
+    kEventID_PlaceBallRotateRight = 23,         // } held: the first two move the point sideways, for
+    kEventID_PlaceBallMoveTargetForward = 24,   // } all their names; speed golf's run sends them too
+    kEventID_PlaceBallMoveTargetBack = 25,      // }
     kEventID_Idle = 26,             // once a second of game time, from the main loop
     kEventID_TopOfArc = 28,         // the ball starts to come down
     kEventID_FirstBounce = 29,

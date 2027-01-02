@@ -638,7 +638,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             TARGET_SetupTarget(nPlayer);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+                GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
             }
             TARGET_ResetMomentums(nPlayer);
             CameraController_ResetAimMarkerInSwingCamera(
@@ -1192,7 +1192,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+                GUI_UpdateSplitScreenShot(gPlayers[nPlayer].nUISlot, 1);
             }
         }
         gpGame->pfnResetShot(nPlayer);
@@ -2058,8 +2058,8 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
 
 // State 22 every frame. INPUT_DROP_BALL with the "ball can be placed" flag: the ball is dropped at the
 // placement point (the tee box gets Physics_InitBall too), Pos follows it, and it is state
-// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire events 0x16..0x19, and
-// INPUT_MULLIGAN off the tee takes a mulligan (if allowed).
+// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire the kEventID_PlaceBall
+// events, and INPUT_MULLIGAN off the tee takes a mulligan (if allowed).
 static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_DROP_BALL, 0)) {
         Ball*   pBall;
@@ -2077,17 +2077,17 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     } else {
         GameModePractice_ReadPlaceBallSticks(nPlayer);
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x16, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateLeft, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_RIGHT, 1)) {
-                EVENT_Trigger(nPlayer, 0x17, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateRight, 0, -1);
             }
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x18, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetForward, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_BACK, 1)) {
-                EVENT_Trigger(nPlayer, 0x19, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetBack, 0, -1);
             }
         }
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_MULLIGAN, 0)) &&
@@ -2192,8 +2192,10 @@ void GUI_ToggleTargetInfo(int screen, u8 show) {
     GameMsg_Send2Ints(GAMEMSG_TOGGLE_TARGET_INFO, screen, show);
 }
 
-void fn_80062CB0(int a, u8 b) {
-    GameMsg_Send2Ints(0x14, a, b);
+// Tells a player's HUD (Player.nUISlot) that the shot was set up, or its club or kind changed; sent in split
+// screen and by speed golf's countdown, always with 1.
+void GUI_UpdateSplitScreenShot(int nSlot, u8 bUpdate) {
+    GameMsg_Send2Ints(GAMEMSG_SPLIT_SCREEN_SHOT, nSlot, bUpdate);
 }
 
 void GUI_ShowReplayLogo(u8 show) {
