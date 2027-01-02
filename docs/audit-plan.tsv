@@ -142,7 +142,7 @@ order	area	file	task	scope	state
 141	Characters	char.c	chunk 2/5	Character_PlaceFeetOnGround .. Character_BeginLoadTexturesCallbackIG	done
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	done
 143	Characters	char.c	chunk 4/5	Character_PlayClip .. SkeletalObject_UnregisterStreamClient	done
-144	Characters	char.c	chunk 5/5	Character_SetClubsAndClothes .. MtaLib_SwapAndLink	open
+144	Characters	char.c	chunk 5/5	Character_SetClubsAndClothes .. MtaLib_SwapAndLink	done
 145	Characters	char.c	whole-file review	the whole file	open
 146	The round	SpudUI.c	pass	the whole file	done
 147	The round	AnalysisUtilities.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	done
