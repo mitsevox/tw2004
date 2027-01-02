@@ -1,8 +1,6 @@
-// fe_craputils.c: a save profile's Create-A-Player (CrAP) data and its unlocks. FE_CrAP_InitCrAPInfo
-// resets the created golfer (choices, sliders, asset bits, logos); the FE_CrAP_*CustomAnimation
-// functions keep its custom animation lists. The UserInfo_ functions unlock and test golfers, courses
-// and rewards, keep the profile's flag bits and par-5 eagle records and count its ladder wins. The
-// starting sponsor of a new profile (FE_SetStartingSponsor) is kept here too.
+// fe_craputils.c: a save profile's Create-A-Player data and its unlocks. It starts the created golfer's look
+// afresh, keeps the golfer's custom animations, unlocks golfers, courses and rewards, and keeps the par 5
+// eagles and the sponsor a new profile starts with.
 
 #include "golfer.h"
 #include "engine.h"
@@ -15,20 +13,17 @@ char gszNoLogoName[] = "NoLogoName";  // a user logo's name until the player nam
 static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile);
 static void FE_CrAP_ResetSliders(SaveProfile* pProfile);
 
-// Resets a profile's Create-A-Player data: clears 0x5500..0xB634 (the choices, the date, the asset
-// slots and the four asset bit arrays), sets every part and set choice to -1 (none) and the 26
-// sliders to 50 (FE_CrAP_ResetSliders), refreshes the asset bits, logos and slots from the database
-// when it is loaded (UserInfo_InitCrAPItemBitArrays) and names the five user logos "NoLogoName".
-// Called when a profile is loaded (MC_LoadUser, MC_LoadLastUser) or set up.
+// Starts a profile's Create-A-Player data afresh: no parts chosen, the sliders in the middle, the assets as
+// a new profile has them and no logos.
 void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile) {
     int i;
 
-    // everything from the choices up to the tour (0x5500..0xB634): the choices, the date, the asset
-    // slots and the four asset bit arrays
+    // the choices, the date, the worn assets and the four bit arrays, which follow each other
     memset(&pProfile->choices, 0,
-           sizeof(pProfile->choices) + sizeof(pProfile->nDateMonth) + sizeof(pProfile->nDateDay) +
-               sizeof(pProfile->nDateYear) + sizeof(pProfile->aEquippedAssets) + 4
-                       * sizeof(pProfile->aAssetLocked));
+           sizeof(pProfile->choices) + sizeof(pProfile->nDateMonth) + sizeof(pProfile->nDateDay)
+               + sizeof(pProfile->nDateYear) + sizeof(pProfile->aEquippedAssets)
+               + sizeof(pProfile->aAssetLocked) + sizeof(pProfile->aAssetOwned)
+               + sizeof(pProfile->aAssetNew) + sizeof(pProfile->aAssetMarkedNew));
     memset(pProfile->choices.aParts, -1, sizeof(pProfile->choices.aParts));
     memset(pProfile->choices.aSets, -1, sizeof(pProfile->choices.aSets));
     FE_CrAP_ResetSliders(pProfile);
@@ -38,20 +33,17 @@ void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile) {
     }
 }
 
-// Only while the Create-A-Player database is loaded: for every asset, aAssetOwned is set for a
-// level-0 asset (FE_CrAP_GetPartLevelFromAssetIndex) and cleared otherwise, aAssetNew and
-// aAssetMarkedNew are cleared, and aAssetLocked is set as FE_CrAP_IsItemLocked answers with the asset's own
-// gender made current (the current gender is put back after). Then the five user logos' bSaved are
-// cleared and the 53 asset slots (aEquippedAssets) emptied (-1).
+// Only while the Create-A-Player database exists: the profile owns the level 0 assets, none is new, and the
+// locked ones are marked, each tested with its own gender made current. No logo is saved and nothing is worn.
 static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
-    s8 nOffered;
-    s32 nAssets;
+    s8 savedGender;
+    s32 numDBEntries;
     s32 i;
 
     if (FE_CrAP_IsCrAPDBLoaded()) {
-        nOffered = FE_CrAP_GetCurrentGender();
-        nAssets = FE_CrAP_GetNumEntriesInCrAPDB();
-        for (i = 0; i < nAssets; i++) {
+        savedGender = FE_CrAP_GetCurrentGender();
+        numDBEntries = FE_CrAP_GetNumEntriesInCrAPDB();
+        for (i = 0; i < numDBEntries; i++) {
             if (FE_CrAP_GetPartLevelFromAssetIndex(i) == 0) {
                 BitArray_SetBit(pProfile->aAssetOwned, i);
             } else {
@@ -66,17 +58,17 @@ static void UserInfo_InitCrAPItemBitArrays(SaveProfile* pProfile) {
                 BitArray_ClearBit(pProfile->aAssetLocked, i);
             }
         }
-        FE_CrAP_SetCurrentGender(nOffered);
+        FE_CrAP_SetCurrentGender(savedGender);
         for (i = 0; i < SAVE_NUM_LOGOS; i++) {
             pProfile->choices.aLogo[i].bSaved = 0;
         }
-        for (i = 0; i < 53; i++) {
+        for (i = 0; i < CRAP_NUM_ITEM_SLOTS; i++) {
             pProfile->aEquippedAssets[i] = -1;
         }
     }
 }
 
-// Puts the created golfer's 26 sliders (choices.aSliders) at 50, the middle.
+// Puts every slider in the middle.
 static void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
     pProfile->choices.aSliders[0] = 50;
     pProfile->choices.aSliders[1] = 50;
@@ -106,87 +98,72 @@ static void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
     pProfile->choices.aSliders[24] = 50;
 }
 
-// Unlocks golfer nGolfer (0..29) for save profile nProfile (aGolferUnlocked) and triggers event
-// 0x42 (EVENT_UnlockedNewCharacter). The ladder unlocks the opponent it beat (GameMode4_WinEvent).
-void UserInfo_UnlockGolfer(int nProfile, int nGolfer) {
-    gpSaveData[nProfile].aGolferUnlocked[nGolfer] = 1;
-    EVENT_Trigger(nProfile, 0x42, NULL, -1);
+// Unlocks a golfer and lets the commentary know.
+void UserInfo_UnlockGolfer(int nProfile, int golferID) {
+    gpSaveData[nProfile].aGolferUnlocked[golferID] = 1;
+    EVENT_Trigger(nProfile, EVENT_UNLOCKED_NEW_CHARACTER, NULL, -1);
 }
 
-// Sets (bSet) or clears flag bit nBit of the profile's aUserFlags. Bit 1 records that the Game Boy
-// Advance link's unlocks were given (GM_vGbaGrantUnlocks).
-void UserInfo_SetUserFlag(SaveProfile* pProfile, int nBit, u8 bSet) {
-    if (bSet) {
-        BitArray_SetBit(pProfile->aUserFlags, nBit);
+void UserInfo_SetUserFlag(SaveProfile* pProfile, int flagType, u8 bVal) {
+    if (bVal) {
+        BitArray_SetBit(pProfile->aUserFlags, flagType);
     } else {
-        BitArray_ClearBit(pProfile->aUserFlags, nBit);
+        BitArray_ClearBit(pProfile->aUserFlags, flagType);
     }
 }
 
-u8 UserInfo_GetUserFlag(SaveProfile* pProfile, int nBit) {
-    return BitArray_TestBit(pProfile->aUserFlags, nBit);
+u8 UserInfo_GetUserFlag(SaveProfile* pProfile, int flagType) {
+    return BitArray_TestBit(pProfile->aUserFlags, flagType);
 }
 
-// 1 when golfer nGolfer can be played with save profile nProfile: one below
-// FIRST_CREATED_GOLFER that the profile has unlocked (aGolferUnlocked), or any golfer whose
-// gGolferTable entry has available 1.
-u8 UserInfo_IsGolferAvailable(int nProfile, int nGolfer) {
-    if (nGolfer < FIRST_CREATED_GOLFER) {
-        if (gpSaveData[nProfile].aGolferUnlocked[nGolfer]) {
+// Whether the profile can play as the data: unlocked in the profile, or available to everyone.
+u8 UserInfo_IsGolferAvailable(int nProfile, int golferID) {
+    if (golferID < FIRST_CREATED_GOLFER) {
+        if (gpSaveData[nProfile].aGolferUnlocked[golferID]) {
             return 1;
         }
-        return (s8)gGolferTable[nGolfer].available == 1;
+        return (s8)gGolferTable[golferID].available == 1;
     }
-    return (s8)gGolferTable[nGolfer].available == 1;
+    return (s8)gGolferTable[golferID].available == 1;
 }
 
-// Unlocks course nCourse (0..20) for save profile nProfile (aCourseUnlocked) and triggers event
-// 0x43 (EVENT_UnlockedNewCourse). GM_Earnings_CheckUnlockCourses calls it when the profile's money
-// reaches the course's price.
-void UserInfo_UnlockCourse(int nProfile, int nCourse) {
-    gpSaveData[nProfile].aCourseUnlocked[nCourse] = 1;
-    EVENT_Trigger(nProfile, 0x43, NULL, -1);
+// Unlocks a course and lets the commentary know.
+void UserInfo_UnlockCourse(int nProfile, int courseID) {
+    gpSaveData[nProfile].aCourseUnlocked[courseID] = 1;
+    EVENT_Trigger(nProfile, EVENT_UNLOCKED_NEW_COURSE, NULL, -1);
 }
 
-u8 UserInfo_IsCourseUnlocked(int nProfile, int nCourse) {
-    return gpSaveData[nProfile].aCourseUnlocked[nCourse] != 0;
+u8 UserInfo_IsCourseUnlocked(int nProfile, int courseID) {
+    return gpSaveData[nProfile].aCourseUnlocked[courseID] != 0;
 }
 
-// Unlocks reward nReward for save profile nProfile (aRewardUnlocked); no event. The ladder gives
-// its event's reward (GameMode4_WinEvent).
 void UserInfo_UnlockReward(int nProfile, int nReward) {
     gpSaveData[nProfile].aRewardUnlocked[nReward] = 1;
 }
 
-// Unlocks course slot 21 for save profile nProfile (aCourseUnlocked[21]; the course picker's choice
-// 2, GM_vIsCourseChoiceUnlocked), with no event. GM_Earnings_CheckUnlockCourses buys it with price
-// 23.
+// Lets choice 2 of GM_vIsCourseChoiceUnlocked be picked.
 void UserInfo_UnlockCourseSlot21(int nProfile) {
-    gpSaveData[nProfile].aCourseUnlocked[21] = 1;
+    gpSaveData[nProfile].aCourseUnlocked[COURSE_NA] = 1;
 }
 
 u8 UserInfo_IsCourseSlot21Unlocked(int nProfile) {
-    return gpSaveData[nProfile].aCourseUnlocked[21] != 0;
+    return gpSaveData[nProfile].aCourseUnlocked[COURSE_NA] != 0;
 }
 
-// Unlocks Tiger's Dream 18 (course 22) for save profile nProfile (the course picker's choice
-// 3, GM_vIsCourseChoiceUnlocked), with no event. GM_Earnings_CheckUnlockCourses buys it with price
-// 21.
-void UserInfo_UnlockCourseSlot22(int nProfile) {
+// Unlocks Tiger's Dream 18, choice 3 of GM_vIsCourseChoiceUnlocked.
+void UserInfo_UnlockTigersDream18(int nProfile) {
     gpSaveData[nProfile].aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
 }
 
-u8 UserInfo_IsCourseSlot22Unlocked(int nProfile) {
+u8 UserInfo_IsTigersDream18Unlocked(int nProfile) {
     return gpSaveData[nProfile].aCourseUnlocked[COURSE_TIGERS_DREAM_18] != 0;
 }
 
-// The number of the 25 ladder events save profile nProfile has won (aLadderAward[].bWon).
-// GM_Earnings_RateGolfer uses it as the profile's earnings rating.
 int UserInfo_GetNumLadderEventsWon(int nProfile) {
     int nWon = 0;
     int i;
 
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[nProfile].aLadderAward[i].bWon) {
             nWon++;
         }
@@ -194,101 +171,94 @@ int UserInfo_GetNumLadderEventsWon(int nProfile) {
     return nWon;
 }
 
-// Adds animation pName to the created golfer's custom animation list nKind (the entry of part 13 it
-// belongs to): lists 0 and 1 (choices.aszCustomAnims0, aszCustomAnims1) take up to 8 names and
-// ignore more; list 2 holds one name (szCustomAnim2), which this replaces and switches on
-// (nCustomAnims2 = 1). Called when a part 13 asset is turned on (sTurnOnAnimation).
-void FE_CrAP_AddCustomAnimation(SaveProfile* pProfile, int nKind, char* pName) {
-    switch (nKind) {
-    case 2:
-        strcpy(pProfile->choices.szCustomAnim2, pName);
-        pProfile->choices.nCustomAnims2 = 1;
+// Adds an animation to the created golfer's choices. A full list ignores it; the swing is replaced.
+void FE_CrAP_AddCustomAnimation(SaveProfile* pProfile, int category, char* animName) {
+    switch (category) {
+    case CUSTOMANIM_SWING:
+        strcpy(pProfile->choices.szSwingAnim, animName);
+        pProfile->choices.nSwingAnims = 1;
         break;
-    case 0:
-        if (pProfile->choices.nCustomAnims0 < 8) {
-            strcpy(pProfile->choices.aszCustomAnims0[pProfile->choices.nCustomAnims0], pName);
-            pProfile->choices.nCustomAnims0++;
+    case CUSTOMANIM_GOOD_PUTT:
+        if (pProfile->choices.nGoodPuttAnims < CRAP_MAX_CUSTOM_ANIMS) {
+            strcpy(pProfile->choices.aGoodPuttAnims[pProfile->choices.nGoodPuttAnims], animName);
+            pProfile->choices.nGoodPuttAnims++;
         }
         break;
-    case 1:
-        if (pProfile->choices.nCustomAnims1 < 8) {
-            strcpy(pProfile->choices.aszCustomAnims1[pProfile->choices.nCustomAnims1], pName);
-            pProfile->choices.nCustomAnims1++;
+    case CUSTOMANIM_BAD_PUTT:
+        if (pProfile->choices.nBadPuttAnims < CRAP_MAX_CUSTOM_ANIMS) {
+            strcpy(pProfile->choices.aBadPuttAnims[pProfile->choices.nBadPuttAnims], animName);
+            pProfile->choices.nBadPuttAnims++;
         }
         break;
     }
 }
 
-// Takes animation pName out of the created golfer's custom animation list nKind: in lists 0 and 1
-// the names after it move up one; list 2 is simply switched off (nCustomAnims2 = 0) whatever pName
-// is. A name not in the list changes nothing.
-void FE_CrAP_RemoveCustomAnimation(SaveProfile* pProfile, int nKind, char* pName) {
-    int nFound;
+// Takes an animation out of the created golfer's choices, closing the gap it leaves. The swing goes whatever
+// animName is.
+void FE_CrAP_RemoveCustomAnimation(SaveProfile* pProfile, int category, char* animName) {
+    int slotNum;
     int i;
 
-    switch (nKind) {
-    case 2:
-        pProfile->choices.nCustomAnims2 = 0;
+    switch (category) {
+    case CUSTOMANIM_SWING:
+        pProfile->choices.nSwingAnims = 0;
         break;
-    case 0:
-        nFound = -1;
-        for (i = 0; i < pProfile->choices.nCustomAnims0; i++) {
-            if (strcmp(pName, pProfile->choices.aszCustomAnims0[i]) == 0) {
-                nFound = i;
+    case CUSTOMANIM_GOOD_PUTT:
+        slotNum = -1;
+        for (i = 0; i < pProfile->choices.nGoodPuttAnims; i++) {
+            if (strcmp(animName, pProfile->choices.aGoodPuttAnims[i]) == 0) {
+                slotNum = i;
                 break;
             }
         }
-        if (nFound >= 0) {
-            for (; nFound < pProfile->choices.nCustomAnims0 - 1; nFound++) {
-                strcpy(pProfile->choices.aszCustomAnims0[nFound],
-                       pProfile->choices.aszCustomAnims0[nFound + 1]);
+        if (slotNum >= 0) {
+            for (; slotNum < pProfile->choices.nGoodPuttAnims - 1; slotNum++) {
+                strcpy(pProfile->choices.aGoodPuttAnims[slotNum],
+                       pProfile->choices.aGoodPuttAnims[slotNum + 1]);
             }
-            pProfile->choices.nCustomAnims0--;
+            pProfile->choices.nGoodPuttAnims--;
         }
         break;
-    case 1:
-        nFound = -1;
-        for (i = 0; i < pProfile->choices.nCustomAnims1; i++) {
-            if (strcmp(pName, pProfile->choices.aszCustomAnims1[i]) == 0) {
-                nFound = i;
+    case CUSTOMANIM_BAD_PUTT:
+        slotNum = -1;
+        for (i = 0; i < pProfile->choices.nBadPuttAnims; i++) {
+            if (strcmp(animName, pProfile->choices.aBadPuttAnims[i]) == 0) {
+                slotNum = i;
                 break;
             }
         }
-        if (nFound >= 0) {
-            for (; nFound < pProfile->choices.nCustomAnims1 - 1; nFound++) {
-                strcpy(pProfile->choices.aszCustomAnims1[nFound],
-                       pProfile->choices.aszCustomAnims1[nFound + 1]);
+        if (slotNum >= 0) {
+            for (; slotNum < pProfile->choices.nBadPuttAnims - 1; slotNum++) {
+                strcpy(pProfile->choices.aBadPuttAnims[slotNum],
+                       pProfile->choices.aBadPuttAnims[slotNum + 1]);
             }
-            pProfile->choices.nCustomAnims1--;
+            pProfile->choices.nBadPuttAnims--;
         }
         break;
     }
 }
 
-// 1 when animation pName is in the created golfer's custom animation list nKind (0..2; list 2
-// counts only while it is switched on). Any other nKind: 0.
-u8 FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int nKind, char* pName) {
+u8 FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int category, char* animName) {
     int i;
 
-    switch (nKind) {
-    case 0:
-        for (i = 0; i < pProfile->choices.nCustomAnims0; i++) {
-            if (strcmp(pProfile->choices.aszCustomAnims0[i], pName) == 0) {
+    switch (category) {
+    case CUSTOMANIM_GOOD_PUTT:
+        for (i = 0; i < pProfile->choices.nGoodPuttAnims; i++) {
+            if (strcmp(pProfile->choices.aGoodPuttAnims[i], animName) == 0) {
                 return 1;
             }
         }
         break;
-    case 1:
-        for (i = 0; i < pProfile->choices.nCustomAnims1; i++) {
-            if (strcmp(pProfile->choices.aszCustomAnims1[i], pName) == 0) {
+    case CUSTOMANIM_BAD_PUTT:
+        for (i = 0; i < pProfile->choices.nBadPuttAnims; i++) {
+            if (strcmp(pProfile->choices.aBadPuttAnims[i], animName) == 0) {
                 return 1;
             }
         }
         break;
-    case 2:
-        // the list's one name, compared once per entry counted
-        for (i = 0; i < pProfile->choices.nCustomAnims2; i++) {
-            if (strcmp(pProfile->choices.szCustomAnim2, pName) == 0) {
+    case CUSTOMANIM_SWING:
+        for (i = 0; i < pProfile->choices.nSwingAnims; i++) {
+            if (strcmp(pProfile->choices.szSwingAnim, animName) == 0) {
                 return 1;
             }
         }
@@ -297,59 +267,51 @@ u8 FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int nKind, char* pNa
     return 0;
 }
 
-// Signs sponsor n (a Create-A-Player asset's sponsorID) into gStartingSponsor, the sponsorship a new
-// profile starts with; the profile setup (PasswordManager.c) copies it into the profile's first slot.
-// Called by PGASponsor_PickStartingSponsor.
-void FE_SetStartingSponsor(s16 n) {
+// Signs the sponsor a new profile starts with.
+void FE_SetStartingSponsor(s16 nSponsor) {
     gStartingSponsor.bSigned = 1;
-    gStartingSponsor.nSponsor = n;
+    gStartingSponsor.nSponsor = nSponsor;
 }
 
 int FE_GetStartingSponsor(void) {
     return gStartingSponsor.nSponsor;
 }
 
-// Par-5 eagle record i (GM_ConvertCourseAndHoleToPar5EagleIndex, 0..74) of the profile: kind 0
-// whether the hole has been eagled, kind 1 the date of that eagle (packed by FE_DateToInt); -1 for
-// another kind. Records 0..70 are kept in bPar5Eagled/nPar5EagleDate, 71..74 in
-// bPar5EagledExtra/nPar5EagleDateExtra.
-int UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int nKind, int i) {
-    u8 bFirst = i < 71;
+// One of the profile's records of a par 5 (numbered by GM_ConvertCourseAndHoleToPar5EagleIndex).
+int UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int statType, int courseAndHole) {
+    u8 bFirst = courseAndHole < SAVE_NUM_FIRST_PAR5S;
 
-    switch (nKind) {
-    case 0:
+    switch (statType) {
+    case PAR5STAT_EAGLED:
         if (bFirst) {
-            return pProfile->bPar5Eagled[i];
+            return pProfile->bPar5Eagled[courseAndHole];
         }
-        return pProfile->bPar5EagledExtra[i - 71];
-    case 1:
+        return pProfile->bPar5EagledExtra[courseAndHole - SAVE_NUM_FIRST_PAR5S];
+    case PAR5STAT_DATE:
         if (bFirst) {
-            return pProfile->nPar5EagleDate[i];
+            return pProfile->nPar5EagleDate[courseAndHole];
         }
-        return pProfile->nPar5EagleDateExtra[i - 71];
+        return pProfile->nPar5EagleDateExtra[courseAndHole - SAVE_NUM_FIRST_PAR5S];
     }
     return -1;
 }
 
-// Sets par-5 eagle record i of the profile to nValue: kind 0 the eagled flag (stored as a byte), kind
-// 1 the eagle's date; another kind is ignored. Records 0..70 go to bPar5Eagled/nPar5EagleDate, 71..74
-// to bPar5EagledExtra/nPar5EagleDateExtra.
-void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int nKind, int i, int nValue) {
-    u8 bFirst = i < 71;
+void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int statType, int courseAndHole, int iValue) {
+    u8 bFirst = courseAndHole < SAVE_NUM_FIRST_PAR5S;
 
-    switch (nKind) {
-    case 0:
+    switch (statType) {
+    case PAR5STAT_EAGLED:
         if (bFirst) {
-            pProfile->bPar5Eagled[i] = nValue;
+            pProfile->bPar5Eagled[courseAndHole] = iValue;
         } else {
-            pProfile->bPar5EagledExtra[i - 71] = nValue;
+            pProfile->bPar5EagledExtra[courseAndHole - SAVE_NUM_FIRST_PAR5S] = iValue;
         }
         break;
-    case 1:
+    case PAR5STAT_DATE:
         if (bFirst) {
-            pProfile->nPar5EagleDate[i] = nValue;
+            pProfile->nPar5EagleDate[courseAndHole] = iValue;
         } else {
-            pProfile->nPar5EagleDateExtra[i - 71] = nValue;
+            pProfile->nPar5EagleDateExtra[courseAndHole - SAVE_NUM_FIRST_PAR5S] = iValue;
         }
         break;
     }

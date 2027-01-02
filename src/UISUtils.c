@@ -588,17 +588,18 @@ void UISDoHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam) {
     u32 numScreens = pInfo->NumScreens;
     for (idxScreen = 0; idxScreen < numScreens; idxScreen++) {
         UISScreenT* pScreen = &pInfo->Screens[idxScreen];
-        pInfo->CriticalRegions |= 2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
         _ParseHints(pInfo, pScreen, &pInfo->EventStack, 0, Hint, nParms, pParam);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
 }
 
-// Send an event to every screen. While the studio is busy (flag 2: sending an event; 4: running
-// its rate functions), it is queued on the event stack instead.
+// Send an event to every screen. While the studio is sending an event or running its rate
+// functions, it is queued on the action stack instead.
 void UISProcessHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam) {
     UISThreadGroupInfoT ThreadInfo;
-    if ((pInfo->CriticalRegions & 2) || (pInfo->CriticalRegions & 4)) {
+    if ((pInfo->CriticalRegions & UISINFO_SENDING_EVENT)
+        || (pInfo->CriticalRegions & UISINFO_RUNNING_RATEFNCS)) {
         ThreadInfo.GenericInfo.Data[0] = Hint;
         UISAddThreadAction(-1, -1, pInfo, UISThreadAction_HINT, &ThreadInfo, nParms, pParam);
     } else {

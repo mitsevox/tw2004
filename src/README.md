@@ -24,7 +24,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 `gSession.nGameType` (the outer loop in `GoEntry.c`; `GAME_MODE_e` in `include/golfer.h`): 0 boot
 decision, 1 start-up screens, 10 start the front end, 3 front end, 4 start a round (`GO_vInitIG`), 5 load a hole (`GoHoleLoader.c`),
 6 play (the frame loop), 7 after the frame loop ends (back to 5 when another hole load is asked
-for, else 8), 8 shut the round down, 12 reset the console, 13 leave, 9 an error. Each type's
+for, else 8), 8 shut the round down, 12 reset the console, 13 leave, 9 an error (no code sets 13 or 9). Each type's
 step is a call into `gomainloop.c` (`GO_vInitFE`, `GO_vInitIG`, `GO_vRunMainLoop`...).
 The game *mode* (stroke play, skins...) is a different number, `gpGame->nMode` (`GM_GetModeType()`);
 see [Game modes](#game-modes).
@@ -134,7 +134,7 @@ files in [Characters](#characters).
 | LLDisp_Gc.c | EA | the display: video mode, image buffer, CPU/GPU sync, copying each frame out |
 | LLObj_Gc.c | EA | a model's mesh tree from its stream data; bounding-sphere visibility tests; the parts' type-function dispatch and the camera getters *(from 0x800080D0 on: file unverified)* |
 | LLTex.c | EA | texture banks from `'txf '` objects; byte-code scripts that drive texture items |
-| LLTexGrp.c | EA | the list of loaded texture banks; find a texture by name hash |
+| LLTexGrp.c | EA | the list of loaded texture banks; find a texture by its packed name |
 | LLFont.c | EA | the font renderer (`'sfn '` fonts) |
 | UFont.c | EA | the text layer over LLFont.c: six font slots, queued or immediate text |
 | RenderAccessors.c | ours | a viewport's rectangle, a render context's viewport; the depth and alpha test setters and the flush that hands them to GX *(unverified which file)* |
@@ -173,10 +173,10 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 
 | File | Name | What it is |
 |---|---|---|
-| weather.c | T6 | the hole's weather: rolls per-course choices and starts/stops effects, the rain among them (PsMgr.c) |
+| weather.c | T6 | the hole's weather: picked from the option and the course's odds; starts and stops the rain (PsMgr.c) and the wet turf *(last two functions' file unverified)* |
 | GoShaderObjectContainer_OBFData_Gc.c | EA | a model's vertex arrays, copied from its file's chunks; the static hooks of the prelit textured type *(the last three functions' file unverified)* |
 | GoShaderObject_PrelitTextured_Gc.c | ours (after TW06) | its dynamic hooks: a prelit, textured mesh on a dynamic rendering buffer |
-| DynamicRenderingBuffer.c | ours | vertices a shader object rewrites each frame (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified)* |
+| GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c | ours (after TW06) | the vertices of meshes their owners rewrite as they are drawn; the static hooks of four shader types (EA's header name `GoShaderObjectCommon_DynamicRenderingBuffer_Gc.h`) *(first function's file unverified; TW06 has a file for each of the four types)* |
 | GoShaderObject_PrelitRGBAUVAnimation_Gc.c | ours (after TW06) | its static hooks: a display list whose texture scrolls *(last function's file unverified: the split from the next file follows TW06's file per shader type, not this game's data)* |
 | GoShaderObject_PrelitTexturedMorph_Gc.c | ours (after TW06) | its static hooks: a display list whose vertices morph *(first function's file unverified, as above)* |
 | GoShaderObject_PrelitUVAnimation_Gc.c | EA | prelit geometry with scrolling textures; the shader object system's start and shutdown, and its table of hooks |
@@ -185,6 +185,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
 | GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
+| ColGlow.c | T6 | the list of glows to draw this frame, drawn through a glow shader object |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
 | PsBallFx.c | EA | the ball's particle effects and sand trail |
@@ -338,16 +339,16 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 17 | GameMode_SkillZoneTargetToTarget.c | T7 | the targets in order with 5 balls |
 | 18 | GameMode_Stableford.c | T6 | modified Stableford |
 | 19 | GameMode_BestBall.c | T6 | two-against-two best ball stroke play |
-| 20 | GameModeFourBall.c | T6 | two-against-two best ball match play |
-| 21 | GameModeAlternateShot.c | T6 | two-against-two alternate shot |
+| 20 | GameMode_FourBall.c | T7 | two-against-two best ball match play |
+| 21 | GameMode_AlternateShot.c | T7 | two-against-two alternate shot |
 | 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |
 | 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
-| 24 | GameModeDriverRTE.c | T6 | real-time events on the calendar (see [Career](#career)) |
+| 24 | GameModeDriver_RealTimeEvents.c | T6/T7 | real-time events on the calendar (see [Career](#career)) |
 | 25 | GameMode_Battle.c | T7 | two-player match play; the hole's winner takes a club |
 | 26 | GameMode26.c | ours | two-player long-drive contest |
 
 Link order in the block: AlternateShot, Battle, BestBall, FourBall, Match, 5, 9, DriverPGATour,
-DriverRTE, Replay, GameTargets, 14, 15, 16, 17, 13, 2, 6, 7, 8, Stableford, 12, Stroke, 11, 4;
+RealTimeEvents, Replay, GameTargets, 14, 15, 16, 17, 13, 2, 6, 7, 8, Stableford, 12, Stroke, 11, 4;
 GameMode26.c and GameMode22.c sit later.
 
 ### Career
@@ -367,7 +368,7 @@ calendar with its real-time events, the ladder map, and the money and goals in t
 | GameMode4Menu.c | ours | the ladder map screen's messages |
 | LadderMap.c | ours | the ladder map's rules: regions, nodes, cursor moves |
 
-Also: GameModeDriverPGATour.c, GameModeDriverRTE.c, LadderedMode.c (the ladder), PlayNowMode.c
+Also: GameModeDriverPGATour.c, GameModeDriver_RealTimeEvents.c, LadderedMode.c (the ladder), PlayNowMode.c
 (challenges) in [Game modes](#game-modes), and FE_PGATourMessages.c in the front end.
 
 ### Situation scripts and commentary
@@ -405,7 +406,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | uiProcessInterface.c | EA | runs the UI: controllers, commands, fades, number formatting |
 | uiPicture.c | ours | decodes and frees the pictures in the UI file's picture table *(both ends unverified)* |
 | uiProcessPolygon.c | T7 | the UI's polygon element, the loading screen and its progress bar, the start-up movies |
-| uiText.c | ours | a UI text element |
+| uiText.c | ours | the UI's text element *(last function's file unverified)* |
 | uiTransform.c | EA | the UI's transform stack *(first function's file unverified)* |
 | uiObject.c | T7 | 3D objects the in-round UI draws: the power boost and spin display |
 | StartupMessages.c | ours | the start-up screens' messages (23 slots): card checks, built-in sounds, the disc change |
@@ -420,14 +421,14 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 ### EA UI Studio library
 
 EA Tiburon's IStudio library (TW2005's paths: `Code/Tiburon/IStudio/`), the runtime the menu
-screens are built on: loaded screens, an event stack, byte-code scripts, rate functions. Built
+screens are built on: loaded screens, an action stack, byte-code scripts, rate functions. Built
 with one library-wide flag set (`UIS_CFLAGS` in `configure.py`). Header: `include/frontend/uistudio.h`.
 
 | File | Name | What it is |
 |---|---|---|
 | UISActionProcess.c | M03 | the action stack: screen loads, activations, events and hints queued to run later |
 | UISError.c | M03 | the error callback |
-| UISEvent.c | EA | the rate functions: each moves a screen variable to a target over time |
+| UISEvent.c | EA | the rate functions: each moves a screen variable to a target over time, or only runs a script at a set rate |
 | UISStack.c | M03 | the script interpreter (`UISStackProcess`) |
 | UIStudio.c | EA | the core: set-up, loading, activating, drawing and unloading screens; sending events |
 | UISUtils.c | M03 | finding screens and handlers, running a handler, text formatting, hints |
@@ -438,13 +439,13 @@ The movie player (intro, credits, golfer bios) and EA's MAD picture and movie fo
 
 | File | Name | What it is |
 |---|---|---|
-| LLPict_Gc.c | EA | a MAD picture/movie frame into I8 textures; the decoder's frames |
+| LLPict_Gc.c | EA | the pictures the menus, loading screens and movies show: a MAD picture or movie frame into I8 textures |
 | LLVideo.c | EA | the movie player: MPG2 chunks queued for the decoder |
 | LLPictInt.c | EA | decodes a `"MADk"` picture file |
 | maddec.c | EA | the MAD block decoder: bit reader, code tables, macroblocks |
 | maddeca.c | EA | the MAD decoder's coefficient (run and level) decoder |
 | madidct.c | EA | the MAD decoder's inverse DCT |
-| rcmp_mad_codec.c | EA | the MAD movie decoder's frames: files read, frames handed out, each file decoded |
+| rcmp_mad_codec.c | EA | the MAD movie decoder's frames: chunks read, each decoded into a frame, frames handed out |
 
 Also: `hlaudmovie.c` (a movie's sound), `uiProcessPolygon.c`.
 
@@ -486,7 +487,8 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 | user.c | EA | allocates the five save profiles and the shared unlocks |
 | MC_Gc.c | EA | the GameCube memory card layer (CARD library) |
 | MC.c | EA | the game's side of the memory card: find, load, save |
-| TibExt.c | EA | glue between EA's libraries and the game: memory, clock, memory-card callbacks |
+| TibExt.c | EA | the game's memory and clock for EA's libraries |
+| SharedFileIOCallbacks.c | EA | the memory-card callbacks EA's shared file library calls |
 | gbacable.c | EA | the GBA link cable: link state and commands |
 | EASportsBio.c | EA | the game's side of EA Sports Bio |
 | EASBStorage.c | ours | the storage half of the EA Sports Bio library (may be several EA files) |
@@ -504,6 +506,6 @@ The `Common/` and `NGC/` files are built with SN ProDG (GCC 2.95), unoptimised, 
 
 | File | Name | What it is |
 |---|---|---|
-| DiscError.c | ours | the disc-error screens, drawn straight into the frame buffer with an 8x8 font |
+| DiscError.c | ours | draws the disc-error screens' box and text straight into the frame buffer with an 8x8 font |
 | DiscErrorMessages.c | ours | the disc-error messages, drawing the one for a drive status, the wait until the drive is fine |
-| DiscCheck.c | ours | which disc is in the drive; disc changes; course files per disc |
+| SwapDisc.c | T05 | which of the two discs is in the drive, which courses and holes each holds, disc changes |

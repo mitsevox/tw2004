@@ -1,153 +1,150 @@
-// LLPict_Gc.c: the GameCube side of the pictures (LLPict, llpict.h: Y, U and V planes drawn as
-// three I8 textures). It makes pictures from "MADk" files for the menus and loading screens, and
-// shows a movie's decoded frames for LLVideo.c: each plane is copied into the GPU's 8 x 4 tile
-// order.
+// LLPict_Gc.c: the pictures the menus, the loading screens and the movies show (LLPict, llpict.h):
+// makes one from a 'MADk' file in memory, and copies a movie's decoded frames into one for LLVideo.c.
+// The GPU draws the Y, U and V planes as three I8 textures, whose bytes go in tiles of 8 x 4.
 
 #include "llpict.h"
+#include "gx.h"
 #include "core/startup.h"
+
+#define PICT_WORK_BUFFER_SIZE 2048      // four rows of a picture up to 512 wide
 
 static void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight);
 static void Pict_InitTextures(LLPict* pPict);
 static void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight);
 
-void* gPictWorkBuffer;          // 2048 bytes from Pict_InitModule: a band of four rows being tiled
-void** gpPictWorkBuffer = &gPictWorkBuffer;     // every use of the work buffer goes through it
+static void* gpPictWorkBuffer;          // holds the four rows Pict_TilePlaneInPlace is rearranging
+static void** gppPictWorkBuffer = &gpPictWorkBuffer;    // every use of the work buffer goes through it
 
-// At boot (gomainloop.c): starts LLPictInt.c (nothing to do) and allocates the 2048-byte work
-// buffer Pict_CreateFromMemory tiles pictures through (gPictWorkBuffer).
+// At boot: allocates the work buffer Pict_CreateFromMemory rearranges pictures through.
 void Pict_InitModule(void) {
     void* pBuffer;
     PictInt_InitModule();
-    pBuffer = Circular_MemAllocFunc(2048, MEMTYPE_LOW, 32, "LLPict_Gc.c", 68);
-    *gpPictWorkBuffer = pBuffer;
+    pBuffer = Circular_MemAllocFunc(PICT_WORK_BUFFER_SIZE, MEMTYPE_LOW, 32, "LLPict_Gc.c", 68);
+    *gppPictWorkBuffer = pBuffer;
 }
 
-// At shutdown: closes LLPictInt.c (nothing to do) and frees the work buffer Pict_InitModule
-// allocated.
+// At shutdown: frees the work buffer.
 void Pict_CloseModule(void) {
     PictInt_CloseModule();
-    Circular_MemFreeFunc(*gpPictWorkBuffer);
+    Circular_MemFreeFunc(*gppPictWorkBuffer);
 }
 
-// Pict_TilePlane in place: rearranges an nWidth x nHeight plane of bytes (nHeight a multiple of 4)
-// into GameCube I8 tile order. Each band of four rows (nWidth * 4 bytes: the 2048-byte work buffer
-// holds rows up to 512 wide) is copied to pWork first and tiled back from there; the first 8 bytes
-// are already where they belong.
+// Rearranges a plane of nWidth x nHeight bytes into I8 tile order where it is, four rows at a time:
+// the rows are copied to pWork (nWidth * 4 bytes) and put back from there as a row of tiles. The
+// first 8 bytes of each four rows are the same in both orders and stay.
 static void Pict_TilePlaneInPlace(u8* pPlane, void* pWork, int nWidth, int nHeight) {
     int i;
-    int y;
-    int nOff;
+    int nY;
+    int nOffset;
 
-    for (y = 0; y < nHeight; y += 4) {
-        // a band of four rows: nWidth words
+    for (nY = 0; nY < nHeight; nY += 4) {
+        // four rows of nWidth bytes: nWidth words
         memcpy(pWork, pPlane, nWidth * sizeof(u32));
         for (i = 1; i < nWidth / 2; i++) {
-            nOff = (i / 4) * 2 + (nWidth / 4) * (i % 4);
-            ((u32*)pPlane)[i * 2] = ((u32*)pWork)[nOff];
-            ((u32*)pPlane)[i * 2 + 1] = ((u32*)pWork)[nOff + 1];
+            // the next 8 bytes of the tiles: row i % 4 of tile i / 4
+            nOffset = (i / 4) * 2 + (nWidth / 4) * (i % 4);
+            ((u32*)pPlane)[i * 2] = ((u32*)pWork)[nOffset];
+            ((u32*)pPlane)[i * 2 + 1] = ((u32*)pWork)[nOffset + 1];
         }
         pPlane += nWidth * sizeof(u32);
     }
 }
 
-// Copies a plane of nWidth x nHeight bytes into GameCube I8 tile order: tiles of 8 x 4 bytes, each
-// row of a tile being 8 bytes of one source row.
+// Copies a plane of nWidth x nHeight bytes into I8 tile order: tiles of 8 x 4 bytes, each row of a
+// tile being 8 bytes of one source row.
 static void Pict_TilePlane(u8* pSrc, u8* pDst, int nWidth, int nHeight) {
     int i;
-    int y;
-    int nOff;
+    int nY;
+    int nOffset;
 
-    for (y = 0; y < nHeight; y += 4) {
+    for (nY = 0; nY < nHeight; nY += 4) {
         for (i = 0; i < nWidth / 2; i++) {
-            nOff = (i / 4) * 2 + (nWidth / 4) * (i % 4);
-            ((u32*)pDst)[i * 2] = ((u32*)pSrc)[nOff];
-            ((u32*)pDst)[i * 2 + 1] = ((u32*)pSrc)[nOff + 1];
+            nOffset = (i / 4) * 2 + (nWidth / 4) * (i % 4);
+            ((u32*)pDst)[i * 2] = ((u32*)pSrc)[nOffset];
+            ((u32*)pDst)[i * 2 + 1] = ((u32*)pSrc)[nOffset + 1];
         }
         pSrc += nWidth * 4;
         pDst += nWidth * 4;
     }
 }
 
-// Makes the picture's three planes into I8 textures (U and V at half the width and height).
+// Makes the picture's three planes into textures, U and V at half the width and height.
 static void Pict_InitTextures(LLPict* pPict) {
-    GXInitTexObj(&pPict->aTex[0], Pict_GetPlaneY(pPict), pPict->nWidth, pPict->nHeight, 1, 0, 0, 0);
-    GXInitTexObjLOD(&pPict->aTex[0], 0, 0, 0.0f, 0.0f, 0.0f, 0, 0, 0);
-    GXInitTexObj(&pPict->aTex[1], Pict_GetPlaneU(pPict), pPict->nWidth / 2, pPict->nHeight / 2, 1, 0, 0, 0);
-    GXInitTexObjLOD(&pPict->aTex[1], 0, 0, 0.0f, 0.0f, 0.0f, 0, 0, 0);
-    GXInitTexObj(&pPict->aTex[2], Pict_GetPlaneV(pPict), pPict->nWidth / 2, pPict->nHeight / 2, 1, 0, 0, 0);
-    GXInitTexObjLOD(&pPict->aTex[2], 0, 0, 0.0f, 0.0f, 0.0f, 0, 0, 0);
+    GXInitTexObj(&pPict->aTex[0], Pict_GetPlaneY(pPict), pPict->nWidth, pPict->nHeight, GX_TF_I8, GX_CLAMP,
+                 GX_CLAMP, 0);
+    GXInitTexObjLOD(&pPict->aTex[0], GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, 0, 0, GX_ANISO_1);
+    GXInitTexObj(&pPict->aTex[1], Pict_GetPlaneU(pPict), pPict->nWidth / 2, pPict->nHeight / 2, GX_TF_I8,
+                 GX_CLAMP, GX_CLAMP, 0);
+    GXInitTexObjLOD(&pPict->aTex[1], GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, 0, 0, GX_ANISO_1);
+    GXInitTexObj(&pPict->aTex[2], Pict_GetPlaneV(pPict), pPict->nWidth / 2, pPict->nHeight / 2, GX_TF_I8,
+                 GX_CLAMP, GX_CLAMP, 0);
+    GXInitTexObjLOD(&pPict->aTex[2], GX_NEAR, GX_NEAR, 0.0f, 0.0f, 0.0f, 0, 0, GX_ANISO_1);
 }
 
-// Decodes the "MADk" picture file at pData into a new picture ready to draw: PictInt_Decode, then
-// each plane tiled in place for the GPU (Pict_TilePlaneInPlace) and its textures made
-// (Pict_InitTextures). NULL when pData is NULL or the file does not decode (not MADk, or no memory
-// for the picture). uSize is not used. Used for the menus' pictures and the loading screens
-// (uiProcessPolygon.c, uiPicture.c); Pict_Free frees the picture.
+// Decodes the 'MADk' picture file at pData into a new picture, ready to draw; Pict_Destroy frees it.
+// NULL when there is no file, it is not a 'MADk' one, or there is no memory for the LLPict. uSize, the
+// file's size, is not read.
 LLPict* Pict_CreateFromMemory(u8* pData, u32 uSize) {
     LLPict* pPict;
 
     if (pData == NULL) {
         return NULL;
     }
-    pPict = PictInt_Decode((PictFile*)pData);
+    pPict = PictInt_Decode((MadChunk*)pData);
     if (pPict == NULL) {
         return NULL;
     }
+    // the planes are 1.5 bytes a pixel together
     DCFlushRange(Pict_GetPlaneY(pPict), 1.5f * (pPict->nWidth * pPict->nHeight));
-    Pict_TilePlaneInPlace(Pict_GetPlaneY(pPict), *gpPictWorkBuffer, pPict->nWidth, pPict->nHeight);
-    Pict_TilePlaneInPlace(Pict_GetPlaneU(pPict), *gpPictWorkBuffer, pPict->nWidth / 2, pPict->nHeight / 2);
-    Pict_TilePlaneInPlace(Pict_GetPlaneV(pPict), *gpPictWorkBuffer, pPict->nWidth / 2, pPict->nHeight / 2);
+    Pict_TilePlaneInPlace(Pict_GetPlaneY(pPict), *gppPictWorkBuffer, pPict->nWidth, pPict->nHeight);
+    Pict_TilePlaneInPlace(Pict_GetPlaneU(pPict), *gppPictWorkBuffer, pPict->nWidth / 2, pPict->nHeight / 2);
+    Pict_TilePlaneInPlace(Pict_GetPlaneV(pPict), *gppPictWorkBuffer, pPict->nWidth / 2, pPict->nHeight / 2);
     DCFlushRange(Pict_GetPlaneY(pPict), 1.5f * (pPict->nWidth * pPict->nHeight));
     Pict_InitTextures(pPict);
     return pPict;
 }
 
-// Frees a picture Pict_CreateFromMemory made, and its pixels; NULL does nothing.
-void Pict_Free(LLPict* pPict) {
+// Frees a picture Pict_CreateFromMemory made, and its pixels.
+void Pict_Destroy(LLPict* pPict) {
     if (pPict != NULL) {
         Circular_MemFreeFunc(pPict->pPixels);
         Circular_MemFreeFunc(pPict);
     }
 }
 
-// Empty. Called right after a picture is freed (uiProcessPolygon.c) and once a frame
-// after the menus free their marked pictures (gomainloop.c).
-void Pict_AfterFree(void) {
+// Called after a loading screen's picture is freed, and each frame after the menus' pictures marked for
+// it are; empty.
+void Pict_AfterDestroy_Empty(void) {
 }
 
-// Sets a movie's picture and decoder up (LLVideo.c LLVideo_Create): no pixels or frame yet, a new
-// MAD decoder (0x50 bytes), and pfnRead(pArg) as the function the decoder reads the movie's MAD
-// files from. The read function is one global of the decoder code (MAD_SetReadCallback), so the
-// last movie opened reads for all.
-void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, PictFile* (*pfnRead)(void* pArg),
+// Sets up a movie's picture, with no pixels yet, and a new decoder for it that reads the movie's MAD
+// chunks from pfnRead(pArg). All decoders share one read function: the last movie opened sets it.
+void Pict_OpenMovie(LLPict* pPict, PictStream* pStream, MadChunk* (*pfnRead)(void* pArg),
                     void* pArg) {
     pPict->pPixels = NULL;
-    pStream->pDecoder = Circular_MemAllocFunc(80, MEMTYPE_HIGH, 32, "LLPict_Gc.c", 278);
+    pStream->pCodec = Circular_MemAllocFunc(sizeof(MAD_Codec), MEMTYPE_HIGH, 32, "LLPict_Gc.c", 278);
     pStream->pFrame = NULL;
     MAD_SetReadCallback(pfnRead, pArg);
-    MAD_InitDecoder(pStream->pDecoder);
+    MAD_InitCodec(pStream->pCodec);
 }
 
-// Undoes Pict_OpenMovie (LLVideo.c LLVideo_Destroy): frees the picture's pixels, gives the held
-// frame back, closes the decoder (frees its frames) and frees it. The LLPict itself belongs to the
-// Video and is not freed.
+// Frees what a movie's picture and decoder hold, and the decoder. The LLPict is the caller's.
 void Pict_CloseMovie(LLPict* pPict, PictStream* pStream) {
     if (pPict->pPixels != NULL) {
         Circular_MemFreeFunc(pPict->pPixels);
     }
     if (pStream->pFrame != NULL) {
-        MAD_ReleaseFrame(pStream->pDecoder, pStream->pFrame);
+        MAD_ReleaseFrame(pStream->pCodec, pStream->pFrame);
     }
-    MAD_CloseDecoder(pStream->pDecoder);
-    Circular_MemFreeFunc(pStream->pDecoder);
+    MAD_ShutdownCodec(pStream->pCodec);
+    Circular_MemFreeFunc(pStream->pCodec);
 }
 
-// Empty. LLVideo_Start calls it when a movie starts playing.
-void Pict_StartMovie(LLPict* pPict, PictStream* pStream) {
+// Called as a movie starts, before its first frame is read; empty.
+void Pict_StartMovie_Empty(LLPict* pPict, PictStream* pStream) {
 }
 
-// On a movie's first frame (LLVideo_UpdateAll): sizes the picture to the decoder's frame, allocates
-// its three planes (1.5 bytes a pixel) and draws the whole texture (fMaxU and fMaxV 1).
+// Once a movie's first frame is decoded: makes the picture that frame's size and allocates its planes.
 void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
     pPict->nWidth = pStream->pFrame->nWidth;
     pPict->nHeight = pStream->pFrame->nHeight;
@@ -157,49 +154,45 @@ void Pict_SizeToMovie(LLPict* pPict, PictStream* pStream) {
     pPict->fMaxV = 1.0f;
 }
 
-// The decoder has reached the movie's end (MAD_IsAtEnd). Always 0 in this game: MAD_ReadNextFile
-// never sets the end count, so LLVideo.c ends a movie only when it is starved.
+// Whether the decoder has reached the movie's end. Always 0: the decoder never notices the end
+// (MAD_IsAtEnd).
 u8 Pict_IsMovieAtEnd(LLPict* pPict, PictStream* pStream) {
-    return MAD_IsAtEnd(pStream->pDecoder);
+    return MAD_IsAtEnd(pStream->pCodec);
 }
 
-// Gives back the frame held and takes the decoder's next one (MAD_GetNextFrame, which reads the
-// next MAD file through the read function); 1 when there is one, 0 when the read found nothing or
-// the frame did not decode.
-u8 Pict_NextMovieFrame(LLPict* pPict, PictStream* pStream) {
+// Decodes the movie's next frame, in place of the one held before. 0 when there is none: no chunk was
+// ready, or it did not decode.
+u8 Pict_DecodeNextMovieFrame(LLPict* pPict, PictStream* pStream) {
     if (pStream->pFrame != NULL) {
-        MAD_ReleaseFrame(pStream->pDecoder, pStream->pFrame);
+        MAD_ReleaseFrame(pStream->pCodec, pStream->pFrame);
     }
-    pStream->pFrame = MAD_GetNextFrame(pStream->pDecoder, 0);
+    pStream->pFrame = MAD_GetNextFrame(pStream->pCodec, NULL);
     return pStream->pFrame != NULL;
 }
 
-// Empty. LLVideo_UpdateAll calls it with n2 = 0 on a movie's first frame, right after
-// Pict_SizeToMovie.
-void Pict_OnFirstMovieFrame(LLPict* pPict, PictStream* pStream, int n2) {
+// Called on a movie's first frame, between Pict_SizeToMovie and Pict_CopyMovieFrame; empty.
+void Pict_FirstMovieFrame_Empty(LLPict* pPict, PictStream* pStream, int nUnused) {
 }
 
-// Shows the decoder's current frame: copies its three planes into the picture in GameCube I8 tile
-// order (Pict_TilePlane; U and V at half the width and height) and makes the picture's textures
-// (Pict_InitTextures). LLVideo_UpdateAll calls it for each new frame.
+// Copies the decoded frame into the picture, ready to draw.
 void Pict_CopyMovieFrame(LLPict* pPict, PictStream* pStream) {
-    DCFlushRange(PictFrame_GetPlaneY(pStream->pFrame), pPict->nWidth * pPict->nHeight * 3 / 2);
-    Pict_TilePlane(PictFrame_GetPlaneY(pStream->pFrame), Pict_GetPlaneY(pPict), pPict->nWidth,
+    DCFlushRange(Pict_GetFramePlaneY(pStream->pFrame), pPict->nWidth * pPict->nHeight * 3 / 2);
+    Pict_TilePlane(Pict_GetFramePlaneY(pStream->pFrame), Pict_GetPlaneY(pPict), pPict->nWidth,
                    pPict->nHeight);
-    Pict_TilePlane(PictFrame_GetPlaneU(pStream->pFrame), Pict_GetPlaneU(pPict), pPict->nWidth / 2,
+    Pict_TilePlane(Pict_GetFramePlaneU(pStream->pFrame), Pict_GetPlaneU(pPict), pPict->nWidth / 2,
                    pPict->nHeight / 2);
-    Pict_TilePlane(PictFrame_GetPlaneV(pStream->pFrame), Pict_GetPlaneV(pPict), pPict->nWidth / 2,
+    Pict_TilePlane(Pict_GetFramePlaneV(pStream->pFrame), Pict_GetPlaneV(pPict), pPict->nWidth / 2,
                    pPict->nHeight / 2);
     DCFlushRange(Pict_GetPlaneY(pPict), pPict->nWidth * pPict->nHeight * 3 / 2);
     Pict_InitTextures(pPict);
 }
 
-// The picture's V (Cr) plane: after Y and U, a quarter of Y's size.
+// The picture's V plane: after Y and U, a quarter of Y's size.
 u8* Pict_GetPlaneV(LLPict* pPict) {
     return pPict->pPixels + pPict->nWidth * pPict->nHeight * 5 / 4;
 }
 
-// The picture's U (Cb) plane: right after Y, a quarter of its size.
+// The picture's U plane: right after Y, a quarter of its size.
 u8* Pict_GetPlaneU(LLPict* pPict) {
     return pPict->pPixels + pPict->nWidth * pPict->nHeight;
 }
@@ -208,16 +201,15 @@ u8* Pict_GetPlaneY(LLPict* pPict) {
     return pPict->pPixels;
 }
 
-// A decoded frame's V (Cr) plane: after Y and U, a quarter of Y's size.
-u8* PictFrame_GetPlaneV(PictFrame* pFrame) {
-    return pFrame->pPixels + ((u32)(pFrame->nWidth * pFrame->nHeight * 5) >> 2);
+// The same three planes of a decoded frame.
+u8* Pict_GetFramePlaneV(MAD_Frame* pFrame) {
+    return pFrame->pPixels + pFrame->nWidth * pFrame->nHeight * 5 / 4;
 }
 
-// A decoded frame's U (Cb) plane: right after Y, a quarter of its size.
-u8* PictFrame_GetPlaneU(PictFrame* pFrame) {
+u8* Pict_GetFramePlaneU(MAD_Frame* pFrame) {
     return pFrame->pPixels + pFrame->nWidth * pFrame->nHeight;
 }
 
-u8* PictFrame_GetPlaneY(PictFrame* pFrame) {
+u8* Pict_GetFramePlaneY(MAD_Frame* pFrame) {
     return pFrame->pPixels;
 }

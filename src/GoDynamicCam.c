@@ -743,7 +743,7 @@ static u8 DynamicCam_CanUseScriptOnThisHole(CameraEventTrigger_t* trigger) {
 }
 
 // The choice suits the player's golfer: a bModelLimited choice is only for golfer models
-// (golfer.modelID) 0, 1, 8, 10, 12..15 and 17.
+// (data.modelID) 0, 1, 8, 10, 12..15 and 17.
 static u8 DynamicCam_CanUseScriptOnThisModel(CameraEventTrigger_t* trigger, int playerID) {
     int nModel = gPlayers[playerID].data.modelID;
 

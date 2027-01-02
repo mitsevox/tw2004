@@ -1155,7 +1155,7 @@ static void GM_vFEMessage8_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 3: sets up the session's players for the game the menus start (FE_vExitUI: CPU
-// players, loaded profiles, golfers and bags). DiscCheck.c also calls it directly, with no values.
+// players, loaded profiles, golfers and bags). SwapDisc.c also calls it directly, with no values.
 void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult) {
     FE_vExitUI();
 }
@@ -1251,7 +1251,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         gSession.options.nCommentaryVolume = 0;
         for (i = 0; i < 18; i++) {
-            gpGame->nHoleCourse[i] = 0;
+            gpGame->nHoleCourse[i] = COURSE_PEBBLE;
             gpGame->nHoleNum[i] = 17;
             gpGame->bHoleSelected[i] = 1;
         }
@@ -1774,10 +1774,10 @@ static void GM_vGetTapinsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 61: the width of string pArgs[0] in font slot 4 (fn_80012C30,
-// UFont_GetStringWidth), times 512, as a float.
+// Front-end message 61: the width of string pArgs[0] in the font of slot 4 (FO_fGetStringSize), in
+// pixels (times SCREEN_WIDTH), as a float.
 static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = SCREEN_WIDTH * fn_80012C30(((MsgString*)pArgs[0].p)->pStr);
+    pResult->f = SCREEN_WIDTH * FO_fGetStringSize(((MsgString*)pArgs[0].p)->pStr);
 }
 
 // Front-end message 62: the space a profile save (save kind 1, the MC_SaveUser set of gMCFileTypeOps)
@@ -2648,7 +2648,7 @@ static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
 
     n = 0;
     for (i = 0; i < 29; i++, n++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 3) break;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
     pResult->i = n;
 }
@@ -3036,7 +3036,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     int  n;
 
     n = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[nProfile].aLadderAward[i].bWon) {
             n++;
         }
@@ -3054,7 +3054,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     *(f32*)pArgs[3].p = GM_GetBonusProgress(&gpSaveData[nProfile]);
 
     n = 0;
-    for (i = 0; i < 3000; i++) {
+    for (i = 0; i < CRAP_MAX_ASSETS; i++) {
         if (BitArray_TestBit(gpSaveData[nProfile].aAssetOwned, i)) {
             n++;
         }
@@ -3122,14 +3122,14 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 173: how many of par-5 holes 0..70 save profile pArgs[0] has eagled
-// (UserInfo_GetPar5EagleStat's kind 0, bPar5Eagled); holes 71..74 (bPar5EagledExtra) are not counted.
+// (bPar5Eagled); holes 71..74 (bPar5EagledExtra) are not counted.
 static void GM_vPar5Eagles(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
-    for (i = 0; i < 71; i++) {
-        if (UserInfo_GetPar5EagleStat(&gpSaveData[pArgs[0].i], 0, i) == 1) {
+    for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
+        if (UserInfo_GetPar5EagleStat(&gpSaveData[pArgs[0].i], PAR5STAT_EAGLED, i) == 1) {
             n++;
         }
     }
@@ -3143,7 +3143,7 @@ static void GM_vGetProfileNumLadderEventsWon(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[pArgs[0].i].aLadderAward[i].bWon != 0) {
             n++;
         }
@@ -3162,7 +3162,7 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
         n = 1;
     }
     for (i = 0; i < 29; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] != 3) {
+        if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
             n++;
         }
     }
@@ -4922,10 +4922,10 @@ static void GM_vIsCourseChoiceUnlocked(MsgArg* pArgs, MsgArg* pResult) {
             b = 1;
             break;
         case 2:
-            if (gpSaveData[i].bActive != 0 && gpSaveData[i].aCourseUnlocked[21] != 0) {
+            if (gpSaveData[i].bActive != 0 && gpSaveData[i].aCourseUnlocked[COURSE_NA] != 0) {
                 b = 1;
             }
-            if (gpPasswordUnlocks->aCourseUnlocked[21] != 0) {
+            if (gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] != 0) {
                 b = 1;
             }
             break;
@@ -5382,7 +5382,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 473: the state of the disc change the menus asked for (DVDGetCommandBlockStatus
-// of DiscCheck.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
+// of SwapDisc.c's command block, DiscCheck_GetCommandBlock), numbered as GameUICommands.c's
 // IG_vGetDiscDriveStatus numbers the drive's: motor stopped 0 (disc 2 in the drive) or 1 (disc 1),
 // wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the disc change has
 // finished (DiscCheck_IsChangeDone).
@@ -5455,10 +5455,10 @@ static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
-    if (!UserInfo_GetUserFlag(pProfile, 1)) {
+    if (!UserInfo_GetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS)) {
         Gba_UnlockProfileRewards();
         Gba_MarkUnlocksGranted();
-        UserInfo_SetUserFlag(pProfile, 1, 1);
+        UserInfo_SetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS, 1);
         pResult->i = 1;
         return;
     }

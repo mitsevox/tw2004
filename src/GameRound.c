@@ -37,7 +37,7 @@ static u8    GM_DefaultTruePlayer(int nPlayer);
 static s32   GM_DefaultZeroPlayer(int nPlayer);
 static void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
 static void  GM_DefaultBonusCollected(int nPlayer, int nId);
-static s32   GM_DefaultTargetState(int a, int nTarget);
+static s32   GM_DefaultTargetState(int nPlayer, int nTarget);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
@@ -263,7 +263,7 @@ void GM_ClearPlayerHoleData(int nPlayer, int nHole) {
     gPlayers[nPlayer].fairways[nHole] = 0;
     gpGame->bHoleCompleted[nPlayer][nHole] = 0;
     gPlayers[nPlayer].nHolePoints[nHole] = 0;
-    gPlayers[nPlayer].nHoleHits[nHole] = 0;
+    gPlayers[nPlayer].holeCollisions[nHole] = 0;
 }
 
 // A new round: every player's holes and round totals cleared, the pin for every hole set from
@@ -569,7 +569,7 @@ u8 GM_CurrentlyOnLastHole(void) {
 // numbered in the order of the courses here.
 int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
     switch (nCourse) {
-    case 0:
+    case COURSE_PEBBLE:
         switch (nHole + 1) {
         case 2: return 0;
         case 6: return 1;
@@ -577,7 +577,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 3;
         default: return -1;
         }
-    case 1:
+    case COURSE_PRINCEVILLE:
         switch (nHole + 1) {
         case 2: return 4;
         case 4: return 5;
@@ -585,7 +585,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 15: return 7;
         default: return -1;
         }
-    case 2:
+    case COURSE_SAWGRASS:
         switch (nHole + 1) {
         case 2: return 8;
         case 9: return 9;
@@ -716,7 +716,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 16: return 70;
         default: return -1;
         }
-    case 4:
+    case COURSE_PENGUIN_FALLS:
         switch (nHole + 1) {
         case 1: return 71;
         case 7: return 72;
@@ -729,21 +729,21 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
 }
 
 // Whether save profile nSlot has eagled par 5 b (counted from 0) of course a: the record's flag
-// (UserInfo_GetPar5EagleStat kind 0); 0 when the hole is not a par 5.
+// (UserInfo_GetPar5EagleStat); 0 when the hole is not a par 5.
 u8 GM_UserHasEagledHole(int nSlot, int a, int b) {
     int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
     if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], 0, i);
+        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_EAGLED, i);
     }
     return 0;
 }
 
-// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat kind 1); 0 when
+// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat); 0 when
 // the hole is not a par 5.
 int GM_GetPar5EagleDate(int nSlot, int a, int b) {
     int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
     if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], 1, i);
+        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_DATE, i);
     }
     return 0;
 }
@@ -853,16 +853,16 @@ void GM_SetSplitScreenForMode(void) {
     }
 }
 
-// The current course's folder name on the disc ("01_Peb" = Pebble Beach ...; course 4's is
+// The current course's folder name on the disc ("01_Peb" = Pebble Beach ...; Penguin Falls' is
 // "22_Ant"), "none" past course 20. StreamManagerHole and the disc check build their data paths
 // from it.
 char* GM_GetCourseName(void) {
     switch (Game_GetCourse()) {
-    case 0:  return "01_Peb";
-    case 1:  return "02_Pri";
-    case 2:  return "03_Saw";
+    case COURSE_PEBBLE: return "01_Peb";
+    case COURSE_PRINCEVILLE: return "02_Pri";
+    case COURSE_SAWGRASS: return "03_Saw";
     case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
-    case 4:  return "22_Ant";
+    case COURSE_PENGUIN_FALLS: return "22_Ant";
     case 5:  return "06_Bet";
     case COURSE_ROYAL_BIRKDALE: return "07_Bir";
     case 7:  return "08_Dri";
@@ -1330,7 +1330,7 @@ u8 GM_IsSpeedGolfMode(void) {
 }
 
 // The default mode callbacks GM_SetModeType installs.
-static s32 GM_DefaultTargetState(int a, int nTarget) {
+static s32 GM_DefaultTargetState(int nPlayer, int nTarget) {
     return 0;
 }
 

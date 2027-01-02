@@ -83,14 +83,14 @@ void AICore_PhantomThink(int PlayerID) {
 }
 
 // The caddie's putt tip: the point the phantom aims at, into vec (0, 0, 0, 0 when the shot has no tip
-// or the phantom gave up). Returns a PuttTip.
+// or the phantom gave up). Returns a CADDIE_AIM_ value.
 s8 AICore_PhantomPuttMe(int PlayerID, f32* vec) {
     if (gPlayers[PlayerID].type != SHOT_TYPE_PUTT_e || PLR_IsAIPlayer(PlayerID) || gSession.nSplitScreen) {
         vec[0] = 0.0f;
         vec[1] = 0.0f;
         vec[2] = 0.0f;
         vec[3] = 0.0f;
-        return PUTT_TIP_NONE;
+        return CADDIE_AIM_NONE;
     }
     if (gPhantomFrames > PHANTOM_LAST_FRAME) {
         vec[0] = 0.0f;
@@ -98,7 +98,7 @@ s8 AICore_PhantomPuttMe(int PlayerID, f32* vec) {
         vec[2] = 0.0f;
         vec[3] = 0.0f;
         gbPhantomDone = 1;
-        return PUTT_TIP_GAVE_UP;
+        return CADDIE_AIM_GAVE_UP;
     }
     LLMath_CopyVec(gPlayers[PHANTOM_SLOT].targetPos, vec);
     return (s8)gbPhantomDone;
@@ -362,13 +362,13 @@ u8 PLR_OnTee(int PlayerID) {
     return gPlayers[PlayerID].ball.nLie == LIE_TEE_e;
 }
 
-// Whether the player's ball is in the cup. A conceded hole counts too (PLR_HoledOutNotConceded).
+// Whether the player's ball is in the cup. A conceded hole counts too (Player_IsHoledNotConceded).
 u8 PLR_HoledOut(int PlayerID) {
     return gPlayers[PlayerID].ball.nLie == LIE_INCUP_e;
 }
 
 // Whether the player finished the hole by playing it out, not by conceding it.
-u8 PLR_HoledOutNotConceded(int PlayerID) {
+u8 Player_IsHoledNotConceded(int PlayerID) {
     int bPlayedOut = 0;
 
     if (gPlayers[PlayerID].ball.nLie == LIE_INCUP_e

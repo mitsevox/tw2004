@@ -53,7 +53,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
         for (i = 0; i < 21; i++) {
             gpPasswordUnlocks->aCourseUnlocked[i] = 1;
         }
-        gpPasswordUnlocks->aCourseUnlocked[21] = 1;
+        gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] = 1;
         gpPasswordUnlocks->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
         for (i = 0; i < 18; i++) {
             gpPasswordUnlocks->aRewardUnlocked[i] = 1;
@@ -66,7 +66,7 @@ u8 PasswordManager_TestPassword(char* szCode) {
         for (i = 0; i < 21; i++) {
             gpPasswordUnlocks->aCourseUnlocked[i] = 1;
         }
-        gpPasswordUnlocks->aCourseUnlocked[21] = 1;
+        gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] = 1;
         gpPasswordUnlocks->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
         for (i = 0; i < 18; i++) {
             gpPasswordUnlocks->aRewardUnlocked[i] = 1;
@@ -175,12 +175,12 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < 21; i++) {
         gpPasswordUnlocks->aCourseUnlocked[i] = 1;
     }
-    gpPasswordUnlocks->aCourseUnlocked[21] = 1;
+    gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] = 1;
     gpPasswordUnlocks->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
     for (i = 0; i < 6; i++) {
         gpPasswordUnlocks->aCourseUnlocked[gStartLockedCourses[i]] = 0;
     }
-    gpPasswordUnlocks->aCourseUnlocked[21] = 1;
+    gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] = 1;
     gpPasswordUnlocks->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
     for (i = 0; i < 18; i++) {
         gpPasswordUnlocks->aRewardUnlocked[i] = 0;
@@ -204,7 +204,7 @@ void PasswordManager_SetDefaults(void) {
     gpPasswordUnlocks->nLongestPutt = 0;
     gpPasswordUnlocks->nBestRound = 0;
     gpPasswordUnlocks->bChanged = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         gpPasswordUnlocks->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
@@ -217,14 +217,14 @@ void PasswordManager_SetDefaults(void) {
         gpPasswordUnlocks->aMoneyListAward[i].bWon = 0;
     }
     // runs past the 75 awards, as in SaveProfile_InitNew
-    for (i = 0; i < 118; i++) {
+    for (i = 0; i < RTE_NUM_EVENTS; i++) {
         gpPasswordUnlocks->aRTEAward[i].bWon = 0;
     }
-    for (i = 0; i < 75; i++) {
-        UserInfo_SetPar5EagleStat(gpPasswordUnlocks, 0, i, 0);
+    for (i = 0; i < SAVE_NUM_PAR5S; i++) {
+        UserInfo_SetPar5EagleStat(gpPasswordUnlocks, PAR5STAT_EAGLED, i, 0);
     }
     for (i = 0; i < 29; i++) {
-        gpPasswordUnlocks->aMedal[i] = 3;
+        gpPasswordUnlocks->aMedal[i] = CHALLENGE_MEDAL_NONE;
     }
     gpPasswordUnlocks->nUnreadMedal = 3;
 
@@ -302,12 +302,12 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < 21; i++) {
         pProfile->aCourseUnlocked[i] = 1;
     }
-    pProfile->aCourseUnlocked[21] = 1;
+    pProfile->aCourseUnlocked[COURSE_NA] = 1;
     pProfile->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
     for (i = 0; i < 6; i++) {
         pProfile->aCourseUnlocked[gStartLockedCourses[i]] = 0;
     }
-    pProfile->aCourseUnlocked[21] = 1;
+    pProfile->aCourseUnlocked[COURSE_NA] = 1;
     pProfile->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
     for (i = 0; i < 18; i++) {
         pProfile->aRewardUnlocked[i] = 0;
@@ -340,7 +340,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     pProfile->nLongestPutt = 0;
     pProfile->nBestRound = 0;
     pProfile->bChanged = 0;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         pProfile->aLadderAward[i].bWon = 0;
     }
     for (i = 0; i < 31; i++) {
@@ -354,14 +354,14 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     }
     // 118 (the real-time event count) runs past the 75 awards into aLadderAward and aAward, which
     // are cleared anyway
-    for (i = 0; i < 118; i++) {
+    for (i = 0; i < RTE_NUM_EVENTS; i++) {
         pProfile->aRTEAward[i].bWon = 0;
     }
-    for (i = 0; i < 75; i++) {
-        UserInfo_SetPar5EagleStat(pProfile, 0, i, 0);
+    for (i = 0; i < SAVE_NUM_PAR5S; i++) {
+        UserInfo_SetPar5EagleStat(pProfile, PAR5STAT_EAGLED, i, 0);
     }
     for (i = 0; i < 29; i++) {
-        pProfile->aMedal[i] = 3;
+        pProfile->aMedal[i] = CHALLENGE_MEDAL_NONE;
     }
     pProfile->nUnreadMedal = 3;
 

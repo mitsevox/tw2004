@@ -2032,7 +2032,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     }
     Vec3Copy(pChar->vSphereCentre, &xSpherePosInCamSpace.x);
     xSpherePosInCamSpace.w = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)RC_spGetCurrentRenderCtx())->mModelToView, &xSpherePosInCamSpace,
+    LLMath_mat44fltMultiply(RC_spGetCurrentRenderCtx()->mModelToView, &xSpherePosInCamSpace,
                             &xSpherePosInCamSpace);
     Vec3Copy(&xSpherePosInCamSpace.x, &sSphereInCamSpace.x);
     sSphereInCamSpace.radius = pChar->fSphereRadius;
@@ -2696,10 +2696,10 @@ void Character_UnregisterClubStreamClient(void) {
 
 // The in-game 'CHR ' (golfer model) stream handler: for every player whose golfer has this model
 // (the object's id) and who has no character yet, makes one (Character_CreateFromMem, with texture
-// set i in split screen, else 0, and the player's saved look), texture lookups kept to the player's
-// group meanwhile (fn_800106AC, fn_800106B8). A golfer with a body skin is dressed
-// (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed and
-// their textures loaded. The object is freed.
+// set i in split screen, else 0, and the player's saved look), texture lookups kept meanwhile to the
+// banks with the player's reference ID (TG_vSetCurrentReferenceID). A golfer with a body skin is
+// dressed (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed
+// and their textures loaded. The object is freed.
 static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     u32 uModel = pObject->uId;
     int i;
@@ -2707,11 +2707,11 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     int nGolferModel;
     Character* pChar;
 
-    fn_800106B8(1);
+    TG_vEnableReferenceIDManagement(1);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         nGolferModel = Character_GetGolferModelID(i);
         if (nGolferModel == uModel && gViewSlots[i].pChar == NULL) {
-            fn_800106AC(i);
+            TG_vSetCurrentReferenceID(i);
             nSet = gSession.nSplitScreen ? i : 0;
             gViewSlots[i].pChar =
                 Character_Add(Character_CreateFromMem(pObject->pData, 0, nSet, uModel,
@@ -2733,7 +2733,7 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
             }
         }
     }
-    fn_800106B8(0);
+    TG_vEnableReferenceIDManagement(0);
     Circular_MemFreeFunc(pObject);
 }
 
@@ -2821,7 +2821,7 @@ void SkeletalObject_RenderShadowsAll(void) {
 }
 
 // The skeletal object (a character with no player, nPlayer 1000) built from the 'SKLO' object with
-// this id, or NULL. Id 100 is the flag (GoDynObj, GoTerrain, GameTargets).
+// this id, or NULL.
 Character* SkeletalObject_FindObject(int nId) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {
@@ -3559,12 +3559,12 @@ static asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* p
 
 // The lens's field-of-view scale, tan(fov / 2) / tan(30 degrees) (GoCamera.c): 1 for a 60-degree
 // lens, smaller when zoomed in. Visibility and camera distances are scaled by it.
-f32 Camera_GetLensFovScale(CamLens* pLens) {
+f32 Camera_GetLensFovScale(CA_SCamera* pLens) {
     return pLens->fFovScale;
 }
 
 // The current render camera's lens.
-CamLens* Camera_GetCurrentLens(void) {
+CA_SCamera* Camera_GetCurrentLens(void) {
     return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 

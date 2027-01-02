@@ -597,13 +597,13 @@ void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult) {
 // locked before and is not now, and is offered for the current gender, gets its new bit (aAssetNew) set; the
 // result is how many there are.
 void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult) {
-    u32 aWasLocked[94];
+    u32 aWasLocked[CRAP_NUM_ASSET_WORDS];
     int nUnlocked = 0;
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 nAssets = FE_CrAP_GetNumEntriesInCrAPDB();
     int i;
 
-    BitArray_ClearArray(aWasLocked, 3000);
+    BitArray_ClearArray(aWasLocked, CRAP_MAX_ASSETS);
     for (i = 0; i < nAssets; i++) {
         if (BitArray_TestBit(pProfile->aAssetLocked, i)) {
             BitArray_SetBit(aWasLocked, i);

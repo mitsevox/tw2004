@@ -150,7 +150,7 @@ typedef struct PsBallFxState {
 } PsBallFxState;
 LAYOUT_ASSERT(PsBallFxState, 0x88);
 
-// gPsBallFxEffectEmitters[14][5]: for each kind of ball effect, up to five emitters (fn_800A30E4).
+// gPsBallFxEffectEmitters[14][5]: for each kind of ball effect, up to five emitters (PsBallFx_PlayEffect).
 typedef struct PsBallFxEmit {
     s32  nDef;                  // 0x0  the emitter (gPsBallFxEmitterParams index); -1: none
     f32  fMin;                  // 0x4  started only when the caller's value is at least this

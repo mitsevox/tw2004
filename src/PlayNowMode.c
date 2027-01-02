@@ -7,7 +7,7 @@
 // of three medals, the best kept per group in the save profile, with money and trophy balls. Mode 5
 // runs the played mode with its own callbacks wrapped around that mode's. The ladder
 // (LadderedMode.c) plays some of these challenges as events, and the real-time events (mode 24,
-// GameModeDriverRTE.c) play their own list of 111 through this code.
+// GameModeDriver_RealTimeEvents.c) play their own list of 111 through this code.
 
 #include "golfer.h"
 #include "ball.h"
@@ -645,7 +645,7 @@ static void PlayNow_EndGame(void) {
     gPlayNowModeEndGame();
     if (!GM_Currently_RealtimeMode()) {
         nMedal = PlayNow_GetMedal();
-        if (!GameMode4_IsEventRunning() && nMedal != 3) {
+        if (!GameMode4_IsEventRunning() && nMedal != CHALLENGE_MEDAL_NONE) {
             if (nMedal < gpSaveData[gPlayers[0].PlayerID].aMedal[PlayNow_GetCurrentGroup()]) {
                 gpSaveData[gPlayers[0].PlayerID].aMedal[PlayNow_GetCurrentGroup()] = nMedal;
                 gpSaveData[gPlayers[0].PlayerID].aMedalDate[PlayNow_GetCurrentGroup()] = CalDate_GetToday();
@@ -704,14 +704,14 @@ static u8 PlayNow_HasAllMedals(int nProfile) {
         return 0;
     }
     for (i = 0; i < 29; i++) {
-        if (p->aMedal[i] == 3) {
+        if (p->aMedal[i] == CHALLENGE_MEDAL_NONE) {
             return 0;
         }
     }
     return 1;
 }
 
-// Plays challenges from another list of nCount: mode 24 passes its 111 (gRTEs.aChallenge);
+// Plays challenges from another list of nCount: mode 24 passes its 111 (gRTEs.aChallenges);
 // PlayNow_Init puts the mode's own 83 back.
 void PlayNow_SetChallengeList(Challenge* pList, s32 nCount) {
     gChallengeList = pList;
@@ -732,7 +732,7 @@ u8 PlayNow_IsChallengeRunning(void) {
 // holes, else 2; without it a playoff counts only for mark 0 and a lead), in stroke scoring player
 // 1's strokes minus player 0's at most the mark; 8 more skins than every opponent and at most the
 // mark in playoff holes (nPlayoffHoles); 9 in a skill zone game at least the mark in points
-// (nSkillZonePoints). With nScoring 1 this hole alone: 1 strokes at most the mark, 2 over par at
+// (totalMoney). With nScoring 1 this hole alone: 1 strokes at most the mark, 2 over par at
 // most the mark, 3/4/5 birdie, par or bogey or better, 6 as above, 7 a playoff player 0 leads gives
 // 2, else the margin, 9 as above.
 int PlayNow_GetMedal(void) {
@@ -846,7 +846,7 @@ int PlayNow_GetMedal(void) {
                 }
                 break;
             case 9:
-                if (GM_Currently_SkillZoneMode() && gPlayers[0].nSkillZonePoints >= nMark) {
+                if (GM_Currently_SkillZoneMode() && gPlayers[0].totalMoney >= nMark) {
                     return m;
                 }
                 break;
@@ -895,7 +895,7 @@ int PlayNow_GetMedal(void) {
                 }
                 break;
             case 9:
-                if (GM_Currently_SkillZoneMode() && gPlayers[0].nSkillZonePoints >= nMark) {
+                if (GM_Currently_SkillZoneMode() && gPlayers[0].totalMoney >= nMark) {
                     return m;
                 }
                 break;
@@ -903,7 +903,7 @@ int PlayNow_GetMedal(void) {
             break;
         }
     }
-    return 3;
+    return CHALLENGE_MEDAL_NONE;
 }
 
 // Whether the game mode is 8, speed golf (a UI command asks).
@@ -963,7 +963,7 @@ void PlayNow_OnPause(void) {
 
 // The number shown against the challenge's target. In match play (mode 1) the margin of holes won
 // (0 in a playoff); speed golf (8) the total time (timetaken) of the selected holes; skins (2) the
-// playoff holes (nPlayoffHoles); a skill zone game the points (nSkillZonePoints). Otherwise the
+// playoff holes (nPlayoffHoles); a skill zone game the points (totalMoney). Otherwise the
 // group's strokes so far (not for target kind 1) plus this round's (in stroke play, mode 0, with
 // target kind 7 the holes before the current one, and the current one once the scorecard is up;
 // else every selected hole, or all 18 for kind 1), minus the group's targets up to this challenge
@@ -994,7 +994,7 @@ int PlayNow_GetScoreToTarget(void) {
         return gpGame->nPlayoffHoles;
     }
     if (GM_Currently_SkillZoneMode()) {
-        return gPlayers[0].nSkillZonePoints;
+        return gPlayers[0].totalMoney;
     }
     i = 0;
     nTarget = 0;

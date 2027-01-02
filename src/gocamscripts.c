@@ -3086,7 +3086,7 @@ static asm void Vec3_Add(register f32* pA, register f32* pB, register f32* pOut)
 
 // Sets the camera's field of view and updates what is derived from it
 // (CA_vUpdateInternalFieldOfViewData).
-void CA_vSetCameraFieldOfView(CamLens* pLens, f32 fFov) {
+void CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov) {
     pLens->fFov = fFov;
     CA_vUpdateInternalFieldOfViewData(pLens);
 }

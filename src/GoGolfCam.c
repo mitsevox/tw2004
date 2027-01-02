@@ -503,7 +503,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer) {
     f32* pCam;
     f32* pSub;
     TGD_TerrainInfo* pCourse;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     u8 bArrived;
     int nPinSet;
     f32 fDist;

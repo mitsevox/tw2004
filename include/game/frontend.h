@@ -30,7 +30,7 @@ typedef struct UIFileEntry {
 // A picture entry's record in the picture list (UIFileEntry.pResource): uSize bytes of a picture file at
 // aData, which UI_DecodeEntryPicture turns into the entry's LLPict.
 typedef struct UIPictureData {
-    u8   szName[0x1C];
+    char szName[0x1C];
     u32  uSize;                 // 0x1C
     u8   aData[1];              // 0x20  uSize of them
 } UIPictureData;
@@ -66,22 +66,44 @@ typedef struct UIFile {
     UIFileTables* pTables;      // 0x8  the second list
 } UIFile;
 
-// The picture list at FrontEnd.pPictureList ('GRPS' / 'MPCS', UI_GetPictureList): a count, then pointers to
-// records (UIPictureData) that each start with a name; UI_ResolveFileEntries gives a UI file's
-// picture entry the record of its name.
-typedef struct UINamedList {
+// The picture list (a 'GRPS' or 'MPCS' object). UI_ResolveFileEntries gives a UI file's picture entry the
+// record of its name. The pointers are offsets from the list's start until uiLoadFile.c adds its address.
+typedef struct UIPictureList {
     u32   nCount;               // 0x0
-    char* apNames[1];           // 0x4  nCount of them
-} UINamedList;
+    UIPictureData* apPictures[1];   // 0x4  nCount of them
+} UIPictureList;
+
+// One of the UI's fonts.
+typedef struct UIFont {
+    u8  unk0[0x20];
+    s32 nSlot;                  // 0x20  the font's data starts here; once it is loaded, its first word
+                                //       holds the font slot it is in
+} UIFont;
+
+// The UI's fonts (a 'FONS' object), offsets until loaded as in the picture list.
+typedef struct UIFontTable {
+    u32     nCount;             // 0x0
+    UIFont* apFonts[1];         // 0x4  nCount of them
+} UIFontTable;
+
+// The UI's texture banks (from 'TXFS' objects).
+#define UI_MAX_TEXTURE_BANKS 5
+typedef struct UITextureBanks {
+    s32   nCount;               // 0x0
+    struct TexBank* apTextureBanks[UI_MAX_TEXTURE_BANKS];   // 0x4
+} UITextureBanks;
+LAYOUT_ASSERT(UITextureBanks, 0x18);
+
+// A 'TXFS' object's texture group: its id modulo 100000.
+#define UI_TEXTURE_GROUP_LESSONS 3      // wanted only during a lesson
 
 typedef struct FrontEnd {
     UIFile* pFile;              // 0x0
     void* pHandler;             // 0x4  where GameMessages.c sends its messages (UISProcessHint)
-    struct UILoaded* pTextureBanks; // 0x8  the texture banks UI_FreeTextureBanks frees (UI_CloseInterface)
-    UINamedList* pPictureList;  // 0xC  the picture list (UI_GetPictureList); uiLoadFile.c
-                                //      frees it (UI_FreeMenuPictures)
-    u32*  pFonts;               // 0x10  the fonts table UI_FreeFonts frees (UI_CloseInterface)
-    UIFileTable* pColorTable;   // 0x14  the colours UIText.nColor picks from (uiText.c), NULL: none
+    UITextureBanks* pTextureBanks;  // 0x8
+    UIPictureList* pPictureList;    // 0xC  NULL while the menus' is only in ARAM
+    UIFontTable* pFonts;        // 0x10
+    UIFileTable* pColorTable;   // 0x14  the colors a text or a polygon can pick from, NULL: none
     f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
 } FrontEnd;
 
@@ -100,46 +122,27 @@ extern s32 gUIButtonHeldFrames[8];     // per controller (0..3): frames Input_ui
 extern s8 gSavedCrAPHidden;         // CrAPState.bHidden put aside while UI_ReadControllers's lone-player UI
                                     // is up (-1: none)
 
-// What uiLoadFile.c's stream handlers loaded (gUITextureBanks): up to five objects, freed together
-// by UI_FreeTextureBanks.
-#define UI_NUM_LOADED 5
-typedef struct UILoaded {
-    s32   nCount;               // 0x0  how many apTextureBanks holds
-    void* apTextureBanks[UI_NUM_LOADED]; // 0x4  from TX_spDownloadData (UI_StreamLoadTextures)
-} UILoaded;
-LAYOUT_ASSERT(UILoaded, 0x18);
-
-extern UILoaded gUITextureBanks;
-
-// uiLoadFile.c: what the front end's shutdown (uiProcessInterface.c UI_CloseInterface) frees.
-void UI_FreeFileData(void* p);              // free p unless it is NULL
-void UI_FreeTextureBanks(UILoaded* pLoaded);    // free the texture banks the 'TXFS' handler kept
-void UI_FreePictureList(void* p);              // free p unless it is NULL
-void UI_FreeFonts(u32* pTable);          // free the fonts' slots and the 'FONS' data
-void UI_FreeMenuPictures(void);
-void UI_RestoreMenuPictures(void);
-// uiLoadFile.c: what the front end's start (uiProcessInterface.c UI_OpenInterface) takes. EA passes
-// the UI set's name to each; only UI_SetInterfaceName uses it.
-void UI_SetInterfaceName(char* szSet);
-void* UI_GetFileData(char* szUnused);          // the UI file's data
-UILoaded* UI_GetTextureBanks(char* szUnused);      // the texture banks
-UINamedList* UI_GetPictureList(char* szUnused);   // the 'GRPS'/'MPCS' data
-u32* UI_GetFonts(char* szUnused);           // the 'FONS' data
-// uiLoadFile.c: its stream handlers, registered while the front end's, the round's and the start-up
-// files stream.
-void UI_RegisterStreamClients(void);
-void UI_UnregisterStreamClients(void);
+// uiLoadFile.c
 void  UI_ResetLoadedFiles(void);
+void  UI_RegisterStreamClients(void);
+void  UI_UnregisterStreamClients(void);
+// What UI_OpenInterface takes. Each is passed the UI set's name; only UI_SetInterfaceName uses it.
+void  UI_SetInterfaceName(char* szSet);
+UIFile* UI_GetFileData(char* szSet);
+UITextureBanks* UI_GetTextureBanks(char* szSet);
+UIPictureList* UI_GetPictureList(char* szSet);
+UIFontTable* UI_GetFonts(char* szSet);
+// What UI_CloseInterface frees.
+void  UI_FreeFileData(UIFile* pFile);
+void  UI_FreeTextureBanks(UITextureBanks* pBanks);
+void  UI_FreePictureList(UIPictureList* pList);
+void  UI_FreeFonts(UIFontTable* pFonts);
+// The menus' picture list and the UI file out of the way while the menus show or load a golfer, and back.
+void  UI_FreeMenuPictures(void);
+void  UI_RestoreMenuPictures(void);
 void  UI_ParkFileInAram(void);
 void* UI_GetFileBuffer(void);
 void  UI_RestoreFileFromAram(void);
-
-// One font in the 'FONS' object (uiLoadFile.c UI_StreamLoadFonts): the font's data starts at 0x20; once
-// it is loaded into a font slot, its first word holds the slot.
-typedef struct UIFont {
-    u8  unk0[0x20];
-    s32 nSlot;                  // 0x20
-} UIFont;
 
 // Print nValue into szOut with a comma between every three digits ("1,234,567").
 void UI_GetMoneyString(int nValue, char* szOut);
@@ -162,52 +165,104 @@ typedef struct MsgString {
 // values, and where its answers go (an int or float, or a string to fill in).
 typedef void (*MsgHandler)(MsgArg* pArgs, MsgArg* pResult);
 
-void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (DiscCheck.c
+void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (SwapDisc.c
                                         // calls it directly, with no values)
 
 // Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
 
-// A menu UI arc (uiArc.c): nSegments pieces from fStart to fEnd degrees, shaded from colour colorA
-// to colorB.
+// An arc on a menu UI screen (uiArc.c), as the screen's file holds it. Its middle is where the UI's
+// transform puts it; an angle of 0 is to the right, and angles grow clockwise, in degrees.
 typedef struct UIArc {
-    s16  nEntry;                // 0x00  } passed to uiProcessPolygon.c's UI_LoadEntryPicture and
-    s16  nTable;                // 0x02  } UI_ReleaseEntryPicture (-1: none)
+    s16  nEntry;                // 0x00  } its texture or picture: entry nEntry of the UI file's table
+    s16  nTable;                // 0x02  } nTable (-1: none)
     u8   unk4[4];
-    u16  nBankOffset;           // 0x08  added to nEntry to pick the texture bank (gFEtmBanks)
-    u16  uFlags;                // 0x0A
-    u16  nSegments;             // 0x0C  message 8
-    u16  nQuarterTurns;         // 0x0E  message 11: a rotation in degrees, as quarter turns 0..3
-    GXColor colorA;             // 0x10  message 6 (UIArc_Draw copies it whole)
-    GXColor colorB;             // 0x14  message 7
-    f32  vTexOffset[2];         // 0x18  message 5: added to the texture coordinates
-    f32  vInnerRadii[2];        // 0x20  message 1: the inner edge, as fractions of vOuterRadii
-    f32  vOuterRadii[2];        // 0x28  message 2
-    f32  fStart;                // 0x30  message 3: degrees
-    f32  fEnd;                  // 0x34  message 4: degrees
+    u16  nBankOffset;           // 0x08  added to nEntry to pick a texture's bank in the menus (gFEtmBanks)
+    u16  uFlags;                // 0x0A  UIARC_*
+    u16  nSegments;             // 0x0C
+    u16  nQuarterTurns;         // 0x0E  how far the texture is turned; only the low two bits are used
+    GXColor startColor;         // 0x10  the whole arc's color unless it is UIARC_SHADED
+    GXColor endColor;           // 0x14
+    f32  vTexOffset[2];         // 0x18  added to the texture coordinates
+    f32  vInnerRadii[2];        // 0x20  across and down, as fractions of vOuterRadii; only for UIARC_RING
+    f32  vOuterRadii[2];        // 0x28  across and down
+    f32  fStartAngle;           // 0x30
+    f32  fEndAngle;             // 0x34
 } UIArc;
 
-// A menu UI text element (uiText.c): a string drawn in a font, in a colour of its own or of the
-// front end's colour table, optionally with a shadow.
+// UIArc.uFlags
+#define UIARC_RING        0x1   // has a hole, vInnerRadii; else it is filled to its middle
+#define UIARC_KEEP_COLORS 0x2   // UIARC_WHITE does not count
+#define UIARC_WHITE       0x4   // white, with only its colors' alpha
+#define UIARC_FULL_CIRCLE 0x10  // from 0 to 360 degrees, whatever its angles
+#define UIARC_SHADED      0x20  // from startColor at its start to endColor at its end
+
+// What a screen's script can send an arc (UIArc_ProcessMessage).
+typedef enum UIArcMessage {
+    UIARC_SET_INNER_RADII = 1,
+    UIARC_SET_OUTER_RADII = 2,
+    UIARC_SET_START_ANGLE = 3,
+    UIARC_SET_END_ANGLE = 4,
+    UIARC_SET_TEXTURE_OFFSET = 5,
+    UIARC_SET_START_COLOR = 6,      // red, green, blue, alpha
+    UIARC_SET_END_COLOR = 7,        // the same
+    UIARC_SET_NUM_SEGMENTS = 8,
+    UIARC_SET_TEXTURE_TURN = 11,    // degrees, cut to quarter turns
+    UIARC_IGNORED_12 = 12,
+    UIARC_IGNORED_13 = 13,
+    UIARC_IGNORED_14 = 14,
+} UIArcMessage;
+
+// A text on a menu UI screen (uiText.c), as the screen's file holds it. Places and sizes are in the UI's
+// units, a 512 x 448 screen.
 typedef struct UIText {
-    s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
-                                //       from the element
-    s16  nFont;                 // 0x04  its font (UFont_SetFont)
+    s32  nTextOffset;           // 0x00  where its string (a MsgString) is, as an offset from the element
+    s16  nFont;                 // 0x04  its font (FO_SetCurrentFont)
     u8   unk6[2];
-    s16  nColor;                // 0x08  message 8, low half: an entry of the colour table, -1: aColor
-    s16  nUnreadColorHigh;      // 0x0A  message 8, high half
-    s16  nFlags;                // 0x0C  bits 0/1: message 5; 0x10: a shadow; 0x100/0x200:
-                                //       fBoxWidth/fBoxHeight
-    s16  nMenuValue;            // 0x0E  messages 16 and 17
-    u8   aColor[4];             // 0x10  message 0: red, green, blue, alpha
-    u8   aShadowColor[4];       // 0x14  message 1
-    f32  vPosition[3];          // 0x18  message 6
-    f32  fShadowX;              // 0x24  } passed to UIText_SetFontShadowOffset when it has a shadow
+    s16  nColor;                // 0x08  an entry of the front end's color table, or -1: vColor
+    s16  nUnreadColorHigh;      // 0x0A  the high half of the number nColor was set from
+    s16  uFlags;                // 0x0C  UITEXT_*
+    s16  nMenuValue;            // 0x0E  a number the screen's script keeps with the text
+    u8   vColor[4];             // 0x10  red, green, blue, alpha
+    u8   vShadowColor[4];       // 0x14
+    f32  vPosition[3];          // 0x18  (z is not used)
+    f32  fShadowX;              // 0x24  } how far the shadow is moved from the text, right and down
     f32  fShadowY;              // 0x28  }
     u8   unk2C[4];
-    f32  fBoxWidth;             // 0x30  messages 18 and 20, as an int
-    f32  fBoxHeight;            // 0x34  messages 19 and 21, as an int
+    f32  fBoxWidth;             // 0x30  } the box it is word-wrapped in, from vPosition; each side
+    f32  fBoxHeight;            // 0x34  } counts only with its flag
 } UIText;
+
+// UIText.uFlags. Text that is not turned, centered or right-aligned has its left edge on its place.
+#define UITEXT_CENTERED       0x1
+#define UITEXT_RIGHT_ALIGNED  0x2
+#define UITEXT_ALIGNMENT_MASK 0x3
+#define UITEXT_SHADOW         0x10
+#define UITEXT_BOX_WIDTH      0x100
+#define UITEXT_BOX_HEIGHT     0x200
+
+// What a screen's script can send a text (UIText_ProcessMessage).
+typedef enum UITextMessage {
+    UITEXT_SET_COLOR = 0,           // red, green, blue, alpha
+    UITEXT_SET_SHADOW_COLOR = 1,    // the same
+    UITEXT_SET_STRING = 3,          // a MsgString
+    UITEXT_GET_STRING = 4,
+    UITEXT_SET_ALIGNMENT = 5,       // a UITextAlignment
+    UITEXT_SET_POSITION = 6,        // x, y, z
+    UITEXT_SET_TABLE_COLOR = 8,     // nColor in the low half, nUnreadColorHigh in the high half
+    UITEXT_SET_MENU_VALUE = 16,
+    UITEXT_GET_MENU_VALUE = 17,
+    UITEXT_SET_BOX_WIDTH = 18,      // whole numbers, these four
+    UITEXT_SET_BOX_HEIGHT = 19,
+    UITEXT_GET_BOX_WIDTH = 20,
+    UITEXT_GET_BOX_HEIGHT = 21,
+} UITextMessage;
+
+// UITEXT_SET_ALIGNMENT's value; any other aligns the text left.
+typedef enum UITextAlignment {
+    UITEXT_ALIGN_CENTER = 0,
+    UITEXT_ALIGN_RIGHT = 1,
+} UITextAlignment;
 
 // The menu UI's commands go to one of these, by the session's game type (uiProcessInterface.c's
 // UI_RunGameMessage): each runs the handler for message nMsg of its table.
@@ -278,10 +333,10 @@ UIViewParams* UITransform_GetViewParams(void);
 void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).
-void UIText_ProcessMessage(UIText* pText, int nMsg, s32 n, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
+void UIText_ProcessMessage(UIText* pText, int nMsg, s32 nParams, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
 void UIText_SetFontDrawAtOnce(void);
 void UIText_SetFontDrawQueued(void);
-void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 n, MsgArg* pArgs);                     // uiArc.c
+void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 nParams, MsgArg* pArgs);              // uiArc.c
 
 // uiProcessInterface.c: start the front end with the UI set szSet ("frontend", "ingame" or
 // "startup").

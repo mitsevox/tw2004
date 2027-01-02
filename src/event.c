@@ -30,7 +30,7 @@ void EVENT_InitForGame(void) {
 // Event 41 (GoBreakLine.c: the putt's break line passed the cup): queues a situation event for the
 // commentary scripts (SitDev_QueueEvent) unless a lesson blocks it.
 static void EVENT_BreaklinePassedCup(int nPlayer, int nEvent, void* pData, int nArg) {
-    if (!Lessons_OnEvent(nPlayer, 41)) {
+    if (!Lessons_OnEvent(nPlayer, EVENT_BREAKLINE_PASSED_CUP)) {
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BREAKLINE_PASSED_CUP);
     }
 }
@@ -180,7 +180,7 @@ static void EVENT_NextClub(int nPlayer, int nEvent, void* pData, int nArg) {
         LLMath_CopyVec(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].originalTargetPos);
     }
     gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     GUI_ClubSelected();
     Character_InitNewClubAndShotType(nPlayer);
     gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].type] = gPlayers[nPlayer].club;
@@ -225,7 +225,7 @@ static void EVENT_PrevClub(int nPlayer, int nEvent, void* pData, int nArg) {
         LLMath_CopyVec(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].originalTargetPos);
     }
     gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     GUI_ClubSelected();
     Character_InitNewClubAndShotType(nPlayer);
     gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].type] = gPlayers[nPlayer].club;
@@ -255,7 +255,7 @@ static void EVENT_PrevStance(int nPlayer, int nEvent, void* pData, int nArg) {
             gPlayers[nPlayer].stance++;
             gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
         }
-        fn_80062C38();
+        GUI_UpdateShotUIData();
     }
 }
 
@@ -267,7 +267,7 @@ static void EVENT_NextStance(int nPlayer, int nEvent, void* pData, int nArg) {
             gPlayers[nPlayer].stance--;
             gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
         }
-        fn_80062C38();
+        GUI_UpdateShotUIData();
     }
 }
 
@@ -475,8 +475,8 @@ static void EVENT_EstimatedBallFirstBounce(int nPlayer, int nEvent, void* pData,
 }
 
 // Event 39 (Ball.c: the ball hit a world object), for the real and the simulated ball alike: when
-// ball.pHitActor is set, the game mode's hook gets the object's nActorId (gpGame->pfnCollisionActor;
-// GameMode16's bonuses) and Gaud_BallHitMetalTarget plays.
+// ball.pHitActor is set, the game mode's hook gets the object's nActorId (gpGame->pfnCollisionActor)
+// and Gaud_BallHitMetalTarget plays.
 static void EVENT_CollisionActor(int nPlayer, int nEvent, void* pData, int nArg) {
     if (gPlayers[nPlayer].ball.pHitActor != NULL) {
         gpGame->pfnCollisionActor(nPlayer, gPlayers[nPlayer].ball.pHitActor->nActorId);
@@ -946,7 +946,7 @@ static void NextShotType(int nPlayer) {
     EXPERT_AdjustTargetForClub(nPlayer);
     LLMath_CopyVec(pPlayer->targetPos, pPlayer->originalTargetPos);
     gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     Character_InitNewClubAndShotType(nPlayer);
 }
 

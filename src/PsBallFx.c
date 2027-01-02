@@ -364,7 +364,10 @@ void fn_800A2FFC(int nPlayer, int bOn) {
     }
 }
 
-void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
+// Starts the emitters of a ball effect (a row of gPsBallFxEffectEmitters) at the ball, each only
+// when fValue reaches its minimum. They face the way the ball is moving (bFlight), or the way the
+// player is aiming.
+void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
     ParticleParams* pDef;
     int i;
     PsEmitter* pEmitter;
@@ -407,7 +410,7 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
         if (0.375f != pSurface->precession) {
             return;
         }
-        fn_800A30E4(pSurface->uiSwingEffectID, pBall, nPlayer, 0, 0.0f);
+        PsBallFx_PlayEffect(pSurface->uiSwingEffectID, pBall, nPlayer, 0, 0.0f);
     }
     nLie = gPlayers[nPlayer].ball.nLie;
     if ((nLie == 1 || (u32)(nLie - 2) <= 2 || nLie == 0) && pSurface != NULL &&
@@ -455,8 +458,8 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
         if (fDot < 0.0f) {
             fDot *= -1.0f;
         }
-        fn_800A30E4(pSurface->uiCollisionEffectID, pBall, nPlayer, 1, fDot);
-        fn_800A30E4(gpGame->pfnTriggerSplash(nPlayer), pBall, nPlayer, 1, fDot);
+        PsBallFx_PlayEffect(pSurface->uiCollisionEffectID, pBall, nPlayer, 1, fDot);
+        PsBallFx_PlayEffect(gpGame->pfnTriggerSplash(nPlayer), pBall, nPlayer, 1, fDot);
         PsBallFx_TriggerTrail(pBall, nPlayer);
     }
     DynObj_PitchMarkAdd(pBall->vPos, nPlayer);
@@ -625,7 +628,7 @@ void PsBallFx_Draw(void) {
     RenderState_SetClipMode(GX_CLIP_ENABLE);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetBlendFactors(1, 1);
+    RenderState_SetBlendFactors(GX_BL_ONE, GX_BL_ONE);
     RenderState_Flush();
     if (gpPsBallFxState->aVertCounts[0] > 2) {
         RenderState_SetBankTexture(gpPsBallFxState->pBank, gpPsBallFxState->pTex);

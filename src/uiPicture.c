@@ -34,7 +34,7 @@ static void UI_FreeEntryPicture(int nEntry) {
     UIFileEntry* pEntry = gpFrontEnd->pFile->pTables->apTables[gUIState.nPictureTable]->apEntries[nEntry];
 
     if (pEntry->pColorOrPict != NULL) {
-        Pict_Free((LLPict*)pEntry->pColorOrPict);
+        Pict_Destroy((LLPict*)pEntry->pColorOrPict);
     }
     pEntry->pColorOrPict = NULL;
 }
@@ -58,7 +58,7 @@ void UI_FreeMarkedEntryPictures(void) {
                     DL_vWaitForEndOfDrawing();
                 }
                 if (pEntry->pColorOrPict != NULL) {
-                    Pict_Free((LLPict*)pEntry->pColorOrPict);
+                    Pict_Destroy((LLPict*)pEntry->pColorOrPict);
                 }
                 pEntry->pColorOrPict = NULL;
                 bFreed = 1;

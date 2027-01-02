@@ -979,7 +979,7 @@ static void fn_8012A050(EASBProduct* pInto, const EASBProduct* pFrom) {
 
 static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess);
 EASBErrorE EASB_ErrorFromTagError(int eTagError);
-static EASBErrorE fn_8012CAA8(SFIOFuncTable* pCallbacks, int* pDevices);
+static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, int* pDevices);
 static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess);
 static EASBErrorE fn_8012CC48(void);
 
@@ -1775,7 +1775,7 @@ static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
 
 // Starts the storage code: the state, with no file, slot or operation, and a copy of the
 // memory-card callbacks.
-EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOFuncTable* pCallbacks) {
+EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOCallbacksT* pCallbacks) {
     if (gpEASBStorage != NULL) {
         return EASB_ERROR_INITIALIZED;
     }
@@ -2237,7 +2237,7 @@ EASBErrorE EASB_ErrorFromTagError(int eTagError) {
 
 // Starts the tag-file library with the memory-card callbacks and the cipher (keyed with EA's
 // copyright line), and allocates the record buffer.
-static EASBErrorE fn_8012CAA8(SFIOFuncTable* pCallbacks, int* pDevices) {
+static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, int* pDevices) {
     char szKey[] = "Copyright Electronic Arts";
     TagFileInitParams params;
     EASBErrorE eError;
@@ -2269,7 +2269,7 @@ static EASBErrorE fn_8012CAA8(SFIOFuncTable* pCallbacks, int* pDevices) {
 // Runs the tag-file library's current operation once: *peProcess becomes where it has got to,
 // or EASB_PROCESS_COMPLETE on an error.
 static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess) {
-    int nProcess;
+    SFIOProcessE eSFIOProcess;
     int nResult;
     EASBProcessE eProcess;
     EASBErrorE eError;
@@ -2278,16 +2278,16 @@ static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    eError = EASB_ErrorFromTagError(TagFile_Update(&nProcess, &nResult));
+    eError = EASB_ErrorFromTagError(TagFile_Update(&eSFIOProcess, &nResult));
     if (eError == EASB_ERROR_NONE) {
-        switch (nProcess) {
-        case 0:
+        switch (eSFIOProcess) {
+        case SFIO_PROCESS_NONE:
             eProcess = EASB_PROCESS_NONE;
             break;
-        case 1:
+        case SFIO_PROCESS_CONTINUE:
             eProcess = EASB_PROCESS_CONTINUE;
             break;
-        case 2:
+        case SFIO_PROCESS_COMPLETE:
             eProcess = EASB_PROCESS_COMPLETE;
             break;
         default:

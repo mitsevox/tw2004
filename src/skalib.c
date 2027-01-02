@@ -2339,18 +2339,15 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
     }
 }
 
-// Applies player n's custom animations (the three lists of gpSaveData[n].choices the
-// Create-a-Player screen fills) to the overlay: list 0 (aszCustomAnims0) replaces the reactions of
-// group 5 style 7, list 1 (aszCustomAnims1) those of group 5 style 1 (both club class 2, the
-// default leaf), and list 2 (szCustomAnim2, one name) the clips of group 0, style 0, club 0, key 0
-// (AnimLib_SetLeafClipsByName).
+// Puts player n's custom animations (SaveProfile.choices, chosen in Create-A-Player) in place of the
+// overlay's own: two of the reactions to a putt, and the swing with the driver and the fairway woods.
 static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
-    AnimLib_SetLeafClipsByName(pOv, nSlot, 5, 2, 7, -1, gpSaveData[n].choices.aszCustomAnims0[0],
-                               gpSaveData[n].choices.nCustomAnims0);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, 5, 2, 1, -1, gpSaveData[n].choices.aszCustomAnims1[0],
-                               gpSaveData[n].choices.nCustomAnims1);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, 0, 0, 0, 0, gpSaveData[n].choices.szCustomAnim2,
-                               gpSaveData[n].choices.nCustomAnims2);
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, 7, -1,
+                               gpSaveData[n].choices.aGoodPuttAnims[0], gpSaveData[n].choices.nGoodPuttAnims);
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, 1, -1,
+                               gpSaveData[n].choices.aBadPuttAnims[0], gpSaveData[n].choices.nBadPuttAnims);
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, 0, 0,
+                               gpSaveData[n].choices.szSwingAnim, gpSaveData[n].choices.nSwingAnims);
 }
 
 // The working overlay library loaded for the character in slot 0 or 1, or NULL (AnimStream sets up

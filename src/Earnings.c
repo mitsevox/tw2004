@@ -319,7 +319,7 @@ void GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney) {
 }
 
 // Unlocks what profile nProfile's money (SaveProfile.nTotalCash) now buys, from the prize table's
-// aCoursePrice: each course 0..20 is unlocked and, except course 4, listed, with its EA Sports Bio
+// aCoursePrice: each course 0..20 is unlocked and, except Penguin Falls, listed, with its EA Sports Bio
 // accomplishment when it has one. Price 21 unlocks course slot 22 and price 23 slot 21, each with a
 // message of its own (3, 7, 2 and 3, 7, 3). With bMessage a message is queued for each listed
 // course. Returns how many were listed.
@@ -332,7 +332,7 @@ static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
         if (gpSaveData[nProfile].nTotalCash >= gEarningsTable.aCoursePrice[i].nPrice
             && !UserInfo_IsCourseUnlocked(nProfile, i)) {
             UserInfo_UnlockCourse(nProfile, i);
-            if (i != 4) {
+            if (i != COURSE_PENGUIN_FALLS) {
                 gUnlockedCourses[n] = i;
                 n++;
                 if (gEarningsTable.aCoursePrice[i].nBio != -1) {
@@ -343,8 +343,8 @@ static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
         }
     }
     if (gpSaveData[nProfile].nTotalCash >= gEarningsTable.aCoursePrice[21].nPrice
-        && !UserInfo_IsCourseSlot22Unlocked(nProfile)) {
-        UserInfo_UnlockCourseSlot22(nProfile);
+        && !UserInfo_IsTigersDream18Unlocked(nProfile)) {
+        UserInfo_UnlockTigersDream18(nProfile);
         GUI_QueueMessage(3, 7, 2, nProfile);
         if (gEarningsTable.aCoursePrice[21].nBio != -1) {
             EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aCoursePrice[21].nBio].szName,
@@ -1233,8 +1233,8 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     if (!gpSaveData[nProfile].bActive) return 0;
     if (!bPreview) {
         bAll = 1;
-        for (i = 0; i < 71; i++) {
-            if (!UserInfo_GetPar5EagleStat(&gpSaveData[nProfile], 0, i)) {
+        for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
+            if (!UserInfo_GetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_EAGLED, i)) {
                 bAll = 0;
             }
         }
@@ -1244,15 +1244,15 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
         gPlayers[nPlayer].strokes[Game_GetCurHoleNum()]
                 <= GM_GetHolePar(gpGame->nCurCourse, Game_GetCurHoleNum()) - 2) {
         nHave = 0;
-        for (i = 0; i < 71; i++) {
-            if (UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], 0, i)) {
+        for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
+            if (UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], PAR5STAT_EAGLED, i)) {
                 nHave++;
             }
         }
-        if (nHave == 70) {
+        if (nHave == SAVE_NUM_FIRST_PAR5S - 1) {
             nItem = -1;
             switch (Game_GetCourse()) {
-            case 0:
+            case COURSE_PEBBLE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 0; break;
                 case 6: nItem = 1; break;
@@ -1260,7 +1260,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 3; break;
                 }
                 break;
-            case 1:
+            case COURSE_PRINCEVILLE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 4; break;
                 case 4: nItem = 5; break;
@@ -1268,7 +1268,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 15: nItem = 7; break;
                 }
                 break;
-            case 2:
+            case COURSE_SAWGRASS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 8; break;
                 case 9: nItem = 9; break;
@@ -1392,7 +1392,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 70; break;
                 }
                 break;
-            case 4:
+            case COURSE_PENGUIN_FALLS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 1: nItem = 71; break;
                 case 7: nItem = 72; break;
@@ -1401,7 +1401,9 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 }
                 break;
             }
-            if (nItem >= 0 && !UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], 0, nItem)) return 1;
+            if (nItem >= 0 && !UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], PAR5STAT_EAGLED, nItem)) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -1559,13 +1561,13 @@ f32 GM_Earnings_GetCourseModifier(void) {
 
     fMult = 1.0f;
     switch (gpGame->nCurCourse) {
-    case 0:
+    case COURSE_PEBBLE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +0];
         break;
-    case 2:
+    case COURSE_SAWGRASS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +1];
         break;
-    case 1:
+    case COURSE_PRINCEVILLE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +2];
         break;
     case COURSE_ROYAL_BIRKDALE:
@@ -1855,7 +1857,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
 
 // The end-of-round record checks (after the last hole, GM_Earnings_PayRoundGoals). In game mode 22 (the
 // long-drive contest) only record kind 9 (Player.nDriveScore); in the skill-zone modes only kind 8
-// (Player.nSkillZonePoints). Otherwise, outside "Random 18": the round's strokes (kind 0), its
+// (Player.totalMoney). Otherwise, outside "Random 18": the round's strokes (kind 0), its
 // greens in regulation (3, GameAnalysis_CountTotalGIRs), fairways hit (5,
 // GameAnalysis_CountTotalFairways), birdies or better (7), eagles or better (6) and putts (4). Each
 // kind only while HighScoreRecords_CheckRecordGameSetting allows it. bSave writes a place in; with
@@ -1897,7 +1899,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     }
     if (GM_Currently_SkillZoneMode()) {
         if (HighScoreRecords_CheckRecordGameSetting(8)) {
-            nResult = HighScoreRecords_CheckRecord(8, gPlayers[nPlayer].nSkillZonePoints, bSave, szName,
+            nResult = HighScoreRecords_CheckRecord(8, gPlayers[nPlayer].totalMoney, bSave, szName,
                                                    nPlayer);
             if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
                 gRoundRecordResults[gNumRecordHits] = nResult;
@@ -2499,8 +2501,8 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
                 RTClock_GetCurrentTime(&nMonth, &nDay, &nYear, &nHour, &nMinute, &nSecond, &nMsec);
                 nDate = FE_DateToInt(nMonth, nDay, nYear);
                 if (nMarked != -1) {
-                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], 0, nMarked, 1);
-                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], 1, nMarked, nDate);
+                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_EAGLED, nMarked, 1);
+                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_DATE, nMarked, nDate);
                 }
             }
         }

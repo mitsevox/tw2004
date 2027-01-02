@@ -5,6 +5,7 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "breakline.h"
 #include "dynobj.h"
 #include "core/gameaudio.h"
 #include "game/earnings.h"
@@ -386,7 +387,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
         CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_STAND);
         CharacterState_UpdateSKAState(gPlayers[nPlayer].pCharacterAnim);
     }
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&gPlayers[nPlayer].estimatedBall, pBall, sizeof(Ball));
     gPlayers[nPlayer].estimatedBall.nState = 1;
@@ -628,7 +629,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
             TARGET_SetupTarget(nPlayer);
-            fn_80062C38();
+            GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
                 fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
             }
@@ -1164,7 +1165,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             Character_AlignShotWithTarget(nPlayer, 1, 1);
             CharacterState_ResetSKAState(gPlayers[nPlayer].pCharacterAnim);
             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
-            fn_80062C38();
+            GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
                 fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
             }
@@ -2142,7 +2143,7 @@ f32 fn_80062C28(Character* pChar) {
     return pChar->fAnimEnd - pChar->fAnimTime;
 }
 
-void fn_80062C38(void) {
+void GUI_UpdateShotUIData(void) {
     GameMsg_Send(7);
 }
 
