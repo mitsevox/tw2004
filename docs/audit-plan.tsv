@@ -354,7 +354,7 @@ order	area	file	task	scope	state
 347	Front end and UI	uiEATrax.c	pass	the whole file	done
 348	Front end and UI	FE_LogoDesign.c	pass	the whole file	done
 349	Front end and UI	uiText.c	pass	the whole file	done
-350	Save data	user.c	pass	the whole file	open
+350	Save data	user.c	pass	the whole file	done
 351	Front end and UI	uiLoadFile.c	pass	the whole file	done
 352	Front end and UI	fe_craputils.c	pass	the whole file	done
 353	Front end and UI	GameUICommands.c	chunk 1/4	IG_RunGameMessage .. GM_vClosePauseMenu	open

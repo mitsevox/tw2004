@@ -254,5 +254,5 @@ uiProcessPolygon.c	open
 uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
-user.c	open		
+user.c	done	858033873	claude-review
 weather.c	done	d07790ad	claude-review
