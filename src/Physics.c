@@ -433,27 +433,27 @@ static inline f32 Physics_Clamp(f32 fValue, f32 fMin, f32 fMax) {
 // The hole's pin
 #define PIN(pBall) (&(pBall)->pCourse->pin[Game_CurrentPinSet()].x)
 
-// What a ball hit. A player's ball fires 0x25 for part of a tree, then 0x26 for the flagstick, 0x24 for an
-// object or 0x23 for the ground; a look-ahead ball (Player.estimatedBall) fires 0x49 for its player on its
-// first hit.
-#define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                 \
-    if ((pBall)->nPlayer >= 0) {                                                                   \
-        if ((pSurface)->flags & MATERIAL_TREE) {                                                   \
-            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionTree, (pBall), !gbSimulating);                         \
-        }                                                                                          \
-        if (MaterialTypes_getMaterialID(pSurface) == SURFACE_FLAGSTICK) {                          \
-            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionPin, (pBall), !gbSimulating);                         \
-        } else if (pObj) {                                                                         \
-            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionObject, (pBall), !gbSimulating);                         \
-        } else {                                                                                   \
-            EVENT_Trigger((pBall)->nPlayer, kEventID_Collision, (pBall), !gbSimulating);                         \
-        }                                                                                          \
-    } else if ((pBall)->nCollideCount == 0) {                                                      \
-        int nOwner;                                                                                \
-        for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
-            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                  \
-        }                                                                                          \
-        EVENT_Trigger(nOwner, kEventID_EstimatedBallFirstBounce, (pBall), 1);                                                   \
+// The events for what a ball hit. A player's ball fires one for part of a tree, then the one for the
+// flagstick, an object or the ground; a look-ahead ball (Player.estimatedBall) fires
+// kEventID_EstimatedBallFirstBounce for its player on its first hit.
+#define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                     \
+    if ((pBall)->nPlayer >= 0) {                                                                       \
+        if ((pSurface)->flags & MATERIAL_TREE) {                                                       \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionTree, (pBall), !gbSimulating);           \
+        }                                                                                              \
+        if (MaterialTypes_getMaterialID(pSurface) == SURFACE_FLAGSTICK) {                              \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionPin, (pBall), !gbSimulating);            \
+        } else if (pObj) {                                                                             \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionObject, (pBall), !gbSimulating);         \
+        } else {                                                                                       \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_Collision, (pBall), !gbSimulating);               \
+        }                                                                                              \
+    } else if ((pBall)->nCollideCount == 0) {                                                          \
+        int nOwner;                                                                                    \
+        for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                        \
+            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                      \
+        }                                                                                              \
+        EVENT_Trigger(nOwner, kEventID_EstimatedBallFirstBounce, (pBall), 1);                          \
     }
 
 // The ball drops in: puts it in the cup, 3 in below the pin, and stops it.
