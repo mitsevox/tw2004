@@ -196,9 +196,9 @@ LAYOUT_ASSERT(SkinSetOption, 0x30);
 
 // A material (hwsMaterial_Gc.c makes them; HwsRender_DrawGeom sets up GX from one).
 typedef struct SkinMaterial {
-    TexEntry* pTex;             // 0x00  NULL: drawn untextured
+    TX_STextureGroupTexture* pTex; // 0x00  NULL: drawn untextured
     u8   unk4[4];
-    TexBank* pBank;             // 0x08  pTex's bank
+    TX_STextureGroup* pBank;    // 0x08  pTex's bank
     SkinUVTransform uvScaleOffset;  // 0x0C  the later passes' texture scale and offset
 } SkinMaterial;
 LAYOUT_ASSERT(SkinMaterial, 0x1C);
@@ -653,7 +653,7 @@ LAYOUT_ASSERT(SkinListEntry, 0x10);
 // What SkinPart_SetupMaterials is given (by char.c and FEgolferanim.c).
 typedef struct SkinTarget {
     u8   unk0[4];
-    TexBank* pBank;             // 0x4  passed on to HwsMaterial_SetupMaterial: its materials'
+    TX_STextureGroup* pBank;    // 0x4  passed on to HwsMaterial_SetupMaterial: its materials'
                                 //      textures come from it
 } SkinTarget;
 
@@ -829,7 +829,7 @@ void  HwsRender_DrawOption(int nPart, int nVariant, int nOption);
 
 // SkinPart.c: the choices a skin's parts make.
 void  SkinPart_BurnBodySkin(Character* pChar);
-void  SkinPart_InitTextures(Skin* pSkin, TexBank* pBank, int nSize, int nSize2);
+void  SkinPart_InitTextures(Skin* pSkin, TX_STextureGroup* pBank, int nSize, int nSize2);
 s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);
 s32   SkinPart_FindDescPart(SkinDesc* pDesc, u64 uId);
 u64   SkinPart_GetPartId(Skin* pSkin, int nPart);
@@ -863,7 +863,7 @@ s32   SkinMorph_GetBlendSize(Skin* pSkin);
 void  SkinMorph_FreeBlended(Skin* pSkin, HwsMemBlock* pBlock, HwsOverrideTable* pTable);
 
 // hwsMaterial_Gc.c: a skin description's materials.
-void  HwsMaterial_SetupMaterial(SkinMaterialEntry* pEntry, SkinMaterial* pMaterial, TexBank* pBank);
+void  HwsMaterial_SetupMaterial(SkinMaterialEntry* pEntry, SkinMaterial* pMaterial, TX_STextureGroup* pBank);
 void  HwsMaterial_Create(SkinDesc* pDesc);
 void  HwsMaterial_Destroy(SkinDesc* pDesc);
 

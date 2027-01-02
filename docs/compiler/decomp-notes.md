@@ -628,7 +628,7 @@ The fixes that come up most often. Each points to its full entry below.
   spelling is not recognised at one swap). Mask-first also fixed maddec fn_800B769C's
   `MAD_ENTRY` (`((u32)v & 0x3FF) << 22`).
 - **[verified, EA form] CodeWarrior's cast-lvalue post-increment keeps a moving cursor**:
-  `pSection = ((TexSection*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
+  `pSection = ((TX_SFileChukHeader*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
   LLTex TX_spParseTextureGroupFromStream 111 -> 106.
 - **[verified] A `long` (s32) passed to an `int` parameter inside a loop makes the frontend hoist
   `(int)x` into loop-invariant copies** (spilled): `int nSet` gave EA's single register

@@ -131,8 +131,8 @@ static int FE_LogoDesign_GetPixelIndex(int x, int y) {
 void FE_LogoDesign_UploadCustomLogo(void) {
     u8* pLogoPixels = FE_LogoDesign_GetCurrentLogo()->aPixels;
     char* szTextureName;
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
     u8* pTexturePixels;
     int width;
     int height;
@@ -165,8 +165,8 @@ void FE_LogoDesign_UploadCustomLogo(void) {
 // Copies the palette out of the texture "__LogoSquare", once. While no loaded bank has that texture, the
 // next FE_LogoDesign_InitModule tries again.
 static void FE_LogoDesign_LoadClut(void) {
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
     s16* pCLUT;
     if (gbLogoClutLoaded == 0) {
         FEtm_FindTexture("__LogoSquare", &pBank, &pTex);

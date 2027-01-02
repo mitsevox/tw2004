@@ -10,10 +10,10 @@
 TPlaceNode gPlaceBallNodes[85];
 TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS];
 s32 gNumPlaceBallNodes;
-TexEntry* gpTargetBallTex;
-TexBank* gpTargetBallTexBank;
-TexEntry* gpTargetShadowTex;
-TexBank* gpTargetShadowTexBank;
+TX_STextureGroupTexture* gpTargetBallTex;
+TX_STextureGroup* gpTargetBallTexBank;
+TX_STextureGroupTexture* gpTargetShadowTex;
+TX_STextureGroup* gpTargetShadowTexBank;
 TNetwork* gpPlaceBallNetwork;
 
 static void TARGET_RenderBallTarget(int nPlayer);

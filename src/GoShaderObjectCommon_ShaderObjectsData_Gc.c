@@ -16,8 +16,8 @@ u8 lbl_80281EB3;
 u8 lbl_80281EB2;
 u8 lbl_80281EB1;
 u8 lbl_80281EB0;
-TexBank* lbl_80281EAC;
-TexEntry* lbl_80281EA8;
+TX_STextureGroup* lbl_80281EAC;
+TX_STextureGroupTexture* lbl_80281EA8;
 int lbl_80281EA4;
 // The morph the list being built records its vertices for (a command 6 sets it), and which
 // vertex arrays the list has: texture coordinates, normals, colours.
@@ -36,8 +36,9 @@ static inline u16 fn_80074628_Read(u16* p, int i) {
     return p[i];
 }
 
-static int fn_80073878(TexBank* pBank, TexEntry* pTex);
-static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2);
+static int fn_80073878(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex);
+static void fn_800740F4(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex, TX_STextureGroup* pBank2,
+                        TX_STextureGroupTexture* pTex2);
 static u16* fn_80074628(u16* p, u16* pEnd);
 static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst);
 static u16* fn_80074BE0(u16* p, u16* pEnd);
@@ -49,7 +50,7 @@ static void fn_80075268(u16 nIndex);
 static void fn_80075274(u16 nIndex);
 
 // Another texture in pTex's bank with the same name as pTex: its index, or -1.
-static int fn_80073878(TexBank* pBank, TexEntry* pTex) {
+static int fn_80073878(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex) {
     int i;
     for (i = 0; i < pBank->nTextures; i++) {
         if (pBank->pTextures[i].uName == pTex->uName && pTex != &pBank->pTextures[i]) return i;
@@ -58,20 +59,20 @@ static int fn_80073878(TexBank* pBank, TexEntry* pTex) {
 }
 
 // Set up the texture stages for one texture (NULL pBank: none), skipped when it is the texture
-// already set up. bFirst forgets what was set up. A texture with a pair (TEXENTRY_PAIRED) loads
+// already set up. bFirst forgets what was set up. A texture with a pair (TX_TEXTURE_PAIRED) loads
 // both, in the order its nFormat says; GX_TF_C8 is palettized (its palette loaded, alpha-tested and blended),
 // 0 and 1 and the others each have their own stage setup. A texture outside its bank decodes its
 // name, which nothing uses, and draws untextured.
-void ShaderData_SetTexture(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
+void ShaderData_SetTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex, u8 bFirst) {
     char szName[20];
-    TexGXObj* pObj;
+    TX_STextureGroupTextureExtra* pObj;
     int nPair;
 
     if (bFirst) {
         lbl_80281EB0 = lbl_80281EB1 = lbl_80281EB2 = 0;
         // An address no bank or texture has, so the test below fails.
-        lbl_80281EAC = (TexBank*)&bFirst;
-        lbl_80281EA8 = (TexEntry*)&bFirst;
+        lbl_80281EAC = (TX_STextureGroup*)&bFirst;
+        lbl_80281EA8 = (TX_STextureGroupTexture*)&bFirst;
         lbl_80281EA4 = 0;
     }
     if (pBank != lbl_80281EAC || pTex != lbl_80281EA8) {
@@ -82,7 +83,7 @@ void ShaderData_SetTexture(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
                 SKA_UnpackSwappedName(&pTex->uName, szName);
             } else {
                 pObj = &pBank->pGXObjs[pTex->nGXObj];
-                if (pTex->uFlags & TEXENTRY_PAIRED) {
+                if (pTex->uFlags & TX_TEXTURE_PAIRED) {
                     nPair = fn_80073878(pBank, pTex);
                     if (nPair != -1) {
                         if (pTex->nFormat == GX_TF_I4) {
@@ -210,17 +211,18 @@ void ShaderData_SetTexture(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
 }
 
 // Set up the texture stages for two textures: three stages, or four when pTex2 has a second GX
-// object (TEXENTRY_PAIRED), loaded as texture map 2. With no textures, or a first texture that has a
+// object (TX_TEXTURE_PAIRED), loaded as texture map 2. With no textures, or a first texture that has a
 // second object, one untextured stage draws the vertex colour, its alpha from the vertex colour
 // or, while *gpConstantAlphaActive is set, from the constant colour.
-static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntry* pTex2) {
-    TexGXObj* pObj;
-    TexGXObj* pObj2;
+static void fn_800740F4(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex, TX_STextureGroup* pBank2,
+                        TX_STextureGroupTexture* pTex2) {
+    TX_STextureGroupTextureExtra* pObj;
+    TX_STextureGroupTextureExtra* pObj2;
 
-    if (pBank != NULL && pBank2 != NULL && !(pTex->uFlags & TEXENTRY_PAIRED)) {
+    if (pBank != NULL && pBank2 != NULL && !(pTex->uFlags & TX_TEXTURE_PAIRED)) {
         pObj = &pBank->pGXObjs[pTex->nGXObj];
         pObj2 = &pBank2->pGXObjs[pTex2->nGXObj];
-        if (!(pTex2->uFlags & TEXENTRY_PAIRED)) {
+        if (!(pTex2->uFlags & TX_TEXTURE_PAIRED)) {
             GXLoadTexObj((GXTexObj*)pObj, 0);
             GXLoadTexObj((GXTexObj*)pObj2, 1);
             GXSetNumTexGens(2);
@@ -469,10 +471,10 @@ static u16* fn_80074628(u16* p, u16* pEnd) {
 static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
     u64 uId;
     u64 uId2;
-    TexBank* pBank;
-    TexEntry* pTex;
-    TexBank* pBank2;
-    TexEntry* pTex2;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
+    TX_STextureGroup* pBank2;
+    TX_STextureGroupTexture* pTex2;
     int i;
 
     uId = 0;

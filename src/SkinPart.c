@@ -1261,7 +1261,7 @@ void SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, DynTexGroupT* pTe
     int i;
     int nList;
     u64 uId;
-    TexBank* pBank;
+    TX_STextureGroup* pBank;
 
     pList = NULL;
     if (pTex == NULL) return;
@@ -1331,7 +1331,7 @@ static void SkinPart_InitChangeAllCopies(void) {
 
 // Empty. char.c's Character_LoadTextures calls it with the body skin, its new texture bank and two
 // sizes once the bank is set up.
-void SkinPart_InitTextures(Skin* pSkin, TexBank* pBank, int nSize, int nSize2) {
+void SkinPart_InitTextures(Skin* pSkin, TX_STextureGroup* pBank, int nSize, int nSize2) {
 }
 
 // Whether the iterator is on an entry; false once it has stepped past the last one.

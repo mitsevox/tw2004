@@ -20,8 +20,8 @@ typedef struct SD_SRainBufferManager {
     s32       nView;            // 0x00  which view's zones and splashes are current: steps at each view
     s32       nFrame;           // 0x04  which of a view's two zone buffers: swaps each frame
     f32       fZoneRadius;      // 0x08  a sphere of this radius covers a zone from any point in it
-    TexBank*  pSplashBank;      // 0x0C  } the "splash" texture
-    TexEntry* pSplashTex;       // 0x10  }
+    TX_STextureGroup* pSplashBank;       // 0x0C  } the "splash" texture
+    TX_STextureGroupTexture* pSplashTex; // 0x10  }
 } SD_SRainBufferManager;
 LAYOUT_ASSERT(SD_SRainBufferManager, 0x14);
 

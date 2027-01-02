@@ -80,10 +80,10 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
     u8* pSrc;
     int nPalette;
     int nRowBytes;
-    LLTexelPair* pDst;
+    FO_SFontTexturePixel* pDst;
     s32 i;
     int nRow;
-    LLGlyphRec* pGlyphRec;
+    FO_SFontCharacter* pGlyphRec;
     int nTileCol;
     int nTexHeight;
     int nTileRow;
@@ -104,13 +104,13 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
         pFile->nUnread3 = LLFONT_SWAP32(pFile->nUnread3);
         pFile->nBitmapOffset = LLFONT_SWAP32(pFile->nBitmapOffset);
     }
-    pFont = Circular_MemAllocFunc(sizeof(FO_SFont) + pFile->nGlyphs * sizeof(LLGlyphRec) +
-                            pFile->nGlyphs * sizeof(LLGlyph),
+    pFont = Circular_MemAllocFunc(sizeof(FO_SFont) + pFile->nGlyphs * sizeof(FO_SFontCharacter) +
+                            pFile->nGlyphs * sizeof(FO_SFontCharacterExtra),
                         MEMTYPE_LOW, 16, "LLFont.c", 630);
     pRec = (u8*)(pFont + 1);
-    pFont->pRecs = (LLGlyphRec*)pRec;
-    pRec += pFile->nGlyphs * sizeof(LLGlyphRec);
-    pFont->pGlyphs = (LLGlyph*)pRec;
+    pFont->pRecs = (FO_SFontCharacter*)pRec;
+    pRec += pFile->nGlyphs * sizeof(FO_SFontCharacter);
+    pFont->pGlyphs = (FO_SFontCharacterExtra*)pRec;
     FO_ResetDrawMode(pFont);
     for (i = 0; i < 256; i++) {
         pFont->apGlyphs[i] = NULL;
@@ -130,7 +130,7 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
     // The glyph records: 12 bytes each from version 200, 11 before.
     pData = pBytes + pFile->nGlyphsOffset;
     for (i = 0; i < pFile->nGlyphs; i++) {
-        pFont->pRecs[i] = *(LLGlyphRec*)pData;
+        pFont->pRecs[i] = *(FO_SFontCharacter*)pData;
         if (pFile->nVersion >= 200) {
             pData = (u8*)pData + 12;
         } else {
@@ -141,7 +141,7 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
     }
 
     pBytes += pFile->nBitmapOffset;
-    Mem_cpy(&pFont->bitmap, pBytes, sizeof(LLFontBitmap));
+    Mem_cpy(&pFont->bitmap, pBytes, sizeof(FO_SFontShape));
     pFont->bitmap.nWidth = LLFONT_SWAP16(pFont->bitmap.nWidth);
     pFont->bitmap.nHeight = LLFONT_SWAP16(pFont->bitmap.nHeight);
     pFont->bitmap.nUnread1 = LLFONT_SWAP16(pFont->bitmap.nUnread1);
@@ -156,7 +156,7 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
     pDst = pFont->pTexels;
     for (nTileRow = 0; nTileRow < nTexHeight / 8; nTileRow++) {
         for (nTileCol = 0; nTileCol < nRowBytes / 4; nTileCol++) {
-            pSrc = pBytes + sizeof(LLFontBitmap);
+            pSrc = pBytes + sizeof(FO_SFontShape);
             pSrc += pFont->bitmap.nWidth / 2 * (nTileRow * 8) + nTileCol * 4;
             for (nRow = 0; nRow < 8; nRow++) {
                 for (k = 0; k < 4; k++) {
@@ -302,7 +302,7 @@ static inline f32 FO_SameValue(f32 fValue) {
 void FO_vAddPacketToFontSequence(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz) {
     f32 fX1;
     f32 fY1;
-    LLGlyph* pGlyph;
+    FO_SFontCharacterExtra* pGlyph;
     char* p;
     f32 fY0;
     f32 fOffX;
@@ -567,7 +567,7 @@ void FO_vFlushText(FO_SFont* pFont) {
 f32 FO_fComputeStringSize(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz) {
     f32 fScale;
     f32 fWidth;
-    LLGlyph* pGlyph;
+    FO_SFontCharacterExtra* pGlyph;
     f32 fAdvance;
 
     if (pFont == NULL || pPacket == NULL) {

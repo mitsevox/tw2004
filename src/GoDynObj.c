@@ -83,10 +83,10 @@ static void DynObj_LoadTeoModel(TStreamData* pStream) {
 static void DynObj_LoadBallLogos(TStreamData* pObject) {
     u64 uLogo;
     u64 uSlot;
-    TexBank* pSlotBank;
-    TexEntry* pSlot;
-    TexBank* pBank;
-    TexEntry* pLogo;
+    TX_STextureGroup* pSlotBank;
+    TX_STextureGroupTexture* pSlot;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pLogo;
     int i;
     int nLogo;
 

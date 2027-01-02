@@ -294,19 +294,19 @@ f32  LLMath_DistanceBetween3(f32* A, f32* B);         // distance between two po
 // ---- textures --------------------------------------------------------------------------------
 
 // One level of a texture (12 bytes; char.c Character_SwapTexEntries byte-swaps four of them).
-typedef struct TexMip {
+typedef struct TX_STextureGroupMipmap {
     u32  uPixels;               // 0x0  where its pixels start in the bank's pPixels
     s16  nQuadWords;            // 0x4  its size in 16-byte blocks
     u8   unk6[0x8 - 0x6];
     s16  nUnreadVRAMAddress;    // 0x8  setting a bank up adds its nVRAMOffset to it; nothing reads it
     u8   unkA[0xC - 0xA];
-} TexMip;
+} TX_STextureGroupMipmap;
 
 // A texture in a bank (0x50 bytes; the bank's pTextures is an array of them). Only what the game code reads.
-typedef struct TexEntry {
+typedef struct TX_STextureGroupTexture {
     u64  uName;                 // 0x00  its name, packed (FEtm_PackName; TX_uiFindTextureIndexFromID
                                 //       finds a texture by it)
-    TexMip aMips[4];            // 0x08  its levels
+    TX_STextureGroupMipmap aMips[4]; // 0x08  its levels
     u16  nWidth;                // 0x38  (GXInitTexObj in TX_spParseTextureGroupFromStream)
     u16  nHeight;               // 0x3A
     s16  nPalette;              // 0x3C  its row in the bank's pPalettes, -1 when it has no palette
@@ -314,75 +314,75 @@ typedef struct TexEntry {
     s8   nFormat;               // 0x40  its pixel format (GX_TF_*)
     s8   nMips;                 // 0x41  how many levels it has
     u8   unk42[0x46 - 0x42];
-    s8   uWrapFlags;            // 0x46  TEXENTRY_CLAMP_*
-    u8   uFlags;                // 0x47  TEXENTRY_*
+    s8   uWrapFlags;            // 0x46  TX_TEXTURE_CLAMP_*
+    u8   uFlags;                // 0x47  TX_TEXTURE_*
     u8   unk48[0x50 - 0x48];
-} TexEntry;
-LAYOUT_ASSERT(TexEntry, 0x50);
+} TX_STextureGroupTexture;
+LAYOUT_ASSERT(TX_STextureGroupTexture, 0x50);
 
-// TexEntry.uWrapFlags: a direction whose bit is clear repeats.
-#define TEXENTRY_CLAMP_S 1
-#define TEXENTRY_CLAMP_T 2
-// TexEntry.uFlags.
-#define TEXENTRY_PAIRED  0x01   // the next texture goes with it (char.c Character_LoadTextures)
-#define TEXENTRY_SWAPPED 0x40   // byte-swapped already (char.c Character_SwapTexEntries)
+// TX_STextureGroupTexture.uWrapFlags: a direction whose bit is clear repeats.
+#define TX_TEXTURE_CLAMP_S 1
+#define TX_TEXTURE_CLAMP_T 2
+// TX_STextureGroupTexture.uFlags.
+#define TX_TEXTURE_PAIRED  0x01   // the next texture goes with it (char.c Character_LoadTextures)
+#define TX_TEXTURE_SWAPPED 0x40   // byte-swapped already (char.c Character_SwapTexEntries)
 
 // A row of a bank's palette table (12 bytes).
-typedef struct TexPalette {
+typedef struct TX_STextureGroupCLUT {
     u32  uColors;               // 0x0  where its colours start in the bank's pColors
     u8   unk4[0x6 - 0x4];
     s16  nUnreadVRAMAddress;    // 0x6  TX_spParseTextureGroupFromStream adds the bank's nVRAMOffset to
                                 //      it; nothing reads it
     s16  nEntries;              // 0x8  (GXInitTlutObj)
     s16  nFormat;               // 0xA  (GXInitTlutObj)
-} TexPalette;
-LAYOUT_ASSERT(TexPalette, 0xC);
+} TX_STextureGroupCLUT;
+LAYOUT_ASSERT(TX_STextureGroupCLUT, 0xC);
 
 // A section of a 'txf ' object's data: an 8-byte header, then nSize bytes
 // (TX_spParseTextureGroupFromStream steps from one to the next).
-typedef struct TexSection {
+typedef struct TX_SFileChukHeader {
     u32  unk0;
     s32  nSize;                 // 0x4
-} TexSection;
+} TX_SFileChukHeader;
 
 // A row of a bank's pGXObjs (0x40 bytes): a texture's GX texture object, loaded with GXLoadTexObj
-// (ShaderObjectsData fn_800740F4); a TEXENTRY_PAIRED texture uses the next row too.
-typedef struct TexGXObj {
+// (ShaderObjectsData fn_800740F4); a TX_TEXTURE_PAIRED texture uses the next row too.
+typedef struct TX_STextureGroupTextureExtra {
     GXTexObj tex;               // 0x00
     u8   unk20[0x40 - 0x20];
-} TexGXObj;
-LAYOUT_ASSERT(TexGXObj, 0x40);
+} TX_STextureGroupTextureExtra;
+LAYOUT_ASSERT(TX_STextureGroupTextureExtra, 0x40);
 
 // A row of a bank's pGXTluts (0x18 bytes): a texture's GX palette object, loaded with GXLoadTlut when
 // its nPalette is not -1 (ShaderData_SetTexture).
-typedef struct TexGXTlut {
+typedef struct TX_STextureGroupCLUTExtra {
     GXTlutObj tlut;             // 0x00
     u8   unkC[0x18 - 0xC];
-} TexGXTlut;
-LAYOUT_ASSERT(TexGXTlut, 0x18);
+} TX_STextureGroupCLUTExtra;
+LAYOUT_ASSERT(TX_STextureGroupCLUTExtra, 0x18);
 
-// A TexBank's first 8 bytes, as TX_spParseTextureGroupFromStream reads and copies them in one
+// A TX_STextureGroup's first 8 bytes, as TX_spParseTextureGroupFromStream reads and copies them in one
 // struct copy.
-typedef struct TexBankHeader {
+typedef struct TX_STextureGroupHeader {
     u8   unk0[2];
-    s16  nTextures;             // 0x2  TexBank.nTextures
-    s16  nPalettes;             // 0x4  TexBank.nPalettes
+    s16  nTextures;             // 0x2  TX_STextureGroup.nTextures
+    s16  nPalettes;             // 0x4  TX_STextureGroup.nPalettes
     u8   unk6[2];
-} TexBankHeader;
-LAYOUT_ASSERT(TexBankHeader, 0x8);
+} TX_STextureGroupHeader;
+LAYOUT_ASSERT(TX_STextureGroupHeader, 0x8);
 
 // A loaded texture bank (0x30 bytes, followed by its tables).
-typedef struct TexBank {
+typedef struct TX_STextureGroup {
     s16  nUnreadNumBlocks;      // 0x00  a dynamic texture group's buffer size in 256-byte blocks
                                 //       (DynTex_Create)
     s16  nTextures;             // 0x02  how many textures pTextures holds
     s16  nPalettes;             // 0x04  how many rows pPalettes holds
     u8   unk6;
     s8   nUnread;               // 0x07  DynTex_Create's last argument; nothing reads it
-    TexEntry*   pTextures;      // 0x08  its textures
-    TexPalette* pPalettes;      // 0x0C  its palettes
-    TexGXObj* pGXObjs;          // 0x10  the textures' GX objects, by TexEntry.nGXObj
-    TexGXTlut* pGXTluts;        // 0x14  the textures' GX palette objects, by TexEntry.nGXObj
+    TX_STextureGroupTexture* pTextures;     // 0x08  its textures
+    TX_STextureGroupCLUT* pPalettes;        // 0x0C  its palettes
+    TX_STextureGroupTextureExtra* pGXObjs;  // 0x10  the textures' GX objects, by a texture's nGXObj
+    TX_STextureGroupCLUTExtra* pGXTluts;    // 0x14  the textures' GX palette objects, by nGXObj
     u8*  pPixels;               // 0x18  the pixel data
     s32  nUnreadPixelSize;      // 0x1C  the size of the pixel data, when the bank has its own copy; not read
     u8*  pColors;               // 0x20  the palette data
@@ -393,8 +393,8 @@ typedef struct TexBank {
     u8   bUnread;               // 0x2C  set to 0 on load; not read
     u8   bNoFree;               // 0x2D  1: pPixels and pColors are not freed with the bank (loaded with -1)
     u8   unk2E[2];
-} TexBank;
-LAYOUT_ASSERT(TexBank, 0x30);
+} TX_STextureGroup;
+LAYOUT_ASSERT(TX_STextureGroup, 0x30);
 
 // LLTex.c: the items gpObjCounterList lists (a count, then that many item pointers), which fn_8000E884
 // steps by message.
@@ -444,24 +444,27 @@ struct DynObj;
 int  RPN_RunScript(u8* pCode, int nArg, int nPush, struct DynObj* pObj);
 
 // LLTexGrp.c: find a loaded texture by its packed name: its bank and entry (both NULL if none).
-int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,
-                                    TexEntry** sppTextureGroupTexture_p);
+int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TX_STextureGroup** sppTextureGroup_p,
+                                    TX_STextureGroupTexture** sppTextureGroupTexture_p);
 // LLTexGrp.c: a bank's texture by its index.
-TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* spTextureGroup_p, int uiTextureIndex_p);
+TX_STextureGroupTexture* TX_spGetTextureGroupTextureFromIndex(TX_STextureGroup* spTextureGroup_p,
+                                                              int uiTextureIndex_p);
 // Makes a texture bank from a 'txf ' stream object's data (LLTex.c), in pBank or, when it is NULL,
 // a new allocation.
-TexBank* TX_spDownloadData(struct TStreamData* pObject, TexBank* pBank, int n);
-void TX_vFreeTextureDataInTextureGroup(TexBank* pBank); // LLTex.c: free a bank's pixel and palette data
+TX_STextureGroup* TX_spDownloadData(struct TStreamData* pObject, TX_STextureGroup* pBank, int n);
+// LLTex.c: free a bank's pixel and palette data
+void TX_vFreeTextureDataInTextureGroup(TX_STextureGroup* pBank);
 // LLTex.c: the index of the bank's texture with this packed name, or TX_NO_TEXTURE_INDEX.
-int  TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash);
+int  TX_uiFindTextureIndexFromID(TX_STextureGroup* pBank, u64 uHash);
 #define TX_NO_TEXTURE_INDEX 0x80000000
-void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex);   // LLTex.c: set up the texture's TEV stages
+// LLTex.c: set up the texture's TEV stages
+void TX_vSetupTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex);
 void ObjCounter_UncountObject(struct DynObj* pObj);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
-void TX_vFreeTextureGroup(TexBank* pBank);
-void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
-                 int nNumPalettes);
+void TX_vFreeTextureGroup(TX_STextureGroup* pBank);
+void fn_800100B0(TX_STextureGroup* pBank, TX_STextureGroupTexture* p8, TX_STextureGroupCLUT* pC, void* p10,
+                 void* p14, int nNumTex, int nNumPalettes);
 
 // FETextureMgr.c: the front end's texture banks, one per 'txf2' stream object, each in the slot of
 // its object's id (modulo 100000) and found by a texture's name; the loading bar's 'txf2' object;
@@ -470,7 +473,7 @@ void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* 
 #define FETM_LOADING_BAR_ID 10000               // the 'txf2' object kept for the loading bar
 #define FETM_LOADING_BAR_DATA_SIZE 0x8000       // how much of its data is kept
 #define FETM_LOAD_SCREEN_DATA_SIZE 147700       // the loading screen's data buffer
-extern TexBank* gFEtmBanks[FETM_NUM_BANKS];
+extern TX_STextureGroup* gFEtmBanks[FETM_NUM_BANKS];
 void FEtm_InitFETextureMgr(void);
 void FEtm_CloseFETextureMgr(void);
 void FEtm_AllocBuffers(void);
@@ -478,7 +481,7 @@ void FEtm_vRegisterStreamClients(void);
 void FEtm_vUnregisterStreamClients(void);
 void FEtm_StreamLoadScreen(void);
 u8   FEtm_GetTexturePixels(char* pName, u8** ppPixels);
-int  FEtm_FindTexture(char* pName, TexBank** ppBank, TexEntry** ppTex);
+int  FEtm_FindTexture(char* pName, TX_STextureGroup** ppBank, TX_STextureGroupTexture** ppTex);
 u64  FEtm_PackName(char* pName);
 
 // What FETextureMgr.c keeps of the 'load' stream object: the size of its data, which is copied into
@@ -506,7 +509,7 @@ typedef enum TG_ETextureGroupClass {
 } TG_ETextureGroupClass;
 
 typedef struct TG_STextureGroupDesc {
-    TexBank* pBank;             // 0x0  NULL: a free slot
+    TX_STextureGroup* pBank;    // 0x0  NULL: a free slot
     TG_ETextureGroupClass nClass;   // 0x4  the manager's nCurrentClass when the bank came in
                                 //      (TG_vFreeClassTextureGroups frees by it)
     int  nReferenceID;          // 0x8  the manager's nCurrentReferenceID when the bank came in
@@ -544,14 +547,14 @@ typedef struct TG_STextureGroupManager {
 LAYOUT_ASSERT(TG_STextureGroupManager, 0x20);
 
 // Puts a bank made elsewhere in a free slot; returns the slot.
-int  TG_iAddTextureGroup(TexBank* spTextureGroup_p);
+int  TG_iAddTextureGroup(TX_STextureGroup* spTextureGroup_p);
 // Makes a stream object's data into a bank in a slot; returns the slot.
-int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
+int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TX_STextureGroup* pTextureGroupSrc,
                                        int iVRAMOffset_p);
-TexBank* TG_spGetTextureGroup(int iTextureGroupDesc_p);     // the bank in a slot
+TX_STextureGroup* TG_spGetTextureGroup(int iTextureGroupDesc_p); // the bank in a slot
 void TG_vRemoveTextureGroupID(int iTextureGroupDesc_p);     // empties a slot, the bank not freed
 void TG_vFreeTextureGroupID(int iTextureGroupDesc_p);       // frees a slot's bank and empties the slot
-void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
+void TX_OnMaterialsSetUp_Empty(TX_STextureGroup* pTextureGroup); // LLTex.c: empty
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 
@@ -799,8 +802,8 @@ typedef struct RenderState {
     s32  uSurfaceWrites;        // 0x0F4  }
     s32  nSurfacePixelFormat;   // 0x0F8  }
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
-    TexBank*  pTexBank;         // 0x100  } the texture of the next draw
-    TexEntry* pTexEntry;        // 0x104  } (RenderState_SetBankTexture)
+    TX_STextureGroup* pTexBank;         // 0x100  } the texture of the next draw
+    TX_STextureGroupTexture* pTexEntry; // 0x104  } (RenderState_SetBankTexture)
     struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
     struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture): a
                                 //        movie's frame or a menu picture
@@ -890,7 +893,7 @@ void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, 
                                int iNumberOfVertices_p);
 
 // Swing.c: the texture of the next draw.
-void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);
+void RenderState_SetBankTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex);
 
 // ---- shader objects ----------------------------------------------------------------------------
 
@@ -1037,8 +1040,8 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
 // A particle system (0xAC bytes, the shader object's pData): its run of particles in the particle
 // buffers (gpParticleBuffers), and what it draws with.
 typedef struct ParticleSystem {
-    TexBank*  pBank;            // 0x00  } its texture (TG_iFindTextureGroupAndTexture)
-    TexEntry* pTex;             // 0x04  }
+    TX_STextureGroup* pBank;       // 0x00  } its texture (TG_iFindTextureGroupAndTexture)
+    TX_STextureGroupTexture* pTex; // 0x04  }
     u16  nFirst;                // 0x08  its first particle in the buffers
     u16  nCount;                // 0x0A  how many
     u16  anStart[2];            // 0x0C  per buffer (ParticleBuffers.nDrawBuffer): where the live ones start
@@ -1641,7 +1644,7 @@ typedef struct FO_SFontFileHeader {
     s8    nLineHeight;            // 0x13  in 1/448ths of the text area's height
     s32   nGlyphsOffset;          // 0x14  where the glyph records are
     s32   nUnread3;               // 0x18
-    s32   nBitmapOffset;          // 0x1C  where the bitmap is (an LLFontBitmap, then 4-bit texels)
+    s32   nBitmapOffset;          // 0x1C  where the bitmap is (an FO_SFontShape, then 4-bit texels)
 } FO_SFontFileHeader;
 LAYOUT_ASSERT(FO_SFontFileHeader, 0x20);
 
@@ -1656,7 +1659,7 @@ LAYOUT_ASSERT(FO_SFontFileHeader, 0x20);
 
 // A glyph record as the stream stores it, copied 0x10 bytes at a time.
 // Multi-byte values are little-endian bytes.
-typedef struct LLGlyphRec {
+typedef struct FO_SFontCharacter {
     u8    aCode[2];               // 0x00  the character code
     u8    nWidth;                 // 0x02  in texels
     u8    nHeight;                // 0x03
@@ -1666,11 +1669,11 @@ typedef struct LLGlyphRec {
     s8    nOffsetX;               // 0x09  where the glyph sits from its character's place (1/512ths)
     s8    nOffsetY;               // 0x0A  (1/448ths)
     u8    unkB[0x10 - 0xB];
-} LLGlyphRec;
-LAYOUT_ASSERT(LLGlyphRec, 0x10);
+} FO_SFontCharacter;
+LAYOUT_ASSERT(FO_SFontCharacter, 0x10);
 
 // The bitmap's header in the stream. Little-endian.
-typedef struct LLFontBitmap {
+typedef struct FO_SFontShape {
     u8    unk0[4];
     s16   nWidth;                 // 0x04  in texels
     s16   nHeight;                // 0x06
@@ -1678,17 +1681,17 @@ typedef struct LLFontBitmap {
     s16   nUnread2;               // 0x0A
     s16   nUnread3;               // 0x0C
     s16   nUnread4;               // 0x0E
-} LLFontBitmap;
-LAYOUT_ASSERT(LLFontBitmap, 0x10);
+} FO_SFontShape;
+LAYOUT_ASSERT(FO_SFontShape, 0x10);
 
 // Two 4-bit texels of a C4 texture.
-typedef struct LLTexelPair {
+typedef struct FO_SFontTexturePixel {
     u8    nFirst : 4;
     u8    nSecond : 4;
-} LLTexelPair;
+} FO_SFontTexturePixel;
 
 // A glyph of a loaded font. Sizes are fractions of the text area (a 512 x 448 screen).
-typedef struct LLGlyph {
+typedef struct FO_SFontCharacterExtra {
     f32   fWidth;                 // 0x00
     f32   fHeight;                // 0x04
     f32   fU0;                    // 0x08  its texture coordinates in the font's bitmap
@@ -1698,9 +1701,9 @@ typedef struct LLGlyph {
     f32   fAdvance;               // 0x18  how far on the next character is
     f32   fOffsetX;               // 0x1C  where it sits from its character's place
     f32   fOffsetY;               // 0x20
-    LLGlyphRec* pRec;             // 0x24  its record
-} LLGlyph;
-LAYOUT_ASSERT(LLGlyph, 0x28);
+    FO_SFontCharacter* pRec;      // 0x24  its record
+} FO_SFontCharacterExtra;
+LAYOUT_ASSERT(FO_SFontCharacterExtra, 0x28);
 
 // A loaded font, from an 'sfn ' stream object (FO_spLoadFontFromStream). Its glyph records and
 // glyphs follow it in the same block.
@@ -1708,13 +1711,13 @@ typedef struct FO_SFont {
     f32   fLineHeight;            // 0x00  as a fraction of the text area's height
     s32   nUnread1;               // 0x04
     u8    unk8[0xC - 0x8];
-    LLGlyph* apGlyphs[256];       // 0x0C  by character code; NULL: the font has no such glyph
-    LLGlyphRec* pRecs;            // 0x40C
-    LLGlyph* pGlyphs;             // 0x410
+    FO_SFontCharacterExtra* apGlyphs[256]; // 0x0C  by character code; NULL: the font has no such glyph
+    FO_SFontCharacter* pRecs;              // 0x40C
+    FO_SFontCharacterExtra* pGlyphs;       // 0x410
     u8    unk414[0x418 - 0x414];
     s32   nSaved;                 // 0x418  drawing a string saves it and puts it back; nothing else
                                   //        touches it
-    LLFontBitmap bitmap;          // 0x41C
+    FO_SFontShape bitmap;         // 0x41C
     s32   nUnread2;               // 0x42C
     s32   nUnread3;               // 0x430
     s32   nUnreadWidth1;          // 0x434

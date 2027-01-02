@@ -1133,8 +1133,8 @@ static void Character_FreeTextures(Character* pChar) {
 // use (SkinPart_ListAllTextures), the texture of that name (and the one after it when it goes with
 // it) with its palette, or an empty one. Then it opens the golfer's texture file.
 static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins) {
-    TexEntry* pTexData;
-    TexPalette* pPalData;
+    TX_STextureGroupTexture* pTexData;
+    TX_STextureGroupCLUT* pPalData;
     int nTex;
     int nTexBytes;
     int nPalBytes;
@@ -1159,21 +1159,21 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->nTexFileBase, 4, 4);
     BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->nUnreadPaletteBase, 4, 4);
     if (nTexBytes != 0) {
-        pTexData = (TexEntry*)pData;
+        pTexData = (TX_STextureGroupTexture*)pData;
         // fake match: pTexData and pPalData (the same pointers as pData) go to the swaps: EA's
         // registers
         Character_SwapTexEntries((u8*)pTexData, nTexBytes);
         pData += nTexBytes;
     }
     if (nPalBytes != 0) {
-        pPalData = (TexPalette*)pData;
+        pPalData = (TX_STextureGroupCLUT*)pData;
         Character_SwapTexPalettes((u8*)pPalData, nPalBytes);
     } else {
         pChar->nUnreadPaletteBase = 0;
     }
     bAll = gSession.nGameType == GAMESTATE_FE_SETUP || gSession.nGameType == GAMESTATE_FE_RUN;
-    nTex = nTexBytes / (int)sizeof(TexEntry);
-    nPal = nPalBytes / (int)sizeof(TexPalette);
+    nTex = nTexBytes / (int)sizeof(TX_STextureGroupTexture);
+    nPal = nPalBytes / (int)sizeof(TX_STextureGroupCLUT);
     if (bAll) {
         pChar->nTexEntries = nTex;
         pChar->nPalettes = nPal;
@@ -1181,10 +1181,10 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
         pChar->nTexEntries = SkinPart_ListAllTextures(apSkins, nSkins, &pList);
         nExtra = 0;
         pChar->nPalettes = pChar->nTexEntries;
-        nPalBytes = pChar->nPalettes * sizeof(TexPalette);
+        nPalBytes = pChar->nPalettes * sizeof(TX_STextureGroupCLUT);
         for (i = 0; i < pChar->nTexEntries; i++) {
             for (j = 0; j < nTex; j++) {
-                if (pList[i].uId == pTexData[j].uName && (pTexData[j].uFlags & TEXENTRY_PAIRED)) {
+                if (pList[i].uId == pTexData[j].uName && (pTexData[j].uFlags & TX_TEXTURE_PAIRED)) {
                     nExtra++;
                     break;
                 }
@@ -1197,8 +1197,8 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     pChar->pPalettes = NULL;
     pChar->pGXTluts = NULL;
     if (pChar->nTexEntries != 0) {
-        pChar->pTexEntries = Circular_MemAllocFunc(pChar->nTexEntries * sizeof(TexEntry), MEMTYPE_LOW, 0x10,
-                                                   "char.c", 0x9A9);
+        pChar->pTexEntries = Circular_MemAllocFunc(pChar->nTexEntries * sizeof(TX_STextureGroupTexture),
+                                                   MEMTYPE_LOW, 0x10, "char.c", 0x9A9);
         pChar->pGXObjs = Circular_MemAllocFunc(pChar->nTexEntries * 64, MEMTYPE_LOW, 0x10, "char.c", 0x9AE);
     }
     if (pChar->nPalettes != 0) {
@@ -1218,14 +1218,15 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
             bFound = 0;
             for (m = 0; m < nTex; m++) {
                 if (pList[k].uId == pTexData[m].uName) {
-                    Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m], sizeof(TexEntry));
+                    Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m], sizeof(TX_STextureGroupTexture));
                     if (pTexData[m].nPalette != -1) {
-                        Mem_cpy(&pChar->pPalettes[k], &pPalData[pTexData[m].nPalette], sizeof(TexPalette));
+                        Mem_cpy(&pChar->pPalettes[k], &pPalData[pTexData[m].nPalette],
+                                sizeof(TX_STextureGroupCLUT));
                         pChar->pTexEntries[nOut].nPalette = k;
                     }
                     nOut++;
-                    if (pTexData[m].uFlags & TEXENTRY_PAIRED) {
-                        Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m + 1], sizeof(TexEntry));
+                    if (pTexData[m].uFlags & TX_TEXTURE_PAIRED) {
+                        Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m + 1], sizeof(TX_STextureGroupTexture));
                         nOut++;
                     }
                     bFound = 1;
@@ -3105,11 +3106,11 @@ void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
     Character_SetSkeleton(pChar, pChar->pModel);
 }
 
-// Byte-swaps the character file's texture table in place (nBytes of 0x50-byte TexEntry rows), once:
-// TEXENTRY_SWAPPED on the first row marks it done. In each row the 8-byte name stays; the four level
-// records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and nGXObj are swapped, the
-// nine single bytes after them stay and the last seven bytes are reversed as one field. A GX_TF_I4
-// row with the same name as the row before, a TEXENTRY_PAIRED one, is marked as paired too.
+// Byte-swaps the character file's texture table in place (nBytes of 0x50-byte TX_STextureGroupTexture
+// rows), once: TX_TEXTURE_SWAPPED on the first row marks it done. In each row the 8-byte name stays; the
+// four level records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and nGXObj are swapped,
+// the nine single bytes after them stay and the last seven bytes are reversed as one field. A GX_TF_I4
+// row with the same name as the row before, a TX_TEXTURE_PAIRED one, is marked as paired too.
 static void Character_SwapTexEntries(u8* pData, int nBytes) {
     SwapField aRecord[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     SwapField aTail[14] = { { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 1, 1 }, { 1, 1 }, { 1, 1 },
@@ -3117,14 +3118,14 @@ static void Character_SwapTexEntries(u8* pData, int nBytes) {
     char szName[64];
     void* pSrc;
     void* pDst;
-    TexEntry* pEntry;
+    TX_STextureGroupTexture* pEntry;
     int nEntries;
     int i;
     int j;
 
-    if (!(((TexEntry*)pData)->uFlags & TEXENTRY_SWAPPED)) {
-        pEntry = (TexEntry*)pData;
-        nEntries = nBytes / (int)sizeof(TexEntry);
+    if (!(((TX_STextureGroupTexture*)pData)->uFlags & TX_TEXTURE_SWAPPED)) {
+        pEntry = (TX_STextureGroupTexture*)pData;
+        nEntries = nBytes / (int)sizeof(TX_STextureGroupTexture);
         for (i = 0; i < nEntries; i++) {
             pDst = pEntry;
             pSrc = pEntry;
@@ -3140,17 +3141,17 @@ static void Character_SwapTexEntries(u8* pData, int nBytes) {
             ByteSwap_Records(&pSrc, &pDst, aTail, 14, 1);
             if (pEntry->nFormat == 0) {
                 SKA_UnpackName(&pEntry->uName, szName);
-                if (i != 0 && pEntry->uName == pEntry[-1].uName && (pEntry[-1].uFlags & TEXENTRY_PAIRED)) {
-                    pEntry->uFlags |= TEXENTRY_PAIRED;
+                if (i != 0 && pEntry->uName == pEntry[-1].uName && (pEntry[-1].uFlags & TX_TEXTURE_PAIRED)) {
+                    pEntry->uFlags |= TX_TEXTURE_PAIRED;
                 }
             }
-            pEntry->uFlags |= TEXENTRY_SWAPPED;
+            pEntry->uFlags |= TX_TEXTURE_SWAPPED;
             pEntry++;
         }
     }
 }
 
-// Byte-swaps the character file's palette table in place (nBytes of 12-byte TexPalette rows): a
+// Byte-swaps the character file's palette table in place (nBytes of 12-byte TX_STextureGroupCLUT rows): a
 // 4-byte field, then four 2-byte ones.
 static void Character_SwapTexPalettes(u8* pData, int nBytes) {
     SwapField aFormat[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };

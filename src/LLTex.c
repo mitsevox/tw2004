@@ -21,7 +21,7 @@ int gRPNStack[8];
 u8* gpConstantAlphaActive = &gbConstantAlphaActive;
 
 // Builds a bank from a 'txf ' object's data, into pInto or, when it is NULL, a new allocation.
-static TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
+static TX_STextureGroup* TX_spParseTextureGroupFromStream(u8* pData, TX_STextureGroup* pInto, int n);
 
 // A DynObj is going: every item whose def has its id counts one fewer (nLive).
 void ObjCounter_UncountObject(DynObj* pObj) {
@@ -375,9 +375,9 @@ void TX_vCloseModule(void) {
 }
 
 // Set up the texture stages for one of a bank's textures, after the stage GxUtil_SetAlphaMaskStage
-// sets up when GxUtil_IsAlphaMaskOn says so. A TEXENTRY_PAIRED texture (two GX objects) gets two
+// sets up when GxUtil_IsAlphaMaskOn says so. A TX_TEXTURE_PAIRED texture (two GX objects) gets two
 // stages; a palettized one loads its palette. With no bank, one untextured stage draws the vertex colour.
-void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex) {
+void TX_vSetupTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex) {
     // The second texture's map and stage, or a palettized texture's. fake match: s32, so the copy
     // of the int nStage keeps its own register.
     s32 nMap;
@@ -390,7 +390,7 @@ void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex) {
     }
     if (pBank != NULL) {
         pObj = (GXTexObj*)&pBank->pGXObjs[pTex->nGXObj];
-        if (pTex->uFlags & TEXENTRY_PAIRED) {
+        if (pTex->uFlags & TX_TEXTURE_PAIRED) {
             GXSetNumTexGens(nStage + 1);
             GXSetTevOrder(nStage, nStage, nStage, 4);
             nMap = nStage + 1;
@@ -399,7 +399,7 @@ void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex) {
                 GXLoadTlut((GXTlutObj*)&pBank->pGXTluts[pTex->nGXObj], nStage);
             }
             GXLoadTexObj(pObj, nStage);
-            GXLoadTexObj((GXTexObj*)((TexGXObj*)pObj + 1), nMap);
+            GXLoadTexObj((GXTexObj*)((TX_STextureGroupTextureExtra*)pObj + 1), nMap);
             GXSetNumTevStages(nStage + 2);
             if (*gpConstantAlphaActive) {
                 if (GxUtil_IsAlphaMaskOn()) {
@@ -549,37 +549,39 @@ void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex) {
     GXSetTevAlphaOp(nStage, 0, 0, 1, 1, 0);
 }
 
-TexBank* TX_spDownloadData(TStreamData* pObject, TexBank* pBank, int n) {
+TX_STextureGroup* TX_spDownloadData(TStreamData* pObject, TX_STextureGroup* pBank, int n) {
     return TX_spParseTextureGroupFromStream(pObject->pData, pBank, n);
 }
 
 // Called for a character's dynamic textures once its skins' materials use them; does nothing.
-void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup) {
+void TX_OnMaterialsSetUp_Empty(TX_STextureGroup* pTextureGroup) {
 }
 
 // The data (after a 0x10-byte header) is the bank's first 8 bytes, then four sections: the
 // textures, the palette rows, the pixels and the palette colours. With n -2 the bank keeps
 // pointing into the data; otherwise it copies the pixels and colours and sets up the GX objects.
 // n is added to every level's and every palette's nUnreadVRAMAddress.
-static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
+static TX_STextureGroup* TX_spParseTextureGroupFromStream(u8* p, TX_STextureGroup* pInto, int n) {
     int k;
-    TexBankHeader* pHead;
-    TexSection* pSection;
-    TexSection* pPixels;
+    TX_STextureGroupHeader* pHead;
+    TX_SFileChukHeader* pSection;
+    TX_SFileChukHeader* pPixels;
     u8* pTables;
     u8* pColors;
-    TexEntry* pTex;
-    TexPalette* pPalette;
+    TX_STextureGroupTexture* pTex;
+    TX_STextureGroupCLUT* pPalette;
     int nSize;
     int i;
-    TexBank* pBank;
+    TX_STextureGroup* pBank;
     int j;
 
     // `((T*)p)++` gives the T at p and moves p past it
     p += 0x10;
-    pHead = ((TexBankHeader*)p)++;
-    nSize = sizeof(TexBank) + pHead->nTextures * sizeof(TexEntry) + pHead->nPalettes * sizeof(TexPalette);
-    nSize += pHead->nTextures * sizeof(TexGXObj) + pHead->nPalettes * sizeof(TexGXTlut);
+    pHead = ((TX_STextureGroupHeader*)p)++;
+    nSize = sizeof(TX_STextureGroup) + pHead->nTextures * sizeof(TX_STextureGroupTexture) +
+            pHead->nPalettes * sizeof(TX_STextureGroupCLUT);
+    nSize += pHead->nTextures * sizeof(TX_STextureGroupTextureExtra) +
+             pHead->nPalettes * sizeof(TX_STextureGroupCLUTExtra);
     if (pInto != NULL) {
         pBank = pInto;
     } else {
@@ -587,23 +589,23 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
         pInto = pBank;
     }
     // the bank's first 8 bytes, its counts with them, as the data has them
-    *(TexBankHeader*)pBank = *pHead;
+    *(TX_STextureGroupHeader*)pBank = *pHead;
     pTables = (u8*)(pInto + 1);
-    pBank->pTextures = (TexEntry*)pTables;
-    pTables += pBank->nTextures * sizeof(TexEntry);
-    pBank->pPalettes = (TexPalette*)pTables;
-    pTables += pBank->nPalettes * sizeof(TexPalette);
-    pBank->pGXObjs = (TexGXObj*)pTables;
-    pTables += pBank->nTextures * sizeof(TexGXObj);
-    pBank->pGXTluts = (TexGXTlut*)pTables;
+    pBank->pTextures = (TX_STextureGroupTexture*)pTables;
+    pTables += pBank->nTextures * sizeof(TX_STextureGroupTexture);
+    pBank->pPalettes = (TX_STextureGroupCLUT*)pTables;
+    pTables += pBank->nPalettes * sizeof(TX_STextureGroupCLUT);
+    pBank->pGXObjs = (TX_STextureGroupTextureExtra*)pTables;
+    pTables += pBank->nTextures * sizeof(TX_STextureGroupTextureExtra);
+    pBank->pGXTluts = (TX_STextureGroupCLUTExtra*)pTables;
 
-    pSection = ((TexSection*)p)++;
-    Mem_cpy(pBank->pTextures, p, pBank->nTextures * sizeof(TexEntry));
+    pSection = ((TX_SFileChukHeader*)p)++;
+    Mem_cpy(pBank->pTextures, p, pBank->nTextures * sizeof(TX_STextureGroupTexture));
     p += pSection->nSize;
-    pSection = ((TexSection*)p)++;
-    Mem_cpy(pBank->pPalettes, p, pBank->nPalettes * sizeof(TexPalette));
+    pSection = ((TX_SFileChukHeader*)p)++;
+    Mem_cpy(pBank->pPalettes, p, pBank->nPalettes * sizeof(TX_STextureGroupCLUT));
     p += pSection->nSize;
-    pPixels = ((TexSection*)p)++;
+    pPixels = ((TX_SFileChukHeader*)p)++;
     if (n != -2) {
         pBank->pPixels = Circular_MemAllocFunc(pPixels->nSize, MEMTYPE_LOW, 0x20, "LLTex.c", 0x77A);
         pBank->nUnreadPixelSize = pPixels->nSize;
@@ -628,14 +630,14 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
             if (pTex->nPalette == -1) {
                 GXInitTexObj(&pBank->pGXObjs[pTex->nGXObj].tex, pBank->pPixels + pTex->aMips[0].uPixels,
                              pTex->nWidth, pTex->nHeight, pTex->nFormat,
-                             (pTex->uWrapFlags & TEXENTRY_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
-                             (pTex->uWrapFlags & TEXENTRY_CLAMP_T) ? GX_CLAMP : GX_REPEAT,
+                             (pTex->uWrapFlags & TX_TEXTURE_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
+                             (pTex->uWrapFlags & TX_TEXTURE_CLAMP_T) ? GX_CLAMP : GX_REPEAT,
                              pTex->nMips > 1 ? 1 : 0);
             } else {
                 GXInitTexObjCI(&pBank->pGXObjs[pTex->nGXObj].tex, pBank->pPixels + pTex->aMips[0].uPixels,
                                pTex->nWidth, pTex->nHeight, pTex->nFormat,
-                               (pTex->uWrapFlags & TEXENTRY_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
-                               (pTex->uWrapFlags & TEXENTRY_CLAMP_T) ? GX_CLAMP : GX_REPEAT, 0, GX_TLUT0);
+                               (pTex->uWrapFlags & TX_TEXTURE_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
+                               (pTex->uWrapFlags & TX_TEXTURE_CLAMP_T) ? GX_CLAMP : GX_REPEAT, 0, GX_TLUT0);
             }
             if (pTex->nMips > 1) {
                 GXInitTexObjLOD(&pBank->pGXObjs[pTex->nGXObj].tex, GX_LIN_MIP_LIN, GX_LINEAR, 0.0f,
@@ -645,7 +647,7 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
     }
 
     p += pPixels->nSize;
-    pSection = ((TexSection*)p)++;
+    pSection = ((TX_SFileChukHeader*)p)++;
     if (pSection->nSize > 0) {
         if (n != -2) {
             pBank->pColors = Circular_MemAllocFunc(pSection->nSize, MEMTYPE_LOW, 0x20, "LLTex.c", 0x7FB);
@@ -676,7 +678,7 @@ static TexBank* TX_spParseTextureGroupFromStream(u8* p, TexBank* pInto, int n) {
 }
 
 // Frees a bank's pixel and palette data, unless they are not its own.
-void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
+void TX_vFreeTextureDataInTextureGroup(TX_STextureGroup* pBank) {
     if (pBank->pPixels != NULL && pBank->bNoFree != 1) {
         Circular_MemFreeFunc(pBank->pPixels);
         pBank->pPixels = NULL;
@@ -688,13 +690,13 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
 }
 
 // Frees a texture bank: its pixel data, then the bank itself.
-void TX_vFreeTextureGroup(TexBank* pBank) {
+void TX_vFreeTextureGroup(TX_STextureGroup* pBank) {
     TX_vFreeTextureDataInTextureGroup(pBank);
     Circular_MemFreeFunc(pBank);
 }
 
 // The index of the bank's texture with this packed name, or TX_NO_TEXTURE_INDEX.
-int TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash) {
+int TX_uiFindTextureIndexFromID(TX_STextureGroup* pBank, u64 uHash) {
     u32 i;
     u64 uEntryHash;
 
@@ -705,9 +707,9 @@ int TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash) {
     return TX_NO_TEXTURE_INDEX;
 }
 
-void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
-                 int nNumPalettes) {
-    Mem_set(pBank, 0, sizeof(TexBank));
+void fn_800100B0(TX_STextureGroup* pBank, TX_STextureGroupTexture* p8, TX_STextureGroupCLUT* pC, void* p10,
+                 void* p14, int nNumTex, int nNumPalettes) {
+    Mem_set(pBank, 0, sizeof(TX_STextureGroup));
     pBank->pTextures = p8;
     pBank->pPalettes = pC;
     pBank->pGXObjs = p10;
