@@ -399,7 +399,7 @@ second ball in the player (`+0xB5C`). Every frame of the flight it first moves t
 ticks as the frame has spare time for: roughly 0.7 ms of CPU a frame, or exactly 2 ticks in one
 special case. When the copy comes to rest:
 
-- a HUD message is queued, and **if the copy ended in the hole, the camera cuts to camera 11** (presumably the cup camera)
+- a HUD message is queued, and **if the copy ended in the hole, the camera gets camera event 11** (CAMEVENT_PREDICTED_IN_HOLE)
   - so the game knows it is going in long before it does;
 - the predicted result is classified and stored (`Emotion_PostShotUpdate`);
 - then, once the *real* ball is between 2 and 5.5 yd from the pin and still getting closer (within
@@ -412,7 +412,7 @@ special case. When the copy comes to rest:
 Not done in split screen, and a gimme skips the in-hole camera. One detail differs from the
 prediction: the look-ahead does not finish instantly. It runs alongside the real ball, a burst
 each frame, so the reaction lands "shortly after takeoff". The sample that makes the heartbeat
-*sound* itself was not found; it is presumably attached to the camera-11 cut or the reaction
+*sound* itself was not found; it is presumably attached to the camera's cut or the reaction
 animation.
 
 **Status:** answered - confirmed (the look-ahead sim and its closeness thresholds); the exact

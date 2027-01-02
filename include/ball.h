@@ -159,7 +159,7 @@ typedef struct Ball {
     f32  vStart[3];             // 0x40  where the shot started
     u8   unk4C[4];
     f32  fSpeed;                // 0x50
-    f32  fHeight;               // 0x54  height above the ground when dropped
+    f32  fHeight;               // 0x54  height above the ground now (Physics_GetBallAltitude)
     f32  fSpinX;                // 0x58  spin input x 15
     f32  fSpinY;                // 0x5C
     f32  fClosest;              // 0x60  closest approach to the pin so far
@@ -173,7 +173,9 @@ typedef struct Ball {
     s32  nSurface;              // 0x74  surface type under the ball (a row of gSurfaceTypes)
     s32  nStartSurface;         // 0x78  surface at the start of the shot
     TGD_TerrainInfo* pCourse;        // 0x7C
-    s32  nCollideCount;         // 0x80
+    s32  nCollideCount;         // 0x80  collisions since it was last hit, thrown or let fall
+                                //       (Physics_HandleCollision counts them); Physics_DropBall, which
+                                //       sets it on the ground, does not clear it
     s32  nSolidCollideCount;    // 0x84
     const TGD_MaterialInfo* pHitSurface;  // 0x88  what it last hit
     TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit

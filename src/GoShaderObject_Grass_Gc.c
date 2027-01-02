@@ -243,7 +243,7 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject,
             GrassPacket_vFlushRow();
             gpSDGrassTypeData->aRows[nRow].nVerts =
                 ((uptr)GrassPacket_pGetNextAvailableVertSlot() -
-                 (uptr)gpSDGrassTypeData->aRows[nRow].pStart) / GRASSVERT_SIZE;
+                 (uptr)gpSDGrassTypeData->aRows[nRow].pStart) / GRASS_VERT_SIZE;
 
             // the row's ends are clipped to the cell
             if (nEdges >= 2) {
@@ -281,7 +281,7 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject,
 
 // Copies nVerts finished vertices into the packet.
 static void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts) {
-    Mem_cpy(gpSDGrassTypeData->pCur, pVerts, nVerts * GRASSVERT_SIZE);
+    Mem_cpy(gpSDGrassTypeData->pCur, pVerts, nVerts * GRASS_VERT_SIZE);
     gpSDGrassTypeData->pCur += nVerts * GRASSVERT_NUM_WORDS;
 }
 

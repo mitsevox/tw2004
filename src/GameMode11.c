@@ -15,6 +15,7 @@
 #include "game.h"
 #include "breakline.h"
 #include "dynobj.h"
+#include "greengrid.h"
 #include "engine.h"
 #include "game/save.h"
 #include "core/gameaudio.h"
@@ -239,8 +240,8 @@ u8 Lessons_IsRunning(void) {
     return GM_GetModeType() == GM_Lessons_mode;
 }
 
-// The front end ends the current wait (UI command GM_vLessonStopWaiting), in mode 11 only: a step waiting for
-// the coach's line goes on to gLessonNextStep (the line plays on); so does a wait flagged in
+// The front end ends the current wait (UI command GM_vLessonStopWaiting), in mode 11 only: a step
+// waiting for the coach's line goes on to gLessonNextStep (the line plays on); so does a wait flagged in
 // gLessonSkipPending, which nothing sets.
 void Lessons_StopWaiting(void) {
     if (Lessons_IsRunning()) {
@@ -514,8 +515,8 @@ u8 Lessons_IsShortBackswingLesson(void) {
 // Starts the current lesson over from its demonstration (lesson 1 if none), from the pause menu or
 // the front end's commands, unless the lessons are over, the game is paused or the continue / stop
 // question is up (step 17): the coach stops, step 4 (the demonstration set up again after the
-// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the hints
-// hidden.
+// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the
+// hints hidden.
 void Lessons_RestartLesson(void) {
     if (!Lessons_IsRunning() || gLessonNum == 12) {
         return;
@@ -876,7 +877,8 @@ static void Lessons_Update(void) {
         if (CameraController_IsFadeOutDone(
                 ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
             nView = gPlayers[0].viewControllerID[0];
-            CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 18, 0, nView);
+            CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_TUTORIAL_WAIT, 0,
+                                           nView);
             if (gLessonNum == 12) {
                 gLessonNextStep = 13;
                 gLessonStep = 1;
@@ -897,7 +899,7 @@ static void Lessons_Update(void) {
     }
 }
 
-// Whether the ball's flight gets its camera (mode 14, STATEFUNC_SimulateInit): not during the
+// Whether the ball's flight gets its camera (CAMMODE_BALL_FLIGHT, STATEFUNC_SimulateInit): not during the
 // demonstration (step 5) of the tee-shot lessons 1, 8, 9 and 10, which is cut short at event 28
 // (Lessons_OnEvent); always otherwise.
 u8 Lessons_AllowFlightCamera(void) {
@@ -1159,9 +1161,9 @@ void Lessons_PauseMenuClosed(void) {
     gLessonPauseClosed = 1;
 }
 
-// The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup (Lessons_StartGamePreData,
-// which also puts golfer 1 in place of the golfer the front end just chose) with player 0 on the
-// first controller.
+// The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup
+// (Lessons_StartGamePreData, which also puts golfer 1 in place of the golfer the front end just chose)
+// with player 0 on the first controller.
 void Lessons_StartFromMenu(void) {
     Lessons_StartGamePreData();
     gPlayers[0].Controller = PLR_CONTROLLER_1a_e;

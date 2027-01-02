@@ -164,7 +164,7 @@ files in [Characters](#characters).
 | SunFlr.c | T7 | the sun flare: its description tables, set-up, each view's update (nothing draws it) |
 | SFXGlow.c | T05 | a list of glows that change size, fade and are freed; nothing adds one |
 | GoGreenGrid.c | EA | the grid drawn over the putting green |
-| shadow.c | EA | the golfer's shadow, drawn into a 256x256 texture with its own camera |
+| shadow.c | EA | the golfers' and skeletal objects' shadows, each drawn into a 256x256 texture with its own camera, then over the ground |
 | BallGlow.c | T6 | the glows round each view's ball in speed golf |
 | GoBreakLine.c | EA | the putt's break line on the green |
 | LLDynTex.c | EA | textures rewritten while shown (golfer models, user logos), streamed in from the character file |

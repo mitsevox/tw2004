@@ -13,7 +13,8 @@ typedef struct CameraEventTrigger_t {
     f32  fInterpTime;           // 0x00  } CameraScript_InterpToNewScript's blend time and the
     f32  fMaxSpeed;             // 0x04  } camera's top speed on the way
     f32  fTimeTriggerTime;      // 0x08  the script time (fScriptTime) after which nTimeTrigger is asked for
-    f32  fFlightShare;          // 0x0C  a choice for event 0x18: GolfCamera_ProcessBallFlightCamera takes
+    f32  fFlightShare;          // 0x0C  a choice for CAMEVENT_FLIGHT_SHARE:
+                                //       GolfCamera_ProcessBallFlightCamera takes
                                 //       the one with the largest share below how far the ball's flight
                                 //       has run (CamScript_EstimateBallFlightPercent)
     CamShot* pShot;             // 0x10  the shot it plays (an index in the file)

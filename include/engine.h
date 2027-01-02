@@ -1544,7 +1544,7 @@ typedef struct PostFxFade {
 } PostFxFade;
 LAYOUT_ASSERT(PostFxFade, 0x14);
 
-// The last field's picture drawn over the view, for motion blur.
+// The last frame's picture drawn over the view, for motion blur.
 typedef struct PostFxBlur {
     u8   bOn;                   // 0x00
     u8   unk1[3];
@@ -1558,34 +1558,34 @@ typedef struct PostFxFocus {
     u8   bOn;                   // 0x00
     u8   bBlur;                 // 0x01  draw over a small copy of the screen; no caller sets it
     u8   unk2[2];
-    f32  vColor[4];             // 0x04  the alpha is the one at the farthest corner
+    f32  vColor[4];             // 0x04  the alpha is the one at the screen's farthest corner
     f32  fX;                    // 0x14  } the clear point, as fractions of the view
     f32  fY;                    // 0x18  }
 } PostFxFocus;
 LAYOUT_ASSERT(PostFxFocus, 0x1C);
 
-extern f32 gPostFxDimming[4];           // per view: the share of the tuning's darkening in use
-extern PostFxFocus gPostFxFocus[4];
-extern PostFxBlur gPostFxBlur[4];
-extern PostFxFade gPostFxFade[4];
-extern void* gpPostFxScreenCopy;        // a 256 x 224 screen copy, only while a round runs
+extern f32 gPostFxDimming[];            // per view: the share of the tuning's darkening in use
+extern PostFxFocus gPostFxFocus[];      // these three per view too
+extern PostFxBlur gPostFxBlur[];
+extern PostFxFade gPostFxFade[];
+extern void* gpPostFxScreenCopy;        // a 256 x 224 screen copy, only while a hole is played
 
 void PostFx_Init(void);
 void PostFx_Reset(void);
 void PostFx_DeInit(void);
-void PostFx_SetFadeAllViews(u8 on, f32* color);
+void PostFx_SetFadeAllViews(u8 bOn, f32* pColor);
 void PostFx_SetFade(u8 on, int viewController, f32* color);
 void PostFx_SetBlur(u8 on, int viewController, f32 shake, f32 blur);
 void PostFx_SetFocus(u8 on, f32* color, u8 blur, int viewController, f32 x, f32 y);
-void PostFx_GetFadeColor(int viewController, f32* pOut);
+void PostFx_GetFadeColor(int nView, f32* pOut);
 void PostFx_DrawSplitScreenLine(void);
 void PostFx_DrawPostFx(void);
 void PostFx_AddTintToFullScreenNow(f32* color);
 void PostFx_SetUpViewsForBlurring(void);
 void PostFx_RestoreViewsForBlurring(void);
-void PostFx_CopyScreen(void);
+void PostFx_CopyScreenToBuffer(void);
 void PostFx_SetScreenDimmingPercentage(int viewController, f32 fPercent);
-void PostFx_DrawScreenDimming(int viewController);
+void PostFx_DrawScreenDimming(int nView);
 
 // ---- the file streamer (UStream.c) -----------------------------------------------------------
 
@@ -2110,7 +2110,6 @@ void PlaceBall_Set(int nPlayer, f32* pPos);
 u8   PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed);   // 0 when the placement point was stopped
 void PlaceBall_SetupTarget(int nPlayer);
 
-void GR_ResetGreenGrid(int nView);
 void fn_8009EF98(void);
 void Gaud_StopShotClock(void);
 void Gaud_InitTopOfArcBuildup(void);
@@ -2123,12 +2122,14 @@ void Gaud_InitCrowdReactionSound(int nMusic, int a);
 void Gaud_OnScoreCard(u8 a, u8 b);
 void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
 void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
-// What a new commentary line does when one is already playing (Gaud_StartComment's mode).
+// What a new commentary line does when one is already playing (Gaud_StartComment's mode). The sound
+// engine plays any stream by these modes, the music too.
 typedef enum TCommentPlayMode {
     COMMENT_PLAY_NEXT = 0,      // plays when the other ends
     COMMENT_PLAY_IF_IDLE = 1,   // is dropped, and so is any line waiting
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
+typedef TCommentPlayMode EStmPlayMode;      // the same modes for any stream (Stm_SetStream)
 void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);

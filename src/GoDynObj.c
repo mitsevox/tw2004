@@ -365,11 +365,11 @@ static u8 DynObj_bDrawBall(int nPlayer) {
 // (animation tag 3) or when picking it up (tag 4).
 static u8 DynObj_bDrawShadow(int nPlayer) {
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_PRE_SHOT
-        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 3)) {
+        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)) {
         return 0;
     }
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL
-        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 4)) {
+        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 4)) {
         return 0;
     }
     if (!DynObj_bAltShotDrawBall(nPlayer)) {
@@ -1098,7 +1098,7 @@ int DynObj_GetGolfBallLogoIndex(const char* szName) {
 }
 
 // Whether the character's animation has the given tag set.
-int Character_IsTagSet(Character* pChar, u64 tag) {
+int Character_IsTagValid(Character* pChar, u64 tag) {
     return pChar->aTags[tag].bSet;
 }
 
