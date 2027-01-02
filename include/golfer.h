@@ -462,15 +462,15 @@ typedef struct Player {
     s32  totalMoney;            // 0xDD8  the score, in money, never below 0; a challenge medal can ask for
                                 //        so much (PlayNowMode.c)
     s32  longestDrive;          // 0xDDC  modes 13 and 16: the longest drive
-    s32  bullsEyes;             // 0xDE0  hits on a target's center (SURFACE_TARGET*_BULLSEYE; not
-                                //        counted in mode 15)
+    s32  bullsEyes;             // 0xDE0  hits on a target's center that counted
+                                //        (SURFACE_TARGET*_BULLSEYE; never in mode 15)
     s32  greensHit[SKILLZONE_MAX_TARGETS];  // 0xDE4  hits per target
     s8   currentCup;            // 0xE84  the target the player aims at (GameModeSkillZoneBase_SetCup)
     u8   unkE85[3];
     s32  horseLetters;          // 0xE88  mode 15 (HORSE): a letter per miss; out at 5
     s32  bestStreak;            // 0xE8C  the longest run of target hits
     s32  currentStreak;         // 0xE90  the current run
-    s32  targetsStolen;         // 0xE94  mode 14: hits on a target another player held
+    s32  targetsStolen;         // 0xE94  mode 14: targets taken from the other player
     s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
     s8   currentGreenIndex;     // 0xE9C  mode 17: the next target to hit, in order
     s8   timerOut;              // 0xE9D  mode 13: the player's time has run out

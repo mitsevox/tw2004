@@ -187,7 +187,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
     f32 y;
     nMsg = -1;
     if (gHorseShotClockOut) {
-        GameMsg_Send5Ints(0x33, 0, 0, 0, 0xD1, 1);
+        GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_SHOT_CLOCK_OUT, 1);
         nMsg = 0x14;
     } else {
         nSurface = gPlayers[nPlayer].ball.nSurface;
@@ -380,7 +380,7 @@ static void GameModeSkillZoneHorse_SetupNextGolfer(void) {
     GameModeStroke_SetupNextGolfer();
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
-            GameModeSkillZoneCapture_SetShotClock(900);
+            GameModeSkillZoneCapture_SetShotClock(SKILLZONE_SHOT_CLOCK);
             if (gHorseLeader == i) {
                 gHorseLeader = PLAYER_NONE;
                 if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {

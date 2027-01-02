@@ -242,7 +242,8 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
         }
         if (gGameEffects.bGameBreaker != 1) {
             if (GM_GetModeType() == GM_SkillZoneCapture_mode) {
-                if (GameModeSkillZoneCapture_GetTotalTargetsHit(nPlayer) == 4) {
+                if (GameModeSkillZoneCapture_GetTotalTargetsHit(nPlayer)
+                    == SKILLZONECAPTURE_TARGETS_TO_WIN - 1) {
                     bStart = 1;
                     nReason = 17;
                 }
