@@ -1,6 +1,6 @@
-// dynobj.h: the course's dynamic objects (GoDynObj.c) and their types. Each type has a message
-// handler, found by the type number (DynObj_GetTypeHandler), that answers the messages sent to the
-// type's objects (DynObjMessage).
+// dynobj.h: the course's dynamic objects (the list is UKernel.c's, the base type GoDynObjBase.c's) and what
+// play puts on the course (GoDynObj.c). Each type of object has a message handler, found by the type number
+// (DynObj_GetTypeHandler), that answers the messages sent to the type's objects (DynObjMessage).
 
 #ifndef DYNOBJ_H
 #define DYNOBJ_H
@@ -332,7 +332,7 @@ LAYOUT_ASSERT(TObject, 0x118);
 
 // TObject.uFlags.
 #define TOBJECT_UNREAD_1  0x01  // } set by a dynamic object's setup (DYNOBJ_TOBJECT_FLAGS) and on
-#define TOBJECT_UNREAD_10 0x10  // }   GoDynObj.c's 'TEO ' 10000; nothing reads them
+#define TOBJECT_UNREAD_10 0x10  // }   GoDynObj.c's ball (TEO_BALL); nothing reads them
 #define TOBJECT_HAS_LODS  0x04  // the first four entries of the model's apLod are not all the same. The
                                 // fourth is always NULL, so any model with a first level of detail
                                 // gets it

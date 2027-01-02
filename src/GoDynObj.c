@@ -1,6 +1,6 @@
-// GoDynObj.c: the objects play puts on the course: the players' balls with their logos, shadows and
-// markers, the tees, divots, divot holes and pitch marks, and the target games' targets. Their models
-// stream in as 'TEO ' objects (TEO_*); the state is gpDynObjState.
+// GoDynObj.c: the per-frame update and draw of the course's dynamic objects (UKernel.c's list), and what play
+// puts on the course: the balls with their logos, shadows and markers, the tees, divots, divot holes, pitch
+// marks and the target games' targets. The models are 'TEO ' objects (TEO_*); the state is gpDynObjState.
 
 #include "dynobj.h"
 #include "shadow.h"
@@ -10,6 +10,9 @@
 #include "camera.h"
 #include "game.h"
 #include "unsorted/cull.h"
+
+// The wind's miles an hour as yards a second, for the divots and tees in flight.
+#define DYNOBJ_MPH_TO_YARDS_PER_SECOND 0.48888f
 
 // The ball logos' texture names, by logo number (TCharacterStyle.nBallLogo).
 char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13] = {
@@ -327,8 +330,8 @@ static f32 GoDynObj_StrippedFn(f32 x) {
 
 // Whether the player's ball is drawn. Out of bounds it is not in water, on SURFCLASS_HIDES_BALL_e, off
 // every surface or more than 0.5 above the ground. A waiting player's is not on the tee, on the green
-// (where DynObj_DrawBallMarkers marks it) or in the cup. Nor is the ball of a golfer who takes it out of
-// the cup while the current view hides that golfer.
+// (where DynObj_DrawBallMarkers marks it, outside split screen) or in the cup. Nor is the ball of a golfer
+// who takes it out of the cup while the current view hides that golfer.
 static u8 DynObj_bDrawBall(int PlayerID) {
     int nLie = gPlayers[PlayerID].ball.nLie;
     u32 lieID;
@@ -642,7 +645,7 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
             }
         }
         fDistanceSquared = LLMath_SquareDistanceBetween3(Camera_GetCurrentLens()->mViewToWorld[3],
-                                              gPlayers[i].ball.vPos);
+                                                         gPlayers[i].ball.vPos);
         if (fDistanceSquared > 2500.0f) {
             Object_SetLod(pBallBaseModel, 2);
             if (pBallLogoModel != NULL) {
@@ -866,7 +869,7 @@ void DynObj_DivotHide(f32* location, int PlayerID) {
 
 // Flies the player's divot off the spot DynObj_DivotAdd put it at: launched along the player's aim at a
 // random speed and spin, then carried by its velocity, the wind and gravity until it is below the lowest
-// ground there. 0.48888 turns the wind's miles an hour into yards a second; a divot takes 0.3 of it.
+// ground there. The wind carries a divot at 0.3 of its own speed.
 static void DynObj_UpdateDivot(int nPlayer) {
     f32 mObj[4][4];
     f32 vMove[4];
@@ -905,7 +908,7 @@ static void DynObj_UpdateDivot(int nPlayer) {
     }
     pMgr->fFlightTime += gSession.fFrameTime;
     Wind_GetPhysicsWindVelocity(vWind);
-    LLMath_Scale(0.48888f * 0.3f, vWind, vWind);
+    LLMath_Scale(DYNOBJ_MPH_TO_YARDS_PER_SECOND * 0.3f, vWind, vWind);
     LLMath_Add3(vWind, pMgr->vVel, vMove);
     Vec3_Scale(pMgr->fFlightTime, vMove, vMove);
     vMove[1] = vMove[1] + -4.9f * pMgr->fFlightTime * pMgr->fFlightTime;
@@ -1051,7 +1054,7 @@ static void DynObj_UpdateTee(int nPlayer) {
         }
         pMgr->fFlightTime += gSession.fFrameTime;
         Wind_GetPhysicsWindVelocity(vWind);
-        LLMath_Scale(0.48888f, vWind, vWind);
+        LLMath_Scale(DYNOBJ_MPH_TO_YARDS_PER_SECOND, vWind, vWind);
         LLMath_Add3(vWind, pMgr->vVel, vMove);
         Vec3_Scale(pMgr->fFlightTime, vMove, vMove);
         vMove[1] = vMove[1] + -4.9f * pMgr->fFlightTime * pMgr->fFlightTime;
