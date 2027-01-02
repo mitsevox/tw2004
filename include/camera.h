@@ -845,8 +845,7 @@ typedef struct sCameraTuningVars {
     f32  fSwingCamLowChance;    // 0x0A8
     f32  fSwingCamMidChance;    // 0x0AC
     f32  fSwingCamHighChance;   // 0x0B0
-    f32  fSwingCamShortClubPower; // 0x0B4  ... above this power with a short club, always
-                                //        SPECIALSWING_SUPER_SWING
+    f32  fSwingCamWoodPower;    // 0x0B4  ... above this with a driver or wood, the super swing
     f32  fPostShotSandWait;     // 0x0B8  the post-shot camera waits this long on a ball in a bunker
                                 //        (or for CAMEVENT_WATER)
     s32  nBeats;                // 0x0BC  the heartbeat camera's beats
@@ -1505,19 +1504,18 @@ u8     GolfCamera_ChooseShutterCam(CameraController_t* pCameraController, int eP
 int    GolfCamera_NumCompletedReplayCams(CameraController_t* pCameraController);
 u8     GolfCamera_NeedSteepSlopeCam(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_vSwitchToNextAlternateSwingCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_PickNextSwingReplayCam(CameraController_t* pView, int nPlayer);
-u8     GolfCamera_ChooseSuperSwing(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ZoomGreenCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_UnZoomGreenCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_CutToGolferDoneAnimatingCam(CameraController_t* pView, int nPlayer);
+void   GolfCamera_PickNextSwingReplayCam(CameraController_t* pCameraController, int ePlayerID);
+u8     GolfCamera_ChooseSuperSwing(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ZoomGreenCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_UnZoomGreenCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_CutToGolferDoneAnimatingCam(CameraController_t* pCameraController, int ePlayerID);
 // Every caller passes a sixth argument (0 or 1) that the camera does not read.
 void   GolfCamera_SwitchCrAPCamera(CameraController_t* pCameraController, char* camName, int idleState,
                                    u8 interp, u8 zoom, int undoInterp);
-u8     GolfCamera_IsPostShotCamFinalCutDone(CameraController_t* pView);
-void   GolfCamera_ChooseSpecialSwing(CameraController_t* pView, int nPlayer);
-int    GolfCamera_HowManyReplaySwings(CameraController_t* pView);
-f32    GolfCamera_ReplaySwingSpeed(CameraController_t* pView);     // the slow-motion rate for the swing
-                                                                // camera kind
+u8     GolfCamera_IsPostShotCamFinalCutDone(CameraController_t* pCameraController);
+void   GolfCamera_ChooseSpecialSwing(CameraController_t* pCameraController, int ePlayerID);
+int    GolfCamera_HowManyReplaySwings(CameraController_t* pCameraController);
+f32    GolfCamera_ReplaySwingSpeed(CameraController_t* pCameraController);
 void   GolfCamera_RestartHole(void);
 s32    GolfCamera_bIs3ScreenCamOn(void);
 u8     GolfCamera_bIs3ScreenFreezeOn(void);
@@ -1528,8 +1526,9 @@ u8     GolfCamera_IsFreezeTimeActive(void);
 void   GolfCamera_DisableMatrixCam(void);
 void   GolfCamera_DisableSuperZoomCam(void);
 void   GolfCamera_DisableSlowMoSingCam(void);
-u8     GolfCamera_IsThereACameraGoingToBeTimeTriggered(CameraController_t* pView, int nPlayer);
-u8     GolfCamera_IsPreShotCamReadyForFade(CameraController_t* pView, int nPlayer, f32 fLeft);
+u8     GolfCamera_IsThereACameraGoingToBeTimeTriggered(CameraController_t* pCameraController, int ePlayerID);
+u8     GolfCamera_IsPreShotCamReadyForFade(CameraController_t* pCameraController, int ePlayerID,
+                                           f32 fadeTime);
 void   GolfCamera_ForcePreShotEnding(CameraController_t* pView);
 void   GolfCamera_SetSkipFancyPreshotCams(CameraController_t* pView, int a);
 u8     GolfCamera_IsSetUpCameraDone(CameraController_t* pView);
@@ -1638,7 +1637,7 @@ f32*             CameraController_GetCameraLookPoint(CameraController_t* pCamera
 f32*             CameraController_GetCameraOrigin(CameraController_t* pCameraController);     // vOrigin
 
 void GolfCamera_ResetSpecialCameraStates(void);
-u8   GolfCamera_IsPostShotCamDone(CameraController_t* pView);
+u8   GolfCamera_IsPostShotCamDone(CameraController_t* pCameraController);
 u8   GolfCamera_IsCameraTrackingPlayer(CameraController_t* pView);
 u8   GolfCamera_IsGolferDoneAnimating(CameraController_t* pView);
 
