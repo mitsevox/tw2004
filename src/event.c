@@ -8,6 +8,7 @@
 #include "terrain.h"
 #include "dynobj.h"
 #include "sitdev.h"
+#include "greengrid.h"
 #include "core/easb.h"
 #include "core/gameaudio.h"
 #include "game/modes/mode26.h"

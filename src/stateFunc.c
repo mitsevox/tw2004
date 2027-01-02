@@ -7,6 +7,7 @@
 #include "engine.h"
 #include "breakline.h"
 #include "dynobj.h"
+#include "greengrid.h"
 #include "core/gameaudio.h"
 #include "game/earnings.h"
 #include "psmgr.h"

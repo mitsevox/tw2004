@@ -1923,7 +1923,6 @@ void PlaceBall_Set(int nPlayer, f32* pPos);
 u8   PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed);   // 0 when the placement point was stopped
 void PlaceBall_SetupTarget(int nPlayer);
 
-void GR_ResetGreenGrid(int nView);
 void fn_8009EF98(void);
 void Gaud_StopShotClock(void);
 void Gaud_InitTopOfArcBuildup(void);
