@@ -98,8 +98,8 @@ int GM_GotoNextSelectedHole(void) {
 // A new hole: views 2 and 3 off, the balls to the tee, new wind, the mode's hole-start hook
 // (pfnLoadHole), effects and HUD reset, the hole contests cleared, the flyover when the mode has
 // one (bDoFlyBy), each player's flags that GM_RecordBonusShotStats carries from shot to shot
-// cleared, the player up set to the mode's first (GetHonors), event 0 (EVENT_NO_PLAYER); then for all
-// five players the button hold counters (nFlybyButtonCounter, nAltCameraCounter) and the shot-limit
+// cleared, the player up set to the mode's first (GetHonors), kEventID_BeginHole (EVENT_NO_PLAYER); then
+// for all five players the button hold counters (nFlybyButtonCounter, nAltCameraCounter) and the shot-limit
 // and mulligan-this-hole flags (shotLimitExceeded, usedMulliganThisHole) cleared.
 void GM_InitForHole(void) {
     int i;
@@ -119,7 +119,7 @@ void GM_InitForHole(void) {
     }
     gpGame->bNextHoleSet = 0;
     gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
-    EVENT_Trigger(EVENT_NO_PLAYER, 0, 0, -1);
+    EVENT_Trigger(EVENT_NO_PLAYER, kEventID_BeginHole, 0, -1);
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         int j;              // fake match: j only steers the register choice
         gpGame->nFlybyButtonCounter[i] = 0;
@@ -132,16 +132,16 @@ void GM_InitForHole(void) {
 }
 
 // The end of a golfer's turn: the phantom stops, the mode is told (pfnEndGolferTurn), the golfer's
-// character sleeps, event 4, the button prompts hidden. When the mode says the hole is finished (or
-// GM_IsRoundForcedOver) it goes on to GM_EndOfGolferTurn_HoleFinished. Otherwise the golfer waits
-// (GS_WAIT): in speed golf (modes 6-8) only once holed, in mode 26 always, and when the mode lets
-// CPUs concede a CPU that GM_CheckForAIConcede picks concedes the hole instead.
+// character sleeps, kEventID_EndTurn, the button prompts hidden. When the mode says the hole is finished
+// (or GM_IsRoundForcedOver) it goes on to GM_EndOfGolferTurn_HoleFinished. Otherwise the golfer waits
+// (GS_WAIT): in speed golf (modes 6-8) only once holed, in mode 26 always, and when the mode lets CPUs
+// concede a CPU that GM_CheckForAIConcede picks concedes the hole instead.
 void GM_EndOfGolferTurn(int nPlayer) {
     u8 bWait;
     AICore_ReleasePhantom();
     gpGame->pfnEndGolferTurn(nPlayer);
     Character_Sleep(gPlayers[nPlayer].pCharacterAnim);
-    EVENT_Trigger(nPlayer, 4, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndTurn, 0, -1);
     GUI_HideAllHelpTips();
     if (gpGame->pfnHoleFinished(nPlayer, 0) || GM_IsRoundForcedOver(nPlayer)) {
         GM_EndOfGolferTurn_HoleFinished(nPlayer);
@@ -168,13 +168,13 @@ void GM_EndOfGolferTurn(int nPlayer) {
     }
 }
 
-// The hole is over: event 1 and the mode's EndHole. On the round's last hole, outside a playoff
+// The hole is over: kEventID_EndHole and the mode's EndHole. On the round's last hole, outside a playoff
 // (bInPlayoff), each player's round goals are paid out (GM_Earnings_PayRoundGoals) and the round
 // counted in the profile (GM_RecordIndividualRoundStats). Then GM_EndOfGolferTurn_GameFinished when
 // the mode says the game is over (or GM_IsRoundForcedOver), else GM_HoleFinished_GameNotFinished.
 static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
     int i;
-    EVENT_Trigger(nPlayer, 1, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndHole, 0, -1);
     gpGame->pfnEndHole();
     if (GM_CurrentlyOnLastHole() && !gpGame->bInPlayoff && !GM_IsRoundForcedOver(nPlayer)) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -189,7 +189,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
     GM_HoleFinished_GameNotFinished(nPlayer);
 }
 
-// The game is over: event 5, the game marked finished (bUnreadGameFinished), the won flag cleared
+// The game is over: kEventID_EndGame, the game marked finished (bUnreadGameFinished), the won flag cleared
 // before the mode's EndGame decides it, and a win counted in EASBio outside the demo
 // (gSession.bDemo). With bPayRoundGoals every player gets the end-of-round payout
 // (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside the demo and while the round is not already
@@ -200,7 +200,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
 static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
     int nView;
-    EVENT_Trigger(nPlayer, 5, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndGame, 0, -1);
     gpGame->bUnreadGameFinished = 1;
     EASBio_SetCurrentGameWon(0);
     gpGame->pfnEndGame();
@@ -895,11 +895,12 @@ void GM_MovePlayerToBall(int nPlayer) {
 }
 
 // A human's buttons while setting up a shot. Outside the green morph: the club and shot-type buttons
-// fire events 0xD-0xF and show the HUD (in modes 22 and 26 they end the check); then the zoom camera,
-// the elevator camera (modes without bTargetCycling) or, with bTargetCycling, INPUT_ALT_SWING_CAM
-// as the re-plan button when the mode allows it (pfnPickTarget: a fresh default target and shot),
-// the next alternate swing camera, or the mid-hole flyover (unless cameras are skipped). The aim buttons held
-// fire events 0x12-0x15; any of that, or the target's momentum moving, updates the golfer's emotion.
+// fire kEventID_NextClub to kEventID_NextShotType and show the HUD (in modes 22 and 26 they end the check);
+// then the zoom camera, the elevator camera (modes without bTargetCycling) or, with bTargetCycling,
+// INPUT_ALT_SWING_CAM as the re-plan button when the mode allows it (pfnPickTarget: a fresh default target
+// and shot), the next alternate swing camera, or the mid-hole flyover (unless cameras are skipped). The aim
+// buttons held fire kEventID_RotateLeft to kEventID_MoveTargetBack; any of that, or the target's momentum
+// moving, updates the golfer's emotion.
 void GM_CheckForShotChanges(int nPlayer) {
     u8 bChanged = 0;
     if (PLR_IsAIPlayer(nPlayer)) {
@@ -908,17 +909,17 @@ void GM_CheckForShotChanges(int nPlayer) {
     if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_GREEN_MORPH) {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_NEXT_CLUB, 0)) {
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
-            EVENT_Trigger(nPlayer, 0xD, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_NextClub, 0, -1);
             GUI_ToggleUI(nPlayer, 1);
             bChanged = 1;
         } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PREV_CLUB, 0)) {
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
-            EVENT_Trigger(nPlayer, 0xE, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PrevClub, 0, -1);
             GUI_ToggleUI(nPlayer, 1);
             bChanged = 1;
         } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_SHOT_TYPE, 0)) {
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
-            EVENT_Trigger(nPlayer, 0xF, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_NextShotType, 0, -1);
             GUI_ToggleUI(nPlayer, 1);
             bChanged = 1;
         }
@@ -951,17 +952,17 @@ void GM_CheckForShotChanges(int nPlayer) {
         }
     }
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_LEFT, 1)) {
-        EVENT_Trigger(nPlayer, 0x12, 0, -1);
+        EVENT_Trigger(nPlayer, kEventID_RotateLeft, 0, -1);
         bChanged = 1;
     } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_RIGHT, 1)) {
-        EVENT_Trigger(nPlayer, 0x13, 0, -1);
+        EVENT_Trigger(nPlayer, kEventID_RotateRight, 0, -1);
         bChanged = 1;
     }
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_FORWARD, 1)) {
-        EVENT_Trigger(nPlayer, 0x14, 0, -1);
+        EVENT_Trigger(nPlayer, kEventID_MoveTargetForward, 0, -1);
         bChanged = 1;
     } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_BACK, 1)) {
-        EVENT_Trigger(nPlayer, 0x15, 0, -1);
+        EVENT_Trigger(nPlayer, kEventID_MoveTargetBack, 0, -1);
         bChanged = 1;
     }
     if (TARGET_UpdateMomentums(nPlayer)) {
@@ -1099,7 +1100,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
 // Each frame of a shot: the ball's physics steps for this frame (GameEffects_BallUpdatesThisFrame;
 // none when the mode has post-shot animations and the ball is behind the camera), then on one
 // screen the look-ahead copy (estimatedBall) runs on within a budget of 0.83 ms minus what the real
-// ball took, until it comes to rest (event 0x3C and its outcome recorded). Then, when
+// ball took, until it comes to rest (kEventID_BallPredictionDone and its outcome recorded). Then, when
 // SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a replay of a shot
 // the golfer reacted to early (REPLAYFLAG_EARLY_REACTION) starts animation 9 once the ball is nearer the
 // pin than it was then (timedReactionDist); otherwise, for the two early reactions, once per shot when
@@ -1153,7 +1154,7 @@ void GM_SimulateBallMovement(int nPlayer) {
             if (gPlayers[nPlayer].estimatedBall.nState == 1 || gPlayers[nPlayer].estimatedBall.nState == 5 ||
                 gPlayers[nPlayer].estimatedBall.nState == 0) {
                 if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
-                    EVENT_Trigger(nPlayer, 0x3C, 0, -1);
+                    EVENT_Trigger(nPlayer, kEventID_BallPredictionDone, 0, -1);
                     Emotion_PostShotUpdate(nPlayer, 1);
                 }
                 break;

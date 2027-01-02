@@ -423,27 +423,28 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
 
 #define PIN(pBall) (&(pBall)->pCourse->pin[Game_CurrentPinSet()].x)
 
-// A landing: a player's ball fires 0x25 on part of a tree, then 0x26 on the flagstick
-// (SURFACE_FLAGSTICK), 0x24 on an object, 0x23 on the ground; a look-ahead ball's first landing
-// (Player.estimatedBall) tells its player (0x49).
+// A landing: a player's ball fires kEventID_CollisionTree on part of a tree, then kEventID_CollisionPin on
+// the flagstick (SURFACE_FLAGSTICK), kEventID_CollisionObject on an object, kEventID_Collision on the
+// ground; a look-ahead ball's first landing (Player.estimatedBall) tells its player
+// (kEventID_EstimatedBallFirstBounce).
 #define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                 \
     if ((pBall)->nPlayer >= 0) {                                                                   \
         if ((pSurface)->flags & MATERIAL_TREE) {                                                   \
-            EVENT_Trigger((pBall)->nPlayer, 0x25, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionTree, (pBall), !gSimulating);          \
         }                                                                                          \
         if (MaterialTypes_getMaterialID(pSurface) == SURFACE_FLAGSTICK) {                          \
-            EVENT_Trigger((pBall)->nPlayer, 0x26, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionPin, (pBall), !gSimulating);           \
         } else if (pObj) {                                                                         \
-            EVENT_Trigger((pBall)->nPlayer, 0x24, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_CollisionObject, (pBall), !gSimulating);        \
         } else {                                                                                   \
-            EVENT_Trigger((pBall)->nPlayer, 0x23, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, kEventID_Collision, (pBall), !gSimulating);              \
         }                                                                                          \
     } else if ((pBall)->nCollideCount == 0) {                                                                \
         int nOwner;                                                                                \
         for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
             if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                     \
         }                                                                                          \
-        EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
+        EVENT_Trigger(nOwner, kEventID_EstimatedBallFirstBounce, (pBall), 1);                        \
     }
 
 // The ball dropped in: park it in the cup and stop it.
@@ -457,8 +458,8 @@ static void Physics_ForceBallInHole(Ball* pBall) {
 }
 
 // The ball is out of play (out of bounds or in water): state 5
-// (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, event 0x22 for a
-// player's ball. On the cup and its bevel it is holed instead (Physics_ForceBallInHole).
+// (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, kEventID_OutOfBounds for
+// a player's ball. On the cup and its bevel it is holed instead (Physics_ForceBallInHole).
 static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
     if (pBall->nSurface == SURFACE_CUP_BEVEL || pBall->nSurface == SURFACE_CUP) {
         Physics_ForceBallInHole(pBall);
@@ -467,7 +468,7 @@ static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
     pBall->nState = PHYSICS_BALLSTATE_BallOutOfBounds_e;
     pBall->nLie   = LIE_OUT_OF_BOUNDS_e;
     if (bSound && pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 0x22, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_OutOfBounds, pBall, !gSimulating);
     }
 }
 
@@ -911,7 +912,7 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
 
 // Strike the ball: Physics_GetShotData turns club, kind, power, aim, stance and the two launch
 // blocks into its velocity and spin (failing that it is a hazard). A putt (or the putter) starts
-// rolling (state 3), anything else is in the air (state 2). Event 10.
+// rolling (state 3), anything else is in the air (state 2). kEventID_HitBall.
 void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
                         f32* pA, f32* pB) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
@@ -945,7 +946,7 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
         vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
     }
     if (pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 10, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_HitBall, pBall, !gSimulating);
     }
 }
 
@@ -983,7 +984,7 @@ static f32 Ball_StrippedFn2(f32 x) {
 // ground: x (0.25 + 0.75 x height / 25 ft) below 25 ft. Air speed is the velocity less 0.19 x
 // the wind. Drag and lift are quadratic in air speed with coefficients that depend on speed and
 // spin; lift is along spin x air velocity. Gravity 0.10717 - and, for a real ball (or a sim
-// with gSimFullCup set), three times that within 2.25 in of the top of the cup. Event 0x1C
+// with gSimFullCup set), three times that within 2.25 in of the top of the cup. kEventID_TopOfArc
 // at the top of the flight. Spin decays 0.3% a tick, faster flying into the wind.
 static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     f32 vWind[4];
@@ -1039,7 +1040,7 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     if (!pBall->bHitTopArc && pBall->nPlayer >= 0 && pBall->vVel[1] < 0.0f
         && pBall->vVel[1] - fTicks * vAccel[1] >= 0.0f) {
         pBall->bHitTopArc = 1;
-        EVENT_Trigger(pBall->nPlayer, 0x1C, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_TopOfArc, pBall, !gSimulating);
     }
     fInto  = vWind[0] * pBall->vVel[0] + vWind[2] * pBall->vVel[2];
     if (fInto < 0.0f) {
@@ -1519,7 +1520,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
 //   Both sands: lie 6 (clean), 7 or 8 (plugged), with SURFACE_SAND_HIGH, _MEDIUM or _DEEP,
 //     from where and how hard it landed and three LUCK rolls; SURFCLASS_SAND_KEEPS_ROW_e
 //     keeps its row.
-//   The cup: holed (event 0x21 the first time).  Anything else: lie 17.
+//   The cup: holed (kEventID_InHole the first time).  Anything else: lie 17.
 // Then a random lie quality (+0x70), +-(Misc_RandFuncf - LUCK/200, not below 0) x impactV_Modifier.
 // The cases share code through gotos: a roll can move a lie up a level (thick rough to rough; plugged
 // to 7 to clean).
@@ -1648,7 +1649,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
         if (pBall->nLie != LIE_INCUP_e) {
             pBall->nLie = LIE_INCUP_e;
             if (pBall->nPlayer >= 0) {
-                EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gSimulating);
+                EVENT_Trigger(pBall->nPlayer, kEventID_InHole, pBall, !gSimulating);
             }
         }
         break;
@@ -1690,9 +1691,9 @@ static inline f32 Ball_SpinKeep(Ball* pBall) {
 // so almost always negative; a sim, gNoRandomRolls, the phantom or a perfect shot rolls 0 (+12, +12).
 // The ball is put at the hit point (backed off along its velocity on a solid surface), a fraction
 // of the tick used is returned in *pFrac, a hit on SURFACE_OUT_OF_BOUNDS is a hazard, and gravity
-// is given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
+// is given back for the part of the tick not flown. First bounce of a shot in flight: kEventID_FirstBounce,
 // and the spin stick's input becomes the ball's spin (backspin x (1.9 - green setting), side x
-// (1.95 - green setting)), turned to the direction of travel; event 0x1F.
+// (1.95 - green setting)), turned to the direction of travel; kEventID_LastBounceForSpinna.
 static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
                                    TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks) {
     f32 vSpin[4];
@@ -1762,7 +1763,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     if (pSurface->restitution >= 0.0f && !pBall->bLanded && pBall->nPlayer >= 0 && pBall->nState == 2) {
         if (!pBall->bLanded) {
             pBall->bLanded = 1;
-            EVENT_Trigger(pBall->nPlayer, 0x1D, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, kEventID_FirstBounce, pBall, !gSimulating);
         }
         if (pBall->fSpinX != 0.0f || pBall->fSpinY != 0.0f) {
             fBack = pBall->fSpinY;
@@ -1781,7 +1782,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
             vec4flt_Copy3(vSpin, pBall->vSpin);
         }
         pBall->bSpinApplied = 1;
-        EVENT_Trigger(pBall->nPlayer, 0x1F, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_LastBounceForSpinna, pBall, !gSimulating);
     }
     return 1;
 }
@@ -1829,8 +1830,8 @@ static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNor
 
 // Did the ball hit a dynamic object this tick? DynObj_FindBallHit finds the object the ball is now in
 // (the one nearest where it was last tick, if several), Physics_CheckAnimalHit and
-// Physics_ProcessCollision decide; then event 0x27 and the bounce off it as SURFACE_OBJECT. Returns 1
-// on a hit.
+// Physics_ProcessCollision decide; then kEventID_CollisionActor and the bounce off it as SURFACE_OBJECT.
+// Returns 1 on a hit.
 static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     f32          vHit[4];
     f32          vNormal[4];
@@ -1849,7 +1850,7 @@ static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     if (!Physics_ProcessCollision(pBall, vHit, vNormal, pSurface, NULL, &fFrac, fTicks)) return 0;
     if (pBall->nPlayer >= 0) {
         pBall->pHitActor = pObj;
-        EVENT_Trigger(pBall->nPlayer, 0x27, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_CollisionActor, pBall, !gSimulating);
     }
     Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     return 1;
@@ -1899,8 +1900,8 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
     pBall->vPos[1] = 0.0013888889f + (BALL_RADIUS + fGround);
 }
 
-// The ball has stopped. Holed: state 1, lie 12, events 0x21 and 0x20. Otherwise it is settled
-// (Physics_FixBallHeight) and given the lie of the surface under it or, with no surface at all, it
+// The ball has stopped. Holed: state 1, lie 12, kEventID_InHole and kEventID_BallStop. Otherwise it is
+// settled (Physics_FixBallHeight) and given the lie of the surface under it or, with no surface at all, it
 // is a hazard.
 static void Physics_StopBall(Ball* pBall) {
     const TGD_MaterialInfo* pSurface;
@@ -1909,8 +1910,8 @@ static void Physics_StopBall(Ball* pBall) {
         pBall->nLie      = LIE_INCUP_e;
         pBall->nLieAngle = 0;
         if (pBall->nPlayer >= 0) {
-            EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gSimulating);
-            EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, kEventID_InHole, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, kEventID_BallStop, pBall, !gSimulating);
         }
         return;
     }
@@ -1926,7 +1927,7 @@ static void Physics_StopBall(Ball* pBall) {
     pBall->nState = 1;
     Physics_SetLie(pBall, pSurface);
     if (pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_BallStop, pBall, !gSimulating);
     }
 }
 

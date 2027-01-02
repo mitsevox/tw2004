@@ -764,12 +764,12 @@ static void GM_vGetNumberMatchWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].modepoints[pArgs[1].i];
 }
 
-// Message 25: restart the hole: replay off, event 2 for the player up, GM_RestartHole; a PlayNow
+// Message 25: restart the hole: replay off, kEventID_RestartHole for the player up, GM_RestartHole; a PlayNow
 // challenge restarts too, and the long-drive modes (22, 26) restart their music.
 static void GM_vRestartCurHole(MsgArg* pArgs, MsgArg* pResult) {
     gSession.bReplay = 0;
     gReplayData.bShotSaved = 0;
-    EVENT_Trigger(gCurrentPlayer, 2, NULL, 0);
+    EVENT_Trigger(gCurrentPlayer, kEventID_RestartHole, NULL, 0);
     GM_RestartHole();
     if (PlayNow_IsChallengeRunning()) {
         PlayNow_Restart();

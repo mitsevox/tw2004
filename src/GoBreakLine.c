@@ -103,8 +103,8 @@ void BreakLine_Update(int viewport) {
 
 // Draws a view's line, if the break line option is on. While the line's ball rolls, the line grows by a
 // point first: the ball is stepped, a pair of vertices is laid across its path, and the line's alpha is
-// faded again from its start to its new end. EVENT_BREAKLINE_PASSED_CUP goes out once, when the ball
-// first gets no nearer the pin or stops, and EVENT_BREAKLINE_DONE when it stops or is at the pin.
+// faded again from its start to its new end. kEventID_BreaklinePassedCup goes out once, when the ball
+// first gets no nearer the pin or stops, and kEventID_BreaklineDone when it stops or is at the pin.
 static void BreakLine_Render(int viewport) {
     f32 idVec[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     int PlayerID = ViewController_GetActivePlayerNumber(viewport);
@@ -148,7 +148,8 @@ static void BreakLine_Render(int viewport) {
                     gpBreakLine->fClosestDistanceSquared[viewport] = cupDist;
                     LLMath_CopyVec(gpBreakLine->ball[viewport].vPos, gpBreakLine->vClosestPoint[viewport]);
                 } else if (!gpBreakLine->bPassedCup[viewport]) {
-                    EVENT_Trigger(PlayerID, EVENT_BREAKLINE_PASSED_CUP, gpBreakLine->ball[viewport].vPrev, 0);
+                    EVENT_Trigger(PlayerID, kEventID_BreaklinePassedCup, gpBreakLine->ball[viewport].vPrev,
+                                  0);
                     gpBreakLine->bPassedCup[viewport] = 1;
                 }
                 // The ball's direction on the ground, as an angle about y from the z axis.
@@ -205,10 +206,10 @@ static void BreakLine_Render(int viewport) {
                     gpBreakLine->bGrowing[viewport] = 0;
                 }
             } else {
-                EVENT_Trigger(PlayerID, EVENT_BREAKLINE_DONE, gpBreakLine->ball[viewport].vPos, 0);
+                EVENT_Trigger(PlayerID, kEventID_BreaklineDone, gpBreakLine->ball[viewport].vPos, 0);
                 gpBreakLine->bGrowing[viewport] = 0;
                 if (!gpBreakLine->bPassedCup[viewport]) {
-                    EVENT_Trigger(PlayerID, EVENT_BREAKLINE_PASSED_CUP, gpBreakLine->ball[viewport].vPos, 0);
+                    EVENT_Trigger(PlayerID, kEventID_BreaklinePassedCup, gpBreakLine->ball[viewport].vPos, 0);
                     gpBreakLine->bPassedCup[viewport] = 1;
                 }
             }

@@ -36,7 +36,7 @@ void SitDev_ClearCupBevelFlag(void) {
     gbSitDevBallOverCupBevel = 0;
 }
 
-// Each frame of play, for the watched ball: triggers EVENT_BALL_HIT_DELAYED 48 frames after the
+// Each frame of play, for the watched ball: triggers kEventID_BallHitDelayed 48 frames after the
 // hit if the ball is flying or rolling then, and queues a situation event the first time the cup's
 // bevel is under the ball, even while it flies.
 void SitDev_ThrowBallHitDelayedEvent(void) {
@@ -46,7 +46,7 @@ void SitDev_ThrowBallHitDelayedEvent(void) {
     case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
     case PHYSICS_BALLSTATE_BallPureRolling_e:
         if (48.0f == (f32)(gSession.nFrameCount - gSitDevBallHitTime)) {
-            EVENT_Trigger(gpSitDevBallThatWasHit->nPlayer, EVENT_BALL_HIT_DELAYED, NULL, -1);
+            EVENT_Trigger(gpSitDevBallThatWasHit->nPlayer, kEventID_BallHitDelayed, NULL, -1);
         }
         break;
     }

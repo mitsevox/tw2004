@@ -101,7 +101,7 @@ static void FE_CrAP_ResetSliders(SaveProfile* pProfile) {
 // Unlocks a golfer and lets the commentary know.
 void UserInfo_UnlockGolfer(int nProfile, int golferID) {
     gpSaveData[nProfile].aGolferUnlocked[golferID] = 1;
-    EVENT_Trigger(nProfile, EVENT_UNLOCKED_NEW_CHARACTER, NULL, -1);
+    EVENT_Trigger(nProfile, kEventID_UnlockedNewCharacter, NULL, -1);
 }
 
 void UserInfo_SetUserFlag(SaveProfile* pProfile, int flagType, u8 bVal) {
@@ -130,7 +130,7 @@ u8 UserInfo_IsGolferAvailable(int nProfile, int golferID) {
 // Unlocks a course and lets the commentary know.
 void UserInfo_UnlockCourse(int nProfile, int courseID) {
     gpSaveData[nProfile].aCourseUnlocked[courseID] = 1;
-    EVENT_Trigger(nProfile, EVENT_UNLOCKED_NEW_COURSE, NULL, -1);
+    EVENT_Trigger(nProfile, kEventID_UnlockedNewCourse, NULL, -1);
 }
 
 u8 UserInfo_IsCourseUnlocked(int nProfile, int courseID) {

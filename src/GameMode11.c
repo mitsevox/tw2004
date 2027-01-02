@@ -102,8 +102,8 @@ u8  gLessonSwingCommitted;          // the backswing passed its mark; lesson 11'
 u8  gLessonQuitChosen;              // after lesson 7: the player chose to stop
 u8  gLessonContinueChosen;          // after lesson 7: the player chose to go on
 u8  gLessonWaitingForLine;          // step 1 is waiting for the coach's line to end
-u8  gLessonBoostUsed;               // this try used a power boost (event 45): lesson 10
-u8  gLessonSpinUsed;                // this try used spin (event 46): lesson 11
+u8  gLessonBoostUsed;               // this try used a power boost (kEventID_TappaTappaTappa): lesson 10
+u8  gLessonSpinUsed;                // this try used spin (kEventID_SpinnaSpinnaSpinna): lesson 11
 
 static void Lessons_LoadHole(void);
 static void Lessons_RestartHole(void);
@@ -568,7 +568,7 @@ static inline int Hint(void) {
 // start another; 12 goes on to the next lesson (through 19 after lesson 7 and after the last one).
 // 1 waits for the line being spoken, 18 for the fade-out and 0 for any button (nothing sets it), each
 // then going to gLessonNextStep; 14 waits for the line and then ends the turn; 15 and 16 end the
-// turn (then 3 or 6); 13 quits (event 5). 19 waits for the camera, then after lesson 7 gives
+// turn (then 3 or 6); 13 quits (kEventID_EndGame). 19 waits for the camera, then after lesson 7 gives
 // profile 0 its first TOUR card level and asks whether to go on (17: on to lesson 8 or quit), and
 // after the last lesson waits for the closing line, fades out and quits. After the pause menu
 // closes, message 39 is sent first.
@@ -864,7 +864,7 @@ static void Lessons_Update(void) {
         break;
     case 13:
         gSession.bEndLoop = 1;
-        EVENT_Trigger(0, 5, 0, -1);
+        EVENT_Trigger(0, kEventID_EndGame, 0, -1);
         break;
     case 17:
         if (gLessonContinueChosen) {
@@ -900,8 +900,8 @@ static void Lessons_Update(void) {
 }
 
 // Whether the ball's flight gets its camera (CAMMODE_BALL_FLIGHT, STATEFUNC_SimulateInit): not during the
-// demonstration (step 5) of the tee-shot lessons 1, 8, 9 and 10, which is cut short at event 28
-// (Lessons_OnEvent); always otherwise.
+// demonstration (step 5) of the tee-shot lessons 1, 8, 9 and 10, which is cut short at
+// kEventID_TopOfArc (Lessons_OnEvent); always otherwise.
 u8 Lessons_AllowFlightCamera(void) {
     if (GM_GetModeType() == GM_Lessons_mode && gLessonStep == 5 &&
         (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == 8 || gLessonNum == 9)) {
@@ -1027,18 +1027,18 @@ static void Lessons_JudgeShot(void) {
     }
 }
 
-// Asked first by event.c's handlers with their event number; nonzero blocks the event's usual work
-// (0 outside mode 11). Event 10 picks the crowd reaction sound (2 in the tee-shot lessons 1, 8, 9
-// and 10 outside the demonstration, else 0); 29 clears gLessonSwingCommitted; 28 ends the
-// demonstration of a tee-shot lesson (its closing line, step 16); 32 and 34 end the shot, which is
-// judged (Lessons_JudgeShot); 46 (spin) and 45 (a power boost tap) are noted for lessons 11 and 10.
-// Blocked: events 28 (in that case), 32, 34, 45, 46, 4, and 0, 1, 3, 6, 7, 13..17, 20 and 21,
-// except 20 and 21 in lessons 6 and 7.
+// Asked by event.c's handlers with their event (EVENTID_e); nonzero blocks the event's usual work (0
+// outside mode 11). The hit picks the crowd reaction sound (2 in the tee-shot lessons 1, 8, 9 and 10
+// outside the demonstration, else 0); the first bounce clears gLessonSwingCommitted; the top of the arc
+// ends the demonstration of a tee-shot lesson (its closing line, step 16), and is blocked then; the ball
+// stopping or going out of bounds ends the shot, which is judged (Lessons_JudgeShot); spin and a power
+// boost tap are noted for lessons 11 and 10. These last four are blocked, and so are the events of the last
+// test, but for moving the target in lessons 6 and 7, and the end of a turn.
 u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     if (!Lessons_IsRunning()) {
         return 0;
     }
-    if (nEvent == 10) {
+    if (nEvent == kEventID_HitBall) {
         if (gLessonStep == 5) {
             Gaud_InitCrowdReactionSound(0, 0);
         } else if (gLessonNum == 1 || gLessonNum == 8 || gLessonNum == 9 || gLessonNum == 10) {
@@ -1048,39 +1048,42 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
         }
         return 0;
     }
-    if (nEvent == 29) {
+    if (nEvent == kEventID_FirstBounce) {
         gLessonSwingCommitted = 0;
         return 0;
     }
-    if (nEvent == 28 && gLessonStep == 5 &&
+    if (nEvent == kEventID_TopOfArc && gLessonStep == 5 &&
         (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == 8 || gLessonNum == 9)) {
         Lessons_PlayLine(2, 1);
         gLessonStep = 16;
         return 1;
     }
-    if (nEvent == 4) {
+    if (nEvent == kEventID_EndTurn) {
         return 1;
     }
-    if (nEvent == 32 || nEvent == 34) {
+    if (nEvent == kEventID_BallStop || nEvent == kEventID_OutOfBounds) {
         Lessons_JudgeShot();
         return 1;
     }
-    if (nEvent == 46) {
+    if (nEvent == kEventID_SpinnaSpinnaSpinna) {
         gLessonSpinUsed = 1;
         return 1;
     }
-    if (nEvent == 45) {
+    if (nEvent == kEventID_TappaTappaTappa) {
         gLessonBoostUsed = 1;
         return 1;
     }
-    if (gLessonNum == 7 && (nEvent == 20 || nEvent == 21)) {
+    if (gLessonNum == 7 && (nEvent == kEventID_MoveTargetForward || nEvent == kEventID_MoveTargetBack)) {
         return 0;
     }
-    if (gLessonNum == 6 && (nEvent == 20 || nEvent == 21)) {
+    if (gLessonNum == 6 && (nEvent == kEventID_MoveTargetForward || nEvent == kEventID_MoveTargetBack)) {
         return 0;
     }
-    if (nEvent == 13 || nEvent == 14 || nEvent == 15 || nEvent == 16 || nEvent == 17 || nEvent == 20 ||
-        nEvent == 21 || nEvent == 0 || nEvent == 1 || nEvent == 3 || nEvent == 6 || nEvent == 7) {
+    if (nEvent == kEventID_NextClub || nEvent == kEventID_PrevClub || nEvent == kEventID_NextShotType ||
+        nEvent == kEventID_PrevStance || nEvent == kEventID_NextStance ||
+        nEvent == kEventID_MoveTargetForward || nEvent == kEventID_MoveTargetBack ||
+        nEvent == kEventID_BeginHole || nEvent == kEventID_EndHole || nEvent == kEventID_BeginTurn ||
+        nEvent == kEventID_ShotSetup || nEvent == kEventID_PreSwing) {
         return 1;
     }
     return 0;

@@ -162,7 +162,7 @@ void fn_80062B78(int nPlayer);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
-void fn_80062CB0(int a, u8 b);
+void GUI_SendMessage20(int nUISlot, u8 nValue);
 void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
@@ -1216,7 +1216,7 @@ int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else AI_SH
 u8   Lessons_IsShortBackswingLesson(void);                 // lesson 5 of mode 11
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);
-u8   Lessons_OnEvent(int nPlayer, int nEvent);  // an event (event.c's numbers) in a lesson; nonzero blocks it
+u8   Lessons_OnEvent(int nPlayer, int nEvent);  // an EVENTID_e in a lesson; nonzero blocks it
 u8   Lessons_IsLucky(int nPlayer);          // a CPU in game mode 11 is always lucky
 u8   Lessons_IsLessonAnim(char* szName);         // one of the lessons' animations
 char* Lessons_GetAnimName(void);        // the pre-shot clip the current lesson asks for, by name

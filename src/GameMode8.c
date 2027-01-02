@@ -571,18 +571,19 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
         GUI_ShowTogglePlayer2UI(1);
     }
     SpeedGolf_SendMessage19(gPlayers[nPlayer].nUISlot, 1);
-    fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+    GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
     GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
     gPlayers[nPlayer].nSGFlags &= ~(0x100000 | PLAYER_SG_RUNNING);
     SpeedGolf_ShowPoints(gPlayers[nPlayer].nUISlot, gPlayers[nPlayer].nSGPoints, 1);
     gSpeedGolfEventLogCount = 0;
 }
 
-// Golfer state 25, update: the countdown (nSGTimer) runs; player 0 triggers event 0x44 once (nSGFlags
-// bit 12) and plays comment 0x27 with 59 frames left. At 0 player 0 shows "go" (SpeedGolf_ShowGo),
-// starts the clock (message 17, 2), plays comment 0x26 and triggers event 0x45; every player then
-// gets 44 frames with bit 2 in place of bit 1 (SpeedGolfPoints_ClearStartFlags ends them in mode 7)
-// and goes to the shot setup (state 2) with the swing HUD on.
+// Golfer state 25, update: the countdown (nSGTimer) runs; player 0 triggers kEventID_SpeedgolfReady once
+// (nSGFlags bit 12) and plays comment 0x27 with 59 frames left. At 0 player 0 shows "go"
+// (SpeedGolf_ShowGo), starts the clock (message 17, 2), plays comment 0x26 and triggers
+// kEventID_SpeedgolfGo; every player then gets 44 frames with bit 2 in place of bit 1
+// (SpeedGolfPoints_ClearStartFlags ends them in mode 7) and goes to the shot setup (state 2) with the swing
+// HUD on.
 static void SpeedGolf_CountdownUpdate(int nPlayer) {
     gPlayers[nPlayer].nSGTimer--;
     if (gPlayers[nPlayer].nSGTimer == 59 && nPlayer == 0) {
@@ -594,7 +595,7 @@ static void SpeedGolf_CountdownUpdate(int nPlayer) {
                 SpeedGolf_ShowGo();
                 GameModeSkillZoneTimed_SetHudClock(2);
                 SpeedGolf_StartComment(0x26, COMMENT_PLAY_NOW);
-                EVENT_Trigger(nPlayer, 0x45, 0, 0);
+                EVENT_Trigger(nPlayer, kEventID_SpeedgolfGo, 0, 0);
             }
             gPlayers[nPlayer].nSGTimer = 44;
             gPlayers[nPlayer].nSGFlags ^= 6;
@@ -604,7 +605,7 @@ static void SpeedGolf_CountdownUpdate(int nPlayer) {
     } else if (nPlayer == 0) {
         if (!(gPlayers[nPlayer].nSGFlags & 0x1000)) {
             gPlayers[nPlayer].nSGFlags |= 0x1000;
-            EVENT_Trigger(nPlayer, 0x44, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_SpeedgolfReady, 0, 0);
         }
     }
 }
@@ -944,29 +945,29 @@ static void SpeedGolf_ReadSticks(int nPlayer) {
 
 // A human player's controls each frame of the run (SpeedGolf_RunUpdate), until both players have
 // finished the hole (SpeedGolfPoints_HoleFinished): the sticks (SpeedGolf_ReadSticks); the
-// INPUT_PLACE_BALL_ buttons trigger events 0x16 to 0x19 (EVENT_Trigger). The run tips
-// (SpeedGolf_ShowRunTip): with nSGFlags bit 21 (the first hole) tip 1 at once unless the stick is
-// already moving; with bit 22 or 23, tip 2 or 3 as soon as the stick moves, shown for 239 frames
-// (bit 24); otherwise tip 1 comes back after 179 frames without the stick and goes when it moves.
-// The pace fRunPace rises by gSpeedGolfPaceBoost with INPUT_RUN_PACE (nRunPaceIdleFrames back to 0),
-// else falls a frame by gSpeedGolfPaceDecay, or gSpeedGolfPaceIdleDecay once nRunPaceIdleFrames
-// passes gSpeedGolfPaceIdleTime seconds, scaled by the frame time; nRunPaceIdleFrames only counts
-// up in mode 7 (SpeedGolf_UpdatePlayers), so in mode 8 the pace always falls at the slow rate.
+// INPUT_PLACE_BALL_ buttons trigger kEventID_PlaceBallRotateLeft to kEventID_PlaceBallMoveTargetBack. The
+// run tips (SpeedGolf_ShowRunTip): with nSGFlags bit 21 (the first hole) tip 1 at once unless the stick is
+// already moving; with bit 22 or 23, tip 2 or 3 as soon as the stick moves, shown for 239 frames (bit 24);
+// otherwise tip 1 comes back after 179 frames without the stick and goes when it moves. The pace fRunPace
+// rises by gSpeedGolfPaceBoost with INPUT_RUN_PACE (nRunPaceIdleFrames back to 0), else falls a frame by
+// gSpeedGolfPaceDecay, or gSpeedGolfPaceIdleDecay once nRunPaceIdleFrames passes gSpeedGolfPaceIdleTime
+// seconds, scaled by the frame time; nRunPaceIdleFrames only counts up in mode 7 (SpeedGolf_UpdatePlayers),
+// so in mode 8 the pace always falls at the slow rate.
 static void SpeedGolf_UpdateHumanRun(int nPlayer) {
     f32 fStep;
     if (!SpeedGolfPoints_HoleFinished(nPlayer, 1)) {
         SpeedGolf_ReadSticks(nPlayer);
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x16, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateLeft, 0, -1);
         } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
                    & Input_uiMap(INPUT_PLACE_BALL_RIGHT, 1)) {
-            EVENT_Trigger(nPlayer, 0x17, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateRight, 0, -1);
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x18, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetForward, 0, -1);
         } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
                    & Input_uiMap(INPUT_PLACE_BALL_BACK, 1)) {
-            EVENT_Trigger(nPlayer, 0x19, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetBack, 0, -1);
         }
         if (gPlayers[nPlayer].nSGFlags & 0x200000) {
             gPlayers[nPlayer].nSGFlags &= ~0x200000;
@@ -1959,7 +1960,8 @@ static void SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir) {
     GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_BALL_DIRECTION, nSlot, nDir);
 }
 
-// Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with event 0x45).
+// Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with
+// kEventID_SpeedgolfGo).
 static void SpeedGolf_ShowGo(void) {
     GameMsg_SendInt(GAMEMSG_SPEED_GOLF_COUNTDOWN, 2);
 }

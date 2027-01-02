@@ -138,7 +138,7 @@ void GolfCamera_ProcessShotSetupCamera(View* pView, int nPlayer) {
 // else the ball's) and the offsets of the last shot of the current run (up to one of kind 6 or
 // 8..10; across and along swapped, one negated, for shots of type 0x15). Unless the golfer is in
 // shot setup, the look-at point moves along the current look direction to the aim point's distance.
-// Fires event 0x30.
+// Fires kEventID_StartCameraZoom.
 void GolfCamera_InitZoomToAimCamera(View* pView, int nPlayer) {
     f32 vAim[4];
     f32 v[4];
@@ -198,7 +198,7 @@ void GolfCamera_InitZoomToAimCamera(View* pView, int nPlayer) {
         Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
         GolfCam_Vec3Add(pCam, vDir, pSub);
     }
-    EVENT_Trigger(nPlayer, 0x30, NULL, -1);
+    EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
 }
 
 // The zoom-to-aim camera's tick: fly the camera to the goal GolfCamera_ZoomCamGetStartAndEndVecs works
@@ -303,7 +303,7 @@ void GolfCamera_ProcessZoomToAimCamera(View* pView, int nPlayer) {
         }
         pView->script.fModeProgress = 1.0f - fDist / fTotal;
     } else if (pView->script.fModeProgress >= 0.0f) {
-        EVENT_Trigger(nPlayer, 0x31, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
         pView->script.fModeProgress = 1.0f;
     } else if (gSession.nPaused == 0) {
         PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, gpCamTuning->fZoomToAimWaitBlur);
@@ -469,7 +469,7 @@ void GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer) {
             Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
             GolfCam_Vec3Add(pCam, vDir, pSub);
         }
-        EVENT_Trigger(nPlayer, 0x30, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
         vec4flt_Copy3(
                 RC_spGetRenderCtxCamera(
                              ViewController_GetRenderContext(
@@ -611,7 +611,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer) {
                 PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, fSlow);
             }
             if (bArrived) {
-                EVENT_Trigger(nPlayer, 0x31, NULL, -1);
+                EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
                 pView->script.fModeProgress = 1.0f;
             } else {
                 pView->script.fModeProgress = 1.0f - fDist / fTotal;
@@ -620,7 +620,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer) {
             f *= 1.0f - fDist / fTotal;
             pCam[1] = pView->customShot.vLook[1] + f;
         } else {
-            EVENT_Trigger(nPlayer, 0x31, NULL, -1);
+            EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
             pView->script.fModeProgress = 1.0f;
         }
         bHit = 0;
@@ -2035,12 +2035,12 @@ void GolfCamera_InitBallFlightCamera(View* pView, int nPlayer) {
         SKATime_Pause(&gPlayers[nPlayer].pCharacterAnim->anim);
         GolfCamera_CreateMatrixCamera(pView, pCam, pSub, nPlayer);
         pView->script.fModeProgress = 0.0f;
-        EVENT_Trigger(nPlayer, 0x32, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_StartMatrixCam, NULL, -1);
     } else if (GolfCamera_ChooseSuperZoomCam(pView, nPlayer)) {
         gGolfCamState->bSuperZoomCam = 1;
         SKATime_Pause(&gPlayers[nPlayer].pCharacterAnim->anim);
         GolfCamera_CreateSuperZoomCamera(pView, pCam, pSub, nPlayer);
-        EVENT_Trigger(nPlayer, 0x39, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_StartSuperZoomCam, NULL, -1);
     } else if (pView->nSpecialSwingType == SPECIALSWING_SLOW_BACKSWING || pView->nSpecialSwingType
                == SPECIALSWING_SLOW_DOWNSWING) {
         pView->script.pShot->fLength = 1.0f;
@@ -3313,8 +3313,8 @@ static f32 GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int 
     if (pView->script.pNextShot == NULL) {
         gGolfCamState->bMatrixCam = 0;
         SKATime_UnPause(&gPlayers[nPlayer].pCharacterAnim->anim);
-        EVENT_Trigger(nPlayer, 0x33, NULL, -1);
-        EVENT_Trigger(nPlayer, 0x3B, NULL, 1);
+        EVENT_Trigger(nPlayer, kEventID_EndMatrixCam, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, NULL, 1);
         pShot = pView->script.pShot->pPrev;
         if (pShot != NULL) {
             Mem_cpy(&pView->customShot, pShot, sizeof(CamShot));
@@ -3458,8 +3458,8 @@ static f32 GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, i
     if (pView->script.pNextShot == NULL && pView->script.fCamTime > 0.05f) {
         gGolfCamState->bSuperZoomCam = 0;
         SKATime_UnPause(&gPlayers[nPlayer].pCharacterAnim->anim);
-        EVENT_Trigger(nPlayer, 0x3A, NULL, -1);
-        EVENT_Trigger(nPlayer, 0x3B, NULL, 1);
+        EVENT_Trigger(nPlayer, kEventID_EndSuperZoomCam, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, NULL, 1);
         if (pView->script.pShot != NULL) {
             gGolfCamState->customShotA.fFovStart = gpCamTuning->fSuperZoomEndFov;
             gGolfCamState->customShotA.fFovEnd = gpCamTuning->fSuperZoomEndFov;

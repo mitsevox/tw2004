@@ -396,8 +396,8 @@ static void SW_vStateInitBackSwing(int nPlayer) {
 // replay mode (10), starts at once: state 1, SW_vStateInitBackSwing, character flag 1 cleared, the
 // trail emptied. A human starts on the frame either stick's y is pulled back past 160 (of 0..255,
 // centre 128): the stick used is kept in nStickUsed (the main stick when both are pulled), its rest
-// position becomes the centre sample (nCalibrateX/Y), event 0x2C fires, the backswing starts, the
-// trail is emptied and replay recording starts. While neither is pulled every rest position is held
+// position becomes the centre sample (nCalibrateX/Y), kEventID_BeganBackswing fires, the backswing starts,
+// the trail is emptied and replay recording starts. While neither is pulled every rest position is held
 // at 128.
 static u8 SW_vStateIdleSwing(int nPlayer) {
     Player* p          = &gPlayers[nPlayer];
@@ -426,7 +426,7 @@ static u8 SW_vStateIdleSwing(int nPlayer) {
             gPlayers[nPlayer].swing.nCalibrateX = gPlayers[nPlayer].swing.nRestX;
             gPlayers[nPlayer].swing.nStickUsed  = 0;
         }
-        EVENT_Trigger(nPlayer, 0x2C, 0, 0);
+        EVENT_Trigger(nPlayer, kEventID_BeganBackswing, 0, 0);
         SW_vStateInitBackSwing(nPlayer);
         SW_vUIBlurReset(nPlayer);
         REPLAY_RecordStart();
@@ -458,8 +458,8 @@ static inline int Swing_DeadZone(int v) {
 // the stick is back, its sample goes into the 25-sample ring and is the top for now, and the power
 // (SW_vSetSwingStrength) and the boost input (SW_vCheckForSwingBoost) are updated. Once the stick
 // comes forward to 96 or less (and the backswing is at least 0.1 along), the top is the ring's
-// furthest-back sample, the downswing animation (7) starts, event 0x2F fires, and it is state 3
-// with the impact sample seeded from this frame.
+// furthest-back sample, the downswing animation (7) starts, kEventID_BeganDownSwing fires, and it is state
+// 3 with the impact sample seeded from this frame.
 static u8 SW_vStateBackSwing(int nPlayer) {
     Player*    p;
     Character*   pObj;
@@ -595,7 +595,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
         Character_Set1630(pObj, 0.0f);
         Character_Set162C(pObj, 1.4f * Character_GetBackswing(pObj));
         pSw->nState = 3;
-        EVENT_Trigger(nPlayer, 0x2F, 0, 0);
+        EVENT_Trigger(nPlayer, kEventID_BeganDownSwing, 0, 0);
         pSw->nFollowThroughX = nX;
         pSw->nFollowThroughY = nY;
         pSw->nMishitX = nX;
@@ -630,8 +630,8 @@ static void SW_vStateInitBackSwingFigit(int nPlayer) {
 // and starts the boost's 1/12 s die timer. While the stick is steady the animation waggles 0.0076
 // either side of the pause time, kept between the start and top marks. When the stick is held near
 // centre (y at most 160, x within 64..192) for over 0.1 s the swing is abandoned: state 0,
-// animation 5, normal speed, event 9. The power (SW_vSetSwingStrength) is updated every frame, so a
-// long hold costs power.
+// animation 5, normal speed, kEventID_PracticeSwing. The power (SW_vSetSwingStrength) is updated every
+// frame, so a long hold costs power.
 static u8 SW_vStateBackSwingFigit(int nPlayer) {
     Player*    p;
     Character*   pObj;
@@ -677,7 +677,7 @@ static u8 SW_vStateBackSwingFigit(int nPlayer) {
             pSw->nState = 0;
             CharacterState_SetSKAState(pObj, CHARANIM_ADDRESS);
             SKATime_SetTimeScale(&pObj->anim, 1.0f);
-            EVENT_Trigger(nPlayer, 9, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_PracticeSwing, 0, 0);
         }
     }
     SW_vSetSwingStrength(nPlayer);
@@ -689,7 +689,7 @@ static u8 SW_vStateBackSwingFigit(int nPlayer) {
 // (squared distance over 300) from the centre sample, that reading becomes the follow-through and
 // mis-hit sample, so what counts is the last such reading before impact. When the animation reports
 // impact (nClampTag < 0): IK relaxed, state 5, SW_vImpact, spin allowed for a human outside a
-// replay, the mis-hit rumble on a pad outside a replay, and event 0x2B on a putt.
+// replay, the mis-hit rumble on a pad outside a replay, and kEventID_SpinWindowFinished on a putt.
 static u8 SW_vStateDownSwing(int nPlayer) {
     Player*    p;
     int        nController;
@@ -732,7 +732,7 @@ static u8 SW_vStateDownSwing(int nPlayer) {
             SW_vAdjustVibrationFromAttribute(nPlayer);
         }
         if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
-            EVENT_Trigger(nPlayer, 0x2B, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_SpinWindowFinished, 0, 0);
         }
         return 1;
     }
@@ -1545,7 +1545,7 @@ static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 
 // Every backswing frame, for a human with the power boost option on: each press of the boost button
 // (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (nPowerBoost)
-// by one, up to 8, and sends event 0x2D. A running
+// by one, up to 8, and fires kEventID_TappaTappaTappa. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
 static void SW_vCheckForSwingBoost(int nPlayer) {
@@ -1562,7 +1562,7 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     if ((uButtons & Input_uiMap(INPUT_POWER_BOOST, 0)) && fMag > 93.0f) {
         if (gPlayers[nPlayer].swing.nPowerBoost < SWING_MAX_POWER_BOOST) {
             (gPlayers[nPlayer].swing.nPowerBoost)++;
-            EVENT_Trigger(nPlayer, 0x2D, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_TappaTappaTappa, 0, 0);
         }
     }
     if (gPlayers[nPlayer].swing.fPowerBoostDieTime > 0.0f) {
@@ -1638,10 +1638,11 @@ void SW_vCloseSpinWindow(int nPlayer) {
 }
 
 // Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
-// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
-// raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
-// (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
-// y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
+// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) fires
+// kEventID_SpinnaSpinnaSpinna, raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the
+// stick as the direction (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the
+// direction at x 128, y 255 (full y deflection), which stays until a press with the stick out of that dead
+// zone.
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;
@@ -1650,7 +1651,7 @@ static void SW_vUpdateSpinControl(int nPlayer) {
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     if (!(uButtons & Input_uiMap(INPUT_SPIN, 0))) return;
     if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
-    EVENT_Trigger(nPlayer, 0x2E, 0, 0);
+    EVENT_Trigger(nPlayer, kEventID_SpinnaSpinnaSpinna, 0, 0);
     nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     nY = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     if (gPlayers[nPlayer].swing.nSpinBoost == 0) {

@@ -152,9 +152,9 @@ static f32 stateFunc_StrippedFn(f32 x) {
 // State 1 begins: addressing the ball. CAMMODE_STILL and the game's 0x20C hook; a fresh
 // AIBrain_InitialSetup when the game asks (gpGame+0x276, and it ends any replay); the glove comes off
 // for a putt; both views attached; the ball teed up on the tee and kept as it lies; distanceToPin stored;
-// events kEventID_PlayerEmotionUpdated and 3; GUI_ToggleUI(n, 1) for a CPU outside game type 8; and
-// if GM_DoPreshotAnimation says so, the pre-shot animation - 10 with a low-IQ penalty away from the
-// tee (unless Lessons_IsRunning()), else 1 - and CAMMODE_PRE_SHOT.
+// kEventID_PlayerEmotionUpdated and kEventID_BeginTurn; GUI_ToggleUI(n, 1) for a CPU outside game type 8;
+// and if GM_DoPreshotAnimation says so, the pre-shot animation - 10 with a low-IQ penalty away from the tee
+// (unless Lessons_IsRunning()), else 1 - and CAMMODE_PRE_SHOT.
 static void STATEFUNC_PreShotInit(int nPlayer) {
     Ball* pBall;
     int   nView, k;
@@ -209,7 +209,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     Physics_InitShotData(pBall);
     Mem_cpy(&gPlayers[nPlayer].estimatedBall, pBall, sizeof(Ball));
     gPlayers[nPlayer].distanceToPin = GameAnalysis_GetInitialDistanceToPin(nPlayer);
-    EVENT_Trigger(nPlayer, 3, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_BeginTurn, 0, -1);
     if (gSession.nGameType != GAMESTATE_IG_SHUTDOWN && PLR_IsAIPlayer(nPlayer)) {
         GUI_ToggleUI(nPlayer, 1);
     }
@@ -378,7 +378,7 @@ static void STATEFUNC_PreShotExit(int nPlayer) {
 // State 2, a shot begins. A CPU takes CAMMODE_SHOT_SETUP (when the mode has pre-shot
 // animations, nPreShotAnimationsMode) or CAMMODE_SWING; with them the golfer plays animation 2. The
 // ball is kept as it lies and marked stopped, the live ball's state cleared, the swing reset
-// (SW_vInitSwing), the target set up, distanceToPin stored and event 6 fired.
+// (SW_vInitSwing), the target set up, distanceToPin stored and kEventID_ShotSetup fired.
 static void STATEFUNC_ShotSetupInit(int nPlayer) {
     s32   nView;
     Ball* pBall;
@@ -413,7 +413,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
     }
     Physics_InitShotData(pBall);
     gPlayers[nPlayer].distanceToPin = GameAnalysis_GetInitialDistanceToPin(nPlayer);
-    EVENT_Trigger(nPlayer, 6, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_ShotSetup, 0, -1);
 }
 
 // ---- state 2: thinking ----------------------------------------------------------------------------
@@ -479,7 +479,7 @@ static void STATEFUNC_ShotSetupExit(int nPlayer) {
 // character; the swing reset unless the shot setup did it (tcsInitialized); CAMMODE_SWING; first-time
 // tips for a human (GUI_ShowHoleContestIntro 0/1/2 or CTIP_ShowCaddieTip, with gpGame+0x281); the phantom
 // starts; on the tee the tee goes in and every player's ball markers are set; the shot flags are
-// cleared; event 7.
+// cleared; kEventID_PreSwing.
 static void STATEFUNC_SwingInit(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     int   nView;
@@ -556,7 +556,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     gPlayers[nPlayer].usedMulligan = 0;
     gPlayers[nPlayer].tapInCheat = 0;
     gPlayers[nPlayer].replayFlags = 0;
-    EVENT_Trigger(nPlayer, 7, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_PreSwing, 0, -1);
     GameEffects_TargetGameBreakerTrigger(nPlayer);
     fn_80062B68(nPlayer);
 }
@@ -605,7 +605,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
         GolfCamera_ChooseSpecialSwing(pV, nPlayer);
         Gaud_SwingBallHit((u8)nPlayer);
         if (GolfCamera_GetSpecialSwingType(pV) == SPECIALSWING_NONE) {
-            EVENT_Trigger(nPlayer, 0x3B, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 0);
         }
         if (gpGame->bAllow3ShotCam != 0 &&
             (GolfCamera_Choose3ShotCam(pV, nPlayer) || GolfCamera_Choose3ScreenCam(pV, nPlayer) ||
@@ -638,7 +638,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             TARGET_SetupTarget(nPlayer);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+                GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
             }
             TARGET_ResetMomentums(nPlayer);
             CameraController_ResetAimMarkerInSwingCamera(
@@ -734,8 +734,8 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
 
 // State 11: the swing animation in slow motion. Nothing more until it passes its
 // SKATAG_BALL_HIT. Then in a replay the ball launches and it is state 12; otherwise once
-// GolfCamera_NumCompletedReplayCams(view) reaches GolfCamera_HowManyReplaySwings(view) event 0xA
-// fires, the ball launches and it is state 12; before that the slow-mo camera advances
+// GolfCamera_NumCompletedReplayCams(view) reaches GolfCamera_HowManyReplaySwings(view)
+// kEventID_HitBall fires, the ball launches and it is state 12; before that the slow-mo camera advances
 // (GolfCamera_PickNextSwingReplayCam) and one of two swing blends restarts.
 static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
@@ -752,7 +752,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
             SW_vImpact(nPlayer);
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else if (GolfCamera_NumCompletedReplayCams(pV) >= GolfCamera_HowManyReplaySwings(pV)) {
-            EVENT_Trigger(nPlayer, 0xA, &gPlayers[nPlayer].ball, 1);
+            EVENT_Trigger(nPlayer, kEventID_HitBall, &gPlayers[nPlayer].ball, 1);
             GolfCamera_Choose3ScreenCam(pV, nPlayer);
             SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pSkel);
             SW_vImpact(nPlayer);
@@ -790,9 +790,9 @@ static void STATEFUNC_ReplaySwingExit(int nPlayer) {
     GameEffects_SetSuperSlowMo(0, 0.0f, nPlayer);
     GolfCamera_DisableSlowMoSingCam();
     if (gSession.bReplay != 0) {
-        EVENT_Trigger(nPlayer, 0x3B, 0, 0);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 0);
     } else {
-        EVENT_Trigger(nPlayer, 0x3B, 0, 1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 1);
     }
 }
 
@@ -812,35 +812,35 @@ static void STATEFUNC_ZoomInit(int nPlayer) {
 }
 
 // State 3: held while INPUT_ZOOM_CAM is down (the phantom keeps working). The club, shot-type and
-// aim buttons fire events 0xD/0xE, 0xF and 0x12..0x15; once GolfCamera_IsZoomCamDone reports (flag from the
-// enter) the UI is told, once.
+// aim buttons fire their events (kEventID_NextClub to _NextShotType, _RotateLeft to _MoveTargetBack); once
+// GolfCamera_IsZoomCamDone reports (flag from the enter) the UI is told, once.
 static void STATEFUNC_ZoomUpdate(int nPlayer) {
     AICore_PhantomThink(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ZOOM_CAM, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_NEXT_CLUB, 0))) {
-            EVENT_Trigger(nPlayer, 0xD, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_NextClub, 0, -1);
         } else {
             if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PREV_CLUB, 0))) {
-                EVENT_Trigger(nPlayer, 0xE, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PrevClub, 0, -1);
             }
         }
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_SHOT_TYPE, 0))) {
-            EVENT_Trigger(nPlayer, 0xF, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_NextShotType, 0, -1);
         }
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_LEFT, 1))) {
-            EVENT_Trigger(nPlayer, 0x12, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_RotateLeft, 0, -1);
         } else {
             if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_RIGHT, 1))) {
-                EVENT_Trigger(nPlayer, 0x13, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_RotateRight, 0, -1);
             }
         }
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_FORWARD, 1))) {
-            EVENT_Trigger(nPlayer, 0x14, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_MoveTargetForward, 0, -1);
         } else {
             if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_BACK, 1))) {
-                EVENT_Trigger(nPlayer, 0x15, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_MoveTargetBack, 0, -1);
             }
         }
     }
@@ -856,7 +856,7 @@ static void STATEFUNC_ZoomUpdate(int nPlayer) {
 
 static void STATEFUNC_ZoomExit(int nPlayer) {
     int nView;
-    EVENT_Trigger(nPlayer, 0x31, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, 0, -1);
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SWING, nPlayer, nView);
@@ -886,31 +886,31 @@ static void STATEFUNC_ElevatorInit(int nPlayer) {
 }
 
 // State 4: held while INPUT_ELEVATOR_CAM is down (the phantom keeps working). The club and aim
-// buttons fire events 0xD/0xE and 0x12..0x15.
+// buttons fire their events (kEventID_NextClub, _PrevClub, _RotateLeft to _MoveTargetBack).
 static void STATEFUNC_ElevatorUpdate(int nPlayer) {
     AICore_PhantomThink(nPlayer);
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_ELEVATOR_CAM, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_NEXT_CLUB, 0)) {
-            EVENT_Trigger(nPlayer, 0xD, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_NextClub, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PREV_CLUB, 0)) {
-                EVENT_Trigger(nPlayer, 0xE, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PrevClub, 0, -1);
             }
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x12, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_RotateLeft, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_RIGHT, 1)) {
-                EVENT_Trigger(nPlayer, 0x13, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_RotateRight, 0, -1);
             }
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x14, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_MoveTargetForward, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_BACK, 1)) {
-                EVENT_Trigger(nPlayer, 0x15, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_MoveTargetBack, 0, -1);
             }
         }
     }
@@ -1107,24 +1107,24 @@ static void STATEFUNC_KneeCamInit(int nPlayer) {
 }
 
 // State 8 (CAMMODE_KNEE): pops once INPUT_KNEE_CAM is released; while it is held, the aim buttons fire
-// events 0x12..0x15. INPUT_KNEE_CAM_ZOOM held calls GolfCamera_ZoomGreenCamera, else
-// GolfCamera_UnZoomGreenCamera.
+// kEventID_RotateLeft to kEventID_MoveTargetBack. INPUT_KNEE_CAM_ZOOM held calls
+// GolfCamera_ZoomGreenCamera, else GolfCamera_UnZoomGreenCamera.
 static void STATEFUNC_KneeCamUpdate(int nPlayer) {
     if (!(Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_KNEE_CAM, 1))) {
         GOLFERSTATE_Pop(nPlayer);
     } else {
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x12, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_RotateLeft, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_RIGHT, 1)) {
-                EVENT_Trigger(nPlayer, 0x13, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_RotateRight, 0, -1);
             }
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x14, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_MoveTargetForward, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_AIM_BACK, 1)) {
-                EVENT_Trigger(nPlayer, 0x15, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_MoveTargetBack, 0, -1);
             }
         }
     }
@@ -1192,7 +1192,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+                GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
             }
         }
         gpGame->pfnResetShot(nPlayer);
@@ -1830,14 +1830,14 @@ static void STATEFUNC_WaitUpdate(int nPlayer) {
     CameraController_IsFadeOn(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]));
 }
 
-// State 20: the hole flyover. Event 0x4A, CAMMODE_FLY_BY full screen with a fade in on this player's
-// view, every other player's views detached, this player attached to both of its views, moved to
+// State 20: the hole flyover. kEventID_FlyByEvent, CAMMODE_FLY_BY full screen with a fade in on this
+// player's view, every other player's views detached, this player attached to both of its views, moved to
 // the ball, AIBrain_InitialSetup with the character updated, animation 1.
 static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     int   i, k;
 
-    EVENT_Trigger(nPlayer, 0x4A, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_FlyByEvent, 0, -1);
     ViewController_TurnOnViewController(gPlayers[nPlayer].viewControllerID[0], 1);
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
                                    CAMMODE_FLY_BY,
@@ -1926,7 +1926,7 @@ static void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
     int   nView;
     int   k, j;
     u8    bShared;
-    EVENT_Trigger(nPlayer, 0x4A, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_FlyByEvent, 0, -1);
     for (k = 0; k < 2; k++) {
         pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[k]);
         bShared = 0;
@@ -2058,8 +2058,9 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
 
 // State 22 every frame. INPUT_DROP_BALL with the "ball can be placed" flag: the ball is dropped at the
 // placement point (the tee box gets Physics_InitBall too), Pos follows it, and it is state
-// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire events 0x16..0x19, and
-// INPUT_MULLIGAN off the tee takes a mulligan (if allowed).
+// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire
+// kEventID_PlaceBallRotateLeft to kEventID_PlaceBallMoveTargetBack, and INPUT_MULLIGAN off the tee takes a
+// mulligan (if allowed).
 static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_DROP_BALL, 0)) {
         Ball*   pBall;
@@ -2077,17 +2078,17 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     } else {
         GameModePractice_ReadPlaceBallSticks(nPlayer);
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x16, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateLeft, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_RIGHT, 1)) {
-                EVENT_Trigger(nPlayer, 0x17, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateRight, 0, -1);
             }
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x18, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetForward, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_BACK, 1)) {
-                EVENT_Trigger(nPlayer, 0x19, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetBack, 0, -1);
             }
         }
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_MULLIGAN, 0)) &&
@@ -2192,8 +2193,10 @@ void GUI_ToggleTargetInfo(int screen, u8 show) {
     GameMsg_Send2Ints(GAMEMSG_TOGGLE_TARGET_INFO, screen, show);
 }
 
-void fn_80062CB0(int a, u8 b) {
-    GameMsg_Send2Ints(0x14, a, b);
+// Game message 20 with a HUD slot (Player.nUISlot) and a byte. Every caller sends 1: in split screen when
+// the club, the kind of shot or the target changes, and as the countdown to speed golf starts.
+void GUI_SendMessage20(int nUISlot, u8 nValue) {
+    GameMsg_Send2Ints(20, nUISlot, nValue);
 }
 
 void GUI_ShowReplayLogo(u8 show) {
