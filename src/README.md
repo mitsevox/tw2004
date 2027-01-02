@@ -499,6 +499,7 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 | EASportsBio.c | EA | the game's side of EA Sports Bio |
 | EASBStorage.c | ours | the lower half of the EA Sports Bio library: its records, the Bio's level, the memory-card operations (may be several EA files) |
 | EASB.c | ours (the library's file tag) | EA Sports Bio's public calls |
+| NGC/EASB/llEASB.c | ours | EA Sports Bio's GameCube part: describes its save file, a picture's BMP header |
 | Common/Checksum/ChecksumCRC32.c | EA | EA shared file library (ProDG GCC build): CRC32 |
 | Common/Crypt/CryptXOR.c | EA | EA shared file library: the XOR cipher that scrambles the save's records |
 | Common/SharedFileIO/SharedFileIO.c | EA | EA shared file library: the cross-platform save I/O |

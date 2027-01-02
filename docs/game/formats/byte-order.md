@@ -109,7 +109,7 @@ The memory card
 Other byte-order facts
 ----------------------
 
-- SharedFileIO.c:101: `gSFIODefaultDescriptor` is a big-endian BMP header (128x128, 8-bit).
+- llEASB.c: `gEASBBitMapFileHeader` is a BMP header (128x128, 8-bit), little-endian as in any BMP.
 - A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
   width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),

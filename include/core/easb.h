@@ -66,11 +66,12 @@ typedef enum EASBSlotKind {
 #define EASB_NEED_NO_FILE 1     // no file may be open
 #define EASB_NEED_ANY 2         // either
 
+#define EASB_IMAGE_HEADER_SIZE 0x36     // a BMP's file and info headers
 #define EASB_IMAGE_NUM_COLORS 256
 
 // A game's picture in the Bio: a Windows BMP.
 typedef struct EASBImage_t {
-    u8 aBitMapFileHeader[0x36];     // 0x0000
+    u8 aBitMapFileHeader[EASB_IMAGE_HEADER_SIZE];   // 0x0000
     u8 aColorTable[EASB_IMAGE_NUM_COLORS * 4];  // 0x0036: blue, green, red and an unused byte for each
     u8 aData[0x4000];               // 0x0436: 128x128 pixels, 8 bits each
 } EASBImage_t;
@@ -196,12 +197,8 @@ typedef u32 EASTimeT;
 
 // TibExt.c: the library's memory and clock. The heap id is not used: memory comes from the game's current
 // heap (Circular_GetCurrentMemType).
-// The shared file library passes TibExtMemAlloc two arguments more and has its own prototypes
-// (Common/TibExtMem.h).
-#ifndef COMMON_TIBEXTMEM_H
 void* TibExtMemAlloc(u32 uID, u32 uSize, u32 uAlign);
 void TibExtMemFree(u32 uID, void* pMem, u32 uSize, u32 uAlign);
-#endif
 EASTimeT TibExtCurrentTimeGet(void);        // the console's clock
 
 // SharedFileIOCallbacks.c: the memory-card callbacks.
@@ -232,7 +229,7 @@ typedef struct EASBStorageArgs {
     EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
     EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (EASB_RunReadImagesStep)
     EASBImage_t* pImage;            // 0x10
-    void* pHeader;                  // 0x14: the save's comment and icon block (fn_8016CFF8_SetSaveDescriptor)
+    void* pHeader;                  // 0x14: the save's comment and icon block (EASB_SetSystemData)
     SFIODeviceE eDevice;            // 0x18: where to create the file
 } EASBStorageArgs;                  // size 0x1C
 
@@ -335,6 +332,10 @@ typedef struct EASBStorage {
 LAYOUT_ASSERT(EASBStorage, 0x1A8);
 
 extern EASBStorage* gpEASBStorage;
+
+// NGC/EASB/llEASB.c: the GameCube part.
+EASBErrorE EASB_SetSystemData(void* pHeader);
+const u8* EASB_GetBitMapFileHeader(void);
 
 // EASBStorage.c
 EASBErrorE EASB_CheckProduct(EASBProduct* pProduct);

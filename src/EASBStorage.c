@@ -1508,7 +1508,7 @@ static EASBErrorE EASB_RunCreateStep(EASBProcessE* peProcess) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = fn_8016CFF8_SetSaveDescriptor(gpEASBStorage->args.pHeader);
+        eError = EASB_SetSystemData(gpEASBStorage->args.pHeader);
         if (eError == EASB_ERROR_NONE) {
             eError = EASB_ErrorFromTagError(TagFileCreateStart("EASB", gpEASBStorage->args.eDevice,
                                                                SFIO_SORT_ASCENDING));
@@ -2212,7 +2212,7 @@ EASBErrorE EASB_CalcFileSize(u32* pnSize, u8 bOnCard) {
     if (bOnCard == 1) {
         systemData.uNumBytesData = *pnSize;
         systemData.uNumBytesIcon = SFIO_HEADER_SIZE;
-        fn_8017124C(&systemData, pnSize, &nEntries);
+        SFIOCalculateSaveSize(&systemData, pnSize, &nEntries);
     }
     return EASB_ERROR_NONE;
 }
