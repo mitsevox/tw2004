@@ -137,9 +137,8 @@ order	area	file	task	scope	state
 134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	open
 135	Characters	SkinPart.c	whole-file review	the whole file	open
 136	Characters	char_state.c	pass	the whole file	done
-137	Characters	Skin.c	chunk 1/2	SKN_DrawShadowParts .. SKN_SwapDescHeader	open
-138	Characters	Skin.c	chunk 2/2	SkinDesc_GetMesh .. SKN_Create	open
-139	Characters	Skin.c	whole-file review	the whole file	open
+137	Characters	CharRend.c	pass	the whole file	open
+138	Characters	Skin.c	pass	the whole file	open
 140	Characters	char.c	chunk 1/5	char_StrippedFn .. Character_SetPreferedPos	open
 141	Characters	char.c	chunk 2/5	fn_800187CC_Read .. Character_BeginLoadTexturesCallbackIG	open
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	open
@@ -331,7 +330,7 @@ order	area	file	task	scope	state
 323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_OrderConstants .. Ter_ComputeLODBinCounts	done
 324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_OrderConstants4 .. Ter_SetObjectRenderState	done
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdCheerAnimation .. Ter_DrawGrassGroundLayer3	done
-326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. CharacterRender_RenderSetup	open
+326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. SF_vSetSunColor	done
 327	Rendering	GoTerrain.c	whole-file review	the whole file	open
 328	Rendering	GoGrass.c	pass	the whole file	done
 329	Rendering	unsorted/sweep_8009B314.c	fold	prove its file and fold it in	done

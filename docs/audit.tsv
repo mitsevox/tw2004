@@ -11,6 +11,7 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
+CharRend.c	open		
 CharSliders.c	done	53d31e1d	claude-review
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review

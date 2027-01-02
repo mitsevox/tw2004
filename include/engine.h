@@ -245,6 +245,7 @@ f32  Misc_RandFuncf(eRandomType type);  // a float in [0, 1)
 
 f32  Math_Sqrtf(f32 x);                // square root (Skeleton.c); x itself when x <= 0
 f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
+f32  Math_Floor(f32 x);                // floor, as a float (GoTerrain.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 double pow(double x, double y);
@@ -1186,7 +1187,7 @@ typedef struct ParticleSystem {
 LAYOUT_ASSERT(ParticleSystem, 0xAC);
 
 // A shader object: a mesh a module fills and draws each frame through the
-// dynamic hooks of its type (gSDShaderObjectInterfaces; Skin.c's SD_InitShaderObject sets it up,
+// dynamic hooks of its type (gSDShaderObjectInterfaces; CharRend.c's SD_InitShaderObject sets it up,
 // SD_FreeShaderObject frees it, SD_FillShaderObject fills it, SD_DrawShaderObject draws it).
 typedef struct ShaderObject ShaderObject;
 
@@ -1205,7 +1206,7 @@ struct ShaderObject {
 };
 LAYOUT_ASSERT(ShaderObject, 0x28);
 
-// Skin.c: a dynamic shader object of type nType (a row of gSDShaderObjectInterfaces), made from what its
+// CharRend.c: a dynamic shader object of type nType (a row of gSDShaderObjectInterfaces), made from what its
 // type's hook reads from pDesc, drawn and freed.
 void SD_InitShaderObject(ShaderObject* pObj, int nType, const void* pDesc);
 void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n);     // data through its fill hook
@@ -1984,6 +1985,15 @@ void RenderState_Flush(void);
 void DS_vSetZBufferMode(DS_ECompareFunctions eZBufferMode);
 void DS_vEnableZBufferUpdate(int bZBufferUpdate);
 void DS_vSetAlphaTestMode(int bAlphaTestEnable, DS_ECompareFunctions eAlphaMode, int nAlphaRefValue);
+
+// GoTerrain.c: more setters, whose values RenderState_Flush hands to GX.
+void RenderState_SetConstantAlphaOn(u8 bOn);
+void RenderState_SetConstantAlpha(u8 nAlpha);
+void RenderState_SetBlendFactors(int nBlendSrc, int nBlendDst);     // GX_BL_*
+void RenderState_SetClipMode(int nClipMode);    // GX_CLIP_*
+void RenderState_SetFogStart(f32 fStart);
+void RenderState_SetFogEnd(f32 fEnd);
+void RenderState_SetFogColor(u8 nRed, u8 nGreen, u8 nBlue);
 
 // LLInput_Gc.c: the four controllers.
 extern Controllers gControllers;

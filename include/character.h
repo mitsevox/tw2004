@@ -941,7 +941,7 @@ typedef struct Character {
                                 //         (CharSliders.c), NULL when its file has none
     void (*pfnPreBones)(void);  // 0x17B0  called by Character_UpdateAnimation before the bones are
                                 //         transformed; cleared by Character_Create
-    s8    nView;                // 0x17B4  the view Skin.c poses the skins for and picks their parts in
+    s8    nView;                // 0x17B4  the view CharRend.c poses the skins for and picks their parts in
                                 //         (the Skin.apOverride index, SkinPart_BeginDraw); cleared
                                 //         by Character_Create
     u8    unk17B5[0x17B8 - 0x17B5];
