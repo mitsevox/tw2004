@@ -223,9 +223,9 @@ order	area	file	task	scope	state
 220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
 221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	done
 223	Save data	Common/Crypt/CryptXOR.c	pass	the whole file	done
-224	Save data	gbacable.c	chunk 1/2	Gba_CalcCheckByte .. Gba_StepPorts	open
-225	Save data	gbacable.c	chunk 2/2	Gba_GetProbeSlot .. Gba_UpdateLinkState	open
-226	Save data	gbacable.c	whole-file review	the whole file	open
+224	Save data	gbacable.c	chunk 1/2	Gba_CalcCheckByte .. Gba_StepPorts	done
+225	Save data	gbacable.c	chunk 2/2	Gba_GetProbeSlot .. Gba_UpdateLinkState	done
+226	Save data	gbacable.c	whole-file review	the whole file	done
 227	Save data	Common/Checksum/ChecksumCRC32.c	pass	the whole file	done
 228	Save data	TibExt.c	pass	the whole file	done
 228	Save data	SharedFileIOCallbacks.c	pass	the whole file	done
