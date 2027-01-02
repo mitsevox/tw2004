@@ -5425,9 +5425,9 @@ static void GM_vGbaStartLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_START);
 }
 
-// Front-end message 593: link state 6: Gba_UpdateLinkState then takes the amount message 624 set
-// (Gba_GetCashToMove) from the Game Boy Advance into the current profile, has the GBA
-// save its cash and goes to state 7.
+// Front-end message 593: GBALINK_TAKE_CASH: Gba_UpdateLinkState then takes the amount message 624 set
+// (Gba_GetCashToMove) from the Game Boy Advance into the current profile, has the GBA save its cash
+// and goes to GBALINK_CASH_TAKEN.
 static void GM_vGbaTakeCash(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_TAKE_CASH);
 }
@@ -5510,11 +5510,11 @@ static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 623: reads what the Game Boy Advance holds into the words pArgs[0..4] point at:
 // its cash (GbaChannel.nGbaCash), then its four stats in GbaStat's order (GbaChannel.nGbaStat), each
-// sent the current profile's value in exchange. It stops once a
-// command fails (link state 18) or no link state is set (-1). Then gbacable.c's gGbaReadPending is
-// cleared, and if gGbaUndoTransfer is set a link state of 7 becomes 12 (send the cash back) and 9
-// becomes 13 (copy the stats into the profile) and gGbaUndoTransfer is cleared; nothing in this
-// build sets gGbaUndoTransfer.
+// sent the current profile's value in exchange. It stops once a command fails (GBALINK_FAILED), and
+// reads nothing when the link was never started (GBALINK_NOT_STARTED). Then gbacable.c's
+// gGbaReadPending is cleared, and if gGbaUndoTransfer is set GBALINK_CASH_TAKEN becomes
+// GBALINK_SEND_CASH (send the cash back), GBALINK_STATS_SWAPPED becomes GBALINK_RESTORE_STATS (copy
+// the saved stats into the profile) and gGbaUndoTransfer is cleared; nothing sets gGbaUndoTransfer.
 static void GM_vGbaReadCashAndStats(MsgArg* pArgs, MsgArg* pResult) {
     u32 i;
 

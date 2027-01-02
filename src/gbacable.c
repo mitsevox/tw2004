@@ -351,7 +351,8 @@ static void GbaOpen(s32 nChan) {
 
 // GBASTEP_OPEN: resets the GBA, runs the handshake and opens the link. A failed reset leaves the port
 // and the link state as they are, so the next poll tries again. A failed handshake also leaves the
-// port in this step, but Gba_UpdateLinkState does not poll in GBALINK_NO_CONTEXT.
+// port in this step, but Gba_UpdateLinkState does not poll in GBALINK_NO_CONTEXT: in that state only a
+// loop that waits (GO_vMinimalMainLoop) or the menus' read (GM_vGbaReadCashAndStats) tries again.
 static void Gba_ResetAndOpen(s32 nChan) {
     if (GBAReset(nChan, &gGbaChannels[nChan].uStatus) == GBA_READY) {
         if (GbaReadContext(nChan)) {
@@ -488,7 +489,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             nStat = 0;
             break;
         }
-        uCmd = ((nStatID + FROMGC_REQUEST_STATS) << 24) | nStat;
+        uCmd = GBA_COMMAND(nStatID + FROMGC_REQUEST_STATS) | nStat;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_STATS' (chan=%d).\n",
                      nChan);
@@ -734,8 +735,8 @@ static void Gba_ReadPads(void) {
 // ---- the link's setup, its poll and state, and the menus' getters and setters ----
 
 // Sets the link code up (GM_vGbaStartLink): keeps the disc's ID (gpGbaDiscID) and the start tick
-// (gGbaInitTick), unlinks every port and makes its key (Gba_InitChannels), and starts the GBA
-// library (GBAInit).
+// (gGbaInitTick), unlinks every port and makes its position word (Gba_InitChannels), and starts the
+// GBA library (GBAInit).
 void Gba_Init(void) {
     gpGbaDiscID = DVDGetCurrentDiskID();
     gGbaInitTick = OSGetTick();
