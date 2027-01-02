@@ -1,14 +1,14 @@
 // SharedFileIO.c: EA's shared file library. It opens, creates, reads, writes, closes and deletes a save
 // file on the memory card, a step at a time.
 
-#include "Common/SharedFileIO.h"
+#include "Common/TagFile.h"
 #include "Common/TibExtMem.h"
 
 SFIOActionDataT* SFIO_pActionData = NULL;
 SFIOLibraryDataT* SFIO_pLibData = NULL;
 
 extern void  fn_8012C8D0(u32* pSize, int unused);   // adds up the save's record sizes
-extern int   EASB_ErrorFromTagError(int eError);
+extern int   EASB_ErrorFromTagError(TagErrorE eTagError);
 static u32 SFIOGetHeaderSize(void);
 static int SFIONumDevicesInMask(u16 uDeviceMask);
 static int SFIOFirstDeviceFromMask(u16 uDeviceMask);
@@ -24,14 +24,14 @@ static const u32 gSFIODefaultDescriptor[14] = {
 // size the host fills in.
 int fn_8016CFF8_SetSaveDescriptor(void* pHeader) {
     SFIOSystemDataT desc;
-    int eTagError = 0;
+    TagErrorE eTagError = TAG_ERROR_NONE;
     int eError = 0;
     if (pHeader == NULL) return 3;
     desc.pIconBuffer = pHeader;
     desc.uNumBytesIcon = SFIO_HEADER_SIZE;
     desc.uNumBytesExtra = 0;
     fn_8012C8D0(&desc.uNumBytesData, 0);
-    eTagError = TagFile_SetDescriptor(&desc);
+    eTagError = TagFileSetSystemData(&desc);
     eError = EASB_ErrorFromTagError(eTagError);
     return eError;
 }
@@ -607,7 +607,7 @@ BOOL SFIOIsInitialized(void) {
 }
 
 // pDevices: list of device types terminated by SFIO_DEVICE_INVALID (0..1 = a slot, 3 = both slots).
-SFIOErrorE SFIOInit(SFIODeviceE* pDevices, const SFIOCallbacksT* pFuncs, void* pAllocator) {
+SFIOErrorE SFIOInit(SFIODeviceE* pDevices, const SFIOCallbacksT* pFuncs, u32 uMemID) {
     SFIODeviceE* pEntry = NULL;
     u8 uCount = 0;
     if (SFIOIsInitialized()) return SFIO_ERROR_INITIALIZED;
@@ -624,12 +624,12 @@ SFIOErrorE SFIOInit(SFIODeviceE* pDevices, const SFIOCallbacksT* pFuncs, void* p
                   && pFuncs->GetFileCallback)) return SFIO_ERROR_INVALIDPARAMETERS;
     if (SFIO_pLibData != NULL || SFIO_pActionData != NULL) return SFIO_ERROR_INITIALIZED;
 #line 2157
-    SFIO_pLibData = TibExtMemAlloc(pAllocator, sizeof(SFIOLibraryDataT), 4, __FILE__, __LINE__);
+    SFIO_pLibData = TibExtMemAlloc(uMemID, sizeof(SFIOLibraryDataT), 4, __FILE__, __LINE__);
     if (SFIO_pLibData == NULL) return SFIO_ERROR_OUTOFMEMORY;
 #line 2162
-    SFIO_pActionData = TibExtMemAlloc(pAllocator, sizeof(SFIOActionDataT), 4, __FILE__, __LINE__);
+    SFIO_pActionData = TibExtMemAlloc(uMemID, sizeof(SFIOActionDataT), 4, __FILE__, __LINE__);
     if (SFIO_pActionData == NULL) return SFIO_ERROR_OUTOFMEMORY;
-    SFIO_pLibData->pAllocator = pAllocator;
+    SFIO_pLibData->uMemID = uMemID;
     SFIO_pLibData->uDeviceMask = 0;
     pEntry = pDevices;
     while (*pEntry != SFIO_DEVICE_INVALID) {
@@ -694,9 +694,9 @@ SFIOErrorE SFIOShutdown(void) {
     SFIO_pLibData->Callbacks.GetFileCallback = NULL;
     SFIO_pActionData->eAction = SFIO_ACTION_NONE;
     SFIO_pActionData->eSubAction = SFIO_SUBACTION_NONE;
-    TibExtMemFree(SFIO_pLibData->pAllocator, SFIO_pActionData, sizeof(SFIOActionDataT), 4);
+    TibExtMemFree(SFIO_pLibData->uMemID, SFIO_pActionData, sizeof(SFIOActionDataT), 4);
     SFIO_pActionData = NULL;
-    TibExtMemFree(SFIO_pLibData->pAllocator, SFIO_pLibData, sizeof(SFIOLibraryDataT), 4);
+    TibExtMemFree(SFIO_pLibData->uMemID, SFIO_pLibData, sizeof(SFIOLibraryDataT), 4);
     SFIO_pLibData = NULL;
     return SFIO_ERROR_NONE;
 }

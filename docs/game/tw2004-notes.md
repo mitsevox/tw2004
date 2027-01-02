@@ -120,21 +120,20 @@ pointer, `b` BOOL, `s` short), `BOOL` is a byte, and `SFIO_ASSERT(cond)` expands
 A save is a sequence of records. Each is a 12-byte header and its payload, padded to the device's
 block size (8 KiB on the memory card):
 
-    u32 uTag        record identifier
-    u32 uSize       payload size in bytes
-    u32 uChecksum   CRC32 of the payload
+    TagT Tag                  record identifier, four characters
+    u32 uNumBytes             payload size in bytes
+    SFIOSignatureT Checksum   CRC32 of the payload
 
 An unused header slot holds the 12-byte string `"TAG SENTINEL"`. Headers and payloads are
-XOR-ciphered with a key the game passes to `TagFile_Init`.
+XOR-ciphered with a key the game passes to `TagFileInit`.
 
 In memory the library keeps a map, an array of `{tag, offset, size, checksum}` built as records are
-written or, on load, by walking the file header by header. `TagFile_End` stores the CRC32 of the
-map; on load it is recomputed and a mismatch is error 9. Records with the same tag are addressed by
-index (`TagFile_Read(pSession, uTag, uIndex, ...)`).
+written or, on load, by walking the file header by header. `TagFileCloseStart` stores the CRC32 of the
+map; a reopen recomputes it, and a mismatch is `TAG_ERROR_IDMISMATCH`. Records with the same tag are
+addressed by index (`TagFileReadStart(pDescriptor, Tag, uOccurence, ...)`).
 
-Error codes: 1 already initialised, 2 not initialised, 4 bad parameter, 5 map full, 6 out of
-memory, 7 tag not found, 8 busy, 9 bad map checksum, 0xA bad payload checksum, 0xB bad header,
-0x6E size mismatch. Errors from the layers below are offset: SFIO + 100, cipher + 200, checksum + 300.
+The error codes are `TagErrorE` in `include/Common/TagFile.h`. Errors from the layers below are offset:
+SFIO + 100, cipher + 200, checksum + 300.
 
 ### The save profile
 

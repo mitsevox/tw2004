@@ -2273,7 +2273,7 @@ NGC/SharedFileIO/llSharedFileIO.c:
 Common/TagFile/TagFile.c:
 	.text       start:0x801730C8 end:0x80175F54
 	.rodata     start:0x8018655C end:0x801866D4
-	.sbss       start:0x80282A30 end:0x80282A38
+	.sbss       start:0x80282A30 end:0x80282A34
 
 dolphin/gba/GBA.c:
 	.text       start:0x80175F54 end:0x80176280

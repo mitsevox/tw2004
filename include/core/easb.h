@@ -202,7 +202,7 @@ typedef struct EASBStorageArgs {
     EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (fn_8012AE40)
     EASBImage* pImage;              // 0x10
     void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
-    int eDevice;                    // 0x18: where to create the file (TagFile_Create)
+    int eDevice;                    // 0x18: where to create the file (TagFileCreateStart)
 } EASBStorageArgs;                  // size 0x1C
 
 // One of the storage operations (gEASBStorageOps, by operation number): whether it starts the
@@ -224,7 +224,7 @@ extern EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1];
 // The storage code's state (gpEASBStorage, 0x1A8 bytes from fn_8012BD0C).
 typedef struct EASBStorage {
     SFIOCallbacksT callbacks;       // 0x000: a copy of EASBInitParams.pCallbacks
-    TagSession savedSession;        // 0x044: the open file's session, kept between operations
+    TagFileDescriptorT savedSession;    // 0x044: the open file, kept between operations
     u32 uHeapID;                    // 0x08C
     u8 bOpenedBefore;               // 0x090: the save file has been opened or created; the next open picks
                                     //        its operation by it
@@ -241,7 +241,7 @@ typedef struct EASBStorage {
     s32 nHeadState;                 // 0x0A4: 1 when the HEAD record is read or written, 2 when missing
     s32 anProductState[EASB_MAX_PRODUCTS];  // 0x0A8: the same for each PROD record
     EASBTotals totals;              // 0x10C: the totals in the file's HEAD record
-    TagSession session;             // 0x120: the tag-file session of the running operation
+    TagFileDescriptorT session;     // 0x120: the file the running operation works on
     u8 nRecord;                     // 0x168: the record a step is on (EASB_PRODUCT_NONE: HEAD)
     u8 nFoundSlot;                  // 0x169: the slot fn_8012A4C4 picks for the game
     u8 unk16A[2];

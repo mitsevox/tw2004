@@ -1617,20 +1617,22 @@ are for code built with GCC 2.95 at -O0 (SN ProDG), kept for reference.
   When the variable's type differs from the function's declared return type (an `int` result
   into a `u32`, or into a pointer) GCC stores `stw r3` directly. So a direct store means the
   types disagree; `mr r0, r3` means they agree. Fixing one side of a call changes the other file
-  (`SFIOCreate` regressed when `TagFile_SetDescriptor` gained its real `int` return type).
+  (`SFIOCreate` regressed when `TagFileSetSystemData` gained its real `int` return type).
 - **[verified] GCC 2.95 reassociates `a - (b - C)` into `(a + C) - b`** (fold-const.c
   `split_tree` / `associate`), even at -O0, for every integer spelling: casts, `+ 0`, `- 0`, a
   comma, `?:`, unary plus, identity `& | ^ >> * /`. Nothing wrapped survives because `fold`
-  strips no-op conversions first. If the binary computes `b - C` first and then `a - that`,
-  the original went through something `fold` cannot split: a pointer (`(u8*)a - (b - C)` -
-  typical of an alignment macro) or a GNU statement expression. Both reproduce it exactly.
+  strips no-op conversions first. If the binary computes `b - C` first and then `a - that`, try
+  `a + C - b` in the source: the rounding `x = x + C - (x % C)` in `_TagFileAddTagToMap` gives
+  exactly that.
 - **[verified] A constant-true `if`.** `if (TRUE) { ...; return 0; } else { return 4; }` compiles
   to the then-block, a dead jump over the else, then the else body - with no compare at all.
   Symptom: an unreachable `return` or assert after a `return`, preceded by a dead `b` to the
-  end of the chain. `TagFile_FreeBuffer` and the last branch of `TagFile_Update` have it.
+  end of the chain. An unsigned `x >= 0` (`TagFileFree`) and an enum value tested without a comparison
+  (the last branch of `TagFileProcess`) give the same code, and are likelier sources than `TRUE`.
 - **[verified] Unused `static` variables are still emitted at -O0**, in declaration order, into
   `.sbss`/`.sdata` like any other. If a file's `.sbss` is bigger than its referenced globals,
-  add a dummy static of the missing size; the DOL will not hash otherwise. Under `-common on`
+  first check the split: the extra bytes can be the next unit's alignment (`TagFile.c`, before an
+  8-aligned `GBA.c`). If they are not, add a dummy static of the missing size. Under `-common on`
   uninitialised non-static globals become COMMON symbols and land after all `.bss`; game code
   builds with `-common off` (see "Where EA's globals live" in Data, constants and symbols).
 - **[verified] Comparison operand order.** `a == p->x` loads `p` first, then `a` into `r0`, then

@@ -207,7 +207,7 @@ typedef struct SFIOLibraryData_t {
     SFIOSystemDataT   SysData;           // 0x50  copied in by SFIOSetSystemData
     u32               uSpaceRequired;    // 0x60  the save file's size on the device
     u32               uEntriesRequired;  // 0x64  the directory entries it takes
-    void*             pAllocator;        // 0x68
+    u32               uMemID;            // 0x68
 } SFIOLibraryDataT;
 LAYOUT_ASSERT(SFIOLibraryDataT, 0x6C);
 
@@ -234,7 +234,7 @@ typedef enum {
 // A checksum's functions, as ChecksumCRC32QueryType hands them out. Start begins a new checksum,
 // Calculate adds a buffer to it and Stop gives the result.
 typedef struct ChecksumType_t {
-    ChecksumErrorE (*Init)(void* pAllocator);
+    ChecksumErrorE (*Init)(u32 uMemID);
     ChecksumErrorE (*Shutdown)(void);
     BOOL (*IsInitialized)(void);
     ChecksumErrorE (*Start)(void);
@@ -251,14 +251,14 @@ typedef struct CheckSumCRC32Info_t {
     u32*            pLookupTable;   // 0x00  allocated by Init, freed by Shutdown; NULL when not initialised
     ChecksumResultT Result;         // 0x04  what Stop hands back
     u32             uCRC;           // 0x0C  the running CRC: 0xFFFFFFFF at Start; Stop hands back its inverse
-    void*           pAllocator;     // 0x10  the allocator the table came from
+    u32             uMemID;         // 0x10  the heap the table came from
 } CheckSumCRC32InfoT;
 LAYOUT_ASSERT(CheckSumCRC32InfoT, 0x14);
 
 const ChecksumTypeT* ChecksumCRC32QueryType(void);
 
 // SharedFileIO.c: what TagFile.c calls.
-SFIOErrorE SFIOInit(SFIODeviceE* pDevices, const SFIOCallbacksT* pFuncs, void* pAllocator);
+SFIOErrorE SFIOInit(SFIODeviceE* pDevices, const SFIOCallbacksT* pFuncs, u32 uMemID);
 SFIOErrorE SFIOShutdown(void);
 SFIOErrorE SFIOGetStorageMediaInfo(SFIOFileDescriptorT* pOut);
 SFIOErrorE SFIODeleteStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
@@ -298,8 +298,5 @@ void llSFIOGetSignatureMethod(const ChecksumTypeT** pSignature);
 void llSFIOEnableSharing(BOOL bEnable);
 u32  llSFIOGetReservedSize(void);
 SFIOErrorE llSFIOValidateSystemData(SFIOSystemDataT* pSysData);
-
-// TagFile.c, called by SharedFileIO.c.
-int  TagFile_SetDescriptor(SFIOSystemDataT* pDescriptor);
 
 #endif

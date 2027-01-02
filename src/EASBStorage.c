@@ -187,7 +187,7 @@ EASBErrorE fn_80128200(void* pIcon, u32 uHeapID) {
     pCrc = ChecksumCRC32QueryType();
     bRunning = pCrc->IsInitialized();
     if (!bRunning) {
-        eCrcError = pCrc->Init((void*)uHeapID);
+        eCrcError = pCrc->Init(uHeapID);
     }
     if (eCrcError == CHECKSUM_ERROR_NONE) {
         eCrcError = pCrc->Start();
@@ -978,23 +978,23 @@ static void fn_8012A050(EASBProduct* pInto, const EASBProduct* pFrom) {
 #define EASB_IMAG_SIZE 0x4301
 
 static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess);
-EASBErrorE EASB_ErrorFromTagError(int eTagError);
-static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, int* pDevices);
+EASBErrorE EASB_ErrorFromTagError(TagErrorE eTagError);
+static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, SFIODeviceE* pDevices);
 static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess);
 static EASBErrorE fn_8012CC48(void);
 
 // Checks that the file holds nCount records tagged uTag, each uSize bytes.
-static EASBErrorE fn_8012A164(TagSession* pSession, u32 uTag, u32 nCount, u32 uSize) {
+static EASBErrorE fn_8012A164(TagFileDescriptorT* pSession, u32 uTag, u32 nCount, u32 uSize) {
     u32 nFound;
     u32 uFound;
     u32 i;
 
-    if (EASB_ErrorFromTagError(TagFile_Count(pSession, uTag, &nFound)) != EASB_ERROR_NONE || nFound
+    if (EASB_ErrorFromTagError(TagFileGetNumber(pSession, uTag, &nFound)) != EASB_ERROR_NONE || nFound
         != nCount) {
         return EASB_ERROR_FILE_CORRUPT;
     }
     for (i = 0; i < nCount; i++) {
-        if (EASB_ErrorFromTagError(TagFile_GetSize(pSession, uTag, i, &uFound)) != EASB_ERROR_NONE || uFound
+        if (EASB_ErrorFromTagError(TagFileGetTagSize(pSession, uTag, i, &uFound)) != EASB_ERROR_NONE || uFound
             != uSize) {
             return EASB_ERROR_FILE_CORRUPT;
         }
@@ -1027,12 +1027,12 @@ static EASBErrorE fn_8012A2A8(EASBProcessE* peProcess) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_Open("EASB", SFIO_DEVICE_INVALID, 0));
+        eError = EASB_ErrorFromTagError(TagFileOpenStart("EASB", SFIO_DEVICE_INVALID, SFIO_SORT_ASCENDING));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
         if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-            eError = EASB_ErrorFromTagError(TagFile_GetSession(&gpEASBStorage->session));
+            eError = EASB_ErrorFromTagError(TagFileGetStorageMediaInfo(&gpEASBStorage->session));
             gpEASBStorage->bFileOpen = 1;
             gpEASBStorage->bCanReopen = 1;
             gpEASBStorage->bOpenedBefore = 1;
@@ -1056,12 +1056,12 @@ static EASBErrorE fn_8012A364(EASBProcessE* peProcess) {
         return EASB_ERROR_CANNOT_REOPEN;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_Reopen(&gpEASBStorage->session));
+        eError = EASB_ErrorFromTagError(TagFileReopenStart(&gpEASBStorage->session));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
         if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-            eError = EASB_ErrorFromTagError(TagFile_GetSession(&gpEASBStorage->session));
+            eError = EASB_ErrorFromTagError(TagFileGetStorageMediaInfo(&gpEASBStorage->session));
             gpEASBStorage->bFileOpen = 1;
         }
     }
@@ -1077,7 +1077,7 @@ static EASBErrorE fn_8012A434(EASBProcessE* peProcess) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_End(&gpEASBStorage->session));
+        eError = EASB_ErrorFromTagError(TagFileCloseStart(&gpEASBStorage->session));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1110,9 +1110,8 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
         gpEASBStorage->nFoundSlot = EASB_PRODUCT_NONE;
         gpEASBStorage->uOldestTime = EASB_TIME_LAST;
         gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
-                                                     gpEASBStorage->pBuffer,
-                                          EASB_HEAD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                         gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1126,9 +1125,9 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
             return eError;
         }
         gpEASBStorage->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                     gpEASBStorage->nRecord,
-                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                         EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord != EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
@@ -1157,9 +1156,9 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
         }
         if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                         gpEASBStorage->nRecord,
-                                              gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                             gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                             EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         } else if (gpEASBStorage->nRecord == EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nSlot = gpEASBStorage->nFoundSlot;
@@ -1224,9 +1223,8 @@ static EASBErrorE fn_8012A95C(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         gpEASBStorage->nHeadState = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
-                                                     gpEASBStorage->pBuffer,
-                                          EASB_HEAD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                         gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1272,9 +1270,9 @@ static EASBErrorE fn_8012AA7C(EASBProcessE* peProcess) {
         return eError;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                     gpEASBStorage->nSlot,
-                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nSlot, gpEASBStorage->pBuffer,
+                                                         EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1308,9 +1306,9 @@ static EASBErrorE fn_8012AC40(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         gpEASBStorage->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                     gpEASBStorage->nRecord,
-                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                         EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1330,9 +1328,9 @@ static EASBErrorE fn_8012AC40(EASBProcessE* peProcess) {
         }
         if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                         gpEASBStorage->nRecord,
-                                              gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                             gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                             EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1362,9 +1360,9 @@ static EASBErrorE fn_8012AE40(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         gpEASBStorage->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_IMAG,
-                                                     gpEASBStorage->nRecord,
-                                          gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                         gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                         EASB_IMAG_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1382,9 +1380,9 @@ static EASBErrorE fn_8012AE40(EASBProcessE* peProcess) {
         }
         if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_IMAG,
-                                                         gpEASBStorage->nRecord,
-                                              gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                             gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                             EASB_IMAG_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1404,9 +1402,8 @@ static EASBErrorE fn_8012B004(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         fn_80129754(gpEASBStorage->args.pTotals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
-                                                      gpEASBStorage->pBuffer,
-                                           EASB_HEAD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                          gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1430,9 +1427,9 @@ static EASBErrorE fn_8012B0D8(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         fn_80129D70(gpEASBStorage->args.pImage, 1, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_IMAG,
-                                                      gpEASBStorage->nSlot,
-                                           gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                          gpEASBStorage->nSlot, gpEASBStorage->pBuffer,
+                                                          EASB_IMAG_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1453,9 +1450,9 @@ static EASBErrorE fn_8012B190(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         fn_801298FC(gpEASBStorage->args.pProduct, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                      gpEASBStorage->nSlot,
-                                           gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                          gpEASBStorage->nSlot, gpEASBStorage->pBuffer,
+                                                          EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1482,14 +1479,15 @@ static EASBErrorE fn_8012B27C(EASBProcessE* peProcess) {
     if (*peProcess == EASB_PROCESS_NONE) {
         eError = fn_8016CFF8_SetSaveDescriptor(gpEASBStorage->args.pHeader);
         if (eError == EASB_ERROR_NONE) {
-            eError = EASB_ErrorFromTagError(TagFile_Create("EASB", gpEASBStorage->args.eDevice, 0));
+            eError = EASB_ErrorFromTagError(TagFileCreateStart("EASB", gpEASBStorage->args.eDevice,
+                                                               SFIO_SORT_ASCENDING));
         }
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        eError = EASB_ErrorFromTagError(TagFile_GetSession(&gpEASBStorage->session));
+        eError = EASB_ErrorFromTagError(TagFileGetStorageMediaInfo(&gpEASBStorage->session));
         memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
         memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
         gpEASBStorage->nSlotKind = 0;
@@ -1514,12 +1512,13 @@ static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(fn_80174DF0_Delete("EASB", SFIO_DEVICE_INVALID, 0));
+        eError = EASB_ErrorFromTagError(TagFileDeleteStart("EASB", SFIO_DEVICE_INVALID,
+                                                           SFIO_SORT_ASCENDING));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
         if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-            memset(&gpEASBStorage->session, 0, sizeof(TagSession));
+            memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
             memset(&gpEASBStorage->nHeadState, 0, sizeof(gpEASBStorage->nHeadState));
             memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
             gpEASBStorage->bFileOpen = 0;
@@ -1549,9 +1548,8 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
         memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
         memset(&gpEASBStorage->totals, 0, sizeof(EASBTotals));
         gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
-                                                     gpEASBStorage->pBuffer,
-                                          EASB_HEAD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                         gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1565,9 +1563,9 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
             return eError;
         }
         gpEASBStorage->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                     gpEASBStorage->nRecord,
-                                          gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                         gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                         EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord != EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
@@ -1582,9 +1580,9 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
         }
         if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nRecord++;
-            eError = EASB_ErrorFromTagError(TagFile_Read(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                         gpEASBStorage->nRecord,
-                                              gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                             gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                             EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1611,8 +1609,8 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
         gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
         if (gpEASBStorage->nHeadState == 2) {
             fn_80129754(&gpEASBStorage->totals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-            eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
-                                               gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
+                                                              gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         } else {
             *peProcess = EASB_PROCESS_COMPLETE;
@@ -1636,9 +1634,9 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
         while (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS) {
             if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 2) {
                 memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
-                eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                   gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
-                                                   EASB_PROD_SIZE));
+                eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                                  gpEASBStorage->nRecord,
+                                                                  gpEASBStorage->pBuffer, EASB_PROD_SIZE));
                 *peProcess = EASB_PROCESS_CONTINUE;
                 break;
             }
@@ -1685,9 +1683,9 @@ static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
                 } else {
                     memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
                 }
-                eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                   gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
-                                                   EASB_PROD_SIZE));
+                eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                                  gpEASBStorage->nRecord,
+                                                                  gpEASBStorage->pBuffer, EASB_PROD_SIZE));
                 *peProcess = EASB_PROCESS_CONTINUE;
                 break;
             }
@@ -1713,9 +1711,9 @@ static EASBErrorE fn_8012BA58(EASBProcessE* peProcess) {
         memset(gpEASBStorage->anProductState, 0, sizeof(gpEASBStorage->anProductState));
         fn_801298FC(gpEASBStorage->args.pProduct, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
         gpEASBStorage->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                      gpEASBStorage->nRecord,
-                                           gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                          gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                          EASB_PROD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1729,9 +1727,9 @@ static EASBErrorE fn_8012BA58(EASBProcessE* peProcess) {
         if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nRecord++;
             memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
-            eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_PROD,
-                                                          gpEASBStorage->nRecord,
-                                               gpEASBStorage->pBuffer, EASB_PROD_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_PROD,
+                                                              gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                              EASB_PROD_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1753,9 +1751,9 @@ static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
     if (*peProcess == EASB_PROCESS_NONE) {
         fn_80129D70(gpEASBStorage->args.pImage, 1, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
         gpEASBStorage->nRecord = 0;
-        eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_IMAG,
-                                                      gpEASBStorage->nRecord,
-                                           gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
+        eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                          gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                          EASB_IMAG_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1764,9 +1762,9 @@ static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
         if (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS - 1) {
             gpEASBStorage->nRecord++;
             memset(gpEASBStorage->pBuffer, 0, EASB_IMAG_SIZE);
-            eError = EASB_ErrorFromTagError(TagFile_Write(&gpEASBStorage->session, EASB_TAG_IMAG,
-                                                          gpEASBStorage->nRecord,
-                                               gpEASBStorage->pBuffer, EASB_IMAG_SIZE));
+            eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_IMAG,
+                                                              gpEASBStorage->nRecord, gpEASBStorage->pBuffer,
+                                                              EASB_IMAG_SIZE));
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
@@ -1819,9 +1817,8 @@ EASBErrorE fn_8012BE74(void) {
         return EASB_ERROR_FILE_OPEN;
     }
     if (gpEASBStorage->pBuffer != NULL) {
-        eError = EASB_ErrorFromTagError(TagFile_FreeBuffer(gpEASBStorage->pBuffer,
-                                                           (void*)gpEASBStorage->uHeapID,
-                                                gpEASBStorage->uBufferSize, 0));
+        eError = EASB_ErrorFromTagError(TagFileFree(gpEASBStorage->pBuffer, gpEASBStorage->uHeapID,
+                                                    gpEASBStorage->uBufferSize, TAG_MODE_ANY));
         gpEASBStorage->pBuffer = NULL;
     } else {
         eError = EASB_ERROR_NONE;
@@ -1833,7 +1830,7 @@ EASBErrorE fn_8012BE74(void) {
 
 // Starts operation nOperation with pArgs, first starting the tag-file library if it needs it.
 static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
-    int aDevices[2] = {SFIO_DEVICE_FIRST, SFIO_DEVICE_INVALID};
+    SFIODeviceE aDevices[2] = {SFIO_DEVICE_FIRST, SFIO_DEVICE_INVALID};
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
@@ -1848,7 +1845,7 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
             gpEASBStorage->nResult = EASB_ERROR_NONE;
             gpEASBStorage->nLastOperation = EASB_OPERATION_NONE;
             if (gpEASBStorage->nOperation != EASB_OPERATION_ERROR) {
-                memcpy(&gpEASBStorage->session, &gpEASBStorage->savedSession, sizeof(TagSession));
+                memcpy(&gpEASBStorage->session, &gpEASBStorage->savedSession, sizeof(TagFileDescriptorT));
             }
             gpEASBStorage->nRecord = 0;
             memcpy(&gpEASBStorage->args, pArgs, sizeof(EASBStorageArgs));
@@ -1876,7 +1873,7 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
         }
         if (nOperation == EASB_OPERATION_ERROR) {
             if (gpEASBStorage->nLastOperation == 0 || gpEASBStorage->nLastOperation == 4) {
-                memset(&gpEASBStorage->session, 0, sizeof(TagSession));
+                memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
                 gpEASBStorage->bFileOpen = 0;
                 gpEASBStorage->bOpenedBefore = 0;
                 gpEASBStorage->bCanReopen = 0;
@@ -1891,7 +1888,7 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
             gpEASBStorage->nSlotKind = 0;
             gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
         } else {
-            memcpy(&gpEASBStorage->savedSession, &gpEASBStorage->session, sizeof(TagSession));
+            memcpy(&gpEASBStorage->savedSession, &gpEASBStorage->session, sizeof(TagFileDescriptorT));
         }
     } else if (gpEASBStorage->nOperation == EASB_OPERATION_NONE) {
         eError = EASB_ERROR_NO_PROCESS_IN_PROGRESS;
@@ -1901,9 +1898,9 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
     return eError;
 }
 
-// After a step fails. A card error (100-118) in operations 0, 4 and 5, and any error in
-// operation 6 or the clean-up itself, ends the operation there; any other failure starts the
-// clean-up operation, which later returns the error.
+// After a step fails. An error of the file library (TAG_ERROR_SFIO_*) in operations 0, 4 and 5, and
+// any error in operation 6 or the clean-up itself, ends the operation there; any other failure starts
+// the clean-up operation, which later returns the error.
 static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     EASBStorageArgs args;
     s32 nOperation;
@@ -1915,7 +1912,8 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     }
     if (nOperation != EASB_OPERATION_ERROR && nOperation != 6) {
         if (nOperation == 0 || nOperation == 4 || nOperation == 5) {
-            if (gpEASBStorage->nLastError < 100 || gpEASBStorage->nLastError > 118) {
+            if (gpEASBStorage->nLastError < TAG_ERROR_SFIOFIRST ||
+                gpEASBStorage->nLastError > TAG_ERROR_SFIO_INTERNAL) {
                 bCleanUp = 1;
             } else {
                 bCleanUp = 0;
@@ -1942,14 +1940,14 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     gpEASBStorage->pnSteps = NULL;
     gpEASBStorage->nRecord = 0;
     if (gEASBStorageOps[nOperation].bStartTagFile || gEASBStorageOps[nOperation].bStopTagFile) {
-        if ((BOOL)TagFile_IsInitialised()) {  // fake match: tested as a byte (clrlwi.)
+        if (TagFileIsInitialized()) {
             fn_8012CC48();
         }
         gpEASBStorage->bFileOpen = 0;
     }
     if (nOperation == EASB_OPERATION_ERROR) {
         if (gpEASBStorage->nLastOperation == 0 || gpEASBStorage->nLastOperation == 4) {
-            memset(&gpEASBStorage->session, 0, sizeof(TagSession));
+            memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
             gpEASBStorage->bFileOpen = 0;
             gpEASBStorage->bOpenedBefore = 0;
             gpEASBStorage->bCanReopen = 0;
@@ -2169,10 +2167,10 @@ EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
     u32 i;
 
     *puSize = 0;
-    TagFile_GetBufferSizeForPayload(EASB_HEAD_SIZE, &uRecordSize);
+    TagFileCalculateDataSize(EASB_HEAD_SIZE, &uRecordSize);
     *puSize += uRecordSize;
     for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-        TagFile_GetBufferSizeForPayload(EASB_PROD_SIZE, &uRecordSize);
+        TagFileCalculateDataSize(EASB_PROD_SIZE, &uRecordSize);
         *puSize += uRecordSize;
     }
     if (bCard == 1) {
@@ -2184,47 +2182,47 @@ EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
 }
 
 // The EASB error for a tag-file library error; the library's own code is kept for later.
-EASBErrorE EASB_ErrorFromTagError(int eTagError) {
+EASBErrorE EASB_ErrorFromTagError(TagErrorE eTagError) {
     EASBErrorE eError;
 
     switch (eTagError) {
-    case 0:
+    case TAG_ERROR_NONE:
         eError = EASB_ERROR_NONE;
         break;
-    case 1:
+    case TAG_ERROR_INITIALIZED:
         eError = EASB_ERROR_INITIALIZED;
         break;
-    case 2:
+    case TAG_ERROR_NOTINITIALIZED:
         eError = EASB_ERROR_NOT_INITIALIZED;
         break;
-    case 4:
+    case TAG_ERROR_INVALIDPARAMETERS:
         eError = EASB_ERROR_INVALID_PARAMETERS;
         break;
-    case 6:
-    case 0x6B:
+    case TAG_ERROR_OUTOFMEMORY:
+    case TAG_ERROR_SFIO_OUTOFMEMORY:
         eError = EASB_ERROR_OUT_OF_MEMORY;
         break;
-    case 0x68:
+    case TAG_ERROR_SFIO_NOFILE:
         eError = EASB_ERROR_NOFILE;
         break;
-    case 0x67:
+    case TAG_ERROR_SFIO_NODEVICE:
         eError = EASB_ERROR_NODEVICE;
         break;
-    case 0x72:
+    case TAG_ERROR_SFIO_NOTENOUGHSPACE:
         eError = EASB_ERROR_NOT_ENOUGH_SPACE;
         break;
-    case 9:
+    case TAG_ERROR_IDMISMATCH:
         eError = EASB_ERROR_WRONG_FILE;
         break;
-    case 0x6C:
+    case TAG_ERROR_SFIO_FILEALREADYEXISTS:
         eError = EASB_ERROR_FILE_EXISTS;
         break;
-    case 0xA:
+    case TAG_ERROR_INVALIDCHECKSUM:
         eError = EASB_ERROR_SECTION_CORRUPT;
         break;
-    case 3:
-    case 7:
-    case 0x6E:
+    case TAG_ERROR_EOF:
+    case TAG_ERROR_TAGNOTFOUND:
+    case TAG_ERROR_SFIO_RESULTOUTOFRANGE:
         eError = EASB_ERROR_FILE_CORRUPT;
         break;
     default:
@@ -2237,30 +2235,31 @@ EASBErrorE EASB_ErrorFromTagError(int eTagError) {
 
 // Starts the tag-file library with the memory-card callbacks and the cipher (keyed with EA's
 // copyright line), and allocates the record buffer.
-static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, int* pDevices) {
+static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, SFIODeviceE* pDevices) {
     char szKey[] = "Copyright Electronic Arts";
-    TagFileInitParams params;
+    TagFileParamsT params;
     EASBErrorE eError;
+    TagErrorE eTagError;
 
-    params.uMaxEntries = 26;
-    params.pDevices = pDevices;
-    params.pFuncs = pCallbacks;
-    params.pKey = (u8*)szKey;
-    params.uKeyLen = sizeof(szKey);
-    params.pCipher = CryptXORQueryType();
-    params.pAllocator = (void*)gpEASBStorage->uHeapID;
-    eError = EASB_ErrorFromTagError(TagFile_Init(&params));
+    params.uMaxTags = 1 + EASB_MAX_PRODUCTS;
+    params.pDeviceList = pDevices;
+    params.pCallbacks = pCallbacks;
+    params.pKey = szKey;
+    params.uKeySize = sizeof(szKey);
+    params.pCrypt = CryptXORQueryType();
+    params.uMemID = gpEASBStorage->uHeapID;
+    eError = EASB_ErrorFromTagError(TagFileInit(&params));
     if (eError == EASB_ERROR_NONE && gpEASBStorage->pBuffer == NULL) {
-        eError = TagFile_AllocBuffer((void**)&gpEASBStorage->pBuffer, (void*)gpEASBStorage->uHeapID,
-                                     gpEASBStorage->uBufferSize, 0);
-        if (eError == 0) {
+        eTagError = TagFileAlloc((void**)&gpEASBStorage->pBuffer, gpEASBStorage->uHeapID,
+                                 gpEASBStorage->uBufferSize, TAG_MODE_ANY);
+        if (eTagError == TAG_ERROR_NONE) {
             if (gpEASBStorage->pBuffer == NULL) {
                 eError = EASB_ERROR_OUT_OF_MEMORY;
             } else {
-                eError = EASB_ErrorFromTagError(eError);
+                eError = EASB_ErrorFromTagError(eTagError);
             }
         } else {
-            eError = EASB_ErrorFromTagError(eError);
+            eError = EASB_ErrorFromTagError(eTagError);
         }
     }
     return eError;
@@ -2278,7 +2277,7 @@ static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess) {
     if (peProcess == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    eError = EASB_ErrorFromTagError(TagFile_Update(&eSFIOProcess, &nResult));
+    eError = EASB_ErrorFromTagError(TagFileProcess(&eSFIOProcess, &nResult));
     if (eError == EASB_ERROR_NONE) {
         switch (eSFIOProcess) {
         case SFIO_PROCESS_NONE:
@@ -2304,13 +2303,13 @@ static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess) {
 
 // Frees the record buffer and shuts the tag-file library down.
 static EASBErrorE fn_8012CC48(void) {
-    int eTagError;
+    TagErrorE eTagError;
     EASBErrorE eError;
 
-    eTagError = 0;
+    eTagError = TAG_ERROR_NONE;
     if (gpEASBStorage->pBuffer != NULL) {
-        eTagError = TagFile_FreeBuffer(gpEASBStorage->pBuffer, (void*)gpEASBStorage->uHeapID,
-                                       gpEASBStorage->uBufferSize, 0);
+        eTagError = TagFileFree(gpEASBStorage->pBuffer, gpEASBStorage->uHeapID, gpEASBStorage->uBufferSize,
+                                TAG_MODE_ANY);
         eError = EASB_ErrorFromTagError(eTagError);
         gpEASBStorage->pBuffer = NULL;
     } else {
@@ -2318,7 +2317,7 @@ static EASBErrorE fn_8012CC48(void) {
     }
     if (eError == EASB_ERROR_NONE) {
         // The shutdown's own error is dropped: the free's is converted again.
-        TagFile_Shutdown();
+        TagFileShutdown();
         eError = EASB_ErrorFromTagError(eTagError);
     }
     return eError;
@@ -2329,5 +2328,5 @@ s32 fn_8012CCC0(void) {
 }
 
 void fn_8012CCCC(int uHandle) {
-    gpEASBStorage->session.Sfio.iHandle = uHandle;
+    gpEASBStorage->session.SFIODesc.iHandle = uHandle;
 }
