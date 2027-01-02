@@ -76,7 +76,7 @@ GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
 GamePlayer.c	done	42793fba	claude-review
 GameUI.c	done	6b0c98c7	claude-review
-GameUICommands.c	open		
+GameUICommands.c	done	fc5e53a87	claude-review
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	done	d9298a1c	claude-review
