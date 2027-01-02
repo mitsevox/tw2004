@@ -139,7 +139,7 @@ order	area	file	task	scope	state
 137	Characters	CharRend.c	pass	the whole file	done
 138	Characters	Skin.c	pass	the whole file	done
 140	Characters	char.c	chunk 1/5	char_StrippedFn .. Character_SetPreferedPos	done
-141	Characters	char.c	chunk 2/5	Character_PlaceFeetOnGround .. Character_BeginLoadTexturesCallbackIG	open
+141	Characters	char.c	chunk 2/5	Character_PlaceFeetOnGround .. Character_BeginLoadTexturesCallbackIG	done
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	open
 143	Characters	char.c	chunk 4/5	Character_PlayClip .. SkeletalObject_UnregisterStreamClient	open
 144	Characters	char.c	chunk 5/5	Character_SetClubsAndClothes .. MtaLib_SwapAndLink	open
