@@ -1174,7 +1174,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
 }
 
 // A whole random created golfer (menu message GM_vRandomizeCrAPGolferInIdleShot): every subcategory
-// of part 12 (clubs and balls) but 4 at its first choice, FE_SetCrapClub(0), random parts 1, 2 and
+// of part 12 (clubs and balls) but 4 at its first choice, the driver in hand, random parts 1, 2 and
 // 7, then part 7 again in subcategory 1 or 2, and a random look (FE_CrAP_RandomizeFace).
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_TurnOnPart(0xC, 1, 0);
@@ -1184,7 +1184,7 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_TurnOnPart(0xC, 6, 0);
     FE_CrAP_TurnOnPart(0xC, 7, 0);
     FE_CrAP_TurnOnPart(0xC, 0, 0);
-    FE_SetCrapClub(0);
+    FE_SetCrapClub(CLUBCLASS_DRIVER);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 1, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 2, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 7, 0);
@@ -1255,7 +1255,7 @@ int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 n
 // Only while the menus work on their working copy (bCopy): with the Create-A-Player trigger
 // animations off, a random part 9, then the first choice of parts 3 (hair), 14, 15, 16 and of every
 // subcategory of part 12 (clubs and balls), choices 0..7 of part 13's subcategories 0 and 1 and the
-// first of its subcategory 2. Called when the menu golfer is golfer 7 or 29 and its textures are
+// first of its subcategory 2. Called when the menu golfer is a created one and its textures are
 // set up (FEgolferanim.c FE_StreamFunc_TexturesInit).
 void FE_CrAP_EquipDefaults(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();

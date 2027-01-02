@@ -1135,7 +1135,7 @@ typedef struct CrAPState {
     u8   bPadLocked;            // 0x1C8  } it unlocks when nQueuedState is nUnlockState or CRAP_QUEUE_NONE
     u8   unk1C9[3];
     f32  fFadeOutTime;          // 0x1CC  seconds of fade left before the queued animation starts
-    u8   bFadeAtEnd;            // 0x1D0  the queued animation fades out at its end and back in (0:
+    u8   bFadeAtEnd;            // 0x1D0  fAlpha goes down at the queued animation's end and back up (0:
                                 //        fAlpha stays 0.5)
     u8   bClubStatesAllowed;    // 0x1D1  FE_SetClubStatesAllowed
     u8   bTexSwapDue;           // 0x1D2  a loaded texture swap is to be switched in
@@ -1143,7 +1143,7 @@ typedef struct CrAPState {
     u8   unk1D3;
     s32  nLastAsset;            // 0x1D4  the slider asset last shown (-1: none;
                                 //        FE_SetLastCrAPAsset)
-    s32  nLastCategory;         // 0x1D8  the part of the asset last put on (-1: none;
+    s32  nLastCategory;         // 0x1D8  the part of the last asset shown unqueued (-1: none;
                                 //        FE_SetLastCrAPCategory)
     u8   bZoom;                 // 0x1DC  the CrAP camera is zoomed in (FE_ZoomCrAPModel)
     u8   unk1DD[3];
