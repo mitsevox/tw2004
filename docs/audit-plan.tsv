@@ -233,7 +233,7 @@ order	area	file	task	scope	state
 230	Save data	EASB.c	pass	the whole file	done
 231	Save data	Common/TagFile/TagFile.c	pass	the whole file	done
 232	Save data	MC.c	chunk 1/2	MC_IsMultitapPluggedIn .. MC_SaveUser	open
-233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. fn_800A27F4	open
+233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	open
 234	Save data	MC.c	whole-file review	the whole file	open
 235	Save data	MC_Gc.c	chunk 1/2	fn_8009CB9C .. fn_8009E360	open
 236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open

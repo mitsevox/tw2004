@@ -12,9 +12,9 @@
 #include "frontend/uistudio.h"
 #include "core/easb.h"
 
-static u32 MC_ComputeSaveGameCheckSum(void* pData, MC_CHECKSUM_INFO_t* pTrailer);
-static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile);
-static s32 fn_800A2248(s32 nPort, s32 nSlot);
+static u32 MC_ComputeSaveGameCheckSum(void* pData, MC_CHECKSUM_INFO_t* sg);
+static s32 MC_LoadLastUser(s32 port, s32 slot, s32 userID);
+static s32 MC_SaveGameExists(s32 port, s32 slot);
 static s32 MC_FindUserInSaveGame(s32 port, s32 slot, const char* name, MC_SAVEFILE_t* saveGame);
 static s32 MC_GetNextUserIndexInSaveGame(s32 port, s32 slot, const char* name, MC_SAVEFILE_t* saveGame);
 static void MC_FillCRCTable(void);
@@ -35,7 +35,7 @@ MC_ActionFnsT gMCFileTypeOps[MC_NUM_FILETYPES] = {
 };
 
 GolfMemCard_t gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
-u32 gMCCRCTable[256];
+u32 gMCCRCTable[MC_CRC_TABLE_SIZE];
 u32 gMCUnreadEATitlesFound[4];
 
 // Whether port has a multitap plugged in. None has on the GameCube: MC_Connect clears them all.
@@ -737,24 +737,24 @@ s32 MC_SaveUser(MC_ArgsSaveT* spArgs) {
     return return_value;
 }
 
-// Save profile nProfile (gpSaveData) over the saved profile named szName, with the options and the
-// records; the save then remembers it as the last one saved (nLastSavedProfile).
-s32 MC_ReplaceUser(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
-    s32 nMount;
-    s32 nResult;
-    s32 nFound;
+// Saves profile slot nSaveUser over the save's profile with this name, with the options and the records, and
+// notes it as the profile to load at the next boot. The card must have a save with that profile.
+s32 MC_ReplaceUser(s32 port, s32 slot, const char* name, s32 nSaveUser) {
+    s32 mountCode;
+    s32 return_value;
+    s32 savedGameFileIndex;
 
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return MC_ERR_NOUSER;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
+    if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE) != 0) {
         gpMCReadImage->uFlags = 0;
         return MC_ERR_BADDATA;
     }
@@ -763,12 +763,12 @@ s32 MC_ReplaceUser(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
         return MC_ERR_BADDATA;
     }
     Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
-    nFound = MC_FindUserInSaveGame(nPort, nSlot, szName, gpMCWriteImage);
-    if (nFound < 0) return nFound;
-    gpMCUserWriteImage->uFlags &= ~MC_SAVE_PROFILE(nFound);
-    gpMCUserWriteImage->uFlags |= MC_SAVE_PROFILE(nFound);
-    Mem_cpy(&gpMCUserWriteImage->aProfile[nFound], &gpSaveData[nProfile], sizeof(SaveProfile));
-    gpMCWriteImage->nLastSavedProfile = nFound;
+    savedGameFileIndex = MC_FindUserInSaveGame(port, slot, name, gpMCWriteImage);
+    if (savedGameFileIndex < 0) return savedGameFileIndex;
+    gpMCUserWriteImage->uFlags &= ~MC_SAVE_PROFILE(savedGameFileIndex);
+    gpMCUserWriteImage->uFlags |= MC_SAVE_PROFILE(savedGameFileIndex);
+    Mem_cpy(&gpMCUserWriteImage->aProfile[savedGameFileIndex], &gpSaveData[nSaveUser], sizeof(SaveProfile));
+    gpMCWriteImage->nLastSavedProfile = savedGameFileIndex;
     gpMCWriteImage->uFlags |= MC_SAVE_LAST_PROFILE;
     gpMCWriteImage->uFlags |= MC_SAVE_OPTIONS;
     gpMCWriteImage->uFlags |= MC_SAVE_RECORDS;
@@ -778,29 +778,28 @@ s32 MC_ReplaceUser(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
     gpMCWriteImage->trailer.aMagic[1] = 'B';
     gpMCWriteImage->trailer.aMagic[2] = MC_SAVE_VERSION;
     gpMCWriteImage->trailer.uChecksum = MC_ComputeSaveGameCheckSum(gpMCWriteImage, &gpMCWriteImage->trailer);
-    nResult = MC_SaveFile(nPort, nSlot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    return_value = MC_SaveFile(port, slot, MC_FILE_NAME, gpMCWriteImage, MC_BUFFER_SIZE, MC_BACKUP_NAME);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
-// Load the save on the card and take the profile it was last saved from (nLastSavedProfile) into
-// profile nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets
-// its CrAP info reset and its created golfer's model set to the male one.
-static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
-    s32 nMount;
-    s32 nResult;
+// Loads the profile saved last on the card into profile slot userID, and offers the save's records to the
+// game's. From a save of the old version the profile starts its Create-A-Player data afresh.
+static s32 MC_LoadLastUser(s32 port, s32 slot, s32 userID) {
+    s32 mountCode;
+    s32 return_value;
 
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) return nResult;
-    nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nResult == 0) {
-        nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
-        if (nResult != 0) {
-            return (nResult == MC_ERR_BADDATA) ? MC_ERR_BADDATA : MC_ERR_NOUSER;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) return return_value;
+    return_value = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+    if (return_value == 0) {
+        return_value = MC_LoadFile(port, slot, MC_FILE_NAME, gpMCReadImage, MC_BUFFER_SIZE);
+        if (return_value != 0) {
+            return (return_value == MC_ERR_BADDATA) ? MC_ERR_BADDATA : MC_ERR_NOUSER;
         }
         if (!MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) return MC_ERR_BADDATA;
         Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
@@ -811,218 +810,222 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
         if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
             MC_MergeRecords(&gpMCWriteImage->records);
         }
-        Mem_cpy(&gpSaveData[nProfile], &gpMCWriteImage->aProfile[gpMCWriteImage->nLastSavedProfile],
+        Mem_cpy(&gpSaveData[userID], &gpMCWriteImage->aProfile[gpMCWriteImage->nLastSavedProfile],
                 sizeof(SaveProfile));
         if (gpMCUserReadImage->trailer.aMagic[2] != MC_SAVE_VERSION) {
-            FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-            gpSaveData[nProfile].createdGolfer.modelID = CREATED_GOLFER_MODEL_MALE;
+            FE_CrAP_InitCrAPInfo(&gpSaveData[userID]);
+            gpSaveData[userID].createdGolfer.modelID = CREATED_GOLFER_MODEL_MALE;
         }
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
-// The name of profile nProfile in the save on the card, into szName ("" and MC_ERR_NOUSER when there is
-// none).
-s32 MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName) {
-    s32 nMount;
-    s32 nResult;
+// Copies the name of the save's profile number userID into username: 0, or an MCError with the name empty.
+// For a port or slot that does not exist username is left as it was.
+s32 MC_GetUser(s32 port, s32 slot, s32 userID, char* username) {
+    s32 mountCode;
+    s32 return_value;
 
-    if (nPort >= MC_NUM_PORTS || nSlot >= MC_NUM_SLOTS) return MC_ERR_NOUSER;
-    szName[0] = 0;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    if (port >= MC_NUM_PORTS || slot >= MC_NUM_SLOTS) return MC_ERR_NOUSER;
+    username[0] = 0;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    return_value = MC_CheckCardReady(port, slot);
+    if (return_value != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return return_value;
     }
-    nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    return_value = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+    if (return_value != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return return_value;
     }
-    nResult = MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    return_value = MC_LoadFile(port, slot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE);
+    if (return_value != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return return_value;
     }
     if (!MC_SaveGameIsValid(gpMCUserReadImage, &gpMCUserReadImage->trailer)) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return MC_ERR_BADDATA;
     }
     Mem_cpy(gpMCUserWriteImage, gpMCUserReadImage, MC_BUFFER_SIZE);
-    if (gpMCUserWriteImage->uFlags & MC_SAVE_PROFILE(nProfile)) {
-        strncpy(szName, gpMCUserWriteImage->aProfile[nProfile].szName, 0x1D);
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    if (gpMCUserWriteImage->uFlags & MC_SAVE_PROFILE(userID)) {
+        strncpy(username, gpMCUserWriteImage->aProfile[userID].szName, MC_USER_NAME_SIZE);
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return 0;
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
     return MC_ERR_NOUSER;
 }
 
 // Whether the card holds the save file, which always has the options in it.
 static s32 MC_GetNumOptions(MC_ArgsNumFilesOnCardT* spArgs) {
-    return fn_800A2248(spArgs->nPort, spArgs->nSlot) == 0;
+    return MC_SaveGameExists(spArgs->nPort, spArgs->nSlot) == 0;
 }
 
-// Read the names of the profiles saved on the card into its GolfMemCard_t, for the menus.
-static void MC_RefreshMCUserInfo(s32 nPort, s32 nSlot) {
-    GolfMemCard_t* pState;
-    s32 nMount;
-    int i;
+// Notes in the card's aNameUsed and aszName which profiles the save on it holds: none when it can't be read.
+static void MC_RefreshMCUserInfo(s32 port, s32 slot) {
+    GolfMemCard_t* memCardInfo;
+    s32 mountCode;
+    int userID;
 
-    pState = MC_pGetMC(nPort, nSlot);
-    BitArray_ClearArray(pState->aNameUsed, 4);
-    pState->aszName[0][0] = 0;
-    pState->aszName[1][0] = 0;
-    pState->aszName[2][0] = 0;
-    pState->aszName[3][0] = 0;
-    if (nPort >= MC_NUM_PORTS || nSlot >= MC_NUM_SLOTS) return;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return;
-    if (MC_CheckCardReady(nPort, nSlot) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    memCardInfo = MC_pGetMC(port, slot);
+    BitArray_ClearArray(memCardInfo->aNameUsed, NUM_SAVE_PROFILES);
+    memCardInfo->aszName[0][0] = 0;
+    memCardInfo->aszName[1][0] = 0;
+    memCardInfo->aszName[2][0] = 0;
+    memCardInfo->aszName[3][0] = 0;
+    if (port >= MC_NUM_PORTS || slot >= MC_NUM_SLOTS) return;
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return;
+    if (MC_CheckCardReady(port, slot) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
-    if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    if (MC_GotoDirectory(port, slot, MC_DIR_NAME) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
-    if (MC_LoadFile(nPort, nSlot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE) != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    if (MC_LoadFile(port, slot, MC_FILE_NAME, gpMCUserReadImage, MC_BUFFER_SIZE) != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
     if (!MC_SaveGameIsValid(gpMCUserReadImage, &gpMCUserReadImage->trailer)) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
         return;
     }
     Mem_cpy(gpMCUserWriteImage, gpMCUserReadImage, MC_BUFFER_SIZE);
-    for (i = 0; i < NUM_SAVE_PROFILES; i++) {
-        if (gpMCUserWriteImage->uFlags & MC_SAVE_PROFILE(i)) {
-            BitArray_SetBit(pState->aNameUsed, i);
-            strncpy(pState->aszName[i], gpMCUserWriteImage->aProfile[i].szName, 0x1D);
+    for (userID = 0; userID < NUM_SAVE_PROFILES; userID++) {
+        if (gpMCUserWriteImage->uFlags & MC_SAVE_PROFILE(userID)) {
+            BitArray_SetBit(memCardInfo->aNameUsed, userID);
+            strncpy(memCardInfo->aszName[userID], gpMCUserWriteImage->aProfile[userID].szName,
+                    MC_USER_NAME_SIZE);
         }
     }
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
 }
 
-// How many profiles the card holds (MC_RefreshMCUserInfo reads their names).
+// How many profiles the save on the card holds: 0 when there is none or it can't be read.
 s32 MC_GetNumUser(MC_ArgsNumFilesOnCardT* spArgs) {
-    GolfMemCard_t* pState;
-    s32 nPort;
-    s32 nSlot;
-    int i;
-    s32 nCount = 0;
-    nSlot = spArgs->nSlot;
-    nPort = spArgs->nPort;
-    pState = MC_pGetMC(nPort, nSlot);
-    MC_RefreshMCUserInfo(nPort, nSlot);
-    for (i = 0; i < NUM_SAVE_PROFILES; i++) {
-        if (BitArray_TestBit(pState->aNameUsed, i)) {
-            nCount++;
+    GolfMemCard_t* memCardInfo;
+    s32 port;
+    s32 slot;
+    int userID;
+    s32 numUsersFound = 0;
+
+    slot = spArgs->nSlot;
+    port = spArgs->nPort;
+    memCardInfo = MC_pGetMC(port, slot);
+    MC_RefreshMCUserInfo(port, slot);
+    for (userID = 0; userID < NUM_SAVE_PROFILES; userID++) {
+        if (BitArray_TestBit(memCardInfo->aNameUsed, userID)) {
+            numUsersFound++;
         }
     }
-    return nCount;
+    return numUsersFound;
 }
 
-static void fn_800A19F4(void) {
+static void MC_OpenONCE_Empty(void) {
 }
 
-// ---- reading the 'eagm' text: lines end in '\r\n', the buffer ends in 0xFF (-1 as a char) ----
+// ---- reading the 'eagm' text: lines end in '\r\n', the text ends in 0xFF (-1 as a char) ----
 
-// The length of the line at p.
-static s32 MC_StringLength(const char* p) {
-    s32 nLen = 0;
-    while (*p != '\r' && *p != -1) {
-        nLen++;
-        p++;
+// The length of the line from dataPtr on.
+static s32 MC_StringLength(const char* dataPtr) {
+    s32 i = 0;
+    while (*dataPtr != '\r' && *dataPtr != -1) {
+        i++;
+        dataPtr++;
     }
-    return nLen;
+    return i;
 }
 
-// Skip white space; NULL at the end of the buffer.
-static char* MC_SkipLeadingSpaces(char* p) {
-    while (*p != -1 && isspace(*p)) {
-        p++;
+// Skips white space; NULL at the end of the text.
+static char* MC_SkipLeadingSpaces(char* dataPtr) {
+    while (*dataPtr != -1 && isspace(*dataPtr)) {
+        dataPtr++;
     }
-    if (*p == -1) {
+    if (*dataPtr == -1) {
         return NULL;
     }
-    return p;
+    return dataPtr;
 }
 
-// The next line's text, past its white space; NULL at the end of the buffer or at the line
-// "END_OF_FILE".
-static char* MC_SkipToNextLine(char* p) {
-    char* pLine;
-    while (*p != '\n' && *p != -1) {
-        p++;
+// The start of the next line that is not blank, past its leading white space; NULL at the end of the text or
+// at the line "END_OF_FILE".
+static char* MC_SkipToNextLine(char* dataPtr) {
+    char* ptr;
+
+    while (*dataPtr != '\n' && *dataPtr != -1) {
+        dataPtr++;
     }
-    if (*p == -1) {
+    if (*dataPtr == -1) {
         return NULL;
     }
-    pLine = MC_SkipLeadingSpaces(p);
-    if (strncmp("END_OF_FILE", pLine, strlen("END_OF_FILE")) != 0) {
-        return pLine;
+    ptr = MC_SkipLeadingSpaces(dataPtr);
+    if (strncmp("END_OF_FILE", ptr, strlen("END_OF_FILE")) != 0) {
+        return ptr;
     }
     return NULL;
 }
 
-// How many lines follow p before the next one that starts with a quote.
-static s32 MC_CountSlusNumbers(char* p) {
-    s32 nLines = 0;
-    u8 bFound;
-    p = MC_SkipToNextLine(p);
-    bFound = 0;
-    while (!bFound && p != NULL) {
-        if (*p != '"') {
-            nLines++;
-            p = MC_SkipToNextLine(p);
+// How many lines follow the one at inputData before the next title, a line that starts with a quote.
+static s32 MC_CountSlusNumbers(char* dataPtr) {
+    s32 count = 0;
+    u8 foundTitle;
+
+    dataPtr = MC_SkipToNextLine(dataPtr);
+    foundTitle = 0;
+    while (!foundTitle && dataPtr != NULL) {
+        if (*dataPtr != '"') {
+            count++;
+            dataPtr = MC_SkipToNextLine(dataPtr);
         } else {
-            bFound = 1;
+            foundTitle = 1;
         }
     }
-    return nLines;
+    return count;
 }
 
-// How many lines from p on start with a quote.
-static s32 MC_CountTitles(char* p) {
-    s32 nQuoted = 0;
-    while (p != NULL) {
-        if (*p == '"') {
-            nQuoted++;
+// How many titles, lines that start with a quote, there are from inputData on.
+static s32 MC_CountTitles(char* dataPtr) {
+    s32 count = 0;
+    while (dataPtr != NULL) {
+        if (*dataPtr == '"') {
+            count++;
         }
-        p = MC_SkipToNextLine(p);
+        dataPtr = MC_SkipToNextLine(dataPtr);
     }
-    return nQuoted;
+    return count;
 }
 
-// Free the 'eagm' list.
+// Frees the list of EA's games.
 void MC_FreeEAGameList(void) {
     int i;
     if (gpMCEATitles != NULL) {
@@ -1034,92 +1037,93 @@ void MC_FreeEAGameList(void) {
     }
 }
 
-// Trim szText in place: the white space at both ends, a final 0xFF, and every quote.
-static void MC_CleanGameString(char* szText) {
-    char aBuf[0x40];
-    s32 nLen;
-    char* pStart;
-    char* pEnd;
-    s32 n;
+// Trims string in place: takes off the white space at both ends, a final 0xFF, and every quote.
+static void MC_CleanGameString(char* string) {
+    char tempStr[MC_EA_TITLE_NAME_SIZE];
+    s32 len;
+    char* ptr;
+    char* endPtr;
+    s32 i;
 
-    nLen = strlen(szText);
-    pStart = szText;
-    while (isspace(*pStart)) {
-        pStart++;
+    len = strlen(string);
+    ptr = string;
+    while (isspace(*ptr)) {
+        ptr++;
     }
-    pEnd = &szText[nLen - 1];
-    if (*pEnd == -1) {
-        pEnd--;
+    endPtr = &string[len - 1];
+    if (*endPtr == -1) {
+        endPtr--;
     }
-    while (isspace(*pEnd)) {
-        pEnd--;
+    while (isspace(*endPtr)) {
+        endPtr--;
     }
-    n = 0;
-    for (; *pStart != 0 && pStart != pEnd + 1 && *pStart != -1; pStart++) {
-        if (*pStart != '"') {
-            aBuf[n++] = *pStart;
+    i = 0;
+    for (; *ptr != 0 && ptr != endPtr + 1 && *ptr != -1; ptr++) {
+        if (*ptr != '"') {
+            tempStr[i++] = *ptr;
         }
     }
-    aBuf[n] = 0;
-    strcpy(szText, aBuf);
+    tempStr[i] = 0;
+    strcpy(string, tempStr);
 }
 
-// The 'eagm' handler: build the 'eagm' list from the object's text, then free the object. The text
-// is a list of entries, each a quoted line with the entry's name followed by its names, one a line.
-void MC_LoadEAGameListfromStream(TStreamData* pObject) {
-    char* p;
+// The 'eagm' handler: builds the list of EA's games from the object's text, unless there is one already, then
+// frees the object. In the text a quoted line with each game's title is followed by its game codes, one a
+// line.
+void MC_LoadEAGameListfromStream(TStreamData* pStreamData) {
+    char* dataPtr;
     int i;
     int j;
-    s32 nLen;
+    s32 len;
 
     if (gpMCEATitles != NULL) {
-        Circular_MemFreeFunc(pObject);
+        Circular_MemFreeFunc(pStreamData);
         return;
     }
-    p = (char*)pObject->pData;
-    gMCNumEATitles = MC_CountTitles(p);
+    dataPtr = (char*)pStreamData->pData;
+    gMCNumEATitles = MC_CountTitles(dataPtr);
     if (gMCNumEATitles == 0) {
-        Circular_MemFreeFunc(pObject);
+        Circular_MemFreeFunc(pStreamData);
         return;
     }
-    gpMCEATitles = Circular_MemAllocFunc(gMCNumEATitles * sizeof(MCEagmEntry), MEMTYPE_LOW, 0x10, "MC.c",
-                                         3336);
+    gpMCEATitles = Circular_MemAllocFunc(gMCNumEATitles * sizeof(MC_EATITLEINFO_t), MEMTYPE_LOW,
+                                         0x10, "MC.c", 3336);
     for (i = 0; i < gMCNumEATitles; i++) {
-        gpMCEATitles[i].nNumSlusNumbers = MC_CountSlusNumbers(p);
-        gpMCEATitles[i].pSlusNumbers = Circular_MemAllocFunc(gpMCEATitles[i].nNumSlusNumbers * 16,
-                MEMTYPE_LOW, 0x10, "MC.c", 3349);
+        gpMCEATitles[i].nNumSlusNumbers = MC_CountSlusNumbers(dataPtr);
+        gpMCEATitles[i].pSlusNumbers = Circular_MemAllocFunc(
+            gpMCEATitles[i].nNumSlusNumbers * sizeof(MC_SLUSSTRING_t), MEMTYPE_LOW, 0x10, "MC.c", 3349);
         for (j = 0; j < gpMCEATitles[i].nNumSlusNumbers + 1; j++) {
-            p = MC_SkipToNextLine(p);
+            dataPtr = MC_SkipToNextLine(dataPtr);
         }
     }
-    p = (char*)pObject->pData;
+    dataPtr = (char*)pStreamData->pData;
     for (i = 0; i < gMCNumEATitles; i++) {
         gpMCEATitles[i].bFound = 0;
-        nLen = MC_StringLength(p);
-        strncpy(gpMCEATitles[i].szName, p, nLen);
-        gpMCEATitles[i].szName[nLen] = 0;
+        len = MC_StringLength(dataPtr);
+        strncpy(gpMCEATitles[i].szName, dataPtr, len);
+        gpMCEATitles[i].szName[len] = 0;
         MC_CleanGameString(gpMCEATitles[i].szName);
-        p = MC_SkipToNextLine(p);
+        dataPtr = MC_SkipToNextLine(dataPtr);
         for (j = 0; j < gpMCEATitles[i].nNumSlusNumbers; j++) {
-            nLen = MC_StringLength(p);
-            strncpy(gpMCEATitles[i].pSlusNumbers + j * 16, p, nLen);
-            (gpMCEATitles[i].pSlusNumbers + j * 16)[nLen] = 0;
-            MC_CleanGameString(gpMCEATitles[i].pSlusNumbers + j * 16);
-            p = MC_SkipToNextLine(p);
+            len = MC_StringLength(dataPtr);
+            strncpy(gpMCEATitles[i].pSlusNumbers[j].szCode, dataPtr, len);
+            gpMCEATitles[i].pSlusNumbers[j].szCode[len] = 0;
+            MC_CleanGameString(gpMCEATitles[i].pSlusNumbers[j].szCode);
+            dataPtr = MC_SkipToNextLine(dataPtr);
         }
     }
-    Circular_MemFreeFunc(pObject);
+    Circular_MemFreeFunc(pStreamData);
 }
 
-// Find the first 'eagm' entry holding a name that szGameCode starts with: mark it and set its bit
-// in gMCUnreadEATitlesFound.
-void MC_RecordEATitleByName(const char* szGameCode) {
+// Marks the first of EA's games that has a code slusStr starts with as having a save on the card.
+void MC_RecordEATitleByName(const char* slusStr) {
     int i;
     int j;
+
     for (i = 0; i < gMCNumEATitles; i++) {
         for (j = 0; j < gpMCEATitles[i].nNumSlusNumbers; j++) {
-            if (strncmp(gpMCEATitles[i].pSlusNumbers + j * 16, szGameCode,
-                        strlen(gpMCEATitles[i].pSlusNumbers + j * 16)) == 0) {
+            if (strncmp(gpMCEATitles[i].pSlusNumbers[j].szCode, slusStr,
+                        strlen(gpMCEATitles[i].pSlusNumbers[j].szCode)) == 0) {
                 gpMCEATitles[i].bFound = 1;
                 BitArray_SetBit(gMCUnreadEATitlesFound, i);
                 return;
@@ -1128,26 +1132,28 @@ void MC_RecordEATitleByName(const char* szGameCode) {
     }
 }
 
-// How many 'eagm' entries are marked.
+// How many of EA's games are marked as having a save.
 s32 MC_TalleyEATitlesFound(void) {
-    s32 nMarked = 0;
-    MCEagmEntry* pEntry = gpMCEATitles;
+    s32 count = 0;
+    MC_EATITLEINFO_t* pEntry = gpMCEATitles;
     int i;
+
     for (i = 0; i < gMCNumEATitles; i++) {
         if (pEntry->bFound) {
-            nMarked++;
+            count++;
         }
         pEntry++;
     }
-    return nMarked;
+    return count;
 }
 
-// At start-up: point the images' spare pointers at the second image, build the CRC table, start the
-// CARD library and clear the per-card format failures and the 'eagm' bits.
+// At boot: builds the checksum table, starts the CARD library, and clears the cards' format errors and the
+// bits of the EA games found. There are no save file images yet, so their pointers stay NULL.
 void MC_OpenONCE(void) {
-    int nPort;
-    int nSlot;
-    fn_800A19F4();
+    int port;
+    int slot;
+
+    MC_OpenONCE_Empty();
     if (gpMCWriteImage == NULL) {
         gpMCWriteImage = NULL;
         gpMCUserWriteImage = NULL;
@@ -1161,139 +1167,144 @@ void MC_OpenONCE(void) {
     }
     MC_FillCRCTable();
     CARDInit();
-    for (nPort = 0; nPort < MC_NUM_PORTS; nPort++) {
-        for (nSlot = 0; nSlot < 2; nSlot++) {
-            gMCCards[nPort][nSlot].bFormatIOError = 0;
+    for (port = 0; port < MC_NUM_PORTS; port++) {
+        for (slot = 0; slot < MC_NUM_PORTS; slot++) {
+            gMCCards[port][slot].bFormatIOError = 0;
         }
     }
-    BitArray_ClearArray(gMCUnreadEATitlesFound, 0x80);
+    BitArray_ClearArray(gMCUnreadEATitlesFound, sizeof(gMCUnreadEATitlesFound) * 8);
 }
 
-// Format the card. A card that is broken or has the wrong encoding can still be formatted.
-s32 MC_FormatCard(s32 nPort, s32 nSlot) {
-    s32 nMount;
-    s32 nResult;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED && nMount != MC_ERR_ENCODING &&
-        nMount != MC_ERR_BROKEN) {
-        return nMount;
+// Formats the card, even one that mounts as broken or with the wrong encoding.
+s32 MC_FormatCard(s32 port, s32 slot) {
+    s32 mountCode;
+    s32 return_value;
+
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED && mountCode != MC_ERR_ENCODING &&
+        mountCode != MC_ERR_BROKEN) {
+        return mountCode;
     }
-    nResult = fn_8009E918(nPort, nSlot);
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    return_value = MC_FormatCard_Gc(port, slot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return return_value;
 }
 
-s32 fn_800A218C(s32 nPort, s32 nSlot) {
+// Called like MC_TW2003SaveGameExists, but looks for nothing: always MC_ERR_NOFILE.
+s32 MC_OldSaveGameExists_ReturnNoFile(s32 port, s32 slot) {
     return MC_ERR_NOFILE;
 }
 
-// Look on the card for a file whose name holds "BASLUS-20572" (fn_8009F6A0): 0 when there is one.
-s32 fn_800A2194(s32 nPort, s32 nSlot) {
-    s32 nMount;
-    s32 nResult;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+// Whether the card holds a save of the game of the year before, TW2003 (0), or why not.
+s32 MC_TW2003SaveGameExists(s32 port, s32 slot) {
+    s32 mountCode;
+    s32 errCode;
+
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    errCode = MC_CheckCardReady(port, slot);
+    if (errCode != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return errCode;
     }
-    nResult = fn_8009F6A0(nPort, nSlot);
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    errCode = MC_TW2003SaveGameExists_Gc(port, slot);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return errCode;
 }
 
-// Whether the card holds the save file (0), or why not.
-static s32 fn_800A2248(s32 nPort, s32 nSlot) {
-    s32 nMount;
-    s32 nResult;
-    nMount = MC_MountCard(nPort, nSlot);
-    if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+// Whether the card holds this game's save file (0), or why not.
+static s32 MC_SaveGameExists(s32 port, s32 slot) {
+    s32 mountCode;
+    s32 errCode;
+
+    mountCode = MC_MountCard(port, slot);
+    if (mountCode != 0 && mountCode != MC_ERR_MOUNTED) return mountCode;
+    errCode = MC_CheckCardReady(port, slot);
+    if (errCode != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return errCode;
     }
-    nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
-    if (nResult != 0) {
-        if (nMount == 0) {
-            MC_UnmountCard(nPort, nSlot);
+    errCode = MC_GotoDirectory(port, slot, MC_DIR_NAME);
+    if (errCode != 0) {
+        if (mountCode == 0) {
+            MC_UnmountCard(port, slot);
         }
-        return nResult;
+        return errCode;
     }
-    nResult = MC_FileExists(nPort, nSlot, MC_FILE_NAME);
-    if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+    errCode = MC_FileExists(port, slot, MC_FILE_NAME);
+    if (mountCode == 0) {
+        MC_UnmountCard(port, slot);
     }
-    return nResult;
+    return errCode;
 }
 
-// Whether the data from pData up to pTrailer is a good save: the mark "@BD" or "@BE", then the
-// checksum.
-u8 MC_SaveGameIsValid(void* pData, MC_CHECKSUM_INFO_t* pTrailer) {
-    u32 uSum;
-    if (pTrailer->aMagic[0] != '@' || pTrailer->aMagic[1] != 'B'
-        || (pTrailer->aMagic[2] != MC_SAVE_VERSION_OLD && pTrailer->aMagic[2] != MC_SAVE_VERSION)) {
+// Whether the data from pData up to info is a good save: it has the mark, of this version or the old one,
+// and the right checksum.
+u8 MC_SaveGameIsValid(void* pData, MC_CHECKSUM_INFO_t* info) {
+    u32 cs;
+
+    if (info->aMagic[0] != '@' || info->aMagic[1] != 'B'
+        || (info->aMagic[2] != MC_SAVE_VERSION_OLD && info->aMagic[2] != MC_SAVE_VERSION)) {
         return 0;
     }
-    uSum = MC_ComputeSaveGameCheckSum(pData, pTrailer);
-    if (uSum != pTrailer->uChecksum) {
+    cs = MC_ComputeSaveGameCheckSum(pData, info);
+    if (cs != info->uChecksum) {
         return 0;
     }
     return 1;
 }
 
-// The save's CRC-32, over the table MC_FillCRCTable builds: pData up to pTrailer's uChecksum, the
-// mark included. uChecksum is set to 0 while it runs and put back after, though the sum stops
-// short of it.
-static u32 MC_ComputeSaveGameCheckSum(void* pData, MC_CHECKSUM_INFO_t* pTrailer) {
+// The checksum of the save from pData up to sg's uChecksum, the mark included. uChecksum is set to 0 while it
+// runs and put back after, though the sum stops short of it.
+static u32 MC_ComputeSaveGameCheckSum(void* pData, MC_CHECKSUM_INFO_t* sg) {
     u32 i;
-    u8* p = pData;
-    u32 nLen = (u8*)&pTrailer->uChecksum - p;
-    u32 uCrc = 0xFFFFFFFF;
-    u32 uSaved = pTrailer->uChecksum;
-    pTrailer->uChecksum = 0;
-    for (i = 0; i < nLen; i++) {
-        uCrc = (uCrc >> 8) ^ gMCCRCTable[(uCrc ^ *p++) & 0xFF];
+    u8* ptr = pData;
+    u32 len = (u8*)&sg->uChecksum - ptr;
+    u32 crc = 0xFFFFFFFF;
+    u32 backupChecksum = sg->uChecksum;
+
+    sg->uChecksum = 0;
+    for (i = 0; i < len; i++) {
+        crc = (crc >> 8) ^ gMCCRCTable[(crc ^ *ptr++) & 0xFF];
     }
-    pTrailer->uChecksum = uSaved;
-    return uCrc ^ 0xFFFFFFFF;
+    sg->uChecksum = backupChecksum;
+    return crc ^ 0xFFFFFFFF;
 }
 
-// Build the CRC table, at start-up (MC_OpenONCE). It shifts right but uses the polynomial's
-// unreflected form 0x04C11DB7 (the usual table takes 0xEDB88320), so this is not the standard
-// CRC-32; the game only ever checks its own sums with it.
+// Builds the checksum's table. It shifts right but takes the CRC-32 polynomial in the form meant for
+// shifting left, so the sums are not the standard CRC-32's; the game only checks its own with them.
 static void MC_FillCRCTable(void) {
-    u32 i;
-    u32 uCrc;
-    int k;
-    for (i = 0; i < 256; i++) {
-        uCrc = i;
-        for (k = 0; k < 8; k++) {
-            if (uCrc & 1) {
-                uCrc = (uCrc >> 1) ^ 0x04C11DB7;
+    u32 num;
+    u32 crc;
+    int i;
+
+    for (num = 0; num < MC_CRC_TABLE_SIZE; num++) {
+        crc = num;
+        for (i = 0; i < 8; i++) {
+            if (crc & 1) {
+                crc = (crc >> 1) ^ MC_CRC_POLYNOMIAL;
             } else {
-                uCrc >>= 1;
+                crc >>= 1;
             }
         }
-        gMCCRCTable[i] = uCrc;
+        gMCCRCTable[num] = crc;
     }
 }
 
-u8 MC_EASaveExists(s32 nEntry) {
-    return gpMCEATitles[nEntry].bFound;
+u8 MC_EASaveExists(s32 id) {
+    return gpMCEATitles[id].bFound;
 }
 
-char* MC_GetEASaveName(s32 nEntry) {
-    return gpMCEATitles[nEntry].szName;
+char* MC_GetEASaveName(s32 id) {
+    return gpMCEATitles[id].szName;
 }
 
 s32 MC_GetNumEATitles(void) {
@@ -1328,30 +1339,30 @@ static s32 MC_MemoryRequiredForReplay(MC_ArgsMemoryRequiredT* spArgs) {
     return MC_BlocksNeededForSave(spArgs->nPort, spArgs->nSlot, 0, MC_FILETYPE_REPLAY);
 }
 
-void MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax) {
-    while (*szSrc != 0 && nMax > 1) {
-        if (*szSrc > 0xFF) {
-            *szDst = '\xAC';
+void MC_ConvertWideCharToChar(const u16* wCharStrIn, char* charStrOut, s32 nChars) {
+    while (*wCharStrIn != 0 && nChars > 1) {
+        if (*wCharStrIn > 0xFF) {
+            *charStrOut = MC_REPLACEMENT_CHAR;
         } else {
-            *szDst = *szSrc;
+            *charStrOut = *wCharStrIn;
         }
-        szSrc++;
-        szDst++;
-        nMax--;
+        wCharStrIn++;
+        charStrOut++;
+        nChars--;
     }
-    *szDst = 0;
+    *charStrOut = 0;
 }
 
-void MC_ConvertCharToWideChar(const char* szSrc, u16* szDst, s32 nMax) {
-    while (*szSrc != 0 && nMax > 1) {
-        *szDst = *szSrc;
-        szSrc++;
-        nMax--;
-        szDst++;
+void MC_ConvertCharToWideChar(const char* charStrIn, u16* wCharStrOut, s32 nChars) {
+    while (*charStrIn != 0 && nChars > 1) {
+        *wCharStrOut = *charStrIn;
+        charStrIn++;
+        nChars--;
+        wCharStrOut++;
     }
-    *szDst = 0;
+    *wCharStrOut = 0;
 }
 
-s32 fn_800A27F4(void) {
+s32 MC_LastSavedUserFileIndex(void) {
     return gMCLastSavedProfile;
 }

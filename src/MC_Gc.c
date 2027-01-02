@@ -36,7 +36,7 @@ s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS];
 s32   gMCCurrentFileType;
 s32   gMCLastSavedProfile;
 s32   gMCNumEATitles;
-MCEagmEntry* gpMCEATitles;
+MC_EATITLEINFO_t* gpMCEATitles;
 MC_SAVEFILE_t* gpMCReplayReadImage;
 MC_SAVEFILE_t* gpMCReadImage;
 MC_SAVEFILE_t* gpMCUserReadImage;
@@ -320,7 +320,7 @@ s32 MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot) {
 
 // How many new files a save of the EA Sports Bio needs on the card: 1 when there is no "EASB" file
 // yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
-s32 fn_8009D50C(s32 nPort, s32 nSlot) {
+s32 MC_GetEASBFilesNeeded(s32 nPort, s32 nSlot) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
     if (nPort == -1 && nSlot == -1) return 1;
@@ -857,7 +857,7 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
 }
 
 // Format the card (it must be there and mounted). An I/O error also sets bFormatIOError.
-s32 fn_8009E918(s32 nPort, s32 nSlot) {
+s32 MC_FormatCard_Gc(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
     if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
@@ -1236,7 +1236,7 @@ s32 MC_DeleteDirectory(s32 nPort, s32 nSlot, const char* pName) {
     return 0;
 }
 
-s32 fn_8009F6A0(s32 nPort, s32 nSlot) {
+s32 MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot) {
     CARDStat stat;
     int nChan = nPort;
     int i;

@@ -338,7 +338,7 @@ static void GM_vGetNumAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetAttributeLevelUp(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vClearAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vFEMessage273_Return0(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vMCHasSLUS20572Save(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vMCHasTW2003Save(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCNumEASaveGames(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCEASaveExists(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult);
@@ -1030,7 +1030,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[622] = GM_vSaveLogo;
     gFEMessageHandlers[627] = GM_vEASBioLoad;
     gFEMessageHandlers[628] = GM_vEASBioSave;
-    gFEMessageHandlers[632] = GM_vMCHasSLUS20572Save;
+    gFEMessageHandlers[632] = GM_vMCHasTW2003Save;
     gFEMessageHandlers[637] = TrophyRoom_GetIndexMod4;
     gFEMessageHandlers[638] = TrophyRoom_GetMedalDate;
     gFEMessageHandlers[640] = TrophyRoom_GetLadderAward;
@@ -4588,18 +4588,15 @@ static void GM_vClearAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nNumAttributeLevelUps = 0;
 }
 
-// Front-end message 273: whether MC.c's fn_800A218C finds its file on the card in port pArgs[0],
-// slot pArgs[1]. fn_800A218C always returns MC_ERR_NOFILE (the stub twin of
-// fn_800A2194's search), so the answer is always 0.
+// Front-end message 273: always 0 (MC_OldSaveGameExists_ReturnNoFile finds no file).
 static void GM_vFEMessage273_Return0(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_800A218C(pArgs[0].i, pArgs[1].i) == 0;
+    pResult->i = MC_OldSaveGameExists_ReturnNoFile(pArgs[0].i, pArgs[1].i) == 0;
 }
 
-// Front-end message 632: 1 when the card in port pArgs[0], slot pArgs[1] holds a file whose name
-// contains "BASLUS-20572" (fn_800A2194: another PlayStation 2 product code than this game's own
-// save, MC_FILE_NAME "BASLUS-20757"), else 0 (also when the card cannot be read).
-static void GM_vMCHasSLUS20572Save(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_800A2194(pArgs[0].i, pArgs[1].i) == 0;
+// Front-end message 632: 1 when the card in port pArgs[0], slot pArgs[1] holds a save of TW2003
+// (MC_TW2003SaveGameExists), else 0 (also when the card cannot be read).
+static void GM_vMCHasTW2003Save(MsgArg* pArgs, MsgArg* pResult) {
+    pResult->i = MC_TW2003SaveGameExists(pArgs[0].i, pArgs[1].i) == 0;
 }
 
 // Front-end message 274: how many of the EA titles in the 'eagm' list have a save on the card in
@@ -4611,8 +4608,8 @@ static void GM_vMCNumEASaveGames(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[2].p = MC_GetNumEATitles();
 }
 
-// Front-end message 275: whether EA title pArgs[0] of the 'eagm' list was found on the card by the
-// last GM_vMCNumEASaveGames (MC_EASaveExists).
+// Front-end message 275: whether EA title pArgs[0] of the 'eagm' list was found on a card by a
+// GM_vMCNumEASaveGames since the list was loaded (MC_EASaveExists).
 static void GM_vMCEASaveExists(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_EASaveExists(pArgs[0].i);
 }
@@ -5105,11 +5102,11 @@ void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 766: GM_vMCGetSaveNeeds for the EA Sports Bio: the new files its save needs
-// (fn_8009D50C: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its blocks
-// (MC_BlocksNeededForSave) into *pArgs[3].
+// (MC_GetEASBFilesNeeded: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its
+// blocks (MC_BlocksNeededForSave) into *pArgs[3].
 static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[2].p = fn_8009D50C(pArgs[0].i, pArgs[1].i);
+    *(s32*)pArgs[2].p = MC_GetEASBFilesNeeded(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, MC_FILETYPE_EASBIO);
     MC_Disconnect();
 }
@@ -6089,7 +6086,7 @@ static void GM_vFEMessage763_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 764: which profile of the card's save was saved last. Always 0 (gMCLastSavedProfile).
 static void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_800A27F4();
+    pResult->i = MC_LastSavedUserFileIndex();
 }
 
 // Front-end message 765: empty.

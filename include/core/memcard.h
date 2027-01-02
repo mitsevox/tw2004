@@ -20,6 +20,7 @@
 
 #define NUM_SAVE_REPLAYS    5   // the replays in a save file
 #define NUM_SAVE_PROFILES   4   // the profiles in one
+#define MC_USER_NAME_SIZE   0x1D    // a profile's name, as the card functions copy it
 
 // What MC_Gc.c knows about the card in one port and slot (0x98 bytes).
 typedef struct GolfMemCard_t {
@@ -29,7 +30,7 @@ typedef struct GolfMemCard_t {
                                 //       FE_MessageTable GM_vMCIsReplaySaved tests one)
     u32  aNameUsed[1];          // 0x0C  a bit per aszName entry that holds a profile's name
                                 //       (MC_RefreshMCUserInfo)
-    char aszName[NUM_SAVE_PROFILES][0x1D];  // 0x10  the profiles' names, which the menus show
+    char aszName[NUM_SAVE_PROFILES][MC_USER_NAME_SIZE];  // 0x10  the profiles' names, which the menus show
                                 //       (FE_MessageTable GM_vMCGetUserNames)
     s32  nFreeFiles;           // 0x84  free directory entries (CARDFreeBlocks)
     s32  nSectorSize;           // 0x88  CARDProbeEx
@@ -44,7 +45,7 @@ LAYOUT_ASSERT(GolfMemCard_t, 0x98);
 // GolfMemCard_t.uFlags. Each bit is set or cleared where the CARD library returns the result named.
 #define MC_CARD_PRESENT     0x02    // cleared on CARD_RESULT_NOCARD
 #define MC_CARD_MOUNTED     0x04    // set by a mount (MC_MountCard), cleared by an unmount (MC_UnmountCard)
-#define MC_CARD_FORMATTED   0x08    // cleared before a format and set when it succeeds (fn_8009E918);
+#define MC_CARD_FORMATTED   0x08    // cleared before a format and set when it succeeds (MC_FormatCard_Gc);
                                     // without it MC_CheckCardReady answers MC_ERR_UNFORMATTED
 #define MC_CARD_WRONGDEVICE 0x10    // CARD_RESULT_WRONGDEVICE: not a memory card
 #define MC_CARD_IOERROR     0x20    // CARD_RESULT_IOERROR
@@ -57,7 +58,7 @@ LAYOUT_ASSERT(GolfMemCard_t, 0x98);
 typedef enum MCError {
     MC_ERR_UNFORMATTED  = -1,   // MC_CheckCardReady: the card is not formatted
     MC_ERR_NOCARD       = -3,   // CARD_RESULT_NOCARD
-    MC_ERR_NOTPRESENT   = -4,   // MC_CheckCardReady, fn_8009E918: no card was there when last looked at
+    MC_ERR_NOTPRESENT   = -4,   // MC_CheckCardReady, MC_FormatCard_Gc: no card was there when last looked at
     MC_ERR_INSSPACE     = -5,   // CARD_RESULT_INSSPACE: the card is full
     MC_ERR_NAMETOOLONG  = -6,   // CARD_RESULT_NAMETOOLONG
     MC_ERR_NOFILE       = -12,  // CARD_RESULT_NOFILE: no such file; also "no file open" (MC_CloseFile)
@@ -80,7 +81,7 @@ typedef enum MCError {
     MC_ERR_EXIST        = -32,  // CARD_RESULT_EXIST
     MC_ERR_FATAL        = -33,  // CARD_RESULT_FATAL_ERROR
     MC_ERR_LIMIT        = -34,  // CARD_RESULT_LIMIT
-    MC_ERR_NOTMOUNTED   = -35,  // MC_CheckCardReady, fn_8009E918: the card is not mounted
+    MC_ERR_NOTMOUNTED   = -35,  // MC_CheckCardReady, MC_FormatCard_Gc: the card is not mounted
     MC_ERR_USERSFULL    = -36,  // every profile in the save is taken
     MC_ERR_NOBACKUP     = -37,  // fn_8009EC30: no backup to make the save file from
     MC_ERR_BADBACKUP    = -38,  // fn_8009EC30: the backup was not a good save either, and is deleted
@@ -214,8 +215,8 @@ extern s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS]; // slots per port (1)
 extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 
 // Two save file images, each reached through three pointers. MC_Gc.c allocates them, or borrows
-// skalib's scratch memory, and parks them in ARAM between uses. MC.c reads the card into the
-// first and builds what it writes in the second.
+// skalib's scratch memory, and parks them in ARAM between uses. MC.c reads the card into the first
+// (MC_LoadOptionsFromFirstCardFound into the second) and builds what it writes in the second.
 extern MC_SAVEFILE_t* gpMCUserWriteImage; // } the second image
 extern MC_SAVEFILE_t* gpMCWriteImage; // }
 extern MC_SAVEFILE_t* gpMCReplayWriteImage; // }
@@ -225,21 +226,31 @@ extern MC_SAVEFILE_t* gpMCReplayReadImage; // }
 extern s32   gMCLastSavedProfile; // MC_SAVEFILE_t.nLastSavedProfile as MC_LoadOptions read it, which never
                                   // gets a save to read: always 0
 
-// One entry of the list the 'eagm' stream object carries (MC_LoadEAGameListfromStream builds it, 0x4C bytes).
-typedef struct MCEagmEntry {
+// A game code in the list of EA's games. The code of a file on the card is compared with its start.
+typedef struct MC_SLUSSTRING_t {
+    char szCode[16];
+} MC_SLUSSTRING_t;
+LAYOUT_ASSERT(MC_SLUSSTRING_t, 0x10);
+
+#define MC_EA_TITLE_NAME_SIZE   0x40
+
+// One of EA's games, from the 'eagm' stream object (MC_LoadEAGameListfromStream).
+typedef struct MC_EATITLEINFO_t {
     u8    bFound;               // 0x00  one of the game's saves was found (MC_RecordEATitleByName); cleared
                                 //       when the list is loaded
     u8    unk1[3];
-    char* pSlusNumbers;         // 0x04  nNumSlusNumbers game codes of 16 characters each, compared with a
-                                //       save's
+    MC_SLUSSTRING_t* pSlusNumbers;  // 0x04  its game codes, nNumSlusNumbers of them
     s32   nNumSlusNumbers;      // 0x08
-    char  szName[0x40];         // 0x0C
-} MCEagmEntry;
-LAYOUT_ASSERT(MCEagmEntry, 0x4C);
+    char  szName[MC_EA_TITLE_NAME_SIZE];    // 0x0C
+} MC_EATITLEINFO_t;
+LAYOUT_ASSERT(MC_EATITLEINFO_t, 0x4C);
+
+#define MC_CRC_TABLE_SIZE   256
+#define MC_CRC_POLYNOMIAL   0x04C11DB7  // CRC-32's
 
 extern u32   gMCUnreadEATitlesFound[4]; // a bit per 'eagm' entry, set when MC_RecordEATitleByName marks it
-extern u32   gMCCRCTable[256]; // the save checksum's CRC table (MC_FillCRCTable)
-extern MCEagmEntry* gpMCEATitles;   // the 'eagm' list (MC_FreeEAGameList frees it)
+extern u32   gMCCRCTable[MC_CRC_TABLE_SIZE]; // the save checksum's CRC table (MC_FillCRCTable)
+extern MC_EATITLEINFO_t* gpMCEATitles;  // the 'eagm' list (MC_FreeEAGameList frees it)
 extern s32   gMCNumEATitles;    // its number of entries
 extern u32   gMCSaveAramSize;  // the size parked in ARAM (MC_BUFFER_SIZE + 0x20)
 extern u32   gMCSaveAramAddress; // the ARAM address they are parked at (0: none yet)
@@ -257,7 +268,7 @@ void MC_Disconnect(void);
 s32  MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind);
 s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
 s32  MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot);
-s32  fn_8009D50C(s32 nPort, s32 nSlot);     // new files an EA Sports Bio save needs (0 or 1)
+s32  MC_GetEASBFilesNeeded(s32 nPort, s32 nSlot); // new files an EA Sports Bio save needs (0 or 1)
 s32  MC_FileExists(s32 nPort, s32 nSlot, const char* pName);
 s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or MC_ERR_MOUNTED when it was already
 s32  MC_UnmountCard(s32 nPort, s32 nSlot);     // unmount it
@@ -273,7 +284,7 @@ s32  MC_CheckSaveGame_WithRestore(s32 nPort, s32 nSlot);
 s32  MC_SaveFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen,
                  const char* pBackupName);
 s32  MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName);
-s32  fn_8009E918(s32 nPort, s32 nSlot);     // format the card
+s32  MC_FormatCard_Gc(s32 nPort, s32 nSlot); // format the card
 void MC_RegisterStreamClients(void);
 void MC_UnRegisterStreamClients(void);
 u32  fn_8009EF90(void);
@@ -298,9 +309,9 @@ s32  MC_CloseFile(s32 nFile);        // close open file nFile
 s32  MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen);
 s32  MC_DeleteDirectory(s32 nPort, s32 nSlot, const char* pName);    // delete the save file
 
-// Look through the card's files for one whose name holds "BASLUS-20572": 0 if there is one, else
-// MC_ERR_NOFILE. nSlot is not used.
-s32  fn_8009F6A0(s32 nPort, s32 nSlot);
+// Look through the card's files for one whose name holds "BASLUS-20572", TW2003's product code: 0 if there
+// is one, else MC_ERR_NOFILE. nSlot is not used.
+s32  MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot);
 // 0 when the card can be used for files, else MC_ERR_NOTPRESENT, MC_ERR_UNFORMATTED (MC_CARD_FORMATTED is
 // clear: a mount sets it, unless the card is broken or its encoding stops the mount) or MC_ERR_NOTMOUNTED.
 s32  MC_CheckCardReady(s32 nPort, s32 nSlot);
@@ -320,27 +331,28 @@ s32  MC_LoadOptionsFromFirstCardFound(void);
 s32  MC_DeleteSaveGame(s32 port, s32 slot);
 void MC_FreeEAGameList(void);
 void MC_LoadEAGameListfromStream(TStreamData* pObject);    // the 'eagm' handler
-void MC_RecordEATitleByName(const char* szGameCode);   // mark the first matching 'eagm' entry
+void MC_RecordEATitleByName(const char* slusStr);      // mark the first matching 'eagm' entry
 s32  MC_TalleyEATitlesFound(void);                     // how many 'eagm' entries are marked
-s32  MC_FormatCard(s32 nPort, s32 nSlot);
-s32  fn_800A218C(s32 nPort, s32 nSlot);    // always MC_ERR_NOFILE
-s32  fn_800A2194(s32 nPort, s32 nSlot);
+s32  MC_FormatCard(s32 port, s32 slot);
+s32  MC_OldSaveGameExists_ReturnNoFile(s32 port, s32 slot);
+s32  MC_TW2003SaveGameExists(s32 port, s32 slot);   // 0 when the card holds a save of TW2003
 
 // ---- the save file's checksum -------------------------------------------------------
 
-// Whether the data from pData up to pTrailer is a good save: the mark, then the checksum.
-u8   MC_SaveGameIsValid(void* pData, MC_CHECKSUM_INFO_t* pTrailer);
+// Whether the data from pData up to info is a good save: the mark, then the checksum.
+u8   MC_SaveGameIsValid(void* pData, MC_CHECKSUM_INFO_t* info);
 
 // ---- the 'eagm' list and string helpers (MC.c) ----------------------------------------------------
 
-u8    MC_EASaveExists(s32 nEntry);      // gpMCEATitles[nEntry].bFound
-char* MC_GetEASaveName(s32 nEntry);      // gpMCEATitles[nEntry].szName
+u8    MC_EASaveExists(s32 id);      // gpMCEATitles[id].bFound
+char* MC_GetEASaveName(s32 id);     // gpMCEATitles[id].szName
 s32   MC_GetNumEATitles(void);            // gMCNumEATitles
-s32   fn_800A27F4(void);            // gMCLastSavedProfile
-// Copy a string of 16-bit characters into 8-bit ones (and back), nMax characters at most, the
-// terminator included. A character above 0xFF becomes 0xAC.
-void  MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax);
-void  MC_ConvertCharToWideChar(const char* szSrc, u16* szDst, s32 nMax);
+s32   MC_LastSavedUserFileIndex(void); // gMCLastSavedProfile
+// Copy a string of 16-bit characters into 8-bit ones (and back), nChars characters at most, the
+// terminator included. A character above 0xFF becomes MC_REPLACEMENT_CHAR.
+#define MC_REPLACEMENT_CHAR '\xAC'      // the "not" sign
+void  MC_ConvertWideCharToChar(const u16* wCharStrIn, char* charStrOut, s32 nChars);
+void  MC_ConvertCharToWideChar(const char* charStrIn, u16* wCharStrOut, s32 nChars);
 s32   MC_LoadOptions(MC_ArgsLoadT* spArgs);
 s32   MC_SaveOptions(MC_ArgsSaveT* spArgs);
 s32   MC_LoadReplay(MC_ArgsLoadT* spArgs);
@@ -349,8 +361,8 @@ s32   MC_ReplaceReplay(s32 port, s32 slot, s32 replayID);
 s32   MC_GetNumReplay(MC_ArgsNumFilesOnCardT* spArgs);
 s32   MC_LoadUser(MC_ArgsLoadT* spArgs);
 s32   MC_SaveUser(MC_ArgsSaveT* spArgs);
-s32   MC_ReplaceUser(s32 nPort, s32 nSlot, const char* szName, s32 nProfile);
-s32   MC_GetUser(s32 nPort, s32 nSlot, s32 nProfile, char* szName);
+s32   MC_ReplaceUser(s32 port, s32 slot, const char* name, s32 nSaveUser);
+s32   MC_GetUser(s32 port, s32 slot, s32 userID, char* username);   // username: MC_USER_NAME_SIZE long
 s32   MC_GetNumUser(MC_ArgsNumFilesOnCardT* spArgs);
 
 // ---- MC_Gc.c's CARD state (the CARD library itself is in core/card.h) ----------------------------
