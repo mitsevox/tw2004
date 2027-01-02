@@ -14,13 +14,13 @@
 
 u32 gEventIdleSeconds;      // seconds of game time since the round started (EVENT_Idle)
 
-static void NextShotType(int nPlayer);
-static void EVENT_FirstBounceDefault(int nPlayer);
-static void EVENT_FirstBounceOnline(int nPlayer);
-static void EVENT_BallStopDefault(int nPlayer);
-static void EVENT_BallStopOnline(int nPlayer);
-static void Collision(int nPlayer, int nEvent, void* pData, int nArg);
-static int  GameEffects_GetCurrentTriggerType(void);
+static void NextShotType(int PlayerID);
+static void EVENT_FirstBounceDefault_Empty(int PlayerID);
+static void EVENT_FirstBounceOnline_Empty(int PlayerID);
+static void EVENT_BallStopDefault_Empty(int PlayerID);
+static void EVENT_BallStopOnline_Empty(int PlayerID);
+static void Collision(int PlayerID, EVENTID_e eventID, void* position_p, int value);
+static GameBreakerTrigger_e GameEffects_GetCurrentTriggerType(void);
 
 // A round starts.
 void EVENT_InitForGame(void) {
@@ -343,9 +343,9 @@ static void EVENT_FirstBounce(int PlayerID, EVENTID_e eventID, void* position_p,
                                    PlayerID);
         Emotion_PostBallEvent(PlayerID, BALLEMOTIONEVENT_FIRST_BOUNCE);
         if (PLR_IsOnlinePlayer(PlayerID)) {
-            EVENT_FirstBounceOnline(PlayerID);
+            EVENT_FirstBounceOnline_Empty(PlayerID);
         } else {
-            EVENT_FirstBounceDefault(PlayerID);
+            EVENT_FirstBounceDefault_Empty(PlayerID);
         }
         SW_vGetCurrentSpin(PlayerID, &fSideSpin, &fForwardSpin);
         if (!gSession.bReplay) {
@@ -383,9 +383,9 @@ static void EVENT_BallStop(int PlayerID, EVENTID_e eventID, void* position_p, in
             SitDev_QueueEvent(PlayerID, 2, SITDEV_EVENT_BALL_STOP);
         }
         if (PLR_IsOnlinePlayer(PlayerID)) {
-            EVENT_BallStopOnline(PlayerID);
+            EVENT_BallStopOnline_Empty(PlayerID);
         } else {
-            EVENT_BallStopDefault(PlayerID);
+            EVENT_BallStopDefault_Empty(PlayerID);
         }
     }
 }
@@ -748,67 +748,58 @@ EventHandler gEventHandlers[kEventID_NUMEVENTS] = {
     EVENT_BallHitDelayed,
 };
 
-// Calls event nEvent's handler from the table above (an EVENTID_e, not checked) with the player
-// (EVENT_NO_PLAYER from the main loop, the hole start and the leaderboard: SitDev_QueueEvent takes it as
-// player 0), pData (the ball, a position, or NULL) and the last argument (for ball events 1 for the real
-// ball, 0 for the AI's simulated one; -1 when there is no value).
-void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
-    gEventHandlers[nEvent](nPlayer, nEvent, pData, nArg);
+// Runs an event's handler. Whether eventID is in the table is not checked. PlayerID can be EVENT_NO_PLAYER.
+void EVENT_Trigger(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
+    gEventHandlers[eventID](PlayerID, eventID, position_p, value);
 }
 
-// The landings (EVENT_Collision the ground, EVENT_CollisionObject a course object,
-// EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1):
-// CAMEVENT_COLLISION for the player's view, Gaud_BallBounce, the surface's collision effect
-// (PsBallFx_BallCollision), the golfer's emotion; on an object that object's nTargetPose
-// (Ter_UpdateObjectRenderStateForCollision) and Player.hitObstacle set; on the flagstick
-// Player.hitFlag set and Gaud_BallHitPole; a commentary situation event for a tree, one for an
-// object or a tree, one for the flagstick; then the game mode's landing hook
-// (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
-// (AIBrain_HandleCollision).
-static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
-    if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+// The ball has hit something. In play: the camera, the audio, the surface's effect and the golfer's emotion
+// follow, an object that moves when hit starts to, the shot is marked as having hit an object or the
+// flagstick, the commentary is told, and the mode's landing hook runs. A simulated ball only counts when it
+// hits an object: the rehearsal of a shot (AIBrain_Think) gives the ball up.
+static void Collision(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
+    if (value == 1) {
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]),
                                    CAMEVENT_COLLISION,
-                                   nPlayer);
-        Gaud_BallBounce(nPlayer);
-        PsBallFx_BallCollision(pData, nPlayer);
-        Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_COLLISION);
-        if (nEvent == kEventID_CollisionObject && gPlayers[nPlayer].ball.pHitObject != NULL) {
-            Ter_UpdateObjectRenderStateForCollision(gPlayers[nPlayer].ball.pHitObject->nPatch,
-                        gPlayers[nPlayer].ball.pHitObject->nObjList);
+                                   PlayerID);
+        Gaud_BallBounce(PlayerID);
+        PsBallFx_BallCollision(position_p, PlayerID);
+        Emotion_PostBallEvent(PlayerID, BALLEMOTIONEVENT_COLLISION);
+        if (eventID == kEventID_CollisionObject && gPlayers[PlayerID].ball.pHitObject != NULL) {
+            Ter_UpdateObjectRenderStateForCollision(gPlayers[PlayerID].ball.pHitObject->nPatch,
+                        gPlayers[PlayerID].ball.pHitObject->nObjList);
         }
-        if (nEvent == kEventID_CollisionPin) {
-            gPlayers[nPlayer].hitFlag = 1;
-            Gaud_BallHitPole(nPlayer);
+        if (eventID == kEventID_CollisionPin) {
+            gPlayers[PlayerID].hitFlag = 1;
+            Gaud_BallHitPole(PlayerID);
         }
-        if (nEvent == kEventID_CollisionObject) {
-            gPlayers[nPlayer].hitObstacle = 1;
+        if (eventID == kEventID_CollisionObject) {
+            gPlayers[PlayerID].hitObstacle = 1;
         }
-        if (nEvent == kEventID_CollisionTree) {
-            SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_HIT_TREE);
+        if (eventID == kEventID_CollisionTree) {
+            SitDev_QueueEvent(PlayerID, 2, SITDEV_EVENT_HIT_TREE);
         }
-        if (nEvent == kEventID_CollisionObject || nEvent == kEventID_CollisionTree) {
-            SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_HIT_OBJECT);
-        } else if (nEvent == kEventID_CollisionPin) {
-            SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_HIT_PIN);
+        if (eventID == kEventID_CollisionObject || eventID == kEventID_CollisionTree) {
+            SitDev_QueueEvent(PlayerID, 2, SITDEV_EVENT_HIT_OBJECT);
+        } else if (eventID == kEventID_CollisionPin) {
+            SitDev_QueueEvent(PlayerID, 2, SITDEV_EVENT_HIT_PIN);
         }
-        gpGame->pfnBallCollision(nPlayer);
-    } else if (nEvent == kEventID_CollisionObject) {
+        gpGame->pfnBallCollision(PlayerID);
+    } else if (eventID == kEventID_CollisionObject) {
         AIBrain_HandleCollision();
     }
 }
 
-// The next shot kind for EVENT_NextShotType, with the club remembered for it (preferredClub): putt to
-// pitch; drive to punch; punch to pitch; pitch to a chip aimed at the pin on or near the green (the
-// green within 1.5 yards toward the pin), otherwise flop; flop to a putt with the putter aimed at the
-// pin on or near the green, otherwise out of sand a chip aimed at the pin, in sand a drive; chip to a
-// putt on the green, otherwise a drive; anything else to a drive. Then the target is set up again with
-// its move input (distanceTargetMomentum) zeroed, fitted to the club, the power worked out, front-end
-// message 7 sent and the golfer re-set for the club and shot.
-// fake match: EA reads a few fields as gPlayers[nPlayer] beside pPlayer (the asm recomputes the
-// address there), so those stay in that form.
-static void NextShotType(int nPlayer) {
-    Player* pPlayer = &gPlayers[nPlayer];
+// The player's next kind of shot, with the club kept for it (Player.preferredClub):
+// - on the green: putt, pitch, chip, and round again;
+// - with the green within 1.5 yards, toward the pin: drive, punch, pitch, chip, and round again; a putt goes
+//   on to the pitch;
+// - elsewhere: drive, punch, pitch, flop, chip (not out of sand), and round again.
+// A chip, and a putt it steps to, is aimed at the pin. The aim point stops moving in or out and is put at the
+// club's distance (a chip's or a putt's only when it is out of reach), and the power, the aim marker, the HUD
+// and the golfer follow.
+static void NextShotType(int PlayerID) {
+    Player* pPlayer = &gPlayers[PlayerID];
 
     switch (pPlayer->type) {
     case SHOT_TYPE_PUTT_e:
@@ -826,13 +817,12 @@ static void NextShotType(int nPlayer) {
         pPlayer->savedShotType = pPlayer->type;
         break;
     case SHOT_TYPE_PITCH_e:
-        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
-            EXPERT_ResetTargetToTargetLocation(nPlayer);
-            pPlayer->direction = EXPERT_Aim(nPlayer);
+        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
+            EXPERT_ResetTargetToTargetLocation(PlayerID);
+            pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_CHIP_e;
-            pPlayer->club = pPlayer->club =
-                pPlayer->preferredClub[pPlayer->type];
-            EXPERT_AdjustTargetForClub(nPlayer);
+            pPlayer->club = pPlayer->club = pPlayer->preferredClub[pPlayer->type];
+            EXPERT_AdjustTargetForClub(PlayerID);
         } else {
             pPlayer->type = SHOT_TYPE_FLOP_e;
             pPlayer->club = pPlayer->preferredClub[pPlayer->type];
@@ -840,32 +830,32 @@ static void NextShotType(int nPlayer) {
         }
         break;
     case SHOT_TYPE_FLOP_e:
-        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(nPlayer, 1.5f)) {
-            EXPERT_ResetTargetToTargetLocation(nPlayer);
-            pPlayer->direction = EXPERT_Aim(nPlayer);
+        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
+            EXPERT_ResetTargetToTargetLocation(PlayerID);
+            pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_PUTT_e;
             pPlayer->club = CLUB_PUTTER_e;
-            EXPERT_AdjustTargetForClub(nPlayer);
-        } else if (EXPERT_IsChipShotAvailable(nPlayer)) {
-            EXPERT_ResetTargetToTargetLocation(nPlayer);
-            pPlayer->direction = EXPERT_Aim(nPlayer);
+            EXPERT_AdjustTargetForClub(PlayerID);
+        } else if (EXPERT_IsChipShotAvailable(PlayerID)) {
+            EXPERT_ResetTargetToTargetLocation(PlayerID);
+            pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_CHIP_e;
             pPlayer->club = pPlayer->preferredClub[pPlayer->type];
-            pPlayer->savedShotType = gPlayers[nPlayer].type;
-            EXPERT_AdjustTargetForClub(nPlayer);
+            pPlayer->savedShotType = gPlayers[PlayerID].type;
+            EXPERT_AdjustTargetForClub(PlayerID);
         } else {
             pPlayer->type = SHOT_TYPE_DRIVE_e;
             pPlayer->club = pPlayer->preferredClub[pPlayer->type];
-            pPlayer->savedShotType = gPlayers[nPlayer].type;
+            pPlayer->savedShotType = gPlayers[PlayerID].type;
         }
         break;
     case SHOT_TYPE_CHIP_e:
         if (pPlayer->ball.nLie == LIE_GREEN_e) {
-            EXPERT_ResetTargetToTargetLocation(nPlayer);
-            pPlayer->direction = EXPERT_Aim(nPlayer);
+            EXPERT_ResetTargetToTargetLocation(PlayerID);
+            pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_PUTT_e;
             pPlayer->club = CLUB_PUTTER_e;
-            EXPERT_AdjustTargetForClub(nPlayer);
+            EXPERT_AdjustTargetForClub(PlayerID);
         } else {
             pPlayer->type = SHOT_TYPE_DRIVE_e;
             pPlayer->club = pPlayer->preferredClub[pPlayer->type];
@@ -880,39 +870,34 @@ static void NextShotType(int nPlayer) {
         pPlayer->savedShotType = pPlayer->type;
         break;
     }
-    TARGET_SetupTarget(nPlayer);
+    TARGET_SetupTarget(PlayerID);
     pPlayer->distanceTargetMomentum = 0.0f;
-    EXPERT_AdjustTargetForClub(nPlayer);
+    EXPERT_AdjustTargetForClub(PlayerID);
     LLMath_CopyVec(pPlayer->targetPos, pPlayer->originalTargetPos);
-    gPlayers[nPlayer].strength = EXPERT_ChooseStrength(nPlayer);
+    gPlayers[PlayerID].strength = EXPERT_ChooseStrength(PlayerID);
     GUI_UpdateShotUIData();
-    Character_InitNewClubAndShotType(nPlayer);
+    Character_InitNewClubAndShotType(PlayerID);
 }
 
-// Tells the front end the player's club changed (front-end message 58). Called by EVENT_NextClub,
-// EVENT_PrevClub and TARGET_UpdateMomentums.
+// Tells the HUD that a club has been picked, which may be the one the player already had.
 void GUI_ClubSelected(void) {
     GameMsg_Send(GAMEMSG_CLUB_SELECTED);
 }
 
-// Empty. EVENT_FirstBounce calls it for a player who is not online.
-static void EVENT_FirstBounceDefault(int nPlayer) {
+static void EVENT_FirstBounceDefault_Empty(int PlayerID) {
 }
 
-// Empty. EVENT_FirstBounce calls it for an online player.
-static void EVENT_FirstBounceOnline(int nPlayer) {
+static void EVENT_FirstBounceOnline_Empty(int PlayerID) {
 }
 
-// Empty. EVENT_BallStop calls it for a player who is not online.
-static void EVENT_BallStopDefault(int nPlayer) {
+static void EVENT_BallStopDefault_Empty(int PlayerID) {
 }
 
-// Empty. EVENT_BallStop calls it for an online player.
-static void EVENT_BallStopOnline(int nPlayer) {
+static void EVENT_BallStopOnline_Empty(int PlayerID) {
 }
 
-// What the scripted GameBreaker that is up is for (GameBreakerTrigger_e), 0 if none.
-static int GameEffects_GetCurrentTriggerType(void) {
+// What the scripted GameBreaker that is up is for, 0 for nothing.
+static GameBreakerTrigger_e GameEffects_GetCurrentTriggerType(void) {
     int i;
 
     for (i = 0; i < NUM_GB_TRIGGERS; i++) {

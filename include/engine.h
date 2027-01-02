@@ -2181,8 +2181,8 @@ typedef enum EVENTID_e {
 // ball (kEventID_HitBall, kEventID_TopOfArc to kEventID_CollisionActor) 1 in play, 0 for a ball that is only
 // simulated (Physics_SetSimulating); for other events -1 or 0, unless the event says more.
 typedef void (*EventHandler)(int PlayerID, EVENTID_e eventID, void* position_p, int value);
-// Calls nEvent's handler (gEventHandlers) with the other arguments.
-void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg);
+// Runs the event's handler (gEventHandlers) with the same arguments.
+void EVENT_Trigger(int PlayerID, EVENTID_e eventID, void* position_p, int value);
 void EVENT_InitForGame(void);
 void GUI_ClubSelected(void);
 
