@@ -9,6 +9,11 @@
 #include "platform.h"
 
 #define FG_NUM_DIRECTIONS 4
+#define FG_DEFAULT_DISTANCE 125.0f
+
+// Where the renderer's fog starts and where it is full, for a fog distance.
+#define FG_FOG_START(fDistance) (0.375f * (fDistance))
+#define FG_FOG_END(fDistance)   (4.15f * (10.0f + (fDistance)))
 
 // A fog environment. Each direction is a color (red, green and blue, 0..1), then the fog distance.
 typedef struct FG_SFogEnvironment {

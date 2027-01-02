@@ -24,10 +24,10 @@ typedef struct SwingState {
     TX_STextureGroupTexture* pClubDown; // 0x008  texture "clubdown": the downswing trail's
     TX_STextureGroupTexture* pTBall;    // 0x00C  texture "tball"
     u8   unk10[0x44 - 0x10];
-    ShaderObject mesh[2];       // 0x044  the trail mesh, per view
-    f32* pTrailVertices[2];    // 0x094  the trail's vertex positions, per view
-    u8*  pTrailColors[2];      // 0x09C  its vertex colours (RGBA)
-    f32* pTrailTexCoords[2];   // 0x0A4  its texture coordinates
+    ShaderObject mesh[VIEWCONTROLLER_NUM_COURSE_VIEWS];            // 0x044  the trail mesh, per view
+    f32* pTrailVertices[VIEWCONTROLLER_NUM_COURSE_VIEWS];  // 0x094  the trail's vertex positions, per view
+    u8*  pTrailColors[VIEWCONTROLLER_NUM_COURSE_VIEWS];    // 0x09C  its vertex colours (RGBA)
+    f32* pTrailTexCoords[VIEWCONTROLLER_NUM_COURSE_VIEWS]; // 0x0A4  its texture coordinates
     f32  fCurveMin;             // 0x0AC  a club's shaping range, by gClubCurve
     f32  fCurveMax;             // 0x0B0
     f32  fUnread1;              // 0x0B4
@@ -257,7 +257,7 @@ void SW_vInitModule(void) {
         gPlayers[i].swing.fGreenColor = 0.5f;
         gPlayers[i].swing.fAlpha = 0.0f;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {
         gpSwing->pTrailVertices[i] = Circular_MemAllocFunc(0x138, MEMTYPE_LOW, 0x10, "Swing.c", 555);
         gpSwing->pTrailColors[i] = Circular_MemAllocFunc(0x68, MEMTYPE_LOW, 0x10, "Swing.c", 556);
         gpSwing->pTrailTexCoords[i] = Circular_MemAllocFunc(0xD0, MEMTYPE_LOW, 0x10, "Swing.c", 557);
@@ -270,7 +270,7 @@ void SW_vCloseModule(void) {
     int i;
     SD_FreeShaderObject(&gpSwing->mesh[0]);
     SD_FreeShaderObject(&gpSwing->mesh[1]);
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {
         Circular_MemFreeFunc(gpSwing->pTrailVertices[i]);
         Circular_MemFreeFunc(gpSwing->pTrailColors[i]);
         Circular_MemFreeFunc(gpSwing->pTrailTexCoords[i]);
