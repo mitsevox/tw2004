@@ -154,7 +154,7 @@ ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	open		
 PasswordManager.c	open		
 PlayNowMode.c	open		
-PsBallFx.c	open		
+PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
 RPN.c	done	067c9ca7	claude-review
 RenderAccessors.c	done	63883fe8	claude-review
