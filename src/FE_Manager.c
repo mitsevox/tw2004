@@ -632,7 +632,7 @@ u8 FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile) {
         }
         break;
     case CRAP_LOCK_BEST_MEDAL:
-        isLocked = pProfile->aMedal[lockVal] != 0;
+        isLocked = pProfile->aMedal[lockVal] != CHALLENGE_MEDAL_GOLD;
         break;
     case CRAP_LOCK_NUM_MEDALS:
         isLocked = 1;
@@ -640,7 +640,7 @@ u8 FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile) {
             totalNum = 1;
         }
         for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-            if (pProfile->aMedal[i]) {
+            if (pProfile->aMedal[i] != CHALLENGE_MEDAL_GOLD) {
                 totalNum++;
             }
         }

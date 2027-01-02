@@ -451,9 +451,9 @@ typedef enum FE_eCrAP_LockMode {
     CRAP_LOCK_GAME_PROGRESS = 16,       // a game progress of nLock (GM_GetGameProgress)
     CRAP_LOCK_RTE_AWARD = 17,           // real-time event award nLock
     CRAP_LOCK_NUM_RTE_AWARDS = 18,      // nLock of them
-    CRAP_LOCK_BEST_MEDAL = 19,          // the best medal in challenge group nLock
-    CRAP_LOCK_NUM_MEDALS = 20,          // nLock challenge groups whose aMedal is not 0, the best; a TOUR
-                                        // card counts as one more
+    CRAP_LOCK_BEST_MEDAL = 19,          // CHALLENGE_MEDAL_GOLD in challenge group nLock
+    CRAP_LOCK_NUM_MEDALS = 20,          // nLock challenge groups whose aMedal is not
+                                        // CHALLENGE_MEDAL_GOLD; a TOUR card counts as one more
     CRAP_LOCK_TROPHY_BALL = 21,         // trophy ball nLock
     CRAP_LOCK_NUM_TROPHY_BALLS = 22,    // nLock of the first SAVE_NUM_GAME_AWARDS
     CRAP_LOCK_BONUS_TROPHY_BALL = 23,   // trophy ball nLock of the ones after those

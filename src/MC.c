@@ -602,7 +602,7 @@ static s32 MC_GetNextUserIndexInSaveGame(s32 nPort, s32 nSlot, const char* szNam
 
 // Load the profile named pPos->szName from the save on the card into profile pPos->pos.nIndex, and the
 // save's records into the game. A save marked "@BD" gets the profile's CrAP info reset and its
-// created golfer's model set to 7 (as MC_LoadLastUser).
+// created golfer's model set to GOLFERMODEL_CREATED_MALE (as MC_LoadLastUser).
 s32 MC_LoadUser(MCCardPosStr* pPos) {
     s32 nMount;
     s32 nResult;
@@ -777,7 +777,7 @@ s32 fn_800A1164(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
 
 // Load the save on the card and take the profile it was last saved from (nLastSavedProfile) into
 // profile nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets
-// its CrAP info reset and its created golfer's model set to 7.
+// its CrAP info reset and its created golfer's model set to GOLFERMODEL_CREATED_MALE.
 static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     s32 nMount;
     s32 nResult;

@@ -130,7 +130,7 @@ static void GM_vGetCreatedGolferOrWoods(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vLookUpEarningsRange(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetProfileCash(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetCreatedGolferAttribute(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vQueueMovieKind2(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vQueueEmptyMovie(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vCharStream(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetSplitScreen(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vAddHoleToRound(MsgArg* pArgs, MsgArg* pResult);
@@ -574,7 +574,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[82] = GM_vLookUpEarningsRange;
     gFEMessageHandlers[83] = GM_vSetProfileCash;
     gFEMessageHandlers[84] = GM_vSetCreatedGolferAttribute;
-    gFEMessageHandlers[85] = GM_vQueueMovieKind2;
+    gFEMessageHandlers[85] = GM_vQueueEmptyMovie;
     gFEMessageHandlers[86] = GM_vCharStream;
     gFEMessageHandlers[87] = GM_vSetSplitScreen;
     gFEMessageHandlers[88] = GM_vAddHoleToRound;
@@ -1292,8 +1292,8 @@ static void GM_vHideCharacter(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 27: the kind of menu screen that shows the golfer is now pArgs[0]: 0 golfers in turn, 3 the
-// CrAP screen, 4 none. Coming to kind 0 or 3 from another, the golfers already loaded are dropped.
+// FE message 27: the kind of menu screen that shows the golfer is now pArgs[0], a CRAP_SCREEN_*. Coming to
+// CRAP_SCREEN_CYCLE or CRAP_SCREEN_EDIT from another, the golfers already loaded are dropped.
 static void GM_vSetCharState(MsgArg* pArgs, MsgArg* pResult) {
     s32 nOldKind = gpCrAPState->nScreenKind;
 
@@ -2014,9 +2014,9 @@ static void GM_vSetCreatedGolferAttribute(MsgArg* pArgs, MsgArg* pResult) {
     pProfile->createdGolfer.baseStats[nAttr] = pArgs[2].i;
 }
 
-// FE message 85: stops the music and queues a movie of kind 2, which shows nothing: the menus fade to
+// FE message 85: stops the music and queues FE_MOVIE_EMPTY_2, which shows nothing: the menus fade to
 // black, and come back with their music started again.
-static void GM_vQueueMovieKind2(MsgArg* pArgs, MsgArg* pResult) {
+static void GM_vQueueEmptyMovie(MsgArg* pArgs, MsgArg* pResult) {
     FE_MovieInfoEntry* pMovie = FE_movieGetFreeEntry();
 
     pMovie->nType = FE_MOVIE_EMPTY_2;
@@ -2064,8 +2064,8 @@ static void GM_vAddHoleToRound(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage89_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// FE message 90: the menus now work on profile slot pArgs[0]. When the golfer shown is 7 or 29, who wear a
-// created golfer's look, he takes that profile's.
+// FE message 90: the menus now work on profile slot pArgs[0]. When the golfer shown has the
+// model GOLFERMODEL_CREATED_MALE or _FEMALE, which wear a created golfer's look, he takes that profile's.
 static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nSlot = pArgs[0].i;
     if (gpCrAPState->pShown->pChar != NULL &&
@@ -3137,8 +3137,8 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 182: the game mode the menus last started a game in, or set with message 183; -1 before the
-// first. It is 4 for a ladder event, 23 for the PGA TOUR, 27 for a trophy ball's replay and 28 for the
-// lessons with a TOUR card.
+// first. It is GM_Laddered_mode for a ladder event, GM_PgaTour_mode for the PGA TOUR, FE_MODE_AWARD_REPLAY
+// for a trophy ball's replay and FE_MODE_LESSONS_TOUR_CARD for the lessons with a TOUR card.
 static void GM_vGetMenuGameMode(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.nMode;
 }
@@ -4465,16 +4465,19 @@ static void GM_vMCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case GM_SkillZoneTimed_mode:
-        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][2][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][2][pArgs[2].i].szName);
+        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TIMED][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TIMED][pArgs[2].i].szName);
         break;
     case GM_SkillZoneTarget_mode:
-        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][0][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][0][pArgs[2].i].szName);
+        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET][pArgs[2].i].szName);
         break;
     case GM_SkillZoneTargetToTarget_mode:
-        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].szName);
+        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET_TO_TARGET][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET_TO_TARGET][pArgs[2].i].szName);
         break;
     case LONGDRIVE_VARIANT_TOTAL:
         pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;
