@@ -98,7 +98,7 @@ GoDynamicCam.c	done	62ac5a6d	claude-review
 GoEntry.c	done	fe1a8d43	claude-review
 GoFog.c	done	e9e76655	claude-review
 GoFrameBuf.c	done	8c0e7adf	claude-review
-GoGolfCam.c	open		
+GoGolfCam.c	done	7c40e0dbd	claude-review
 GoGrass.c	done	83893e68	claude-review
 GoGreenGrid.c	done	64daf3cf	claude-review
 GoHoleLoader.c	done	9bfb0d3b	claude-review

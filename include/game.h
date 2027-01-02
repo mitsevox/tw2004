@@ -215,7 +215,6 @@ u8   Weather_IsRaining(void);           // whether the hole's weather has WEATHE
 
 // ---- the course table (CourseInfo.c) ---------------------------------------------------------
 
-#define NUM_COURSE_DATA 21              // courses in the 'CRI ' table (course numbers 0..20)
 #define NUM_COMPILATION_COURSES 7       // rows of the 'CMPS' table (CompilationCourseType_t)
 
 // One hole of the course table (0x38 bytes).
