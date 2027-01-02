@@ -992,7 +992,11 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `a + b*c` where the original fuses the *other* product.** CodeWarrior evaluates
   the heavier operand first and fuses the last product into `fmadds`; swapping the operands in
   the source changes nothing. To fuse `spin * (...)` and keep `k * speed` as the addend, compute
-  the addend into a local first: `t = k * speed; x = spin * (...) + t;` (`Physics_BallFlying`).
+  the addend into a local first: `t = k * speed; x = spin * (...) + t;`. An inline helper that
+  returns the sum does the same, and puts its constants in the pool in argument order
+  (`Physics_CalcAirCoefficient` in `Physics_BallFlying`).
+- **[verified] `const` on a pointer parameter can move a load.** `Physics_HandleCollision` matches with
+  `TGD_MaterialInfo*`; with `const TGD_MaterialInfo*` a load from it moves above a store to a local array.
 - **[verified] A squared distance written inline.** `(a[0] - b[0]) * (a[0] - b[0]) + ...` matched
   where every spelling with a named difference was one register off (`Physics_CheckAnimalHit`).
 - **[verified] Multiplication operand order.** With two variables, `a * b` and `b * a` produce

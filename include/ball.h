@@ -180,11 +180,11 @@ typedef struct Ball {
     s32  nPlayer;               // 0x94  -1 when nobody's
     u8   bHoled;                // 0x98
     u8   bLanded;               // 0x99  first bounce on a solid surface done (event 0x1D); 1 from the
-                                //       start for a putt or a placed ball
-    u8   bHitTopArc;            // 0x9A  set when the ball starts coming down (a putt starts with it
-                                //       set)
+                                //       start for a putt or a thrown ball
+    u8   bHitTopArc;            // 0x9A  set when the ball starts coming down; 1 from the start for a
+                                //       putt or a thrown ball
     u8   bSpinApplied;          // 0x9B  the spin-stick input went into the spin at that bounce
-                                //       (event 0x1F); 1 from the start for a putt
+                                //       (event 0x1F); 1 from the start for a putt or a thrown ball
     u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot
     u8   unk9D[0xA0 - 0x9D];
     f32  firstSandPosition[3];  // 0xA0  where it first landed in sand
@@ -416,9 +416,10 @@ f32  Physics_EstimatePuttPower(f32 targetDistance);             // the power for
 f32  Physics_EstimateShotDistance100(int whichShot, int whichClub);     // yards at full power, roll included
 f32  Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub);
 f32  Physics_GetLiePowerPercentage(Ball* pBall);    // the share of a shot's speed the lie leaves
-void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);
-void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
-                        f32* pA, f32* pB);
+void Physics_ThrowBall(Ball* pBall, f32* direction, f32 speed, f32* initialLocation);    // speed: mph
+// strike the ball: clubID is a Club_t, shotTypeID a ShotType_t, stanceID a ShotStance_t
+void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
+                        int stanceID, f32* clubFaceDirection, f32* strokeDirection);
 void Physics_InitShotData(Ball* pBall);
 int  Physics_Simulate(Ball* pBall, int nMs);
 u8   Physics_DropBall(Ball* pBall, f32* pPos);          // put the ball on the ground at a point
@@ -440,7 +441,7 @@ int  Wind_GetPhysicsDirection(void);                       // 0..7
 f32  Wind_GetPhysicsSpeed(void);
 void Wind_GetDirection(f32* dir);                          // a unit vector, four floats
 void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos);   // turns the pair (*pA, *pB) by an angle
-void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY);
+void Physics_SetSpin(Ball* pBall, f32 sideSpin, f32 forwardSpin);   // for the first bounce, each -1..1
 int  Physics_GetGreenSpeedType(void);
 int  Physics_GetFairwaySpeedType(void);
 int  Physics_GetRoughLengthType(void);
