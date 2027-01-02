@@ -18,7 +18,7 @@ static void fn_8009EB30(TStreamData* pObject);
 static void fn_8009EB38(TStreamData* pObject);
 static void MC_OnBusy(s32 nPort, s32 nSlot);
 static s32  fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat);
-static s32  fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName);
+static s32  MC_CheckSaveAndBackup(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName);
 static s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
 static s32  fn_8009EF68(s32 nPort, s32 nSlot);
 static s32  fn_8009F4D8(const void* pA, const void* pB);
@@ -782,7 +782,7 @@ void fn_8009E544(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
 }
 
 // Write nLen bytes from pBuf as file pName, creating it when it is not there, set its banner and
-// icon (fn_8009E47C), then load it back (fn_8009ED34) to check it.
+// icon (fn_8009E47C), then load it back (MC_CheckSaveAndBackup) to check it.
 s32 MC_SaveFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen,
                 const char* pBackupName) {
     CARDFileInfo file;
@@ -808,7 +808,7 @@ s32 MC_SaveFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen,
     if (nResult != 0) return nResult;
     nResult = MC_CardClose(nPort, nSlot, &file);
     if (nResult != 0) return nResult;
-    nResult = fn_8009ED34(nPort, nSlot, pName, NULL);
+    nResult = MC_CheckSaveAndBackup(nPort, nSlot, pName, NULL);
     if (nResult != 0) return nResult;
     return 0;
 }
@@ -974,7 +974,7 @@ static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBac
 // good backup alone becomes the save file (fn_8009EC30). Both bad, or one bad and the other
 // missing: MC_ERR_BADDATA. pName and pBackupName are not used; the names are always MC_FILE_NAME
 // and MC_BACKUP_NAME.
-static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
+static s32 MC_CheckSaveAndBackup(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
     s32 nMain = fn_8009EECC(nPort, nSlot, MC_FILE_NAME);
     s32 nBackup = fn_8009EECC(nPort, nSlot, MC_BACKUP_NAME);
     if ((nMain == MC_ERR_BADDATA && nBackup == MC_ERR_BADDATA) ||
@@ -994,16 +994,16 @@ static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBac
     return nMain;
 }
 
-// Mount the card, load and check the save file and its backup (fn_8009ED34), and unmount it again
+// Mount the card, load and check the save file and its backup (MC_CheckSaveAndBackup), and unmount it again
 // if this mounted it. When the card's state is bad (MC_CheckCardReady) the card is left mounted.
-s32 MC_CheckSaveGame(s32 nPort, s32 nSlot) {
+s32 MC_CheckSaveGame_WithRestore(s32 nPort, s32 nSlot) {
     s32 nMount;
     s32 nResult;
     nMount = MC_MountCard(nPort, nSlot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
-    nResult = fn_8009ED34(nPort, nSlot, MC_FILE_NAME, MC_BACKUP_NAME);
+    nResult = MC_CheckSaveAndBackup(nPort, nSlot, MC_FILE_NAME, MC_BACKUP_NAME);
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
     }

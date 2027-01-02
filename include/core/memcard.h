@@ -243,7 +243,7 @@ void MC_RegisterStreamClients(void);
 void MC_UnRegisterStreamClients(void);
 // Checks the save file and its backup: 0 when there is a good save. A good backup takes the place of a
 // save that is bad or missing. MC_ERR_BADDATA when one is there but neither is good.
-s32  MC_CheckSaveGame(s32 nPort, s32 nSlot);
+s32  MC_CheckSaveGame_WithRestore(s32 nPort, s32 nSlot);
 u32  fn_8009EF90(void);
 void fn_8009F02C(void);             // bring the images back, the first one from ARAM (MC_ParkSaveImages)
 // Up to nMax names of the card's files whose name holds pPattern, into apName; how many in pnFound.

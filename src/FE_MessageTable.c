@@ -4843,10 +4843,10 @@ static void GM_vGetGameName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 317: 1 when the save on the card in port pArgs[0], slot pArgs[1] is bad data
-// (MC_CheckSaveGame loads and checks the save file and its backup: MC_ERR_BADDATA), else 0, also when
-// there is no card or no save. The round's GM_vIG_MCIsSaveCorrupt runs it.
+// (MC_CheckSaveGame_WithRestore loads and checks the save file and its backup: MC_ERR_BADDATA),
+// else 0, also when there is no card or no save. The round's GM_vIG_MCIsSaveCorrupt runs it.
 void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult) {
-    if (MC_CheckSaveGame(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
+    if (MC_CheckSaveGame_WithRestore(pArgs[0].i, pArgs[1].i) == MC_ERR_BADDATA) {
         pResult->i = 1;
     } else {
         pResult->i = 0;

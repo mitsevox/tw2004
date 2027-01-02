@@ -155,7 +155,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
     bFound = 0;
     for (nPort = 0; nPort < MC_NUM_PORTS && !bFound; nPort++) {
         for (nSlot = 0; nSlot < MC_NUM_SLOTS && !bFound; nSlot++) {
-            if (MC_CheckSaveGame(nPort, nSlot) != 0) continue;
+            if (MC_CheckSaveGame_WithRestore(nPort, nSlot) != 0) continue;
             nMount = MC_MountCard(nPort, nSlot);
             if (nMount != 0 && nMount != MC_ERR_MOUNTED) continue;
             if (MC_CheckCardReady(nPort, nSlot) == 0) {
@@ -1290,17 +1290,18 @@ s32 MC_GetNumEATitles(void) {
 
 // Op 3 of this file's gMCFileTypeOps, one per save kind (fn_800A2630 options, fn_800A26A0 user,
 // fn_800A2668 replay), all three the same test: whether the save file on the card is bad data
-// (MC_ERR_BADDATA from MC_CheckSaveGame, which mounts the card and checks the file and its backup).
+// (MC_ERR_BADDATA from MC_CheckSaveGame_WithRestore, which mounts the card and checks the file and
+// its backup).
 static s32 fn_800A2630(MCCardPos* pPos) {
-    return MC_CheckSaveGame(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+    return MC_CheckSaveGame_WithRestore(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 static s32 fn_800A2668(MCCardPos* pPos) {
-    return MC_CheckSaveGame(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+    return MC_CheckSaveGame_WithRestore(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 static s32 fn_800A26A0(MCCardPos* pPos) {
-    return MC_CheckSaveGame(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
+    return MC_CheckSaveGame_WithRestore(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
 // Op 4 of this file's gMCFileTypeOps, one per save kind: the blocks that kind of save needs on the card.

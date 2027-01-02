@@ -100,7 +100,7 @@ static void GM_vStartupCheckCards(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 2: find the first port that had something in it when the cards were last looked at. Answers
-// whether there is one; its port and slot (counted from 1) go to the addresses in pArgs[0] and pArgs[1].
+// whether there is one; the port (from 0) and its slot (from 1) go to the addresses in pArgs[0] and pArgs[1].
 static void GM_vStartupFindFirstCard(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (u8)Startup_FindFirstCardWithStatus(pArgs[0].p, pArgs[1].p);
 }

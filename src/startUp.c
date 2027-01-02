@@ -21,10 +21,10 @@ static void   Startup_HintCardFull(void);
 static void   Startup_HintSaveDamaged(void);
 static void   Startup_UpdateCardStatuses(void);
 static u8     Startup_AreAllSlotsEmpty(void);
-static void   Startup_LoadLegalPicture(TStreamData* pObject);
+static void   Startup_LoadLegalPictureCallback(TStreamData* pObject);
 
-s32 gStartupCardSlot = -1;      // } the card the checks and reports reached last, -1 when none
-s32 gStartupCardPort = -1;      // }
+s32 gStartupCardSlot = -1;      // } the slot and port the checks and reports reached last, with a card in
+s32 gStartupCardPort = -1;      // } it or not; -1 when none
 u8  gbStartupCardLoad = 1;      // Startup_LoadFromCard may load; 0 after Startup_SkipCardLoad, until a
                                 // card is looked at again
 
@@ -63,8 +63,8 @@ void Startup_LoadFromCard(void) {
 
 // Works out a card's status (STARTUP_CARD_*) from what MC_Gc.c last noted about it. A formatted card is
 // ready when it has room for the files that saving the game and the EA Sports Bio would add. Its save is
-// checked too, which puts a good backup in the place of a bad or missing save (MC_CheckSaveGame). Looking
-// at a card undoes Startup_SkipCardLoad.
+// checked too, which puts a good backup in the place of a bad or missing save
+// (MC_CheckSaveGame_WithRestore). Looking at a card undoes Startup_SkipCardLoad.
 static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
     MCCardState card;
     MCCardPos pos;
@@ -97,7 +97,7 @@ static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
                 MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
                 nBlocks += nEASBioBlocks;
                 nFiles = MC_GetEASBioFilesNeeded(nPort, nSlot) + MC_GetSaveFilesNeeded(nPort, nSlot);
-                if (MC_CheckSaveGame(nPort, nSlot) == MC_ERR_BADDATA) {
+                if (MC_CheckSaveGame_WithRestore(nPort, nSlot) == MC_ERR_BADDATA) {
                     nStatus = STARTUP_CARD_SAVE_DAMAGED;
                 } else if (card.nFreeBlocks >= nBlocks && card.nFreeFiles >= nFiles) {
                     nStatus = STARTUP_CARD_READY;
@@ -334,9 +334,9 @@ static u8 Startup_AreAllSlotsEmpty(void) {
     return 1;
 }
 
-// Reads the statuses again and returns the one of the card reached last, with its port and slot (from 0),
-// and marks it reported. Returns STARTUP_CARD_ALL_EMPTY when there is no card; when none has been
-// reached yet, it does what Startup_GetNextCardStatus does.
+// Reads the statuses again and returns the one of the port reached last, with the port and its slot (both
+// from 0), and marks it reported. Returns STARTUP_CARD_ALL_EMPTY when there is no card; when no port is
+// reached (-1), it does what Startup_GetNextCardStatus does.
 s32 Startup_GetCurrentCardStatus(s32* pnPort, s32* pnSlot) {
     Startup_UpdateCardStatuses();
     if (Startup_AreAllSlotsEmpty()) return STARTUP_CARD_ALL_EMPTY;
@@ -357,7 +357,7 @@ s32 Startup_GetCurrentCardStatus(s32* pnPort, s32* pnSlot) {
 
 // Reads the statuses again and returns the first one not reported yet, with its port and slot (from 0),
 // and marks it reported; an empty port has its turn too. Returns STARTUP_CARD_ALL_EMPTY when there is no
-// card, and STARTUP_CARD_ALL_REPORTED when no port is left.
+// card, and STARTUP_CARD_ALL_REPORTED when no port is left, which goes back to none reached (-1).
 s32 Startup_GetNextCardStatus(s32* pnPort, s32* pnSlot) {
     s32 nSlots;
     int i;
@@ -387,7 +387,7 @@ s32 Startup_GetNextCardStatus(s32* pnPort, s32* pnSlot) {
 }
 
 // Finds the next port after the one reached last that had something in it when the statuses were read.
-// Gives its port and slot (from 1) and returns 1, or returns 0 when there is none.
+// Gives the port (from 0) and its slot (from 1) and returns 1, or returns 0 when there is none.
 int Startup_FindNextCardWithStatus(s32* pnPort, s32* pnSlot) {
     int i;
     int j;
@@ -449,7 +449,7 @@ void Startup_Update_Empty(void) {
 
 void startup_RegisterStreamClients(void) {
     gNumLegalPictures = 0;
-    Stream_RegisterLoadChunkCallback('LEGL', Startup_LoadLegalPicture);
+    Stream_RegisterLoadChunkCallback('LEGL', Startup_LoadLegalPictureCallback);
 }
 
 void startup_UnregisterStreamClients(void) {
@@ -459,7 +459,7 @@ void startup_UnregisterStreamClients(void) {
 // Takes a 'LEGL' object: copies the first two, which hold the legal pictures, and frees the object. The
 // copy's size is rounded up to 128 bytes, and is 128 more when it was a multiple already. The start-up
 // movies' player shows the first picture and frees it (UI_PlayStartUpMovies).
-static void Startup_LoadLegalPicture(TStreamData* pObject) {
+static void Startup_LoadLegalPictureCallback(TStreamData* pObject) {
     s32 nPad = 128 - (s32)pObject->uSize % 128;
     if (gNumLegalPictures == 0) {
         gLegalPictureSize = pObject->uSize + nPad;
