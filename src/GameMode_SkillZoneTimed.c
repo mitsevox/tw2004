@@ -225,7 +225,8 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 gPlayers[nPlayer].holeCollisions[GM_GetCurrentHoleIndex()]++;
                 gTimedShotSeconds = 0;
                 gPlayers[nPlayer].totalMoney += gTimedShotPoints;
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTimedShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTimedShotPoints = 0;
                 gTimedShotSeconds = 0;
                 if (gPlayers[nPlayer].allTargetsHit == 0) {
@@ -255,8 +256,9 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                                                    + gTimedShotSeconds
                                                    * 60);
                 nAdded = gTimedShotSeconds;
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_NEW_TARGET, 1);
-                GameMsg_Send3Ints(0x34, gTimedShotSeconds * 60, 0, 0);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTimedShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_NEW_TARGET, 1);
+                GameMsg_Send3Ints(GAMEMSG_SKILLZONE_METER, gTimedShotSeconds * 60, 0, 0);
                 gTimedShotPoints = 0;
                 gTimedShotSeconds = 0;
                 if (gPlayers[nPlayer].shotmultiplier > 1) {
@@ -288,7 +290,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             fScale = 0.0f;
             gTimedShotPoints = 0;
             gTimedShotSeconds = 0;
-            GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_CLOSED_OUT, 1);
+            GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, SKILLZONE_TEXT_CLOSED_OUT, 1);
             Gaud_TargetClosedOut();
             nMsg = 2;
         } else {
@@ -335,7 +337,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             fScale = 0.0f;
             gTimedShotPoints = 0;
             gTimedShotSeconds = 0;
-            GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_SHORT_DRIVE, 1);
+            GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, SKILLZONE_TEXT_SHORT_DRIVE, 1);
             switch (Misc_RandFunc(RANDOM_GAME) & 3) {
             case 0:
                 nMsg = 0x2F;
@@ -358,7 +360,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                                            * 60);
         nAdded = gTimedShotSeconds;
         if (!gSession.bReplay) {
-            GameMsg_Send3Ints(0x34, gTimedShotSeconds * 60, 0, 0);
+            GameMsg_Send3Ints(GAMEMSG_SKILLZONE_METER, gTimedShotSeconds * 60, 0, 0);
         }
     }
     if (gTimedShotPoints != 0) {
@@ -403,9 +405,10 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
             gPlayers[nPlayer].totalMoney = 0;
         } else if (!gSession.bReplay) {
             if (GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_LONG_DRIVE, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTimedShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_LONG_DRIVE, 1);
             } else {
-                GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, nSurface, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTimedShotPoints, 0, 0, nSurface, 1);
             }
             if (gTimedShotPoints > 0 && nSurface < SURFACE_TARGET_FIRST) {
                 Gaud_MoneyAward();
@@ -527,7 +530,7 @@ static void GameModeSkillZoneTimed_ClearPerHoleData(void) {
 // SW_IDLE_SWING), UI message 0x36 (no value) is sent.
 static void GameModeSkillZoneTimed_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != 0) {
-        GameMsg_Send(0x36);
+        GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }
 
@@ -644,5 +647,5 @@ static void GameModeSkillZoneTimed_EndGame(void) {
 // (0 when it ran out, -1 when the hole restarts); speed golf (GameMode8.c) sends 3 as its countdown
 // starts, 2 at the go and 0 at the end.
 void GameModeSkillZoneTimed_SetHudClock(s32 nTime) {
-    GameMsg_SendInt(17, nTime);
+    GameMsg_SendInt(GAMEMSG_TIMER, nTime);
 }

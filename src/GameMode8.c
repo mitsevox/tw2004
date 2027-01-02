@@ -1925,7 +1925,7 @@ u8 SpeedGolf_CheckControllerPulled(void) {
 // Game message 21: a player's points on the HUD, with the player's HUD slot (Player.nUISlot), the
 // points (nSGPoints) and 1 as a hole starts or ends, 0 for a change.
 static void SpeedGolf_ShowPoints(s32 nSlot, s32 nPoints, s32 bReset) {
-    GameMsg_Send3Ints(21, nSlot, nPoints, bReset);
+    GameMsg_Send3Ints(GAMEMSG_SPEED_GOLF_POINTS, nSlot, nPoints, bReset);
 }
 
 // Game message 19 with a HUD slot (Player.nUISlot) and a byte: sent with 1 as the countdown starts
@@ -1937,43 +1937,43 @@ static void SpeedGolf_SendMessage19(s32 nSlot, s32 n) {
 // Game message 16 with 1: the countdown's "ready" as a hole starts (SpeedGolf_CountdownInit;
 // SpeedGolf_ShowGo sends 2 when it ends).
 static void SpeedGolf_ShowReady(void) {
-    GameMsg_SendInt(16, 1);
+    GameMsg_SendInt(GAMEMSG_SPEED_GOLF_COUNTDOWN, 1);
 }
 
 // Game message 44: the prompt to stop the ball (button 0x23) for a HUD slot (Player.nUISlot): 1
 // shows it while the runner is within 5 of a moving ball, 0 hides it.
 static void SpeedGolf_ShowStopBallPrompt(s32 nSlot, s32 bShow) {
-    GameMsg_Send2Ints(44, nSlot, bShow);
+    GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_STOP_BALL, nSlot, bShow);
 }
 
 // Game message 41: the run's tip for a HUD slot (Player.nUISlot): 0 none, 1 after 179 frames
 // without the stick, 2 and 3 the extra tips of the round's first and second hole
 // (SpeedGolf_UpdateHumanRun).
 static void SpeedGolf_ShowRunTip(s32 nSlot, s32 nTip) {
-    GameMsg_Send2Ints(41, nSlot, nTip);
+    GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_RUN_TIP, nSlot, nTip);
 }
 
 // Game message 37: where the ball is from the runner's heading, for a HUD slot (Player.nUISlot): 0
 // ahead, 1 and 3 to either side, 2 behind (SpeedGolf_RunUpdate); 0 also when the run is not on.
 static void SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir) {
-    GameMsg_Send2Ints(37, nSlot, nDir);
+    GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_BALL_DIRECTION, nSlot, nDir);
 }
 
 // Game message 16 with 2: "go" as the countdown ends (SpeedGolf_CountdownUpdate, with event 0x45).
 static void SpeedGolf_ShowGo(void) {
-    GameMsg_SendInt(16, 2);
+    GameMsg_SendInt(GAMEMSG_SPEED_GOLF_COUNTDOWN, 2);
 }
 
 // Game message 23: an event's popup for a HUD slot (Player.nUISlot), with the event (0..41) and its
 // points (SpeedGolf_TradeEventPoints).
 static void SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints) {
-    GameMsg_Send3Ints(23, nSlot, nEvent, nPoints);
+    GameMsg_Send3Ints(GAMEMSG_SPEED_GOLF_EVENT, nSlot, nEvent, nPoints);
 }
 
 // Game message 22: points gained, for a HUD slot (Player.nUISlot): the 5 a second a holed player
 // takes from the one still playing (SpeedGolf_UpdatePlayers).
 static void SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints) {
-    GameMsg_Send2Ints(22, nSlot, nPoints);
+    GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_POINTS_GAIN, nSlot, nPoints);
 }
 
 // Plays a line of commentary playlist 4 (speed golf's) through Gaud_StartComment: the line and

@@ -1238,7 +1238,7 @@ void PlayNow_Restart(void) {
     gCurChallenge = gPlayNowSelectedChallenge;
     GM_EndOfGolferTurn(0);
     gpGame->pfnRestartHole();
-    GameMsg_SetPending(2);
+    GameMsg_SetPending(GAMEMSG_PENDING_HOLE_RESTARTED);
     GM_ClearDataForNewGame();
     if (GM_Currently_RealtimeMode()) {
         GameModeDriverRTE_StartEvent();

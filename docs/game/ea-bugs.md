@@ -116,8 +116,8 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | GameMode_SkillZoneBase.c GameModeSkillZoneBase_ScaleTargetPoints | reads past its 13 / 15 / 15-entry tables if a hole has more targets | target counts per hole in the target course's data |
 | GameMode8.c SpeedGolf_UpdatePlayers | mode 8's run pace never uses the fast idle decay (nRunPaceIdleFrames counts only in mode 7) | intent only |
 | GameEffects.c GameEffects_TargetGameBreakerTrigger | tests mode 16 twice; if 13 was meant, mode 13 never gets the scripted GameBreaker | intent only (TW07 has names, no bodies) |
-| GameMessages.c GameMsg_SendPending | bit 1 sends the player from 0 (GUI_StartPostShotUI from 1) | the disc's UI script for message 5 type 15 |
-| GameMessages.c gGameMsgPendingValue | one value shared by three pending messages | a frame setting two of bits 1 / 0x10 / 0x20; message 0x62's use in the UI |
+| GameMessages.c GameMsg_SendPending | the conceded hole's message sends the player from 0 (GUI_StartPostShotUI from 1) | the disc's UI script for message 5 (GAMEMSG_POST_SHOT) type 15 |
+| GameMessages.c gGameMsgPendingValue | one value shared by three pending messages | a frame setting two of GAMEMSG_PENDING_CONCEDED, ZOOM_CAMERA_OFF and SPECIAL_HUD; message 98's (GAMEMSG_ZOOM_CAMERA) use in the UI |
 | GameMode_SkillZoneTarget.c / GameMode_SkillZoneTargetToTarget.c | the all-targets prize pays again on every later hit (mode 13 pays once) | intent only |
 | GameMode_SkillZoneTargetToTarget.c HoleFinished | checks only player 0's targets | whether the front end can start mode 17 with 2+ players |
 | GameMode6.c | no first-hole tips, no restart hook, stroke limit on (modes 7 / 8 differ) | intent only |

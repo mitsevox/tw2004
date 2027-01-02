@@ -206,7 +206,8 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
                 gPlayers[nPlayer].holeCollisions[GM_GetCurrentHoleIndex()]++;
                 bDone = 1;
                 gPlayers[nPlayer].totalMoney += gTargetToTargetShotPoints;
-                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTargetToTargetShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_ALL_TARGETS, 1);
                 gTargetToTargetShotPoints = 0;
                 if (gPlayers[nPlayer].allTargetsHit == 0) {
                     gPlayers[nPlayer].allTargetsHit = 1;
@@ -317,10 +318,10 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
                 }
             }
             if (bDone == 0) {
-                GameMsg_Send5Ints(0x33, 0, 0, 0, nSurface, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, nSurface, 1);
             }
         } else {
-            GameMsg_Send5Ints(0x33, 0, 0, 0, 0xD0, 1);
+            GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, 0xD0, 1);
             gTargetToTargetShotPoints = 0;
             gPlayers[nPlayer].currentStreak = 0;
             gTargetToTargetShotBalls = 0;
@@ -361,9 +362,10 @@ static void GameModeSkillZoneTargetToTarget_CheckShotAwards(int nPlayer) {
             gPlayers[nPlayer].totalMoney = 0;
         } else if (!gSession.bReplay) {
             if (GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
-                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, SKILLZONE_TEXT_LONG_DRIVE, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTargetToTargetShotPoints, 0, 0,
+                                  SKILLZONE_TEXT_LONG_DRIVE, 1);
             } else {
-                GameMsg_Send5Ints(0x33, gTargetToTargetShotPoints, 0, 0, nSurface, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gTargetToTargetShotPoints, 0, 0, nSurface, 1);
             }
             if (gTargetToTargetShotPoints > 0 && nSurface < SURFACE_TARGET_FIRST) {
                 Gaud_MoneyAward();
@@ -426,7 +428,7 @@ static void GameModeSkillZoneTargetToTarget_ClearPerHoleData(void) {
 // SW_IDLE_SWING), UI message 0x36 (no value) is sent.
 static void GameModeSkillZoneTargetToTarget_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != 0) {
-        GameMsg_Send(0x36);
+        GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }
 

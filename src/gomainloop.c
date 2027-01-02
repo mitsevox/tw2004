@@ -970,7 +970,7 @@ static void GO_DestroyScreenCopy(void) {
 }
 
 static void GO_SendCloseIGMessage(void) {
-    GameMsg_Send(3);
+    GameMsg_Send(GAMEMSG_CLOSE_IN_GAME);
 }
 
 // Each shader type (a row of gSDShaderObjectInterfaces) can have a hook for six points of a frame:

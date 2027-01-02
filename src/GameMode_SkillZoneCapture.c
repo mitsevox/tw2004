@@ -187,7 +187,7 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
     f32 fLength;
     s32 nMult;
     if (gCaptureShotClockOut) {
-        GameMsg_Send5Ints(0x33, 0, 0, 0, 0xD1, 1);
+        GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, 0xD1, 1);
         nMsg = 0x14;
     } else {
         nSurface = gPlayers[nPlayer].ball.nSurface;
@@ -197,11 +197,11 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
             nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
             nRing = GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
             if (gCaptureClaims[nTarget].nRing == SKILLZONE_RING_BULLSEYE) {
-                GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCD, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, 0xCD, 1);
                 Gaud_TargetClosedOut();
                 nMsg = 2;
             } else if (nRing >= gCaptureClaims[nTarget].nRing) {
-                GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCC, 1);
+                GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, 0xCC, 1);
                 nMsg = 0x10;
             } else {
                 nText = 0;
@@ -254,12 +254,12 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                 gCaptureShotPoints = GM_Earnings_ComputeTOURCardModifiers(gCaptureShotPoints, nPlayer, 0);
                 GameModeSkillZoneCapture_ComputePlayerScore();
                 if (nText != 0) {
-                    GameMsg_Send5Ints(0x33, gCaptureShotPoints, 0, 0, nText, 1);
+                    GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gCaptureShotPoints, 0, 0, nText, 1);
                 }
                 if (!gSession.bReplay) {
-                    GameMsg_Send5Ints(0x33, gCaptureShotPoints, 0, 0, nSurface, 1);
+                    GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gCaptureShotPoints, 0, 0, nSurface, 1);
                     if (nStolenLocked == 0) {
-                        GameMsg_Send5Ints(0x33, gCaptureShotPoints, 0, 0, 0xD3, 1);
+                        GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gCaptureShotPoints, 0, 0, 0xD3, 1);
                     }
                     if (nRing == SKILLZONE_RING_BULLSEYE) {
                         Ball* pBall;
@@ -358,7 +358,7 @@ static void GameModeSkillZoneCapture_ClearPerHoleData(void) {
 // SW_IDLE_SWING), UI message 0x36 (no value) is sent.
 static void GameModeSkillZoneCapture_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != 0) {
-        GameMsg_Send(0x36);
+        GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }
 
@@ -529,5 +529,5 @@ void GameMsg_Send5Ints(int nMsg, s32 a, s32 b, s32 c, s32 d, s32 e) {
 // turn starts and -1 (off) when the ball is hit. Its running out comes back as a UI command
 // (GameModeSkillZoneBase_ShotClockOut).
 void GameModeSkillZoneCapture_SetShotClock(s32 nClock) {
-    GameMsg_SendInt(55, nClock);
+    GameMsg_SendInt(GAMEMSG_SHOT_CLOCK, nClock);
 }

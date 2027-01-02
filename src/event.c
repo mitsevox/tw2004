@@ -953,7 +953,7 @@ static void NextShotType(int nPlayer) {
 // Tells the front end the player's club changed (front-end message 58). Called by EVENT_NextClub,
 // EVENT_PrevClub and TARGET_UpdateMomentums.
 void GUI_ClubSelected(void) {
-    GameMsg_Send(58);
+    GameMsg_Send(GAMEMSG_CLUB_SELECTED);
 }
 
 // Empty. EVENT_FirstBounce calls it for a player who is not online.

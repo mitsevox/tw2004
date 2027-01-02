@@ -160,13 +160,13 @@ void fn_80062B70(void);
 void fn_80062B74(int nPlayer);
 void fn_80062B78(int nPlayer);
 void GUI_UpdateShotUIData(void);
-void fn_80062C5C(void);
+void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
 void fn_80062CB0(int a, u8 b);
-void fn_80062CE0(u8 a);
-void fn_80062D0C(int nPlayer);
-void GameMsg_Send2Ints(int nMsg, int nA, int nB);    // send message nMsg with two values (GameMsg_Send2)
-void GameMsg_SendInt(int nMsg, int nValue);        // send message nMsg with one value (GameMsg_Send1)
+void GUI_ShowReplayLogo(u8 show);
+void GUI_HidePostShotUI(int PlayerID);
+void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
+void GameMsg_SendInt(int nMsg, int nValue);
 void fn_80062B84(int a);
 void CameraController_Init(void);
 void CameraController_DeInit(void);
@@ -588,6 +588,35 @@ void GM_SetupDefaultProfile(void);
 void GM_BuildRandom18(void);
 
 // GameUI.c
+
+// The HUD's views.
+#define GUI_VIEW_FULL_SCREEN 1
+#define GUI_VIEW_PLAYER1     2      // split screen
+#define GUI_VIEW_PLAYER2     3
+
+// What the HUD says when a shot or hole is over (GUI_StartPostShotUI).
+typedef enum GUI_PostShotMessage {
+    GUI_POST_SHOT_YARDAGE = 1,              // how far the ball went
+    GUI_POST_SHOT_OUT_OF_BOUNDS = 2,
+    GUI_POST_SHOT_STROKE_LIMIT = 3,         // the ball is picked up
+    GUI_POST_SHOT_HOLE_IN_ONE = 4,
+    GUI_POST_SHOT_ALBATROSS = 5,
+    GUI_POST_SHOT_EAGLE = 6,
+    GUI_POST_SHOT_BIRDIE = 7,
+    GUI_POST_SHOT_PAR = 8,
+    GUI_POST_SHOT_BOGEY = 9,
+    GUI_POST_SHOT_DOUBLE_BOGEY = 10,
+    GUI_POST_SHOT_TRIPLE_BOGEY = 11,
+    GUI_POST_SHOT_OVER_PAR = 12,            // any other score, as strokes over par
+    GUI_POST_SHOT_WATER = 13,
+    GUI_POST_SHOT_GOLFERS_TIED = 14,
+    GUI_POST_SHOT_CONCEDED = 15,
+    GUI_POST_SHOT_QUEUED_MESSAGES = 16,     // queued messages wait and no display is up
+    GUI_POST_SHOT_SHOT_CLOCK1 = 17,         // online: the shot clock ran out on the player, once
+    GUI_POST_SHOT_SHOT_CLOCK2 = 18,         // ...twice
+    GUI_POST_SHOT_SHOT_CLOCK3 = 19          // ...three times, which loses the hole
+} GUI_PostShotMessage;
+
 void GUI_Init(void);
 void GUI_DeInit(void);
 void GUI_ShowToggleFullScreenUI(u8 b);                 // show or hide the HUD on the single screen
@@ -727,39 +756,117 @@ extern u8  gbPostShotUIRequested;
 extern u8  gPostShotUIAnimating[3];
 extern u8  gbPauseMenuOpen;
 
-// GameMessages.c
-void GameMsg_Send3Ints(int nMsg, int nA, int nB, int nC);      // send a message with three ints
-void GUI_UpdateUIData6(void);
-void GUI_UpdateUIData4(void);
-void GUI_ToggleTapin(int bShow);
-void GUI_ShowLadderMessage(int nA, int nB, int nC);
-void GUI_ShowEventWonMessage(int nA, int nB, int nC);
-void GUI_ShowQueue9Message(int nA, int nB, int nC);
-void GUI_ShowQueue8Message(int nA, int nB, int nC);
-void GUI_ShowMedalMessage(int nA, int nB, int nC);
-void GUI_ShowTourAwardMessage(int nA, int nB, int nC);
-void GUI_ShowGolferUnlockMessage(int nA, int nB, int nC);
-void GUI_ShowUnlockMessage(int nA, int nB, int nC);
-void GUI_ShowRecordMessage(int nA, int nB, int nC);
-void GUI_ShowTrophyMessage(int nA, int nB, int nC);
-void GUI_ShowPrizeMessage(int nA, int nB, int nC);
-// A GameMsg_SetPending bit: show the pending value, a GUI_SpecialHudStats_t, on the special HUD.
-#define GAMEMSG_PENDING_SPECIAL_HUD 0x20
-void GameMsg_SetPending(int nBits);
+// GameMessages.c: the messages a round sends its UI. The menus' UI numbers its messages separately.
+typedef enum GameMessage {
+    GAMEMSG_HIDE_HUD = 1,                   // the HUD view: 1 one screen, 2 and 3 the split screens
+    GAMEMSG_SHOW_HUD = 2,                   // the HUD view
+    GAMEMSG_CLOSE_IN_GAME = 3,              // the round's systems are shutting down
+    GAMEMSG_UPDATE_GOLFER = 4,
+    GAMEMSG_POST_SHOT = 5,                  // a GUI_PostShotMessage, a float, the player counted from 1
+    GAMEMSG_UPDATE_COURSE = 6,
+    GAMEMSG_UPDATE_SHOT = 7,
+    GAMEMSG_UPDATE_LIE = 8,
+    GAMEMSG_HIDE_POST_SHOT = 9,             // the player counted from 1
+    GAMEMSG_PRIZE = 10,                     // this to GAMEMSG_TROPHY: a queued message's three values
+    GAMEMSG_RECORD = 11,
+    GAMEMSG_UNLOCK = 12,
+    GAMEMSG_TROPHY = 13,
+    GAMEMSG_SCORECARD = 14,                 // a GUI_ScoreCardType_t, whether it is the mode's own card
+    GAMEMSG_LESSON_SWING_HINT = 15,         // shown or not, the hint
+    GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // 1 ready, 2 go
+    GAMEMSG_TIMER = 17,                     // the clock of the timed modes
+    GAMEMSG_SPEED_GOLF_POINTS = 21,
+    GAMEMSG_SPEED_GOLF_POINTS_GAIN = 22,
+    GAMEMSG_SPEED_GOLF_EVENT = 23,
+    GAMEMSG_MOVE_TARGET_INFO = 24,          // x, y, the HUD view (0, 2 or 3)
+    GAMEMSG_UPDATE_TARGET_INFO = 25,
+    GAMEMSG_GOLFER_UNLOCK = 27,             // a queued message's three values
+    GAMEMSG_TOGGLE_MULLIGAN = 29,           // this, REPLAY and TAPIN: a button prompt shown or not
+    GAMEMSG_TOGGLE_TARGET_INFO = 30,        // Player.nUISlot, shown or not
+    GAMEMSG_UPDATE_WIND = 32,
+    GAMEMSG_SPECIAL_HUD = 33,               // a GUI_SpecialHudStats_t
+    GAMEMSG_CADDIE_TIP = 34,                // CADDIETIP_*, a CaddieTip_StringIndex_t
+    GAMEMSG_REPLAY_LOGO = 35,               // shown or not
+    GAMEMSG_SPEED_GOLF_BALL_DIRECTION = 37,
+    GAMEMSG_LESSON_HIGHLIGHT = 38,          // a HUD item, highlighted or not
+    GAMEMSG_PAUSE_MENU_CLOSED = 39,
+    GAMEMSG_LESSON_ASK_CONTINUE = 40,
+    GAMEMSG_SPEED_GOLF_RUN_TIP = 41,
+    GAMEMSG_ADVANCE_POST_SHOT = 42,         // the player counted from 1
+    GAMEMSG_LESSON_HINT_PHASE = 43,
+    GAMEMSG_SPEED_GOLF_STOP_BALL = 44,
+    GAMEMSG_TOGGLE_REPLAY = 46,
+    GAMEMSG_TOGGLE_TAPIN = 47,
+    GAMEMSG_CHALLENGE_INTRO = 48,           // the challenge's group
+    GAMEMSG_PAUSE_MENU_OPENED = 49,
+    GAMEMSG_SKILLZONE_POINTS = 51,          // the points, x, y, a surface or SKILLZONE_TEXT_*, a count
+    GAMEMSG_SKILLZONE_METER = 52,           // what a shot adds to the bonus meter or the time, x, y
+    GAMEMSG_SKILLZONE_MULTIPLIER = 53,      // the multiplier, x, y
+    GAMEMSG_SWING_UNDER_WAY = 54,
+    GAMEMSG_SHOT_CLOCK = 55,                // frames, -1 off
+    GAMEMSG_HORSE_LETTERS = 56,
+    GAMEMSG_HOLE_CONTEST_INTRO = 57,        // a GUI_HoleContest
+    GAMEMSG_CLUB_SELECTED = 58,
+    GAMEMSG_BUTTON_HELD = 59,               // the controller
+    GAMEMSG_LESSON_TEXT = 60,               // the text, -1 for none
+    GAMEMSG_HOLE_RESTARTED = 61,
+    GAMEMSG_LONG_DRIVE_SCORE = 66,
+    GAMEMSG_LONGEST_DRIVE = 76,             // the new longest drive's length, the player
+    GAMEMSG_DRIVE_LENGTH = 77,              // the player (0 in mode 22), the drive's length so far
+    GAMEMSG_BALL_HIT = 78,                  // the player
+    GAMEMSG_LONG_DRIVE_VARIANT = 89,
+    GAMEMSG_LONG_DRIVES_LEFT = 90,          // a string
+    GAMEMSG_TOUR_AWARD = 91,                // this to GAMEMSG_LADDER: a queued message's three values
+    GAMEMSG_MEDAL = 92,
+    GAMEMSG_QUEUE8 = 93,
+    GAMEMSG_QUEUE9 = 94,
+    GAMEMSG_EVENT_WON = 95,
+    GAMEMSG_LADDER = 96,
+    GAMEMSG_REALTIME_EVENT_INTRO = 97,      // the challenge's group
+    GAMEMSG_ZOOM_CAMERA = 98,               // on or off, the player
+    GAMEMSG_ZOOM_CAMERA_DONE = 103          // the player
+} GameMessage;
+
+// For the senders' uFloats: value i is a float, not an int.
+#define GAMEMSG_FLOAT(i) (1 << (i))
+
+void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3);
+void GUI_UpdateCourseUIData(void);
+void GUI_UpdateGolferUIData(void);
+void GUI_ToggleTapin(int show);
+void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile);
+void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile);
+void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile);
+// Messages held for the UI's next update (GameMsg_SetPending). Three send the value
+// GameMsg_SetPendingValue keeps.
+#define GAMEMSG_PENDING_CONCEDED          0x1   // value: the player
+#define GAMEMSG_PENDING_HOLE_RESTARTED    0x2
+#define GAMEMSG_PENDING_PAUSE_MENU_OPENED 0x4
+#define GAMEMSG_PENDING_PAUSE_MENU_CLOSED 0x8
+#define GAMEMSG_PENDING_ZOOM_CAMERA_OFF   0x10  // value: the player
+#define GAMEMSG_PENDING_SPECIAL_HUD       0x20  // value: a GUI_SpecialHudStats_t
+void GameMsg_SetPending(int uBits);
 void GameMsg_SetPendingValue(int nValue);
-void GameMsg_Send(int nMsg);             // send a message with no values
-void GameMsg_Send1(int nMsg, u32 uFloats, void* pA);    // one value; uFloats bit 0: a float
-void GameMsg_Send2(int nMsg, u32 uFloats, void* pA, void* pB);
-void GameMsg_Send3(int nMsg, u32 uFloats, void* pA, void* pB, void* pC);   // three values; uFloats bit n: a
-                                                                           // float
-void GameMsg_Send5(int nMsg, u32 uFloats, void* pA, void* pB, void* pC, void* pD, void* pE);   // five values
-void GameMsg_SendString(int nMsg, char* pStr);  // send a message with a string
+void GameMsg_Send(int nMsg);
+void GameMsg_Send1(int nMsg, u32 uFloats, void* pValue1);
+void GameMsg_Send2(int nMsg, u32 uFloats, void* pValue1, void* pValue2);
+void GameMsg_Send3(int nMsg, u32 uFloats, void* pValue1, void* pValue2, void* pValue3);
+void GameMsg_Send5(int nMsg, u32 uFloats, void* pValue1, void* pValue2, void* pValue3, void* pValue4,
+                   void* pValue5);
+void GameMsg_SendString(int nMsg, char* szText);
 u8   GUI_IsFadingToBlack(void);
-// Message 0x42.
-void GUI_UpdateLongDriveScore(int nPlayer, int nScore, int nLength, int nKind, int nValue5, int nValue7,
+void GUI_UpdateLongDriveScore(int nPanel, int nScore, int nLength, int nKind, int nValue5, int nValue7,
                               int nPoints, f32 fValue6);
-void GUI_SendLongDriveVariant(int nVariant);                // message 89 with a value
-void GUI_SendLongDriveText(char* pStr);           // message 90 with a string
+void GUI_SendLongDriveVariant(int nVariant);
+void GUI_SendLongDriveText(char* szText);
 void GameMsg_ClearPending(void);
 void GameMsg_SendPendingMenus(void);
 void GameMsg_SendPending(void);
@@ -937,7 +1044,7 @@ typedef enum SZ_BullsEyeColors_t {
     SKILLZONE_RING_NONE = 5     // not a target
 } SZ_BullsEyeColors_t;
 
-// What message 0x33 says a shot scored: a surface (SURFACE_*), or one of these.
+// What GAMEMSG_SKILLZONE_POINTS says a shot scored: a surface (SURFACE_*), or one of these.
 enum {
     SKILLZONE_TEXT_CLOSED_OUT = 200,    // a target that pays no more
     SKILLZONE_TEXT_NEW_TARGET = 201,    // mode 13: a target not hit before

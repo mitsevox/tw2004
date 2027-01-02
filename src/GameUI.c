@@ -134,9 +134,9 @@ void GUI_DeInit(void) {
 void GUI_ShowToggleFullScreenUI(u8 b) {
     if (b) {
         GUI_UpdateAllUIData();
-        GameMsg_SendInt(2, 1);
+        GameMsg_SendInt(GAMEMSG_SHOW_HUD, 1);
     } else {
-        GameMsg_SendInt(1, 1);
+        GameMsg_SendInt(GAMEMSG_HIDE_HUD, 1);
     }
     gbFullScreenHudVisible = b;
     gUnreadFullScreenHudToggleFrame = gSession.nFrameCount;
@@ -146,9 +146,9 @@ void GUI_ShowToggleFullScreenUI(u8 b) {
 void GUI_ShowTogglePlayer1UI(u8 b) {
     if (b) {
         GUI_UpdateAllUIData();
-        GameMsg_SendInt(2, 2);
+        GameMsg_SendInt(GAMEMSG_SHOW_HUD, 2);
     } else {
-        GameMsg_SendInt(1, 2);
+        GameMsg_SendInt(GAMEMSG_HIDE_HUD, 2);
     }
     gbPlayer1HudVisible = b;
     gUnreadPlayer1HudToggleFrame = gSession.nFrameCount;
@@ -158,9 +158,9 @@ void GUI_ShowTogglePlayer1UI(u8 b) {
 void GUI_ShowTogglePlayer2UI(u8 b) {
     if (b) {
         GUI_UpdateAllUIData();
-        GameMsg_SendInt(2, 3);
+        GameMsg_SendInt(GAMEMSG_SHOW_HUD, 3);
     } else {
-        GameMsg_SendInt(1, 3);
+        GameMsg_SendInt(GAMEMSG_HIDE_HUD, 3);
     }
     gbPlayer2HudVisible = b;
     gUnreadPlayer2HudToggleFrame = gSession.nFrameCount;
@@ -202,10 +202,10 @@ u8 GUI_UIVisible(int nPlayer) {
 
 // Refreshes every HUD readout; the show functions call it before a HUD comes up.
 static void GUI_UpdateAllUIData(void) {
-    GUI_UpdateUIData4();
-    GUI_UpdateUIData6();
+    GUI_UpdateGolferUIData();
+    GUI_UpdateCourseUIData();
     GUI_UpdateShotUIData();
-    fn_80062C5C();
+    GUI_UpdateLieUIData();
     GUI_UpdateWindUIData();
 }
 
@@ -215,9 +215,9 @@ static void GUI_UpdateAllUIData(void) {
 // GameBreaker paused, EASBio's play state 0, and in a GameMode5 challenge PlayNow_OnPause.
 void GUI_OpenPauseMenu(void) {
     if (gSession.nPaused == 0) {
-        GameMsg_SetPending(4);
+        GameMsg_SetPending(GAMEMSG_PENDING_PAUSE_MENU_OPENED);
         Input_vStopAllVibration();
-        fn_80062CE0(0);
+        GUI_ShowReplayLogo(0);
         if (TI_bCounterIsRunning(TI_COUNTER_GAME)) {
             TI_sStopCounter(TI_COUNTER_GAME);
         }
@@ -252,7 +252,7 @@ void GUI_PauseMenuClosed(void) {
     int i;
     int j;
     if (gSession.nPaused != 0) {
-        GameMsg_SetPending(8);
+        GameMsg_SetPending(GAMEMSG_PENDING_PAUSE_MENU_CLOSED);
         if (Lessons_IsRunning()) {
             Lessons_PauseMenuClosed();
         }
@@ -268,7 +268,7 @@ void GUI_PauseMenuClosed(void) {
         }
         fn_8009EF98();
         if (gSession.bReplay && GM_GetModeType() != GM_Lessons_mode && GM_GetModeType() != GM_Replay_mode) {
-            fn_80062CE0(1);
+            GUI_ShowReplayLogo(1);
         }
         if (GM_Currently_SkillZoneMode() && !gbEndOfGamePending) {
             Gaud_OnScoreCard(0, 1);
@@ -319,7 +319,7 @@ void GUI_StartPostShotUI(int nMsg, int nPlayer, f32 f) {
     int nWho;
     if (GM_GetModeType() != GM_Lessons_mode) {
         nWho = nPlayer + 1;
-        GameMsg_Send3(5, 2, &nMsg, &f, &nWho);
+        GameMsg_Send3(GAMEMSG_POST_SHOT, 2, &nMsg, &f, &nWho);
         gbPostShotUIRequested = 1;
     }
 }
@@ -332,7 +332,7 @@ void GUI_FlagPostShotRequest(void) {
 
 // Moves a player's post-shot display on (message 42) and hides the HUD prompts.
 void GUI_AdvancePostShotUI(int nPlayer) {
-    GameMsg_SendInt(42, nPlayer + 1);
+    GameMsg_SendInt(GAMEMSG_ADVANCE_POST_SHOT, nPlayer + 1);
     GUI_HideAllHelpTips();
 }
 
@@ -481,7 +481,7 @@ u8 GUI_CheckMessageQue(void) {
                     || gNumQueue8Messages != 0 ||
             gNumQueue9Messages != 0 || gNumEventWonMessages != 0 || gNumLadderMessages != 0) {
             if (!gbPostShotUIRequested) {
-                GUI_StartPostShotUI(16, 0, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_QUEUED_MESSAGES, 0, 0.0f);
             }
             return 1;
         }
@@ -628,11 +628,11 @@ void GUI_BetweenHolesScorecard(u8 bHuman) {
         gbEndOfHolePending = 1;
         GameEffects_ResetGameEffectSettings();
         if (bHuman) {
-            GameMsg_Send2Ints(0xE, 1, 1);
+            GameMsg_Send2Ints(GAMEMSG_SCORECARD, 1, 1);
             EVENT_Trigger(0xFF, 0x41, 0, -1);
             return;
         }
-        GameMsg_Send2Ints(0xE, 1, 0);
+        GameMsg_Send2Ints(GAMEMSG_SCORECARD, 1, 0);
     }
 }
 
@@ -674,11 +674,11 @@ void GUI_EndOfGameScorecard(u8 bHuman) {
                                     v);
         }
         if (bHuman) {
-            GameMsg_Send2Ints(0xE, 2, 1);
+            GameMsg_Send2Ints(GAMEMSG_SCORECARD, 2, 1);
             EVENT_Trigger(0xFF, 0x41, 0, -1);
             return;
         }
-        GameMsg_Send2Ints(0xE, 2, 0);
+        GameMsg_Send2Ints(GAMEMSG_SCORECARD, 2, 0);
     }
 }
 
@@ -686,13 +686,13 @@ void GUI_EndOfGameScorecard(u8 bHuman) {
 // calls it in game type 6 when that controller has held button 0x20 of the button table for more
 // than 10 frames.
 void GUI_SendButtonHeld(int nPlayer) {
-    GameMsg_SendInt(59, nPlayer);
+    GameMsg_SendInt(GAMEMSG_BUTTON_HELD, nPlayer);
 }
 
 // Shows a caddie tip: message 0x22 with CADDIETIP_FULL or CADDIETIP_SHORT and the text's number. A full
 // tip also holds the swing (GUI_IsCaddieTipWindowOpen).
 void GUI_ShowCaddieTipWindow(u8 show, int textID) {
-    GameMsg_Send2Ints(0x22, show, textID);
+    GameMsg_Send2Ints(GAMEMSG_CADDIE_TIP, show, textID);
     if (show == CADDIETIP_FULL) {
         gbCaddieTipWindowOpen = 1;
     }
@@ -703,14 +703,14 @@ void GUI_ShowCaddieTipWindow(u8 show, int textID) {
 // swing while the intro is pending; the swing is held until the UI closes the window
 // (GUI_IsCaddieTipWindowOpen).
 void GUI_ShowChallengeIntro(int nGroup) {
-    GameMsg_SendInt(48, nGroup);
+    GameMsg_SendInt(GAMEMSG_CHALLENGE_INTRO, nGroup);
     gbCaddieTipWindowOpen = 1;
 }
 
 // The same intro for a real-time event (mode 24): message 97 with the challenge's group, in the
 // caddie tip window, holding the swing.
 void GUI_ShowRealtimeEventIntro(int nGroup) {
-    GameMsg_SendInt(97, nGroup);
+    GameMsg_SendInt(GAMEMSG_REALTIME_EVENT_INTRO, nGroup);
     gbCaddieTipWindowOpen = 1;
 }
 
@@ -719,7 +719,7 @@ void GUI_ShowRealtimeEventIntro(int nGroup) {
 // on a contest hole, in place of a caddie tip; the swing is held until the UI closes the window
 // (GUI_IsCaddieTipWindowOpen).
 void GUI_ShowHoleContestIntro(int nContest) {
-    GameMsg_SendInt(57, nContest);
+    GameMsg_SendInt(GAMEMSG_HOLE_CONTEST_INTRO, nContest);
     gbCaddieTipWindowOpen = 1;
 }
 
@@ -772,7 +772,7 @@ void GUI_MoveTargetInfo(int nX, int nY, int nPlayer) {
     } else {
         nView = 0;
     }
-    GameMsg_Send3Ints(0x18, nX, nY, nView);
+    GameMsg_Send3Ints(GAMEMSG_MOVE_TARGET_INFO, nX, nY, nView);
 }
 
 // The target info box's readouts (message 0x19, four floats and an int): the shot's distance, the
@@ -790,13 +790,14 @@ void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInc
     } else {
         nView = 0;
     }
-    GameMsg_Send5(0x19, 0xF, &fYardage, &fElevFeet, &fElevInches, &fPowerPercent, &nView);
+    GameMsg_Send5(GAMEMSG_UPDATE_TARGET_INFO, 0xF, &fYardage, &fElevFeet, &fElevInches, &fPowerPercent,
+                  &nView);
 }
 
 // The lessons' text on the HUD (mode 11): message 60 with the text's index (GameMode11's
 // lbl_802823F4: the lesson's number less one, or a variant it picks), -1 to hide it.
 void GUI_ShowLessonText(int nText) {
-    GameMsg_SendInt(60, nText);
+    GameMsg_SendInt(GAMEMSG_LESSON_TEXT, nText);
 }
 
 // Empty: GM_CheckControllerPulled calls it every frame of a round. Nothing else marks

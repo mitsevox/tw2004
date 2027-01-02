@@ -104,7 +104,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                                       &fScreenX, &fScreenY);
             if (nMultiplier > gPlayers[nPlayer].shotmultiplier) {
                 gPlayers[nPlayer].shotmultiplier = nMultiplier;
-                GameMsg_Send3Ints(0x35, nMultiplier, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
+                GameMsg_Send3Ints(GAMEMSG_SKILLZONE_MULTIPLIER, nMultiplier, SCREEN_WIDTH * fScreenX,
+                                  SCREEN_HEIGHT * fScreenY);
             }
             if (nPoints != 0) {
                 gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = gGameMode12Surface;
@@ -113,7 +114,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                 nScore = nPoints * (nHits + 1);
                 gPlayers[nPlayer].currentshotcash += nScore * gPlayers[nPlayer].shotmultiplier;
                 if (!gSession.bReplay) {
-                    GameMsg_Send5Ints(0x33, nScore, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY,
+                    GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, nScore, SCREEN_WIDTH * fScreenX,
+                                      SCREEN_HEIGHT * fScreenY,
                                       gGameMode12Surface, nHits + 1);
                 }
             }
@@ -122,7 +124,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                 if (gPlayers[nPlayer].nBonusMeter > GAMEMODE12_MAX_BONUS_METER) {
                     gPlayers[nPlayer].nBonusMeter = GAMEMODE12_MAX_BONUS_METER;
                 }
-                GameMsg_Send3Ints(0x34, nMeterPoints, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
+                GameMsg_Send3Ints(GAMEMSG_SKILLZONE_METER, nMeterPoints, SCREEN_WIDTH * fScreenX,
+                                  SCREEN_HEIGHT * fScreenY);
             }
         }
     }
@@ -331,6 +334,6 @@ void GameMode12_ListScoredSurfaces(int nPlayer) {
 // Tells the front end, every frame, that the player's swing is under way.
 static void GameMode12_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != SW_IDLE_SWING) {
-        GameMsg_Send(0x36);
+        GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }

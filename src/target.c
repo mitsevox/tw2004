@@ -1167,7 +1167,7 @@ static f32 FO_fGetLineHeight(FO_SFont* pFont) {
 
 // Tells the HUD to read the wind again (game message 32).
 void GUI_UpdateWindUIData(void) {
-    GameMsg_Send(32);
+    GameMsg_Send(GAMEMSG_UPDATE_WIND);
 }
 
 // A point given as fractions of the camera's view (0..1) into the view's screen rectangle.

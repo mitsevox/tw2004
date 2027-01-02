@@ -150,7 +150,7 @@ static void GameMode26_UpdateFrame(void) {
     if (gGameMode26LengthCheckFrames-- <= 0) {
         for (i = 0; i <= 1; i++) {
             nLength = GameAnalysis_GetCurrentBallFlightDistance(i);
-            GameMsg_Send2Ints(0x4D, i, nLength);
+            GameMsg_Send2Ints(GAMEMSG_DRIVE_LENGTH, i, nLength);
             if (nLength != 0 && nLength != *(s32*)((u8*)gGameMode26LastLength + i * sizeof(s32))) {
                 if (*(s32*)((u8*)gGameMode26LengthSoundOn + i * sizeof(s32)) == 0) {
                     Gaud_LongDriveUi_Play(0, 1, 0, 1, (i != 0) ? 1 : -1);
@@ -435,7 +435,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         pPlayer->nBestDrive = nLength;
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
-            GameMsg_Send2Ints(0x4C, nLength, nPlayer);
+            GameMsg_Send2Ints(GAMEMSG_LONGEST_DRIVE, nLength, nPlayer);
             Gaud_LongDriveUi_Play(0, 0, 0, 0, 0);
         }
     }

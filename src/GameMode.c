@@ -340,7 +340,7 @@ static u8 GM_CheckForAIConcede(int nPlayer) {
 // 0x4E goes out with the player, and the player's HUD is hidden when the mode says so (bBallHitToggleUI).
 void GM_BallHit(int nPlayer) {
     gPlayers[nPlayer].lastShotOB = 0;
-    GameMsg_SendInt(0x4E, nPlayer);
+    GameMsg_SendInt(GAMEMSG_BALL_HIT, nPlayer);
     if (gpGame->bBallHitToggleUI) {
         GUI_ToggleUI(nPlayer, 0);
     }
@@ -405,9 +405,9 @@ u8 GM_CheckForBallOOB(int nPlayer) {
             }
             if (pSurf != NULL
                 && (pSurf->lieID == SURFCLASS_WATER_e || pSurf->lieID == SURFCLASS_WATER_OOB_e)) {
-                GUI_StartPostShotUI(0xD, nPlayer, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_WATER, nPlayer, 0.0f);
             } else {
-                GUI_StartPostShotUI(2, nPlayer, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_OUT_OF_BOUNDS, nPlayer, 0.0f);
             }
             CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 6,
                                        nPlayer);
@@ -426,19 +426,19 @@ u8 GM_CheckForBallOOB(int nPlayer) {
 static void GM_CheckBallForUIHints(int nPlayer) {
     int nDiff;
     if (gPlayers[nPlayer].strokes[gpGame->nCurHole] == 1) {
-        GUI_StartPostShotUI(4, nPlayer, 0.0f);
+        GUI_StartPostShotUI(GUI_POST_SHOT_HOLE_IN_ONE, nPlayer, 0.0f);
         return;
     }
     nDiff = gPlayers[nPlayer].strokes[gpGame->nCurHole] - GM_GetCurrentHolePar();
     switch (nDiff) {
-    case -3: GUI_StartPostShotUI(5, nPlayer, 0.0f); break;
-    case -2: GUI_StartPostShotUI(6, nPlayer, 0.0f); break;
-    case -1: GUI_StartPostShotUI(7, nPlayer, 0.0f); break;
-    case 0:  GUI_StartPostShotUI(8, nPlayer, 0.0f); break;
-    case 1:  GUI_StartPostShotUI(9, nPlayer, 0.0f); break;
-    case 2:  GUI_StartPostShotUI(10, nPlayer, 0.0f); break;
-    case 3:  GUI_StartPostShotUI(11, nPlayer, 0.0f); break;
-    default: GUI_StartPostShotUI(12, nPlayer, nDiff); break;
+    case -3: GUI_StartPostShotUI(GUI_POST_SHOT_ALBATROSS, nPlayer, 0.0f); break;
+    case -2: GUI_StartPostShotUI(GUI_POST_SHOT_EAGLE, nPlayer, 0.0f); break;
+    case -1: GUI_StartPostShotUI(GUI_POST_SHOT_BIRDIE, nPlayer, 0.0f); break;
+    case 0:  GUI_StartPostShotUI(GUI_POST_SHOT_PAR, nPlayer, 0.0f); break;
+    case 1:  GUI_StartPostShotUI(GUI_POST_SHOT_BOGEY, nPlayer, 0.0f); break;
+    case 2:  GUI_StartPostShotUI(GUI_POST_SHOT_DOUBLE_BOGEY, nPlayer, 0.0f); break;
+    case 3:  GUI_StartPostShotUI(GUI_POST_SHOT_TRIPLE_BOGEY, nPlayer, 0.0f); break;
+    default: GUI_StartPostShotUI(GUI_POST_SHOT_OVER_PAR, nPlayer, nDiff); break;
     }
 }
 
@@ -451,7 +451,7 @@ static void GM_ShowYardage(int nPlayer) {
         f32     dz;
         dx = p->ball.vPos[0] - p->Pos[0];
         dz = p->ball.vPos[2] - p->Pos[2];
-        GUI_StartPostShotUI(1, nPlayer, Math_Sqrt(dx * dx + dz * dz));
+        GUI_StartPostShotUI(GUI_POST_SHOT_YARDAGE, nPlayer, Math_Sqrt(dx * dx + dz * dz));
     }
 }
 
@@ -536,13 +536,13 @@ void GM_PlayerTookShot(int nPlayer) {
                 }
                 gPlayers[nPlayer].putts[gpGame->nCurHole] = 999;
                 GM_RecordIndividualHoleStats(nPlayer);
-                GUI_StartPostShotUI(3, nPlayer, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_STROKE_LIMIT, nPlayer, 0.0f);
                 gpGame->pfnHoledOut(nPlayer);
                 gpGame->pfnShotOverLimit(nPlayer);
             } else if (OnlineGolf_bIsOnlineGame() && gPlayers[nPlayer].shotClockExpired) {
                 int n = gPlayers[nPlayer].shotClockExpiredCount;
                 if (n == 3) {
-                    GUI_StartPostShotUI(0x13, nPlayer, n);
+                    GUI_StartPostShotUI(GUI_POST_SHOT_SHOT_CLOCK3, nPlayer, n);
                     if (nPlayer == 0) {
                         gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
                         gPlayers[1].matchwins++;
@@ -551,9 +551,9 @@ void GM_PlayerTookShot(int nPlayer) {
                         gPlayers[0].matchwins++;
                     }
                 } else if (n == 2) {
-                    GUI_StartPostShotUI(0x12, nPlayer, n);
+                    GUI_StartPostShotUI(GUI_POST_SHOT_SHOT_CLOCK2, nPlayer, n);
                 } else {
-                    GUI_StartPostShotUI(0x11, nPlayer, n);
+                    GUI_StartPostShotUI(GUI_POST_SHOT_SHOT_CLOCK1, nPlayer, n);
                 }
             } else {
                 GM_ShowYardage(nPlayer);
@@ -835,7 +835,7 @@ void GM_RestartHole(void) {
             CharacterState_ResetSKAState(PLAYER(i)->pCharacterAnim);
             CharacterState_ResetMorphState(PLAYER(i)->pCharacterAnim, 1);
         }
-        GameMsg_SetPending(2);
+        GameMsg_SetPending(GAMEMSG_PENDING_HOLE_RESTARTED);
     }
 }
 
@@ -920,7 +920,7 @@ void GM_GolferConcede_Hole(int nPlayer) {
             }
         }
     }
-    GameMsg_SetPending(1);
+    GameMsg_SetPending(GAMEMSG_PENDING_CONCEDED);
     GameMsg_SetPendingValue(nPlayer);
     GUI_FlagPostShotRequest();
     GOLFERSTATE_Switch(GS_CONCEDED, nPlayer);
@@ -1042,7 +1042,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     if ((gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && CameraController_IsFadeOutDone(pView)) {
         GM_EndOfGolferTurn(nPlayer);
-        fn_80062D0C(nPlayer);
+        GUI_HidePostShotUI(nPlayer);
         return;
     }
     if (GUI_CheckMessageQue()) {
@@ -1067,7 +1067,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x19, 0)) &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
             if (GM_PlayerTakeMulligan(nPlayer)) {
-                fn_80062D0C(nPlayer);
+                GUI_HidePostShotUI(nPlayer);
             }
             return;
         }
@@ -1076,7 +1076,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             gpGame->bAllowReplays && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED
                     && !GUI_IsAwardUIAnimating() &&
             !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
-            fn_80062D0C(nPlayer);
+            GUI_HidePostShotUI(nPlayer);
             REPLAY_Play(nPlayer);
             GOLFERSTATE_Switch(GS_REPLAY_SWING, nPlayer);
             return;
@@ -1511,10 +1511,10 @@ static u8 GM_IsRoundForcedOver(int nPlayer) {
 
 // Shows (1) or hides (0) the HUD's replay prompt: UI message 46 with the flag.
 void GUI_ToggleReplay(int a) {
-    GameMsg_SendInt(46, (u8)a);
+    GameMsg_SendInt(GAMEMSG_TOGGLE_REPLAY, (u8)a);
 }
 
 // Shows (1) or hides (0) the HUD's mulligan prompt: UI message 29 with the flag.
 void GUI_ToggleMulligan(int a) {
-    GameMsg_SendInt(29, (u8)a);
+    GameMsg_SendInt(GAMEMSG_TOGGLE_MULLIGAN, (u8)a);
 }
