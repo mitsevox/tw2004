@@ -2132,7 +2132,7 @@ typedef enum EVENTID_e {
     kEventID_OutOfBounds = 34,                  // the ball is out of bounds or in water
     kEventID_Collision = 35,                    // the ball hits the ground
     kEventID_CollisionObject = 36,              // the ball hits a course object
-    kEventID_CollisionTree = 37,                // the ball hits part of a tree; one of those three follows
+    kEventID_CollisionTree = 37,                // the ball hits part of a tree; one of the two above follows
     kEventID_CollisionPin = 38,                 // the ball hits the flagstick
     kEventID_CollisionActor = 39,               // the ball hits a dynamic object
     kEventID_BreaklineDone = 40,                // the ball laying a break line has stopped or is at the pin

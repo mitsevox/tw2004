@@ -105,8 +105,9 @@ static void EVENT_PracticeSwing(int PlayerID, EVENTID_e eventID, void* position_
 }
 
 // The ball is struck (Physics_ShotImpact); a simulated one does not count. Outside a replay, a shot whose
-// special swing is shown again or slowed comes here twice: STATEFUNC_ReplaySwingUpdate fires the event too,
-// just before the strike. In the demo of the long-drive race the strike starts the demo's two minutes over.
+// special swing is shown again or slowed comes here three times: as it is struck, and twice more when the
+// swing shown after that reaches the ball, from STATEFUNC_ReplaySwingUpdate and from the strike it makes
+// next. In the demo of the long-drive race the strike starts the demo's two minutes over.
 static void EVENT_HitBall(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     if (value == 1) {
         if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & SESSION_DEMO_SETUP)) {
@@ -133,8 +134,9 @@ static void EVENT_BallBounce(int PlayerID, EVENTID_e eventID, void* position_p, 
 // The next club, toward the driver and then round to the putter, that the player has and that plays this
 // kind of shot; the putter when there is none. Only on the green, or with green 1.5 yards on toward the
 // pin, is the putter kept, for a putt; elsewhere the old club comes back. Then the aim point moves to the
-// club's distance (not for a chip), and the power, the HUD and the golfer follow. The player's choice is
-// kept for this kind of shot. Nothing in the lessons and the long-drive modes, or with the putter in hand.
+// club's distance (not for a chip, and for a putt only when it is out of reach), and the power, the HUD and
+// the golfer follow. The player's choice is kept for this kind of shot. Nothing in the lessons and the
+// long-drive modes, or with the putter in hand.
 static void EVENT_NextClub(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     int saveClub;
     int count;
@@ -423,7 +425,8 @@ static void EVENT_CollisionObject(int PlayerID, EVENTID_e eventID, void* positio
     Collision(PlayerID, eventID, position_p, value);
 }
 
-// The ball hits a part of a tree (MATERIAL_TREE). One of the other three events follows for the same hit.
+// The ball hits a part of a tree (MATERIAL_TREE). The event for an object or the ground follows for the same
+// hit.
 static void EVENT_CollisionTree(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     Collision(PlayerID, eventID, position_p, value);
 }
