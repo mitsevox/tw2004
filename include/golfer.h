@@ -388,7 +388,7 @@ typedef struct Player {
                                  //        is held (Target.c)
     f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1;
                                  //        plus or minus TARGET_MOMENTUM_AT_LIMIT at a limit
-    f32  distanceToPin;         // 0xA64
+    f32  distanceToPin;         // 0xA64  yards from where the shot starts to the pin
     s32  targetedSurfaceID;     // 0xA68  surface type under the target, -1 none, SURFACE_GREEN on
                                 //        the cup
     f32  BPtargetPos[4];        // 0xA6C  the placement point: where the ball would be placed
@@ -782,7 +782,8 @@ typedef enum GM_HoleResult_t {
     kGolferLosesHole = 0,
     kGolferTiesHole = 1,
     kGolferWinsHole = 2,
-    kGolferHoleResultUnknown = 3    // playing alone, the hole goes on, or the PGA TOUR, which never says
+    kGolferHoleResultUnknown = 3    // playing alone, the mode would not end the hole yet, or the
+                                    // PGA TOUR, which never says
 } GM_HoleResult_t;
 
 // GameState.nMulligans: the mode's mulligan rule (Game_GetMulliganRule; GM_PlayerTakeMulligan,

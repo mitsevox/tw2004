@@ -121,6 +121,10 @@ typedef struct DynTexGroupT {
 } DynTexGroupT;
 LAYOUT_ASSERT(DynTexGroupT, 0x50);
 
+// The read buffer: the most one read brings in, 48 disc sectors in the front end and 12 in a round.
+#define DYNTEX_FE_READ_BUFFER_SIZE 0x18000
+#define DYNTEX_IG_READ_BUFFER_SIZE 0x6000
+
 void DynTex_InitModule(int nReadBufferSize);
 void DynTex_CloseModule(void);
 

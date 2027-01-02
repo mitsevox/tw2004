@@ -1,5 +1,6 @@
 file	state	commit	reviewer
 AI_Core.c	done	3e22b808	claude-review
+AnalysisUtilities.c	open		
 AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
@@ -122,7 +123,6 @@ GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
 GxUtil.c	done	271e0b79	claude-review
 HLAudMaster.c	done	b381299d	claude-review
-HoleScore.c	open		
 LLDisSt_Gc.c	done	ed994340	claude-review
 LLDisp_Gc.c	done	ed994340	claude-review
 LLDynTex.c	done	067c9ca7	claude-review

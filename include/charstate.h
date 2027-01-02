@@ -4,6 +4,7 @@
 #ifndef CHARSTATE_H
 #define CHARSTATE_H
 
+#include "camera.h"                 // VIEWCONTROLLER_NUM_COURSE_VIEWS
 #include "character.h"
 #include "endian.h"                 // SwapField
 #include "game/save.h"              // SkinChoice, SkinChoices
@@ -738,11 +739,11 @@ void  LI_vApplyLightingEnvironment(struct LI_SLightingEnvironment* spLightingEnv
 // SKN_DrawBoneTri's triangles: per view a mesh object and three vertices' positions, texture
 // coordinates, colors and indices.
 typedef struct SkinTris {
-    ShaderObject aMesh[2];      // 0x00
-    f32  aPositions[2][3][3];   // 0x50
-    f32  aUVs[2][3][2];         // 0x98
-    u8   aColors[2][3][4];      // 0xC8
-    u16  aIndices[2][3];        // 0xE0
+    ShaderObject aMesh[VIEWCONTROLLER_NUM_COURSE_VIEWS];       // 0x00
+    f32  aPositions[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][3];    // 0x50
+    f32  aUVs[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][2];          // 0x98
+    u8   aColors[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][4];       // 0xC8
+    u16  aIndices[VIEWCONTROLLER_NUM_COURSE_VIEWS][3];         // 0xE0
     u8   unkEC[4];
 } SkinTris;
 LAYOUT_ASSERT(SkinTris, 0xF0);
