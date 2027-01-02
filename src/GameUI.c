@@ -659,7 +659,7 @@ void GUI_EndOfGameScorecard(u8 bModeCard) {
     }
 }
 
-// A controller has held the button UI_ReadControllers times for more than 10 frames.
+// A controller has held INPUT_SPIN for more than 10 frames.
 void GUI_SendButtonHeld(int nController) {
     GameMsg_SendInt(GAMEMSG_BUTTON_HELD, nController);
 }

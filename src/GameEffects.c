@@ -98,6 +98,7 @@ void GameEffects_ResetGameEffectTimeSettings(void) {
 // The time a frame counts for in the game: the real time rounded to whole 60 Hz ticks (0 to 3, a longer frame
 // counts as 1), then sped up or slowed down by whatever effect is on.
 f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
+    u8 bComicCam;
     f32 fTicks = 1.0f;
     f32 fBest = 10000.0f;
     int i;
@@ -126,7 +127,8 @@ f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
             break;
         }
     }
-    if (GolfCamera_bIs3ScreenCamOn()) {
+    bComicCam = GolfCamera_bIs3ScreenCamOn();
+    if (bComicCam) {
         if (!ComicCam_HasBallBeenHit()) {
             fTicks *= 0.75f;
         }
@@ -387,8 +389,8 @@ void GameEffects_InFlightGameBreakerTrigger(int playerID) {
             pCameraController = ViewController_GetCameraControl(gPlayers[playerID].viewControllerID[0]);
             pCameraSeq = DynamicCam_ChooseSequence(playerID, startLie, endLie, CAMSTATE_GAMEBREAKER_FLIGHT, 1,
                                                    shotDistance);
-            newLink = DynamicCam_ChooseScriptInSequence(pCameraSeq, 0, &interpType, &interpTime, &interpSpeed,
-                                                        &timeTrigger, &timeTriggerTime, playerID);
+            newLink = DynamicCam_ChooseScriptInSequence(pCameraSeq, CAMEVENT_FLIGHT_START, &interpType, &interpTime,
+                                                        &interpSpeed, &timeTrigger, &timeTriggerTime, playerID);
             if (newLink != NULL && pCameraController->script.pShot != newLink
                 && pCameraController->script.pNextShot != newLink
                 && !CamScript_SkipLookBackCam(&pCameraController->script, newLink, playerID)) {
@@ -403,7 +405,7 @@ void GameEffects_InFlightGameBreakerTrigger(int playerID) {
                     }
                 }
                 pCameraController->pSequence = pCameraSeq;
-                pCameraController->script.nRequestedEvent = 0;
+                pCameraController->script.nRequestedEvent = CAMEVENT_FLIGHT_START;
                 pCameraController->script.nHandledEvent = CAMEVENT_NONE;
             }
             EVENT_Trigger(playerID, kEventID_PredictedGameBreakerStarted, 0, -1);
@@ -536,7 +538,7 @@ static void GameEffects_DrawLetterBoxes(f32 height) {
     f32 boxVerts[2][4];
     f32 boxUVs[2][4];
     f32 color[4];
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -546,11 +548,11 @@ static void GameEffects_DrawLetterBoxes(f32 height) {
     color[1] = 0.0f;
     color[2] = 0.0f;
     color[3] = 0.5f;
-    RenderView_MakeQuad(boxVerts[0], boxUVs[0], 0.0f, 0.0f, 1.0f, height);
-    RenderView_SetColor(color);
+    PR_vFillVerticesWith2DRect(boxVerts[0], boxUVs[0], 0.0f, 0.0f, 1.0f, height);
+    PR_vSetCurrentColor(color);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, boxVerts[0], NULL, boxUVs[0], 2);
-    RenderView_MakeQuad(boxVerts[0], boxUVs[0], 0.0f, 1.0f - height, 1.0f, 1.0f);
-    RenderView_SetColor(color);
+    PR_vFillVerticesWith2DRect(boxVerts[0], boxUVs[0], 0.0f, 1.0f - height, 1.0f, 1.0f);
+    PR_vSetCurrentColor(color);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, boxVerts[0], NULL, boxUVs[0], 2);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);

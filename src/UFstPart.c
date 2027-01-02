@@ -512,7 +512,7 @@ PsEmitter* fn_80099758(ParticleParams* pParams) {
 
 // Whether FstPart_DrawAll passes the emitter: always with a radius over 1000, else unless LLObj_ClipSphere
 // gives 2 for its sphere (params.vBoundingCenter in view space, radius params.fBoundingRadius).
-static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
+static u32 fn_80099AE4(PsEmitter* pEmitter, RC_SRenderCtx* pCamera) {
     Vec4 vView;
     Sphere sphere;
 
@@ -520,7 +520,7 @@ static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
         return 1;
     }
     LLMath_mat44fltMultiply(pCamera->mModelToView, (Vec4*)pEmitter->params.vBoundingCenter, &vView);
-    Vec3Copy(&vView.x, &sphere.x);
+    vec4flt_Copy3(&vView.x, &sphere.x);
     sphere.radius = pEmitter->params.fBoundingRadius;
     return LLObj_ClipSphere(&sphere, pCamera, CLIP_TO_VIEW) != CLIP_OUT_OF_VIEW;
 }
@@ -532,7 +532,7 @@ static void fn_80099B74(PsEmitter* pEmitter) {
 
 // Sort the emitters by their distance from pCamera's lens (fn_80099E34), then fn_80099B74 each
 // one fn_80099AE4 passes (skipping those with flag 0x80000000).
-void FstPart_DrawAll(Camera* pCamera) {
+void FstPart_DrawAll(RC_SRenderCtx* pCamera) {
     CA_SCamera* pLens = RC_spGetRenderCtxCamera(pCamera);
     PsEmitter* pEmitter;
 

@@ -35,8 +35,8 @@ typedef struct BreakLine {
     s32  nPointsPerTexture;     // 0xAAEC  the points of the line one repeat of the texture covers
     s32  nTexturePoint[BREAKLINE_NUM_VIEWS];        // 0xAAF0  the points laid in the current repeat
     u8   unkAAF8[0xAB04 - 0xAAF8];
-    TexBank*  pBank;            // 0xAB04  the texture's bank
-    TexEntry* pTex;             // 0xAB08  the texture, "brkline"
+    TX_STextureGroup* pBank;       // 0xAB04  the texture's bank
+    TX_STextureGroupTexture* pTex; // 0xAB08  the texture, "brkline"
     f32  fUnread1;              // 0xAB0C  0.01
     f32  fScrollU;              // 0xAB10  } the texture's scrolling (TexAnim.fSpeedU and fSpeedV),
     f32  fScrollV;              // 0xAB14  }

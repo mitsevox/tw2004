@@ -83,14 +83,14 @@ static void DynObj_LoadTeoModel(TStreamData* pStream) {
 static void DynObj_LoadBallLogos(TStreamData* pObject) {
     u64 uLogo;
     u64 uSlot;
-    TexBank* pSlotBank;
-    TexEntry* pSlot;
-    TexBank* pBank;
-    TexEntry* pLogo;
+    TX_STextureGroup* pSlotBank;
+    TX_STextureGroupTexture* pSlot;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pLogo;
     int i;
     int nLogo;
 
-    pBank = TX_spDownloadData(pObject, NULL, -2);
+    pBank = TX_spDownloadData(pObject, NULL, TX_VRAMOFFSET_IN_PLACE);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);
@@ -365,11 +365,11 @@ static u8 DynObj_bDrawBall(int nPlayer) {
 // (animation tag 3) or when picking it up (tag 4).
 static u8 DynObj_bDrawShadow(int nPlayer) {
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_PRE_SHOT
-        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 3)) {
+        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)) {
         return 0;
     }
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL
-        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 4)) {
+        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 4)) {
         return 0;
     }
     if (!DynObj_bAltShotDrawBall(nPlayer)) {
@@ -772,7 +772,7 @@ static f32 DynObj_GetBallPixels(int nPlayer) {
     Vec4 vBelow;
     Vec4 vTop;
     Vec4 vBottom;
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     CA_SCamera* pLens;
     f32 fRadius;
 
@@ -1098,7 +1098,7 @@ int DynObj_GetGolfBallLogoIndex(const char* szName) {
 }
 
 // Whether the character's animation has the given tag set.
-int Character_IsTagSet(Character* pChar, u64 tag) {
+int Character_IsTagValid(Character* pChar, u64 tag) {
     return pChar->aTags[tag].bSet;
 }
 

@@ -128,11 +128,12 @@ typedef struct SF_SSunFlareViewportInfo {
     u8   unk4[0xC - 0x4];
     s32  nZCopyBytes;           // 0x0C  SUNFLARE_ZCOPY_BYTES
     SunFlareZCopy aZCopies[SUNFLARE_NUM_ZCOPIES];     // 0x10
-    f32  aZBufferCoverages[2];  // 0x90  how much of the sun is visible (0 to 1), written in turn, one a frame
+    f32  aUnreadZBufferCoverages[2]; // 0x90  how much of the sun is visible (0 to 1), written in turn,
+                                //       one a frame
     f32  fSunX;                 // 0x98  } the sun on the view's screen: 0..1 across and down, and
     f32  fSunY;                 // 0x9C  } its depth (RC_vComputeRenderCtxWorldToPrimitiveCoordinate)
     f32  fSunZ;                 // 0xA0  }
-    u8   bSunInFront;           // 0xA4  the sun is in front of the camera
+    u8   bUnreadSunInFront;     // 0xA4  the sun is in front of the camera
     u8   bUnread;               // 0xA5  1 at set-up
     u8   unkA6[0xA8 - 0xA6];
 } SF_SSunFlareViewportInfo;
@@ -195,20 +196,21 @@ extern SF_SSunFlareListForFlares gSunFlareFlareLists[SUNFLARE_NUM_LISTS];
 typedef struct SF_SSunFlareMgr {
     f32  fCoverageScale;        // 0x0000  1 over the sum of gSunFlareCoverageWeights
     f32  vSunPosition[4];       // 0x0004  in the world
-    f32  vSunColor[4];          // 0x0014  red, green, blue (0..1)
+    f32  vUnreadSunColor[4];    // 0x0014  red, green, blue (0..1)
     f32  aSaturationVerts[SUNFLARE_MAX_SATURATION_VERTS][4];   // 0x0024  0..1 screen coordinates
     f32  aSaturationColors[SUNFLARE_MAX_SATURATION_VERTS][4];  // 0x0CA4  all 0
     SF_SSunFlareListForSun* pSunLists;          // 0x1924
-    SF_SSunFlareListForGlows* pGlowLists;       // 0x1928
-    SF_SSunFlareListForFlares* pFlareLists;     // 0x192C
-    s32  nFlareType;            // 0x1930  0 to 3
+    SF_SSunFlareListForGlows* pUnreadGlowLists; // 0x1928
+    SF_SSunFlareListForFlares* pUnreadFlareLists; // 0x192C
+    s32  nUnreadFlareType;      // 0x1930  0 to 3
     f32  fUnread1;              // 0x1934  0 at set-up
     f32  fUnread2;              // 0x1938  1 at set-up
     f32  aMaxSunRadii[SUNFLARE_NUM_LISTS];  // 0x193C  the largest fOuterRadius of each sun list
-    s32  nNumSaturationVerts;   // 0x1948  the vertices in use, the unfilled [0] included
+    s32  nUnreadNumSaturationVerts; // 0x1948  the vertices in use, the unfilled [0] included
     s32  nNumViewports;         // 0x194C  how many of viewportInfo are in use
     SF_SSunFlareViewportInfo viewportInfo[4];  // 0x1950
-    u8   bEnabled;              // 0x1BF0  0: no depth copies are made or read
+    u8   bEnabled;              // 0x1BF0  0: no depth copies are made or read; set-up sets it, and nothing
+                                //         clears it
 } SF_SSunFlareMgr;
 LAYOUT_ASSERT(SF_SSunFlareMgr, 0x1BF4);
 

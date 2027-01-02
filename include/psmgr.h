@@ -5,7 +5,7 @@
 #define PSMGR_H
 
 #include "engine.h"
-#include "unsorted/cull.h"      // Camera
+#include "unsorted/cull.h"      // RC_SRenderCtx
 
 // The kinds of weather effect, by the weather weather.c starts them for. Only PS_KIND_RAIN, the rain
 // shader object (rain.h), is ever made; the others do nothing.
@@ -140,8 +140,8 @@ typedef struct PsBallFxState {
     s32  aOldestVerts[1];       // 0x3C  } the oldest vertex once the ring is full
     s32  aFirstIndices[1];      // 0x40  } the first index drawn
     s32  aVertCounts[1];        // 0x44  } the vertices in use (up to 200)
-    TexBank*  pBank;            // 0x48  the "sandtrl" texture's bank (PsBallFx_InitModule)
-    TexEntry* pTex;             // 0x4C  and the texture
+    TX_STextureGroup* pBank;       // 0x48  the "sandtrl" texture's bank (PsBallFx_InitModule)
+    TX_STextureGroupTexture* pTex; // 0x4C  and the texture
     u16* apIndices[1];          // 0x50  the indices; freed by PsBallFx_CloseModule (0x4B0 bytes)
     f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by
                                 //       PsBallFx_InitForHole
@@ -176,7 +176,7 @@ void FstPart_Init(void);
 void FstPart_Shutdown(void);
 void fn_80098C70(void);
 void FstPart_UpdateAll(f32 fTime);
-void FstPart_DrawAll(struct Camera* pCamera);
+void FstPart_DrawAll(struct RC_SRenderCtx* pCamera);
 
 void fn_800A3D6C(f32* pPos, int nPlayer);
 void fn_800A3DF4(int nPlayer);

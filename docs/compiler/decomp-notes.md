@@ -64,8 +64,8 @@ CodeWarrior versions (GameCube)
   separates "1.2.5 or older" from "1.3.2 or newer" without writing any C.
 - **[verified] Float copies.** Copying three floats: GC/1.3.2 loads and stores one at a time;
   GC/2.0 - 2.7 interleave (load, load, store, load, store, store); GC/3.0 loads all then stores all.
-  The interleave needs a `const` source: `Vec3Copy(f32* pSrc, f32* pDst)` gave load/store in turns
-  and the linked DOL failed; `(const f32* pSrc, f32* pDst)` matched (LLObj_Gc.c `Vec3Copy`).
+  The interleave needs a `const` source: `vec4flt_Copy3(f32* pSrc, f32* pDst)` gave load/store in turns
+  and the linked DOL failed; `(const f32* pSrc, f32* pDst)` matched (LLObj_Gc.c `vec4flt_Copy3`).
 - **[verified] Null pointer compare.** GC/2.x and older use an unsigned compare (`cmplwi`), GC/3.0 a signed one (`cmpwi`).
 - **[verified] GC/2.0 vs 2.5+.** Differ when a byte-sized value is masked and then used as an
   index, and in bit-field packing. GC/2.5, 2.6 and 2.7 never differed from each other in our tests.
@@ -629,7 +629,7 @@ The fixes that come up most often. Each points to its full entry below.
   spelling is not recognised at one swap). Mask-first also fixed maddec fn_800B769C's
   `MAD_ENTRY` (`((u32)v & 0x3FF) << 22`).
 - **[verified, EA form] CodeWarrior's cast-lvalue post-increment keeps a moving cursor**:
-  `pSection = ((TexSection*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
+  `pSection = ((TX_SFileChukHeader*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
   LLTex TX_spParseTextureGroupFromStream 111 -> 106.
 - **[verified] A `long` (s32) passed to an `int` parameter inside a loop makes the frontend hoist
   `(int)x` into loop-invariant copies** (spilled): `int nSet` gave EA's single register
@@ -685,8 +685,8 @@ The fixes that come up most often. Each points to its full entry below.
   parameter: the function takes something in r3 it never reads (`Physics_GetFeetAngle_RightLeft(Ball*, f32, f32*)`).
 - **[verified] 64-bit arguments skip r4.** `fn(handle, 0, k)` sites where the original sets r5 and
   r6 but never r4 are `fn(handle, (unsigned long long)k)`: a 64-bit integer goes in an aligned
-  register pair (r5:r6). The animation-event lookups (`Character_GetTagTime`, `Character_IsTagSet`,
-  `fn_80062BB0`, `fn_80062B98`) take the 64-bit event id that `FEtm_PackName` packs.
+  register pair (r5:r6). The animation-event lookups (`Character_GetTagTime`, `Character_IsTagValid`,
+  `Character_CheckTag`, `Character_ResetTag`) take the 64-bit event id that `FEtm_PackName` packs.
 - **[verified] A function that returns its pointer argument** keeps r3 untouched and works on a
   copy in another register (`mr r6, r3`); a `void` function advances r3 directly.
 - **[verified] The caller's cast and the prototype's type decide the extension.** A `clrlwi` on
@@ -731,7 +731,8 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] EA's vector-scale helpers take the scale first** (TW07 `LLMath_Scale3(float, const float*,
   float*)`): Vec3_Scale / LLMath_Scale fixed in 149 calls; Physics_BallFlying became exact.
 - **[verified] The late `void*` parameter copy also fixes argument-setup order** (hlaudtrackstm
-  Stm_SendSilenceToVoices 84.5 -> 100: memset's `li r4,0` ahead of its size).
+  Stm_SendSilenceToVoices 84.5 -> 100: memset's `li r4,0` ahead of its size). Its plain form is a `void*`
+  parameter: `f(void* pTrack) { TPerf* pperf = pTrack; ...`.
 - **[verified, negative] Parameter order does not move StaticCam_GetFlybyInformation** (all 364
   float placements).
 - **[verified] A callee's parameter order sets its callers' argument schedule**, even when every
@@ -887,7 +888,7 @@ The fixes that come up most often. Each points to its full entry below.
   code is a `goto` to a label after that code (char GetTerrainHeightAndNormal); a duplicated tail is
   written twice (`if (n < 30) { if (x) return 1; return t; } return t;`, fe_craputils UserInfo_IsGolferAvailable).
 - **[verified] A switch's compare tree shows its empty cases**: add `case 0: case 3: break;` to get it
-  (GoAnimalActors ActAnimal_Update, GoLighting fn_8006E7A4); a one-case switch with default gives `beq A; b B`
+  (GoAnimalActors ActAnimal_Update, GoLighting LI_vUseLightingEnvironment); a one-case switch with default gives `beq A; b B`
   where if/else gives `bne` (char_state UpdateSKAState).
 - **[verified] Block-scoped locals per switch case** allocate differently from one function-level local
   (EventInfo PGATourPopup_GetRow_EventInProgress); case labels merged into `default` (`case 3: default:`) reshape the compare
@@ -1007,7 +1008,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A shared product kept in a local sets the `fmadds` operand order** (UMatFlt mat44flt_EulerAngles).
 - **[verified] Angles: write `x / 180.0f * PI`, not `DEG(x)`.** MWCC rounds some `DEG()` products one bit
   off EA's constants (175, -17, -5 degrees); objdiff masks it, constcheck catches it (GoLighting
-  fn_8006EDC0).
+  LI_vInitLightingEnvironment).
 - **[verified] `(int)` before a float-to-u8 conversion** gives `fctiwz` + `clrlwi` (GoComicCam ComicCam_Init9ScreenRapidMode).
 - **[verified] `(u32)` of a float held in a local calls `__cvt_fp2unsigned`**; the same cast of a literal is
   folded (DynChain DynChain_CalcSwaySpeed 75.5 -> 95.4).
@@ -1146,8 +1147,9 @@ The fixes that come up most often. Each points to its full entry below.
   sections cannot do; `#include "char_tex_manager.c"` into char.c (one TU, as TW07's
   golf2_unity.cpp) links it (char Character_LoadTextures). Suspect one when a unit's data starts
   off 8-byte alignment.
-- **[verified] 4-byte `.sbss` gaps before 8-aligned small globals**: `__attribute__((aligned(8)))`
-  on the two u8s links LLTex (labelled fake; likely several EA files there, boundaries at the gaps).
+- **[verified] 4-byte `.sbss` gaps before 8-aligned small globals are file boundaries**: LLTex linked
+  with `__attribute__((aligned(8)))` on two u8s; split at the gaps into ObjCounter, RPN and LLTex it
+  links with plain globals.
 - **[verified] Pool order**: a function static (even block-scope) is emitted when its function
   starts, and an int -> float conversion's constant is pooled after the function's literal
   constants; a function that is never called and uses the constants in EA's order fixes both
@@ -1273,7 +1275,7 @@ Which lever first, by symptom (each has its entry below):
   folds every constant condition and no backend pass removes a compare.
 - **[verified, fake-match class] Volatile loads keep their order in both scheduling passes**, a
   way to pin independent loads the last pass reorders: Stm_Tick 99.10 -> 100 with
-  `((volatile TPerf*)pTrack)->u.stm.pStream` / `.uReadPos` and
+  `((volatile TPerf*)pperf)->u.stm.pStream` / `.uReadPos` and
   `((volatile TStmPlayListEntry*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
   subset: any two of them, or one more (uLength), do not match.
 - **[verified, fake-match class] The "load deletion" pass removes an unused `li` only when
@@ -1443,7 +1445,7 @@ Which lever first, by symptom (each has its entry below):
   (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals ->
   `gPlayers[nPlayer].clubDirection` and `.strokeDirection` at each call, 6 -> 0.
 - **[verified] Reassigning a variable elsewhere can bring back a copy the frontend folds to a
-  constant**: LLTex RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
+  constant**: RPN RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
   EA's `mr r30,r31`, 98.99 -> 100.
 - **[verified] A `void*` copy stops the AST optimizer's copy propagation** (it rewrote pBlock to
   pData): Particle Mem_AllocFunc 92.0 -> 100 (`void* pBlock = pData`, the header field's own type).

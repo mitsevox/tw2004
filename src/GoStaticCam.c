@@ -212,7 +212,7 @@ void StaticCam_Reset(void) {
 
 // A static or fly-by shot's camera position: its vPos, into position. ePlayerID is not used.
 void StaticCam_ProcessScript(CamShot* link, int ePlayerID, f32* position) {
-    Vec3Copy(link->vPos, position);
+    vec4flt_Copy3(link->vPos, position);
 }
 
 // A random static camera for event (one of its pick.uEvents) whose area holds one of the player's
@@ -577,10 +577,10 @@ static u8 StaticCam_CheckHotZone(CamShot* script, int ePlayerID) {
     do {
         switch (i) {
         case 1:
-            Vec3Copy(pBallPos, trackingPos);
+            vec4flt_Copy3(pBallPos, trackingPos);
             break;
         case 0:
-            Vec3Copy(pVBall, trackingPos);
+            vec4flt_Copy3(pVBall, trackingPos);
             break;
         }
         if (trackingPos[0] > script->u.aArea[0] && trackingPos[0] < script->u.aArea[2]

@@ -140,7 +140,7 @@ void HwsRender_InitHole(void) {
 void HwsRender_ShutdownHole(void) {
     HwsRender_FreeVertexBuffer();
     if (HwsRender_IsGrassAllowed()) {
-        Grass_FreeTopTexture();
+        Grass_DestroyTopTexture();
     }
     PostFx_DeInit();
     SKN_Shutdown();
@@ -157,7 +157,7 @@ static void HwsRender_DrawGeom(s32 nGeom) {
     s32* pMaterialIndexes;
     SkinChannelRefs* pRefs;
     s16* pCount;
-    TexEntry* pTex;
+    TX_STextureGroupTexture* pTex;
     SkinUVTransform* pUV;
     s32* pChannelIndex;
     SkinPassList* pPasses;
@@ -207,10 +207,10 @@ static void HwsRender_DrawGeom(s32 nGeom) {
             GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
             GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_ZERO, GX_CA_ZERO, GX_CA_RASA);
             GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
-        } else if (nPass <= 0 || (pTex->uFlags & TEXENTRY_PAIRED) || pTex->nFormat == GX_TF_C8) {
+        } else if (nPass <= 0 || (pTex->uFlags & TX_TEXTURE_PAIRED) || pTex->nFormat == GX_TF_C8) {
             ShaderData_SetTexture(pDesc->pMaterials[pMaterialIndexes[nPass]].pBank, pTex, 1);
             GXSetBlendMode(GX_BM_NONE, GX_BL_ZERO, GX_BL_ZERO, GX_LO_CLEAR);
-            if ((pTex->uFlags & TEXENTRY_PAIRED) || nPass > 0) {
+            if ((pTex->uFlags & TX_TEXTURE_PAIRED) || nPass > 0) {
                 // Blended by its alpha over what is already drawn.
                 GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_ZERO, GX_CC_ZERO, GX_CC_CPREV);
                 GXSetTevColorOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);

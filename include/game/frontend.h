@@ -90,7 +90,7 @@ typedef struct UIFontTable {
 #define UI_MAX_TEXTURE_BANKS 5
 typedef struct UITextureBanks {
     s32   nCount;               // 0x0
-    struct TexBank* apTextureBanks[UI_MAX_TEXTURE_BANKS];   // 0x4
+    struct TX_STextureGroup* apTextureBanks[UI_MAX_TEXTURE_BANKS]; // 0x4
 } UITextureBanks;
 LAYOUT_ASSERT(UITextureBanks, 0x18);
 
@@ -116,9 +116,8 @@ typedef struct UIButtonEvent {
 } UIButtonEvent;
 #define UI_NUM_BUTTON_EVENTS 16
 extern UIButtonEvent gUIButtonEvents[UI_NUM_BUTTON_EVENTS];
-extern s32 gUIButtonHeldFrames[8];     // per controller (0..3): frames Input_uiMap(0x20, 1)'s
-                                       // button is held
-                                // in game type 6; past 10 GUI_SendButtonHeld runs
+extern s32 gUIButtonHeldFrames[8];     // per controller (0..3): frames INPUT_SPIN is held in
+                                       // game type 6; past 10 GUI_SendButtonHeld runs
 extern s8 gSavedCrAPHidden;         // CrAPState.bHidden put aside while UI_ReadControllers's lone-player UI
                                     // is up (-1: none)
 

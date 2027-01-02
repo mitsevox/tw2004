@@ -99,12 +99,20 @@ UStream.c:
 	.sdata      start:0x80280DB8 end:0x80280DC8
 	.sbss       start:0x80281C18 end:0x80281C60
 
-LLTex.c:
-	.text       start:0x8000E830 end:0x8001013C
+ObjCounter.c:
+	.text       start:0x8000E830 end:0x8000EA1C
+	.sbss       start:0x80281C60 end:0x80281C68
+
+RPN.c:
+	.text       start:0x8000EA1C end:0x8000F060
 	.data       start:0x801868B0 end:0x801869A8
 	.bss        start:0x801A3438 end:0x801A3458
+	.sbss       start:0x80281C68 end:0x80281C80
+
+LLTex.c:
+	.text       start:0x8000F060 end:0x8001013C
 	.sdata      start:0x80280DC8 end:0x80280DD8
-	.sbss       start:0x80281C60 end:0x80281C88
+	.sbss       start:0x80281C80 end:0x80281C88
 	.sdata2     start:0x80282B08 end:0x80282B20
 
 LLTexGrp.c:
@@ -134,11 +142,16 @@ LLInput_Gc.c:
 	.bss        start:0x801A36A0 end:0x801A3728
 
 GoRenderCtx_Gc.c:
-	.text       start:0x800136F4 end:0x800143B8
-	.data       start:0x80186AD8 end:0x80186BD8
+	.text       start:0x800136F4 end:0x800142A4
+	.data       start:0x80186AD8 end:0x80186AF0
 	.sdata      start:0x80280DF0 end:0x80280DF8
-	.sbss       start:0x80281C90 end:0x80281CA0
+	.sbss       start:0x80281C90 end:0x80281C98
 	.sdata2     start:0x80282B58 end:0x80282B80
+
+LLInput.c:
+	.text       start:0x800142A4 end:0x800143B8
+	.data       start:0x80186AF0 end:0x80186BD8
+	.sbss       start:0x80281C98 end:0x80281CA0
 
 StreamManager.c:
 	.text       start:0x800143B8 end:0x80015470
@@ -412,7 +425,7 @@ statemain.c:
 	.sbss       start:0x80281E08 end:0x80281E10
 
 stateFunc.c:
-	.text       start:0x8005D44C end:0x80062E40
+	.text       start:0x8005D44C end:0x80062E00
 	.rodata     start:0x801835E0 end:0x801836B0
 	.data       start:0x801883C0 end:0x80188528
 	.sdata      start:0x802811A8 end:0x802811B8
@@ -420,7 +433,7 @@ stateFunc.c:
 	.sdata2     start:0x80283680 end:0x802836E8
 
 GoCamCont.c:
-	.text       start:0x80062E40 end:0x8006449C
+	.text       start:0x80062E00 end:0x8006449C
 	.rodata     start:0x801836B0 end:0x80183700
 	.data       start:0x80188528 end:0x801885F8
 	.sdata2     start:0x802836E8 end:0x80283728

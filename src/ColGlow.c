@@ -22,7 +22,7 @@ void ColGlow_CloseModule(void) {
 // their color to the picture. They are drawn in camera space; the model matrix ends as the identity.
 void ColGlow_RenderAllGlowInCurrentList(void) {
     GlowDrawDesc desc;
-    Camera* pCamera = RC_spGetCurrentRenderCtx();
+    RC_SRenderCtx* pCamera = RC_spGetCurrentRenderCtx();
     CA_SCamera* pLens = RC_spGetRenderCtxCamera(pCamera);
     f32 (*pMtx)[4];
 

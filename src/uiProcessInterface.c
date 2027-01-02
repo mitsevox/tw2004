@@ -24,7 +24,7 @@ u8 gbPausedWithoutScoreCard;    // GameUICommands.c GM_vPauseGame: the scorecard
 UIDelayedHint gUIDelayedHint;   // a value a message hands back to the UI as a hint 3 frames later
 UIState gUIState;               // the UI's controller input, exit fade and picture table
 
-// Per controller: frames Input_uiMap(0x20, 1)'s button has been held in play; past 10
+// Per controller: frames INPUT_SPIN has been held in play; past 10
 // UI_ReadControllers sends GUI_SendButtonHeld.
 s32 gUIButtonHeldFrames[8] = {0};
 // The UI event each controller button sends when pressed (UI_ReadControllers).
@@ -38,7 +38,7 @@ s8 gSavedCrAPHidden = -1;      // gpCrAPState->bHidden put aside while hint 0x34
 
 static void UI_CloseInterface(FrontEnd* pFE);
 static void UI_ResolveFileEntries(FrontEnd* pFE);
-static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
+static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash);
 static void UI_SetTextLineSpacing(f32 fSpacing);
 static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
 static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
@@ -94,9 +94,9 @@ static void UI_RelocateFile(FrontEnd* pFE) {
 
 // The studio's message callback (UISMessageFncT, registered by UI_OpenInterface): runs UI command
 // nCmd with the addresses of its arguments and its answer, by the session's game type: start-up (1)
-// through the start-up handlers (Startup_RunGameMessage), the menus (3) through FE_RunGameMessage, a round (4
-// to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument count
-// are not used.
+// through the start-up handlers (Startup_RunGameMessage), the menus (3) through FE_RunGameMessage, a
+// round (4 to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument
+// count are not used.
 static void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr,
                               s32 nResultAddr) {
     // the studio passes the addresses of the command's values and answer as 32-bit words
@@ -143,7 +143,7 @@ void UI_DrawInterface(s32 nTicks) {
     s32 aArgs[1];
 
     if (gbUIRunning) {
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vEnableZBufferUpdate(0);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
@@ -151,7 +151,7 @@ void UI_DrawInterface(s32 nTicks) {
         if (gbUIFirstMenuDraw && gSession.nGameType == GAMESTATE_FE_RUN) {
             UI_ClearFirstMenuDraw();
         }
-        RenderView_SetColor(NULL);
+        PR_vSetCurrentColor(NULL);
         RenderView_SetScale(1.0f / SCREEN_WIDTH, 1.0f / SCREEN_HEIGHT);
         FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
         FO_SetWordWrap(1);
@@ -192,7 +192,7 @@ void UI_SetControllerEnabled(s32 n, s32 b) {
 // Once a frame (from UI_UpdateInterface): read the controllers for the UI. The main stick works the
 // D-pad in start-up, the menus and, while the pause menu is open, in play (game type 6). In a round
 // (4 to 8, not paused) nothing is read while any player's view has a script fade running or held
-// (CAMFADE_OUT to CAMFADE_OUT_DONE) with a camera other than 0x15. Each plugged-in controller's buttons (the
+// (CAMFADE_OUT to CAMFADE_OUT_DONE) outside CAMMODE_HEART_BEAT. Each plugged-in controller's buttons (the
 // stick's directions folded into the D-pad bits) are compared with last frame's: a button held 9
 // frames counts as pressed again. gUIState.nNumPluggedIn counts the controllers plugged in,
 // nFramesNoPad the frames with none. In the menus, the two-player modes 7 (speed golf on points)
@@ -203,8 +203,8 @@ void UI_SetControllerEnabled(s32 n, s32 b) {
 // Unless blocked, fading out (bFadeToBlack) or a movie is queued, each enabled controller's newly
 // pressed buttons send their gUIButtonEvents event (UISProcessEvent; in play not while nPaused is 2
 // or 3), and in the menus any held button sends hint 0x22; in play each such controller is also
-// reported present (GUI_OnControllerPresent), and holding Input_uiMap(0x20, 1)'s
-// button over 10 frames sends GUI_SendButtonHeld.
+// reported present (GUI_OnControllerPresent), and holding INPUT_SPIN over
+// 10 frames sends GUI_SendButtonHeld.
 static void UI_ReadControllers(void) {
     f32 fOne;
     s32 aArgs[1];
@@ -232,7 +232,7 @@ static void UI_ReadControllers(void) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
             pView = ViewController_GetCameraControl(gPlayers[i].viewControllerID[0]);
             if ((CameraController_IsFadeOn(pView) || pView->script.nFade == CAMFADE_HOLD)
-                && pView->nCurCamera != 0x15) {
+                && pView->nCurCamera != CAMMODE_HEART_BEAT) {
                 return;
             }
         }
@@ -327,7 +327,7 @@ static void UI_ReadControllers(void) {
                     GUI_OnControllerPresent(k);
                 }
                 if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-                    uMask = Input_uiMap(0x20, 1);
+                    uMask = Input_uiMap(INPUT_SPIN, 1);
                     uButtons = Input_ReadControlPad(k);
                     if (uButtons & uMask) {
                         gUIButtonHeldFrames[k]++;
@@ -684,8 +684,8 @@ static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const c
 static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n) {
 }
 
-// Resolve the open UI file's entries again (UI_ResolveFileEntries on gpFrontEnd), once UI_RestoreMenuPictures
-// has brought the picture list back from ARAM.
+// Resolve the open UI file's entries again (UI_ResolveFileEntries on gpFrontEnd), once
+// UI_RestoreMenuPictures has brought the picture list back from ARAM.
 void UI_RefreshFileEntries(void) {
     UI_ResolveFileEntries(gpFrontEnd);
 }
@@ -726,7 +726,7 @@ static void UI_SetTextLineSpacing(f32 fSpacing) {
 // The texture in pBank whose name hashes to uHash. A name not in the bank gives index 0x80000000,
 // which TX_spGetTextureGroupTextureFromIndex's 32-bit multiply by the entry size wraps to the
 // bank's first texture.
-static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash) {
+static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash) {
     int nTex = TX_uiFindTextureIndexFromID(pBank, uHash);
 
     return TX_spGetTextureGroupTextureFromIndex(pBank, nTex);

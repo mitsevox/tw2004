@@ -16,14 +16,14 @@ f32        gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the disp
 
 UIObjSettings gUIObjSettings[2];        // per view: the display's place, tilt, scale and roll
 f32        gUIObjBoostRingSize[8];      // per boost level: its ring's size now
-LightGroup gUIObjLights;                // the spin model's one ambient light
+LI_SLightingEnvironment gUIObjLights;   // the spin model's one ambient light
 
 TObject*   gpUIObjModel;                // the spin model (TEO_SPIN_BALL)
 CA_SCamera*   gpUIObjLens;              // the display's own camera
-TexEntry*  gpUIObjBaseTexture;          // } "toball": the base quad
-TexEntry*  gpUIObjBoostTexture;         // } "toball" again: the quad grown by the boost level
-TexEntry*  gpUIObjRingTexture;          // "ring": the boost rings
-TexBank*   gpUIObjTexBank;              // the bank of the three textures
+TX_STextureGroupTexture* gpUIObjBaseTexture;  // } "toball": the base quad
+TX_STextureGroupTexture* gpUIObjBoostTexture; // } "toball" again: the quad grown by the boost level
+TX_STextureGroupTexture* gpUIObjRingTexture;  // "ring": the boost rings
+TX_STextureGroup* gpUIObjTexBank;             // the bank of the three textures
 f32        gUIObjLightRed;              // the light's red (0: nothing writes it)
 
 static void UI_Obj_InitForRender(void);
@@ -187,8 +187,8 @@ void UI_Obj_RenderBoostUI(int nObj) {
     aRect[1][3] = 1.0f;
 
     // clear the depth under the object's corner of the screen
-    RenderView_SetUseCurrentMatrices(0);
-    RenderView_SetColor(aBlack);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
+    PR_vSetCurrentColor(aBlack);
     RC_ApplyCurrentViewport();
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -218,7 +218,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     fBoost = (f32)gPlayers[nPlayer].swing.nPowerBoost / 8.0f;
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(1);
-    RenderView_SetUseCurrentMatrices(1);
+    PR_vSetCurrentUsage(PR_USAGE_3D);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GREATER, 1);
 
@@ -231,7 +231,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
         aXYZ[i][2] = aQuad[i][2] + gUIObjSettings[nObj].aPlacementSettings[2];
         aXYZ[i][3] = 1.0f;
     }
-    RenderView_SetColor(aBase);
+    PR_vSetCurrentColor(aBase);
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
 
     // the same, grown by the boost level, in the level's colour
@@ -244,9 +244,9 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RenderState_SetBankTexture(gpUIObjTexBank, gpUIObjBoostTexture);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     if (gPlayers[nPlayer].swing.nPowerBoost > 0) {
-        Vec3Copy(gBoostLevelColours[gPlayers[nPlayer].swing.nPowerBoost - 1], aColour);
+        vec4flt_Copy3(gBoostLevelColours[gPlayers[nPlayer].swing.nPowerBoost - 1], aColour);
     }
-    RenderView_SetColor(aColour);
+    PR_vSetCurrentColor(aColour);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
 
@@ -277,7 +277,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
                 aColour[2] = gBoostLevelColours[i][2];
                 aColour[3] = 1.0f - (gUIObjBoostRingSize[i] - fFade) / (fMax - fFade);
             }
-            RenderView_SetColor(aColour);
+            PR_vSetCurrentColor(aColour);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
             gUIObjBoostRingSize[i] += gUIObjSettings[0].aBoostRingSettings[2];
         }
@@ -368,8 +368,8 @@ static void UI_Obj_DrawSpinModel(void) {
     gUIObjLights.apLights[0]->u.ambient.vColor[1] = gUIObjLightGreen;
     gUIObjLights.apLights[0]->u.ambient.vColor[2] = gUIObjLightBlue;
     gUIObjLights.apLights[0]->u.ambient.vColor[3] = 0.0f;
-    LI_LoadLightGroup(&gUIObjLights);
-    fn_8006EADC(gpUIObjModel);
+    LI_vApplyLightingEnvironment(&gUIObjLights);
+    LI_SetGXObjectLights(gpUIObjModel);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(1);
     RenderState_SetConstantAlpha(255.0f * gUIObjAlpha);
@@ -380,7 +380,7 @@ static void UI_Obj_DrawSpinModel(void) {
     RenderState_SetClipMode(GX_CLIP_DISABLE);
     RenderState_Flush();
     UI_Obj_DrawMesh(gpUIObjModel->pModel->apLod[0]);
-    fn_8006ED70();
+    LI_ResetGXLights();
 }
 
 // Make pLens the current render context's lens (GoRenderCtx_Gc.c RC_vSetRenderCtxCamera).
