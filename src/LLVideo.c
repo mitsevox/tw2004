@@ -285,7 +285,7 @@ static void LLVideo_Stop(Video* pVideo) {
     }
 }
 
-// Starts a movie once the music, commentary and ambient sound have stopped streaming: sets up its sound,
+// Starts a movie once the music and, outside the front end, the commentary have stopped: sets up its sound,
 // empties the queue and reads ahead. Its first frame is not decoded yet.
 static void LLVideo_Start(Video* pVideo) {
     do {
