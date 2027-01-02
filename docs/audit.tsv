@@ -37,7 +37,7 @@ FE_CrAPMessages.c	open
 FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
 FE_MessageTable.c	open		
-FE_PGATourMessages.c	open		
+FE_PGATourMessages.c	done	8eea52bd6	claude-review
 FEgolferanim.c	open		
 GameAudio.c	open		
 GameEffects.c	open		

@@ -367,7 +367,7 @@ order	area	file	task	scope	state
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	open
 361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open
 362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	open
-363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	open
+363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	done
 364	Front end and UI	uiProcessPolygon.c	pass	the whole file	open
 365	Front end and UI	FEgolferanim.c	chunk 1/3	FEgolferanim_StrippedFn .. FE_vUpdateGolferAll	open
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	open
