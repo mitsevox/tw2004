@@ -915,27 +915,28 @@ typedef struct ParticleParams {
                                 //       with RANDOM_SPIN
     f32  fInitialSize;          // 0x10  its size when new, plus up to fInitialSizeRange with RANDOM_SIZE
     f32  fInitialSizeRange;     // 0x14
-    f32  fBurstPeriod;          // 0x18  } seconds from one burst to the next: at least 1/60
-    f32  fBurstPeriodRange;     // 0x1C  }   (fn_80099758), plus a random part of fBurstPeriodRange
-    f32  fBurstDuration;        // 0x20  }   (fn_8009912C); each burst lasts fBurstDuration
-    f32  fBoundingRadius;       // 0x24  the radius fn_80099AE4 tests an emitter with (over 1000: always
-                                //       drawn); fn_80099758 works it out when fLifetime is not 0
+    f32  fBurstPeriod;          // 0x18  seconds from the start of one burst to the next, at least 1/60,
+                                //       plus up to fBurstPeriodRange at random
+    f32  fBurstPeriodRange;     // 0x1C
+    f32  fBurstDuration;        // 0x20  how long a burst lasts, in seconds
+    f32  fBoundingRadius;       // 0x24  the radius its particles are taken to stay in, for FstPart_DrawAll:
+                                //       FstPart_CreateEmitter works it out, when fLifetime is not 0
     f32  fMinSpeed;             // 0x28  a new particle's speed, plus up to fSpeedRange with RANDOM_SPEED
     f32  fSpeedRange;           // 0x2C
     f32  fMinRadius;            // 0x30  a new particle's distance from the emitter, plus up to
                                 //       fRadiusRange with RANDOM_RADIUS
     f32  fRadiusRange;          // 0x34
     f32  fMinDispersionAngle;   // 0x38  the angle it leaves at, plus up to fDispersionAngleRange with
-                                //       RANDOM_DISPERSION: from straight up in the settings, but
-                                //       fn_80099758 replaces it with pi/2 minus it
+                                //       RANDOM_DISPERSION. An emitter's is measured up from the ground plane,
+                                //       the settings' down from straight up (FstPart_CreateEmitter turns it)
     f32  fDispersionAngleRange; // 0x3C
-    f32  fYaw;                  // 0x40  } the emitter's rotation (fn_80099758 makes its matrix from it);
-    f32  fPitch;                // 0x44  }   PsBallFx_PlayEffect writes fYaw
+    f32  fYaw;                  // 0x40  } how the emitter is turned, in radians
+    f32  fPitch;                // 0x44  }
     f32  fRoll;                 // 0x48  }
-    f32  fYawRotSpeed;          // 0x4C  added to fYaw per unit of time (fn_8009912C)
+    f32  fYawRotSpeed;          // 0x4C  added to fYaw each second
     f32  fUnreadPitchRotSpeed;  // 0x50  not read
-    s32  nParticleReservoir;    // 0x54  the emitter stops once it has emitted this many; below 0: it never
-                                //       does, and fn_80098BDC frees it
+    s32  nParticleReservoir;    // 0x54  the emitter stops once it has emitted this many; below 0 it never
+                                //       does, and it is not one of the fixed emitters (gPsEmitterPool)
     u32  uFlags;                // 0x58  PARTICLEPARAMS_*
     u16  nParticlesPerFrame;    // 0x5C  how many an emitter emits each frame of a burst
     s16  nCount;                // 0x5E  how many particles
@@ -943,14 +944,13 @@ typedef struct ParticleParams {
                                 //       moved
     s16  nTexture;              // 0x6C  the texture: its name in gPsMgrTextureNames
     s16  nUnread;               // 0x6E  not read
-    f32  vBoundingCenter[4];    // 0x70  the center of the sphere fn_80099AE4 tests an emitter with
-    f32  vPos[4];               // 0x80  where the emitter is (fn_800A2FFC puts it at the ball)
+    f32  vBoundingCenter[4];    // 0x70  the center of fBoundingRadius's sphere: where the emitter started
+    f32  vPos[4];               // 0x80  where the emitter is
     s32  nUnreadActorId;        // 0x90  not read
     f32  fBurstPhase;           // 0x94  when its bursts start, as a time into each fBurstPeriod of the game's
-                                //       clock; 0: at once (fn_80099758)
+                                //       clock; 0: at once
     u8   unk98[0xA0 - 0x98];
-    f32  vWindVelocity[4];      // 0xA0  the velocity drag pulls the particles toward; fn_800A3CB0 puts a
-                                //       tenth of the wind here
+    f32  vWindVelocity[4];      // 0xA0  the velocity drag pulls the particles toward
     f32  vAcceleration[4];      // 0xB0
     f32  vColorRate[4];         // 0xC0  } red, green, blue and alpha, 256 being full:
     f32  vMinColor[4];          // 0xD0  }   the change a second, the least, the most
@@ -1052,7 +1052,7 @@ typedef struct ParticleMsg {
         struct {
             f32 (*pMtx)[4];     // 0x08  the new particles' positions and velocities go through it
             u32  nCount;        // 0x0C  how many to emit: Particle_AddBurst limits it, then counts it down
-            f32  fUnreadStep;   // 0x10  the frame's time (fn_800990BC); not read
+            f32  fUnreadStep;   // 0x10  the frame's time; not read
             f32  fAgeSpread;    // 0x14  the new particles' ages run from this down to 0
         } emit;
     } u;
@@ -1067,9 +1067,6 @@ void SD_vShaderObject_Particle_Dynamic_Init(ParticleObject* pObject, ParticleCre
 void SD_vShaderObject_Particle_Dynamic_Close(ParticleObject* pObject);
 void SD_vShaderObject_Particle_Dynamic_Render(ParticleObject* pObject);
 void SD_vShaderObject_Particle_Dynamic_Refresh(ParticleObject* pObject, ParticleMsg* pMsg);
-
-// UFstPart.c: a new particle's position, velocity and the three values after them.
-void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p1C, f32* p20);
 
 // A particle system (ParticleObject.pData): its run of particles in the buffers and what it is drawn with.
 // The run is a ring: new particles go in after the live ones and wrap from its end to its start.
@@ -2012,6 +2009,5 @@ void TG_vFreeAllTextureGroups(void);
 void TG_vSetCurrentReferenceID(int iCurrentReferenceID_p);
 void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p);
 // UFstPart.c
-void FstPart_FreeAllEmitters(void);
 
 #endif

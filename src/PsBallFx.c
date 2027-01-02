@@ -456,16 +456,16 @@ void fn_800A2FFC(int nPlayer, int bOn) {
     }
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, vPos);
     Vec3Copy(vPos, gPsBallFxEmitterParams[9].vPos);
-    pEmitter = fn_80099758(&gPsBallFxEmitterParams[9]);
+    pEmitter = FstPart_CreateEmitter(&gPsBallFxEmitterParams[9]);
     if (pEmitter != NULL) {
-        fn_80099EA4(pEmitter);
+        FstPart_AddEmitter(pEmitter);
     }
     pDef = &gPsBallFxEmitterParams[10];
     Vec3Copy(vPos, pDef->vPos);
     nView = gPlayers[nPlayer].viewControllerID[0];
-    gpPsBallFxState->pBallTrailEmitter[nView] = fn_80099758(pDef);
+    gpPsBallFxState->pBallTrailEmitter[nView] = FstPart_CreateEmitter(pDef);
     if (gpPsBallFxState->pBallTrailEmitter[nView] != NULL) {
-        fn_80099EA4(gpPsBallFxState->pBallTrailEmitter[nView]);
+        FstPart_AddEmitter(gpPsBallFxState->pBallTrailEmitter[nView]);
     }
 }
 
@@ -487,9 +487,9 @@ void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fV
             } else {
                 pDef->fYaw = -gPlayers[nPlayer].direction;
             }
-            pEmitter = fn_80099758(pDef);
+            pEmitter = FstPart_CreateEmitter(pDef);
             if (pEmitter != NULL) {
-                fn_80099EA4(pEmitter);
+                FstPart_AddEmitter(pEmitter);
             }
         }
     }
@@ -716,13 +716,13 @@ void PsBallFx_Draw(void) {
     if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.vPos, pEmitter->params.vPos);
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.vPos,
-                       gpPsBallFxState->pBallTrailEmitter[0]->mtx[3]);
+                       gpPsBallFxState->pBallTrailEmitter[0]->mToWorld[3]);
     }
     pEmitter = gpPsBallFxState->pBallTrailEmitter[1];
     if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos, pEmitter->params.vPos);
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos,
-                       gpPsBallFxState->pBallTrailEmitter[1]->mtx[3]);
+                       gpPsBallFxState->pBallTrailEmitter[1]->mToWorld[3]);
     }
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RC_UpdateCurrentScreenMatrices();
@@ -777,9 +777,9 @@ void fn_800A3CB0(f32* pPos, int nPlayer) {
     LLMath_Scale(0.1f, vWind, vWind);
     Vec3Copy(pPos, gPsBallFxEmitterParams[15].vPos);
     Vec3Copy(vWind, gPsBallFxEmitterParams[15].vWindVelocity);
-    gpPsBallFxState->pGrassSprinkleEmitter[nView] = fn_80099758(&gPsBallFxEmitterParams[15]);
+    gpPsBallFxState->pGrassSprinkleEmitter[nView] = FstPart_CreateEmitter(&gPsBallFxEmitterParams[15]);
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL) {
-        fn_80099EA4(gpPsBallFxState->pGrassSprinkleEmitter[nView]);
+        FstPart_AddEmitter(gpPsBallFxState->pGrassSprinkleEmitter[nView]);
     }
 }
 
@@ -789,7 +789,7 @@ void fn_800A3D6C(f32* pPos, int nPlayer) {
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL
         && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & PARTICLEPARAMS_MOVES)) {
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.vPos);
-        LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->mtx[3]);
+        LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->mToWorld[3]);
     }
 }
 

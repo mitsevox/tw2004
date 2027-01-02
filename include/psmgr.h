@@ -45,30 +45,33 @@ void PsMgr_StartFrame(void);
 void PsMgr_Update(int nView);   // moves the rain on by a frame; nView is not read
 void PsMgr_Draw(int nView);     // draws it; nView is not read
 
-// ---- PsBallFx.c: the ball's particle effects ----------------------
+// ---- UFstPart.c: the particle emitters -----------------------------
 
-// One of UFstPart.c's particle emitters (PsBallFx.c starts them), 0x1A8 bytes. Its mesh is a
-// SD_TYPE_PARTICLE shader object (the particle shader, GoShaderObject_Particle_Gc.c) made from its params.
+// The fixed emitters, which effects with a limited number of particles share.
+#define PSEMITTER_POOL_SIZE       6
+#define PSEMITTER_POOL_PARTICLES  128   // the particles each has room for
+#define PSEMITTER_MIN_PARTICLES   16    // the least any emitter has room for
+
+// A particle emitter. It emits in bursts, each of some particles a frame for fBurstDuration.
 typedef struct PsEmitter {
-    f32  mtx[4][4];             // 0x00  the new particles go through it (ParticleMsg.u.emit.pMtx);
-                                //       row 3 is its position (fn_800A3D6C)
-    struct PsEmitter* pNext;    // 0x40  the next in the list fn_80099EA4 pushes onto
-    f32  fBurstTimeLeft;        // 0x44  seconds left of this burst; -1 from fn_80099758
+    f32  mToWorld[4][4];        // 0x00  where the new particles go; row 3 is its position
+    struct PsEmitter* pNext;    // 0x40  the next on the list (gpPsEmitterList)
+    f32  fBurstTimeLeft;        // 0x44  seconds left of this burst; below 0 between bursts
     f32  fTimeToNextBurst;      // 0x48  seconds to the next burst
-    f32  fLastStep;             // 0x4C  the time step FstPart_UpdateAll last moved it on by
-    s32  nEmitted;              // 0x50  how many particles it has emitted; fn_800A3DF4 sets 1000000
-    s32  nUnread;               // 0x54  -1 from fn_80099758; not read
-    s32  nFramesSinceDrawn;     // 0x58  cleared by fn_80099B74; counted up by FstPart_UpdateAll
-    u8   bInUse;                // 0x5C  set by fn_80099758, cleared by fn_80098BDC
+    f32  fLastStep;             // 0x4C  the last frame's time
+    s32  nEmitted;              // 0x50  how many particles it has emitted, compared with its reservoir
+    s32  nUnread;               // 0x54  set to -1; not read
+    s32  nFramesSinceDrawn;     // 0x58  counted up to 119 with PARTICLEPARAMS_PAUSE_UNSEEN
+    u8   bInUse;                // 0x5C  a fixed one is taken until this is 0
     u8   unk5D[0x60 - 0x5D];
-    ParticleParams params;      // 0x60  its settings, copied from those fn_80099758 is given
-    ShaderObject mesh;          // 0x180 its particle system
+    ParticleParams params;      // 0x60  its settings, a copy of those it was made from
+    ShaderObject particles;     // 0x180 its particle system (SD_TYPE_PARTICLE)
 } PsEmitter;
 LAYOUT_ASSERT(PsEmitter, 0x1A8);
+#define PSEMITTER_NEXT_WORD 16          // pNext's place, counted in words (FstPart_SortList)
 
-// A DYNOBJ_TYPE_EMITTER actor's stream record (UKernel.c's Kernel_DownloadActors hands it to
-// FstPart_StartActorEmitter): a particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last
-// three fields. Each field goes to the ParticleParams field of the same name.
+// A DYNOBJ_TYPE_EMITTER actor's stream record: a particle emitter placed on the hole. Some have only the
+// first PSEMITTERRECORD_SHORT_SIZE bytes. Each field goes to the ParticleParams field of the same name.
 typedef struct PsEmitterRecord {
     u8   unk0[8];
     s32  nActorId;              // 0x08  not read
@@ -107,26 +110,40 @@ typedef struct PsEmitterRecord {
     f32  fBurstDuration;        // 0xDC
     s32  nParticlesPerFrame;    // 0xE0
     s32  nUnread;               // 0xE4  not read
-    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen,
-                                //       FstPart_StartActorEmitter starts nothing
+    u32  uFlags;                // 0xE8  PARTICLEPARAMS_*
     f32  fBurstPhase;           // 0xEC
-    f32  fAlphaIn0;             // 0xF0  0 for a 0xF0-byte record
-    f32  fAlphaInRate;          // 0xF4  512 for a 0xF0-byte record
-    f32  fRotDrag;              // 0xF8  0.001 for a 0xF0-byte record
+    f32  fAlphaIn0;             // 0xF0  0 in a short record
+    f32  fAlphaInRate;          // 0xF4  512 in a short record
+    f32  fRotDrag;              // 0xF8  0.001 in a short record
 } PsEmitterRecord;
 LAYOUT_ASSERT(PsEmitterRecord, 0xFC);
+#define PSEMITTERRECORD_SHORT_SIZE 0xF0     // without the last three fields
 
-// One of the four queues UFstPart.c's list sort (fn_80099C50) merges between.
+// One of the four queues FstPart_SortList merges between.
 typedef struct PsSortRun {
     void* pHead;                // 0x0
     void* pTail;                // 0x4  the last node appended
     u32  nCount;                // 0x8  how many nodes it holds (the links past them are not cleared)
 } PsSortRun;
 
-// UFstPart.c's six fixed emitters.
-extern PsEmitter* gPsEmitterPool[6];
-extern s32 gPsEmitterPoolNext;  // UFstPart.c: the fixed emitter fn_80099758 hands out next
-extern f32 gPsEmitterSortOrigin[4]; // UFstPart.c: the point fn_80099E34 orders emitters by distance from
+extern PsEmitter* gPsEmitterPool[PSEMITTER_POOL_SIZE];  // the fixed emitters
+extern s32 gPsEmitterPoolNext;          // the one the next effect gets
+extern PsEmitter* gpPsEmitterList;      // the emitters that have been started
+extern f32 gPsEmitterSortOrigin[4];     // where they are seen from: the view's eye
+
+void FstPart_Init(void);
+void FstPart_Shutdown(void);
+void FstPart_FreeAllEmitters(void);
+void FstPart_StopPoolEmitters(void);
+void FstPart_InitParticle(ParticleParams* pParams, f32* pPos, f32* pVel, f32* pInitialAngle, f32* pRotSpeed,
+                          f32* pInitialSize);
+void FstPart_UpdateAll(f32 fTime);
+void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
+PsEmitter* FstPart_CreateEmitter(ParticleParams* pParams);
+void FstPart_DrawAll(struct Camera* pCamera);
+void FstPart_AddEmitter(PsEmitter* pEmitter);
+
+// ---- PsBallFx.c: the ball's particle effects ----------------------
 
 // PsBallFx.c's state (gPsBallFxState, 0x88 bytes), reached through gpPsBallFxState. The sand trail's
 // fields (0x28-0x74) are arrays of one, indexed by the trail number (fn_800A34C0).
@@ -165,18 +182,6 @@ extern f32 gPsBallFxWallabyCreekSandColors[2][4];
 
 extern PsBallFxState* gpPsBallFxState;
 extern ParticleParams gPsBallFxEmitterParams[25]; // the ball effects' emitter settings
-extern PsEmitter* gpPsEmitterList;          // UFstPart.c's list head (fn_80099EA4)
-
-// UFstPart.c
-PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
-void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at gpPsEmitterList
-// Start the emitter a stream record places.
-void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
-void FstPart_Init(void);
-void FstPart_Shutdown(void);
-void fn_80098C70(void);
-void FstPart_UpdateAll(f32 fTime);
-void FstPart_DrawAll(struct Camera* pCamera);
 
 void fn_800A3D6C(f32* pPos, int nPlayer);
 void fn_800A3DF4(int nPlayer);

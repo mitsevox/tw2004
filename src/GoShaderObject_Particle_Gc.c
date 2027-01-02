@@ -381,8 +381,8 @@ static void Particle_AddBurst(ParticleObject* pObject, ParticleMsg* pMsg) {
         pVert = gpParticleBuffers->apVerts[nBuffer] + pSys->nFirst + i;
         if (!(pMsg->pParams->uFlags & PARTICLEPARAMS_KEEP_PARTICLES) ||
             pVert->fInitialAngle == PARTICLEVERTEX_NEW_ANGLE) {
-            fn_80098CDC(pMsg->pParams, pVert->vPos, pVert->vVel, &pVert->fInitialAngle, &pVert->fRotSpeed,
-                        &pVert->fInitialSize);
+            FstPart_InitParticle(pMsg->pParams, pVert->vPos, pVert->vVel, &pVert->fInitialAngle,
+                                 &pVert->fRotSpeed, &pVert->fInitialSize);
             pVert->fInitialSize *= 1.4142f;
             vTemp.x = pVert->vPos[0];
             vTemp.y = pVert->vPos[1];

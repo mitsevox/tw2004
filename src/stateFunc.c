@@ -2178,7 +2178,7 @@ void GameMsg_SendInt(int nMsg, int nValue) {
 }
 
 static void fn_80062D98(void) {
-    fn_80098C70();
+    FstPart_StopPoolEmitters();
 }
 
 static void fn_80062DB8(View* pView, int a) {
