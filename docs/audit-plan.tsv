@@ -128,7 +128,7 @@ order	area	file	task	scope	state
 126	Characters	hwsBurn.c	pass	the whole file	done
 127	Characters	AnimStream.c	chunk 1/2	AnimStream_Init .. AnimStream_ReadPlayerClips	done
 128	Characters	AnimStream.c	chunk 2/2	AnimStream_ReadFirstClips .. SKA_UnpackSwappedName	open
-129	Characters	AnimStream.c	whole-file review	the whole file	open
+129	Characters	AnimStream.c	whole-file review	the whole file	done
 131	Characters	SkinBurn.c	pass	the whole file	done
 131	Boot and game flow	GoSignature.c	pass	the whole file	done
 132	Characters	AnimBlender.c	pass	the whole file	done
