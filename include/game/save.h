@@ -354,6 +354,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
+#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group, and
+#define AWARD_SPECIAL_CHALLENGE     28  // } gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
@@ -443,9 +445,9 @@ typedef struct SaveProfile {
     u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
     s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
-    s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
-    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group (0
-                                //          best, 3 none)
+    s32  nUnreadMedal;          // 0x05168  set to CHALLENGE_MEDAL_NONE with the medals by the profile setup
+    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group
+                                //          (MedalType)
     u8   unk51E0[4];
     u16  aMedalDate[SAVE_NUM_CHALLENGE_GROUPS]; // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];

@@ -916,24 +916,6 @@ u8   GameModeMatch_GameFinished(u8 predict);
 u8   GameModeMatch_GoToPlayoff(u8 predict);
 void GameModeMatch_EndHole(void);
 
-// PlayNowMode.c
-s32  PlayNow_GetCurrentGroup(void);
-int  PlayNow_GetGroupFirstChallenge(int nGroup);
-void PlayNow_DeInit(void);
-void PlayNow_SelectChallenge(s32 nChallenge);
-void PlayNow_StartChallenge(void);
-u8   PlayNow_IsChallengeRunning(void);
-int  PlayNow_GetMedal(void);
-void PlayNow_OnPause(void);
-u8   PlayNow_IsIntroPending(void);
-void PlayNow_ClearIntroPending(void);
-void PlayNow_SetCalendarFlag(u8 bOn);
-u8   PlayNow_GetCalendarFlag(void);
-void PlayNow_ForceWeather(f32 fAmount);
-void PlayNow_SendMessage18(s32 nPlayer);
-void PlayNow_RegisterStreamClients(void);
-void PlayNow_UnregisterStreamClients(void);
-
 void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Practice.c
 void GameModePractice_FinishHole(void);
 void GameModeDriverPGATour_FreeStreamMemory(void);                 // GameModeDriverPGATour.c

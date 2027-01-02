@@ -67,13 +67,13 @@ void GM_InitModule_PostDataStream(void) {
 
 // A round is torn down (gomainloop): the mode's Shutdown (pfnShutdown) and the HUD (GUI_DeInit),
 // then four frees that are empty: the PGA TOUR one
-// (GameModeDriverPGATour_FreeStreamMemory), the GameMode5 one (PlayNow_DeInit), the earnings' stream
+// (GameModeDriverPGATour_FreeStreamMemory), the Play Now mode's (PlayNow_DeInit_Empty), the earnings' stream
 // memory (GM_Earnings_FreeStreamMemory) and the course data (GM_CourseInfo_DeInit).
 void GM_DeInitModule(void) {
     gpGame->pfnShutdown();
     GUI_DeInit();
     GameModeDriverPGATour_FreeStreamMemory();
-    PlayNow_DeInit();
+    PlayNow_DeInit_Empty();
     GM_Earnings_FreeStreamMemory();
     GM_CourseInfo_DeInit();
 }
