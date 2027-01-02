@@ -148,7 +148,7 @@ order	area	file	task	scope	state
 145	Characters	char.c	whole-file review	the whole file	open
 146	The round	SpudUI.c	pass	the whole file	done
 147	The round	AnalysisUtilities.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	done
-148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	open
+148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	done
 149	The round	AnalysisUtilities.c	whole-file review	the whole file	open
 150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	done
@@ -343,7 +343,7 @@ order	area	file	task	scope	state
 335	EA UI Studio library	UISActionProcess.c	pass	the whole file	done
 336	EA UI Studio library	UISEvent.c	pass	the whole file	done
 337	EA UI Studio library	UISUtils.c	pass	the whole file	done
-338	EA UI Studio library	UIStudio.c	chunk 1/1	_ParseInitialize .. UISUpdateVisibility	open
+338	EA UI Studio library	UIStudio.c	chunk 1/1	_ParseInitialize .. UISUpdateVisibility	done
 339	EA UI Studio library	UIStudio.c	whole-file review	the whole file	open
 340	EA UI Studio library	UISStack.c	chunk 1/1	_UISPatchFncPC .. UISStackProcess	open
 341	EA UI Studio library	UISStack.c	whole-file review	the whole file	open

@@ -139,10 +139,10 @@ enum SitDevValue {
     SITDEV_VALUE_HIT_CLASS = 63,           // the class of what the ball last hit
     SITDEV_VALUE_PREDICTED_HIT_CLASS = 64,  // the class of what the look-ahead ball hit
     SITDEV_VALUE_PIN_SET = 65,             // the hole's pin position, 0 to 3
-    SITDEV_VALUE_WIND_DIRECTION = 66,      // the quarter the wind blows to against the player's aim, 1 to
-                                           // 4; 0 in a light wind (GameAnalysis_vGetPlayerWindDirection)
-    SITDEV_VALUE_SIDEHILL_ANGLE = 67,      // the slope across the player's aim in degrees
-                                           // (GameAnalysis_GetSidehillLie)
+    SITDEV_VALUE_WIND_DIRECTION = 66,      // which way the wind blows against the player's aim, a
+                                           // SitDev_WindDirections_t
+    SITDEV_VALUE_SIDEHILL_ANGLE = 67,      // the slope across the player's aim in degrees, positive when
+                                           // it rises to the right (GameAnalysis_GetSidehillLie)
     // The player's attributes, modifiers included (PLR_GetStat).
     SITDEV_VALUE_ATTR_POWER = 68,
     SITDEV_VALUE_ATTR_POWER_BOOST = 69,
@@ -183,6 +183,15 @@ enum SitDevValue {
     SITDEV_VALUE_CUP_BEVEL = 95            // whether the cup's bevel has been under the struck ball this
                                            // shot (SitDev_GetCupBevelFlag)
 };
+
+// SITDEV_VALUE_WIND_DIRECTION: which way the wind blows, seen along the player's aim.
+typedef enum SitDev_WindDirections_t {
+    SITDEV_WIND_LIGHT = 0,          // too light to matter
+    SITDEV_WIND_AGAINST_AIM = 1,
+    SITDEV_WIND_WITH_AIM = 2,
+    SITDEV_WIND_TO_LEFT = 3,
+    SITDEV_WIND_TO_RIGHT = 4
+} SitDev_WindDirections_t;
 
 // SITDEV_VALUE_WEATHER_CHANGE: how the rain changed from the last hole.
 enum SitDevWeatherChange {

@@ -35,7 +35,7 @@ static inline s32* UISAddThreadActionAt(UISInfoT* pInfo, s32* pLocalThreadInfo,
 }
 
 // Queues an action under a screen (GroupID, ScreenID): the one whose script asked for it or, when no
-// script did, the one it is about (-1 and -1 for UISProcessHint's hints).
+// script did, the one it is about (UISSCREEN_NONE for UISProcessHint's hints).
 void UISAddThreadAction(s16 GroupID, s16 ScreenID, UISInfoT* pInfo, UISThreadActionT Action,
                         UISThreadGroupInfoT* pInputThreadInfo, s32 nParms, const s32* pParms) {
     UISLocalThreadInfoT* pThreadInfo = &pInfo->ThreadInfo;
