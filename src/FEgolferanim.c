@@ -198,15 +198,15 @@ void FE_CharMgrClose(void) {
 void FE_setupStreaming(int midModel, int nOtherModelA, int nOtherModelB) {
     FE_StreamInterruptState();
     FE_StreamSetNextState(FESTREAM_IDLE);
-    if (midModel == GOLFERMODEL_CREATED_MALE || midModel == GOLFERMODEL_CREATED_FEMALE) {
+    if (midModel == CREATED_GOLFER_MODEL_MALE || midModel == CREATED_GOLFER_MODEL_FEMALE) {
         nOtherModelA = -1;
         nOtherModelB = -1;
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
-    if (nOtherModelB == GOLFERMODEL_CREATED_MALE || nOtherModelB == GOLFERMODEL_CREATED_FEMALE) {
+    if (nOtherModelB == CREATED_GOLFER_MODEL_MALE || nOtherModelB == CREATED_GOLFER_MODEL_FEMALE) {
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
-    if (nOtherModelA == GOLFERMODEL_CREATED_MALE || nOtherModelA == GOLFERMODEL_CREATED_FEMALE) {
+    if (nOtherModelA == CREATED_GOLFER_MODEL_MALE || nOtherModelA == CREATED_GOLFER_MODEL_FEMALE) {
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
     if (gpCrAPState->pShown->nGolferId != midModel) {
@@ -349,7 +349,7 @@ static void FE_StreamFunc_TexturesInit(void* pData) {
     Session_SetCharacterStyle();
     SkinPart_SetChangeAllCopies(1);
     nGolfer = gpCrAPState->pLoadingGolfer->pChar->nGolferId;
-    if (nGolfer == GOLFERMODEL_CREATED_MALE || nGolfer == GOLFERMODEL_CREATED_FEMALE) {
+    if (nGolfer == CREATED_GOLFER_MODEL_MALE || nGolfer == CREATED_GOLFER_MODEL_FEMALE) {
         FE_CrAP_EquipDefaults();
     }
     Character_SetClubsAndClothes(gpCrAPState->pLoadingGolfer->pChar, gpFEProfile->nSlot);
@@ -801,8 +801,8 @@ void FE_vUpdateGolferAll(void) {
             gSession.nGolfer[0] = gpCrAPState->pShown->nGolferId;
         }
         DL_vWaitForEndOfDrawing();
-        if (gpCrAPState->pShown->nGolferId == GOLFERMODEL_CREATED_MALE
-            || gpCrAPState->pShown->nGolferId == GOLFERMODEL_CREATED_FEMALE) {
+        if (gpCrAPState->pShown->nGolferId == CREATED_GOLFER_MODEL_MALE
+            || gpCrAPState->pShown->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
             if (FE_GetCurrentProfile()->nGolferBallLogo >= 0) {
                 FEObj_UploadBallLogoTexture(
                         DynObj_GetGolfBallLogoTextureName(FE_GetCurrentProfile()->nGolferBallLogo));
@@ -1535,7 +1535,7 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend) {
         strncpy(szName, anim, sizeof(szName));
         szName[sizeof(szName) - 1] = '\0';
         pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
-        if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE
+        if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE
             && szName != NULL && szName[0] != '\0') {
             szName[0] = 'f';
             pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
@@ -1704,10 +1704,10 @@ void FE_SetNewTexturesFlag(u8 bNew) {
 // Makes the golfer shown left- or right-handed, if he is a created one.
 static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL) {
-        if (gpCrAPState->pShown->pChar->nGolferId != GOLFERMODEL_CREATED_MALE) {
+        if (gpCrAPState->pShown->pChar->nGolferId != CREATED_GOLFER_MODEL_MALE) {
             // fake match: a one-case switch, for a branch over a branch
             switch (gpCrAPState->pShown->pChar->nGolferId) {
-            case GOLFERMODEL_CREATED_FEMALE:
+            case CREATED_GOLFER_MODEL_FEMALE:
                 break;
             default:
                 return;
@@ -1746,7 +1746,7 @@ int FE_GetLastCrAPAsset(void) {
     return gpCrAPState->nLastAsset;
 }
 
-// The part of the last asset shown without queuing its animation: the golfer turns to the front for
+// The category of the last asset shown without queuing its animation: the golfer turns to the front for
 // another one.
 void FE_SetLastCrAPCategory(int lastCrapCategoryUsed) {
     gpCrAPState->nLastCategory = lastCrapCategoryUsed;

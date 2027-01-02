@@ -44,7 +44,7 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.nSeed = gSession.nSeed;
     Mem_cpy(&gReplayData.player, &gPlayers[nPlayer], sizeof(Player));
     Mem_cpy(&gpReplayBuffer->profile, &gpSaveData[nPlayer], sizeof(SaveProfile));
-    Mem_cpy(&gpReplayBuffer->records, gSession.aCourseRecord, sizeof(SaveRecords));
+    Mem_cpy(&gpReplayBuffer->records, gSession.aCourseRecord, sizeof(GAME_RECORDS_t));
     gpReplayBuffer->nNumRecordMessages = gNumRecordMessages;
     gpReplayBuffer->nNumPrizeMessages = gNumPrizeMessages;
     gpReplayBuffer->nNumTrophyMessages = gNumTrophyMessages;
@@ -129,7 +129,7 @@ void REPLAY_Play(int nPlayer) {
         gPlayers[nPlayer].timedReactionDist = oldReactionDist;
         gPlayers[nPlayer].replayFlags |= REPLAYFLAG_REPLAYING;
         gPlayers[nPlayer].tcsInitialized = 0;
-        Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
+        Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(GAME_RECORDS_t));
         Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
         gNumRecordMessages = gpReplayBuffer->nNumRecordMessages;
         gNumPrizeMessages = gpReplayBuffer->nNumPrizeMessages;
@@ -159,7 +159,7 @@ void REPLAY_Restore(int nPlayer) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
         Mem_cpy(&gpSaveData[nPlayer], &gpReplayBuffer->profile, sizeof(SaveProfile));
-        Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(SaveRecords));
+        Mem_cpy(gSession.aCourseRecord, &gpReplayBuffer->records, sizeof(GAME_RECORDS_t));
         gNumRecordMessages = gpReplayBuffer->nNumRecordMessages;
         gNumPrizeMessages = gpReplayBuffer->nNumPrizeMessages;
         gNumTrophyMessages = gpReplayBuffer->nNumTrophyMessages;

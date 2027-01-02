@@ -2747,11 +2747,10 @@ void Character_RegisterGolferStreamClientIG(void) {
 // object (header and data), and the object is freed; the character is made from the copy (the static
 // heap counting what it takes) and its textures loaded, then the UI file is brought back. The
 // character is placed at gFEGolferPos facing fFacing, given the profile's created-golfer look for
-// GOLFERMODEL_CREATED_MALE and _FEMALE (Character_ApplyCrAPSettings), set to club class 5 (the
-// wedges) and its first clip.
-// When it is still the golfer the menu wants (pLoadingGolfer->nGolferId is nStreamingGolferId), its
-// body and six club skins are listed on it (created golfers with one texture pool entry get two) and
-// it takes its pool entries.
+// the created golfers' models (Character_ApplyCrAPSettings), set to club class 5 (the wedges) and its
+// first clip. When it is still the golfer the menu wants (pLoadingGolfer->nGolferId is
+// nStreamingGolferId), its body and six club skins are listed on it (created golfers with one texture
+// pool entry get two) and it takes its pool entries.
 static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     TStreamData* pCopy;
     Character* pChar;
@@ -2772,8 +2771,8 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     gpCrAPState->pLoadingGolfer->pChar->anim.nPlays = -1;
     Character_SetPosition(gpCrAPState->pLoadingGolfer->pChar, gFEGolferPos, 1);
     Character_SetOrientation(gpCrAPState->pLoadingGolfer->pChar, gpCrAPState->fFacing);
-    if (gpCrAPState->pLoadingGolfer->pChar->nGolferId == GOLFERMODEL_CREATED_MALE
-        || gpCrAPState->pLoadingGolfer->pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE) {
+    if (gpCrAPState->pLoadingGolfer->pChar->nGolferId == CREATED_GOLFER_MODEL_MALE
+        || gpCrAPState->pLoadingGolfer->pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
     Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
@@ -2789,7 +2788,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         pChar->apSkins[4] = pChar->pClubSet->apSkins[3];
         pChar->apSkins[5] = pChar->pClubSet->apSkins[4];
         pChar->apSkins[6] = pChar->pClubSet->apSkins[5];
-        if ((pChar->nGolferId == GOLFERMODEL_CREATED_MALE || pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE)
+        if ((pChar->nGolferId == CREATED_GOLFER_MODEL_MALE || pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE)
             && pChar->nDynTex == 1) {
             pChar->nDynTex = 2;
         }
@@ -2862,16 +2861,16 @@ void SkeletalObject_UnregisterStreamClient(void) {
     Stream_UnregisterLoadChunkCallback('SKLO');
 }
 
-// Dresses the character of player slot nSlot: its club skins (in game type 3 GOLFERMODEL_CREATED_MALE
-// and _FEMALE get the profile's created golfer's look; otherwise its own look when
-// Character_IsCrAPGolfer says so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and
-// the "glove" set, as "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0
-// or less).
+// Dresses the character of player slot nSlot: its club skins (in game type 3 the created golfers' models get
+// the profile's created golfer's look; otherwise its own look when Character_IsCrAPGolfer says
+// so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and the "glove" set, as
+// "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0 or less).
 void Character_SetClubsAndClothes(Character* pChar, int nSlot) {
     char szName[32];
 
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        if (pChar->nGolferId == GOLFERMODEL_CREATED_MALE || pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE) {
+        if (pChar->nGolferId == CREATED_GOLFER_MODEL_MALE
+            || pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
             Character_SetClubStatesForCharacter(pChar, nSlot, &FE_GetCurrentProfile()->choices);
         } else {
             Character_SetClubStatesForCharacter(pChar, nSlot, NULL);
@@ -3173,7 +3172,7 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
 // Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
 // gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
 // golfer's gGolferTable row found by its id nGolferId (row 7 itself for
-// GOLFERMODEL_CREATED_MALE in the demo set-up, SESSION_DEMO_SETUP), each class's part variant and its
+// CREATED_GOLFER_MODEL_MALE in the demo set-up, SESSION_DEMO_SETUP), each class's part variant and its
 // head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
 // menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
@@ -3190,7 +3189,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
     }
     if (pChoices == NULL) {
         nGolfer = GolferStats_GetStatIndexFromModelID(pChar->nGolferId);
-        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == GOLFERMODEL_CREATED_MALE) {
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == CREATED_GOLFER_MODEL_MALE) {
             nGolfer = 7;
         }
         if (nGolfer >= 0) {

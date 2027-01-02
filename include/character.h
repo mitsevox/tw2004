@@ -802,9 +802,9 @@ typedef struct Character {
                                 //        characters SkeletalObject_FindObject finds by id
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from (SkeletalObject_StreamCallback);
                                 //        SkeletalObject_FindObject finds it by this
-    s32   nGolferId;            // 0x00C  its golfer's model (Character_CreateFromMem; its texture
+    s32   nGolferId;            // 0x00C  its golfer's id (Character_CreateFromMem; its texture
                                 //        file is numbered nGolferId + 1;
-                                //        GOLFERMODEL_CREATED_MALE, _FEMALE: a created golfer)
+                                //        CREATED_GOLFER_MODEL_* are the created golfers)
     u32   uCharFlags;           // 0x010  CHARACTER_*; also 4 / 8 / 0x200 / 0x10000 shot set-up
                                 //        requests (Character_SetupForShot), 0x400 a flag
                                 //        of its CHR object, 0x1000 cleared each frame

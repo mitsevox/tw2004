@@ -45,10 +45,10 @@ static void FE_PostMovieSetup(void);
 static void FE_InitManager(void);
 static void FE_CloseManager(void);
 static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender);
-static u8   FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset);
-static u8   FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset);
-static u8   FE_CrAP_IsCrazyHat(CrAPAsset* pAsset);
-static u8   FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset);
+static u8   FE_CrAP_IsAssetUndesirable(s16 nPart, FE_CrAP_Asset_t* pAsset);
+static u8   FE_CrAP_IsCrazyHairColor(FE_CrAP_Asset_t* pAsset);
+static u8   FE_CrAP_IsCrazyHat(FE_CrAP_Asset_t* pAsset);
+static u8   FE_CrAP_IsCrazyFaceHairColor(FE_CrAP_Asset_t* pAsset);
 static void FE_MoveBackupsToARAM(void);
 static void FE_RestoreBackupsFromARAM(void);
 static u8   FE_IsHiddenAttribute(int nAttr);
@@ -456,20 +456,20 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
     saleID = FE_GetSaleIDFromSaleCategory(saleCategory);
     switch (saleCategory) {
     case CRAP_SALE_CLOTHES:
-        possibleCategories[0] = CRAP_PART_HEADWEAR;
-        possibleCategories[1] = CRAP_PART_SHIRTS;
-        possibleCategories[2] = CRAP_PART_PANTS;
-        possibleCategories[3] = CRAP_PART_SHOES;
+        possibleCategories[0] = CRAP_CATEGORY_HEADWEAR;
+        possibleCategories[1] = CRAP_CATEGORY_SHIRTS;
+        possibleCategories[2] = CRAP_CATEGORY_PANTS;
+        possibleCategories[3] = CRAP_CATEGORY_SHOES;
         numCategories = 4;
         break;
     case CRAP_SALE_ACCESSORIES:
-        possibleCategories[0] = CRAP_PART_EYEWEAR;
-        possibleCategories[1] = CRAP_PART_JEWELRY;
-        possibleCategories[2] = CRAP_PART_MISCELLANEOUS;
+        possibleCategories[0] = CRAP_CATEGORY_EYEWEAR;
+        possibleCategories[1] = CRAP_CATEGORY_JEWELRY;
+        possibleCategories[2] = CRAP_CATEGORY_MISC;
         numCategories = 3;
         break;
     case CRAP_SALE_CLUBS:
-        possibleCategories[0] = CRAP_PART_CLUBS;
+        possibleCategories[0] = CRAP_CATEGORY_EQUIPMENT;
         numCategories = 1;
         break;
     default:
@@ -698,7 +698,7 @@ u8 FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile) {
     case CRAP_LOCK_NONE:
         isLocked = 0;
         break;
-    case CRAP_LOCK_LINKED_ASSET:
+    case CRAP_LOCK_LINKED:
         isLocked = 0;
         break;
     default:
@@ -779,9 +779,9 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
 
 // Whether a random golfer should seldom get the asset: one of the faces with scars, tattoos, acne, age
 // or showy make-up.
-static u8 FE_CrAP_IsAssetUndesirable(s16 category, CrAPAsset* asset) {
+static u8 FE_CrAP_IsAssetUndesirable(s16 category, FE_CrAP_Asset_t* asset) {
     switch (category) {
-    case CRAP_PART_FACE:
+    case CRAP_CATEGORY_FACE:
         if (stricmp(asset->szName, "Cheek Scar & Tat") == 0) {
             return 1;
         }
@@ -838,7 +838,7 @@ void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesir
     int numAssets = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, 0);
     int i;
     int assetID;
-    CrAPAsset* asset;
+    FE_CrAP_Asset_t* asset;
     for (i = 0; i < numAssets; i++) {
         assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, 0, i);
         asset = FE_CrAP_GetAssetFromAssetIndex(assetID);
@@ -856,7 +856,7 @@ void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesir
 }
 
 // Whether a hair color is one few people have.
-static u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyHairColor(FE_CrAP_Asset_t* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -888,22 +888,22 @@ static u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
 }
 
 // Whether headwear is anything but a visor or a hat worn forwards.
-static u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyHat(FE_CrAP_Asset_t* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
-    if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Hats") == 0 &&
+    if (stricmp(FE_CrAP_GetStringFromTable(pAsset->subCategorySymbolNdx), "Hats") == 0 &&
         strstr(pAsset->szName, "backwards") == NULL) {
         return 0;
     }
-    if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Visors") == 0) {
+    if (stricmp(FE_CrAP_GetStringFromTable(pAsset->subCategorySymbolNdx), "Visors") == 0) {
         return 0;
     }
     return 1;
 }
 
 // The same test for the color of facial hair.
-static u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
+static u8 FE_CrAP_IsCrazyFaceHairColor(FE_CrAP_Asset_t* pAsset) {
     if (pAsset == NULL) {
         return 0;
     }
@@ -944,28 +944,28 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     int nCount;
     int nPick;
     int nPrev;
-    CrAPAsset* pAsset;
-    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_FACE, 0);
+    FE_CrAP_Asset_t* pAsset;
+    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_FACE, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 9, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 16, 0);
 
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 10;
     bPicking = 1;
-    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_HAIR, 0);
+    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_HAIR, 0);
     while (bPicking) {
         nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HAIR, 0, nPick);
+        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_CATEGORY_HAIR, 0, nPick);
         if (bChance && pAsset &&
             (stricmp(pAsset->szName, "Corn Rows") == 0 || stricmp(pAsset->szName, "Afro") == 0 ||
              stricmp(pAsset->szName, "Mohawk") == 0)) {
-            FE_CrAP_TurnOnPart(CRAP_PART_HAIR, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR, 0, nPick);
             bPicking = 0;
         }
         if (!bChance &&
             (pAsset == NULL || (stricmp(pAsset->szName, "Corn Rows") != 0 &&
                                 stricmp(pAsset->szName, "Afro") != 0 &&
                                 stricmp(pAsset->szName, "Mohawk") != 0))) {
-            FE_CrAP_TurnOnPart(CRAP_PART_HAIR, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR, 0, nPick);
             bPicking = 0;
         }
     }
@@ -1006,37 +1006,38 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
 
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 80;
     bPicking = 1;
-    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_HAIR_COLOR, 0);
+    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_HAIR_COLOR, 0);
     while (bPicking) {
         nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HAIR_COLOR, 0, nPick);
+        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_CATEGORY_HAIR_COLOR, 0,
+                                                                            nPick);
         if (bChance && !FE_CrAP_IsCrazyHairColor(pAsset)) {
-            FE_CrAP_TurnOnPart(CRAP_PART_HAIR_COLOR, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR_COLOR, 0, nPick);
             bPicking = 0;
         }
         if (!bChance && FE_CrAP_IsCrazyHairColor(pAsset)) {
-            FE_CrAP_TurnOnPart(CRAP_PART_HAIR_COLOR, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR_COLOR, 0, nPick);
             bPicking = 0;
         }
         nPrev = nPick;
     }
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 90;
     if (bChance) {
-        FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, nPrev);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, nPrev);
     } else {
         bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 80;
         bPicking = 1;
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_FACE_HAIR_COLOR, 0);
+        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0);
         while (bPicking) {
             nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-            pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_FACE_HAIR_COLOR, 0,
-                                                                                nPick);
+            pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(
+                    CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, nPick);
             if (bChance && !FE_CrAP_IsCrazyFaceHairColor(pAsset)) {
-                FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, nPick);
+                FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, nPick);
                 bPicking = 0;
             }
             if (!bChance && FE_CrAP_IsCrazyFaceHairColor(pAsset)) {
-                FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, nPick);
+                FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, nPick);
                 bPicking = 0;
             }
         }
@@ -1046,24 +1047,25 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     if (bChance) {
         bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 80;
         bPicking = 1;
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_HEADWEAR, 0);
+        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_HEADWEAR, 0);
         while (bPicking) {
             nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-            pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HEADWEAR, 0, nPick);
+            pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_CATEGORY_HEADWEAR, 0,
+                                                                                nPick);
             if (bChance && !FE_CrAP_IsCrazyHat(pAsset)) {
-                FE_CrAP_TurnOnPart(CRAP_PART_HEADWEAR, 0, nPick);
+                FE_CrAP_TurnOnPart(CRAP_CATEGORY_HEADWEAR, 0, nPick);
                 bPicking = 0;
             }
             if (!bChance && FE_CrAP_IsCrazyHat(pAsset)) {
-                FE_CrAP_TurnOnPart(CRAP_PART_HEADWEAR, 0, nPick);
+                FE_CrAP_TurnOnPart(CRAP_CATEGORY_HEADWEAR, 0, nPick);
                 bPicking = 0;
             }
         }
-        nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HEADWEAR, 0,
+        nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_CATEGORY_HEADWEAR, 0,
                                                                                  nPick);
         sprintf(szDebug, "I hate everone: %d", nAsset);     // never shown
     } else {
-        FE_CrAP_TurnOnPart(CRAP_PART_HEADWEAR, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_HEADWEAR, 0, 0);
     }
 
     FE_CrAP_UnequipSlot(5);
@@ -1075,22 +1077,22 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     if (Misc_RandFunc(RANDOM_GAME) % 100 < 30) {
-        FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_JEWELRY, 0);
+        FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_JEWELRY, 0);
     }
     if (Misc_RandFunc(RANDOM_GAME) % 100 < 30) {
-        FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_MISCELLANEOUS, 0);
+        FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_MISC, 0);
     }
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 20;
     if (bChance) {
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_JEWELRY, 3);
+        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_JEWELRY, 3);
         nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-        FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_JEWELRY, 3, nPick);
-        FE_CrAP_TurnOnPart(CRAP_PART_JEWELRY, 0, nPick);
+        FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_CATEGORY_JEWELRY, 3, nPick);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_JEWELRY, 0, nPick);
     }
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 5;
     if (bChance) {
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_EYEWEAR, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_EYEWEAR, 0, Misc_RandFunc(RANDOM_GAME) % nCount);
+        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_EYEWEAR, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EYEWEAR, 0, Misc_RandFunc(RANDOM_GAME) % nCount);
     } else {
         FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     }
@@ -1099,18 +1101,18 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
 // Makes a whole random created golfer: the first choice of most kinds of club and ball, and random
 // clothes and looks.
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 1, 0);
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 2, 0);
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 3, 0);
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 5, 0);
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 6, 0);
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 7, 0);
-    FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 0, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 1, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 2, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 3, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 5, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 6, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 7, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 0, 0);
     FE_SetCrapClub(CLUBCLASS_DRIVER);
-    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_SHIRTS, 0);
-    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_PANTS, 0);
-    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_SHOES, 0);
-    FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(pProfile, CRAP_PART_SHOES,
+    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_SHIRTS, 0);
+    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_PANTS, 0);
+    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_SHOES, 0);
+    FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(pProfile, CRAP_CATEGORY_SHOES,
                                                     (Misc_RandFunc(RANDOM_GAME) & 1) + 1, 0);
     FE_CrAP_RandomizeFace(pProfile);
 }
@@ -1183,23 +1185,23 @@ void FE_CrAP_EquipDefaults(void) {
     if (gpFEProfile->bCopy) {
         FE_CrAP_SetTriggerAnims(0);
         FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 9, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_HAIR, 0, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_HAIR_COLOR, 0, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR_COLOR, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, 0);
         FE_CrAP_TurnOnPart(16, 0, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 0, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 1, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 2, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 3, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 5, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 6, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 7, 0);
-        FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 4, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 1, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 2, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 3, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 5, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 6, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 7, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 4, 0);
         for (i = 0; i < CRAP_MAX_CUSTOM_ANIMS; i++) {
-            FE_CrAP_TurnOnPart(CRAP_PART_ANIMATIONS, CUSTOMANIM_GOOD_PUTT, i);
-            FE_CrAP_TurnOnPart(CRAP_PART_ANIMATIONS, CUSTOMANIM_BAD_PUTT, i);
+            FE_CrAP_TurnOnPart(CRAP_CATEGORY_ANIMATIONS, CUSTOMANIM_GOOD_PUTT, i);
+            FE_CrAP_TurnOnPart(CRAP_CATEGORY_ANIMATIONS, CUSTOMANIM_BAD_PUTT, i);
         }
-        FE_CrAP_TurnOnPart(CRAP_PART_ANIMATIONS, CUSTOMANIM_SWING, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_ANIMATIONS, CUSTOMANIM_SWING, 0);
         FE_CrAP_SetTriggerAnims(1);
     }
 }

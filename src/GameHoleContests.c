@@ -52,7 +52,7 @@ static u8 HoleContest_RoundHasContests(void) {
     if (!GM_FullRoundOfGolf()) return 0;
     if (gSession.bDemo) return 0;
     if (PlayNow_IsChallengeRunning()) return 0;
-    if (PlayNow_GetCalendarFlag()) return 0;
+    if (PlayNow_IsSpecialChallenge()) return 0;
     if (GM_GetModeType() == GM_Stroke_mode || GM_GetModeType() == GM_Match_mode
         || GM_GetModeType() == GM_Skins_mode) {
         return 1;
@@ -116,17 +116,17 @@ static void HoleContest_DrawHoles(void) {
     }
 }
 
-// With the calendar screen's Play Now flag on, the 18th always is, except in a playoff.
+// In the special Play Now challenge the 18th always is, except in a playoff.
 u8 HoleContest_IsLongestDriveHole(void) {
-    if (PlayNow_GetCalendarFlag() && GM_GetCurrentHoleIndex() == 17 && !gpGame->bInPlayoff) {
+    if (PlayNow_IsSpecialChallenge() && GM_GetCurrentHoleIndex() == 17 && !gpGame->bInPlayoff) {
         return 1;
     }
     return gHoleContestLongestDriveHole == GM_GetCurrentHoleIndex();
 }
 
-// With the calendar screen's Play Now flag on, the 17th always is, except in a playoff.
+// In the special Play Now challenge the 17th always is, except in a playoff.
 u8 HoleContest_IsClosestToPinHole(void) {
-    if (PlayNow_GetCalendarFlag() && GM_GetCurrentHoleIndex() == 16 && !gpGame->bInPlayoff) {
+    if (PlayNow_IsSpecialChallenge() && GM_GetCurrentHoleIndex() == 16 && !gpGame->bInPlayoff) {
         return 1;
     }
     return gHoleContestClosestToPinHole == GM_GetCurrentHoleIndex();

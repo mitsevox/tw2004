@@ -104,6 +104,8 @@ typedef struct PGATourSeason_EventData {
 #define PGA_USER_ENTRANT    0       // the player's entrant number, when in a tournament's field
 #define PGA_MAX_ENTRANTS    128     // the table of a tournament's field
 #define PGA_MIN_ENTRANTS    100     // the smallest field
+#define PGA_CUT_PLACE       70      // the last place that makes the cut, ties included
+#define PGA_NUM_PAID_PLACES 70      // the places with a share of the purse
 
 // One golfer's season counts, from which each tour statistic is worked out (0x58 bytes). The
 // profile keeps one per tour golfer (PGATourSimulation.c simulates the pros'); the player's round
@@ -142,8 +144,8 @@ typedef struct GM_Pga_StatCounts {
     u16  nPar5Strokes;          // 0x3C
     u8   unk3E[2];
     u32  seasonWinnings;        // 0x40
-    u32  monthlyWinnings;       // 0x44  the leader at a month's end gets that month's award, then
-                                //       every golfer's is cleared
+    u32  monthlyWinnings;       // 0x44  at a month's end the player gets that month's award if no pro
+                                //       has more, then every golfer's is cleared
                                 //       (GM_PgaTourSim_CheckEndOfTournamentAward)
     u16  nSeasonWins;           // 0x48
     u8   playerOfYearPoints;    // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
@@ -356,6 +358,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
+#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
+#define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
 #define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
@@ -447,9 +451,9 @@ typedef struct SaveProfile {
     u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
     s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
-    s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
-    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group,
-                                                //          CHALLENGE_MEDAL_GOLD to _NONE
+    s32  nUnreadMedal;          // 0x05168  set to CHALLENGE_MEDAL_NONE with the medals by the profile setup
+    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group
+                                //          (MedalType)
     u8   unk51E0[4];
     u16  aMedalDate[SAVE_NUM_CHALLENGE_GROUPS]; // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];
@@ -512,13 +516,15 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 
 // The session's record tables as the save file keeps them: a copy of gSession from aCourseRecord
 // to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
-typedef struct SaveRecords {
+typedef struct GAME_RECORDS_t {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x41A0
-    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x44C0
-    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x4844
-} SaveRecords;
-LAYOUT_ASSERT(SaveRecords, 0x4C2C);
+    GLOBAL_RECORD_t aAllTimeRecords[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];    // 0x41A0
+    GLOBAL_RECORD_t aSkillZoneRecords[RECORD_NUM_SKILLZONE_HOLES][RECORD_NUM_SKILLZONE_TYPES]
+                                     [RECORD_NUM_PLACES];   // 0x44C0
+    GLOBAL_RECORD_t aLongDriveRecords[RECORD_NUM_LONG_DRIVE_HOLES][RECORD_NUM_LONG_DRIVE_TYPES]
+                                     [RECORD_NUM_PLACES];   // 0x4844
+} GAME_RECORDS_t;
+LAYOUT_ASSERT(GAME_RECORDS_t, 0x4C2C);
 
 extern SaveProfile* gpSaveData;         // the save profiles, SAVE_NUM_SLOTS of them (PlayerNumber_t)
 extern SaveProfile* gpPasswordUnlocks;  // unlocks that hold for every profile: the starting ones

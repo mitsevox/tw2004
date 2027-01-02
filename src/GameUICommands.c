@@ -1409,7 +1409,7 @@ static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 // Message 76: looks at the card in port pArgs[0], slot pArgs[1] and answers how much space a saved replay
 // would still take there, 0 when the card already has the save file or can't be read.
 static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos args;
+    MC_ArgsMemoryRequiredT args;
 
     args.nPort = pArgs[0].i;
     args.nSlot = pArgs[1].i;
@@ -1436,25 +1436,25 @@ static void GM_vIG_Multitap(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 80: whether port pArgs[0], slot pArgs[1] had a memory card when it was last looked at.
 static void GM_vIG_MCExists(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState FEMCard;
+    GolfMemCard_t FEMCard;
 
-    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    FEMCard = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (FEMCard.uFlags & MC_CARD_PRESENT) != 0;
 }
 
 // Message 81: whether the card in port pArgs[0], slot pArgs[1] is formatted.
 static void GM_vIG_MCFormatted(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState FEMCard;
+    GolfMemCard_t FEMCard;
 
-    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    FEMCard = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (FEMCard.uFlags & MC_CARD_FORMATTED) != 0;
 }
 
 // Message 82: the free space on the card in port pArgs[0], slot pArgs[1], in whole sectors.
 static void GM_vIG_MCfreeMem(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState FEMCard;
+    GolfMemCard_t FEMCard;
 
-    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    FEMCard = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = FEMCard.nFreeBlocks;
 }
 
@@ -1474,10 +1474,11 @@ static void GM_vIG_MCFormat(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_FormatCard(pArgs[0].i, pArgs[1].i);
 }
 
-// Message 86: save the replay to the card in port pArgs[0], slot pArgs[1] as number pArgs[2], or as the first
-// free one if that is -1. Answers 0 or why it failed. The ball can't be given spin any more.
+// Message 86: save the replay to the card in port pArgs[0], slot pArgs[1] as number pArgs[2], or as the
+// first free one if that is MC_FIRST_FREE_REPLAY. Answers 0 or why it failed. The ball can't be given spin
+// any more.
 static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos sArgs;
+    MC_ArgsSaveT sArgs;
     s32 nPlayer;
 
     sArgs.nPort = pArgs[0].i;
@@ -1496,7 +1497,7 @@ static void GM_vIG_ReplaceReplay(MsgArg* pArgs, MsgArg* pResult) {
     if (gCurrentPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[gCurrentPlayer].swing.bCanSpin = 0;
     }
-    pResult->i = fn_800A0610(pArgs[0].i, pArgs[1].i, pArgs[2].i);
+    pResult->i = MC_ReplaceReplay(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
 // Message 88: whether there is a replay to save and it is of the hole being played.
@@ -1687,7 +1688,7 @@ static void GM_vIG_MCLookAtCard(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 112: the same as message 76.
 static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsMemoryRequiredT pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
@@ -2172,9 +2173,9 @@ static void GM_vGetLetter(MsgArg* pArgs, MsgArg* pResult) {
 // aren't 8 KB (*pArgs[2]), its characters are another language's (*pArgs[3]), it isn't a memory card
 // (*pArgs[4]), reading it failed (*pArgs[5]) and it must be formatted (*pArgs[6]).
 static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState FEMCard;
+    GolfMemCard_t FEMCard;
 
-    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    FEMCard = MC_GetMC(pArgs[0].i, pArgs[1].i);
     if (FEMCard.nSectorSize != MC_SECTOR_SIZE) {
         *(s32*)pArgs[2].p = 1;
     } else {
@@ -2270,9 +2271,9 @@ static void GM_vSetMessageQueHeld(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 146: how many more files the card in port pArgs[0], slot pArgs[1] can take.
 static void GM_vIG_MCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    GolfMemCard_t card;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
+    card = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = card.nFreeFiles;
 }
 

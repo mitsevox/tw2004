@@ -223,7 +223,7 @@ static void GameModeDriverRTE_EndGame(void) {
     gpfnRTEChallengeEndGame();
     if (PlayNow_GetMedal() != CHALLENGE_MEDAL_NONE) {
         nReward = gRTEs.aChallenges[gRTEs.aEvents[gRTESelectedEvent].nChallenge - 1]
-                      .aMedal[CHALLENGE_MEDAL_GOLD].nReward;
+            .aMedals[CHALLENGE_MEDAL_GOLD].nReward;
         GM_Earnings_AwardMoney(0, nReward, NULL);
         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_GOLD_MEDAL, nReward, 0);
         GameModeDriverRTE_QueueWinMessages();
@@ -334,7 +334,7 @@ char* GameModeDriverRTE_GetDescription(s32 eventID) {
 }
 
 s32 GameModeDriverRTE_GetPurse(s32 eventID) {
-    return gRTEs.aChallenges[gRTEs.aEvents[eventID].nChallenge - 1].aMedal[CHALLENGE_MEDAL_GOLD].nReward;
+    return gRTEs.aChallenges[gRTEs.aEvents[eventID].nChallenge - 1].aMedals[CHALLENGE_MEDAL_GOLD].nReward;
 }
 
 // This year's index into CalendarEntry_t.aDates; outside the calendar's years, the first year's.

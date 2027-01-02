@@ -1005,8 +1005,8 @@ enum {
 // CrAPState.nRenderState: what the create-a-player screen shows.
 typedef enum FE_eCrapRenderState {
     CRAP_RENDER_GOLFER = 0,
-    CRAP_RENDER_CLUBS = 1,      // only his club
-    CRAP_RENDER_BALL = 2
+    CRAP_RENDER_CLUBS = 1,      // a close-up of his club
+    CRAP_RENDER_BALL = 2        // a close-up of the ball
 } FE_eCrapRenderState;
 
 // The create-a-player camera's shots (GolfCamera_SwitchCrAPCamera). The first three are also the
@@ -1142,7 +1142,7 @@ typedef struct CrAPState {
     u8   unk1D3;
     s32  nLastAsset;            // 0x1D4  the slider asset last shown (-1: none;
                                 //        FE_SetLastCrAPAsset)
-    s32  nLastCategory;         // 0x1D8  the part of the last asset shown unqueued (-1: none;
+    s32  nLastCategory;         // 0x1D8  the category of the last asset shown unqueued (-1: none;
                                 //        FE_SetLastCrAPCategory)
     u8   bZoom;                 // 0x1DC  the CrAP camera is zoomed in (FE_ZoomCrAPModel)
     u8   unk1DD[3];
