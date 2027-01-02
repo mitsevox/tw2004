@@ -74,8 +74,11 @@ typedef enum CameraShotState_e {
     CAMSTATE_MATRIX_SWING = 34, // the matrix camera's shot (GolfCamera_CreateMatrixCamera) and the
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
     CAMSTATE_STATIC = 38,       // a static camera
-    CAMSTATE_COMIC_3SCREEN = 40, // } the comic camera's panels (GoComicCam.c): 40..42 for the
-    CAMSTATE_COMIC_9SCREEN = 43  // } three-panel layout, 43..45 for the nine-panel one
+    CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
+    CAMSTATE_COMIC_9SCREEN = 43, // the comic camera's 3x3 grid: its first run through the grid; a
+                                 // second run takes the state after the current shot's
+    CAMSTATE_COMIC_9SCREEN_LAST = 45 // the last of the grid's states: 43 comes after it
+                                     // (ComicCam_CheckForCameraSwitch)
 } CameraShotState_e;
 
 // A camera event (CameraController_PostEvent; the script's nRequestedEvent; the event a sequence's
