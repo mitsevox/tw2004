@@ -239,7 +239,7 @@ static int SKN_GetLightCourse(void) {
 // Poses the character's skin for this frame: blends its changed morph targets (single view or game
 // type 3 only), builds its matrices from the model's and points its drawn channels at them (override
 // table nView); then the same for its current club's skin, from the club bone (SKEL_BONE_IGDRIVER)
-// on. Sets bPosed, except for player 1000. nUnused: every caller passes 0.
+// on. Sets bPosed, except for a skeletal object. nUnused: every caller passes 0.
 void SKN_PoseCharacter(TCharacter* pChar, int nUnused) {
     Skin* pClub;
 
@@ -259,7 +259,7 @@ void SKN_PoseCharacter(TCharacter* pChar, int nUnused) {
         }
     }
     pChar->bPosed = 1;
-    if (pChar->nPlayer == 1000) {
+    if (pChar->nPlayer == SKELETALOBJECT_PLAYER) {
         pChar->bPosed = 0;
     }
 }

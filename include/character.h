@@ -857,8 +857,8 @@ typedef enum CharMorphState {
 // A character: a golfer, or another skinned model such as the flag.
 typedef struct TCharacter {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
-    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer); 1000 for the
-                                //        characters SkeletalObject_FindObject finds by id
+    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer), or
+                                //        SKELETALOBJECT_PLAYER
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from
                                 //        (SkeletalObject_StreamCallback); SkeletalObject_FindObject
                                 //        finds it by this
@@ -955,7 +955,7 @@ typedef struct TCharacter {
     f32   fSphereRadius;        // 0x1674  }   (Character_ClipTest)
     f32   vMin[4];              // 0x1678  } the box around its bones
     f32   vMax[3];              // 0x1688  }   (Character_CalculateClipPoints), grown by 0.33;
-                                //         vSphereCenter and fSphereRadius are its centre and half
+                                //         vSphereCenter and fSphereRadius are its center and half
                                 //         its diagonal
     u8    unk1694[0x1698 - 0x1694];
     s32   bPosed;               // 0x1698  1 once SKN_PoseCharacter has posed its skins (0 for a
@@ -1157,6 +1157,8 @@ int   Character_GetGolferModelID(int nPlayer);          // the model id of the p
 void  Character_SelectGameShotType(TCharacter* pChar, int nKind);
 void  Character_SelectGameClub(TCharacter* pChar, int nClub);
 void  Character_SetEmotion(TCharacter* pCharacter, eSkaEmotionState Emotion);
+#define SKELETALOBJECT_PLAYER 1000  // TCharacter.nPlayer of a skeletal object, a character built from a
+                                    // 'SKLO' object, such as the flag: it belongs to no player
 #define SKELETALOBJECT_FLAG 100     // the flag in the cup, by its id
 TCharacter* SkeletalObject_FindObject(int nId);       // the character with this id, or NULL
 void  Character_RequestClothesUpdateFE(int n);
@@ -1612,11 +1614,11 @@ void CharacterTex_WaitEndOfTextureLoader(void);
 void Character_ReloadSacFiles(void);
 void Character_ReopenTextureFiles(void);
 void Character_PostInit(void);
-void Character_ClipTest(TCharacter* pChar, int nPlayer);
+void Character_ClipTest(TCharacter* pCharacter, int PlayerID);
 void Character_PreRenderAll(void);
-void Character_RenderAll(u32 uFlags);
-void Character_UpdateAll(f32 fTime);
-int  Character_UpdateClubAttachment(TCharacter* pChar, TSkeletonAnimation* pClip);
+void Character_RenderAll(u32 flags);
+void Character_UpdateAll(f32 dt);
+int  Character_UpdateClubAttachment(TCharacter* pCharacter, TSkeletonAnimation* pClip);
 void Character_InitIG(void);
 void Character_CloseIG(void);
 void Character_ExitHole(void);
