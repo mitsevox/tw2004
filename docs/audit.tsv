@@ -130,7 +130,7 @@ LLFont.c	done	d54f3f62	claude-review
 LLInput.c	done	067c9ca7	claude-review
 LLInput_Gc.c	done	5bf26c73	claude-review
 LLMath_Gc.c	done	626ba02e	claude-review
-LLMem.c	open		
+LLMem.c	done	210e7e81	claude-review
 LLMem_Gc.c	done	4e15bbc0	claude-review
 LLObj_Gc.c	done	067c9ca7	claude-review
 LLPictInt.c	done	24e66173	claude-review
