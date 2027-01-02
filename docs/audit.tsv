@@ -70,7 +70,7 @@ GameMode_SkillZoneTimed.c	open
 GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
-GamePlayer.c	open		
+GamePlayer.c	done	0b1b9a1a	claude-review
 GameRound.c	open		
 GameUI.c	open		
 GameUICommands.c	open		
@@ -206,12 +206,12 @@ UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	done	c0e2ffa0	claude-review
-ai_brain.c	open		
+ai_brain.c	done	221ee4d8	claude-review
 animblender.c	open		
 char.c	open		
 char_skin.c	done	57a8c291	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
-emotion.c	open		
+emotion.c	done	fa8a22df	claude-review
 event.c	open		
 fe_craputils.c	done	9b39ea5d	claude-review
 fe_stats.c	done	1d600d1f	claude-review
@@ -229,10 +229,10 @@ hlaudtrack.c	done	41931745	claude-review
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
 hlaudvoice.c	done	603f76ea	claude-review
-hwsBurn.c	open		
+hwsBurn.c	done	3d239c4e	claude-review
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
 hwsOverride_Gc.c	done	8d9e66aa	claude-review
-hwsRender_Gc.c	open		
+hwsRender_Gc.c	done	9f0238a1	claude-review
 maddec.c	open		
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review

@@ -98,9 +98,9 @@ order	area	file	task	scope	state
 96	Golfers	Swing.c	chunk 3/3	SW_fPowerAdjustForDraw .. SW_vImpactForOnline	open
 97	Golfers	Swing.c	whole-file review	the whole file	open
 98	Golfers	CaddieTips.c	pass	the whole file	done
-99	Golfers	GamePlayer.c	pass	the whole file	open
-100	Golfers	ai_brain.c	pass	the whole file	open
-101	Golfers	emotion.c	pass	the whole file	open
+99	Golfers	GamePlayer.c	pass	the whole file	done
+100	Golfers	ai_brain.c	pass	the whole file	done
+101	Golfers	emotion.c	pass	the whole file	done
 102	Golfers	target.c	chunk 1/2	target_StrippedFn .. PlaceBall_UpdateMomentums	open
 103	Golfers	target.c	chunk 2/2	PlaceBall_MoveForward .. FO_spGetCurrentFont	open
 104	Golfers	target.c	whole-file review	the whole file	open
@@ -115,7 +115,7 @@ order	area	file	task	scope	state
 113	Characters	char_skin.c	pass	the whole file	done
 114	Characters	ska_shared.c	pass	the whole file	open
 115	Characters	DynChain.c	pass	the whole file	open
-116	Characters	hwsRender_Gc.c	pass	the whole file	open
+116	Characters	hwsRender_Gc.c	pass	the whole file	done
 117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	open
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open
 119	Characters	Skeleton.c	whole-file review	the whole file	open
@@ -125,7 +125,7 @@ order	area	file	task	scope	state
 123	Characters	skalib.c	whole-file review	the whole file	open
 124	Characters	SkinMorph.c	pass	the whole file	done
 125	Characters	CharSliders.c	pass	the whole file	done
-126	Characters	hwsBurn.c	pass	the whole file	open
+126	Characters	hwsBurn.c	pass	the whole file	done
 127	Characters	AnimStream.c	chunk 1/2	AnimStream_Init .. AnimStream_ReadPlayerClips	open
 128	Characters	AnimStream.c	chunk 2/2	AnimStream_ReadFirstClips .. SKA_UnpackSwappedName	open
 129	Characters	AnimStream.c	whole-file review	the whole file	open
