@@ -299,7 +299,8 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
-// A bit of Player.nSGFlags that mode 13 sets too.
+// Bits of Player.nSGFlags. Mode 13 sets PLAYER_SG_TIME_OUT too.
+#define PLAYER_SG_RUNNING  0x1          // speed golf: the player is running to the ball
 #define PLAYER_SG_TIME_OUT 0x4000000    // the hole's time ran out before the shot
 
 // Player.roundEventFlag.
