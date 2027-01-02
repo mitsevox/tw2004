@@ -396,8 +396,8 @@ EASBErrorE EASB_AddGamesWon(u32 nCount) {
     }
 }
 
-// The Bio's level as this game counts it: less the levels above 5 it already had when this game joined
-// it.
+// The Bio's level as this game counts it: less the levels above EASB_MAX_JOIN_LEVEL it already had when this
+// game joined it.
 EASBErrorE EASB_GetGameLevel(u16* pnLevel) {
     EASBProduct* pProduct;
     f32 fProgress;

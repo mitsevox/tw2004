@@ -595,8 +595,8 @@ void EASBio_SetAccomplishment(const char* szName, s32 nImportance) {
     }
 }
 
-// The level this game's unlocks go by: the Bio's own, less the levels above 5 it already had when this
-// game joined it.
+// The level this game's unlocks go by: the Bio's own, less the levels above EASB_MAX_JOIN_LEVEL it already
+// had when this game joined it.
 s32 EASBio_GetGameLevel(void) {
     u16 nLevel;
 
