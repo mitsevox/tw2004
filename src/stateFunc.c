@@ -575,7 +575,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
     if (GUI_IsCaddieTipWindowOpen()) return;
     bSwung = SW_vUpdateSwing(nPlayer);
     gPlayers[nPlayer].delayTime += gSession.fFrameTime;
-    if (Input_AnyPadPressed(gPlayers[nPlayer].Controller) || gPlayers[nPlayer].swing.nState != 0) {
+    if (Input_AnyPadPressed(gPlayers[nPlayer].Controller) || gPlayers[nPlayer].swing.state != SW_IDLE_SWING) {
         gPlayers[nPlayer].delayTime = 0.0f;
     }
     if (gPlayers[nPlayer].delayTime >= 10.0f) {
@@ -586,11 +586,11 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
     }
     if (gpGame->bHideUIOnSwing != 0) {
         if (GUI_UIVisible(nPlayer)) {
-            if (gPlayers[nPlayer].swing.nState != 0) {
+            if (gPlayers[nPlayer].swing.state != SW_IDLE_SWING) {
                 GUI_ToggleUI(nPlayer, 0);
             }
         } else {
-            if (gPlayers[nPlayer].swing.nState == 0) {
+            if (gPlayers[nPlayer].swing.state == SW_IDLE_SWING) {
                 GUI_ToggleUI(nPlayer, 1);
             }
         }
@@ -618,7 +618,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
     }
     if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.bReplay != 0) return;
-    if (gPlayers[nPlayer].swing.nState != 0) return;
+    if (gPlayers[nPlayer].swing.state != SW_IDLE_SWING) return;
     AICore_PhantomThink(nPlayer);
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_RESET_SHOT, 0)) {
         if (gpGame->bAllowShotReset != 0) {
@@ -1174,7 +1174,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
     }
     if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.bReplay != 0) return;
-    if (gPlayers[nPlayer].swing.nState != 0) return;
+    if (gPlayers[nPlayer].swing.state != SW_IDLE_SWING) return;
     AICore_PhantomThink(nPlayer);
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_RESET_SHOT, 0)) {
         if (gpGame->bAllowShotReset != 0) {

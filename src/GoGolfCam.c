@@ -1671,7 +1671,7 @@ void GolfCamera_ProcessSwingCamera(View* pView, int nPlayer) {
         || pView->script.nInterpType == 10) {
         pView->script.pNextShot = pView->script.pShot->pNext;
     }
-    if (gPlayers[nPlayer].swing.nState == SW_DOWN_SWING) {
+    if (gPlayers[nPlayer].swing.state == SW_DOWN_SWING) {
         if (pView->script.nInterpType == 9) {
             pView->script.nInterpType = 0;
             pView->script.fCamTime = 0.0f;

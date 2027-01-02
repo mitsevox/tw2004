@@ -561,14 +561,14 @@ static void EVENT_BeganBackswing(int nPlayer, int nEvent, void* pData, int nArg)
 // (they note the spin was used; their answer changes nothing).
 static void EVENT_SpinnaSpinnaSpinna(int nPlayer, int nEvent, void* pData, int nArg) {
     Gaud_Spina(nPlayer);
-    if (Lessons_OnEvent(nPlayer, 46)) return;   // the result is tested (clrlwi.) with nothing after it
+    if (Lessons_OnEvent(nPlayer, kEventID_SpinnaSpinnaSpinna)) return;
 }
 
 // Event 45 (Swing.c: a power boost is tapped in): Gaud_Tappa, then the lessons are told (they note
 // the boost was used; their answer changes nothing).
 static void EVENT_TappaTappaTappa(int nPlayer, int nEvent, void* pData, int nArg) {
     Gaud_Tappa(nPlayer);
-    if (Lessons_OnEvent(nPlayer, 45)) return;   // as in EVENT_SpinnaSpinnaSpinna
+    if (Lessons_OnEvent(nPlayer, kEventID_TappaTappaTappa)) return;
 }
 
 // Event 47 (Swing.c: the downswing starts): with a boost built up (SW_fGetBoostMagnitude above 0)

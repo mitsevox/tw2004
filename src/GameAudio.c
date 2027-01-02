@@ -904,7 +904,7 @@ void Gaud_InitSwing(u8 nPlayer) {
     Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
     pView->fUnread = 0.0f;
     pView->fSwingFrameTime = 1.0f / FRAME_RATE;
-    pView->nLastSwingState = 0;
+    pView->nLastSwingState = SW_IDLE_SWING;
 }
 
 // The swish of the club in the backswing and downswing (swing states 1 and 3): its pitch and
@@ -927,11 +927,11 @@ void Gaud_UpdtSwing(u8 nPlayer) {
     if (nId != EMI_NONE) {
         Character_GetBonePos(pPlayer->pCharacterAnim, 0x53, vPos);
         Aud_EmiSet3DPos(nId, vPos, vLast, 0);
-        nState = pPlayer->swing.nState;
-        if (nState == 1 || nState == 3) {
+        nState = pPlayer->swing.state;
+        if (nState == SW_BACK_SWING || nState == SW_DOWN_SWING) {
             if (pView->fSwingFrameTime > 0.0f) {
                 nLastState = pView->nLastSwingState;
-                if (nLastState == 1 && nLastState != nState) {
+                if (nLastState == SW_BACK_SWING && nLastState != nState) {
                     Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
                 } else {
                     fSpeed = LLMath_DistanceBetween3(vPos, vLast) / (FRAME_RATE * pView->fSwingFrameTime);
@@ -944,14 +944,14 @@ void Gaud_UpdtSwing(u8 nPlayer) {
                     if (pPlayer->club > 17) {
                         fVolume *= 0.35f;
                     }
-                    if (pPlayer->swing.nState == 1) {
+                    if (pPlayer->swing.state == SW_BACK_SWING) {
                         fVolume *= 0.35f;
                     }
                     Aud_EmiSetTrackStep(nId, 0, 0, AUD_STEP_IF_NEW);
                     Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
                     Aud_EmiSetTrackPitchFactor(nId, 0, fPitch);
                 }
-                pView->nLastSwingState = pPlayer->swing.nState;
+                pView->nLastSwingState = pPlayer->swing.state;
             }
         } else {
             Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
