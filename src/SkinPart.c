@@ -946,7 +946,7 @@ void SkinPart_InitSkin_Empty(Skin* pSkin) {
 void SkinPart_ShutdownSkin_Empty(Skin* pSkin) {
 }
 
-// Called after a character's body skin is posed for a view (SKN_PoseCharacter).
+// Called after a character's body skin is posed for a view (CharacterRender_PreRender).
 void SkinPart_UpdateSkin_Empty(Skin* pSkin, int nView) {
 }
 

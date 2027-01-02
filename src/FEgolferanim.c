@@ -855,13 +855,12 @@ void FE_vUpdateGolferAll(void) {
         CharacterRender_StartNewFrame();
         Character_UpdateAnimation(gpCrAPState->pShown->pChar, 1, 1.0f / 60.0f);
         if (gpCrAPState->pShown->pChar->bPosed == 0) {
-            SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
+            CharacterRender_PreRender(gpCrAPState->pShown->pChar, 0);
         }
         LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
         if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
-            // Screen kind 1 with bDimmed set lights him with all-zero settings; otherwise with his
-            // own, which sit in pCourseLights's entry 21.
-            pLight = &gpCrAPState->pShown->pChar->pCourseLights[21];
+            // Screen kind 1 with bDimmed set lights him with all-zero settings, the others with his own.
+            pLight = &gpCrAPState->pShown->pChar->pCourseLights[LIGHTPARAMS_FRONT_END];
             if (gpCrAPState->nScreenKind == 1 && gpCrAPState->bDimmed) {
                 Mem_set(&params, 0, sizeof(params));
                 LF_vSetLightModifiers(&params);
@@ -1044,9 +1043,9 @@ static void FE_RenderGolfer(u8 bFull) {
         }
         RenderState_Flush();
         if (gpCrAPState->nRenderState == 0) {
-            SKN_DrawCharacterParts(gpCrAPState->pShown->pChar);
+            CharacterRender_DrawParts(gpCrAPState->pShown->pChar);
         } else if (gpCrAPState->nRenderState == 1) {
-            SKN_DrawClubParts(gpCrAPState->pShown->pChar);
+            CharacterRender_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
         RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,

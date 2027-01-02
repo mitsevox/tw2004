@@ -563,7 +563,7 @@ u8 GM_CurrentlyOnLastHole(void) {
 }
 
 // A course's par 5 to its index in the profile's par-5 eagle records (0..74: two to five per
-// course, none on course 7), or -1 for a hole that is not one; nHole counts from 0.
+// course, none on COURSE_SKILLZ), or -1 for a hole that is not one; nHole counts from 0.
 // GM_UserHasEagledHole and GM_GetPar5EagleDate read the records (UserInfo_GetPar5EagleStat) and
 // GM_GetGameProgress counts them. The cases are 1-based hole numbers; the records are
 // numbered in the order of the courses here.
@@ -608,7 +608,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 17: return 18;
         default: return -1;
         }
-    case 12:
+    case COURSE_HIGHLANDS:
         switch (nHole + 1) {
         case 2: return 19;
         case 6: return 20;
@@ -616,7 +616,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 22;
         default: return -1;
         }
-    case 9:
+    case COURSE_PREDATOR:
         switch (nHole + 1) {
         case 4: return 23;
         case 6: return 24;
@@ -624,7 +624,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 16: return 26;
         default: return -1;
         }
-    case 10:
+    case COURSE_SPYGLASS:
         switch (nHole + 1) {
         case 1: return 27;
         case 7: return 28;
@@ -632,7 +632,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 14: return 30;
         default: return -1;
         }
-    case 11:
+    case COURSE_POPPY_HILLS:
         switch (nHole + 1) {
         case 4: return 31;
         case 9: return 32;
@@ -641,7 +641,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 35;
         default: return -1;
         }
-    case 13:
+    case COURSE_SCOTTSDALE:
         switch (nHole + 1) {
         case 3: return 36;
         case 13: return 37;
@@ -662,14 +662,14 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 44;
         default: return -1;
         }
-    case 16:
+    case COURSE_SAHALEE:
         switch (nHole + 1) {
         case 2: return 45;
         case 6: return 46;
         case 11: return 47;
         default: return -1;
         }
-    case 17:
+    case COURSE_EMERALD_DRAGON:
         switch (nHole + 1) {
         case 1: return 48;
         case 6: return 49;
@@ -686,7 +686,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 56;
         default: return -1;
         }
-    case 19:
+    case COURSE_KAPALUA:
         switch (nHole + 1) {
         case 5: return 57;
         case 9: return 58;
@@ -694,21 +694,21 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 60;
         default: return -1;
         }
-    case 20:
+    case COURSE_PINEHURST:
         switch (nHole + 1) {
         case 4: return 61;
         case 10: return 62;
         case 16: return 63;
         default: return -1;
         }
-    case 5:
+    case COURSE_BETHPAGE:
         switch (nHole + 1) {
         case 4: return 64;
         case 7: return 65;
         case 13: return 66;
         default: return -1;
         }
-    case 8:
+    case COURSE_BAY_HILL:
         switch (nHole + 1) {
         case 4: return 67;
         case 6: return 68;
@@ -863,22 +863,22 @@ char* GM_GetCourseName(void) {
     case COURSE_SAWGRASS: return "03_Saw";
     case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
     case COURSE_PENGUIN_FALLS: return "22_Ant";
-    case 5:  return "06_Bet";
+    case COURSE_BETHPAGE: return "06_Bet";
     case COURSE_ROYAL_BIRKDALE: return "07_Bir";
-    case 7:  return "08_Dri";
-    case 8:  return "09_Bay";
-    case 9:  return "10_For";
-    case 10: return "11_Spy";
-    case 11: return "12_Pop";
-    case 12: return "13_Hig";
-    case 13: return "14_Sco";
+    case COURSE_SKILLZ: return "08_Dri";
+    case COURSE_BAY_HILL: return "09_Bay";
+    case COURSE_PREDATOR: return "10_For";
+    case COURSE_SPYGLASS: return "11_Spy";
+    case COURSE_POPPY_HILLS: return "12_Pop";
+    case COURSE_HIGHLANDS: return "13_Hig";
+    case COURSE_SCOTTSDALE: return "14_Sco";
     case COURSE_TORREY_PINES: return "15_Tor";
     case COURSE_SAINTANDREWS: return "16_Sai";
-    case 16: return "17_Sah";
-    case 17: return "18_Jpn";
+    case COURSE_SAHALEE: return "17_Sah";
+    case COURSE_EMERALD_DRAGON: return "18_Jpn";
     case COURSE_WALLABY_CREEK: return "19_Aus";
-    case 19: return "20_Kap";
-    case 20: return "21_Pin";
+    case COURSE_KAPALUA: return "20_Kap";
+    case COURSE_PINEHURST: return "21_Pin";
     }
     return "none";
 }

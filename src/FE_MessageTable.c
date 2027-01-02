@@ -1226,18 +1226,18 @@ static void GetGolferName(int nGolfer, char* szName) {
 static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 18: a custom round (gpGame->bCustomRound) of four holes: course 8's hole 17,
-// course 5's hole 4, course 17's hole 2 and course 18's hole 9, the rest unselected. In the demo of
-// Pebble Beach's 18th (SESSION_DEMO_STAGED) instead: commentary off (options.nCommentaryVolume 0)
-// and all 18 slots course 0's hole 18.
+// Front-end message 18: a custom round (gpGame->bCustomRound) of four holes: Bay Hill's
+// hole 17, Bethpage Black's hole 4, Emerald Dragon's hole 2 and Wallaby Creek's hole 9, the rest
+// unselected. In the demo of Pebble Beach's 18th (SESSION_DEMO_STAGED) instead: commentary off
+// (options.nCommentaryVolume 0) and all 18 slots that hole.
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     s32 i;
 
-    gpGame->nHoleCourse[0] = 8;
+    gpGame->nHoleCourse[0] = COURSE_BAY_HILL;
     gpGame->nHoleNum[0] = 16;
-    gpGame->nHoleCourse[1] = 5;
+    gpGame->nHoleCourse[1] = COURSE_BETHPAGE;
     gpGame->nHoleNum[1] = 3;
-    gpGame->nHoleCourse[2] = 17;
+    gpGame->nHoleCourse[2] = COURSE_EMERALD_DRAGON;
     gpGame->nHoleNum[2] = 1;
     gpGame->nHoleCourse[3] = COURSE_WALLABY_CREEK;
     gpGame->nHoleNum[3] = 8;

@@ -1,4 +1,4 @@
-// GameMode11.c: game mode 11, the lessons. One player (golfer 1) on hole 14 of course 10
+// GameMode11.c: game mode 11, the lessons. One player (golfer 1) on hole 14 of Spyglass Hill
 // works through eleven lessons (gLessonNum, 1..11; 12 when all are done), each a shot from a set
 // spot with its own shot kind, club and shape (gLessons): 1 a drive to the fairway, 2..6 shots to
 // the green (a pitch, shot kind 5, a 5-iron punch, a short lob-wedge swing, a sand-wedge chip), 7
@@ -195,12 +195,12 @@ static void Lessons_Reset(void) {
     GM_FlyByMode_Init();
 }
 
-// Before the round (pfnStartGamePreData; also Lessons_StartFromMenu): course 10 with only hole 14,
+// Before the round (pfnStartGamePreData; also Lessons_StartFromMenu): Spyglass Hill with only hole 14,
 // tee set 0 and pin 0; the options' nWeather saved and set to 4 and the wind saved and set to calm
 // (0); one player, golfer 1, played by the CPU (who demonstrates each lesson); no mulligans; the
 // continue / stop answers cleared.
 static void Lessons_StartGamePreData(void) {
-    GM_SetCurrentCourse(10);
+    GM_SetCurrentCourse(COURSE_SPYGLASS);
     GM_SelectHoleSet(0);
     gpGame->bHoleSelected[13] = 1;
     GM_InitializeCurrentHoleToFirstSelected();

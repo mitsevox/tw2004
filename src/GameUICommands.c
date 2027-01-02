@@ -2250,7 +2250,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 
 // The name of the round's course into pArgs[1] (command 144): a custom round's saved name, "Random
 // 18", "Dream 18" or a regional round's region, else the course's name, with "Sherwood CC" for
-// course 7 (the skills course) and for hole indexes 15 and up. In the demo set-up
+// COURSE_SKILLZ and for hole indexes 15 and up. In the demo set-up
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
