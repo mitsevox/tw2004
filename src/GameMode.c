@@ -33,68 +33,6 @@ static f32 GameManager_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Sends UI message 50 (no values). Its only caller is GameEffects_ResetGameEffectSettings, when it
-// switches off a GameBreaker that is still up; nothing else sends message 50.
-void GameEffects_SendMessage50(void) {
-    GameMsg_Send(50);
-}
-
-// Empty. The time-rate code (GameEffects_AdjustTimeRate) calls it after it has used a pending
-// one-frame fixed step (GameEffects_IsSingleStepPending), so it would clear that request.
-void GameEffects_ClearSingleStep(void) {
-}
-
-// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) makes this
-// frame exactly one 60 Hz tick (FRAME_TIME, unless the frame time is 0) and clears the request
-// (GameEffects_ClearSingleStep).
-u8 GameEffects_IsSingleStepPending(void) {
-    return 0;
-}
-
-// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) counts every
-// frame with a nonzero frame time as exactly one 60 Hz tick (FRAME_TIME).
-u8 GameEffects_IsFixedTimeStepOn(void) {
-    return 0;
-}
-
-// Whether holing this ball would put the player in the lead: the mode's own answer (its
-// pfnIsPuttForLead; GameModeDriverPGATour_IsPuttForLead on the PGA TOUR). The scripted GameBreaker
-// test asks it for a ball on the green.
-u8 GM_IsPuttForLead(int nPlayer) {
-    return gpGame->pfnIsPuttForLead(nPlayer);
-}
-
-// Whether the ball moves on this frame of the half-time slow motion: yes on every
-// nSlowFrameInterval-th frame of it (the count nSlowFrames), and on every frame when
-// nSlowFrameInterval is 0. GameEffects_BallUpdatesThisFrame asks it.
-u8 GameEffects_StartOfSlowMoFrame(void) {
-    if (gGameEffects.nSlowFrameInterval == 0) {
-        return 1;
-    }
-    return (gGameEffects.nSlowFrames % gGameEffects.nSlowFrameInterval) == 0;
-}
-
-// Whether half-time slow motion is on (GameEffects.bHalfTime: the time step is halved and the slow
-// frames are counted). Nothing turns it on.
-u8 GameEffects_IsHalfTimeOn(void) {
-    return gGameEffects.bHalfTime;
-}
-
-// Three floats: pOut gets pA minus pB. GameEffects' own copy of the helper (GameRound.c has
-// GM_Vec3Sub); only GameEffects calls it.
-asm void GameEffects_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
-    nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
-    ps_sub f2, f0, f2
-    ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
-    blr
-}
-
 // Once at boot (gomainloop's once-only init list): the split-screen choice (gSplitScreen) goes to
 // one screen and the player up (gCurrentPlayer) to player 0.
 void GM_vInitModuleONCE(void) {

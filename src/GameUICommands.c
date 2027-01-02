@@ -2260,7 +2260,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
-        if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
+        if (gpGame->nCurCourse == COURSE_SKILLZ || GM_GetCurrentHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
         }
@@ -2306,7 +2306,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
+    if (gpGame->nCurCourse == COURSE_SKILLZ || GM_GetCurrentHoleIndex() >= 15) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
         return;
     }

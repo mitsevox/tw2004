@@ -632,10 +632,22 @@ typedef struct TCharacterStyle {
 } TCharacterStyle;
 LAYOUT_ASSERT(TCharacterStyle, 0x40);
 
-// A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream; 0x320 bytes per course).
-// Like the all-time records (aAllTimeRecords): 8 kinds, the top 5 of each
-// (HighScoreRecords_RecordExist reads them). GameEffects compares kind 0's best with a player's
-// strokes + 1, and kind 2's with three times Player.distanceToPin.
+// The kinds of record (HighScoreRecords_CheckRecord). The first eight are kept per course and for all time.
+typedef enum HighScoreRecord {
+    RECORD_LOW_ROUND = 0,       // strokes
+    RECORD_LONGEST_DRIVE = 1,   // yards
+    RECORD_LONGEST_PUTT = 2,    // feet
+    RECORD_GREENS = 3,          // greens hit in regulation
+    RECORD_FEWEST_PUTTS = 4,
+    RECORD_FAIRWAYS = 5,        // fairways hit
+    RECORD_EAGLES = 6,
+    RECORD_BIRDIES = 7,
+    RECORD_SKILLZONE = 8,       // a target game's money
+    RECORD_LONG_DRIVE = 9       // a long-drive contest's score
+} HighScoreRecord;
+
+// A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
+// all-time records (aAllTimeRecords).
 typedef struct CourseRecord {
     GLOBAL_RECORD_t aRecord[8][5];  // 0x000
 } CourseRecord;

@@ -715,7 +715,7 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
     } else {
         GameEffects_ResetGameEffectTimeSettings();
     }
-    GameEffects_SetSuperSlowMo(1, nPlayer, GolfCamera_ReplaySwingSpeed(pV));
+    GameEffects_SetSuperSlowMo(1, GolfCamera_ReplaySwingSpeed(pV), nPlayer);
     gPlayers[nPlayer].ball.nState = 0;
     if (gSession.bReplay != 0) {
         GUI_ShowReplayLogo(1);
@@ -730,10 +730,10 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
 static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
     View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     u8    bSpecial = 0;
-    GameEffects_SetSuperSlowMo(1, nPlayer,
-                               GolfCamera_ReplaySwingSpeed(
-                                       ViewController_GetCameraControl(
-                                               gPlayers[nPlayer].viewControllerID[0])));
+    GameEffects_SetSuperSlowMo(1,
+                               GolfCamera_ReplaySwingSpeed(ViewController_GetCameraControl(
+                                       gPlayers[nPlayer].viewControllerID[0])),
+                               nPlayer);
     if (!Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT) ||
         Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT)
                 < gPlayers[nPlayer].pCharacterAnim->anim.fTime) {
@@ -749,7 +749,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else {
             GolfCamera_PickNextSwingReplayCam(pV, nPlayer);
-            GameEffects_SetSuperSlowMo(1, nPlayer, GolfCamera_ReplaySwingSpeed(pV));
+            GameEffects_SetSuperSlowMo(1, GolfCamera_ReplaySwingSpeed(pV), nPlayer);
             if (GolfCamera_NumCompletedReplayCams(pV) >= GolfCamera_HowManyReplaySwings(pV)) {
                 bSpecial = GolfCamera_ChooseSuperSwing(pV, nPlayer);
             }
@@ -777,7 +777,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
 
 static void STATEFUNC_ReplaySwingExit(int nPlayer) {
     GameEffects_SetHalfTime(0, nPlayer);
-    GameEffects_SetSuperSlowMo(0, nPlayer, 0.0f);
+    GameEffects_SetSuperSlowMo(0, 0.0f, nPlayer);
     GolfCamera_DisableSlowMoSingCam();
     if (gSession.bReplay != 0) {
         EVENT_Trigger(nPlayer, 0x3B, 0, 0);

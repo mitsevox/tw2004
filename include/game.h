@@ -421,14 +421,26 @@ s32   HoleContest_GetWinnerShotKind(void);          // HOLECONTEST_SHOT_*
 
 // GameEffects.c: slow motion, the GameBreaker (letterbox), the heartbeat rumble.
 
+#define GB_LETTERBOX_HEIGHT 0.15f   // of an open letterbox's bars, as a fraction of the screen
+
 // How the GameBreaker that is up started (GameEffects.nGBType).
 typedef enum GameBreakerType_e {
-    GB_SCRIPTED = 0,            // before the shot, by a situation script or a target game (GB_START:
-                                // GameEffects_ScriptedGameBreakerTrigger, ..._TargetGameBreakerTrigger)
-    GB_PREDICTED = 1            // while the ball flies (GameEffects_InFlightGameBreakerTrigger)
+    GB_SCRIPTED = 0,            // before the shot, by a situation script or a target game
+    GB_PREDICTED = 1            // while the ball flies, by a situation script
 } GameBreakerType_e;
 
-// The effects state (0x58 bytes):
+// What a scripted GameBreaker is for. Each has an entry on the special HUD (GUI_SPUD_GAMEBREAKER); the
+// situation scripts can name others.
+typedef enum GameBreakerTrigger_e {
+    GB_TRIGGER_LOW_ROUND = 12,      // the course's lowest round
+    GB_TRIGGER_PAR5_IN_TWO = 14,    // the green of a par 5 in two
+    GB_TRIGGER_LONGEST_PUTT = 15,   // the course's longest putt
+    GB_TRIGGER_LAST_CAPTURE = 17,   // the last target a player needs in the capture game
+    GB_TRIGGER_LAST_IN_HORSE = 22,  // everyone else is out
+    GB_TRIGGER_LAST_TARGET = 23,    // the last target to hit
+    NUM_GB_TRIGGERS = 24
+} GameBreakerTrigger_e;
+
 typedef struct GameEffects {
     u8   bSlowMo;               // 0x00  super slow motion is on
     u8   unk1[3];
@@ -436,86 +448,71 @@ typedef struct GameEffects {
     u8   unk8;
     u8   bSpeedyTime;           // 0x09  double speed for fSpeedyTime seconds (nothing sets it)
     u8   unkA[2];
-    f32  fSpeedyTime;           // 0x0C  seconds left of it
-    u8   bDoubleTime;           // 0x10  double speed: twice the physics ticks (gocamscripts.c)
-    u8   bHalfTime;             // 0x11  half speed: half the ticks, the slow frames counted in nSlowFrames
-    u8   bGameBreaker;          // 0x12  the letterbox is up
+    f32  fSpeedyTime;           // 0x0C
+    u8   bDoubleTime;           // 0x10  the game runs at double speed
+    u8   bHalfTime;             // 0x11  the game runs at half speed
+    u8   bGameBreaker;          // 0x12  a GameBreaker is up
     u8   unk13;
-    s32  nGBType;               // 0x14  how it started (GameBreakerType_e)
+    s32  nGBType;               // 0x14  a GameBreakerType_e
     u8   bClosing;              // 0x18  the letterbox is closing
     u8   bBallHit;              // 0x19  a scripted GameBreaker's ball has been hit
-                                //       (GameEffects_ScriptedGameBreakerBallHitTrigger): its letterbox
-                                //       is drawn from then on (GameEffects_RenderScriptedGB)
     u8   unk1A[2];
     f32  fGBTime;               // 0x1C  seconds the letterbox has been opening (or left closing)
     u8   unk20[4];
-    f32  fPreHitTime;           // 0x24  a scripted GameBreaker: seconds spent waiting for the ball to be hit,
-                                //       which run down again (from 0.8 at most) once it is
-    s32  nSlowFrames;           // 0x28  frames at the slow rate
+    f32  fPreHitTime;           // 0x24  seconds a scripted GameBreaker waited for the hit, running down after
+                                //       it; nothing else reads it
+    s32  nSlowFrames;           // 0x28  frames of half time so far
     s32  nSlowFrameInterval;    // 0x2C  the ball moves on every so many of them (2)
     s32  nPlayer;               // 0x30  whose shot
     u8   unk34[8];
-    u8   bSpinWindowDone;       // 0x3C
+    u8   bSpinWindowDone;       // 0x3C  the player can no longer put spin on the ball
     u8   unk3D[3];
     s32  nRumbleFrames;         // 0x40
-    u8   bRumble;               // 0x44
-    u8   nHeartbeats;           // 0x45
+    u8   bRumble;               // 0x44  a heartbeat's rumble is on
+    u8   nHeartbeats;           // 0x45  that rumbled in this GameBreaker
     u8   bPaused;               // 0x46
     u8   bPostGBNegLine;        // 0x47  nPostGBNegLine is kept
-    u16  nPostGBNegLine;        // 0x48  the commentary line to play when a scripted GameBreaker
-                                //       ends without doing it
+    u16  nPostGBNegLine;        // 0x48  the commentary line for a scripted GameBreaker that fails
     u8   bPostGBLine;           // 0x4A  nPostGBLine is kept
     u8   unk4B;
-    u16  nPostGBLine;           // 0x4C  the commentary line to play when a predicted GameBreaker
-                                //       ends, or a scripted one that worked
-    u8   bPostGBCrowdLevel;     // 0x4E  nPostGBCrowdLevel is kept (set and cleared, never read)
-    u8   nPostGBCrowdLevel;     // 0x4F  the crowd reaction (Gaud_InitCrowdReactionSound) to play
-                                //       when a scripted GameBreaker ends without doing it
-    u32  uFlags;                // 0x50  bit 0x4000: an eagle on a par 5 counts
-    f32  fUITimeFactor;         // 0x54  1 at setup; set by UI command 157 (GM_vSetUITimeFactor);
-                                //       nothing reads it
+    u16  nPostGBLine;           // 0x4C  the commentary line for a GameBreaker that comes off
+    u8   bPostGBCrowdLevel;     // 0x4E  nPostGBCrowdLevel is kept (never read)
+    u8   nPostGBCrowdLevel;     // 0x4F  the crowd reaction for a scripted GameBreaker that fails
+    u32  uTriggers;             // 0x50  a bit for what a scripted GameBreaker is for (GameBreakerTrigger_e)
+    f32  fUITimeFactor;         // 0x54  the UI sets it (GM_vSetUITimeFactor); never read
 } GameEffects;
 LAYOUT_ASSERT(GameEffects, 0x58);
 
 extern GameEffects gGameEffects;
 
-int  GameEffects_IsScriptedGameBreaker(int nPlayer);          // the putt about to be played is a big one
-                                                              // (GameEffects.c)
-u8   GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext);
-u8   GameEffects_SkipOtherCommentary(void);
-void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason);
-void GameEffects_InFlightGameBreakerTrigger(int nPlayer);
-GameEffects* GameEffects_ResetGameEffectTimeSettings(void);
-void GameEffects_ResetGameEffectSettings(void);
-f32  GameEffects_GetLetterboxHeight(void);
-int  GameEffects_BallUpdatesThisFrame(int nPlayer);   // the ball's physics steps this frame
-void GameEffects_TargetGameBreakerTrigger(int nPlayer);
-void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer);
-void GameEffects_EndGameBreaker(int nPlayer);
-void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate);
-f32  GameEffects_FieldOfViewChange(void);                 // the GameBreaker's field-of-view change
-u8   GameEffects_IsSlowDownSwingOn(int nPlayer);         // super slow motion is on (nPlayer unused)
-void GameEffects_Pause(int a);                // pause or resume a GameBreaker
 void GameEffects_InitGameEffectSettings(void);
+void GameEffects_ResetGameEffectSettings(void);
+void GameEffects_ResetGameEffectTimeSettings(void);
 f32  GameEffects_AdjustTimeRate(f32 fFrameTime);
+int  GameEffects_BallUpdatesThisFrame(int playerID);
+void GameEffects_ScriptedGameBreakerTrigger(int playerID, int triggerType);
+void GameEffects_TargetGameBreakerTrigger(int nPlayer);
+void GameEffects_ScriptedGameBreakerBallHitTrigger(int playerID);
+u8   GameEffects_IsScriptedGameBreaker(int playerID);
+void GameEffects_InFlightGameBreakerTrigger(int playerID);
+void GameEffects_EndGameBreaker(int playerID);
 void GameEffects_RenderGameBreakerEffects(void);
-f32  GameEffects_DepthOfFieldChange(f32 fCurDof);
-u8   GameEffects_SimulateBall(int nPlayer);
-void GameEffects_SpinWindowDone(int nPlayer);
-void GameEffects_UpdateGameEffects(int nPlayer);
-void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
-u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c: the letterbox is up
+f32  GameEffects_FieldOfViewChange(void);
+f32  GameEffects_DepthOfFieldChange(f32 curDOF);
+u8   GameEffects_SimulateBall(int playerID);
+void GameEffects_SpinWindowDone(int playerID);
+u8   GameEffects_IsSlowDownSwingOn(int playerID);
+void GameEffects_SetSuperSlowMo(u8 on, f32 amount, int ePlayerID);
+void GameEffects_UpdateGameEffects(int PlayerID);
+void GameEffects_VibrateControllerForHeartbeat(int PlayerID);
+u8   GameEffects_SkipOtherCommentary(void);
+u8   GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted);
+void GameEffects_Pause(u8 pauseOn);
+f32  GameEffects_GetLetterboxHeight(void);
+u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c
 u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
-void GameEffects_SendMessage50(void);
-void GameEffects_ClearSingleStep(void);
-u8   GameEffects_IsSingleStepPending(void);
-u8   GameEffects_IsFixedTimeStepOn(void);
-u8   GM_IsPuttForLead(int nPlayer);          // the mode's pfnIsPuttForLead answer for the player
-u8   GameEffects_StartOfSlowMoFrame(void);
-u8   GameEffects_IsHalfTimeOn(void);
-void GameEffects_Vec3Sub(f32* pA, f32* pB, f32* pOut);   // out = a - b
 int  GM_GotoNextSelectedHole(void);
 void GM_EndOfGolferTurn(int nPlayer);
 void GM_BallHit(int nPlayer);

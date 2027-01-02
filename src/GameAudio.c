@@ -793,7 +793,7 @@ void Gaud_InitHole(void) {
     lbl_8028141D = Aud_EmiAdd(7, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
     vPos[0] = -lbl_80281458;
     Aud_EmiSet3DPos(lbl_8028141D, vPos, NULL, 0);
-    if (nCourse == 7 && n == 2) {
+    if (nCourse == COURSE_SKILLZ && n == 2) {
         Aud_MicSetRvbPreset(0, 17);
         Aud_SesTmplOvrTrackRvbMode(2, 0, 1);
         Aud_SesTmplOvrTrackRvbMode(1, 0, 1);
@@ -1108,7 +1108,8 @@ void Gaud_BallBounce(u8 nPlayer) {
         fVolume = lbl_8028144C * fSpeed;
         fVolume = fVolume * fVolume;
         if (fVolume > 0.1f) {
-            if (Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2 && pSurface->uiSwingSoundID != 0) {
+            if (Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2
+                && pSurface->uiSwingSoundID != 0) {
                 fVolume *= 2.0f;
                 if (fVolume > 2.0f) {
                     fVolume = 2.0f;
