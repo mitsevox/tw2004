@@ -12,9 +12,9 @@ EASBState* gpEASBState;
 static EASBErrorE EASB_CheckState(s32 nNeed) {
     if (gpEASBState == NULL) return EASB_ERROR_NOT_INITIALIZED;
     if (gpEASBState->product.bValid == 0) return EASB_ERROR_INVALID_PRODUCT;
-    if (fn_8012C83C() == 1 && !fn_8012C848()) return EASB_ERROR_UNKNOWN;
-    if (nNeed == EASB_NEED_FILE && !fn_8012C83C()) return EASB_ERROR_NOFILE;
-    if (nNeed == EASB_NEED_NO_FILE && fn_8012C83C() == 1) return EASB_ERROR_FILE_OPEN;
+    if (EASB_IsFileOpen() == 1 && !EASB_CanReopen()) return EASB_ERROR_UNKNOWN;
+    if (nNeed == EASB_NEED_FILE && !EASB_IsFileOpen()) return EASB_ERROR_NOFILE;
+    if (nNeed == EASB_NEED_NO_FILE && EASB_IsFileOpen() == 1) return EASB_ERROR_FILE_OPEN;
     return EASB_ERROR_NONE;
 }
 
@@ -57,14 +57,15 @@ static EASBErrorE EASB_UpdateLoadedProducts(void) {
     u8 nSlot;
     u32 i;
 
-    eError = fn_8012C854(&nSlot);
+    eError = EASB_GetSlot(&nSlot);
     if (eError == EASB_ERROR_NONE) {
         if (nSlot == EASB_PRODUCT_NONE) return eError;
         memcpy(&gpEASBState->pProductBuffer[nSlot], &gpEASBState->product, sizeof(EASBProduct));
-        fn_80128624(gpEASBState->pProductBuffer, EASB_MAX_PRODUCTS);
+        EASB_SortProducts(gpEASBState->pProductBuffer, EASB_MAX_PRODUCTS);
         gpEASBState->nProductSlot = EASB_PRODUCT_NONE;
         for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-            if (fn_80128CA0(gpEASBState->pProductBuffer[i].szName, gpEASBState->product.szName, 1) == 0) {
+            if (EASB_CompareStrings(gpEASBState->pProductBuffer[i].szName, gpEASBState->product.szName, 1)
+                == 0) {
                 gpEASBState->nProductSlot = i;
                 break;
             }
@@ -125,7 +126,7 @@ static EASBErrorE EASB_UpdatePlayTime(void) {
         return eError;
     } else {
         nNow = TibExtCurrentTimeGet();
-        nStamp = fn_80128BC4(nNow);
+        nStamp = EASB_ClampTime(nNow);
         if (gpEASBState->nLastTime <= nNow) {
             nElapsed = nNow - gpEASBState->nLastTime;
             if (gpEASBState->bInGamePlay) {
@@ -163,7 +164,7 @@ static EASBErrorE EASB_FindProduct(u8 nProduct, EASBProduct** ppProduct) {
         eError = EASB_ERROR_PRODUCT_NOT_LOADED;
     } else if (gpEASBState->nProductSlot == EASB_PRODUCT_NONE) {
         eError = EASB_ERROR_PRODUCT_NOT_LOADED;
-    } else if (fn_80127F88(&gpEASBState->pProductBuffer[nProduct]) != EASB_ERROR_NONE) {
+    } else if (EASB_CheckProduct(&gpEASBState->pProductBuffer[nProduct]) != EASB_ERROR_NONE) {
         eError = EASB_ERROR_INVALID_PRODUCT;
     } else if (gpEASBState->nProductSlot == nProduct) {
         *ppProduct = &gpEASBState->product;
@@ -181,10 +182,10 @@ EASBErrorE EASB_Init(EASBInitParams_t* pParams) {
     u8 i;
 
     if (gpEASBState != NULL) return EASB_ERROR_INITIALIZED;
-    eError = fn_801283B0(pParams);
+    eError = EASB_CheckInitParams(pParams);
     if (eError != EASB_ERROR_NONE) return eError;
     nNow = TibExtCurrentTimeGet();
-    eError = fn_8012BD0C(pParams->uHeapID, pParams->pCallbacks);
+    eError = EASB_StorageInit(pParams->uHeapID, pParams->pCallbacks);
     if (eError != EASB_ERROR_NONE) return eError;
     gpEASBState = TibExtMemAlloc(pParams->uHeapID, sizeof(EASBState), 4);
     if (gpEASBState == NULL) {
@@ -193,11 +194,13 @@ EASBErrorE EASB_Init(EASBInitParams_t* pParams) {
     if (eError == EASB_ERROR_NONE) {
         memset(gpEASBState, 0, sizeof(EASBState));
         gpEASBState->uHeapID = pParams->uHeapID;
-        fn_80128BF8(gpEASBState->szProductName, pParams->szProductName, sizeof(gpEASBState->szProductName));
-        fn_80128C4C(gpEASBState->szGamesPlayedType, pParams->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE);
+        EASB_CopyString(gpEASBState->szProductName, pParams->szProductName,
+                        sizeof(gpEASBState->szProductName));
+        EASB_CopyWideString(gpEASBState->szGamesPlayedType, pParams->szGamesPlayedType,
+                            EASB_GAMES_PLAYED_TYPE_SIZE);
         gpEASBState->uGamesPlayedTypeLanguage = pParams->uGamesPlayedTypeLanguage;
-        fn_80128EC0(gpEASBState->szProductName);
-        fn_80128F04(gpEASBState->szGamesPlayedType, gpEASBState->uGamesPlayedTypeLanguage);
+        EASB_SanitizeString(gpEASBState->szProductName);
+        EASB_SanitizeWideString(gpEASBState->szGamesPlayedType, gpEASBState->uGamesPlayedTypeLanguage);
         gpEASBState->product.bValid = 0;
         gpEASBState->nProductSlot = EASB_PRODUCT_NONE;
         for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
@@ -208,12 +211,12 @@ EASBErrorE EASB_Init(EASBInitParams_t* pParams) {
         }
         gpEASBState->nLastTime = nNow;
         gpEASBState->bInGamePlay = 0;
-        fn_80128488(&gpEASBState->product, 1, gpEASBState->szProductName, gpEASBState->szGamesPlayedType,
-                    gpEASBState->uGamesPlayedTypeLanguage);
-        fn_80128528(&gpEASBState->totals, &gpEASBState->product);
+        EASB_InitProduct(&gpEASBState->product, 1, gpEASBState->szProductName, gpEASBState->szGamesPlayedType,
+                         gpEASBState->uGamesPlayedTypeLanguage);
+        EASB_InitTotals(&gpEASBState->totals, &gpEASBState->product);
     }
     if (eError != EASB_ERROR_NONE) {
-        fn_8012BE74();
+        EASB_StorageShutdown();
     }
     return eError;
 }
@@ -229,7 +232,7 @@ EASBErrorE EASB_OpenFile(void) {
     } else {
         eError = EASB_UpdatePlayTime();
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012C5F8(&gpEASBState->totals, &gpEASBState->product, gpEASBState->szProductName);
+            eError = EASB_StartOpen(&gpEASBState->totals, &gpEASBState->product, gpEASBState->szProductName);
         }
         return eError;
     }
@@ -242,7 +245,7 @@ EASBErrorE EASB_CloseFile(void) {
     if (eError != EASB_ERROR_NONE) {
         return eError;
     } else {
-        return fn_8012C69C();
+        return EASB_StartClose();
     }
 }
 
@@ -255,12 +258,12 @@ EASBErrorE EASB_CreateFile(void* pIcon, EASBImage_t* pImage) {
     if (pImage != NULL) return EASB_ERROR_IMAGE_NOT_SUPPORTED;
     eError = EASB_CheckState(EASB_NEED_NO_FILE);
     if (eError != EASB_ERROR_NONE) return eError;
-    eError = fn_80128200(pIcon, gpEASBState->uHeapID);
+    eError = EASB_CheckIcon(pIcon, gpEASBState->uHeapID);
     if (eError != EASB_ERROR_NONE) return eError;
     gpEASBState->pImage = pImage;
     eError = EASB_UpdatePlayTime();
     if (eError == EASB_ERROR_NONE) {
-        eError = fn_8012C6D4(&gpEASBState->totals, &gpEASBState->product, -1, pIcon, pImage);
+        eError = EASB_StartCreate(&gpEASBState->totals, &gpEASBState->product, -1, pIcon, pImage);
     }
     return eError;
 }
@@ -272,7 +275,7 @@ EASBErrorE EASB_DeleteFile(void) {
     if (eError != EASB_ERROR_NONE) {
         return eError;
     } else {
-        eError = fn_8012C73C();
+        eError = EASB_StartDelete();
         return eError;
     }
 }
@@ -287,7 +290,7 @@ EASBErrorE EASB_LoadProducts(void) {
     } else {
         eError = EASB_AllocProductBuffer();
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012C774(gpEASBState->pProductBuffer);
+            eError = EASB_StartLoadProducts(gpEASBState->pProductBuffer);
         }
         return eError;
     }
@@ -312,7 +315,7 @@ EASBErrorE EASB_GetSlotKind(u32* pnSlotKind) {
     if (pnSlotKind == NULL) return EASB_ERROR_NULL_PARAMETERS;
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
-    return fn_8012C888(pnSlotKind);
+    return EASB_GetStorageSlotKind(pnSlotKind);
 }
 
 // Writes the Bio's totals and this game's record to the open file.
@@ -325,7 +328,7 @@ EASBErrorE EASB_SaveFile(EASBImage_t* pImage) {
     } else {
         eError = EASB_UpdatePlayTime();
         if (eError == EASB_ERROR_NONE) {
-            eError = fn_8012C7BC(&gpEASBState->totals, &gpEASBState->product, pImage);
+            eError = EASB_StartSave(&gpEASBState->totals, &gpEASBState->product, pImage);
         }
         return eError;
     }
@@ -345,7 +348,7 @@ EASBErrorE EASB_UpdateOperation(EASBProcessE* peProcess) {
     if (peProcess == NULL) return EASB_ERROR_NULL_PARAMETERS;
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
-    eError = fn_8012C388(peProcess, &nOperation);
+    eError = EASB_StorageUpdate(peProcess, &nOperation);
     if (*peProcess == EASB_PROCESS_COMPLETE) {
         if (eError == EASB_ERROR_NONE && nOperation == EASB_OPERATION_LOAD_PRODUCTS) {
             EASB_UpdateLoadedProducts();
@@ -356,7 +359,7 @@ EASBErrorE EASB_UpdateOperation(EASBProcessE* peProcess) {
         if (eError == EASB_ERROR_NONE && nOperation == EASB_OPERATION_CREATE) {
             EASB_ResetLoadedRecords();
         }
-        if (nOperation == EASB_OPERATION_ERROR && fn_8012CCC0() == EASB_OPERATION_LOAD_PRODUCTS) {
+        if (nOperation == EASB_OPERATION_ERROR && EASB_GetFailedOperation() == EASB_OPERATION_LOAD_PRODUCTS) {
             EASB_FreeProductBuffer();
         }
     }
@@ -407,7 +410,7 @@ EASBErrorE EASB_GetGameLevel(u16* pnLevel) {
         eError = EASB_GetBioLevel(&nLevel, &fProgress);
     }
     if (eError == EASB_ERROR_NONE) {
-        eError = fn_801291A8(nLevel, pProduct->nStartLevel, pnLevel);
+        eError = EASB_BioLevelToGameLevel(nLevel, pProduct->nStartLevel, pnLevel);
     }
     return eError;
 }
@@ -466,17 +469,17 @@ EASBErrorE EASB_AddAccomplishmentAtTime(const u16* szName, u32 nImportance, u16 
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
     if (nImportance > EASB_MAX_IMPORTANCE || nImportance == 0) return EASB_ERROR_INVALID_ACCOMPLISHMENT;
-    if (!fn_801280F8(uLanguage)) return EASB_ERROR_INVALID_LANGUAGE;
-    eError = fn_8012835C(szName, EASB_ACCOMPLISHMENT_NAME_SIZE, &nNameLength);
+    if (!EASB_IsLanguageKnown(uLanguage)) return EASB_ERROR_INVALID_LANGUAGE;
+    eError = EASB_CheckWideString(szName, EASB_ACCOMPLISHMENT_NAME_SIZE, &nNameLength);
     if (eError != EASB_ERROR_NONE) return eError;
-    nTime = fn_80128BC4(nTime);
+    nTime = EASB_ClampTime(nTime);
     memset(&newAccomplishment, 0, sizeof(newAccomplishment));
     newAccomplishment.nTime = nTime;
     newAccomplishment.nImportance = nImportance;
     newAccomplishment.bValid = 1;
     newAccomplishment.uLanguage = uLanguage;
-    fn_80128C4C(newAccomplishment.szName, szName, EASB_ACCOMPLISHMENT_NAME_SIZE);
-    fn_80128F04(newAccomplishment.szName, uLanguage);
+    EASB_CopyWideString(newAccomplishment.szName, szName, EASB_ACCOMPLISHMENT_NAME_SIZE);
+    EASB_SanitizeWideString(newAccomplishment.szName, uLanguage);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         if (gpEASBState->product.aAccomplishments[i].bValid == 0) {
             pSlot = &gpEASBState->product.aAccomplishments[i];
@@ -488,9 +491,10 @@ EASBErrorE EASB_AddAccomplishmentAtTime(const u16* szName, u32 nImportance, u16 
             apList[i] = &gpEASBState->product.aAccomplishments[i];
         }
         apList[EASB_MAX_ACCOMPLISHMENTS] = &newAccomplishment;
-        fn_8012872C(apList, EASB_MAX_ACCOMPLISHMENTS + 1, EASB_SORT_BY_IMPORTANCE);
-        fn_8012872C(&apList[EASB_NUM_TOP_ACCOMPLISHMENTS],
-                    EASB_MAX_ACCOMPLISHMENTS + 1 - EASB_NUM_TOP_ACCOMPLISHMENTS, EASB_SORT_BY_TIME);
+        EASB_SortAccomplishments(apList, EASB_MAX_ACCOMPLISHMENTS + 1, EASB_SORT_BY_IMPORTANCE);
+        EASB_SortAccomplishments(&apList[EASB_NUM_TOP_ACCOMPLISHMENTS],
+                                 EASB_MAX_ACCOMPLISHMENTS + 1 - EASB_NUM_TOP_ACCOMPLISHMENTS,
+                                 EASB_SORT_BY_TIME);
         pSlot = apList[EASB_MAX_ACCOMPLISHMENTS];
         if (pSlot == &newAccomplishment) {
             pSlot = NULL;
@@ -560,7 +564,7 @@ EASBErrorE EASB_GetNumProducts(u8* pnProducts) {
     if (gpEASBState->pProductBuffer == NULL) return EASB_ERROR_PRODUCT_NOT_LOADED;
     *pnProducts = 0;
     for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-        if (fn_80127F88(&gpEASBState->pProductBuffer[i]) == EASB_ERROR_NONE) {
+        if (EASB_CheckProduct(&gpEASBState->pProductBuffer[i]) == EASB_ERROR_NONE) {
             (*pnProducts)++;
         }
     }
@@ -578,7 +582,7 @@ EASBErrorE EASB_GetBioLevel(u16* pnLevel, f32* pfProgress) {
     *pfProgress = 0.0f;
     eError = EASB_UpdatePlayTime();
     if (eError != EASB_ERROR_NONE) return eError;
-    return fn_80128FD4(&gpEASBState->totals, pnLevel, pfProgress);
+    return EASB_CalcBioLevel(&gpEASBState->totals, pnLevel, pfProgress);
 }
 
 // Copies a game's name.
@@ -595,7 +599,7 @@ EASBErrorE EASB_GetProductName(u8 nProduct, char* szName, u32 nSize) {
         if (pProduct == NULL) {
             eError = EASB_ERROR_PRODUCT_NOT_LOADED;
         } else {
-            fn_80128BF8(szName, pProduct->szName, nSize);
+            EASB_CopyString(szName, pProduct->szName, nSize);
         }
     }
     return eError;
@@ -617,10 +621,10 @@ EASBErrorE EASB_GetProductGamesPlayedType(u8 nProduct, u16* szGamesPlayedType, u
     if (eError == EASB_ERROR_NONE) {
         if (pProduct->szGamesPlayedType == NULL) {
             eError = EASB_ERROR_PRODUCT_NOT_LOADED;
-        } else if (!fn_801281B4(pProduct->uGamesPlayedTypeLanguage, aLanguages, nLanguages)) {
+        } else if (!EASB_IsLanguageInList(pProduct->uGamesPlayedTypeLanguage, aLanguages, nLanguages)) {
             eError = EASB_ERROR_INVALID_LANGUAGE;
         } else {
-            fn_80128C4C(szGamesPlayedType, pProduct->szGamesPlayedType, nLength);
+            EASB_CopyWideString(szGamesPlayedType, pProduct->szGamesPlayedType, nLength);
             *puLanguage = pProduct->uGamesPlayedTypeLanguage;
         }
     }
@@ -652,7 +656,8 @@ EASBErrorE EASB_GetProductNextUnlockLevel(u8 nProduct, u16* pnNextUnlockLevel) {
     if (eError != EASB_ERROR_NONE) return eError;
     eError = EASB_FindProduct(nProduct, &pProduct);
     if (eError == EASB_ERROR_NONE) {
-        eError = fn_80129218(pProduct->nNextUnlockLevel, pProduct->nStartLevel, pnNextUnlockLevel);
+        eError = EASB_GameLevelToBioLevel(pProduct->nNextUnlockLevel, pProduct->nStartLevel,
+                                          pnNextUnlockLevel);
     }
     return eError;
 }
@@ -747,16 +752,16 @@ EASBErrorE EASB_GetProductAccomplishment(u8 nProduct, u8 nIndex, EASBSortAccompl
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         apList[i] = &pProduct->aAccomplishments[i];
     }
-    fn_8012872C(apList, EASB_MAX_ACCOMPLISHMENTS, eSort);
+    EASB_SortAccomplishments(apList, EASB_MAX_ACCOMPLISHMENTS, eSort);
     if (!apList[nIndex]->bValid) {
         eError = EASB_ERROR_INVALID_ACCOMPLISHMENT;
     } else if (apList[nIndex]->nTime > EASB_TIME_LAST || apList[nIndex]->nImportance > EASB_MAX_IMPORTANCE) {
         eError = EASB_ERROR_INVALID_ACCOMPLISHMENT;
-    } else if (!fn_801281B4(apList[nIndex]->uLanguage, aLanguages, nLanguages)) {
+    } else if (!EASB_IsLanguageInList(apList[nIndex]->uLanguage, aLanguages, nLanguages)) {
         eError = EASB_ERROR_INVALID_LANGUAGE;
         *pnTime = apList[nIndex]->nTime;
     } else {
-        fn_80128C4C(szName, apList[nIndex]->szName, nLength);
+        EASB_CopyWideString(szName, apList[nIndex]->szName, nLength);
         *puLanguage = apList[nIndex]->uLanguage;
         *pnTime = apList[nIndex]->nTime;
     }
@@ -782,9 +787,9 @@ EASBErrorE EASB_GetNumProductAccomplishments(u8 nProduct, EASBSortAccomplishment
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         apList[i] = &pProduct->aAccomplishments[i];
     }
-    fn_8012872C(apList, EASB_MAX_ACCOMPLISHMENTS, eSort);
+    EASB_SortAccomplishments(apList, EASB_MAX_ACCOMPLISHMENTS, eSort);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
-        if (fn_80128054(apList[i]) == EASB_ERROR_NONE) {
+        if (EASB_CheckAccomplishment(apList[i]) == EASB_ERROR_NONE) {
             *pnCount = *pnCount + 1;
             if (bGap == 1) {
                 eError = EASB_ERROR_UNKNOWN;
@@ -817,7 +822,7 @@ EASBErrorE EASB_ConvertTimeToDuration(u32 nTotalSeconds, u16* pnDays, u8* pnHour
     }
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
-    return fn_8012881C(nTotalSeconds, pnDays, pnHours, pnMinutes, pnSeconds);
+    return EASB_SecondsToDuration(nTotalSeconds, pnDays, pnHours, pnMinutes, pnSeconds);
 }
 
 // Converts a time in seconds since 1970 to a calendar date and time of day.
@@ -831,5 +836,5 @@ EASBErrorE EASB_ConvertTimeToDate(u32 nTime, u16* pnYear, u8* pnMonth, u8* pnDay
     }
     eError = EASB_CheckState(EASB_NEED_ANY);
     if (eError != EASB_ERROR_NONE) return eError;
-    return fn_801288DC(nTime, pnYear, pnMonth, pnDay, pnHours, pnMinutes, pnSeconds);
+    return EASB_SecondsToDate(nTime, pnYear, pnMonth, pnDay, pnHours, pnMinutes, pnSeconds);
 }

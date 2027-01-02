@@ -82,7 +82,7 @@ typedef struct EASBImage_t {
 #define EASB_TIME_FIRST 0x3E122F80  // 2003-01-01 00:00:00
 #define EASB_TIME_LAST 0x63B0CD00   // 2023-01-01 00:00:00
 
-// One accomplishment in a product record (EASBProduct.aAccomplishments). fn_80128054 checks it.
+// One accomplishment in a product record (EASBProduct.aAccomplishments). EASB_CheckAccomplishment checks it.
 typedef struct EASBAccomplishment {
     u16 szName[EASB_ACCOMPLISHMENT_NAME_SIZE];  // 0x00: wide text
     u32 nTime;                      // 0x80: when it was set, within 2003-2023
@@ -118,7 +118,7 @@ LAYOUT_ASSERT(EASBTotals, 0x14);
 typedef struct EASBProduct {
     char szName[EASB_PRODUCT_NAME_SIZE];                // 0x0000: EASBInitParams_t.szProductName
     u16 szGamesPlayedType[EASB_GAMES_PLAYED_TYPE_SIZE]; // 0x0024: EASBInitParams_t.szGamesPlayedType
-    u32 nTime;                      // 0x004C: last update, kept within 2003-2023 by fn_80128BC4
+    u32 nTime;                      // 0x004C: last update, kept within 2003-2023 by EASB_ClampTime
     u32 nGamePlaySeconds;           // 0x0050: play time with EASBState.bInGamePlay set
     u32 nOtherSeconds;              // 0x0054: play time with it clear (menus, pauses)
     u32 nGamesPlayed;               // 0x0058: never below nGamesWon in a valid record
@@ -218,7 +218,7 @@ SFIOCallbacksT* SFIO_spGetCallbacks(void);  // fills in and returns the callback
 typedef struct EASBStorageArgs {
     char* szName;                   // 0x00: the product name the game's record must have (fn_8012AA7C)
     EASBTotals* pTotals;            // 0x04
-    EASBProduct* pProduct;          // 0x08: one record, or fn_8012C774's EASB_MAX_PRODUCTS
+    EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
     EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (fn_8012AE40)
     EASBImage_t* pImage;            // 0x10
     void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
@@ -253,7 +253,7 @@ enum {
 
 extern EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1];
 
-// The storage code's state (gpEASBStorage, 0x1A8 bytes from fn_8012BD0C).
+// The storage code's state (gpEASBStorage, 0x1A8 bytes from EASB_StorageInit).
 typedef struct EASBStorage {
     SFIOCallbacksT callbacks;       // 0x000: a copy of EASBInitParams_t.pCallbacks
     TagFileDescriptorT savedSession;    // 0x044: the open file, kept between operations
@@ -284,52 +284,52 @@ typedef struct EASBStorage {
     EASBStorageArgs args;           // 0x180: the running operation's arguments
     s32 nOperation;                 // 0x19C: EASB_OPERATION_NONE when idle
     s32* pnSteps;                   // 0x1A0: the running operation's steps (EASBStorageOp.anSteps)
-    EASBProcessE eStepProcess;      // 0x1A4: where the running step has got to (fn_8012C388)
+    EASBProcessE eStepProcess;      // 0x1A4: where the running step has got to (EASB_StorageUpdate)
 } EASBStorage;
 LAYOUT_ASSERT(EASBStorage, 0x1A8);
 
 extern EASBStorage* gpEASBStorage;
 
 // EASBStorage.c: the code before EASB.c.
-EASBErrorE fn_80127F88(EASBProduct* pProduct);  // EASB_ERROR_INVALID_PRODUCT if the record is bad
-EASBErrorE fn_80128054(const EASBAccomplishment* pAccomplishment);
-u8 fn_801280F8(u16 uLanguage);      // is it a language the library knows
-u8 fn_801281B4(u16 uLanguage, u16* aLanguages, u8 nLanguages);  // is uLanguage in the list
-EASBErrorE fn_8012835C(const u16* sz, u32 uSize, u32* puLength);
-EASBErrorE fn_801283B0(EASBInitParams_t* pParams);
-void fn_80128488(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGamesPlayedType, u16 uLanguage);
+EASBErrorE EASB_CheckProduct(EASBProduct* pProduct); // EASB_ERROR_INVALID_PRODUCT if the record is bad
+EASBErrorE EASB_CheckAccomplishment(const EASBAccomplishment* pAccomplishment);
+u8 EASB_IsLanguageKnown(u16 uLanguage);
+u8 EASB_IsLanguageInList(u16 uLanguage, u16* aLanguages, u8 nLanguages);
+EASBErrorE EASB_CheckWideString(const u16* sz, u32 uSize, u32* puLength);
+EASBErrorE EASB_CheckInitParams(EASBInitParams_t* pParams);
+void EASB_InitProduct(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGamesPlayedType, u16 uLanguage);
 u32 EASB_AddSaturated(u32 uA, u32 uB);    // uA + uB, saturating at 0xFFFFFFFF
-void fn_80128528(EASBTotals* pTotals, EASBProduct* pProduct);
-void fn_80128624(EASBProduct* aProducts, u32 nCount);          // a shell sort of the records
-void fn_8012872C(EASBAccomplishment** apList, u32 nCount, EASBSortAccomplishmentE eSort);
-s32 fn_80128CA0(char* szA, char* szB, u8 bCase);                // compares two texts (0: same)
-char* fn_80128BF8(char* szDest, char* szSrc, u32 uSize);        // bounded string copy
-u16* fn_80128C4C(u16* szDest, const u16* szSrc, u32 uLength);         // the same for wide text
-void fn_80128EC0(char* sz);
-void fn_80128F04(u16* sz, u16 uLanguage);
-EASBErrorE fn_80128FD4(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress);
-EASBErrorE fn_801291A8(u16 uLevel, u16 u1160, u16* puLevel);
-EASBErrorE fn_80129218(u16 uLevel, u16 u1160, u16* puLevel);
-u32 fn_80128BC4(u32 uTime);         // clamps a time to 2003-01-01..2023-01-01
-EASBErrorE fn_8012881C(u32 uTime, u16* pnDays, u8* pnHours, u8* pnMinutes, u8* pnSeconds);
-EASBErrorE fn_801288DC(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHours, u8* pnMinutes,
-                       u8* pnSeconds);
-EASBErrorE fn_8012C5F8(EASBTotals* pTotals, EASBProduct* pProduct, char* szName);
-EASBErrorE fn_8012C69C(void);
-EASBErrorE fn_8012C73C(void);
-EASBErrorE fn_8012C774(EASBProduct* pProducts);
-EASBErrorE fn_8012C7BC(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage_t* pImage);
-u8 fn_8012C83C(void);
-u8 fn_8012C848(void);
-EASBErrorE fn_8012C854(u8* pnSlot);  // the storage code's slot number (EASB_PRODUCT_NONE: none)
-EASBErrorE fn_8012C888(u32* pOut);
-EASBErrorE fn_80128200(void* pIcon, u32 uHeapID);
-EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOCallbacksT* pCallbacks);
-EASBErrorE fn_8012BE74(void);
-EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation);
-EASBErrorE fn_8012C6D4(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
-                       EASBImage_t* pImage);
-s32 fn_8012CCC0(void);              // the operation that failed (EASBStorage.nLastOperation)
+void EASB_InitTotals(EASBTotals* pTotals, EASBProduct* pProduct);
+void EASB_SortProducts(EASBProduct* aProducts, u32 nCount);    // a shell sort of the records
+void EASB_SortAccomplishments(EASBAccomplishment** apList, u32 nCount, EASBSortAccomplishmentE eSort);
+s32 EASB_CompareStrings(char* szA, char* szB, u8 bCase);        // compares two texts (0: same)
+char* EASB_CopyString(char* szDest, char* szSrc, u32 uSize);    // bounded string copy
+u16* EASB_CopyWideString(u16* szDest, const u16* szSrc, u32 uLength); // the same for wide text
+void EASB_SanitizeString(char* sz);
+void EASB_SanitizeWideString(u16* sz, u16 uLanguage);
+EASBErrorE EASB_CalcBioLevel(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress);
+EASBErrorE EASB_BioLevelToGameLevel(u16 uLevel, u16 u1160, u16* puLevel);
+EASBErrorE EASB_GameLevelToBioLevel(u16 uLevel, u16 u1160, u16* puLevel);
+u32 EASB_ClampTime(u32 uTime);      // clamps a time to 2003-01-01..2023-01-01
+EASBErrorE EASB_SecondsToDuration(u32 uTime, u16* pnDays, u8* pnHours, u8* pnMinutes, u8* pnSeconds);
+EASBErrorE EASB_SecondsToDate(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHours, u8* pnMinutes,
+                              u8* pnSeconds);
+EASBErrorE EASB_StartOpen(EASBTotals* pTotals, EASBProduct* pProduct, char* szName);
+EASBErrorE EASB_StartClose(void);
+EASBErrorE EASB_StartDelete(void);
+EASBErrorE EASB_StartLoadProducts(EASBProduct* pProducts);
+EASBErrorE EASB_StartSave(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage_t* pImage);
+u8 EASB_IsFileOpen(void);
+u8 EASB_CanReopen(void);
+EASBErrorE EASB_GetSlot(u8* pnSlot); // the storage code's slot number (EASB_PRODUCT_NONE: none)
+EASBErrorE EASB_GetStorageSlotKind(u32* pOut);
+EASBErrorE EASB_CheckIcon(void* pIcon, u32 uHeapID);
+EASBErrorE EASB_StorageInit(u32 uHeapID, SFIOCallbacksT* pCallbacks);
+EASBErrorE EASB_StorageShutdown(void);
+EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation);
+EASBErrorE EASB_StartCreate(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
+                            EASBImage_t* pImage);
+s32 EASB_GetFailedOperation(void);  // EASBStorage.nLastOperation
 void fn_8012CCCC(int uHandle);
 
 // EASB.c

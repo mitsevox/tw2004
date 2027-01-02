@@ -194,7 +194,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `if (n > 0) do {...} while (--n > 0);`** gives `mr. rN; ble ... subic. rN; bgt` (char
   ByteSwap_Records 91.7 -> 100).
 - **[verified] In a loop whose condition loads `*p`, write `*p = *p + 1`, not `(*p)++`**: the original
-  reuses the loaded value (EASBStorage fn_8012835C 95.0 -> 100).
+  reuses the loaded value (EASBStorage EASB_CheckWideString 95.0 -> 100).
 - **[verified] A value compared inside a loop is often computed into a local as the loop's first
   statement** (GoARAM fn_800B5E88 94.3 -> 100).
 - **[verified] A call result kept in a named local and copied into the loop counter** (`nFirst = f(); for
@@ -389,7 +389,7 @@ The fixes that come up most often. Each points to its full entry below.
   CourseData GM_GetTotalPar, sweep_800D3208 (99.87 -> 100).
 - **[verified] Split long arithmetic into statements to keep EA's grouping.** `(a + b - 1)` is regrouped
   as `a + (b - 1)`; `u = a + b; u = (u - 1) & ~(a - 1);` keeps it (UMemPool CreateMemPool 84.0 -> 98.9). A
-  `+`/`-` chain of divisions gets reordered the same way (EASBStorage fn_801288DC 96.7 -> 100, five
+  `+`/`-` chain of divisions gets reordered the same way (EASBStorage EASB_SecondsToDate 96.7 -> 100, five
   statements). `d - (d/365)*365` is `d % 365`.
 - **[verified] A ternary loads its else-value first.** `(u > m) ? m : u` -> `(u <= m) ? u : m` when the
   original is `mr r0,m; bgt; mr r0,u` (UStream Stream_StreamLoadFixedSize 99.57 -> 100).
@@ -870,7 +870,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A lone `cmpwi` with no branch at the end of a void function is `if (nErr != 0) return;`.**
   An empty `if (...) {}` is removed entirely. SharedFileIOCallbacks SFIO_vFlushCallback 68.8 -> 100.
 - **[verified] A string copy that walks a copy of its destination returns the destination** (r3 untouched
-  on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage fn_80128BF8 94.3 -> 100).
+  on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage EASB_CopyString 94.3 -> 100).
 - **[verified] A lone flag test before a non-void return is `if (flag) return X; return X;`** (the void
   rule above, for value returns; FE_CrAPDB FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum 88.7 -> 94.0).
 - **[verified] Two null tests that each go straight to the exit are two `return`s, not `||`** (`beq end;
