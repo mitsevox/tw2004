@@ -184,6 +184,7 @@ SunFlr.c	done	4f2a75e4	claude-review
 SunFlr_Gc.c	done	2f287aa6	claude-review
 SwapDisc.c	done	a7aa7545	claude-review
 Swing.c	open		
+Target.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
 TibExt.c	done	6fc1ba70	claude-review
 UAudContainers.c	done	b5058d88	claude-review
@@ -248,7 +249,6 @@ skalib.c	open
 startUp.c	open		
 stateFunc.c	open		
 statemain.c	done	eee7aafb	claude-review
-target.c	open		
 uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
 uiLoadFile.c	done	61b9095c	claude-review
