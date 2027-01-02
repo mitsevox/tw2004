@@ -158,8 +158,8 @@ void FE_CrAP_InitModule(void) {
     gpCrAPStringsObject = NULL;
 }
 
-// Forgets the counts and subcategories last worked out: every entry of the three gpCrAPUnread tables goes
-// to -1.
+// Forgets the counts and subcategories last worked out: every entry of the three gpCrAPUnread tables that
+// they can be in goes to -1.
 static void FE_CrAP_ResetLastCategoryTables(void) {
     int i;
     s32 j;

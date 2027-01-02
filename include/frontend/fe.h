@@ -314,8 +314,8 @@ void FE_lite_vRegisterStreamClients(void);
 
 // Every asset is in one of these categories, and in a subcategory the 'CR_S' strings name. The menus and the
 // functions below find an asset by its category, its subcategory's index there (subCategoryIndex) and its
-// place in that (entryNum). Only the assets for the current gender count. (4 to 6, 9, 11, 16 and 21 to 23
-// have no name here yet.)
+// place in that (entryNum). Only the assets for the current gender count. The numbers up to
+// CRAP_NUM_CATEGORIES that are missing below are categories too.
 typedef enum FE_CrAP_Asset_Category_e {
     CRAP_CATEGORY_HEADWEAR = 0,
     CRAP_CATEGORY_SHIRTS = 1,
@@ -328,7 +328,8 @@ typedef enum FE_CrAP_Asset_Category_e {
     CRAP_CATEGORY_ANIMATIONS = 13,  // its subcategories are the CustomAnim_Category_e
     CRAP_CATEGORY_HAIR_COLOR = 14,
     CRAP_CATEGORY_FACIAL_HAIR_COLOR = 15,
-    CRAP_CATEGORY_LOGOS = 17,       // no assets: its subcategories are the places of gCrAPLogoSetNames
+    CRAP_CATEGORY_LOGOS = 17,       // put on without an asset: its subcategories are the places of
+                                    // gCrAPLogoSetNames (sTurnOnLogo)
     CRAP_CATEGORY_SLIDERS = 18,     // what moving each body slider shows
     CRAP_CATEGORY_JEWELRY = 19,     // and watches
     CRAP_CATEGORY_MISC = 20
@@ -365,8 +366,8 @@ typedef struct FE_CrAP_Asset_t {
     s16  color2;                // 0x046  }
     s16  color3;                // 0x048  }
     s8   aPartValues[6];        // 0x04A  indexed by FE_CrAP_GetPartValue's last argument
-    s8   aColorKind[6];         // 0x050  per color: 0..2 take that color of its first tint
-                                //        (FE_CrAP_GetPartColorRGBA); -1 and others use aColor
+    s8   aColorKind[6];         // 0x050  per color: 0, 1, 2 take the third, second, first color of its
+                                //        first tint (FE_CrAP_GetPartColorRGBA); -1 and others use aColor
     u8   unk56[2];
     u8   aColor[6][4];          // 0x058  its colors, RGBA; assets of a subcategory whose first
                                 //        color differs are different ones
@@ -387,7 +388,8 @@ LAYOUT_ASSERT(FE_CrAP_Asset_t, 0x118);
 typedef enum FE_eCrAP_LockMode {
     CRAP_LOCK_EASBIO_LEVEL = 12,    // by that EA Sports Bio level (EASBio_GetGameLevel)
     CRAP_LOCK_RTE_AWARD = 17,       // by that real-time event award
-    CRAP_LOCK_LINKED = 28           // not locked: it stands for the asset of that ID (sGetLinkedAssetID)
+    CRAP_LOCK_LINKED = 28           // not locked: it stands for that asset of the database
+                                    // (sGetLinkedAssetID)
 } FE_eCrAP_LockMode;
 
 // The Create-A-Player database.
@@ -396,7 +398,8 @@ typedef struct FE_CrAP_DB_t {
     s8   nGender;               // 0x04  the gender of the golfer being created, which picks the assets
                                 //       offered (FE_IsValidCurrentGender)
     u8   unk5[3];
-    FE_CrAP_Asset_t* pAssets;   // 0x08  the 'CR_A' object's data: every asset, by its ID
+    FE_CrAP_Asset_t* pAssets;   // 0x08  the 'CR_A' object's data: every asset (an assetID is its
+                                //       place here)
     char* pStrings;             // 0x0C  } the 'CR_S' object's data (the names the assets use)
     u32  uStringsSize;          // 0x10  } and its size
     u8   bTriggerAnims;         // 0x14  asset animations are on (FE_CrAP_SetTriggerAnims)
