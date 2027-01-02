@@ -1254,7 +1254,7 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     TX_vInitEmptyDataTextureGroup(&pChar->texBank, pChar->pTexEntries, pChar->pPalettes, pChar->pGXObjs,
                                   pChar->pGXTluts, pChar->nTexEntries, pChar->nPalettes);
     pChar->pBank = &pChar->texBank;
-    SkinPart_InitTextures(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
+    SkinPart_InitTextures_Empty(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
     sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
     pChar->hFile = File_Open(pChar->szTexFile);
 }
@@ -2328,7 +2328,7 @@ void Character_InitIG(void) {
 // and the dynamic texture pool.
 void Character_CloseIG(void) {
     SKN_ShutdownTris();
-    SkinPart_Shutdown();
+    SkinPart_Shutdown_Empty();
     AnimStream_Close();
     CharacterSkin_Close();
     CharacterTex_Close();
@@ -2357,7 +2357,7 @@ void Character_InitFE(void) {
 // SKN_Shutdown and HwsRender_FreeVertexBuffer free their buffers.
 void Character_CloseFE(void) {
     CharacterTex_Close();
-    SkinPart_Shutdown();
+    SkinPart_Shutdown_Empty();
     SKN_Shutdown();
     HwsRender_FreeVertexBuffer();
 }

@@ -300,7 +300,8 @@ static void SKN_SwapDesc(SkinDesc* pDesc) {
     void* pDst;
     s32 n;
 
-    if (pDesc->nVersion > 8 || (pDesc->nVersion == 8 && pDesc->nMinorVersion == 1)) {
+    if (pDesc->nVersion > SKINDESC_VERSION
+        || (pDesc->nVersion == SKINDESC_VERSION && pDesc->nMinorVersion == SKINDESC_MINOR_VERSION)) {
         // fake match: this walk alone uses p and j, every other one pData and i.
         p = (u8*)pDesc->pMaterialEntries;
         for (j = 0; j < pDesc->nMaterials; j++) {
@@ -308,7 +309,7 @@ static void SKN_SwapDesc(SkinDesc* pDesc) {
             ByteSwap_Records(&pSrc, &pDst, aMaterialEntryFields, 10, 1);
             p += sizeof(SkinMaterialEntry);
         }
-    } else if (pDesc->nVersion == 8 && pDesc->nMinorVersion == 0) {
+    } else if (pDesc->nVersion == SKINDESC_VERSION && pDesc->nMinorVersion == 0) {
         pData = (u8*)pDesc->pMaterialEntries;
         if (pData != NULL) {
             for (i = 0; i < pDesc->nMaterials; i++) {
@@ -329,7 +330,7 @@ static void SKN_SwapDesc(SkinDesc* pDesc) {
                 pEntry->nFirstUVTransform = old.nFirstUVTransform;
                 pEntry->uvScaleOffset = old.uvScaleOffset;
             }
-            pDesc->nMinorVersion = 1;
+            pDesc->nMinorVersion = SKINDESC_MINOR_VERSION;
         }
     }
 
