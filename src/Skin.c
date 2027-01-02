@@ -190,9 +190,9 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
     LI_ResetLights();
 }
 
-// The course whose lighting entry SKN_DrawCharacter lights a character with: the
-// current course, except on COURSE_SKILLZ (the target games), where the hole picks it: another
-// course's, or an entry no course uses (22 to 24).
+// The course whose lighting entry SKN_DrawCharacter lights a character with: the current course. On
+// COURSE_SKILLZ (the target games) the hole picks it: the first hole keeps Skillz's own entry, the
+// others take another course's or one of the entries no course uses (22 to 24).
 static int SKN_GetLightCourse(void) {
     int nCourse;
 

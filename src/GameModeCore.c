@@ -30,7 +30,7 @@ static GameState gGameState;
 GameState* gpGame = &gGameState;
 u8   gSplitScreen;
 s32  gCurrentPlayer;
-static char gszHoleName[8];                 // GameManager_GetHoleName's answer
+static char gszHoleName[8];                 // "HOLE_01" .. "HOLE_18" (GameManager_GetHoleName)
 
 static void  GM_SetSplitScreen(u8 b);
 static void  GM_BuildDream18(void);
