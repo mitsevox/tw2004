@@ -225,7 +225,8 @@ static void GameMode12_EndHole(void) {
         }
         PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()] =
                 fScoreScale * PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()];
-        GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()], PLAYER(i)->PlayerID);
+        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_SURFACE_POINTS,
+                                PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()], PLAYER(i)->PlayerID);
     }
 }
 
@@ -245,7 +246,8 @@ static void GameMode12_EndGame(void) {
             }
             if (gpSaveData[PLAYER(i)->PlayerID].bActive) {
                 if (nMoney) {
-                    GUI_QueueMessage(0, 0x6A, nMoney, PLAYER(i)->PlayerID);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_STROKE_PLAY, nMoney,
+                                            PLAYER(i)->PlayerID);
                 }
                 GM_Earnings_AwardMoney(i, nMoney, NULL);
             }

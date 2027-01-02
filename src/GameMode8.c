@@ -302,7 +302,7 @@ u8 SpeedGolfMatch_GameFinished(u8 bCheck) {
 // Mode 6's pfnEndGame, for a full round only: the player with more holes won is the winner (player
 // 1 when level), GM_Earnings_GetStrokeWinnings works out the money for the margin, and a human
 // winner with an active profile gets it (GM_Earnings_AwardMoney, money.specialsMoneyThisCourse),
-// with UI message 0x6B for the prize when there is one.
+// with a prize message when there is one.
 void SpeedGolfMatch_EndGame(void) {
     int nPrize;
     int nWinner;
@@ -325,7 +325,7 @@ void SpeedGolfMatch_EndGame(void) {
             nProfile = gPlayers[nWinner].PlayerID;
             if (gpSaveData[nProfile].bActive) {
                 if (nPrize) {
-                    GUI_QueueMessage(0, 0x6B, nPrize, nProfile);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_MATCH_PLAY, nPrize, nProfile);
                 }
                 GM_Earnings_AwardMoney(nWinner, nMoney, NULL);
                 gPlayers[nWinner].money.specialsMoneyThisCourse += nMoney;

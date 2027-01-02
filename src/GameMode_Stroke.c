@@ -226,7 +226,8 @@ static void GameModeStroke_EndGame(void) {
                             bFirstWinner = 0;
                         }
                         if (baseearned) {
-                            GUI_QueueMessage(0, 0x6A, baseearned, userID);
+                            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_STROKE_PLAY, baseearned,
+                                                    userID);
                         }
                         GM_Earnings_AwardMoney(i, totalearned, NULL);
                     }

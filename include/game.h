@@ -33,7 +33,7 @@ typedef struct ReplayBuffer {
     s32  nNumTrophyMessages;    // 0x15234
     s32  nNumUnlockMessages;    // 0x15238
     s32  nNumGolferUnlockMessages;  // 0x1523C
-    s32  nNumUnshownMessages;   // 0x15240
+    s32  nNumMovieMessages;     // 0x15240
     s32  nNumTourAwardMessages; // 0x15244
     s32  nNumMedalMessages;     // 0x15248
     s32  nNumQueue8Messages;    // 0x1524C
@@ -617,35 +617,82 @@ typedef enum GUI_PostShotMessage {
     GUI_POST_SHOT_SHOT_CLOCK3 = 19          // ...three times, which loses the hole
 } GUI_PostShotMessage;
 
+// The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
+typedef enum GUI_MessageQue_t {
+    GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
+    GUI_QUEUE_RECORD = 1,           // a record or a hole contest's result, the place
+    GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
+    GUI_QUEUE_UNLOCK = 3,           // a course or another reward
+    GUI_QUEUE_GOLFER_UNLOCK = 4,    // the golfer
+    GUI_QUEUE_MOVIE = 5,            // movies for a tour win or a region's final; never shown
+    GUI_QUEUE_TOUR_AWARD = 6,       // a PGA TOUR award
+    GUI_QUEUE_MEDAL = 7,            // a Play Now challenge's medal
+    GUI_QUEUE8 = 8,                 // never used
+    GUI_QUEUE9 = 9,                 // never used
+    GUI_QUEUE_EVENT_WON = 10,       // a real-time event is won
+    GUI_QUEUE_LADDER = 11           // a region's final is won
+} GUI_MessageQue_t;
+
+// GUI_QUEUE_PRIZE's messages for what a mode pays. The goals' own are in the earnings table.
+#define GUI_PRIZE_TOUR_CARD      99     // plus the TOUR card level reached
+#define GUI_PRIZE_STROKE_PLAY    106
+#define GUI_PRIZE_MATCH_PLAY     107    // the other head-to-head modes too
+#define GUI_PRIZE_SKINS          108
+#define GUI_PRIZE_LADDER         110
+#define GUI_PRIZE_GOLD_MEDAL     111    // a real-time event too
+#define GUI_PRIZE_SILVER_MEDAL   112
+#define GUI_PRIZE_BRONZE_MEDAL   113
+#define GUI_PRIZE_SURFACE_POINTS 115    // the hole's points, in the mode that pays for surfaces hit
+#define GUI_PRIZE_HOLE_IN_ONE    116
+#define GUI_PRIZE_STABLEFORD     117
+#define GUI_PRIZE_BEST_BALL      118
+
+// GUI_QUEUE_RECORD's messages from here up are the hole contests' results, below it records.
+#define GUI_RECORD_LONGEST_DRIVE_CONTEST  10
+#define GUI_RECORD_CLOSEST_TO_PIN_CONTEST 11
+
+// GAMEMSG_SCORECARD's first value.
+typedef enum GUI_ScoreCardType_t {
+    GUI_SCORECARD_END_OF_HOLE = 1,
+    GUI_SCORECARD_END_OF_GAME = 2
+} GUI_ScoreCardType_t;
+
+// The contest a hole's intro is about.
+typedef enum GUI_HoleContest {
+    GUI_HOLE_CONTEST_LONGEST_DRIVE = 0,
+    GUI_HOLE_CONTEST_CLOSEST_TO_PIN = 1,
+    GUI_HOLE_CONTEST_HOLE_IN_ONE = 2
+} GUI_HoleContest;
+
 void GUI_Init(void);
 void GUI_DeInit(void);
-void GUI_ShowToggleFullScreenUI(u8 b);                 // show or hide the HUD on the single screen
-void GUI_ShowTogglePlayer1UI(u8 b);
-void GUI_ShowTogglePlayer2UI(u8 b);
-void GUI_ToggleUI(int nPlayer, u8 b);    // show or hide a player's HUD
-void GUI_HideAllToggleUI(void);                 // hide every HUD
-u8   GUI_UIVisible(int nPlayer);
-void GUI_PauseMenuClosed(void);
-u8   GUI_IsPauseMenuOpen(void);
-void GUI_StartPostShotUI(int nMsg, int nPlayer, f32 f);
-void GUI_FlagPostShotRequest(void);
-void GUI_AdvancePostShotUI(int nPlayer);
-void GUI_HideAllHelpTips(void);
-u8   GUI_IsPostShotUIAnimating(int nPlayer);          // whether a message or screen still holds the player
-u8   GUI_IsPausedOrPostShotUIAnimating(int nPlayer);
-void GUI_QueueMessage(u32 nQueue, int a, int b, int c);    // add an item to a display queue
-void GUI_GolfersTiedUIMessage(void);
-u8   GUI_GetUIMessageQued(void);                 // whether a queued item, message or deferred screen waits
-u8   GUI_CheckMessageQue(void);                 // the display pump; nonzero while anything is showing
-u8   GUI_ScoreCardUp(void);
-void GUI_BetweenHolesScorecard(u8 bHuman);            // opens the end-of-hole screen, or defers it
-void GUI_SetEndOfHolePending(void);
-void GUI_EndOfGameScorecard(u8 bHuman);            // opens the end-of-round screen, or defers it
-void GUI_SendButtonHeld(int nPlayer);
+void GUI_ShowToggleFullScreenUI(u8 show);
+void GUI_ShowTogglePlayer1UI(u8 show);
+void GUI_ShowTogglePlayer2UI(u8 show);
+void GUI_ToggleUI(int PlayerID, u8 show);
+void GUI_HideAllToggleUI(void);
+u8   GUI_UIVisible(int PlayerID);
 void GUI_OpenPauseMenu(void);
 void GUI_SetEndOfGamePending(void);
-void GUI_PostShotUIStart(int i);
-void GUI_PostShotUIFinished(int i);
+void GUI_PauseMenuClosed(void);
+u8   GUI_IsPauseMenuOpen(void);
+void GUI_StartPostShotUI(int type, f32 yardage, int PlayerID);
+void GUI_FlagPostShotRequest(void);
+void GUI_AdvancePostShotUI(int PlayerID);
+void GUI_HideAllHelpTips(void);
+void GUI_PostShotUIStart(int nDisplay);
+u8   GUI_IsPostShotUIAnimating(int PlayerID);
+void GUI_PostShotUIFinished(int nDisplay);
+u8   GUI_IsPausedOrPostShotUIAnimating(int nPlayer);
+void GUI_QueUIMessageMessage(GUI_MessageQue_t messageType, int param1, int param2, int param3);
+void GUI_GolfersTiedUIMessage(void);
+u8   GUI_GetUIMessageQued(void);
+u8   GUI_CheckMessageQue(void);
+u8   GUI_ScoreCardUp(void);
+void GUI_BetweenHolesScorecard(u8 bModeCard);
+void GUI_SetEndOfHolePending(void);
+void GUI_EndOfGameScorecard(u8 bModeCard);
+void GUI_SendButtonHeld(int nController);
 
 // What GUI_ShowCaddieTipWindow shows.
 #define CADDIETIP_FULL  1       // the full tip in its window, which holds the swing until it closes
@@ -677,9 +724,8 @@ void GUI_CaddieTipWindowIsOpen(void);
 u8   GUI_IsCaddieTipWindowOpen(void);
 void GUI_CaddieTipWindowClosed(void);
 u8   GUI_IsEndGameUiShowing(void);
-void GUI_MoveTargetInfo(int nX, int nY, int nPlayer);
-void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches,
-                          f32 fPowerPercent);
+void GUI_MoveTargetInfo(int x, int y, int PlayerID);
+void GUI_UpdateTargetInfo(f32 yardage, f32 elevfeet, f32 elevinches, f32 powerpercent, int PlayerID);
 void GUI_ShowLessonText(int nText);
 void GUI_DetectControllerPull(void);
 void GUI_OnControllerPresent(int nController);
@@ -688,73 +734,31 @@ u8   GUI_AreTrophysOrRecordsQueued(void);
 void GUI_SetMessageQueHeld(u8 bHeld);
 void GUI_StartAwardUI(void);
 u8   GUI_IsAwardUIAnimating(void);
-void GUI_MuteForScoreCard(void);
-void GUI_SetUnreadFlag(u8 b);
+void GUI_ScorecardForced(void);
+void GUI_EnableKeyPop(u8 bOn);
 
-// The display state (GameUI.c's data). Twelve
-// queues of display items, each with its count; the pump shows the newest item of the first
-// non-empty queue.
-typedef struct UIQueueItem {
-    s32  nMessage;              // 0x0  what to show; the numbers depend on the queue
-    s32  nValue;                // 0x4  the money, the record place or a variant
+// A queued message. What the values mean depends on the queue.
+typedef struct GUI_MessageQueueElement {
+    s32  nMessage;              // 0x0  which message
+    s32  nValue;                // 0x4  the money, the record's place or the like
     s32  nProfile;              // 0x8  the save profile it is for
-} UIQueueItem;
+} GUI_MessageQueueElement;
 
-#define UI_QUEUE_LEN 10         // items a display queue holds
+#define GUI_MAX_QUEUED_MESSAGES 10      // per queue
 
-extern UIQueueItem gPrizeMessages[UI_QUEUE_LEN]; // queue 0 (count gNumPrizeMessages)
-extern UIQueueItem gRecordMessages[UI_QUEUE_LEN]; // queue 1 (gNumRecordMessages)
-extern UIQueueItem gTrophyMessages[UI_QUEUE_LEN]; // queue 2 (gNumTrophyMessages)
-extern UIQueueItem gUnlockMessages[UI_QUEUE_LEN]; // queue 3 (gNumUnlockMessages)
-extern UIQueueItem gGolferUnlockMessages[UI_QUEUE_LEN]; // queue 4 (gNumGolferUnlockMessages)
-extern UIQueueItem gUnshownMessages[UI_QUEUE_LEN]; // queue 5 (gNumUnshownMessages), no duplicates
-extern UIQueueItem gTourAwardMessages[UI_QUEUE_LEN]; // queue 6 (gNumTourAwardMessages)
-extern UIQueueItem gMedalMessages[UI_QUEUE_LEN]; // queue 7 (gNumMedalMessages)
-extern UIQueueItem gQueue8Messages[UI_QUEUE_LEN]; // queue 8 (gNumQueue8Messages)
-extern UIQueueItem gQueue9Messages[UI_QUEUE_LEN]; // queue 9 (gNumQueue9Messages)
-extern UIQueueItem gEventWonMessages[UI_QUEUE_LEN]; // queue 10 (gNumEventWonMessages)
-extern UIQueueItem gLadderMessages[UI_QUEUE_LEN]; // queue 11 (gNumLadderMessages)
-extern u8          gControllerPulled[9];        // per controller: pulled out
-
-extern u8  gbUnreadUIFlag;
-extern u8  gbEndOfHolePending;              // a next hole is pending (end-of-hole screen)
-extern u8  gbEndOfGamePending;              // the round's end is pending (end-of-round screen)
-extern s32 gUnreadUICount;
-extern s32 gNumLadderMessages;
-extern s32 gNumEventWonMessages;
-extern s32 gNumQueue9Messages;
-extern s32 gNumQueue8Messages;
-extern s32 gNumMedalMessages;
-extern s32 gNumTourAwardMessages;
-extern s32 gNumUnshownMessages;
-extern s32 gDeferredPostShotMessage;
-extern s32 gNumGolferUnlockMessages;
-extern s32 gNumUnlockMessages;
-extern s32 gNumTrophyMessages;
-extern s32 gNumPrizeMessages;
+// How many messages each queue holds (saved and put back around a replay).
 extern s32 gNumRecordMessages;
-extern u8  gbMessageQueueHeld;
-extern u8  gbCaddieTipWindowClosed;
-extern u8  gbCaddieTipWindowOpen;
-extern u8  gbUIMessage83Deferred;
-extern u8  gbUIMessage80Deferred;
-extern u8  gbHumanEndOfGameCardDeferred;
-extern u8  gbEndOfGameCardDeferred;
-extern u8  gbHumanEndOfHoleCardDeferred;
-extern u8  gbEndOfHoleCardDeferred;
-extern u32 gUnreadPlayer2HudToggleFrame;    // frame counts when the HUDs last changed
-extern u32 gUnreadPlayer1HudToggleFrame;
-extern u32 gUnreadFullScreenHudToggleFrame;
-extern u8  gbUnreadHudFlag1;
-extern u8  gbUnreadHudFlag2;
-extern u8  gbUnreadHudFlag3;
-extern u8  gbPlayer2HudVisible;             // the HUD on screen 3 (split screen, player 2)
-extern u8  gbPlayer1HudVisible;             // the HUD on screen 2 (split screen, player 1)
-extern u8  gbFullScreenHudVisible;          // the HUD on the single screen
-extern u8  gbAwardUIAnimating;
-extern u8  gbPostShotUIRequested;
-extern u8  gPostShotUIAnimating[3];
-extern u8  gbPauseMenuOpen;
+extern s32 gNumPrizeMessages;
+extern s32 gNumTrophyMessages;
+extern s32 gNumUnlockMessages;
+extern s32 gNumGolferUnlockMessages;
+extern s32 gNumMovieMessages;
+extern s32 gNumTourAwardMessages;
+extern s32 gNumMedalMessages;
+extern s32 gNumQueue8Messages;
+extern s32 gNumQueue9Messages;
+extern s32 gNumEventWonMessages;
+extern s32 gNumLadderMessages;
 
 // GameMessages.c: the messages a round sends its UI. The menus' UI numbers its messages separately.
 typedef enum GameMessage {

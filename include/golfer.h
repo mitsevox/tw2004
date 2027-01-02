@@ -681,6 +681,10 @@ typedef enum ExitMode {
 #define SESSION_QUIT_WAIT         0x1000  // leaving the game stops the menus' audio and waits for the
                                           // textures being loaded
 #define SESSION_DEMO_SETUP        0x4000
+
+// GAME_GLOBALS_t.nPaused.
+#define SESSION_PAUSED                1     // the pause menu, or a menu that uses it
+#define SESSION_PAUSED_FOR_CONTROLLER 2     // until every pulled controller is back; nothing sets it
 #define SESSION_DEMO_STAGED       0x8000  // with SESSION_DEMO_SETUP, a staged demo: every hole is Pebble
                                           // Beach's 18th and the clubface is always square
 #define SESSION_DUMMY_PROFILE     0x20000 // the boot gives player 0 a profile named "Dummy"
@@ -703,9 +707,8 @@ typedef struct GAME_GLOBALS_t {
                                 //        it; set at the end of a game, by the end-of-round screen,
                                 //        a replay, the lessons and the fade to black
     u8   bReplay;               // 0x013  a saved replay is playing: no luck swap, no spin, instant launch
-    s32  nPaused;               // 0x014  0 running, 1 paused (GameUI GUI_OpenPauseMenu), 2 paused
-                                //        for a pulled controller, until every pulled one is back
-                                //        (GUI_OnControllerPresent); GameUICommands.c tests 3 too
+    s32  nPaused;               // 0x014  0 running, else SESSION_PAUSED*; 3 is tested too, but nothing
+                                //        sets it
     f32  fFrameTime;            // 0x018  seconds per frame
     f32  fSecondTimer;          // 0x01C  adds up frame times to raise an event each second (gomainloop.c)
     s32  nFrameCount16ths;      // 0x020  nFrameCount in sixteenths of a frame

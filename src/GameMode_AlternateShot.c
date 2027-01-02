@@ -438,7 +438,7 @@ static void GameModeAlternateShot_EndGame(void) {
                 if (gpSaveData[userID].bActive) {
                     EASBio_SetCurrentGameWon(1);
                     if (totalearned) {
-                        GUI_QueueMessage(0, 0x6B, baseearned, userID);
+                        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_MATCH_PLAY, baseearned, userID);
                         GM_Earnings_AwardMoney(plr, totalearned, NULL);
                         PLAYER(plr)->money.matchPlayMoneyThisCourse += totalearned;
                     }

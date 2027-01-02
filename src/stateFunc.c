@@ -255,7 +255,8 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
                     Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos);
                 }
             } else {
-                Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].ball.vPos);
+                Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim,
+                                                  gPlayers[nPlayer].ball.vPos);
                 bInHand = 1;
             }
         }
@@ -506,15 +507,15 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     gPlayers[nPlayer].delayTime = 0.0f;
     if (gPlayers[nPlayer].usedMulligan == 0 && gpGame->bAllowCaddieTips != 0 && !PLR_IsAIPlayer(nPlayer)) {
         if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsLongestDriveHole()) {
-            GUI_ShowHoleContestIntro(0);
+            GUI_ShowHoleContestIntro(GUI_HOLE_CONTEST_LONGEST_DRIVE);
             GUI_ToggleUI(nPlayer, 0);
             GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsClosestToPinHole()) {
-            GUI_ShowHoleContestIntro(1);
+            GUI_ShowHoleContestIntro(GUI_HOLE_CONTEST_CLOSEST_TO_PIN);
             GUI_ToggleUI(nPlayer, 0);
             GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsHoleInOneHole()) {
-            GUI_ShowHoleContestIntro(2);
+            GUI_ShowHoleContestIntro(GUI_HOLE_CONTEST_HOLE_IN_ONE);
             GUI_ToggleUI(nPlayer, 0);
             GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
         } else {

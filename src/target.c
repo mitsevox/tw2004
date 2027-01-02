@@ -211,7 +211,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         fTilt = 3.0f * fRise;
         fStep = 36.0f * fRise;
     }
-    GUI_UpdateTargetInfo(nPlayer, fDist, fTilt, fStep, fShare);
+    GUI_UpdateTargetInfo(fDist, fTilt, fStep, fShare, nPlayer);
 
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x7F);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
