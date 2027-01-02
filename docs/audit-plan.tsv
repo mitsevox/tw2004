@@ -20,7 +20,7 @@ order	area	file	task	scope	state
 19	Cameras	GoGolfCam.c	chunk 4/6	GolfCamera_InitScoreCardCamera .. GolfCamera_CreateMatrixCamera	done
 20	Cameras	GoGolfCam.c	chunk 5/6	GolfCamera_UpdateMatrixCamera .. GolfCamera_IsPreShotCamReadyForFade	done
 21	Cameras	GoGolfCam.c	chunk 6/6	GolfCamera_ForcePreShotEnding .. GameEffects_IsPredictedGameBreakerOn	done
-22	Cameras	GoGolfCam.c	whole-file review	the whole file	open
+22	Cameras	GoGolfCam.c	whole-file review	the whole file	done
 23	Core services	LLRTClock_Gc.c	pass	the whole file	done
 24	Core services	UByteSwap.c	pass	the whole file	done
 25	Core services	LLMem_Gc.c	pass	the whole file	done
