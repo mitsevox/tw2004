@@ -142,8 +142,8 @@ void LI_vInitGeneralLighting(LightGroup* pGroup, s32 nLights); // take the group
 void LI_FreeGroupLights(LightGroup* pGroup);        // and give them back
 void fn_8006EDC0(LightGroup* pGroup);               // the default lights
 void fn_8006E7A4(LightGroup* pGroup);               // load the group's lights
-void fn_8006EADC(struct TObjectS* pObj);            // give GX the loaded lights, in the object's space
-void fn_8006ED70(void);                             // lighting off
+void LI_LoadObjectLightsToGX(struct TObjectS* pObj); // give GX the loaded lights, in the object's space
+void LI_ResetGXLights(void);                        // lighting off
 void LI_InitLightFogEnvironment_Empty(struct LF_SLightFogEnvironment* pEnv);
 void LI_FreeLightFogEnvironment_Empty(struct LF_SLightFogEnvironment* pEnv);
 void LI_vInitModule(void);

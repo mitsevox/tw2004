@@ -248,7 +248,7 @@ void fn_8006E7A4(LightGroup* pGroup) {
 // Loads the lights for drawing pObj (or, without one, in world space): the ambient colour on channel
 // 4, then each directional light: its direction, turned into pObj's space and through the camera's
 // view, as a position 999999 times as far out with x and z negated, and lit on channel 0.
-void fn_8006EADC(TObject* pObj) {
+void LI_LoadObjectLightsToGX(TObject* pObj) {
     Camera* pCamera = RC_spGetCurrentRenderCtx();
     GXColor colour;
     f32 vPos[4];
@@ -302,7 +302,7 @@ void fn_8006EADC(TObject* pObj) {
 }
 
 // Channel 4 unlit, with a grey ambient colour.
-void fn_8006ED70(void) {
+void LI_ResetGXLights(void) {
     GXColor grey = {0x80, 0x80, 0x80, 0x80};
 
     GXSetChanAmbColor(4, grey);

@@ -349,12 +349,12 @@ void RC_ApplyViewport(void* pRenderCtx) {
 
 // Lighting off after a lit draw: color channel 4 unlit with a gray ambient color.
 void LI_ResetLights(void) {
-    fn_8006ED70();
+    LI_ResetGXLights();
 }
 
 // Loads the lights for drawing pObj, in its space (NULL: in world space).
 void LI_SetObjectLights(TObject* pObj) {
-    fn_8006EADC(pObj);
+    LI_LoadObjectLightsToGX(pObj);
 }
 
 // Loads the current light-fog environment's lights.
