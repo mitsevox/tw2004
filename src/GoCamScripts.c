@@ -880,7 +880,8 @@ static void CamScript_LerpPercentToPinCameras(int ePlayerID, f32* cameraOrigin, 
 
 // CAMINTERP_LERP_FIXED_TARGET: the camera moves on a straight line from the current shot's position to the
 // next one's, while its view direction turns from the one shot's to the other's. The distance to the point
-// looked at goes from the one shot's to the other's as they were before this frame.
+// looked at goes from the one shot's to the other's, each measured from the shot's position this frame to
+// its point of the frame before.
 static void CamScript_LerpFixedTargetCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                              CameraScriptSettings_t* settings, f32* origPos, f32 timeStep) {
     f32 camToLook1[4];
@@ -1037,9 +1038,10 @@ static void CamScript_LerpSwingToBallFlightCameras(int ePlayerID, f32* cameraOri
     settings->fRoll = timeParam * (nextScript->fRoll - script->fRoll) + script->fRoll;
 }
 
-// CAMINTERP_SPLINE: the camera, the point it looks at and the field of view follow splines through the
-// current and next shots (CamScript_SplineCamerasByPositionAndLook), bent by the shots before and after the
-// two; a missing one's place is taken by its neighbor.
+// CAMINTERP_SPLINE, which a fly-by's shots use: the camera's position and its look angles (a fly-by's
+// vLook) follow splines through the current and next shots (CamScript_SplineCamerasByPositionAndLook), bent
+// by the shots before and after the two; a missing one's place is taken by its neighbor. The field of view
+// goes straight from the one shot's to the other's.
 static void CamScript_SplineCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep) {
     f32 pos0[4];
@@ -1173,9 +1175,9 @@ static void CamScript_ArcCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
     settings->fRoll = timeParam * (nextScript->fRoll - script->fRoll) + script->fRoll;
 }
 
-// CAMINTERP_CIRCLE: the camera swings round to the next shot by the blend's middle and back again by its
-// end, round the point looked at, which goes and comes back with it. The roll does not come back: it goes
-// on to twice the way.
+// CAMINTERP_CIRCLE: the camera goes a full turn round the point looked at: to the next shot's position by
+// the blend's middle, then on round the other side to where it started. The point looked at goes to the
+// next shot's and comes back. The roll does not come back: it goes on to twice the way.
 static void CamScript_CircleCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep) {
     f32 lerpVector[4];
@@ -1239,8 +1241,9 @@ static void CamScript_CircleCameras(int ePlayerID, f32* cameraOrigin, f32* lookA
 }
 
 // Picks which way round an arced move swings (nArcDir). CAMINTERP_ARC_ANGLE_DOWN and CAMINTERP_ARC_ANGLE_UP
-// name it, the other way round for a left-handed golfer. Otherwise it is the one way whose halfway
-// point is in bounds, or CAMERA_ARC_EITHER_WAY when both or neither are.
+// name it, the other way round for a left-handed golfer. Otherwise it is the one way whose halfway point is
+// in bounds, or CAMERA_ARC_EITHER_WAY when both or neither are. endPos1OOB and endPos2OOB are set when the
+// point is in bounds.
 static void CamScript_PickArcDirection(CameraScriptSettings_t* settings, f32* lookAt, int ePlayerID,
                                        f32* origPos, f32 timeStep) {
     f32 endPos1[4];

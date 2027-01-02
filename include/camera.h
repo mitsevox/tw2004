@@ -1258,7 +1258,8 @@ u8     CameraScript_FlipCameraForLefty(int nPlayer, CameraChainLink* pShot);
 // ---- the camera scripts (GoCamScripts.c) ----------------------------------------
 
 f32      CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript);
-// cameraOrigin and lookAt are the camera's position and the point it looks at, moved in place.
+// cameraOrigin and lookAt are the camera's position and the point it looks at, moved in place. For
+// CamScript_RunFlybyCamera lookAt holds the camera's look angles instead.
 void     CamScript_RunScript(int ePlayerID, f32* cameraOrigin, f32* lookAt, CameraScriptSettings_t* settings,
                              CameraChainLink* linkStorage, u8 forceReset, f32 timeStep);
 void     CamScript_RunFEScript(int ePlayerID, f32* cameraOrigin, f32* lookAt,
