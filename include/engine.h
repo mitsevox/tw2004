@@ -243,7 +243,7 @@ void Misc_CloseModule(void);            // drops the kept normal value (Misc_Ran
 f32  Misc_RandFuncg(eRandomType type);
 f32  Misc_RandFuncf(eRandomType type);  // a float in [0, 1)
 
-f32  Math_Sqrtf(f32 x);                // square root (Skeleton.c); x itself when x <= 0
+f32  sqrtf(f32 x);                     // square root (Skeleton.c); x itself when x <= 0
 f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
 f32  Math_Floor(f32 x);                // floor, as a float (GoTerrain.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)
@@ -1944,8 +1944,10 @@ LAYOUT_ASSERT(PADStatus, 0xC);
 
 #define INPUT_NUM_PADS 4          // the controller ports
 
-// A pad's sticks and triggers rescaled to 0-255 with a dead zone of 15 (Input_vUpdate); 0x80 is a
-// centred stick, and y grows as the stick is pulled back.
+#define INPUT_STICK_CENTER 0x80   // a stick axis at rest (Controller_StickInfo)
+
+// A pad's sticks and triggers rescaled to 0-255 with a dead zone of 15 (Input_vUpdate). A stick's y
+// grows as it is pulled back.
 typedef struct Controller_StickInfo {
     u8  nSubStickX;               // 0x00  the C stick
     u8  nSubStickY;               // 0x01
@@ -2113,6 +2115,7 @@ typedef enum EVENTID_e {
     kEventID_EndGame = 5,           // the round is over
     kEventID_ShotSetup = 6,
     kEventID_PreSwing = 7,          // the swing state begins, before the backswing
+    kEventID_PracticeSwing = 9,     // a backswing is called off (Swing.c)
     kEventID_HitBall = 10,
     kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
     kEventID_NextClub = 13,         // } the club buttons: one club longer, one shorter
@@ -2132,8 +2135,11 @@ typedef enum EVENTID_e {
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
-    kEventID_TappaTappaTappa = 45,      // a tap of the power boost button in the backswing
-    kEventID_SpinnaSpinnaSpinna = 46,   // a press of the spin button while the ball flies
+    kEventID_SpinWindowFinished = 43,   // a putt is struck (Swing.c)
+    kEventID_BeganBackswing = 44,       // a human's swing starts
+    kEventID_TappaTappaTappa = 45,      // a press for the power boost
+    kEventID_SpinnaSpinnaSpinna = 46,   // a press for spin on the ball in flight
+    kEventID_BeganDownSwing = 47,       // a human's downswing starts
     kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
     kEventID_SlowMotionEnd = 54,
     kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above

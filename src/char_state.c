@@ -395,7 +395,7 @@ static eIGSkaStates CharacterState_UpdateFidgetState(Character* pCharacter) {
                 uFlags = 0;
                 nCount = 0;
                 pCharacter->nIdleFidgets = 0;
-                if (pCharacter->pLib->groups[IGSKA_FIDGET] >= 0) {
+                if (pCharacter->pLib->aGroups[IGSKA_FIDGET] >= 0) {
                     nClub = pCharacter->nClubClass;
                     if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
                         nClub = CLUBCLASS_DRIVER;
@@ -725,11 +725,11 @@ void CharacterState_UpdateSKAState(Character* pCharacter) {
         break;
     }
     if (bTrasitionIK) {
-        SKEL_TransitionIK(pCharacter->pModel->pSkel, !bEnableIK, ikTransitionTime);
+        SKEL_TransitionIK(pCharacter->pModel->pIKSkeleton, !bEnableIK, ikTransitionTime);
     } else if (bEnableIK) {
-        SKEL_SetIKSolutionWeight(pCharacter->pModel->pSkel, 1.0f);
+        SKEL_SetIKSolutionWeight(pCharacter->pModel->pIKSkeleton, 1.0f);
     } else {
-        SKEL_SetIKSolutionWeight(pCharacter->pModel->pSkel, 0.0f);
+        SKEL_SetIKSolutionWeight(pCharacter->pModel->pIKSkeleton, 0.0f);
     }
     pCharacter->nCurState = pCharacter->nTargetState;
     pCharacter->uSKAFlags &= ~CHARSTATE_CHANGE_WAITING;

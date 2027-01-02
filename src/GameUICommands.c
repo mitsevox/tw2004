@@ -1540,7 +1540,7 @@ static void GM_vGetPlayerShotSetup(MsgArg* pArgs, MsgArg* pResult) {
 
     if ((currentState == GS_SHOT_SETUP || currentState == GS_ZOOM || currentState == GS_ELEVATOR ||
          currentState == GS_KNEE_CAM || currentState == GS_SWING) &&
-        gPlayers[pArgs[0].i].swing.nState == SW_IDLE_SWING) {
+        gPlayers[pArgs[0].i].swing.state == SW_IDLE_SWING) {
         pResult->i = 1;
         return;
     }
@@ -1549,9 +1549,9 @@ static void GM_vGetPlayerShotSetup(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 165: whether player pArgs[0] is swinging and has not hit the ball yet.
 static void GM_vGetPlayerBackSwing(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].swing.nState == SW_BACK_FIDGET_SWING ||
-        gPlayers[pArgs[0].i].swing.nState == SW_DOWN_SWING ||
-        gPlayers[pArgs[0].i].swing.nState == SW_BACK_SWING) {
+    if (gPlayers[pArgs[0].i].swing.state == SW_BACK_FIGIT_SWING ||
+        gPlayers[pArgs[0].i].swing.state == SW_DOWN_SWING ||
+        gPlayers[pArgs[0].i].swing.state == SW_BACK_SWING) {
         pResult->i = 1;
         return;
     }

@@ -256,7 +256,7 @@ void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
         LLMath_Add(vLeftAnkle, vRightAnkle, vPos);
         LLMath_Scale(0.5f, vPos, vPos);
     } else {
-        Character_GetBonePos(pChar, 0, vPos);
+        Character_GetBonePos(pChar, SKEL_BONE_ORIGIN, vPos);
     }
     // the ground there: just above that point when it is within 0.25, else just below, else the lowest
     if (bFlat) {

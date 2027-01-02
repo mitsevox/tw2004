@@ -1405,7 +1405,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         }
         break;
     case CAMPOINT_GOLFER_WAIST:
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 1, vBone1);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_ROOT, vBone1);
         vec4flt_Copy3(vBone1, pOut);
         if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {
             CameraScript_OffsetLookVector(pOut, pCam, pShot->fLookUpOffset, -pShot->fLookSideOffset);
@@ -1414,7 +1414,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         }
         break;
     case CAMPOINT_GOLFER_WAIST_LAGGED:
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 1, vBone1);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_ROOT, vBone1);
         if (CameraScript_SnapToScript(pScript, pShot)) {
             vec4flt_Copy3(vBone1, pOut);
             if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {
@@ -1428,7 +1428,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         }
         break;
     case CAMPOINT_GOLFER_HEAD:
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 10, vBone10);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_HEAD, vBone10);
         vec4flt_Copy3(vBone10, pOut);
         if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {
             CameraScript_OffsetLookVector(pOut, pCam, pShot->fLookUpOffset, -pShot->fLookSideOffset);
@@ -1437,7 +1437,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         }
         break;
     case CAMPOINT_GOLFER_HEAD_LAGGED:
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 10, vBone10);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_HEAD, vBone10);
         if (CameraScript_SnapToScript(pScript, pShot)) {
             vec4flt_Copy3(vBone10, pOut);
             if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {

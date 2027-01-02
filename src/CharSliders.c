@@ -401,7 +401,7 @@ static f32 CharSlider_CalculateActualModAmount(f32 start, f32 end, f32 setting, 
 }
 
 // Scales the model's bones: each slider scales the bones of the ranges its value is in.
-static void CharSlider_SetBoneModifiers(CharSlider_SliderDefinitions_t* pSliderDefs, CharModel* pModel) {
+static void CharSlider_SetBoneModifiers(CharSlider_SliderDefinitions_t* pSliderDefs, TSkeleton* pModel) {
     int i;
     int boneRange;
     int boneDef;
@@ -481,7 +481,7 @@ static void CharSlider_SetMorphTargets(CharSlider_SliderDefinitions_t* pSliderDe
 // Reshapes a character's model and skin from numSliders slider values, in percent (the created
 // golfer's SkinChoices.aSliders).
 void CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
-                                                   CharModel* pModel, Skin* pSkin, int numSliders,
+                                                   TSkeleton* pModel, Skin* pSkin, int numSliders,
                                                    s8* sliderValues, TSKABlendData* pNode) {
     if (pModel == NULL || pSkin == NULL || sliderValues == NULL || pSliderDefs == NULL) {
         return;

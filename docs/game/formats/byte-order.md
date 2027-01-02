@@ -46,8 +46,8 @@ Objects delivered by UStream
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |
 | `SKLO` | SkeletalObject_StreamCallback | char.c (sweep block) | swapped: Character_CreateFromMem > BYTESWAP_SWAPDATA | little-endian on disc |
 | `MAL ` | MtaLib_LoadBankCallback | sweep | swapped: MtaLib_LoadBank > ByteSwap_Records | little-endian on disc |
-| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `AnimLib`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
-| `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `ClipBank` is used in place, its clip offsets turned into 32-bit pointers. |
+| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `TSKALibrary`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
+| `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `TSKABank` is used in place, its clip offsets turned into 32-bit pointers. |
 | `stat` | GolferStats_StreamCallback | GamePlayer.c | swapped: GolferStats_ByteSwapClubNames > BYTESWAP_SWAPDATA | yes: copied over `gGolferTable[34]` (`GolferData_t`); only 0x98..0x140 of each record is swapped, in 8-byte units; the u32 at 0x90 is not. A |
 | `rcrd` | RECORDS_LoadFromStream | globals.c | none seen | yes: copied straight over `gSession.aCourseRecord`, big-endian |
 | `ter ` | Ter_HoleDataLoadCallback | GoTerrain.c | none seen | asm |
@@ -113,5 +113,5 @@ Other byte-order facts
 - A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
   width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),
-  Skeleton.c (fn_80028564), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
+  Skeleton.c (SKEL_LoadFromMem), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
   (CharSlider_CreateDefinitionsFromMem), GoGrass.c (Grass_LoadNetworkData).

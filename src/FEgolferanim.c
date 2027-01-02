@@ -1037,12 +1037,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, FESKA_DISPLAY, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < NUM_CLUB_BONES; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == NUM_CLUB_BONES) {
+        if (i == CLUBCLASS_NUM) {
             i = CLUBCLASS_DRIVER;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1062,12 +1062,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, FESKA_DISPLAY, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < NUM_CLUB_BONES; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == NUM_CLUB_BONES) {
+        if (i == CLUBCLASS_NUM) {
             i = CLUBCLASS_DRIVER;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1108,12 +1108,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, FESKA_DISPLAY, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < NUM_CLUB_BONES; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == NUM_CLUB_BONES) {
+        if (i == CLUBCLASS_NUM) {
             i = CLUBCLASS_DRIVER;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1128,35 +1128,35 @@ static void FE_SetupCharState(void) {
 }
 
 // Runs before the golfer's bones are worked out (Character.pfnPreBones). On CRAP_SCREEN_CYCLE his
-// waist is kept over his spot, however the clip moves him, and a club that hangs from the root and the
-// ball in his hand are shifted with it.
+// hips are kept over his spot, however the clip moves him, and a club the clip places
+// (CHARACTER_CLUB_ON_ORIGIN) and the ball in his hand are shifted with them.
 static void FE_CharPositionOverwrite(void) {
     f32 clubPos[4];
     f32 ballPos[4];
-    CharModel* pSkeleton;
-    Bone* waistBone;
-    Bone* clubBone;
-    Bone* ballBone;
+    TSkeleton* pSkeleton;
+    TBone* waistBone;
+    TBone* clubBone;
+    TBone* ballBone;
     u8 ballExists;
 
     pSkeleton = gpCrAPState->pShown->pChar->pModel;
-    waistBone = &pSkeleton->pBones[CharModel_GetBoneIndex(pSkeleton, 1)];
-    clubBone = &pSkeleton->pBones[CharModel_GetBoneIndex(pSkeleton, SKEL_BONE_IGDRIVER)];
-    CharModel_GetBoneIndex(pSkeleton, SKEL_BONE_GBALL1);  // the bone found is not used
+    waistBone = &pSkeleton->pBones[SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_ROOT)];
+    clubBone = &pSkeleton->pBones[SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_IGDRIVER)];
+    SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_GBALL1);  // the bone found is not used
     ballExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
     if (gpCrAPState->bPinnedToSpot == 0) {
         return;
     }
     if (ballExists) {
-        ballBone = &pSkeleton->pBones[CharModel_GetBoneIndex(pSkeleton, SKEL_BONE_GBALL1)];
+        ballBone = &pSkeleton->pBones[SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_GBALL1)];
     }
-    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         LLMath_Subtract(clubBone->vLocalPos, waistBone->vLocalPos, clubPos);
     }
     if (ballExists) {
         LLMath_Subtract(ballBone->vLocalPos, waistBone->vLocalPos, ballPos);
     }
-    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         clubBone->vLocalPos[0] -= clubBone->vLocalPos[0];
         clubBone->vLocalPos[2] -= clubBone->vLocalPos[2];
         clubBone->vLocalPos[3] -= clubBone->vLocalPos[3];
@@ -1169,7 +1169,7 @@ static void FE_CharPositionOverwrite(void) {
     waistBone->vLocalPos[0] -= waistBone->vLocalPos[0];
     waistBone->vLocalPos[2] -= waistBone->vLocalPos[2];
     waistBone->vLocalPos[3] -= waistBone->vLocalPos[3];
-    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         clubBone->vLocalPos[0] += clubPos[0];
         clubBone->vLocalPos[2] += clubPos[2];
         clubBone->vLocalPos[3] += clubPos[3];
@@ -1534,11 +1534,11 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL && anim != NULL) {
         strncpy(szName, anim, sizeof(szName));
         szName[sizeof(szName) - 1] = '\0';
-        pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
+        pClip = SKALIB_FindClipByName(gpCrAPState->pShown->pChar->pLib, szName);
         if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE
             && szName != NULL && szName[0] != '\0') {
             szName[0] = 'f';
-            pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
+            pClip = SKALIB_FindClipByName(gpCrAPState->pShown->pChar->pLib, szName);
         }
         if (pClip == NULL) {
             return 0;

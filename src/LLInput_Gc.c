@@ -117,13 +117,13 @@ static int Input_ScaleStickAxis(int nValue, int nDeadZone, int nMax) {
     if (nValue > nMax) {
         n = 0xFF;
     } else if (nValue > nDeadZone) {
-        n = ((nValue - nDeadZone) << 7) / (nMax - nDeadZone) + 0x80;
+        n = ((nValue - nDeadZone) << 7) / (nMax - nDeadZone) + INPUT_STICK_CENTER;
     } else if (nValue < -nMax) {
         n = 0;
     } else if (nValue < -nDeadZone) {
-        n = ((nValue + nDeadZone) << 7) / (nMax - nDeadZone) + 0x80;
+        n = ((nValue + nDeadZone) << 7) / (nMax - nDeadZone) + INPUT_STICK_CENTER;
     } else {
-        n = 0x80;
+        n = INPUT_STICK_CENTER;
     }
     if (n < 0) {
         return 0;
@@ -234,10 +234,10 @@ void Input_vUpdate(void) {
             // pressed this frame in the low half, held in the high half
             gControllers.auButtons[i] = (uHeld & ~uLastHeld) | (uHeld << 16);
         } else {
-            gControllers.aStickInfo[i].nStickX = 0x80;
-            gControllers.aStickInfo[i].nStickY = 0x80;
-            gControllers.aStickInfo[i].nSubStickX = 0x80;
-            gControllers.aStickInfo[i].nSubStickY = 0x80;
+            gControllers.aStickInfo[i].nStickX = INPUT_STICK_CENTER;
+            gControllers.aStickInfo[i].nStickY = INPUT_STICK_CENTER;
+            gControllers.aStickInfo[i].nSubStickX = INPUT_STICK_CENTER;
+            gControllers.aStickInfo[i].nSubStickY = INPUT_STICK_CENTER;
             gControllers.aStickInfo[i].nTriggerL = 0;
             gControllers.aStickInfo[i].nTriggerR = 0;
             gControllers.auButtons[i] = 0;
