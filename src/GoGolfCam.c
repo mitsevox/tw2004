@@ -2489,7 +2489,7 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pCameraController, int
         }
     }
     if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim)
-         || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
+         || Character_IsAnimationDone(gPlayers[ePlayerID].pCharacterAnim))
         && CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REACTION
         && (pCameraController->script.pShot == NULL
             || (pCameraController->script.pShot->bShowGolfer
@@ -2580,7 +2580,7 @@ void GolfCamera_ProcessInHoleCamera(CameraController_t* pCameraController, int e
         GolfCamera_InitInHoleCamera(pCameraController, ePlayerID);
     }
     if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim)
-         || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
+         || Character_IsAnimationDone(gPlayers[ePlayerID].pCharacterAnim))
         && (CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REACTION
             || CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REMOVE_BALL)
         && (pCameraController->script.pShot == NULL || pCameraController->script.pShot->bShowGolfer)

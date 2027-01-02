@@ -1422,7 +1422,7 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
     }
     if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION) {
         if ((Character_IsAnimationPaused(gPlayers[nPlayer].pCharacterAnim) != 0
-             || fn_80062C10(gPlayers[nPlayer].pCharacterAnim) != 0) &&
+             || Character_IsAnimationDone(gPlayers[nPlayer].pCharacterAnim) != 0) &&
             !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
             GolfCamera_CutToGolferDoneAnimatingCam(pV, nPlayer);
         }
@@ -1495,7 +1495,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         CameraController_SetCameraMode(pV, CAMMODE_POST_SHOT, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
     }
     if ((Character_IsAnimationPaused(gPlayers[nPlayer].pCharacterAnim) != 0
-         || fn_80062C10(gPlayers[nPlayer].pCharacterAnim) != 0) &&
+         || Character_IsAnimationDone(gPlayers[nPlayer].pCharacterAnim) != 0) &&
         CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION
                 && !GolfCamera_IsPostShotCamFinalCutDone(pV)) {
         GolfCamera_CutToGolferDoneAnimatingCam(pV, nPlayer);
@@ -2170,7 +2170,8 @@ static void STATEFUNC_ClearReactionClip(Character* pChar) {
     }
 }
 
-int fn_80062C10(Character* pChar) {
+// Whether the animation has reached its end.
+int Character_IsAnimationDone(Character* pChar) {
     return pChar->anim.uFlags & SKATIME_AT_END;
 }
 
