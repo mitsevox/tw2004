@@ -292,7 +292,7 @@ void Voc_Cycle(void) {
                 if (HwVoice_IsFree(pv->nHwVoice)) {
                     UList_DeleteAt(&pcore->aLists[VOC_STEAL_FIRST], &pv->link);
                     UPool_Free(&pcore->free, (TListSglLink*)pv);
-                    HwVoice_OnVoiceFreed(pv->nHwVoice, pv->flags.b.bLoops != 0);
+                    HwVoice_OnVoiceFreed_Empty(pv->nHwVoice, pv->flags.b.bLoops != 0);
                     if (pv->flags.b.bStream) {
                         pv->flags.b.bHalf = 0;
                         if (pv->uAram != 0) {

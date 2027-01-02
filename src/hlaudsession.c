@@ -57,7 +57,7 @@ void Ses_Exit(u8 subsessID) {
     Mic_ExitSession();
     Rvb_ExitSession_Empty();
     AudAram_ExitSession();
-    AudDma_ExitSession();
+    AudDma_ExitSession_Empty();
     HwVoice_ExitSession();
 }
 

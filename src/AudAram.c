@@ -1,130 +1,124 @@
 // AudAram.c: the sound engine's audio RAM (ARAM): the DMA into it and its heap, which holds a silent block,
-// the eight streamed voices' buffers and the sound banks' samples.
+// the streamed voices' buffers and the sounds' samples.
 
 #include "core/audhardware.h"
 #include "core/goaram.h"
 #include "core/audcontainers.h"
 
-// The sound's ARAM heap (AudAram_InitModule).
-u8     gbAudAramZeroDone;       // set when the silent block's DMA is done
-void*  gpAudAramHeapRecords;    // the heap's bookkeeping: its ARAMHeap and its ARAMBlock records
-u32    gAudAramStreamBuffers;   // the ARAM address of the eight stream buffers
-void*  gpAudAramZeroBuffer;     // the zeroes DMA'd into the silent block, freed once it is done
-u32    gAudAramZeroBlock;       // the silent block's ARAM address
-u32    gAudAramBase;            // the heap's ARAM address
-ARAMHeap* gpAudAramHeap;        // the heap
-s32    gnAudAramStreamBuffersUsed;  // how many of the eight stream buffers are taken
-u32    gAudAramStreamBufferMask;    // which of them are taken (bit n: buffer n)
+u8     gbAudAramSilenceSent;        // the silent block is in ARAM and its zeroes can be freed
+void*  gpAudAramHeapRecords;        // the heap's memory: its ARAMHeap, then its block records
+u32    gAudAramStreamBuffers;       // the ARAM address of the first stream buffer
+void*  gpAudAramZeroBuffer;         // the zeroes sent to the silent block, in main memory
+u32    gAudAramSilence;             // the silent block's ARAM address
+u32    gAudAramBase;                // the heap's ARAM address
+ARAMHeap* gpAudAramHeap;
+s32    gAudAramUnreadBuffersUsed;   // how many stream buffers are taken
+u32    gAudAramStreamBufferMask;    // which ones are taken (bit n: buffer n)
 
-static void   AudAram_ZeroBlockDone(u32 n);
+static void   AudAram_SilenceSentCallback(u32 uOwner);
 
-// Aud_InitOnce's step between the voices and the ARAM heap, next to the DMA functions: nothing to
-// set up; returns 1.
+// The DMA's start-up step in Aud_InitOnce: nothing to do. Always 1.
 u8 AudDma_InitModule(void) {
     return 1;
 }
 
-// Ses_Init's step between the voices and the ARAM heap: nothing to set up; returns 1.
+// The DMA's step in Ses_Init: nothing to do. Always 1.
 u8 AudDma_InitSession(void) {
     return 1;
 }
 
-// The sound session exit's step between the ARAM heap and the voices; empty.
-void AudDma_ExitSession(void) {
+// The DMA's step in Ses_Exit.
+void AudDma_ExitSession_Empty(void) {
 }
 
-// DMA nLen bytes at pSrc into ARAM at uAram, the CPU cache written back first; pfnDone(n) is called
-// when it is done (NULL: no call), and n is also the transfer's owner for AudDma_CancelOwner.
-// Returns 1.
-int AudDma_ToAram(u32 uAram, void* pSrc, int nLen, void (*pfnDone)(u32 n), int n) {
+// Queues a DMA of nLen bytes at pSrc to ARAM address uAram. pfnDone (or NULL) is called with nOwner once it
+// is done; AudDma_CancelOwner cancels by nOwner. Always 1.
+int AudDma_ToAram(u32 uAram, void* pSrc, int nLen, void (*pfnDone)(u32 uOwner), int nOwner) {
     AudDma_CacheBeforeTransfer(pSrc, nLen, ARQ_TYPE_MRAM_TO_ARAM);
-    GoARAM_QueueTransfer((u32)pSrc, uAram, nLen, ARQ_TYPE_MRAM_TO_ARAM, ARQ_PRIORITY_HIGH, pfnDone, n,
+    GoARAM_QueueTransfer((u32)pSrc, uAram, nLen, ARQ_TYPE_MRAM_TO_ARAM, ARQ_PRIORITY_HIGH, pfnDone, nOwner,
                          ARAM_TRANSFER_RELEASE_WHEN_DONE | ARAM_TRANSFER_CANCELLABLE);
     AudDma_CacheAfterTransfer(pSrc, nLen, ARQ_TYPE_MRAM_TO_ARAM);
     return 1;
 }
 
-// Cancel the queued ARAM transfers whose owner is pOwner (AudDma_ToAram's n).
+// Cancels the DMAs queued with pOwner as their owner.
 void AudDma_CancelOwner(void* pOwner) {
     GoARAM_CancelTransfers((u32)pOwner);
 }
 
-// After a DMA between main memory and ARAM: when the data came into main memory, drop the CPU
-// cache over it so the CPU reads the new bytes.
-void AudDma_CacheAfterTransfer(void* p, u32 uLen, int nDir) {
-    switch (nDir) {
+// The CPU cache's part after a DMA: drops it over data that came in from ARAM, so that the CPU reads the
+// new bytes.
+void AudDma_CacheAfterTransfer(void* pData, u32 uLen, int nType) {
+    switch (nType) {
     case ARQ_TYPE_MRAM_TO_ARAM:
         break;
     case ARQ_TYPE_ARAM_TO_MRAM:
-        DCInvalidateRange(p, uLen);
+        DCInvalidateRange(pData, uLen);
         break;
     }
 }
 
-// Before a DMA: going out, write the cache back so the DMA sees the data; coming in, drop the
-// cache over the destination.
-void AudDma_CacheBeforeTransfer(void* p, u32 uLen, int nDir) {
-    switch (nDir) {
+// The CPU cache's part before a DMA: writes it back over data going out, so that the DMA sees it, and drops
+// it where data is to come in.
+void AudDma_CacheBeforeTransfer(void* pData, u32 uLen, int nType) {
+    switch (nType) {
     case ARQ_TYPE_MRAM_TO_ARAM:
-        DCStoreRange(p, uLen);
+        DCStoreRange(pData, uLen);
         break;
     case ARQ_TYPE_ARAM_TO_MRAM:
-        DCInvalidateRange(p, uLen);
+        DCInvalidateRange(pData, uLen);
         break;
     }
 }
 
-// AudAram_InitModule's DMA callback: the silent block is filled, its zero buffer can go.
-static void AudAram_ZeroBlockDone(u32 n) {
-    gbAudAramZeroDone = 1;
+// The silent block's zeroes have reached ARAM.
+static void AudAram_SilenceSentCallback(u32 uOwner) {
+    gbAudAramSilenceSent = 1;
 }
 
-// Aud_InitOnce's step for the sound's ARAM: take ARAM_HEAP_SIZE bytes for its heap, put a silent
-// block of ARAM_ZERO_SIZE bytes at the start (DMA'd from a zeroed buffer; AudAram_ZeroBlockDone),
-// then the eight stream buffers (AudAram_AllocStreamBuffer). Returns 1.
+// The ARAM's start-up step in Aud_InitOnce: sets the heap up, with the silent block and the stream buffers
+// at its start. Always 1.
 u8 AudAram_InitModule(void) {
     gAudAramBase = GoARAM_Alloc(ARAM_HEAP_SIZE);
     gpAudAramHeapRecords = AudMem_Alloc(sizeof(ARAMHeap) + ARAM_HEAP_NUM_BLOCKS * sizeof(ARAMBlock));
     gpAudAramHeap = GoARAM_HeapInit(ARAM_HEAP_SIZE, gAudAramBase, ARAM_HEAP_NUM_BLOCKS, gpAudAramHeapRecords);
-    gAudAramZeroBlock = GoARAM_HeapAlloc(gpAudAramHeap, ARAM_ZERO_SIZE, 32);
-    gpAudAramZeroBuffer = Mem_AllocFunc(ARAM_ZERO_SIZE, 32, 1);
-    Mem_set(gpAudAramZeroBuffer, 0, ARAM_ZERO_SIZE);
-    AudDma_ToAram(gAudAramZeroBlock, gpAudAramZeroBuffer, ARAM_ZERO_SIZE, AudAram_ZeroBlockDone, 0);
+    gAudAramSilence = GoARAM_HeapAlloc(gpAudAramHeap, ARAM_SILENCE_SIZE, 32);
+    gpAudAramZeroBuffer = Mem_AllocFunc(ARAM_SILENCE_SIZE, 32, 1);
+    Mem_set(gpAudAramZeroBuffer, 0, ARAM_SILENCE_SIZE);
+    AudDma_ToAram(gAudAramSilence, gpAudAramZeroBuffer, ARAM_SILENCE_SIZE, AudAram_SilenceSentCallback, 0);
     gAudAramStreamBuffers = GoARAM_HeapAlloc(gpAudAramHeap, ARAM_STREAM_BUFFERS_SIZE, 32);
     return 1;
 }
 
-// Ses_Init's step for the ARAM heap: free the silent block's zero buffer if its DMA is done.
-// Returns 1.
+// The ARAM's step in Ses_Init: frees the silent block's zeroes once they have been sent. Always 1.
 u8 AudAram_InitSession(void) {
-    if (gbAudAramZeroDone) {
-        gbAudAramZeroDone = 0;
+    if (gbAudAramSilenceSent) {
+        gbAudAramSilenceSent = 0;
         Mem_FreeFunc(gpAudAramZeroBuffer);
     }
     return 1;
 }
 
-// The sound session exit's step for the ARAM heap: the same as AudAram_InitSession.
+// The ARAM's step in Ses_Exit: the same.
 void AudAram_ExitSession(void) {
-    if (gbAudAramZeroDone) {
-        gbAudAramZeroDone = 0;
+    if (gbAudAramSilenceSent) {
+        gbAudAramSilenceSent = 0;
         Mem_FreeFunc(gpAudAramZeroBuffer);
     }
 }
 
-// Take uSize bytes (rounded up to 32) from the sound's ARAM heap, 32-byte aligned; returns the ARAM
-// address.
+// Takes uSize bytes of the heap, rounded up to a multiple of 32, and returns their ARAM address.
 u32 AudAram_Alloc(u32 uSize) {
     return GoARAM_HeapAlloc(gpAudAramHeap, (uSize + 31) & ~31, 32);
 }
 
-// Give an AudAram_Alloc block back.
+// Gives back a block AudAram_Alloc took.
 void AudAram_Free(u32 uAddr) {
     GoARAM_HeapFree(gpAudAramHeap, uAddr);
 }
 
-// Take the first free one of the eight stream buffers (Voc_Alloc, for a streamed
-// voice); returns its ARAM address.
+// Takes the first free stream buffer and returns its ARAM address; with all of them taken, the address of
+// their end.
 u32 AudAram_AllocStreamBuffer(void) {
     u32 uAddr;
     u32 uBit = 1;
@@ -132,26 +126,25 @@ u32 AudAram_AllocStreamBuffer(void) {
          uAddr += ARAM_STREAM_BUFFER_SIZE) {
         if (!(gAudAramStreamBufferMask & uBit)) {
             gAudAramStreamBufferMask |= uBit;
-            gnAudAramStreamBuffersUsed++;
+            gAudAramUnreadBuffersUsed++;
             return uAddr;
         }
         uBit <<= 1;
     }
-    // all eight are taken: the answer is the end of the buffers, not 0
     return uAddr;
 }
 
-// Give a stream buffer (AudAram_AllocStreamBuffer) back.
+// Gives back the stream buffer at uAddr.
 void AudAram_FreeStreamBuffer(u32 uAddr) {
     u32 uBit = uAddr - gAudAramStreamBuffers;
     uBit /= ARAM_STREAM_BUFFER_SIZE;
     uBit = 1 << uBit;
     gAudAramStreamBufferMask &= ~uBit;
-    gnAudAramStreamBuffersUsed--;
+    gAudAramUnreadBuffersUsed--;
 }
 
-// The ARAM address of the movie sound's buffers, a fixed 0x4400 (not from the heap): Mov_Init puts
-// the left channel there and the right after it.
+// The ARAM address of a movie's sound (Mov_Init puts the left channel's ring there, then the right one's):
+// the start of the stream buffers, which are not marked as taken.
 int AudAram_GetMovieBuffer(void) {
-    return 0x4400;
+    return ARAM_STREAM_START;
 }

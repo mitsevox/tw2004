@@ -41,8 +41,8 @@ void*  gpLegalPicture;          // the first 'LEGL' object's copy (Startup_LoadL
 void*  gpLegalPicture2;         // the second one's (nothing reads it)
 u32    gLegalPictureSize;       // the first one's size
 u32    gLegalPicture2Size;      // the second one's
-s32    gnLegalPictures;         // how many it has kept, 0..2
-u8     gbStartupCardUserLoaded; // MC_LoadInitialUser's answer (Startup_LoadFromCard); never read
+s32    gNumLegalPictures;       // how many it has kept, 0..2
+u8     gbStartupUnreadUserLoaded; // MC_LoadInitialUser's answer (Startup_LoadFromCard); never read
 
 // Start-up message 19's work: skip the boot-time load (Startup_LoadFromCard then only sends hint
 // 0x86) until the next card check (Startup_ReadCardStatus) sets gbStartupCardLoad again.
@@ -53,7 +53,7 @@ void Startup_SkipCardLoad(void) {
 // Start-up message 6's work, the boot-time load: when Startup_SkipCardLoad has cleared
 // gbStartupCardLoad, only send hint 0x86 (the one MC_LoadOptionsFromFirstCardFound sends when it finds
 // no save); else load the options from the first card with a good save, then the last user
-// (MC_LoadInitialUser; its answer goes to gbStartupCardUserLoaded, which nothing reads).
+// (MC_LoadInitialUser; its answer goes to gbStartupUnreadUserLoaded, which nothing reads).
 void Startup_LoadFromCard(void) {
     MsgArg arg;
     if (!gbStartupCardLoad) {
@@ -63,7 +63,7 @@ void Startup_LoadFromCard(void) {
     }
     MC_Connect();
     MC_LoadOptionsFromFirstCardFound();
-    gbStartupCardUserLoaded = MC_LoadInitialUser();
+    gbStartupUnreadUserLoaded = MC_LoadInitialUser();
     MC_Disconnect();
 }
 
@@ -495,7 +495,7 @@ void Startup_Update(void) {
 // Register the stream handler for the 'LEGL' (legal screen) pictures, Startup_LoadLegalPicture, and
 // start its count again.
 void startup_RegisterStreamClients(void) {
-    gnLegalPictures = 0;
+    gNumLegalPictures = 0;
     Stream_RegisterLoadChunkCallback('LEGL', Startup_LoadLegalPicture);
 }
 
@@ -509,16 +509,16 @@ void startup_UnregisterStreamClients(void) {
 // gets 128 more).
 static void Startup_LoadLegalPicture(TStreamData* pObject) {
     s32 nPad = 128 - (s32)pObject->uSize % 128;
-    if (gnLegalPictures == 0) {
+    if (gNumLegalPictures == 0) {
         gLegalPictureSize = pObject->uSize + nPad;
         gpLegalPicture = Circular_MemAllocFunc(gLegalPictureSize, MEMTYPE_LOW, 16, "startUp.c", 882);
         Mem_cpy(gpLegalPicture, pObject->pData, gLegalPictureSize);
-        gnLegalPictures++;
-    } else if (gnLegalPictures == 1) {
+        gNumLegalPictures++;
+    } else if (gNumLegalPictures == 1) {
         gLegalPicture2Size = pObject->uSize + nPad;
         gpLegalPicture2 = Circular_MemAllocFunc(gLegalPicture2Size, MEMTYPE_LOW, 16, "startUp.c", 891);
         Mem_cpy(gpLegalPicture2, pObject->pData, gLegalPicture2Size);
-        gnLegalPictures++;
+        gNumLegalPictures++;
     }
     Circular_MemFreeFunc(pObject);
 }
