@@ -249,7 +249,7 @@ uiEATrax.c	done	23240ea3	claude-review
 uiLoadFile.c	done	61b9095c	claude-review
 uiObject.c	open		
 uiPicture.c	done	98a74091	claude-review
-uiProcessInterface.c	open		
+uiProcessInterface.c	done	013bc327	claude-review
 uiProcessPolygon.c	open		
 uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
