@@ -507,7 +507,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
     pTerrainGameData = Ter_GetTGD();
     if (pTerrainGameData != NULL) {
         if (CameraScript_SnapToScript(settings, link) && link != settings->pNextShot) {
-            if (Game_GetCourse() == 12 && Game_GetCurHoleNum() == 10) {
+            if (Game_GetCourse() == COURSE_HIGHLANDS && Game_GetCurHoleNum() == 10) {
                 LLMath_Subtract3(&pTerrainGameData->tee[gSession.nTeeSet[ePlayerID]].x, position, vTeeOffset);
                 vTeeOffset[1] = 0.0f;
                 if ((f32)Math_Sqrt(LLMath_LengthSquared3(vTeeOffset)) < 40.0f) {

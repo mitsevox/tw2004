@@ -238,7 +238,7 @@ enum {
     VARIATION_IN_ORDER = 4              // the next one; higher values do the same
 };
 
-#define VARSET_NONE         0xFF    // TTrack.nVarSet: no set is forced
+#define VARSET_NONE         0xFF    // no set of variations (TTrack.nVarSet: none is forced)
 
 // The template a track plays: one of a bank sound's tracks (TEmitter.aTracks, 0x1C bytes).
 typedef struct TTrack {

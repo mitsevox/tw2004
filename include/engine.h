@@ -2081,7 +2081,7 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 
 void Aud_ExitSession(u8 subsessID);         // GameAudio.c
 int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_ReInit; returns 1
-void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitters and the queued sound
+void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the engine and the queued commentary
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 

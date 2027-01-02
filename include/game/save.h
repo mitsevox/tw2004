@@ -20,6 +20,7 @@ typedef enum GM_CourseType_t {
     COURSE_PENGUIN_FALLS = 4,
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_SKILLZ = 7,              // "Skillz": the target games
+    COURSE_HIGHLANDS = 12,
     COURSE_TORREY_PINES = 14,
     COURSE_SAINTANDREWS = 15,
     COURSE_WALLABY_CREEK = 18,

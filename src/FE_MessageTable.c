@@ -4891,7 +4891,7 @@ static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 320: sets the music options from the menus' choices: the four music rows' switches
 // (gSession.options.abRowOn) from pArgs[0..3] (1 on, 2 off; any other value leaves the row as it is),
 // option bEATraxOption from pArgs[4] (1 on) and option nEATraxOption from pArgs[5]; then the music is
-// picked again (Gaud_SetStreamingContext).
+// picked again (SetStreamingContext).
 static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
@@ -4907,7 +4907,7 @@ static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     }
     gSession.options.bEATraxOption = pArgs[4].i == 1;
     gSession.options.nEATraxOption = pArgs[5].i;
-    Gaud_SetStreamingContext();
+    SetStreamingContext();
 }
 
 // Front-end message 321: whether choice pArgs[0] can be picked: 1 always; 2 once a loaded profile
@@ -5982,16 +5982,16 @@ static void GM_vTrophyRoomGetStatus(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage715_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 727, music commands by pArgs[0]: 0 switches music row 0 and its track pArgs[1]
-// on and plays that track (Gaud_StartMusic, play list 13) after re-picking the stream; 1 stops the
-// music; 2 restarts it (Gaud_RestartMusic) unless music is playing.
+// Front-end message 727, music commands by pArgs[0]: 0 switches the front end's music row and its track
+// pArgs[1] on and plays that track (Gaud_StartMusic, play list 13) after re-picking the stream; 1 stops
+// the music; 2 restarts it (Gaud_RestartMusic) unless music is playing.
 static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        gSession.options.abRowOn[0] = 1;
-        gSession.options.abTrackOn[0][pArgs[1].i] = 1;
+        gSession.options.abRowOn[MUSIC_ROW_FRONT_END] = 1;
+        gSession.options.abTrackOn[MUSIC_ROW_FRONT_END][pArgs[1].i] = 1;
         Gaud_StopMusic();
-        Gaud_SetStreamingContext();
+        SetStreamingContext();
         Gaud_StartMusic(13, (u16)pArgs[1].i);
         break;
     case 1:
