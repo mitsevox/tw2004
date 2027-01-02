@@ -153,8 +153,8 @@ static u8 Aud_InitOnce(u8 nRate) {
 }
 
 // Pauses (b 1) or resumes (b 0) all sound. b2 is the disc's spin-up delay: the disc-error check
-// (DiscErrorMessages.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the streamed
-// voices paused for Stm_Tick to resume once the drive is fine (Voc_PauseAll).
+// (DiscErrorMessages.c's DiscError_WaitForDrive) passes 1, this file 0; with it, resuming leaves the
+// streamed voices paused for Stm_Tick to resume once the drive is fine (Voc_PauseAll).
 void Aud_Pause(u8 b, u8 b2) {
     Ses_Pause(b, b2);
 }
@@ -973,13 +973,13 @@ void Gaud_UpdtSwing(u8 nPlayer) {
 
 // The club hits the ball (the swing states, and Gaud_ExitSpecialShot when it was held back). While
 // lbl_80282034 counts down after Gaud_InitSpecialShot, plays only the special camera's sound (track
-// 4 of the effects pair: range 1, or by camera kind on the last count; kind 11 starts slow motion
-// instead). Otherwise the hit sound, track 1 of the swing emitter at the ball: its variation range
-// by club (lbl_80183AD8), its variation by lie (lbl_80183AF4; variation 5 in modes 22 and 26 when
-// the shot's power is over 1), twice as loud after a special swing camera, which adds its whoosh
-// (track 5 of the effects pair). A scripted GameBreaker starts the slow-motion sound; otherwise a
-// crowd reaction held back meanwhile plays now. Marks the swing for the crowd build-up
-// (lbl_80282033).
+// 4 of the effects pair: range 1, or by camera kind on the last count;
+// SPECIALSWING_SUPER_SWING starts slow motion instead). Otherwise the hit sound, track 1 of the swing
+// emitter at the ball: its variation range by club (lbl_80183AD8), its variation by lie (lbl_80183AF4;
+// variation 5 in modes 22 and 26 when the shot's power is over 1), twice as loud after a special swing
+// camera, which adds its whoosh (track 5 of the effects pair). A scripted GameBreaker starts the
+// slow-motion sound; otherwise a crowd reaction held back meanwhile plays now. Marks the swing for the
+// crowd build-up (lbl_80282033).
 void Gaud_SwingBallHit(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
@@ -1010,14 +1010,14 @@ void Gaud_SwingBallHit(u8 nPlayer) {
         n = 1;
         if (lbl_80282034 == 1) {
             switch (nKind) {
-            case 2:
+            case SPECIALSWING_3_SWINGS:
                 n = 2;
                 break;
-            case 5:
-            case 8:
+            case SPECIALSWING_2_SWINGS:
+            case SPECIALSWING_3_SWINGS_SLOW_LAST:
                 n = 3;
                 break;
-            case 11:
+            case SPECIALSWING_SUPER_SWING:
                 nCrowd = 1;
                 if (gPlayers[nPlayer].pCharacterAnim != NULL) {
                     pClip = gPlayers[nPlayer].pCharacterAnim->pCurClip;
@@ -1046,7 +1046,7 @@ void Gaud_SwingBallHit(u8 nPlayer) {
         return;
     }
     if (lbl_80282032) {
-        if (nKind == 11) {
+        if (nKind == SPECIALSWING_SUPER_SWING) {
             Aud_EmiSetTrackVarRange(nIdA, 5, 2);
             Aud_EmiSetTrackVarRange(nIdB, 5, 2);
         } else {
@@ -1082,8 +1082,8 @@ void Gaud_SwingBallHit(u8 nPlayer) {
 // (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
 // at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
 // On hole 3 of Skillz a surface with a swing sound plays that instead, under alias 4, at
-// up to twice the volume. In the long-drive modes (22, 26) GameMode26.c's GameMode26_BallBounceSound is told.
-// Always ends the top-of-arc build-up.
+// up to twice the volume. In the long-drive modes (22, 26) GameMode26.c's GameMode26_BallBounceSound is
+// told. Always ends the top-of-arc build-up.
 void Gaud_BallBounce(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
@@ -1400,9 +1400,9 @@ void Gaud_ExitCamZoom(u8 nPlayer) {
     Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 0, 0);
 }
 
-// A special swing camera starts (camera 0's kind, View.nSpecialSwingType). Outside speed golf
+// A special swing camera starts (view 0's, View.nSpecialSwingType). Outside speed golf
 // (modes 6 to 8) it mutes the high channels and, by kind, plays a swoosh (a variation range of
-// track 1 on view 0's emitters 2 and 3), the slow-motion sound or kind 7's sounds; lbl_80282034
+// track 1 on view 0's emitters 2 and 3), the slow-motion sound or the heartbeat camera's; lbl_80282034
 // tells Gaud_SwingBallHit what to play on the next swing sounds.
 void Gaud_InitSpecialShot(u8 nPlayer) {
     GameAudioView* pView;
@@ -1417,25 +1417,25 @@ void Gaud_InitSpecialShot(u8 nPlayer) {
     if (GM_GetModeType() < GM_SpeedGolfMatch_mode || GM_GetModeType() > GM_SpeedGolf_mode) {
         Aud_Mute(0, 1);
         switch (nKind) {
-        case 1:
-        case 6:
+        case SPECIALSWING_MATRIX:
+        case SPECIALSWING_MATRIX_REVERSE:
             lbl_80282034 = 1;
             break;
-        case 13:
-        case 14:
+        case SPECIALSWING_SUPER_ZOOM:
+        case SPECIALSWING_SUPER_ZOOM_REVERSE:
             n = 2;
             lbl_80282034 = 1;
             break;
-        case 15:
-        case 16:
+        case SPECIALSWING_SLOW_BACKSWING:
+        case SPECIALSWING_SLOW_DOWNSWING:
             Gaud_InitSlowMo(nPlayer, 2);
             lbl_80282034 = 1;
             break;
-        case 4:
+        case SPECIALSWING_3SCREEN:
             bPlay = 0;
             lbl_80282034 = 1;
             break;
-        case 7:
+        case SPECIALSWING_HEART_BEAT:
             Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 2, 1);
             Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 2, 1);
             Aud_EmiSetTrackVarRange(pView->nEffectsEmitterLeft, 6, 5);
@@ -1448,21 +1448,21 @@ void Gaud_InitSpecialShot(u8 nPlayer) {
             bPlay = 0;
             lbl_80282034 = 1;
             break;
-        case 9:
+        case SPECIALSWING_9SCREEN:
             bPlay = 0;
             lbl_80282034 = 1;
             break;
-        case 10:
+        case SPECIALSWING_MATRIX_LONG:
             n = 1;
             lbl_80282034 = 1;
             break;
-        case 2:
-        case 8:
-        case 11:
+        case SPECIALSWING_3_SWINGS:
+        case SPECIALSWING_3_SWINGS_SLOW_LAST:
+        case SPECIALSWING_SUPER_SWING:
             bPlay = 0;
             lbl_80282034 = 3;
             break;
-        case 5:
+        case SPECIALSWING_2_SWINGS:
             bPlay = 0;
             lbl_80282034 = 2;
             break;
@@ -1481,17 +1481,17 @@ void Gaud_InitSpecialShot(u8 nPlayer) {
     }
 }
 
-// For the comic-book camera (kinds 4 and 9), the sound of panel n: variation range n (n + 4 for
-// kind 4) of track 6 on the view's emitters 2 and 3.
+// For the comic-book camera (SPECIALSWING_3SCREEN and SPECIALSWING_9SCREEN), the sound of panel n:
+// variation range n (n + 4 for three panels) of track 6 on the view's emitters 2 and 3.
 void Gaud_UpdtSpecialShot(u8 nPlayer, u8 n) {
     GameAudioView* pView;
 
     pView = &gGameAudioViews[gPlayers[nPlayer].viewControllerID[0]];
     switch (GolfCamera_GetSpecialSwingType(ViewController_GetCameraControl(0))) {
-    case 4:
+    case SPECIALSWING_3SCREEN:
         n += 4;
         // fall through
-    case 9:
+    case SPECIALSWING_9SCREEN:
         Aud_EmiSetTrackVarRange(pView->nEffectsEmitterLeft, 6, n);
         Aud_EmiSetTrackVarRange(pView->nEffectsEmitterRight, 6, n);
         Aud_EmiSetTrackVariation(pView->nEffectsEmitterLeft, 6, 0);
@@ -1502,8 +1502,9 @@ void Gaud_UpdtSpecialShot(u8 nPlayer, u8 n) {
     }
 }
 
-// The special swing camera ends (outside speed golf): unmutes, stops track 1 (and kind 7's track 2)
-// of the view's emitters 2 and 3, and plays the swing sound if it is still due (lbl_80282032).
+// The special swing camera ends (outside speed golf): unmutes, stops track 1 (and the heartbeat
+// camera's track 2) of the view's emitters 2 and 3, and plays the swing sound if it is still due
+// (lbl_80282032).
 void Gaud_ExitSpecialShot(u8 nPlayer) {
     GameAudioView* pView;
     int nKind;
@@ -1514,7 +1515,7 @@ void Gaud_ExitSpecialShot(u8 nPlayer) {
         Aud_Mute(0, 0);
         Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 1, 0);
         Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 1, 0);
-        if (nKind == 7) {
+        if (nKind == SPECIALSWING_HEART_BEAT) {
             Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 2, 0);
             Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 2, 0);
         }
@@ -1650,8 +1651,8 @@ static void Gaud_ExitWindSound(void) {
     }
 }
 
-// The trees in the wind, when gpGame->bAllowEnvironmentSounds: sets alias 1's track 0 to variation range n
-// (FirstFrameInit passes the wind option) and switches its track 1 on.
+// The trees in the wind, when gpGame->bAllowEnvironmentSounds: sets alias 1's track 0 to variation
+// range n (FirstFrameInit passes the wind option) and switches its track 1 on.
 static void Gaud_InitTreeSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackVarRange(1, 0, n);
@@ -1711,8 +1712,8 @@ void Gaud_OnScoreCard(u8 bOff, u8 bMusic) {
 }
 
 // Pauses (bOn 1) or resumes the game's sound for the pause menu; pausing plays the pause sound
-// (Gaud_PlayGameUISound, step 1), resuming re-picks the stream at the next Gaud_Monitor (lbl_8028202C). The
-// engine is left alone while Gaud_OnScoreCard has the sound off. Nothing when it is already in that
+// (Gaud_PlayGameUISound, step 1), resuming re-picks the stream at the next Gaud_Monitor (lbl_8028202C).
+// The engine is left alone while Gaud_OnScoreCard has the sound off. Nothing when it is already in that
 // state.
 void Gaud_Pause(u8 bOn) {
     if ((lbl_8028202B ^ bOn) != 0) {

@@ -412,7 +412,7 @@ statemain.c:
 	.sbss       start:0x80281E08 end:0x80281E10
 
 stateFunc.c:
-	.text       start:0x8005D44C end:0x80062E40
+	.text       start:0x8005D44C end:0x80062E00
 	.rodata     start:0x801835E0 end:0x801836B0
 	.data       start:0x801883C0 end:0x80188528
 	.sdata      start:0x802811A8 end:0x802811B8
@@ -420,7 +420,7 @@ stateFunc.c:
 	.sdata2     start:0x80283680 end:0x802836E8
 
 GoCamCont.c:
-	.text       start:0x80062E40 end:0x8006449C
+	.text       start:0x80062E00 end:0x8006449C
 	.rodata     start:0x801836B0 end:0x80183700
 	.data       start:0x80188528 end:0x801885F8
 	.sdata2     start:0x802836E8 end:0x80283728

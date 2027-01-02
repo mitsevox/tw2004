@@ -87,8 +87,8 @@ void GameEffects_ResetGameEffectSettings(void) {
     }
 }
 
-// The time effects off: double time, half time, super slow motion, the timed double speed (bSpeedyTime) and
-// the half-time frame count nSlowFrames. Returns the effects state (its callers,
+// The time effects off: double time, half time, super slow motion, the timed double speed (bSpeedyTime)
+// and the half-time frame count nSlowFrames. Returns the effects state (its callers,
 // GameEffects_ResetGameEffectSettings and STATEFUNC_ReplaySwingInit, ignore it).
 GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {
     gGameEffects.bDoubleTime = 0;
@@ -279,8 +279,8 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 // As the ball is hit (STATEFUNC_SimulateInit), for a GameBreaker that is up (not in the demo): half
 // and double time off, and the player's view gets a CAMSTATE_GAMEBREAKER_HIT camera sequence
 // (DynamicCam_ChooseSequence, from the lie the ball is hit from) for the shot's full distance
-// (EXPERT_PlrClubDistance times the lie's power times the swing's power). bBallHit is set, which starts the
-// letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there
+// (EXPERT_PlrClubDistance times the lie's power times the swing's power). bBallHit is set, which starts
+// the letterbox (GameEffects_RenderScriptedGB), and fPreHitTime is held to 0.8 at most. On course 7 there
 // is no camera, only bBallHit.
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     int nLie;
@@ -426,7 +426,8 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             GameEffects_SetDoubleTime(0, nPlayer);
             pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
             pSeq = DynamicCam_ChooseSequence(nPlayer, nLie, nClass, CAMSTATE_GAMEBREAKER_FLIGHT, 1, fDist);
-            pShot = DynamicCam_ChooseScriptInSequence(pSeq, 0, &nKind, &fTime, &f2, &nB, &f3, nPlayer);
+            pShot = DynamicCam_ChooseScriptInSequence(pSeq, CAMEVENT_FLIGHT_START, &nKind, &fTime, &f2, &nB,
+                                                      &f3, nPlayer);
             if (pShot != NULL && pView->script.pShot != pShot && pView->script.pNextShot != pShot &&
                 !CamScript_SkipLookBackCam(&pView->script, pShot, nPlayer)) {
                 if (nKind == 5 && CamScript_DoesScriptTrackGolfer(pShot)) {
@@ -440,7 +441,7 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
                     }
                 }
                 pView->pSequence = pSeq;
-                pView->script.nRequestedEvent = 0;
+                pView->script.nRequestedEvent = CAMEVENT_FLIGHT_START;
                 pView->script.nHandledEvent = CAMEVENT_NONE;
             }
             EVENT_Trigger(nPlayer, 0x3F, 0, -1);
@@ -653,9 +654,9 @@ u8 GameEffects_SimulateBall(int nPlayer) {
     return gGameEffects.bSpinWindowDone;
 }
 
-// The spin window is over (event.c, EVENT_SpinWindowFinished): the look-ahead ball restarts as a copy of the
-// ball (player -1), except in a replay while the look-ahead ball is at rest (nState 0); from now on
-// GameEffects_SimulateBall says yes.
+// The spin window is over (event.c, EVENT_SpinWindowFinished): the look-ahead ball restarts as a copy
+// of the ball (player -1), except in a replay while the look-ahead ball is at rest (nState 0); from now
+// on GameEffects_SimulateBall says yes.
 void GameEffects_SpinWindowDone(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     if (!gSession.bReplay || p->estimatedBall.nState != 0) {

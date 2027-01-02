@@ -592,7 +592,9 @@ LAYOUT_ASSERT(TSwingProfile, 0x1F0);
 typedef enum SKATagT {
     SKATAG_SWING_START = 0,     // the backswing starts
     SKATAG_SWING_TOP = 1,       // the top of the backswing
-    SKATAG_BALL_HIT = 2         // the club meets the ball
+    SKATAG_BALL_HIT = 2,        // the club meets the ball
+    SKATAG_SHAKE_FIRST = 5,     // } the moments the camera shakes at (CameraController_Idle): ten tags, each
+    SKATAG_SHAKE_LAST = 14      // } shaking it once
 } SKATagT;
 
 // One of a clip's tags: a moment something happens at.
@@ -1122,7 +1124,7 @@ void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonS
 void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
-int   Character_IsTagSet(Character* pChar, u64 tag);    // the character's animation has this tag
+int   Character_IsTagValid(Character* pChar, u64 tag);  // the character's animation has this tag
 // char_state.c: the golfer's animation states.
 void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
 CharacterAnimStateE CharacterState_GetCurrentSKAState(Character* pCharacter);
@@ -1364,8 +1366,8 @@ void      ClipBank_Restore(int nSlot);
 
 // Swing.c
 f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag of its animation
-int   fn_80062B98(Character* pChar, u64 tag);
-int   fn_80062BB0(Character* pChar, u64 tag);   // the tag is set and its time has come
+int   Character_ResetTag(Character* pChar, u64 tag);
+int   Character_CheckTag(Character* pChar, u64 tag); // the tag is set and its time has come
 int   fn_80062C10(Character* pChar);    // uFlags & 4
 int   fn_80062C1C(Character* pChar);    // uFlags & 1
 f32   fn_80062C28(Character* pChar);    // how far the animation still has to run
