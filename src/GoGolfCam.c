@@ -2,8 +2,8 @@
 // CameraController_SetCameraMode, and a per-frame process, called by CameraController_Idle; both
 // drive the view's camera script (GoCamScripts.c). CameraMode_t lists the modes. Also here: the special
 // swing cameras picked at the hit (CameraController_t.nSpecialSwingType: matrix, super zoom, swing replays,
-// comic, heartbeat, shutter) and the shared camera state (gGolfCamState), with a per-course elevator camera
-// height.
+// comic, heartbeat, shutter) and the shared camera state (gpGolfCamManager), with a per-course
+// elevator camera height.
 
 #include "golfer.h"
 #include "ball.h"
@@ -42,7 +42,7 @@ static void     GolfCamera_CreateSuperZoomCamera(CameraController_t* pView, f32*
                                                  int nPlayer);
 
 f32 gSteepSlopeCamLastTarget[4];    // the target the steep-slope camera last worked for
-GolfCamManager_t* gGolfCamState;    // the shared state (GolfCamera_Init)
+GolfCamManager_t* gpGolfCamManager;    // the shared state (GolfCamera_Init)
 
 s32 gSteepSlopeCamLastTries = -1;   // the steep-slope camera's tries last time (-1: none yet)
 
@@ -51,37 +51,37 @@ static f32 GoGolfCam_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Allocate the golf cameras' shared state (gGolfCamState, 0x200 bytes of static memory) and reset
+// Allocate the golf cameras' shared state (gpGolfCamManager, 0x200 bytes of static memory) and reset
 // it: the special-camera flags (0x54..0x5C) off, fly-by route 0 (nFlyByRoute), each player's next special
 // swing SPECIALSWING_MATRIX and each course's elevator camera height 10. Called when the menus or a
 // round start (CameraController_Init).
 void GolfCamera_Init(void) {
     int i;
-    gGolfCamState = Circular_MemAllocFunc(0x200, MEMTYPE_LOW, 0, "GoGolfCam.c", 164);
-    gGolfCamState->bMatrixCam = 0;
-    gGolfCamState->bScriptMatrixMode = 0;
-    gGolfCamState->bComicCam = 0;
-    gGolfCamState->bUnread1 = 0;
-    gGolfCamState->bSuperZoomCam = 0;
-    gGolfCamState->bSlowMoSwingCam = 0;
-    gGolfCamState->bHeartBeatCam = 0;
-    gGolfCamState->bShutterCam = 0;
-    gGolfCamState->nFlyByRoute = 0;
-    gGolfCamState->bUnread2 = 0;
-    gGolfCamState->fUnread = 0.0f;
+    gpGolfCamManager = Circular_MemAllocFunc(sizeof(GolfCamManager_t), MEMTYPE_LOW, 0, "GoGolfCam.c", 164);
+    gpGolfCamManager->bMatrixCam = 0;
+    gpGolfCamManager->bScriptMatrixMode = 0;
+    gpGolfCamManager->bComicCam = 0;
+    gpGolfCamManager->bUnread1 = 0;
+    gpGolfCamManager->bSuperZoomCam = 0;
+    gpGolfCamManager->bSlowMoSwingCam = 0;
+    gpGolfCamManager->bHeartBeatCam = 0;
+    gpGolfCamManager->bShutterCam = 0;
+    gpGolfCamManager->nFlyByRoute = 0;
+    gpGolfCamManager->bUnread2 = 0;
+    gpGolfCamManager->fUnread = 0.0f;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        gGolfCamState->nNextSpecialSwing[i] = SPECIALSWING_MATRIX;
+        gpGolfCamManager->nNextSpecialSwing[i] = SPECIALSWING_MATRIX;
     }
-    for (i = 0; i < 21; i++) {
-        gGolfCamState->fElevatorHeight[i] = 10.0f;
+    for (i = 0; i < NUM_COURSE_DATA; i++) {
+        gpGolfCamManager->fElevatorHeight[i] = 10.0f;
     }
 }
 
 // Free the shared camera state GolfCamera_Init allocated (called when a round's systems stop,
 // CameraController_DeInit).
 void GolfCamera_DeInit(void) {
-    Circular_MemFreeFunc(gGolfCamState);
-    gGolfCamState = NULL;
+    Circular_MemFreeFunc(gpGolfCamManager);
+    gpGolfCamManager = NULL;
 }
 
 // The shot set-up camera: the follow-on of the current sequence when that is a type-1
@@ -102,7 +102,7 @@ void GolfCamera_InitShotSetupCamera(CameraController_t* pView, int nPlayer) {
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
     pView->script.bFairwayFix = 0;
-    gGolfCamState->fUnread = 0.0f;
+    gpGolfCamManager->fUnread = 0.0f;
     nLie = gPlayers[nPlayer].ball.nLie;
     pSeq = pView->pSequence;
     if (pSeq != NULL && pSeq->nStateType == CAMSTATE_PRE_SHOT && pSeq->pNext != pSeq && pSeq->pNext != NULL
@@ -203,7 +203,7 @@ void GolfCamera_InitZoomToAimCamera(CameraController_t* pView, int nPlayer) {
         Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
         GolfCam_Vec3Add(pCam, vDir, pSub);
     }
-    EVENT_Trigger(nPlayer, 0x30, NULL, -1);
+    EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
 }
 
 // The zoom-to-aim camera's tick: fly the camera to the goal GolfCamera_ZoomCamGetStartAndEndVecs works
@@ -308,7 +308,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
         }
         pView->script.fModeProgress = 1.0f - fDist / fTotal;
     } else if (pView->script.fModeProgress >= 0.0f) {
-        EVENT_Trigger(nPlayer, 0x31, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
         pView->script.fModeProgress = 1.0f;
     } else if (gSession.nPaused == 0) {
         PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, gpCamTuning->fZoomToAimWaitBlur);
@@ -324,7 +324,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
         }
     }
     // before setting off, far from the goal: rise to the course's elevator height
-    if (pView->customShot.fMinHeight < gGolfCamState->fElevatorHeight[Game_GetCourse()]
+    if (pView->customShot.fMinHeight < gpGolfCamManager->fElevatorHeight[Game_GetCourse()]
         && pView->script.fModeProgress
         < 0.0f
         && fDist > 20.0f) {
@@ -476,7 +476,7 @@ void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pView, int nPlayer)
             Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
             GolfCam_Vec3Add(pCam, vDir, pSub);
         }
-        EVENT_Trigger(nPlayer, 0x30, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
         vec4flt_Copy3(
                 RC_spGetRenderCtxCamera(
                              ViewController_GetRenderContext(
@@ -618,7 +618,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
                 PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, fSlow);
             }
             if (bArrived) {
-                EVENT_Trigger(nPlayer, 0x31, NULL, -1);
+                EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
                 pView->script.fModeProgress = 1.0f;
             } else {
                 pView->script.fModeProgress = 1.0f - fDist / fTotal;
@@ -627,7 +627,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
             f *= 1.0f - fDist / fTotal;
             pCam[1] = pView->customShot.vLook[1] + f;
         } else {
-            EVENT_Trigger(nPlayer, 0x31, NULL, -1);
+            EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
             pView->script.fModeProgress = 1.0f;
         }
         bHit = 0;
@@ -692,7 +692,7 @@ void GolfCamera_InitElevatorCamera(CameraController_t* pView, int nPlayer) {
     if (pView->script.pShot != NULL) {
         CameraScript_RecordCurrentCam(&pView->customShot, pCam, pSub, nPlayer, &pView->script, 0);
         strcpy(pView->customShot.szName, "ELEVATOR CAM");
-        pView->customShot.vPos[1] += gGolfCamState->fElevatorHeight[Game_GetCourse()];
+        pView->customShot.vPos[1] += gpGolfCamManager->fElevatorHeight[Game_GetCourse()];
         pView->customShot.nLookAtKind = CAMPOINT_AIM;
         CameraScript_InterpToNewScript(&pView->script, &pView->customShot, nPlayer, pCam, pSub,
                                        CAMINTERP_LERP_FIXED_TARGET, gpCamTuning->fElevatorBlendTime,
@@ -1270,14 +1270,14 @@ void GolfCamera_ProcessGreenRollCamera(CameraController_t* pView, int nPlayer) {
 }
 
 // The reverse putt view (STATEFUNC_GreenReversePuttInit, while its button is held): a cut
-// to a shot of kind 0x3A.
+// to a CAMSTATE_REVERSE_PUTT shot.
 void GolfCamera_InitReversePuttCamera(CameraController_t* pView, int nPlayer) {
     void* pCam;
     void* pSub;
     CameraChainLink* pShot;
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    pShot = DynamicCam_ChooseScript(nPlayer, 0x3A, NULL);
+    pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_REVERSE_PUTT, NULL);
     if (pShot != NULL) {
         CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, CAMINTERP_CUT, 0.0f,
                                        100.0f, CAMEVENT_NONE, 0.0f);
@@ -1332,13 +1332,13 @@ void GolfCamera_ProcessKneeCamera(CameraController_t* pView, int nPlayer) {
 }
 
 // The hole fly-by (STATEFUNC_InitialFlyByInit and MidHoleFlyByInit): the script starts
-// on the first shot of fly-by route gGolfCamState->nFlyByRoute (StaticCam_GetFlyByCam), its
+// on the first shot of fly-by route gpGolfCamManager->nFlyByRoute (StaticCam_GetFlyByCam), its
 // follow-on queued; with none, no shot.
 void GolfCamera_InitFlyByCamera(CameraController_t* pView, int nPlayer) {
     CameraChainLink* pShot;
     s32 n;
-    n = gGolfCamState->nFlyByRoute;
-    gGolfCamState->fUnread = 0.0f;
+    n = gpGolfCamManager->nFlyByRoute;
+    gpGolfCamManager->fUnread = 0.0f;
     pShot = StaticCam_GetFlyByCam(n);
     if (pShot != NULL) {
         pView->script.pShot = pShot;
@@ -1394,7 +1394,7 @@ void GolfCamera_InitPreShotCamera(CameraController_t* pView, int nPlayer) {
     f32* pSub = CameraController_GetCameraLookPoint(pView);
     int nB = CAMEVENT_NONE;
     f32 f3 = 0.0f;
-    gGolfCamState->fUnread = 0.0f;
+    gpGolfCamManager->fUnread = 0.0f;
     pView->script.bFairwayFix = 0;
     nLie = gPlayers[nPlayer].ball.nLie;
     pView->pSequence = NULL;
@@ -1501,12 +1501,12 @@ void GolfCamera_InitSwingCamera(CameraController_t* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     pOldSeq = pView->pSequence;
     pView->script.bFairwayFix = 0;
-    gGolfCamState->fUnread = 0.0f;
-    gGolfCamState->bGameBreakerCamPicked = 0;
+    gpGolfCamManager->fUnread = 0.0f;
+    gpGolfCamManager->bGameBreakerCamPicked = 0;
     GolfCamera_TurnOffComicCam(pView, nPlayer);
     pView->nSpecialSwingType = SPECIALSWING_NONE;
-    gGolfCamState->bHeartBeatCam = 0;
-    gGolfCamState->bShutterCam = 0;
+    gpGolfCamManager->bHeartBeatCam = 0;
+    gpGolfCamManager->bShutterCam = 0;
     nLie = gPlayers[nPlayer].ball.nLie;
     if (pView->pSwingSequence != NULL && !gSession.bReplay) {
         pView->pSequence = pView->pSwingSequence;
@@ -1709,7 +1709,7 @@ void GolfCamera_InitReplaySwingCamera(CameraController_t* pView, int nPlayer) {
     pView->script.nModeStep = 0;
     pView->script.nModeState = 0;
     pView->script.fCamTime = 0.0f;
-    gGolfCamState->fUnread = 0.0f;
+    gpGolfCamManager->fUnread = 0.0f;
     GolfCamera_CreateReplayCamera(pView, pCam, pSub, nPlayer);
 }
 
@@ -1757,7 +1757,7 @@ void GolfCamera_Init3ScreenCamera(CameraController_t* pView, int nPlayer) {
     } else {
         ComicCam_StartComicCam(COMICCAM_3SCREEN, pView, nPlayer);
     }
-    gGolfCamState->bComicCam = 1;
+    gpGolfCamManager->bComicCam = 1;
 }
 
 // The 3-screen camera's tick: when the comic camera's own tick (GoComicCam) says it is done, the comic
@@ -1786,7 +1786,7 @@ void GolfCamera_Process3ScreenCamera(CameraController_t* pView, int nPlayer) {
 // (STATEFUNC_SimulateExit) and when the special swings are stopped.
 void GolfCamera_TurnOffComicCam(CameraController_t* pView, int nPlayer) {
     int nView = gPlayers[nPlayer].viewControllerID[0];
-    if (gGolfCamState->bComicCam) {
+    if (gpGolfCamManager->bComicCam) {
         VM_vSetViewportRect(RC_spGetRenderCtxViewport(ViewController_GetRenderContext(nView)), 0.0f, 0.0f,
                             1.0f, 1.0f);
         RC_UpdateCurrentScreenMatrices();
@@ -1795,13 +1795,13 @@ void GolfCamera_TurnOffComicCam(CameraController_t* pView, int nPlayer) {
         RenderState_SetViewport(RC_spGetCurrentRenderCtx());
         RenderState_SetCameraMatrices();
         RenderState_Flush();
-        gGolfCamState->bComicCam = 0;
-        gGolfCamState->bUnread1 = 0;
+        gpGolfCamManager->bComicCam = 0;
+        gpGolfCamManager->bUnread1 = 0;
     }
 }
 
-// The heartbeat camera: a cut to a random shot of kind 0x2E (13 without one) other than
-// the current one, unless it would hide the golfer; a fade in, and super slow motion slowed so the
+// The heartbeat camera: a cut to a random CAMSTATE_HEARTBEAT shot (CAMSTATE_REPLAY_SWING without one) other
+// than the current one, unless it would hide the golfer; a fade in, and super slow motion slowed so the
 // swing up to the ball hit lasts the tuning's beats.
 void GolfCamera_InitHeartBeatCamera(CameraController_t* pView, int nPlayer) {
     f32* pCam = CameraController_GetCameraOrigin(pView);
@@ -1810,7 +1810,7 @@ void GolfCamera_InitHeartBeatCamera(CameraController_t* pView, int nPlayer) {
     CameraChainLink* pShot;
     f32 fRate;
     f32 fStart = 0.0f;      // fake match: a variable, not the literal (x - 0.0f folds away)
-    pShot = DynamicCam_ChooseScript(nPlayer, 0x2E, pView->script.pShot);
+    pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_HEARTBEAT, pView->script.pShot);
     if (pShot == NULL) {
         pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_REPLAY_SWING, pView->script.pShot);
     }
@@ -1820,7 +1820,7 @@ void GolfCamera_InitHeartBeatCamera(CameraController_t* pView, int nPlayer) {
     }
     pView->script.nModeStep = 0;
     pView->script.fModeProgress = 0.0f;
-    gGolfCamState->bHeartBeatCam = 1;
+    gpGolfCamManager->bHeartBeatCam = 1;
     CameraController_FadeIn(pView, gpCamTuning->fBeatFadeInTime, v);
     fRate = (FRAME_RATE *
              (GolfCam_GetBlendTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT) - fStart))
@@ -1829,7 +1829,7 @@ void GolfCamera_InitHeartBeatCamera(CameraController_t* pView, int nPlayer) {
                        + (gpCamTuning->nBeats * gpCamTuning->fBeatFadeOutTime
                           + gpCamTuning->nBeats * gpCamTuning->fBeatHoldTime)));
     GameEffects_SetSuperSlowMo(1, fRate, nPlayer);
-    gGolfCamState->fHeartBeatSlowMo = fRate;
+    gpGolfCamManager->fHeartBeatSlowMo = fRate;
 }
 
 // The heartbeat camera's tick. While bHeartBeatCam is set, each beat (every nBeatFrames steps of
@@ -1841,10 +1841,10 @@ void GolfCamera_ProcessHeartBeatCamera(CameraController_t* pView, int nPlayer) {
     CameraChainLink* pShot = NULL;
     f32 v[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     if (gSession.nPaused == 0) {
-        if (gGolfCamState->bHeartBeatCam) {
+        if (gpGolfCamManager->bHeartBeatCam) {
             if (pView->script.nFade == CAMFADE_IN_DONE) {
                 if (pView->script.nModeStep >= gpCamTuning->nBeats * gpCamTuning->nBeatFrames) {
-                    gGolfCamState->bHeartBeatCam = 0;
+                    gpGolfCamManager->bHeartBeatCam = 0;
                 } else if ((pView->script.nModeStep + 1) % gpCamTuning->nBeatFrames == 0) {
                     CameraController_FadeOut(pView, gpCamTuning->fBeatFadeOutTime, v);
                 } else {
@@ -1856,7 +1856,7 @@ void GolfCamera_ProcessHeartBeatCamera(CameraController_t* pView, int nPlayer) {
                     pShot = pView->pSwingShot;
                 }
                 if (pShot == NULL) {
-                    pShot = DynamicCam_ChooseScript(nPlayer, 0x2E, pView->script.pShot);
+                    pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_HEARTBEAT, pView->script.pShot);
                 }
                 if (pShot == NULL) {
                     pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_REPLAY_SWING, pView->script.pShot);
@@ -1879,15 +1879,15 @@ void GolfCamera_ProcessHeartBeatCamera(CameraController_t* pView, int nPlayer) {
     }
 }
 
-// The shutter camera: a cut to a random shot of kind 0x3E (13 without one) other than
-// the current one, with the game in super slow motion.
+// The shutter camera: a cut to a random CAMSTATE_SHUTTER_1 shot (CAMSTATE_REPLAY_SWING without one) other
+// than the current one, with the game in super slow motion.
 void GolfCamera_InitShutterCamera(CameraController_t* pView, int nPlayer) {
     void* pCam;
     void* pSub;
     CameraChainLink* pShot;
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    pShot = DynamicCam_ChooseScript(nPlayer, 0x3E, pView->script.pShot);
+    pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_SHUTTER_1, pView->script.pShot);
     if (pShot == NULL) {
         pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_REPLAY_SWING, pView->script.pShot);
     }
@@ -1898,7 +1898,7 @@ void GolfCamera_InitShutterCamera(CameraController_t* pView, int nPlayer) {
     pView->script.nModeStep = 0;
     pView->script.fModeProgress = 0.0f;
     pView->script.fModeMeasure = 0.0f;
-    gGolfCamState->bShutterCam = 1;
+    gpGolfCamManager->bShutterCam = 1;
     pView->script.fModeMeasure = 0.0f;
     GameEffects_SetSuperSlowMo(1, 1.0f, nPlayer);
 }
@@ -1907,7 +1907,7 @@ void GolfCamera_InitShutterCamera(CameraController_t* pView, int nPlayer) {
 // PostFx_SetFocus and PostFx_SetFade, on view 0) closes and reopens over 0.15 s either side; the script
 // steps one fixed frame (FRAME_TIME). At a third and at two thirds of the swing up to the hit the
 // shutter fires (script.fModeProgress back to -0.15), and when it reaches 0 the camera cuts to a
-// random shot of kind 0x3E + script.nModeStep other than the current one.
+// random shot other than the current one, of CAMSTATE_SHUTTER_2 or _3 (script.nModeStep).
 void GolfCamera_ProcessShutterCamera(CameraController_t* pView, int nPlayer) {
     f32* pCam = CameraController_GetCameraOrigin(pView);
     f32* pSub = CameraController_GetCameraLookPoint(pView);
@@ -1945,7 +1945,8 @@ void GolfCamera_ProcessShutterCamera(CameraController_t* pView, int nPlayer) {
             pView->script.nModeStep++;
         }
         if (fTime < 0.0f && gSession.fFrameTime + fTime >= 0.0f) {
-            pShot = DynamicCam_ChooseScript(nPlayer, pView->script.nModeStep + 0x3E, pView->script.pShot);
+            pShot = DynamicCam_ChooseScript(nPlayer, pView->script.nModeStep + CAMSTATE_SHUTTER_1,
+                                            pView->script.pShot);
             if (pShot != NULL) {
                 CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, CAMINTERP_CUT,
                                                0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
@@ -2046,17 +2047,17 @@ void GolfCamera_InitBallFlightCamera(CameraController_t* pView, int nPlayer) {
     }
     pView->script.pLastShot = NULL;
     if (GolfCamera_ChooseImpactMatrixCam(pView, nPlayer)) {
-        gGolfCamState->bMatrixCam = 1;
+        gpGolfCamManager->bMatrixCam = 1;
         Character_AlignCharacterForShotImpact(gPlayers[nPlayer].pCharacterAnim);
         SKATime_Pause(&gPlayers[nPlayer].pCharacterAnim->anim);
         GolfCamera_CreateMatrixCamera(pView, pCam, pSub, nPlayer);
         pView->script.fModeProgress = 0.0f;
-        EVENT_Trigger(nPlayer, 0x32, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_StartMatrixCam, NULL, -1);
     } else if (GolfCamera_ChooseSuperZoomCam(pView, nPlayer)) {
-        gGolfCamState->bSuperZoomCam = 1;
+        gpGolfCamManager->bSuperZoomCam = 1;
         SKATime_Pause(&gPlayers[nPlayer].pCharacterAnim->anim);
         GolfCamera_CreateSuperZoomCamera(pView, pCam, pSub, nPlayer);
-        EVENT_Trigger(nPlayer, 0x39, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_StartSuperZoomCam, NULL, -1);
     } else if (pView->nSpecialSwingType == SPECIALSWING_SLOW_BACKSWING || pView->nSpecialSwingType
                == SPECIALSWING_SLOW_DOWNSWING) {
         pView->script.pShot->fLength = 1.0f;
@@ -2112,7 +2113,7 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pView, int nPlayer) 
         fTime = gSession.fFrameTime;
     }
     if (gSession.fFrameTime != 0.0f && !pView->script.bFairwayFix
-        && ((!gGolfCamState->bGameBreakerCamPicked && GameEffects_IsPredictedGameBreakerOn())
+        && ((!gpGolfCamManager->bGameBreakerCamPicked && GameEffects_IsPredictedGameBreakerOn())
             || ((pView->script.pShot == NULL || pView->script.fCamTime > pView->script.pShot->fLength)
                 && (pView->script.pNextShot == NULL || pView->pSwingShot != pView->script.pShot)))) {
         if (gSession.bReplay || PLR_IsAIPlayer(nPlayer)) {
@@ -2211,20 +2212,20 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pView, int nPlayer) 
                                 CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, nA,
                                                                f1, f2, nB, f3);
                                 if (GameEffects_IsPredictedGameBreakerOn()) {
-                                    gGolfCamState->bGameBreakerCamPicked = 1;
+                                    gpGolfCamManager->bGameBreakerCamPicked = 1;
                                 }
                             } else {
                                 CameraScript_InterpToNewScript(&pView->script, pAltShot, nPlayer, pCam, pSub,
                                                                nA, f1, f2, nB, f3);
                                 if (GameEffects_IsPredictedGameBreakerOn()) {
-                                    gGolfCamState->bGameBreakerCamPicked = 1;
+                                    gpGolfCamManager->bGameBreakerCamPicked = 1;
                                 }
                             }
                         } else {
                             CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, nA, f1,
                                                            f2, nB, f3);
                             if (GameEffects_IsPredictedGameBreakerOn()) {
-                                gGolfCamState->bGameBreakerCamPicked = 1;
+                                gpGolfCamManager->bGameBreakerCamPicked = 1;
                             }
                         }
                         pView->script.nHandledEvent = pView->script.nRequestedEvent;
@@ -2237,7 +2238,7 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pView, int nPlayer) 
                                                    nB, f3);
                     pView->script.nHandledEvent = pView->script.nRequestedEvent;
                     if (GameEffects_IsPredictedGameBreakerOn()) {
-                        gGolfCamState->bGameBreakerCamPicked = 1;
+                        gpGolfCamManager->bGameBreakerCamPicked = 1;
                     }
                 }
             } else {
@@ -2381,7 +2382,7 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pView, int nPlayer) {
             GolfCam_Vec3Add(pSub, pCam, pSub);
             CameraScript_RecordCurrentCam(&pView->customShot, pCam, pSub, nPlayer, &pView->script, 0);
             pView->script.pShot = &pView->customShot;
-            pView->script.pShot->nStateType = 5;
+            pView->script.pShot->nStateType = CAMSTATE_POST_SHOT;
             pView->script.pNextShot = NULL;
             pView->script.fCamTime = 0.0f;
             pView->script.nTimeTrigger = CAMEVENT_NONE;
@@ -2473,53 +2474,53 @@ void GolfCamera_InitTutorialWaitCamera(CameraController_t* pView, int nPlayer) {
         CameraController_FadeIn(pView, gpCamTuning->fFadeTime, v);
     }
     ViewController_GetIndexedViewController(gPlayers[nPlayer].viewControllerID[0])->bFlagOut = 0;
-    strcpy(gGolfCamState->customShotA.szName, szName);
-    gGolfCamState->customShotA.pNext = &gGolfCamState->customShotA;
-    gGolfCamState->customShotA.fDist = 15.0f;
-    gGolfCamState->customShotA.fSideOffset = 0.0f;
-    gGolfCamState->customShotA.fLookSideOffset = 0.0f;
-    gGolfCamState->customShotA.fLookUpOffset = 2.0f;
-    gGolfCamState->customShotA.fMinHeight = 2.0f;
-    gGolfCamState->customShotA.fMaxHeight = 20.0f;
-    gGolfCamState->customShotA.fFovStart = 40.0f * PI / 180.0f;    // not DEG(40.0f): that rounds one bit
+    strcpy(gpGolfCamManager->customShotA.szName, szName);
+    gpGolfCamManager->customShotA.pNext = &gpGolfCamManager->customShotA;
+    gpGolfCamManager->customShotA.fDist = 15.0f;
+    gpGolfCamManager->customShotA.fSideOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLookSideOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLookUpOffset = 2.0f;
+    gpGolfCamManager->customShotA.fMinHeight = 2.0f;
+    gpGolfCamManager->customShotA.fMaxHeight = 20.0f;
+    gpGolfCamManager->customShotA.fFovStart = 40.0f * PI / 180.0f;    // not DEG(40.0f): that rounds one bit
                                                                    // lower
-    gGolfCamState->customShotA.fFovEnd = gGolfCamState->customShotA.fFovStart;
-    gGolfCamState->customShotA.fHeightOffset = 0.0f;
-    gGolfCamState->customShotA.fRoll = 0.0f;
-    gGolfCamState->customShotA.fUnread = 0.0f;
-    gGolfCamState->customShotA.bDynamic = 1;
-    gGolfCamState->customShotA.bShowGolfer = 0;
-    gGolfCamState->customShotA.nLookAtKind = CAMPOINT_PIN;
-    gGolfCamState->customShotA.nTrackMode = CAMTRACK_OFFSET_FLAT;
-    gGolfCamState->customShotA.nHeightRef = CAMHEIGHT_NONE;
-    gGolfCamState->customShotA.nFromPoint = CAMPOINT_PIN;
-    gGolfCamState->customShotA.nToPoint = CAMPOINT_BALL_SPOT;
-    gGolfCamState->customShotA.nStateType = 5;
-    gGolfCamState->customShotA.pPrev = NULL;
-    strcpy(gGolfCamState->customShotB.szName, szName);
-    gGolfCamState->customShotB.pNext = NULL;
-    gGolfCamState->customShotB.fDist = -15.0f;
-    gGolfCamState->customShotB.fSideOffset = 0.0f;
-    gGolfCamState->customShotB.fLookSideOffset = 0.0f;
-    gGolfCamState->customShotB.fLookUpOffset = 2.0f;
-    gGolfCamState->customShotB.fMinHeight = 2.0f;
-    gGolfCamState->customShotB.fMaxHeight = 20.0f;
-    gGolfCamState->customShotB.fFovStart = 40.0f * PI / 180.0f;
-    gGolfCamState->customShotB.fFovEnd = gGolfCamState->customShotB.fFovStart;
-    gGolfCamState->customShotB.fHeightOffset = 0.0f;
-    gGolfCamState->customShotB.fRoll = 0.0f;
-    gGolfCamState->customShotB.fUnread = 0.0f;
-    gGolfCamState->customShotB.bDynamic = 1;
-    gGolfCamState->customShotB.bShowGolfer = 0;
-    gGolfCamState->customShotB.nLookAtKind = CAMPOINT_PIN;
-    gGolfCamState->customShotB.nTrackMode = CAMTRACK_OFFSET_FLAT;
-    gGolfCamState->customShotB.nHeightRef = CAMHEIGHT_NONE;
-    gGolfCamState->customShotB.nFromPoint = CAMPOINT_PIN;
-    gGolfCamState->customShotB.nToPoint = CAMPOINT_BALL_SPOT;
-    gGolfCamState->customShotB.nStateType = 5;
-    gGolfCamState->customShotB.pPrev = NULL;
-    pView->script.pShot = &gGolfCamState->customShotA;
-    pView->script.pNextShot = &gGolfCamState->customShotB;
+    gpGolfCamManager->customShotA.fFovEnd = gpGolfCamManager->customShotA.fFovStart;
+    gpGolfCamManager->customShotA.fHeightOffset = 0.0f;
+    gpGolfCamManager->customShotA.fRoll = 0.0f;
+    gpGolfCamManager->customShotA.fUnread = 0.0f;
+    gpGolfCamManager->customShotA.bDynamic = 1;
+    gpGolfCamManager->customShotA.bShowGolfer = 0;
+    gpGolfCamManager->customShotA.nLookAtKind = CAMPOINT_PIN;
+    gpGolfCamManager->customShotA.nTrackMode = CAMTRACK_OFFSET_FLAT;
+    gpGolfCamManager->customShotA.nHeightRef = CAMHEIGHT_NONE;
+    gpGolfCamManager->customShotA.nFromPoint = CAMPOINT_PIN;
+    gpGolfCamManager->customShotA.nToPoint = CAMPOINT_BALL_SPOT;
+    gpGolfCamManager->customShotA.nStateType = CAMSTATE_POST_SHOT;
+    gpGolfCamManager->customShotA.pPrev = NULL;
+    strcpy(gpGolfCamManager->customShotB.szName, szName);
+    gpGolfCamManager->customShotB.pNext = NULL;
+    gpGolfCamManager->customShotB.fDist = -15.0f;
+    gpGolfCamManager->customShotB.fSideOffset = 0.0f;
+    gpGolfCamManager->customShotB.fLookSideOffset = 0.0f;
+    gpGolfCamManager->customShotB.fLookUpOffset = 2.0f;
+    gpGolfCamManager->customShotB.fMinHeight = 2.0f;
+    gpGolfCamManager->customShotB.fMaxHeight = 20.0f;
+    gpGolfCamManager->customShotB.fFovStart = 40.0f * PI / 180.0f;
+    gpGolfCamManager->customShotB.fFovEnd = gpGolfCamManager->customShotB.fFovStart;
+    gpGolfCamManager->customShotB.fHeightOffset = 0.0f;
+    gpGolfCamManager->customShotB.fRoll = 0.0f;
+    gpGolfCamManager->customShotB.fUnread = 0.0f;
+    gpGolfCamManager->customShotB.bDynamic = 1;
+    gpGolfCamManager->customShotB.bShowGolfer = 0;
+    gpGolfCamManager->customShotB.nLookAtKind = CAMPOINT_PIN;
+    gpGolfCamManager->customShotB.nTrackMode = CAMTRACK_OFFSET_FLAT;
+    gpGolfCamManager->customShotB.nHeightRef = CAMHEIGHT_NONE;
+    gpGolfCamManager->customShotB.nFromPoint = CAMPOINT_PIN;
+    gpGolfCamManager->customShotB.nToPoint = CAMPOINT_BALL_SPOT;
+    gpGolfCamManager->customShotB.nStateType = CAMSTATE_POST_SHOT;
+    gpGolfCamManager->customShotB.pPrev = NULL;
+    pView->script.pShot = &gpGolfCamManager->customShotA;
+    pView->script.pNextShot = &gpGolfCamManager->customShotB;
     pView->script.nInterpType = CAMINTERP_CIRCLE;
     pView->script.fInterpTime = 40.0f;
     pView->script.nArcDir = CAMERA_ARC_ANGLE_DOWN;
@@ -2534,8 +2535,8 @@ void GolfCamera_ProcessTutorialWaitCamera(CameraController_t* pView, int nPlayer
     pSub = CameraController_GetCameraLookPoint(pView);
     CamScript_RunScript(nPlayer, pCam, pSub, &pView->script, &pView->customShot, 0, gSession.fFrameTime);
     if (pView->script.pNextShot == NULL) {
-        pView->script.pShot = &gGolfCamState->customShotA;
-        pView->script.pNextShot = &gGolfCamState->customShotB;
+        pView->script.pShot = &gpGolfCamManager->customShotA;
+        pView->script.pNextShot = &gpGolfCamManager->customShotB;
         pView->script.nInterpType = CAMINTERP_CIRCLE;
         pView->script.fInterpTime = 40.0f;
         pView->script.nArcDir = CAMERA_ARC_ANGLE_DOWN;
@@ -2543,8 +2544,8 @@ void GolfCamera_ProcessTutorialWaitCamera(CameraController_t* pView, int nPlayer
     }
 }
 
-// The menus' camera: from over the ball at height 1.5, looking along -x, a cut to a random shot of kind
-// 0x23 (kept in pSwingShot).
+// The menus' camera: from over the ball at height 1.5, looking along -x, a cut to a random
+// CAMSTATE_FE_GOLFER shot (kept in pSwingShot).
 void GolfCamera_InitFECamera(CameraController_t* pView, int nPlayer) {
     f32* pCam;
     f32* pSub;
@@ -2558,13 +2559,13 @@ void GolfCamera_InitFECamera(CameraController_t* pView, int nPlayer) {
     pSub[0] = pCam[0] - 1.0f;
     pSub[1] = pCam[1];
     pSub[2] = pCam[2];
-    pShot = DynamicCam_ChooseScript(0, 0x23, NULL);
+    pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, NULL);
     if (pShot != NULL) {
         CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, CAMINTERP_CUT, 0.0f,
                                        100.0f, CAMEVENT_NONE, 0.0f);
         pView->pSwingShot = pShot;
         pView->script.nModeStep = -1;
-        pView->script.nModeState = 0x23;
+        pView->script.nModeState = CAMSTATE_FE_GOLFER;
     }
 }
 
@@ -2583,40 +2584,40 @@ void GolfCamera_ProcessFECamera(CameraController_t* pView, int nPlayer) {
             != gpCrAPState->nScreenKind)) {
         switch (gpCrAPState->nScreenKind) {
         case 0:
-            pShot = DynamicCam_ChooseScript(0, 0x23, pView->pSwingShot);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, pView->pSwingShot);
             if (pShot == NULL) {
-                pShot = DynamicCam_ChooseScript(0, 0x23, NULL);
+                pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, NULL);
             }
             break;
         case 1:
             if (Character_IsLeftHanded(gpCrAPState->pShown->pChar)) {
-                pShot = DynamicCam_ChooseScript(0, 0x38, pView->pSwingShot);
+                pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_1_LEFTY, pView->pSwingShot);
                 if (pShot == NULL) {
-                    pShot = DynamicCam_ChooseScript(0, 0x38, NULL);
+                    pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_1_LEFTY, NULL);
                 }
             } else {
-                pShot = DynamicCam_ChooseScript(0, 0x24, pView->pSwingShot);
+                pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_1, pView->pSwingShot);
                 if (pShot == NULL) {
-                    pShot = DynamicCam_ChooseScript(0, 0x24, NULL);
+                    pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_1, NULL);
                 }
             }
             break;
         case 2:
-            pShot = DynamicCam_ChooseScript(0, 0x25, pView->pSwingShot);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_2, pView->pSwingShot);
             if (pShot == NULL) {
-                pShot = DynamicCam_ChooseScript(0, 0x25, NULL);
+                pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_2, NULL);
             }
             break;
         case 3:
-            pShot = DynamicCam_ChooseScript(0, 0x2F, pView->pSwingShot);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, pView->pSwingShot);
             if (pShot == NULL) {
-                pShot = DynamicCam_ChooseScript(0, 0x2F, NULL);
+                pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, NULL);
             }
             break;
         case 4:
-            pShot = DynamicCam_ChooseScript(0, 0x3D, pView->pSwingShot);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_4, pView->pSwingShot);
             if (pShot == NULL) {
-                pShot = DynamicCam_ChooseScript(0, 0x3D, NULL);
+                pShot = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_4, NULL);
             }
             break;
         }
@@ -2634,9 +2635,9 @@ void GolfCamera_ProcessFECamera(CameraController_t* pView, int nPlayer) {
     }
 }
 
-// Switch the CrAP camera to a named shot (with an 'f' in front for some models), else to shot
-// 0x2F/0x37/0x39/0x3B/0x3C by nShot; bBlend records the current camera and blends from it. The
-// callers pass a sixth argument, n6 (0 or 1), that is not read.
+// Switch the CrAP camera to a named shot (with an 'f' in front for some models), else to the shot nShot
+// asks for (CAMSTATE_CRAP_IDLE, _FACE, _2, _CLUBS, _BALL); bBlend records the current camera and blends
+// from it. The callers pass a sixth argument, n6 (0 or 1), that is not read.
 void GolfCamera_SwitchCrAPCamera(CameraController_t* pView, char* szName, int nShot, u8 bBlend, u8 bForce,
                                  int n6) {
     f32* pCam;
@@ -2661,15 +2662,15 @@ void GolfCamera_SwitchCrAPCamera(CameraController_t* pView, char* szName, int nS
     }
     if (pShot == NULL) {
         if (nShot == 0) {
-            pShot = DynamicCam_ChooseScript(0, 0x2F, NULL);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, NULL);
         } else if (nShot == 1) {
-            pShot = DynamicCam_ChooseScript(0, 0x37, NULL);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_FACE, NULL);
         } else if (nShot == 2) {
-            pShot = DynamicCam_ChooseScript(0, 0x39, NULL);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_2, NULL);
         } else if (nShot == 3) {
-            pShot = DynamicCam_ChooseScript(0, 0x3B, NULL);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_CLUBS, NULL);
         } else if (nShot == 4) {
-            pShot = DynamicCam_ChooseScript(0, 0x3C, NULL);
+            pShot = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_BALL, NULL);
         } else {
             pShot = NULL;
         }
@@ -3129,7 +3130,8 @@ static int GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 f
     return bClamped;
 }
 
-// The first of shots 0x1C + n .. 0x21 the player's camera plan has (none in modes 6, 7 and 8).
+// A shot of the first state from CAMSTATE_ALT_SWING_1 - 1 + nFirst to CAMSTATE_ALT_SWING_5 that has one
+// (none in modes 6, 7 and 8).
 static CameraChainLink* GolfCamera_GetAlternateSwingCamera(int nFirst, int nPlayer) {
     int i;
     CameraChainLink* pShot;
@@ -3184,11 +3186,11 @@ void GolfCamera_vSwitchToNextAlternateSwingCamera(CameraController_t* pView, int
     }
 }
 
-// The matrix camera: two hand-made "MATRIX CAM" shots in the shared state, both looking at pTo, one
-// from pFrom and one from the far side of pTo at pFrom's height (shot 0x22 of the player's camera
-// plan instead, if it has one). The lens zooms to the view's field of view less the letterbox's
-// change. SPECIALSWING_MATRIX_REVERSE starts on the far side; SPECIALSWING_MATRIX_LONG holds the first
-// shot twice as long, with blend mode 7.
+// The matrix camera: two hand-made "MATRIX CAM" shots in the shared state, both looking at pTo, one from
+// pFrom and one from the far side of pTo at pFrom's height (a CAMSTATE_MATRIX_SWING shot instead, if there
+// is one). The lens zooms to the view's field of view less the letterbox's change.
+// SPECIALSWING_MATRIX_REVERSE starts on the far side; SPECIALSWING_MATRIX_LONG holds the first shot twice
+// as long, with blend mode 7.
 static void GolfCamera_CreateMatrixCamera(CameraController_t* pView, f32* pFrom, f32* pTo, int nPlayer) {
     f32 v[4];
     f32 vFrom[4];
@@ -3201,70 +3203,70 @@ static void GolfCamera_CreateMatrixCamera(CameraController_t* pView, f32* pFrom,
     v[1] = 0.0f;
     GolfCam_Vec3Add(pTo, v, v);
     v[1] = vFrom[1];
-    Mem_set(&gGolfCamState->customShotA, 0, sizeof(CameraChainLink) * 2);
-    strcpy(gGolfCamState->customShotA.szName, szName);
-    vec4flt_Copy3(vFrom, gGolfCamState->customShotA.vPos);
-    vec4flt_Copy3(pTo, gGolfCamState->customShotA.vLook);
-    gGolfCamState->customShotA.pNext = NULL;
-    gGolfCamState->customShotA.fDist = 0.0f;
-    gGolfCamState->customShotA.fSideOffset = 0.0f;
-    gGolfCamState->customShotA.fLookSideOffset = 0.0f;
-    gGolfCamState->customShotA.fLookUpOffset = 0.0f;
-    gGolfCamState->customShotA.fMinHeight = 0.2f;
-    gGolfCamState->customShotA.fMaxHeight = 20.0f;
+    Mem_set(&gpGolfCamManager->customShotA, 0, sizeof(CameraChainLink) * 2);
+    strcpy(gpGolfCamManager->customShotA.szName, szName);
+    vec4flt_Copy3(vFrom, gpGolfCamManager->customShotA.vPos);
+    vec4flt_Copy3(pTo, gpGolfCamManager->customShotA.vLook);
+    gpGolfCamManager->customShotA.pNext = NULL;
+    gpGolfCamManager->customShotA.fDist = 0.0f;
+    gpGolfCamManager->customShotA.fSideOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLookSideOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLookUpOffset = 0.0f;
+    gpGolfCamManager->customShotA.fMinHeight = 0.2f;
+    gpGolfCamManager->customShotA.fMaxHeight = 20.0f;
     fChange = GameEffects_FieldOfViewChange();
-    gGolfCamState->customShotA.fFovStart =
+    gpGolfCamManager->customShotA.fFovStart =
         CA_fGetCameraFieldOfView(
                 RC_spGetRenderCtxCamera(
                         ViewController_GetIndexedViewController(
                                 gPlayers[nPlayer].viewControllerID[0])->pRenderContext))
                         - fChange;
-    gGolfCamState->customShotA.fFovEnd = gGolfCamState->customShotA.fFovStart;
-    gGolfCamState->customShotA.fHeightOffset = 0.0f;
-    gGolfCamState->customShotA.fLength = 1.0f;
-    gGolfCamState->customShotA.fRoll = 0.0f;
-    gGolfCamState->customShotA.fUnread = 0.0f;
-    gGolfCamState->customShotA.bDynamic = 0;
-    gGolfCamState->customShotA.bShowGolfer = 1;
-    gGolfCamState->customShotA.nLookAtKind = CAMPOINT_SHOT_POINT;
-    gGolfCamState->customShotA.nTrackMode = CAMTRACK_FIXED;
-    gGolfCamState->customShotA.nHeightRef = CAMHEIGHT_NONE;
-    gGolfCamState->customShotA.nStateType = CAMSTATE_SWING;
-    gGolfCamState->customShotA.pPrev = pView->script.pShot;
-    gGolfCamState->customShotA.fBlur = 0.0f;
+    gpGolfCamManager->customShotA.fFovEnd = gpGolfCamManager->customShotA.fFovStart;
+    gpGolfCamManager->customShotA.fHeightOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLength = 1.0f;
+    gpGolfCamManager->customShotA.fRoll = 0.0f;
+    gpGolfCamManager->customShotA.fUnread = 0.0f;
+    gpGolfCamManager->customShotA.bDynamic = 0;
+    gpGolfCamManager->customShotA.bShowGolfer = 1;
+    gpGolfCamManager->customShotA.nLookAtKind = CAMPOINT_SHOT_POINT;
+    gpGolfCamManager->customShotA.nTrackMode = CAMTRACK_FIXED;
+    gpGolfCamManager->customShotA.nHeightRef = CAMHEIGHT_NONE;
+    gpGolfCamManager->customShotA.nStateType = CAMSTATE_SWING;
+    gpGolfCamManager->customShotA.pPrev = pView->script.pShot;
+    gpGolfCamManager->customShotA.fBlur = 0.0f;
     pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_MATRIX_SWING, NULL);
     if (pShot != NULL) {
-        Mem_cpy(&gGolfCamState->customShotB, pShot, sizeof(CameraChainLink));
-        gGolfCamState->customShotB.pNext = NULL;
-        gGolfCamState->customShotB.pPrev = pView->script.pShot;
-        gGolfCamState->customShotB.nStateType = CAMSTATE_SWING;
-        gGolfCamState->customShotB.fBlur = 0.0f;
-        gGolfCamState->customShotB.fLength = 1.0f;
+        Mem_cpy(&gpGolfCamManager->customShotB, pShot, sizeof(CameraChainLink));
+        gpGolfCamManager->customShotB.pNext = NULL;
+        gpGolfCamManager->customShotB.pPrev = pView->script.pShot;
+        gpGolfCamManager->customShotB.nStateType = CAMSTATE_SWING;
+        gpGolfCamManager->customShotB.fBlur = 0.0f;
+        gpGolfCamManager->customShotB.fLength = 1.0f;
     } else {
-        strcpy(gGolfCamState->customShotB.szName, szName);
-        vec4flt_Copy3(v, gGolfCamState->customShotB.vPos);
-        vec4flt_Copy3(pTo, gGolfCamState->customShotB.vLook);
-        gGolfCamState->customShotB.pNext = NULL;
-        gGolfCamState->customShotB.fDist = 0.0f;
-        gGolfCamState->customShotB.fSideOffset = 0.0f;
-        gGolfCamState->customShotB.fLookSideOffset = 0.0f;
-        gGolfCamState->customShotB.fLookUpOffset = 0.0f;
-        gGolfCamState->customShotB.fMinHeight = 0.2f;
-        gGolfCamState->customShotB.fMaxHeight = 20.0f;
-        gGolfCamState->customShotB.fFovStart = gGolfCamState->customShotA.fFovStart;
-        gGolfCamState->customShotB.fFovEnd = gGolfCamState->customShotB.fFovStart;
-        gGolfCamState->customShotB.fHeightOffset = 0.0f;
-        gGolfCamState->customShotB.fLength = 1.0f;
-        gGolfCamState->customShotB.fRoll = 0.0f;
-        gGolfCamState->customShotB.fUnread = 0.0f;
-        gGolfCamState->customShotB.bDynamic = 0;
-        gGolfCamState->customShotB.bShowGolfer = 1;
-        gGolfCamState->customShotB.nLookAtKind = CAMPOINT_SHOT_POINT;
-        gGolfCamState->customShotB.nTrackMode = CAMTRACK_FIXED;
-        gGolfCamState->customShotB.nHeightRef = CAMHEIGHT_NONE;
-        gGolfCamState->customShotB.nStateType = CAMSTATE_SWING;
-        gGolfCamState->customShotB.pPrev = pView->script.pShot;
-        gGolfCamState->customShotB.fBlur = 0.0f;
+        strcpy(gpGolfCamManager->customShotB.szName, szName);
+        vec4flt_Copy3(v, gpGolfCamManager->customShotB.vPos);
+        vec4flt_Copy3(pTo, gpGolfCamManager->customShotB.vLook);
+        gpGolfCamManager->customShotB.pNext = NULL;
+        gpGolfCamManager->customShotB.fDist = 0.0f;
+        gpGolfCamManager->customShotB.fSideOffset = 0.0f;
+        gpGolfCamManager->customShotB.fLookSideOffset = 0.0f;
+        gpGolfCamManager->customShotB.fLookUpOffset = 0.0f;
+        gpGolfCamManager->customShotB.fMinHeight = 0.2f;
+        gpGolfCamManager->customShotB.fMaxHeight = 20.0f;
+        gpGolfCamManager->customShotB.fFovStart = gpGolfCamManager->customShotA.fFovStart;
+        gpGolfCamManager->customShotB.fFovEnd = gpGolfCamManager->customShotB.fFovStart;
+        gpGolfCamManager->customShotB.fHeightOffset = 0.0f;
+        gpGolfCamManager->customShotB.fLength = 1.0f;
+        gpGolfCamManager->customShotB.fRoll = 0.0f;
+        gpGolfCamManager->customShotB.fUnread = 0.0f;
+        gpGolfCamManager->customShotB.bDynamic = 0;
+        gpGolfCamManager->customShotB.bShowGolfer = 1;
+        gpGolfCamManager->customShotB.nLookAtKind = CAMPOINT_SHOT_POINT;
+        gpGolfCamManager->customShotB.nTrackMode = CAMTRACK_FIXED;
+        gpGolfCamManager->customShotB.nHeightRef = CAMHEIGHT_NONE;
+        gpGolfCamManager->customShotB.nStateType = CAMSTATE_SWING;
+        gpGolfCamManager->customShotB.pPrev = pView->script.pShot;
+        gpGolfCamManager->customShotB.fBlur = 0.0f;
     }
     switch (pView->nSpecialSwingType) {
     case SPECIALSWING_MATRIX:
@@ -3279,8 +3281,8 @@ static void GolfCamera_CreateMatrixCamera(CameraController_t* pView, f32* pFrom,
         break;
     }
     if (nOrder == 0) {
-        pView->script.pShot = &gGolfCamState->customShotA;
-        pView->script.pNextShot = &gGolfCamState->customShotB;
+        pView->script.pShot = &gpGolfCamManager->customShotA;
+        pView->script.pNextShot = &gpGolfCamManager->customShotB;
         pView->script.fInterpTime = gpCamTuning->fMatrixBlendTime;
         pView->script.nInterpType = CAMINTERP_ARC;
         if (CameraScript_FlipCameraForLefty(nPlayer, NULL)) {
@@ -3289,8 +3291,8 @@ static void GolfCamera_CreateMatrixCamera(CameraController_t* pView, f32* pFrom,
             pView->script.nArcDir = CAMERA_ARC_ANGLE_DOWN;
         }
     } else if (nOrder == 1) {
-        pView->script.pShot = &gGolfCamState->customShotB;
-        pView->script.pNextShot = &gGolfCamState->customShotA;
+        pView->script.pShot = &gpGolfCamManager->customShotB;
+        pView->script.pNextShot = &gpGolfCamManager->customShotA;
         pView->script.fInterpTime = gpCamTuning->fMatrixBlendTime;
         pView->script.nInterpType = CAMINTERP_ARC;
         if (CameraScript_FlipCameraForLefty(nPlayer, NULL)) {
@@ -3299,8 +3301,8 @@ static void GolfCamera_CreateMatrixCamera(CameraController_t* pView, f32* pFrom,
             pView->script.nArcDir = CAMERA_ARC_ANGLE_DOWN;
         }
     } else {
-        pView->script.pShot = &gGolfCamState->customShotA;
-        pView->script.pNextShot = &gGolfCamState->customShotB;
+        pView->script.pShot = &gpGolfCamManager->customShotA;
+        pView->script.pNextShot = &gpGolfCamManager->customShotB;
         pView->script.nInterpType = CAMINTERP_CIRCLE;
         pView->script.fInterpTime = 2.0f * gpCamTuning->fMatrixBlendTime;
         if (CameraScript_FlipCameraForLefty(nPlayer, NULL)) {
@@ -3332,10 +3334,10 @@ static f32 GolfCamera_UpdateMatrixCamera(CameraController_t* pView, f32* pCam, f
         PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, gpCamTuning->fMatrixBlur);
     }
     if (pView->script.pNextShot == NULL) {
-        gGolfCamState->bMatrixCam = 0;
+        gpGolfCamManager->bMatrixCam = 0;
         SKATime_UnPause(&gPlayers[nPlayer].pCharacterAnim->anim);
-        EVENT_Trigger(nPlayer, 0x33, NULL, -1);
-        EVENT_Trigger(nPlayer, 0x3B, NULL, 1);
+        EVENT_Trigger(nPlayer, kEventID_EndMatrixCam, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, NULL, 1);
         pShot = pView->script.pShot->pPrev;
         if (pShot != NULL) {
             Mem_cpy(&pView->customShot, pShot, sizeof(CameraChainLink));
@@ -3385,43 +3387,43 @@ static void GolfCamera_CreateSuperZoomCamera(CameraController_t* pView, f32* pFr
     v[1] = 0.0f;
     GolfCam_Vec3Add(pTo, v, v);
     v[1] = vFrom[1];
-    strcpy(gGolfCamState->customShotA.szName, szName);
+    strcpy(gpGolfCamManager->customShotA.szName, szName);
     if (pView->nSpecialSwingType == SPECIALSWING_SUPER_ZOOM) {
-        vec4flt_Copy3(pFrom, gGolfCamState->customShotA.vPos);
+        vec4flt_Copy3(pFrom, gpGolfCamManager->customShotA.vPos);
     } else {
-        vec4flt_Copy3(v, gGolfCamState->customShotA.vPos);
+        vec4flt_Copy3(v, gpGolfCamManager->customShotA.vPos);
     }
-    vec4flt_Copy3(pTo, gGolfCamState->customShotA.vLook);
-    gGolfCamState->customShotA.pNext = NULL;
-    gGolfCamState->customShotA.fDist = 0.0f;
-    gGolfCamState->customShotA.fSideOffset = 0.0f;
-    gGolfCamState->customShotA.fLookSideOffset = 0.0f;
-    gGolfCamState->customShotA.fLookUpOffset = 0.0f;
-    gGolfCamState->customShotA.fMinHeight = 0.2f;
-    gGolfCamState->customShotA.fMaxHeight = 20.0f;
-    gGolfCamState->customShotA.fFovStart = gpCamTuning->fSuperZoomStartFov;
-    gGolfCamState->customShotA.fFovEnd = gGolfCamState->customShotA.fFovStart;
-    gGolfCamState->customShotA.fHeightOffset = 0.0f;
-    gGolfCamState->customShotA.fLength = 0.1f;
-    gGolfCamState->customShotA.fRoll = -2.0f * PI;
-    gGolfCamState->customShotA.fUnread = 0.0f;
-    gGolfCamState->customShotA.bDynamic = 0;
-    gGolfCamState->customShotA.bShowGolfer = 1;
-    gGolfCamState->customShotA.nLookAtKind = CAMPOINT_SHOT_POINT;
-    gGolfCamState->customShotA.nTrackMode = CAMTRACK_FIXED;
-    gGolfCamState->customShotA.nHeightRef = CAMHEIGHT_NONE;
-    gGolfCamState->customShotA.nStateType = CAMSTATE_SWING;
-    gGolfCamState->customShotA.pPrev = pView->script.pShot;
-    strcpy(gGolfCamState->customShotB.szName, szName);
-    vec4flt_Copy3(gGolfCamState->customShotA.vPos, gGolfCamState->customShotB.vPos);
-    vec4flt_Copy3(pTo, gGolfCamState->customShotB.vLook);
-    gGolfCamState->customShotB.pNext = NULL;
-    gGolfCamState->customShotB.fDist = 0.0f;
-    gGolfCamState->customShotB.fSideOffset = 0.0f;
-    gGolfCamState->customShotB.fLookSideOffset = 0.0f;
-    gGolfCamState->customShotB.fLookUpOffset = 0.0f;
-    gGolfCamState->customShotB.fMinHeight = 0.2f;
-    gGolfCamState->customShotB.fMaxHeight = 20.0f;
+    vec4flt_Copy3(pTo, gpGolfCamManager->customShotA.vLook);
+    gpGolfCamManager->customShotA.pNext = NULL;
+    gpGolfCamManager->customShotA.fDist = 0.0f;
+    gpGolfCamManager->customShotA.fSideOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLookSideOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLookUpOffset = 0.0f;
+    gpGolfCamManager->customShotA.fMinHeight = 0.2f;
+    gpGolfCamManager->customShotA.fMaxHeight = 20.0f;
+    gpGolfCamManager->customShotA.fFovStart = gpCamTuning->fSuperZoomStartFov;
+    gpGolfCamManager->customShotA.fFovEnd = gpGolfCamManager->customShotA.fFovStart;
+    gpGolfCamManager->customShotA.fHeightOffset = 0.0f;
+    gpGolfCamManager->customShotA.fLength = 0.1f;
+    gpGolfCamManager->customShotA.fRoll = -2.0f * PI;
+    gpGolfCamManager->customShotA.fUnread = 0.0f;
+    gpGolfCamManager->customShotA.bDynamic = 0;
+    gpGolfCamManager->customShotA.bShowGolfer = 1;
+    gpGolfCamManager->customShotA.nLookAtKind = CAMPOINT_SHOT_POINT;
+    gpGolfCamManager->customShotA.nTrackMode = CAMTRACK_FIXED;
+    gpGolfCamManager->customShotA.nHeightRef = CAMHEIGHT_NONE;
+    gpGolfCamManager->customShotA.nStateType = CAMSTATE_SWING;
+    gpGolfCamManager->customShotA.pPrev = pView->script.pShot;
+    strcpy(gpGolfCamManager->customShotB.szName, szName);
+    vec4flt_Copy3(gpGolfCamManager->customShotA.vPos, gpGolfCamManager->customShotB.vPos);
+    vec4flt_Copy3(pTo, gpGolfCamManager->customShotB.vLook);
+    gpGolfCamManager->customShotB.pNext = NULL;
+    gpGolfCamManager->customShotB.fDist = 0.0f;
+    gpGolfCamManager->customShotB.fSideOffset = 0.0f;
+    gpGolfCamManager->customShotB.fLookSideOffset = 0.0f;
+    gpGolfCamManager->customShotB.fLookUpOffset = 0.0f;
+    gpGolfCamManager->customShotB.fMinHeight = 0.2f;
+    gpGolfCamManager->customShotB.fMaxHeight = 20.0f;
     fChange = GameEffects_FieldOfViewChange();
     gpCamTuning->fSuperZoomEndFov
             = CA_fGetCameraFieldOfView(
@@ -3429,24 +3431,24 @@ static void GolfCamera_CreateSuperZoomCamera(CameraController_t* pView, f32* pFr
                             ViewController_GetIndexedViewController(
                                     gPlayers[nPlayer].viewControllerID[0])->pRenderContext))
             - fChange;
-    gGolfCamState->customShotB.fFovStart = gpCamTuning->fSuperZoomEndFov;
-    gGolfCamState->customShotB.fFovEnd = gGolfCamState->customShotB.fFovStart;
-    gGolfCamState->customShotB.fHeightOffset = 0.0f;
-    gGolfCamState->customShotB.fLength = 0.1f;
-    gGolfCamState->customShotB.fRoll = 0.0f;
-    gGolfCamState->customShotB.fUnread = 0.0f;
-    gGolfCamState->customShotB.bDynamic = 0;
-    gGolfCamState->customShotB.bShowGolfer = 1;
-    gGolfCamState->customShotB.nLookAtKind = CAMPOINT_SHOT_POINT;
-    gGolfCamState->customShotB.nTrackMode = CAMTRACK_FIXED;
-    gGolfCamState->customShotB.nHeightRef = CAMHEIGHT_NONE;
-    gGolfCamState->customShotB.nStateType = CAMSTATE_SWING;
-    gGolfCamState->customShotB.pPrev = pView->script.pShot;
+    gpGolfCamManager->customShotB.fFovStart = gpCamTuning->fSuperZoomEndFov;
+    gpGolfCamManager->customShotB.fFovEnd = gpGolfCamManager->customShotB.fFovStart;
+    gpGolfCamManager->customShotB.fHeightOffset = 0.0f;
+    gpGolfCamManager->customShotB.fLength = 0.1f;
+    gpGolfCamManager->customShotB.fRoll = 0.0f;
+    gpGolfCamManager->customShotB.fUnread = 0.0f;
+    gpGolfCamManager->customShotB.bDynamic = 0;
+    gpGolfCamManager->customShotB.bShowGolfer = 1;
+    gpGolfCamManager->customShotB.nLookAtKind = CAMPOINT_SHOT_POINT;
+    gpGolfCamManager->customShotB.nTrackMode = CAMTRACK_FIXED;
+    gpGolfCamManager->customShotB.nHeightRef = CAMHEIGHT_NONE;
+    gpGolfCamManager->customShotB.nStateType = CAMSTATE_SWING;
+    gpGolfCamManager->customShotB.pPrev = pView->script.pShot;
     pTune = gpCamTuning;
     PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), pTune->fSuperZoomShake,
                 pTune->fSuperZoomBlur);
-    pView->script.pShot = &gGolfCamState->customShotA;
-    pView->script.pNextShot = &gGolfCamState->customShotB;
+    pView->script.pShot = &gpGolfCamManager->customShotA;
+    pView->script.pNextShot = &gpGolfCamManager->customShotB;
     pView->script.fInterpTime = gpCamTuning->fSuperZoomBlendTime;
     pView->script.nInterpType = CAMINTERP_LERP_FIXED_TARGET;
     pView->script.fCamTime = 0.0f;
@@ -3477,15 +3479,15 @@ static f32 GolfCamera_UpdateSuperZoomCamera(CameraController_t* pView, f32* pCam
                     pTune->fSuperZoomBlur);
     }
     if (pView->script.pNextShot == NULL && pView->script.fCamTime > 0.05f) {
-        gGolfCamState->bSuperZoomCam = 0;
+        gpGolfCamManager->bSuperZoomCam = 0;
         SKATime_UnPause(&gPlayers[nPlayer].pCharacterAnim->anim);
-        EVENT_Trigger(nPlayer, 0x3A, NULL, -1);
-        EVENT_Trigger(nPlayer, 0x3B, NULL, 1);
+        EVENT_Trigger(nPlayer, kEventID_EndSuperZoomCam, NULL, -1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, NULL, 1);
         if (pView->script.pShot != NULL) {
-            gGolfCamState->customShotA.fFovStart = gpCamTuning->fSuperZoomEndFov;
-            gGolfCamState->customShotA.fFovEnd = gpCamTuning->fSuperZoomEndFov;
-            gGolfCamState->customShotB.fFovStart = gpCamTuning->fSuperZoomEndFov;
-            gGolfCamState->customShotB.fFovEnd = gpCamTuning->fSuperZoomEndFov;
+            gpGolfCamManager->customShotA.fFovStart = gpCamTuning->fSuperZoomEndFov;
+            gpGolfCamManager->customShotA.fFovEnd = gpCamTuning->fSuperZoomEndFov;
+            gpGolfCamManager->customShotB.fFovStart = gpCamTuning->fSuperZoomEndFov;
+            gpGolfCamManager->customShotB.fFovEnd = gpCamTuning->fSuperZoomEndFov;
         }
         pShot = pView->script.pShot->pPrev;
         if (pShot != NULL) {
@@ -3507,15 +3509,15 @@ static f32 GolfCamera_UpdateSuperZoomCamera(CameraController_t* pView, f32* pCam
         t *= t;
         f = t * (gpCamTuning->fSuperZoomEndFov - gpCamTuning->fSuperZoomStartFov)
                 + gpCamTuning->fSuperZoomStartFov;
-        gGolfCamState->customShotA.fFovStart = f;
-        gGolfCamState->customShotA.fFovEnd = f;
-        gGolfCamState->customShotB.fFovStart = f;
-        gGolfCamState->customShotB.fFovEnd = f;
+        gpGolfCamManager->customShotA.fFovStart = f;
+        gpGolfCamManager->customShotA.fFovEnd = f;
+        gpGolfCamManager->customShotB.fFovStart = f;
+        gpGolfCamManager->customShotB.fFovEnd = f;
     } else if (pView->script.pShot != NULL) {
-        gGolfCamState->customShotA.fFovStart = gpCamTuning->fSuperZoomEndFov;
-        gGolfCamState->customShotA.fFovEnd = gpCamTuning->fSuperZoomEndFov;
-        gGolfCamState->customShotB.fFovStart = gpCamTuning->fSuperZoomEndFov;
-        gGolfCamState->customShotB.fFovEnd = gpCamTuning->fSuperZoomEndFov;
+        gpGolfCamManager->customShotA.fFovStart = gpCamTuning->fSuperZoomEndFov;
+        gpGolfCamManager->customShotA.fFovEnd = gpCamTuning->fSuperZoomEndFov;
+        gpGolfCamManager->customShotB.fFovStart = gpCamTuning->fSuperZoomEndFov;
+        gpGolfCamManager->customShotB.fFovEnd = gpCamTuning->fSuperZoomEndFov;
     }
     if (gSession.nPaused == 0) {
         fTime = FRAME_TIME;
@@ -3559,7 +3561,7 @@ static void GolfCamera_CreateReplayCamera(CameraController_t* pView, f32* pViewC
             pView->script.fInterpTime = 1.0f;
         }
         pView->script.fModeMeasure = 0.0f;
-        gGolfCamState->bSlowMoSwingCam = 1;
+        gpGolfCamManager->bSlowMoSwingCam = 1;
     } else {
         if (pView->script.nModeStep == 0) {
             pView->customShot.pPrev = pView->script.pShot;
@@ -3699,11 +3701,11 @@ static void GolfCamera_ChooseReactionCam(CameraController_t* pView, int nPlayer,
     }
 }
 
-// Cut to the golfer once he is done animating: a post-shot static camera (not the current or the
-// previous one), else shot 5 of the sequence kept from before the post-shot cameras (pSavedSequence),
-// else the plan's shot 5; with none, hold the current camera as a hand-made shot (customShot). No cut
-// when the current shot has bShowGolfer clear. Either way script.nModeState and nModeStep become 1
-// (GolfCamera_IsPostShotCamFinalCutDone, GolfCamera_IsGolferDoneAnimating).
+// Cut to the golfer once he is done animating: a post-shot static camera (not the current or the previous
+// one), else the CAMEVENT_POST_SHOT shot of the sequence kept from before the post-shot cameras
+// (pSavedSequence), else a CAMSTATE_POST_SHOT shot; with none, hold the current camera as a hand-made shot
+// (customShot). No cut when the current shot has bShowGolfer clear. Either way script.nModeState and
+// nModeStep become 1 (GolfCamera_IsPostShotCamFinalCutDone, GolfCamera_IsGolferDoneAnimating).
 void GolfCamera_CutToGolferDoneAnimatingCam(CameraController_t* pView, int nPlayer) {
     int nA = CAMINTERP_CUT;
     f32 f1 = 0.0f;
@@ -3732,7 +3734,7 @@ void GolfCamera_CutToGolferDoneAnimatingCam(CameraController_t* pView, int nPlay
         }
         pView->script.bFairwayFix = 0;
     } else {
-        pShot = DynamicCam_ChooseScript(nPlayer, 5, NULL);
+        pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_POST_SHOT, NULL);
         if (pShot != NULL) {
             if (pView->script.pShot != NULL && pView->script.pShot->bShowGolfer == 0) {
                 CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, CAMINTERP_CUT,
@@ -3749,7 +3751,7 @@ void GolfCamera_CutToGolferDoneAnimatingCam(CameraController_t* pView, int nPlay
             pView->script.bFairwayFix = 0;
             CameraScript_RecordCurrentCam(&pView->customShot, pCam, pSub, nPlayer, &pView->script, 0);
             pView->script.pShot = &pView->customShot;
-            pView->script.pShot->nStateType = 5;
+            pView->script.pShot->nStateType = CAMSTATE_POST_SHOT;
             pView->script.pNextShot = NULL;
             pView->script.fCamTime = 0.0f;
             pView->script.nTimeTrigger = CAMEVENT_NONE;
@@ -3819,10 +3821,10 @@ void GolfCamera_ChooseSpecialSwing(CameraController_t* pView, int nPlayer) {
     } else if (gPlayers[nPlayer].type != SHOT_TYPE_DRIVE_e) {
         bSwingCam = 0;
     } else if (!CameraScript_IsDefaultSwingCam(pView->script.pShot, nPlayer, pCam) && PLR_IsAIPlayer(nPlayer)
-               && (gGolfCamState->nNextSpecialSwing[nPlayer] == SPECIALSWING_MATRIX
-                   || gGolfCamState->nNextSpecialSwing[nPlayer] == SPECIALSWING_MATRIX_REVERSE
-                   || gGolfCamState->nNextSpecialSwing[nPlayer] == SPECIALSWING_MATRIX_LONG
-                           || gGolfCamState->nNextSpecialSwing[nPlayer] == SPECIALSWING_SUPER_SWING)) {
+               && (gpGolfCamManager->nNextSpecialSwing[nPlayer] == SPECIALSWING_MATRIX
+                   || gpGolfCamManager->nNextSpecialSwing[nPlayer] == SPECIALSWING_MATRIX_REVERSE
+                   || gpGolfCamManager->nNextSpecialSwing[nPlayer] == SPECIALSWING_MATRIX_LONG
+                           || gpGolfCamManager->nNextSpecialSwing[nPlayer] == SPECIALSWING_SUPER_SWING)) {
         bSwingCam = 0;
     } else if (fPower >= gpCamTuning->fSwingCamMinPower) {
         bSwingCam = 1;
@@ -3832,39 +3834,39 @@ void GolfCamera_ChooseSpecialSwing(CameraController_t* pView, int nPlayer) {
             pView->nSpecialSwingType = SPECIALSWING_SUPER_SWING;
         } else if (fPower > gpCamTuning->fSwingCamHighPower) {
             if ((f32)(s32)(Misc_RandFunc(RANDOM_PRESENTATION) % 100) < gpCamTuning->fSwingCamHighChance) {
-                pView->nSpecialSwingType = gGolfCamState->nNextSpecialSwing[nPlayer];
-                gGolfCamState->nNextSpecialSwing[nPlayer]++;
-                if (gGolfCamState->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
-                    gGolfCamState->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
+                pView->nSpecialSwingType = gpGolfCamManager->nNextSpecialSwing[nPlayer];
+                gpGolfCamManager->nNextSpecialSwing[nPlayer]++;
+                if (gpGolfCamManager->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
+                    gpGolfCamManager->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
                 }
             }
         } else if (fPower > gpCamTuning->fSwingCamMidPower) {
             if ((f32)(s32)(Misc_RandFunc(RANDOM_PRESENTATION) % 100) < gpCamTuning->fSwingCamMidChance) {
-                pView->nSpecialSwingType = gGolfCamState->nNextSpecialSwing[nPlayer];
-                gGolfCamState->nNextSpecialSwing[nPlayer]++;
-                if (gGolfCamState->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
-                    gGolfCamState->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
+                pView->nSpecialSwingType = gpGolfCamManager->nNextSpecialSwing[nPlayer];
+                gpGolfCamManager->nNextSpecialSwing[nPlayer]++;
+                if (gpGolfCamManager->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
+                    gpGolfCamManager->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
                 }
             }
         } else if (fPower > gpCamTuning->fSwingCamMinPower) {
             if ((f32)(s32)(Misc_RandFunc(RANDOM_PRESENTATION) % 100) < gpCamTuning->fSwingCamLowChance) {
-                pView->nSpecialSwingType = gGolfCamState->nNextSpecialSwing[nPlayer];
-                gGolfCamState->nNextSpecialSwing[nPlayer]++;
-                if (gGolfCamState->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
-                    gGolfCamState->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
+                pView->nSpecialSwingType = gpGolfCamManager->nNextSpecialSwing[nPlayer];
+                gpGolfCamManager->nNextSpecialSwing[nPlayer]++;
+                if (gpGolfCamManager->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
+                    gpGolfCamManager->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
                 }
             }
         }
         if (pView->nSpecialSwingType == SPECIALSWING_SUPER_SWING
             && (gPlayers[nPlayer].ball.nLie != 0 || !(u8)bShortClub)) {
             pView->nSpecialSwingType = SPECIALSWING_MATRIX;
-            gGolfCamState->nNextSpecialSwing[nPlayer] = SPECIALSWING_3_SWINGS;
+            gpGolfCamManager->nNextSpecialSwing[nPlayer] = SPECIALSWING_3_SWINGS;
         }
         if (GameEffects_IsScriptedMomentOn() && Misc_RandFunc(RANDOM_PRESENTATION) % 100 > 50) {
             pView->nSpecialSwingType = SPECIALSWING_HEART_BEAT;
-            gGolfCamState->nNextSpecialSwing[nPlayer] = SPECIALSWING_3_SWINGS_SLOW_LAST;
-            if (gGolfCamState->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
-                gGolfCamState->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
+            gpGolfCamManager->nNextSpecialSwing[nPlayer] = SPECIALSWING_3_SWINGS_SLOW_LAST;
+            if (gpGolfCamManager->nNextSpecialSwing[nPlayer] >= SPECIALSWING_TURN_END) {
+                gpGolfCamManager->nNextSpecialSwing[nPlayer] = SPECIALSWING_MATRIX;
             }
         }
         if (pView->nSpecialSwingType != SPECIALSWING_NONE) {
@@ -3937,8 +3939,8 @@ f32 GolfCamera_ReplaySwingSpeed(CameraController_t* pView) {
     case SPECIALSWING_9SCREEN:
         return 1.0f;
     case SPECIALSWING_HEART_BEAT:
-        if (gGolfCamState->bHeartBeatCam) {
-            return gGolfCamState->fHeartBeatSlowMo;
+        if (gpGolfCamManager->bHeartBeatCam) {
+            return gpGolfCamManager->fHeartBeatSlowMo;
         }
         return 1.0f;
     case SPECIALSWING_SHUTTER:
@@ -3956,21 +3958,21 @@ void GolfCamera_RestartHole(void) {
 
 // The comic (3-screen) camera is on (the shared state's bComicCam); 0 before the state exists.
 s32 GolfCamera_bIs3ScreenCamOn(void) {
-    if (gGolfCamState == NULL) {
+    if (gpGolfCamManager == NULL) {
         return 0;
     }
-    return gGolfCamState->bComicCam;
+    return gpGolfCamManager->bComicCam;
 }
 
 // The comic camera is on (bComicCam) and moving between panels (ComicCam_IsScreenFrozen); 0 before the
 // shared state exists. GameEffects_AdjustTimeRate stops time for it.
 u8 GolfCamera_bIs3ScreenFreezeOn(void) {
     int bOn;
-    if (gGolfCamState == NULL) {
+    if (gpGolfCamManager == NULL) {
         return 0;
     }
     bOn = 0;
-    if (gGolfCamState->bComicCam && ComicCam_IsScreenFrozen()) {
+    if (gpGolfCamManager->bComicCam && ComicCam_IsScreenFrozen()) {
         bOn = 1;
     }
     return bOn;
@@ -3980,36 +3982,37 @@ u8 GolfCamera_bIs3ScreenFreezeOn(void) {
 // GolfCamera_SetCameraMatrixMode); 0 before the shared state exists. The ball-flight camera then
 // takes its time step from the matrix camera's tick.
 u8 GolfCamera_IsMatrixCamActive(void) {
-    if (gGolfCamState == NULL) {
+    if (gpGolfCamManager == NULL) {
         return 0;
     }
-    return gGolfCamState->bMatrixCam || gGolfCamState->bScriptMatrixMode;
+    return gpGolfCamManager->bMatrixCam || gpGolfCamManager->bScriptMatrixMode;
 }
 
 // The super zoom is running (bSuperZoomCam); 0 before the shared state exists.
 u8 GolfCamera_IsSuperZoomCamActive(void) {
-    if (gGolfCamState == NULL) {
+    if (gpGolfCamManager == NULL) {
         return 0;
     }
-    return gGolfCamState->bSuperZoomCam;
+    return gpGolfCamManager->bSuperZoomCam;
 }
 
 // The slow-motion swing camera is on (bSlowMoSwingCam, set when the replay camera starts
 // SPECIALSWING_SLOW_BACKSWING or SPECIALSWING_SLOW_DOWNSWING); 0 before the shared state exists.
 u8 GolfCamera_IsSlowMoSwingCamActive(void) {
-    if (gGolfCamState == NULL) {
+    if (gpGolfCamManager == NULL) {
         return 0;
     }
-    return gGolfCamState->bSlowMoSwingCam;
+    return gpGolfCamManager->bSlowMoSwingCam;
 }
 
 // Time is frozen for a camera: the matrix camera (bMatrixCam), the super zoom (bSuperZoomCam) or
 // the camera script's matrix mode (bScriptMatrixMode) is on; 0 before the shared state exists.
 u8 GolfCamera_IsFreezeTimeActive(void) {
-    if (gGolfCamState == NULL) {
+    if (gpGolfCamManager == NULL) {
         return 0;
     }
-    if (gGolfCamState->bMatrixCam || gGolfCamState->bSuperZoomCam || gGolfCamState->bScriptMatrixMode) {
+    if (gpGolfCamManager->bMatrixCam || gpGolfCamManager->bSuperZoomCam
+        || gpGolfCamManager->bScriptMatrixMode) {
         return 1;
     }
     return 0;
@@ -4017,29 +4020,29 @@ u8 GolfCamera_IsFreezeTimeActive(void) {
 
 // Clear bMatrixCam (the matrix camera is running), if the shared state exists.
 void GolfCamera_DisableMatrixCam(void) {
-    if (gGolfCamState != NULL) {
-        gGolfCamState->bMatrixCam = 0;
+    if (gpGolfCamManager != NULL) {
+        gpGolfCamManager->bMatrixCam = 0;
     }
 }
 
 // Clear bSuperZoomCam (the super zoom is running), if the shared state exists.
 void GolfCamera_DisableSuperZoomCam(void) {
-    if (gGolfCamState != NULL) {
-        gGolfCamState->bSuperZoomCam = 0;
+    if (gpGolfCamManager != NULL) {
+        gpGolfCamManager->bSuperZoomCam = 0;
     }
 }
 
 // Clear bSlowMoSwingCam (the slow-motion swing camera is on), if the shared state exists.
 void GolfCamera_DisableSlowMoSingCam(void) {
-    if (gGolfCamState != NULL) {
-        gGolfCamState->bSlowMoSwingCam = 0;
+    if (gpGolfCamManager != NULL) {
+        gpGolfCamManager->bSlowMoSwingCam = 0;
     }
 }
 
 // Clear bHeartBeatCam (the heart beat camera is beating), if the shared state exists.
 static void GolfCamera_DisableHeartBeatCam(void) {
-    if (gGolfCamState != NULL) {
-        gGolfCamState->bHeartBeatCam = 0;
+    if (gpGolfCamManager != NULL) {
+        gpGolfCamManager->bHeartBeatCam = 0;
     }
 }
 
@@ -4155,12 +4158,12 @@ int GolfCamera_GetSpecialSwingType(CameraController_t* pView) {
 // GolfCamera_IsFreezeTimeActive answers yes. Unlike the other setters it does not test for the shared
 // state.
 void GolfCamera_SetCameraMatrixMode(int a) {
-    gGolfCamState->bScriptMatrixMode = a;
+    gpGolfCamManager->bScriptMatrixMode = a;
 }
 
 // The camera script's matrix mode (bScriptMatrixMode, GolfCamera_SetCameraMatrixMode).
 u8 GolfCamera_IsScriptMatrixModeOn(void) {
-    return gGolfCamState->bScriptMatrixMode;
+    return gpGolfCamManager->bScriptMatrixMode;
 }
 
 // Set bShowPostShotAnims: whether the golfer's post-shot animations are shown
@@ -4239,15 +4242,15 @@ u8 GolfCamera_IsGolferDoneAnimating(CameraController_t* pView) {
 // mode, the comic camera, the super zoom, the slow-motion swing, the heart beat and the rest), if
 // the state exists. The hole loader (HoleLoader_PostHoleInit) calls it.
 void GolfCamera_ResetSpecialCameraStates(void) {
-    if (gGolfCamState != NULL) {
-        gGolfCamState->bMatrixCam = 0;
-        gGolfCamState->bScriptMatrixMode = 0;
-        gGolfCamState->bComicCam = 0;
-        gGolfCamState->bUnread1 = 0;
-        gGolfCamState->bSuperZoomCam = 0;
-        gGolfCamState->bSlowMoSwingCam = 0;
-        gGolfCamState->bHeartBeatCam = 0;
-        gGolfCamState->bShutterCam = 0;
+    if (gpGolfCamManager != NULL) {
+        gpGolfCamManager->bMatrixCam = 0;
+        gpGolfCamManager->bScriptMatrixMode = 0;
+        gpGolfCamManager->bComicCam = 0;
+        gpGolfCamManager->bUnread1 = 0;
+        gpGolfCamManager->bSuperZoomCam = 0;
+        gpGolfCamManager->bSlowMoSwingCam = 0;
+        gpGolfCamManager->bHeartBeatCam = 0;
+        gpGolfCamManager->bShutterCam = 0;
     }
 }
 

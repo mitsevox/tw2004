@@ -605,7 +605,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
         GolfCamera_ChooseSpecialSwing(pV, nPlayer);
         Gaud_SwingBallHit((u8)nPlayer);
         if (GolfCamera_GetSpecialSwingType(pV) == SPECIALSWING_NONE) {
-            EVENT_Trigger(nPlayer, 0x3B, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 0);
         }
         if (gpGame->bAllow3ShotCam != 0 &&
             (GolfCamera_Choose3ShotCam(pV, nPlayer) || GolfCamera_Choose3ScreenCam(pV, nPlayer) ||
@@ -790,9 +790,9 @@ static void STATEFUNC_ReplaySwingExit(int nPlayer) {
     GameEffects_SetSuperSlowMo(0, 0.0f, nPlayer);
     GolfCamera_DisableSlowMoSingCam();
     if (gSession.bReplay != 0) {
-        EVENT_Trigger(nPlayer, 0x3B, 0, 0);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 0);
     } else {
-        EVENT_Trigger(nPlayer, 0x3B, 0, 1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 1);
     }
 }
 
@@ -856,7 +856,7 @@ static void STATEFUNC_ZoomUpdate(int nPlayer) {
 
 static void STATEFUNC_ZoomExit(int nPlayer) {
     int nView;
-    EVENT_Trigger(nPlayer, 0x31, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, 0, -1);
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SWING, nPlayer, nView);

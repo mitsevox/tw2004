@@ -68,6 +68,8 @@ typedef enum CameraShotState_e {
     CAMSTATE_SHOT_SETUP = 2,    // the shot set-up camera (GolfCamera_InitShotSetupCamera)
     CAMSTATE_SWING = 3,         // the swing camera (GolfCamera_InitSwingCamera)
     CAMSTATE_BALL_FLIGHT = 4,   // the ball-flight camera (GolfCamera_InitBallFlightCamera)
+    CAMSTATE_POST_SHOT = 5,     // the golfer once he is done animating, and some shots made in code
+                                // (GolfCamera_CutToGolferDoneAnimatingCam)
     CAMSTATE_SECOND_VIEW_1 = 6,     // } shots for the player's second view, which their field of view and
     CAMSTATE_SECOND_VIEW_2 = 7,     // } blur go to (CamScript_IsSecondViewShot)
     CAMSTATE_SECOND_VIEW_3 = 8,     // }
@@ -94,12 +96,28 @@ typedef enum CameraShotState_e {
     CAMSTATE_ALT_SWING_5 = 33,  // }
     CAMSTATE_MATRIX_SWING = 34, // the matrix camera's shot (GolfCamera_CreateMatrixCamera) and the
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
+    CAMSTATE_FE_GOLFER = 35,    // } the menu camera's shots, by the screen showing the golfer
+    CAMSTATE_FE_SCREEN_1 = 36,  // } (CrAPState.nScreenKind 0, 1, 2; GolfCamera_ProcessFECamera)
+    CAMSTATE_FE_SCREEN_2 = 37,  // }
     CAMSTATE_STATIC = 38,       // a static camera
     CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
     CAMSTATE_COMIC_9SCREEN = 43, // the comic camera's 3x3 grid: its first run through the grid; a
                                  // second run takes the state after the current shot's
-    CAMSTATE_COMIC_9SCREEN_LAST = 45 // the last of the grid's states: 43 comes after it
-                                     // (ComicCam_CheckForCameraSwitch)
+    CAMSTATE_COMIC_9SCREEN_LAST = 45,   // the last of the grid's states: 43 comes after it
+                                        // (ComicCam_CheckForCameraSwitch)
+    CAMSTATE_HEARTBEAT = 46,    // the heartbeat camera's shots (GolfCamera_InitHeartBeatCamera)
+    CAMSTATE_CRAP_IDLE = 47,    // the create-a-player screen's shot of the golfer
+                                // (GolfCamera_SwitchCrAPCamera)
+    CAMSTATE_CRAP_FACE = 55,    // the same, his face
+    CAMSTATE_FE_SCREEN_1_LEFTY = 56,    // CAMSTATE_FE_SCREEN_1 for a left-hander
+    CAMSTATE_CRAP_2 = 57,       // the create-a-player screen in idle state 2 (CrAPState.nCamIdleState)
+    CAMSTATE_REVERSE_PUTT = 58, // the reverse putt view (GolfCamera_InitReversePuttCamera)
+    CAMSTATE_CRAP_CLUBS = 59,   // the create-a-player screen's shot of the clubs
+    CAMSTATE_CRAP_BALL = 60,    // and of the ball
+    CAMSTATE_FE_SCREEN_4 = 61,  // the menu camera's shot for CrAPState.nScreenKind 4
+    CAMSTATE_SHUTTER_1 = 62,    // } the shutter camera's shots, one for each time it fires
+    CAMSTATE_SHUTTER_2 = 63,    // } (GolfCamera_InitShutterCamera, GolfCamera_ProcessShutterCamera)
+    CAMSTATE_SHUTTER_3 = 64     // }
 } CameraShotState_e;
 
 // A camera event (CameraController_PostEvent; the script's nRequestedEvent; the event a sequence's
@@ -983,9 +1001,9 @@ void CameraTuning_Close(void);
 
 // ---- the golf cameras' shared state (GoGolfCam.c) -------------------------------------------
 
-// The golf cameras' shared state (0x200 bytes, allocated by GolfCamera_Init).
+// The golf cameras' shared state (gpGolfCamManager, allocated by GolfCamera_Init).
 typedef struct GolfCamManager_t {
-    f32     fElevatorHeight[21];    // 0x000  per course, added to the elevator shot's height
+    f32     fElevatorHeight[NUM_COURSE_DATA];  // 0x000  per course, added to the elevator shot's height
     u8      bMatrixCam;         // 0x054  the matrix camera is running (freezes time)
     u8      bScriptMatrixMode;  // 0x055  the camera script's matrix mode (freezes time)
     u8      bComicCam;          // 0x056  the comic (3-screen) camera is on
@@ -1008,6 +1026,7 @@ typedef struct GolfCamManager_t {
                                 //        camera to use (CameraSpecialSwings_t), SPECIALSWING_MATRIX..
                                 //        SPECIALSWING_SUPER_SWING in turn
 } GolfCamManager_t;
+LAYOUT_ASSERT(GolfCamManager_t, 0x200);
 
 // The golfer shown on the menu screens (FEgolferanim.c): the create-a-player (CrAP) screen's
 // state at gpCrAPState (0x1E0 bytes, allocated by FE_CharMgrInit). The golfers are kept in a ring

@@ -2110,10 +2110,18 @@ typedef enum EVENTID_e {
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
+    kEventID_StartCameraZoom = 48,  // a zoom-to-aim camera sets off (GoGolfCam.c)
+    kEventID_EndCameraZoom = 49,    // it arrives; also as the golfer leaves GS_ZOOM (stateFunc.c)
+    kEventID_StartMatrixCam = 50,   // the matrix camera starts
+    kEventID_EndMatrixCam = 51,
     kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
     kEventID_SlowMotionEnd = 54,
     kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above
     kEventID_FastMotionEnd = 56,
+    kEventID_StartSuperZoomCam = 57,
+    kEventID_EndSuperZoomCam = 58,
+    kEventID_SpecialSwingEnded = 59,    // nArg 1: with the special shot's trail and the end of its sound;
+                                        // 0: without (no special swing, or a replay's swing)
     kEventID_ScriptedGameBreakerStarted = 61,   // also as a pause of one ends (GameEffects.c)
     kEventID_ScriptedGameBreakerEnd = 62,       // also as it is paused
     kEventID_PredictedGameBreakerStarted = 63,
