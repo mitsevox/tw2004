@@ -2101,9 +2101,9 @@ void Character_PreRenderAll(void) {
 }
 
 // Draws every character (SKN_DrawCharacter with uFlags) that is in view (nClipResult not
-// CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, is neither
-// CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN, and, when uFlags has bit 4, is a golfer.
-// CharacterRender_RenderSetup first; nothing when no character is made.
+// CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, has neither
+// CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN, and, when uFlags has SKIN_DRAW_LIGHT_SET_3, is a
+// golfer. CharacterRender_RenderSetup first; nothing when no character is made.
 void Character_RenderAll(u32 uFlags) {
     int i;
     int iPlayer2Clip;
@@ -2115,7 +2115,7 @@ void Character_RenderAll(u32 uFlags) {
             if (Character_GetClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW
                 && iPlayer2Clip != gCharacters[i]->nPlayer &&
                 !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN)) &&
-                (Character_IsGolfer(gCharacters[i]) || (uFlags & 4) == 0)) {
+                (Character_IsGolfer(gCharacters[i]) || (uFlags & SKIN_DRAW_LIGHT_SET_3) == 0)) {
                 SKN_DrawCharacter(gCharacters[i], uFlags);
             }
         }

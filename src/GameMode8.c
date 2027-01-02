@@ -542,7 +542,7 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
     SpeedGolf_ShowBallDirection(gPlayers[nPlayer].nUISlot, 0);
     SpeedGolf_ShowRunTip(gPlayers[nPlayer].nUISlot, 0);
     SpeedGolf_ShowStopBallPrompt(gPlayers[nPlayer].nUISlot, 0);
-    gPlayers[nPlayer].nSGFlags &= ~0x02000000;
+    gPlayers[nPlayer].nSGFlags &= ~PLAYER_SG_HOLE_OVER;
     if (gSpeedGolfFirstHoleTips) {
         gPlayers[nPlayer].nSGFlags |= 0x600000;
     } else if (gSpeedGolfSecondHoleTip) {
@@ -1580,7 +1580,7 @@ static void SpeedGolf_HoleOverInit(int nPlayer) {
     SpeedGolf_ShowStopBallPrompt(gPlayers[nPlayer].nUISlot, 0);
     SpeedGolf_ShowPoints(gPlayers[nPlayer].nUISlot, gPlayers[nPlayer].nSGPoints, 1);
     if (GM_GetModeType() == GM_SpeedGolfPoints_mode) {
-        gPlayers[nPlayer].nSGFlags |= 0x2000000;
+        gPlayers[nPlayer].nSGFlags |= PLAYER_SG_HOLE_OVER;
         gPlayers[nPlayer].nSGTimer = 239;
         if (nHole != SpeedGolf_GetFirstSelectedHole()) {
             for (h = SpeedGolf_GetFirstSelectedHole(); h != -1; h = SpeedGolf_GetNextSelectedHole(h)) {

@@ -262,8 +262,8 @@ order	area	file	task	scope	state
 259	Boot and game flow	Demo.c	pass	the whole file	done
 260	Boot and game flow	GoEntry.c	pass	the whole file	done
 261	Boot and game flow	gomainloop.c	chunk 1/2	Weather_GetRainStrength .. GO_vInitIG	done
-262	Boot and game flow	gomainloop.c	chunk 2/2	GO_vCloseIG .. TI_fConvertTimeDifToSeconds	open
-263	Boot and game flow	gomainloop.c	whole-file review	the whole file	open
+262	Boot and game flow	gomainloop.c	chunk 2/2	GO_vCloseIG .. TI_fConvertTimeDifToSeconds	done
+263	Boot and game flow	gomainloop.c	whole-file review	the whole file	done
 264	Boot and game flow	unsorted/sweep_80005580.c	fold	prove its file and fold it in	done
 265	Boot and game flow	unsorted/sweep_800055D4.c	fold	prove its file and fold it in	done
 266	Boot and game flow	unsorted/sweep_80005590.c	fold	prove its file and fold it in	done

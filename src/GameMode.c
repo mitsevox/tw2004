@@ -98,7 +98,7 @@ int GM_GotoNextSelectedHole(void) {
 // A new hole: views 2 and 3 off, the balls to the tee, new wind, the mode's hole-start hook
 // (pfnLoadHole), effects and HUD reset, the hole contests cleared, the flyover when the mode has
 // one (bDoFlyBy), each player's flags that GM_RecordBonusShotStats carries from shot to shot
-// cleared, the player up set to the mode's first (GetHonors), event 0 (player 0xFF); then for all
+// cleared, the player up set to the mode's first (GetHonors), event 0 (EVENT_NO_PLAYER); then for all
 // five players the button hold counters (nFlybyButtonCounter, nAltCameraCounter) and the shot-limit
 // and mulligan-this-hole flags (shotLimitExceeded, usedMulliganThisHole) cleared.
 void GM_InitForHole(void) {
@@ -119,7 +119,7 @@ void GM_InitForHole(void) {
     }
     gpGame->bNextHoleSet = 0;
     gCurrentPlayer = gpGame->pfnGetHonors(PLAYER_NONE);
-    EVENT_Trigger(0xFF, 0, 0, -1);
+    EVENT_Trigger(EVENT_NO_PLAYER, 0, 0, -1);
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         int j;              // fake match: j only steers the register choice
         gpGame->nFlybyButtonCounter[i] = 0;
