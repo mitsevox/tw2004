@@ -42,10 +42,6 @@ enum {
 #define CREATED_GOLFER_MODEL_MALE   7
 #define CREATED_GOLFER_MODEL_FEMALE 29
 
-// The models (GolferData_t.modelID, Character.nGolferId) that wear a created golfer's look.
-#define CREATED_GOLFER_MODEL_MALE   7
-#define CREATED_GOLFER_MODEL_FEMALE 29
-
 // Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
 typedef enum PlayerCtrl_t {
     PLR_CONTROLLER_1a_e = 0,    // the console's four controller ports
@@ -299,7 +295,7 @@ LAYOUT_ASSERT(SW_sSwingData, 0x630);
 // totals (Player.money), which GM_Earnings_AwardMoney adds it to field by field.
 typedef struct CourseMoneyTracking {
     s32  totalBonusMoneyThisCourse; // 0x00  the payouts that came with a breakdown
-    s32  tournMoneyThisCourse;  // 0x04  a PGA TOUR tournament's prize money (GameModeDriverPGATour)
+    s32  tournMoneyThisCourse;  // 0x04  a PGA TOUR tournament's prize money (GameModeDriver_PGATour.c)
     s32  trophyBallMoneyThisCourse; // 0x08  money paid with trophy balls
     s32  worldTourPurseMoneyThisCourse; // 0x0C  a ladder event's prize (LadderedMode.c)
     s32  marginBonusMoneyThisCourse; // 0x10  a ladder event's bonus per hole won by; a match win sets
@@ -953,7 +949,7 @@ typedef struct GameState {
                                 //        (GM_FullRoundOfGolf answers it during the playoff)
     u8   unkD6[2];
     s32  nPlayoffHoles;         // 0x0D8  playoff holes started
-    s32  nCurrentRound;         // 0x0DC  the tour event's current round, from 0 (GameModeDriverPGATour)
+    s32  nCurrentRound;         // 0x0DC  the tour event's current round, from 0 (GameModeDriver_PGATour.c)
     s32  nNumRoundsToPlay;      // 0x0E0  the event's round count (1 outside a tour event)
     s32  nPinSet[18];           // 0x0E4  per hole: which of its four pin positions (TGD_TerrainInfo.pin)
                                 //        is used

@@ -718,8 +718,8 @@ s32 GameModeDriverPGATour_GetFinalEventOfSeason(void) {
     return eventID;
 }
 
-// The player has picked a later tournament on the calendar: the ones before it are played out by the field
-// alone. A tournament the player has already played a round of goes down as a missed cut.
+// The player has picked a tournament to play on the calendar. When it is a later one, those before it are
+// played out by the field alone, and one the player has already played a round of goes down as a missed cut.
 void GameModeDriverPGATour_SkipToEvent(s32 eventID) {
     PlayerNumber_t userID = PLR_1_e;
     if (eventID != gpSaveData[userID].tour.nEvent && gpSaveData[userID].tour.nRound > 0) {
