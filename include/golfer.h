@@ -159,7 +159,7 @@ typedef enum GolferState {
     GS_GREEN               = 5,     // green camera
     GS_GREEN_WATCH_ROLL    = 6,     // the putt preview
     GS_GREEN_REVERSE_PUTT  = 7,     // reverse-putt camera
-    GS_KNEE_CAM            = 8,     // camera mode 7, popped once its button is released
+    GS_KNEE_CAM            = 8,     // CAMMODE_KNEE, popped once its button is released
     GS_GREEN_MORPH         = 9,     // the putt-line view
     GS_SWING               = 10,    // over the ball with the HUD: the stick swing
     GS_REPLAY_SWING        = 11,    // the swing animation playing out to impact
@@ -965,7 +965,8 @@ typedef struct GameState {
     u8   unk28F;
     s32  nPreShotAnimationsMode;    // 0x290  GM_AllowAnimationsTypes_t: the golfer's pre-shot
                                 //        animation (GM_DoPreshotAnimation); not GM_ANIMS_OFF: the shot
-                                //        setup starts animation 2, and a CPU's uses camera 0
+                                //        setup starts animation 2, and a CPU's uses
+                                //        CAMMODE_SHOT_SETUP
                                 //        (STATEFUNC_ShotSetupInit)
     s32  nPostShotAnimationsMode;   // 0x294  GM_AllowAnimationsTypes_t: the golfer's reaction after
                                 //        the shot (GM_IsValidPostShotGameType); not GM_ANIMS_OFF: the

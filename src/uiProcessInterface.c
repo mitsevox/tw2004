@@ -94,9 +94,9 @@ static void UI_RelocateFile(FrontEnd* pFE) {
 
 // The studio's message callback (UISMessageFncT, registered by UI_OpenInterface): runs UI command
 // nCmd with the addresses of its arguments and its answer, by the session's game type: start-up (1)
-// through the start-up handlers (Startup_RunGameMessage), the menus (3) through FE_RunGameMessage, a round (4
-// to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument count
-// are not used.
+// through the start-up handlers (Startup_RunGameMessage), the menus (3) through FE_RunGameMessage, a
+// round (4 to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument
+// count are not used.
 static void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr,
                               s32 nResultAddr) {
     // the studio passes the addresses of the command's values and answer as 32-bit words
@@ -192,7 +192,7 @@ void UI_SetControllerEnabled(s32 n, s32 b) {
 // Once a frame (from UI_UpdateInterface): read the controllers for the UI. The main stick works the
 // D-pad in start-up, the menus and, while the pause menu is open, in play (game type 6). In a round
 // (4 to 8, not paused) nothing is read while any player's view has a script fade running or held
-// (CAMFADE_OUT to CAMFADE_OUT_DONE) with a camera other than 0x15. Each plugged-in controller's buttons (the
+// (CAMFADE_OUT to CAMFADE_OUT_DONE) outside CAMMODE_HEART_BEAT. Each plugged-in controller's buttons (the
 // stick's directions folded into the D-pad bits) are compared with last frame's: a button held 9
 // frames counts as pressed again. gUIState.nNumPluggedIn counts the controllers plugged in,
 // nFramesNoPad the frames with none. In the menus, the two-player modes 7 (speed golf on points)
@@ -232,7 +232,7 @@ static void UI_ReadControllers(void) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
             pView = ViewController_GetCameraControl(gPlayers[i].viewControllerID[0]);
             if ((CameraController_IsFadeOn(pView) || pView->script.nFade == CAMFADE_HOLD)
-                && pView->nCurCamera != 0x15) {
+                && pView->nCurCamera != CAMMODE_HEART_BEAT) {
                 return;
             }
         }
@@ -684,8 +684,8 @@ static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const c
 static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n) {
 }
 
-// Resolve the open UI file's entries again (UI_ResolveFileEntries on gpFrontEnd), once UI_RestoreMenuPictures
-// has brought the picture list back from ARAM.
+// Resolve the open UI file's entries again (UI_ResolveFileEntries on gpFrontEnd), once
+// UI_RestoreMenuPictures has brought the picture list back from ARAM.
 void UI_RefreshFileEntries(void) {
     UI_ResolveFileEntries(gpFrontEnd);
 }
