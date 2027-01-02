@@ -147,7 +147,7 @@ memory, 7 tag not found, 8 busy, 9 bad map checksum, 0xA bad payload checksum, 0
 | 0x1 | `szName` | the profile's name (compared with the all-time record holders) |
 | 0x1C | `aGolferUnlocked[30]` | per golfer |
 | 0x3A | `aCourseUnlocked[23]` | per course |
-| 0x51 | `aRewardUnlocked` | per reward, up to 0x70 |
+| 0x51 | `aRewardUnlocked[18]` | per reward |
 | 0x70 | `bChanged` | set when an award is won, a round counted or a challenge started; cleared at round setup |
 | 0xC8 | `aTourWins[31]` | one per PGA TOUR tournament, 8 bytes each; byte 0 is 1 once it is won |
 | 0x20C | `aRTEAward[75]` | the real-time events' awards (4 bytes: won flag, the day) |
@@ -162,8 +162,9 @@ memory, 7 tag not found, 8 busy, 9 bad map checksum, 0xA bad payload checksum, 0
 | 0xB634 | `tour` | the PGA TOUR season (TW06's `PGATourSeason_t`: 31 tournaments of 0x24 bytes) |
 
 A second block with the same layout, `gpPasswordUnlocks`, holds unlocks that apply to every profile.
-Two cheat codes fill it: `"THEKITCHENSINK"` unlocks all 30 golfers, 23 courses and 18 rewards and
-sets TOUR card level 1; `"ALLTHETRACKS"` unlocks the courses.
+It starts with a new profile's unlocks, and cheat codes add to it: `"THEKITCHENSINK"` unlocks all 30
+golfers, 23 courses and 18 rewards and sets TOUR card level 1; `"ALLTHETRACKS"` unlocks the courses and
+the rewards; `"CANYOUPICKONE"` unlocks the golfers; 14 more codes unlock one golfer each.
 
 Loading data from disc
 ----------------------

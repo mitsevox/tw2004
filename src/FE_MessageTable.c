@@ -1896,25 +1896,25 @@ static void GM_vSaveGolferModel(MsgArg* pArgs, MsgArg* pResult) {
     gGolferTable[gSession.nGolfer[nSlot]].modelID = pProfile->createdGolfer.modelID;
 }
 
-// Front-end message 70: the second string of slot pArgs[0]'s profile, the one stored at szName + 10
-// after the name's first ten bytes (the profile setup, SaveProfile_InitNew, leaves it empty), into the
-// string pArgs[1]. What the menus keep there is not known.
+// Front-end message 70: the second string of slot pArgs[0]'s profile, the one stored at szName +
+// SAVE_SECOND_NAME after the name itself (the profile setup, UserInfo_ResetUserInfo, leaves it empty),
+// into the string pArgs[1]. What the menus keep there is not known.
 static void GM_vGetProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
-    strcpy(((MsgString*)pArgs[1].p)->pStr, &gpSaveData[pArgs[0].i].szName[10]);
+    strcpy(((MsgString*)pArgs[1].p)->pStr, &gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME]);
 }
 
-// Front-end message 71: sets the second string of slot pArgs[0]'s profile (szName + 10, see
+// Front-end message 71: sets the second string of slot pArgs[0]'s profile (szName + SAVE_SECOND_NAME, see
 // GM_vGetProfileSecondName) to the string pArgs[1], less its trailing spaces. An empty string makes
 // the loop test the byte before it (szName[9]).
 static void GM_vSetProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    strcpy(&gpSaveData[pArgs[0].i].szName[10], ((MsgString*)pArgs[1].p)->pStr);
-    i = strlen(&gpSaveData[pArgs[0].i].szName[10]) - 1;
-    while (gpSaveData[pArgs[0].i].szName[10 + i] == ' ') {
+    strcpy(&gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME], ((MsgString*)pArgs[1].p)->pStr);
+    i = strlen(&gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME]) - 1;
+    while (gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME + i] == ' ') {
         i--;
     }
-    gpSaveData[pArgs[0].i].szName[10 + i + 1] = '\0';
+    gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME + i + 1] = '\0';
 }
 
 // Front-end message 287: empty.
@@ -1961,15 +1961,15 @@ static void GM_vGetAllGolfersPickable(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage314_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 283: 1 when the second string of slot pArgs[0]'s profile (szName + 10, see
+// Front-end message 283: 1 when the second string of slot pArgs[0]'s profile (szName + SAVE_SECOND_NAME, see
 // GM_vGetProfileSecondName) has anything but spaces, else 0.
 static void GM_vHasProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
     int i;
-    int nLen = strlen(&gpSaveData[pArgs[0].i].szName[10]);
+    int nLen = strlen(&gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME]);
 
     pResult->i = 0;
     for (i = 0; i < nLen; i++) {
-        if (gpSaveData[pArgs[0].i].szName[10 + i] != ' ') {
+        if (gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME + i] != ' ') {
             pResult->i = 1;
             return;
         }
@@ -1981,10 +1981,10 @@ static void GM_vGetProfileCash(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_GetCurrentProfile()->nCurrentCash;
 }
 
-// Front-end message 73: sets the current profile up as a new one (SaveProfile_InitNew: cleared, named "User
-// <slot>", the starting golfers, courses and money).
+// Front-end message 73: sets the current profile up as a new one (UserInfo_ResetUserInfo: cleared,
+// named "User <slot>", the starting golfers, courses and money).
 static void GM_vResetProfile(MsgArg* pArgs, MsgArg* pResult) {
-    SaveProfile_InitNew(FE_GetCurrentProfile());
+    UserInfo_ResetUserInfo(FE_GetCurrentProfile());
 }
 
 // Front-end message 74: how many of the 25 ladder events player 0's profile has won
@@ -2641,13 +2641,13 @@ static void GM_vFEMessage140_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 141: how many challenge groups in a row, from the first, save profile pArgs[0]
-// has a medal in (aMedal not 3): the count stops at the first group without one (29 at most).
+// has a medal in (aMedal not 3): the count stops at the first group without one.
 static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
-    for (i = 0; i < 29; i++, n++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++, n++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
     pResult->i = n;
@@ -3110,12 +3110,12 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
         }
     }
     nCourses--;
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpSaveData[nProfile].aRewardUnlocked[i]) {
             nRewards++;
         }
     }
-    if (nRewards == 18) {
+    if (nRewards == SAVE_NUM_REWARDS) {
         nCourses++;
     }
     *(s32*)pArgs[9].p = nCourses;
@@ -3161,7 +3161,7 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[pArgs[0].i].nTourCardLevel >= 1) {
         n = 1;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
             n++;
         }
@@ -3176,7 +3176,7 @@ static void GM_vCountMedal2(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == 2) {
             n++;
         }
@@ -3191,7 +3191,7 @@ static void GM_vCountMedal1(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == 1) {
             n++;
         }
@@ -3209,7 +3209,7 @@ static void GM_vCountBestMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[pArgs[0].i].nTourCardLevel >= 1) {
         n = 1;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == 0) {
             n++;
         }
@@ -3263,10 +3263,11 @@ static void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 181: saves part of the profile being worked on (gpFEProfile) into save slot
 // pArgs[0]: its name, its created golfer (createdGolfer and bytes 0x54C0..0x5500) and its looks,
 // dates, assets and unlock bits (0x5500 up to tour); the slot keeps its own stats, awards and
-// money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus 25,000. The slot
-// is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets TOUR card level 1 if
-// it has none, and its PGA TOUR seasons are cleared (GM_PgaTourSim_ClearAllSeasons). Its saved
-// replays' golfer and the all-time records held under its old name take the new name.
+// money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus
+// SAVE_START_CASH. The slot is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets
+// TOUR card level 1 if it has none, and its PGA TOUR seasons are cleared
+// (GM_PgaTourSim_ClearAllSeasons). Its saved replays' golfer and the all-time records held under its
+// old name take the new name.
 static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     char szOld[0x20];
     int  nSlot;
@@ -3287,7 +3288,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices, 0xB634 - 0x5500);
     if (!gFEState.aLoaded[nSlot]) {
         nMoney = gFEState.nMCRewardMoney + nMoney;
-        gpSaveData[nSlot].nCurrentCash = nMoney + 25000;
+        gpSaveData[nSlot].nCurrentCash = nMoney + SAVE_START_CASH;
     }
     gpSaveData[nSlot].bActive = 1;
     if (gpSaveData[nSlot].nTourCardLevel == 0) {
@@ -3335,8 +3336,8 @@ static void GM_vIsProfileChanged(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].bChanged;
 }
 
-// Front-end message 185: the most rewards (of the first 18, aRewardUnlocked) any of the five save
-// profiles has unlocked, or the cheat codes' unlocks (gpPasswordUnlocks) have, if that is more.
+// Front-end message 185: the most rewards (aRewardUnlocked) any of the five save profiles has
+// unlocked, or the cheat codes' unlocks (gpPasswordUnlocks) have, if that is more.
 static void GM_vGetMostRewardsUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     int i;
     int j;
@@ -3346,7 +3347,7 @@ static void GM_vGetMostRewardsUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     nMax = 0;
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
         nCount = 0;
-        for (j = 0; j < 18; j++) {
+        for (j = 0; j < SAVE_NUM_REWARDS; j++) {
             if (gpSaveData[i].aRewardUnlocked[j] != 0) {
                 nCount++;
             }
@@ -3356,7 +3357,7 @@ static void GM_vGetMostRewardsUnlocked(MsgArg* pArgs, MsgArg* pResult) {
         }
     }
     nCount = 0;
-    for (j = 0; j < 18; j++) {
+    for (j = 0; j < SAVE_NUM_REWARDS; j++) {
         if (gpPasswordUnlocks->aRewardUnlocked[j] != 0) {
             nCount++;
         }
@@ -3412,18 +3413,18 @@ static void GM_vGetCoursePrice(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 192: names the profile being worked on (gpFEProfile) "USER<n>", n being slot
-// pArgs[0] + 1 (SaveProfile_SetName: its name and its created golfer's last name), and stores it in that
-// save slot: when the slot has no profile loaded, gFEState.nMCRewardMoney plus 25,000 is first added to
-// its money; it is marked active, gets TOUR card level 1 if it has none, the slot is marked loaded
-// and backed up (FE_BackupProfileClaimRow).
+// pArgs[0] + 1 (UserInfo_SetUserName: its name and its created golfer's last name), and stores it in that
+// save slot: when the slot has no profile loaded, gFEState.nMCRewardMoney plus SAVE_START_CASH is first
+// added to its money; it is marked active, gets TOUR card level 1 if it has none, the slot is marked
+// loaded and backed up (FE_BackupProfileClaimRow).
 static void GM_vSaveProfileWithDefaultName(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
     char szName[16];
 
     sprintf(szName, "USER%d", nSlot + 1);
-    SaveProfile_SetName(&gpFEProfile->profile, szName);
+    UserInfo_SetUserName(&gpFEProfile->profile, szName);
     if (gFEState.aLoaded[nSlot] == 0) {
-        gpFEProfile->profile.nCurrentCash += gFEState.nMCRewardMoney + 25000;
+        gpFEProfile->profile.nCurrentCash += gFEState.nMCRewardMoney + SAVE_START_CASH;
     }
     gpFEProfile->profile.bActive = 1;
     if (gpFEProfile->profile.nTourCardLevel == 0) {
@@ -3535,7 +3536,7 @@ static void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 202: whether golfer pArgs[1] can be picked without any profile's unlocks: -1
 // when the golfer is not available at all (gGolferTable's available is -1), else 1 when he is a
-// created golfer, one of the 16 golfers of gStartUnlockedGolfers or unlocked by a cheat code
+// created golfer, one of the golfers of gStartUnlockedGolfers or unlocked by a cheat code
 // (gpPasswordUnlocks), 0 when locked. gFELockedGolferShade is set to 0.2 for a locked golfer,
 // else 0. Message 78 makes the same test with the save profiles' unlocks instead of the list (and
 // answers 1 for any golfer while gpFEProfile->bAllGolfersPickable is set).
@@ -3547,7 +3548,7 @@ static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
         if (pArgs[1].i >= FIRST_CREATED_GOLFER) {
             pResult->i = 1;
         }
-        for (i = 0; i < 16; i++) {
+        for (i = 0; i < NUM_START_UNLOCKED_GOLFERS; i++) {
             if (pArgs[1].i == gStartUnlockedGolfers[i]) {
                 pResult->i = 1;
             }
@@ -3629,12 +3630,12 @@ static void GM_vGetHighestRewardUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     int i;
     int n = 0;
 
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpSaveData[pArgs[0].i].aRewardUnlocked[i] != 0 && i + 1 > n) {
             n = i + 1;
         }
     }
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpPasswordUnlocks->aRewardUnlocked[i] != 0 && i + 1 > n) {
             n = i + 1;
         }
@@ -4622,7 +4623,7 @@ static void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 277: the money the memory card rewards. pArgs[0] is kept in
-// gFEState.nMCRewardMoney, which a new profile gets on top of its 25000 start; when pArgs[1] is set (a
+// gFEState.nMCRewardMoney, which a new profile gets on top of SAVE_START_CASH; when pArgs[1] is set (a
 // profile is already loaded) it is also added now to player slot 0's money to spend (nCurrentCash).
 static void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     s32 nAmount;

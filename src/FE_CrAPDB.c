@@ -62,7 +62,7 @@ char gCrAPAllEntryNames[CRAP_NUM_PARTS][32] = {
     "",
     "",
 };
-char gCrAPSponsorNames[16][32] = {
+char gCrAPSponsorNames[CRAP_NUM_SPONSORS][32] = {
     "adidas\xAE",
     "Callaway Golf\xAE",
     "Cleveland Golf\xAE",

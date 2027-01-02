@@ -48,7 +48,7 @@ typedef struct FEState {
                                 //        cleared by the "THEKITCHENSINK" cheat code
     u8  unk19[3];
     s32 nMCRewardMoney;         // 0x01C  the memory card's reward money (GM_vSetMCRewardMoney); a
-                                //        new profile gets it on top of its 25,000
+                                //        new profile gets it on top of SAVE_START_CASH
     s32 nMovieNext;             // 0x020  } the movie queue: the next to play, and where the next
     s32 nMovieFree;             // 0x024  } one is added (equal when it is empty)
     FEMovie aMovies[FE_NUM_MOVIES];     // 0x028
@@ -270,8 +270,6 @@ typedef struct FEBio {
 } FEBio;
 LAYOUT_ASSERT(FEBio, 0x1F8);
 
-extern s32 gStartUnlockedGolfers[16];  // the golfers unlocked from the start (GM_vIsGolferUnlockedByDefault)
-
 #define FE_NUM_BIOS 29
 extern FEBio* gpFEBios;           // a copy of the 'BIO ' stream object's data (FE_CharBios_LoadBIOfromStream)
 void FE_CharBios_RegisterStreamClients(void);       // FE_Manager.c
@@ -412,8 +410,8 @@ extern s32* gpCrAPUnreadSubcategories;
 extern s32* gpCrAPUnreadEntryCounts;
 extern s32* gpCrAPUnreadSubcategoryCounts; // 24 entries (FE_CrAP_ResetLastCategoryTables sets them to -1)
 extern SwapField gCrAPAssetSwapFields[20]; // an asset's byte-swap layout (CrAPAssetsByteSwap)
-extern char gCrAPSponsorNames[16][32]; // the 16 sponsors' brand names ("adidas", "Callaway Golf"...;
-                                     // FE_CrAP_GetSponsorName)
+extern char gCrAPSponsorNames[CRAP_NUM_SPONSORS][32]; // the sponsors' brand names ("adidas",
+                                     // "Callaway Golf"...; FE_CrAP_GetSponsorName)
 extern char gCrAPLogoSetNames[11][32]; // the skin sets a logo can go on ("ushirtlogof",
                                      // "uhatlogof", "uarmtattool"...; sTurnOnLogo)
 extern s32 gCrAPReplacedAsset;       // } an asset to put on and one to take off when

@@ -975,7 +975,6 @@ config.libs = [
             Object(Matching, "Wind.c"),
             Object(Matching, "LLPictInt.c"),
             Object(Matching, "user.c"),
-            Object(Matching, "PasswordManager.c"),
             Object(Matching, "Swing.c"),
             Object(Matching, "StateGolfer.c"),
             Object(Matching, "statemain.c"),

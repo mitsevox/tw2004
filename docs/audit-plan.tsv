@@ -222,7 +222,6 @@ order	area	file	task	scope	state
 219	Situation scripts and commentary	event.c	whole-file review	the whole file	open
 220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
 221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	done
-222	Save data	user.c	pass	the whole file	done
 223	Save data	Common/Crypt/CryptXOR.c	pass	the whole file	done
 224	Save data	gbacable.c	chunk 1/2	Gba_CalcCheckByte .. Gba_StepPorts	open
 225	Save data	gbacable.c	chunk 2/2	fn_80123E34_Read .. Gba_UpdateLinkState	open
@@ -355,7 +354,7 @@ order	area	file	task	scope	state
 347	Front end and UI	uiEATrax.c	pass	the whole file	done
 348	Front end and UI	FE_LogoDesign.c	pass	the whole file	done
 349	Front end and UI	uiText.c	pass	the whole file	done
-350	Front end and UI	PasswordManager.c	pass	the whole file	open
+350	Save data	user.c	pass	the whole file	open
 351	Front end and UI	uiLoadFile.c	pass	the whole file	done
 352	Front end and UI	fe_craputils.c	pass	the whole file	done
 353	Front end and UI	GameUICommands.c	chunk 1/4	IG_RunGameMessage .. GM_vClosePauseMenu	open

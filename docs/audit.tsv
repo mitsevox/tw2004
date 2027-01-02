@@ -149,7 +149,6 @@ MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	open		
 PGATourSimulation.c	open		
-PasswordManager.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	open		
 PsMgr.c	done	560f1c8e	claude-review
@@ -255,5 +254,5 @@ uiProcessPolygon.c	open
 uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
-user.c	done	d1383be8	claude-review
+user.c	open		
 weather.c	done	d07790ad	claude-review

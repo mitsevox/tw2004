@@ -40,7 +40,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
                 gSession.nGameType = GAMESTATE_STARTUP;
             }
             if (gSession.uFlags & SESSION_DUMMY_PROFILE) {
-                SaveProfile_SetupDummy();
+                UserInfo_CreateDummyUserInfo();
             }
             break;
         case GAMESTATE_STARTUP:
