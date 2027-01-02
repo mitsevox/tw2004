@@ -1595,10 +1595,12 @@ typedef enum FO_FTextMode {
 } FO_FTextMode;
 
 // FO_SFontPacket.nColor: the packet's own color; the values below it pick one of gFontColors.
-#define FO_COLOR_GRAY   10
-#define FO_COLOR_WHITE  11
-#define FO_COLOR_CUSTOM 18
-#define FO_NUM_COLORS   19
+typedef enum FO_EColors {
+    FO_COLOR_GRAY = 10,
+    FO_COLOR_WHITE = 11,
+    FO_COLOR_CUSTOM = 18,
+    FO_NUM_COLORS
+} FO_EColors;
 
 // What FO_vAddStringToDisplayList does with a string (UFontState.nAddMode).
 typedef enum FO_EAddMode {
@@ -1863,7 +1865,7 @@ void RenderView_SetUseCurrentMatrices(int a);
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
 void RenderView_MakePictUV(f32* pUV, struct LLPict* pPict);  // a quad's UVs covering pPict
-void FO_vSetCurrentColor(s32 nColor);           // the next strings' color
+void FO_vSetCurrentColor(FO_EColors eColorID_p);   // the next strings' color
 void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 1, 2 or 30 frames
 void Input_vSelectControlSet(s8 set);                   // the row of gInputButtonMap to use
 u32  Input_uiMap(int nButton, u8 held);                  // a button's mask, for the pressed or held half
