@@ -312,6 +312,9 @@ typedef struct CourseMoneyTracking {
 
 #define PLAYER_NUM_ROUND_SCORES 4       // Player.roundscore
 
+#define GM_STROKE_LIMIT   10            // the strokes after which a player picks the ball up
+#define HOLE_NOT_FINISHED 999           // the strokes or putts of a hole conceded or not played to the end
+
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
     s32  PlayerID;              // 0x000
@@ -972,7 +975,7 @@ typedef struct GameState {
                                 //        picks the models it is drawn with (GoDynObj.c)
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
-    u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes
+    u8   bStrokeLimit;          // 0x272  a hole ends at GM_STROKE_LIMIT strokes
     u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)

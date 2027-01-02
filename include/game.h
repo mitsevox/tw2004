@@ -13,7 +13,7 @@
 // ---- the round -------------------------------------------------------------------------------
 
 extern s32 gCurrentPlayer;              // the player whose turn it is
-extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); speed golf and
+extern u8  gbSplitScreen;               // the split-screen choice (GM_SetSplitScreen); speed golf and
                                         // the long-drive modes put it back as they are set up
 
 extern REPLAY_MOMENT_t gReplayData;     // the shot to replay or take back
@@ -513,25 +513,39 @@ u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c
 u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
+void GM_vInitModuleONCE(void);
+void GM_vCloseModuleONCE(void);
+void GM_InitModule_PreDataStream(void);
+void GM_InitModule_PostDataStream(void);
+void GM_DeInitModule(void);
 int  GM_GotoNextSelectedHole(void);
-void GM_EndOfGolferTurn(int nPlayer);
-void GM_BallHit(int nPlayer);
-void GM_PlayerAddStroke(int nPlayer);
-u8   GM_CheckForBallOOB(int nPlayer);
-void GM_BumpBallForObstructions(int nPlayer);
-void GM_PlayerTookShot(int nPlayer);
-u8   GM_PlayerTakeMulligan(int nPlayer);
-int  GM_DoPreshotAnimation(int nPlayer);
-int  GM_ShowPostShotAnimation(int nPlayer);
+void GM_InitForHole(void);
+void GM_EndOfGolferTurn(int PlayerID);
+void GM_BallHit(int PlayerID);
+void GM_PlayerAddStroke(int PlayerID);
+u8   GM_CheckForBallOOB(int PlayerID);
+void GM_BumpBallForObstructions(int PlayerID);
+void GM_PlayerTookShot(int PlayerID);
+u8   GM_PlayerTakeMulligan(int PlayerID);
+int  GM_DoPreshotAnimation(int index);
+int  GM_ShowPostShotAnimation(int index);
 u8   GM_ShowPostShotCrowdFlyby(void);
 void GM_FlyByMode_Init(void);
+void GM_Update(void);
+void GM_RestartHole(void);
+f32  GM_GetGolferDistanceToPin(int nPlayer);
 void GM_ReplaceOOBBall(int nPlayer);
 void GM_ReplaceLateralHazardBall(int nPlayer);
+void GM_GolferConcede_Hole(int nPlayer);
 void GM_MovePlayerToBall(int nPlayer);
 void GM_CheckForShotChanges(int nPlayer);
 void GM_DoPostShotInHoleUI(int nPlayer);
 int  GM_ChooseRemoveBallState(int nPlayer);
 void GM_SimulateBallMovement(int nPlayer);
+void GM_CheckControllerPulled(void);
+void GM_SetupCustomHoleSelection(void);
+int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
+f32  GM_GetBonusProgress(SaveProfile* pProfile);
 void GM_SetNeedToBuildPlayoffHoleList(u8 v);
 void GUI_ToggleReplay(int a);
 void GUI_ToggleMulligan(int a);
@@ -1290,21 +1304,6 @@ void Weather_StopForHole(void);
 void SW_vDeInitForHole(void);
 // uiProcessPolygon.c
 void UI_InitForHole_Empty(void);
-// GameMode.c
-void GM_InitForHole(void);
-void GM_vInitModuleONCE(void);
-void GM_vCloseModuleONCE(void);
-void GM_InitModule_PreDataStream(void);
-void GM_InitModule_PostDataStream(void);
-void GM_DeInitModule(void);
-void GM_Update(void);
-void GM_RestartHole(void);
-f32  GM_GetGolferDistanceToPin(int nPlayer);
-void GM_GolferConcede_Hole(int nPlayer);
-void GM_CheckControllerPulled(void);
-void GM_SetupCustomHoleSelection(void);
-int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
-f32  GM_GetBonusProgress(SaveProfile* pProfile);
 
 // Demo.c
 void DEMO_Start(void);

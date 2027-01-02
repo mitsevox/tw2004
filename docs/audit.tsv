@@ -55,7 +55,7 @@ GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
-GameModeCore.c	open		
+GameModeCore.c	done	e19cf60b	claude-review
 GameModeDriverPGATour.c	open		
 GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
 GameMode_AlternateShot.c	done	984487ba	claude-review
