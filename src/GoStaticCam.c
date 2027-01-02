@@ -227,7 +227,7 @@ CamShot* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 d
     int scriptsFound;
 
     scriptsFound = 0;
-    if (Game_GetCourse() != COURSE_HIGHLANDS || Game_GetCurHoleNum() != 10 ||
+    if (Game_GetCourse() != COURSE_THE_HIGHLANDS || Game_GetCurHoleNum() != 10 ||
         event != STATICCAM_EVENT_PRE_SHOT) {
         return NULL;
     }

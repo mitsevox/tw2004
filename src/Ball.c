@@ -1339,7 +1339,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
             if (fK < -1.0f) {
                 fK = -1.0f;
             }
-            if (Game_GetCourse() == COURSE_PREDATOR) {
+            if (Game_GetCourse() == COURSE_THE_PREDATOR) {
                 fRest -= 0.5f * (1.0f + fRest);
             }
             fRest = (0.75f * (1.0f + fRest)) * fK + fRest;

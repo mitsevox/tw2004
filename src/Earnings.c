@@ -1294,7 +1294,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 17: nItem = 18; break;
                 }
                 break;
-            case COURSE_HIGHLANDS:
+            case COURSE_THE_HIGHLANDS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 19; break;
                 case 6: nItem = 20; break;
@@ -1302,7 +1302,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 22; break;
                 }
                 break;
-            case COURSE_PREDATOR:
+            case COURSE_THE_PREDATOR:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 23; break;
                 case 6: nItem = 24; break;
@@ -1348,7 +1348,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 11: nItem = 47; break;
                 }
                 break;
-            case COURSE_EMERALD_DRAGON:
+            case COURSE_JAPAN:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 1: nItem = 48; break;
                 case 6: nItem = 49; break;
@@ -1380,7 +1380,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 63; break;
                 }
                 break;
-            case COURSE_BETHPAGE:
+            case COURSE_BETHPAGE_BLACK:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 64; break;
                 case 7: nItem = 65; break;
@@ -1579,7 +1579,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_ROYAL_BIRKDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +3];
         break;
-    case COURSE_SPYGLASS:
+    case COURSE_SPYGLASS_HILL:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +4];
         break;
     case COURSE_POPPY_HILLS:
@@ -1597,10 +1597,10 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_BLACK_ROCK_COVE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +9];
         break;
-    case COURSE_HIGHLANDS:
+    case COURSE_THE_HIGHLANDS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +10];
         break;
-    case COURSE_PREDATOR:
+    case COURSE_THE_PREDATOR:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +11];
         break;
     case COURSE_TIGERS_DREAM_18:

@@ -211,7 +211,7 @@ static int CharacterRender_GetLightEntry(void) {
         case 3:
             return COURSE_SCOTTSDALE;
         case 4:
-            return COURSE_PREDATOR;
+            return COURSE_THE_PREDATOR;
         case 5:
             return COURSE_SAHALEE;
         case 6:

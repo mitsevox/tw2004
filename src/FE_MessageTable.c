@@ -1235,9 +1235,9 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
 
     gpGame->nHoleCourse[0] = COURSE_BAY_HILL;
     gpGame->nHoleNum[0] = 16;
-    gpGame->nHoleCourse[1] = COURSE_BETHPAGE;
+    gpGame->nHoleCourse[1] = COURSE_BETHPAGE_BLACK;
     gpGame->nHoleNum[1] = 3;
-    gpGame->nHoleCourse[2] = COURSE_EMERALD_DRAGON;
+    gpGame->nHoleCourse[2] = COURSE_JAPAN;
     gpGame->nHoleNum[2] = 1;
     gpGame->nHoleCourse[3] = COURSE_WALLABY_CREEK;
     gpGame->nHoleNum[3] = 8;

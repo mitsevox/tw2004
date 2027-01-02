@@ -53,7 +53,7 @@ FEBio* gpFEBios;                // the golfers' bios, copied from the 'BIO ' str
 // every course is unlocked but gStartLockedCourses. GM_GetGameProgress counts the locked ones since
 // unlocked.
 s32 gStartLockedCourses[NUM_START_LOCKED_COURSES] = {
-    COURSE_BLACK_ROCK_COVE, COURSE_PREDATOR, COURSE_HIGHLANDS, COURSE_EMERALD_DRAGON, COURSE_WALLABY_CREEK,
+    COURSE_BLACK_ROCK_COVE, COURSE_THE_PREDATOR, COURSE_THE_HIGHLANDS, COURSE_JAPAN, COURSE_WALLABY_CREEK,
     COURSE_PENGUIN_FALLS
 };
 s32 gStartUnlockedGolfers[NUM_START_UNLOCKED_GOLFERS] = {
