@@ -116,7 +116,7 @@ order	area	file	task	scope	state
 114	Characters	ska_shared.c	pass	the whole file	done
 115	Characters	DynChain.c	pass	the whole file	done
 116	Characters	hwsRender_Gc.c	pass	the whole file	done
-117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	open
+117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	done
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open
 119	Characters	Skeleton.c	whole-file review	the whole file	open
 120	Characters	skalib.c	chunk 1/3	AnimLib_FindByName .. AnimLib_DropCb	open
