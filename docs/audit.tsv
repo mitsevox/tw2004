@@ -5,7 +5,7 @@ AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
 AudAram.c	done	9db6be56	claude-review
 AudBootSound.c	done	5bda3a49	claude-review
-AudHwVoice.c	open		
+AudHwVoice.c	done	8e029210	claude-review
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
 Ball.c	open		
