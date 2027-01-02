@@ -39,8 +39,8 @@ Objects delivered by UStream
 | `txf2` | FEtm_vStreamCallback | asm | none seen | asm |
 | `load` | FEtm_vLoadScreenStreamCallback | asm | none seen | asm |
 | `Cnet` | Network_DownloadDataPNB | asm | none seen | asm; dispatches the course's sub-chunks to the loaders registered with `Network_RegisterLoadNetworkCallback` (below) |
-| `txf ` | fn_80010180 | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
-| `sfn ` | fn_800125BC | sweep | none seen | asm |
+| `txf ` | TG_vStreamCallback | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
+| `sfn ` | FO_LoadFontStreamCallback | sweep | none seen | asm |
 | `SAC ` | Character_LoadSacFromStream | char.c (sweep block) | swapped: AnimLib_MergeOverlay > SKA_SwapClip > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CLB ` (2) | Character_ClubStreamCallbackIG, Character_ClubStreamCallbackFE | char.c (asm) | swapped: Character_CreateClubSkinSet > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |
@@ -77,10 +77,10 @@ Objects delivered by UStream
 | `PLYs` | PlayNow_LoadPLYsFromStream | PlayNowMode.c | none seen | bytes: a string block, copied |
 | `PGAc`, `PGAt`, `PGAp` | fn_800EDF34, fn_800EDF60, fn_800EDF90 | GameModeDriverPGATour.c | none seen | yes: copied over `gPgaData.aTournament`, `.aTourEvent`, `.aTriple` (`Tournament`, `TourEvent`, `PgaTriple`, include/game/modes/pgatour.h) |
 | `PGAn` | fn_800EDFC0 | GameModeDriverPGATour.c | none seen | bytes: names, copied |
-| `RTEc`, `RTEs` | fn_800F05B0, fn_800F05DC | GameModeDriverRTE.c | none seen | yes: copied over `gRTEs.aEvent`, `.aChallenge` (`RTEvent`, `Challenge`, include/game/modes/rte.h) |
-| `RTEn` | fn_800F060C | GameModeDriverRTE.c | none seen | bytes: names, copied |
-| `TCM ` | fn_8010237C | LadderedMode.c | none seen | yes: copied over `lbl_802124B8` (`LadderEvent[25]`, LadderedMode.c) |
-| `TCMS` | fn_801023A8 | LadderedMode.c | none seen | bytes: text, copied |
+| `RTEc`, `RTEs` | GameModeDriverRTE_Locale_LoadRTEcFromStream, GameModeDriverRTE_LoadRTEsFromStream | GameModeDriver_RealTimeEvents.c | none seen | yes: copied over `gRTEs.aEvents`, `.aChallenges` (`CalendarEntry_t`, `Challenge`, include/game/modes/rte.h) |
+| `RTEn` | GameModeDriverRTE_Locale_LoadRTEnFromStream | GameModeDriver_RealTimeEvents.c | none seen | bytes: names, copied |
+| `TCM ` | Locale_LadderedMode_LoadTCMfromStream | LadderedMode.c | none seen | yes: copied over `gLadderEvents` (`LadderEvent[25]`, LadderedMode.c) |
+| `TCMS` | Locale_LadderedMode_LoadTCMStrfromStream | LadderedMode.c | none seen | bytes: text, copied |
 | `CR_A` | FE_CrAP_LoadAssetsFromStream | FE_CrAPDB.c | swapped: CrAPAssetsByteSwap > ByteSwap_Records | little-endian on disc |
 | `CR_S` | FE_CrAP_LoadStringsFromStream | FE_CrAPDB.c | none seen | asm |
 | `PGST` | PGATourSimulation_LoadPGSTFromStream | sweep | none seen | asm |
@@ -110,8 +110,8 @@ Other byte-order facts
 ----------------------
 
 - SharedFileIO.c:101: `gSFIODefaultDescriptor` is a big-endian BMP header (128x128, 8-bit).
-- `stwbrx` (a byte-reversed store) appears at 0x80056248 and 0x8005638C (the picture decoder after
-  Ball.c) and 0x800B96C8 (rcmp_mad_codec.c): those write little-endian data (asm, not looked into).
+- A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
+  width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),
   Skeleton.c (fn_80028564), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
   (CharSlider_CreateDefinitionsFromMem), GoGrass.c (Grass_LoadNetworkData).

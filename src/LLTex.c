@@ -688,7 +688,7 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
 }
 
 // Frees a texture bank: its pixel data, then the bank itself.
-void fn_80010028(TexBank* pBank) {
+void TX_vFreeTextureGroup(TexBank* pBank) {
     TX_vFreeTextureDataInTextureGroup(pBank);
     Circular_MemFreeFunc(pBank);
 }

@@ -7,6 +7,7 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "breakline.h"
 #include "game/save.h"
 #include "game/earnings.h"
 #include "game/modes/pgatoursim.h"
@@ -989,7 +990,7 @@ void GM_CheckForShotChanges(int nPlayer) {
                 CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
                 CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
                 TARGET_SetupTarget(nPlayer);
-                fn_80062C38();
+                GUI_UpdateShotUIData();
                 GUI_ToggleUI(nPlayer, 1);
             }
         } else if (!gpGame->bTargetCycling && GM_bIsAltSwingButtonPressed(nPlayer)) {
@@ -1426,7 +1427,7 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
         f += 0.5f;
     }
     for (i = 0; i < 29; i++) {
-        if (pProfile->aMedal[i] != 3) {
+        if (pProfile->aMedal[i] != CHALLENGE_MEDAL_NONE) {
             f += 0.5f;
         }
     }

@@ -673,7 +673,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 15:
         bLocked = 1;
-        for (i = 0; i < 25; i++) {
+        for (i = 0; i < LADDER_NUM_EVENTS; i++) {
             if (pProfile->aLadderAward[i].bWon) {
                 nCount++;
             }
@@ -1295,7 +1295,7 @@ void FE_CrAP_EquipDefaults(void) {
 // have no profile. Then the menus' return mode (gFEState.nMode): the game mode, or 4 (a ladder event),
 // 23 (PGA TOUR), 27 (mode 10 with gpFEProfile->bAwardReplay set) or 28 (lessons with a TOUR card).
 // Last: bDemoStarting cleared, the fade to black started, the demo off, and the front end's audio and
-// ladder closed (Gaud_ExitFE, GameMode4_ExitFE).
+// ladder closed (Gaud_ExitFE, GameMode4_ExitFE_Empty).
 void FE_vExitUI(void) {
     int i;
     if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
@@ -1345,7 +1345,7 @@ void FE_vExitUI(void) {
     gUIState.bFadeToBlack = 1;
     gSession.bDemo = 0;
     Gaud_ExitFE();
-    GameMode4_ExitFE();
+    GameMode4_ExitFE_Empty();
 }
 
 // ---- the profile backups in ARAM ---------------------------------------------------------------

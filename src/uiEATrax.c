@@ -185,14 +185,16 @@ static void UI_EATraxDrawSongNames(void) {
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
     FO_vSetCurrentScaleFactor(0.8f, 0.8f);
     FO_vSetCurrentColorRGB(vColor);
-    UFont_SetFont(gEATraxDisplay.nFont);
-    UFont_DrawString(gEATraxSongs[nTrack].szArtist, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
-                     UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY());
+    FO_SetCurrentFont(gEATraxDisplay.nFont);
+    FO_vAddStringToDisplayList(UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
+                               UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY(),
+                               gEATraxSongs[nTrack].szArtist);
     sprintf(szQuotedTitle, "\"%s\"", gEATraxSongs[nTrack].szTitle);
-    UFont_DrawString(szQuotedTitle, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
-                     0.029f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
-    UFont_DrawString(gEATraxSongs[nTrack].szAlbum, UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
-                     0.058f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()));
+    FO_vAddStringToDisplayList(UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
+                               0.029f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()), szQuotedTitle);
+    FO_vAddStringToDisplayList(UI_EATraxGetBoxLeft() + UI_EATraxGetTextOffsetX(),
+                               0.058f + (UI_EATraxGetBoxTop() + UI_EATraxGetTextOffsetY()),
+                               gEATraxSongs[nTrack].szAlbum);
     FO_vSetCurrentAddMode(FO_ADD_QUEUED);
     FO_vSetCurrentColor(FO_COLOR_WHITE);
 }

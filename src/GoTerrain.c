@@ -277,7 +277,7 @@ static void Ter_BeginRender(void) {
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_TERRAIN);
@@ -318,7 +318,7 @@ static f32 GoTerrain_StrippedFn3(f32 x) {
 // field of view's tangent, then builds the lists and draws them pass by pass.
 static void Ter_RenderView(void* pHoleData, int nView) {
     int i;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 vToPin[4];
     f32 vDiff[4];
     f32 fDist;
@@ -373,7 +373,7 @@ static void Ter_RenderView(void* pHoleData, int nView) {
     Ter_DrawPatchPass(1);
     Ter_DrawPatchPass(2);
     Ter_DrawObjects();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_Flush();
@@ -1111,7 +1111,7 @@ static void Ter_DrawFarClipPatches(void) {
     u8 bAny;
     int nClip;
     Ter_PatchReference* pPatch;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fAC;
 
     bAny = 0;
@@ -1125,13 +1125,13 @@ static void Ter_DrawFarClipPatches(void) {
         Ter_SetZWrite(0);
         pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
-        Camera_SetLensFarClip((u8*)pLens, 25.0f + fAC);
+        CA_vSetCameraFarZ(pLens, 25.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateCurrentRenderCtxTransformationMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
-        Camera_SetLensFarClip((u8*)pLens, fAC);
+        CA_vSetCameraFarZ(pLens, fAC);
         RenderState_Flush();
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
@@ -1349,17 +1349,17 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
     }
 }
 
-// Sets the draw flags for a course object: of 0x10 and 0x20 the ones in uFlags, and always 0x40.
+// Sets the draw flags for a course object: the texture and fog ones of uFlags, and always blended.
 static inline void Ter_FlagBits(u32 uFlags) {
-    RenderState_SetDrawFlags(((uFlags & 0x10) ? DS_DRAW_TEXTURED : 0)
-                             | ((uFlags & 0x20) ? DS_DRAW_FOG : 0) | DS_DRAW_BLENDED);
+    RenderState_SetDrawFlags(((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
+                             | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0) | DS_DRAW_BLENDED);
 }
 
 // Draws nCount objects of a draw list, switching the renderer state only when it changes from one
-// object to the next: the clip method, the mipmap bias, and the flags (0x40, fog 0x20, and 0x10 for
-// shader types other than 1 and 3) unless the object sets its own. Objects whose state word 0 has bit
-// 0x1 hand their fInterpValue to SD_SetShaderTypeParameters, for
-// SD_TYPE_PRELIT_TEXTURED_MORPH or SD_TYPE_PRELIT_NON_TEXTURED_MORPH; without
+// object to the next: the clip method, the mipmap bias, and the draw flags unless the object sets
+// its own (always blended, fogged when the object takes fog, and textured unless its shader type is one of
+// the two non-textured ones). Objects whose state word 0 has bit 0x1 hand their fInterpValue to
+// SD_SetShaderTypeParameters, for SD_TYPE_PRELIT_TEXTURED_MORPH or SD_TYPE_PRELIT_NON_TEXTURED_MORPH; without
 // bit 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not
 // at all from the squared distance fTreeDampingDistance on). The filters are not read.
 static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
@@ -1410,7 +1410,7 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
             bUseFog = pDraw->bUseFog;
             bBit5 = bNewBit5;
             bShaded = bNewShaded;
-            Ter_FlagBits((bShaded ? 0x10 : 0) | 0x40 | (bUseFog ? 0x20 : 0));
+            Ter_FlagBits((bShaded ? DS_DRAW_TEXTURED : 0) | DS_DRAW_BLENDED | (bUseFog ? DS_DRAW_FOG : 0));
             bForce = 0;
             bDirty = 1;
         }
@@ -1481,7 +1481,7 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
 
     if (Ter_GetMeshDrawFlags(pDraw->pObject) & 2) {
         nRef = 1;
-        uFlags = 0x40;
+        uFlags = DS_DRAW_BLENDED;
         bZWrite = 0;
     } else {
         nRef = 0x50;
@@ -1491,12 +1491,12 @@ static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
     if (fAlpha != gTerLastObjectAlpha || (s8)bZWrite != gTerLastZWrite || bForce) {
         if (1.0f == fAlpha) {
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, nRef);
-            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED, ((uFlags & 0x40) ? DS_DRAW_BLENDED : 0)
-                                  | (((uFlags & 0x10) ? DS_DRAW_TEXTURED : 0)
-                                     | ((uFlags & 0x20) ? DS_DRAW_FOG : 0)));
+            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED, ((uFlags & DS_DRAW_BLENDED) ? DS_DRAW_BLENDED : 0)
+                                  | (((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
+                                     | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0)));
             Ter_SetZWrite(bZWrite);
             RenderState_SetConstantAlphaOn(0);
-            RenderState_SetBlendFactors(4, 5);
+            RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         } else {
             DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, fAlpha * nRef);
             Ter_SetZWrite(1);
@@ -2122,7 +2122,7 @@ u8 Ter_PinLoadCallback(TStreamData* pObject) {
 void Ter_UpdateFlagForWind(void) {
     f32 vWind[4];
     f32 fSpeed = Wind_GetPhysicsWindVelocity(vWind);
-    Character* pFlag = SkeletalObject_FindObject(100);
+    Character* pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
 
     if (pFlag != NULL) {
         const char* aClips[3] = {"flagcalm", "flagbrzy", "flagwind"};
@@ -2182,7 +2182,7 @@ UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList) {
 void Ter_RenderGrass(void) {
     int i;
     void* pHoleData = gTerRenderer.pCurrentHoleData;
-    CamLens* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = Camera_GetCurrentLens();
     f32 vDiff[4];
     f32 fDist;
     f32 fTan;
@@ -2192,7 +2192,7 @@ void Ter_RenderGrass(void) {
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
     RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
     RenderState_Flush();
@@ -2550,10 +2550,10 @@ static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32
     blr
 }
 
-// Sets the lens's far clip distance (fFarZ, which CA_fGetCameraFarZ reads). Ter_DrawFarClipPatches and
-// GoGreenGrid.c push it out for a draw and put it back.
-void Camera_SetLensFarClip(u8* p, f32 v) {
-    *(f32*)(p + 0xAC) = v;
+// Sets the lens's far clip distance. Ter_DrawFarClipPatches and GoGreenGrid.c push it out for a draw
+// and put it back.
+void CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p) {
+    spCamera_p->fFarZ = fFarZ_p;
 }
 
 // The next mesh after pNode among its parent's children (pNext).
@@ -2664,6 +2664,6 @@ void CharacterRender_RenderSetup(u32 uFlags) {
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RC_vUpdateCurrentRenderCtxTransformationMatrices();
     RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_Flush();
 }

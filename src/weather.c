@@ -1,5 +1,5 @@
 // weather.c: the hole's weather. Each hole it is picked from the weather option and the course's
-// odds, and starts the rain, the wet turf and the windy-day effect.
+// odds; when it is rain, the rain effect starts and the turf gets wet.
 
 #include "game.h"
 #include "ball.h"
@@ -11,9 +11,9 @@
 static WE_sWeatherMgr gWeatherMgr;
 WE_sWeatherMgr* gpWeatherMgr = &gWeatherMgr;
 
-// Per course: the odds of each of the weather's first bits (1 << n), clear and rain; the other
-// three are never picked.
-static CourseWeather gCourseWeather[NUM_COURSE_DATA][5] = {
+// Per course: the odds and length of each kind of weather, by its WEATHER_ flag's bit number. Clear
+// and rain are picked; the other three have no share.
+static CourseWeather gCourseWeather[NUM_COURSE_DATA][WEATHER_NUM_KINDS] = {
     {{0.9f, 5, 8}, {0.1f, 5, 10}, {0.0f, 0, 0}, {0.0f, 0, 0}, {0.0f, 0, 0}},
     {{0.88f, 5, 8}, {0.12f, 3, 5}, {0.0f, 0, 0}, {0.0f, 0, 0}, {0.0f, 0, 0}},
     {{0.92f, 5, 8}, {0.08f, 3, 7}, {0.0f, 0, 0}, {0.0f, 0, 0}, {0.0f, 0, 0}},
@@ -56,11 +56,11 @@ void Weather_Init(void) {
 void Weather_Shutdown_Empty(void) {
 }
 
-// Picks the hole's weather and starts it. Split screen is always clear. A wind over 6 mph makes
-// courses 0, 1 and 2 and Royal Birkdale windy as well, unless the wind option is calm. Rain that a
-// game mode forced comes first, then the weather option; course 4's 18th hole takes no weather from
-// it. How hard it rains is random, or while the weather changes over several holes builds up to the
-// middle of the spell and dies down again.
+// Picks the hole's weather and starts it. Split screen and the demo are always clear. On four
+// courses a wind over 6 mph marks the hole windy as well, unless the wind option is calm. Rain that
+// a game mode forced comes first, then the weather option; Penguin Falls' 18th hole takes no weather
+// from it. How hard it rains is random, or while the weather changes over several holes builds up to
+// the middle of the spell and dies down again.
 void Weather_StartForHole(void) {
     u32 uSeed;
 
@@ -68,14 +68,14 @@ void Weather_StartForHole(void) {
         gpWeatherMgr->uFlags |= WEATHER_CLEAR;
     } else {
         if (Wind_GetPhysicsWindVelocity(NULL) > 6.0f && gSession.options.nWind != WIND_CALM) {
-            if (Game_GetCourse() == 0 || Game_GetCourse() == 1 || Game_GetCourse() == 2 ||
-                Game_GetCourse() == COURSE_ROYAL_BIRKDALE) {
+            if (Game_GetCourse() == COURSE_PEBBLE || Game_GetCourse() == COURSE_PRINCEVILLE ||
+                Game_GetCourse() == COURSE_SAWGRASS || Game_GetCourse() == COURSE_ROYAL_BIRKDALE) {
                 gpWeatherMgr->uFlags |= WEATHER_WINDY;
             }
         }
         if (gpWeatherMgr->bForceRain) {
             gpWeatherMgr->uFlags |= WEATHER_RAIN;
-        } else if (Game_GetCourse() != 4 || Game_GetCurHoleNum() != 17) {
+        } else if (Game_GetCourse() != COURSE_PENGUIN_FALLS || Game_GetCurHoleNum() != 17) {
             switch (gSession.options.nWeather) {
             case WEATHER_OPTION_CLEAR:
             case WEATHER_OPTION_MODE_CLEAR:
@@ -145,8 +145,8 @@ void Weather_StartForHole(void) {
                 gpWeatherMgr->uFlags |= WEATHER_RAIN;
                 gpWeatherMgr->fStrength = 0.75f * Misc_RandFuncf(RANDOM_PRESENTATION) + 0.25f;
                 break;
-            case 5:
-            case 6:
+            case WEATHER_OPTION_UNUSED_5:
+            case WEATHER_OPTION_UNUSED_6:
                 break;
             }
             gpWeatherMgr->bNewRound = 0;
@@ -162,25 +162,25 @@ void Weather_StartForHole(void) {
     Weather_ApplyFlags();
 }
 
-// Starts what the hole's weather flags ask for: the shadows at full strength when it is clear; the
-// rain, and turf that is wetter the harder it rains; the windy-day effect.
+// Starts what the hole's weather flags ask for: the shadows at strength 1 when it is clear; the rain,
+// and turf that is wetter when it rains hard. A windy day asks for an effect PsMgr.c does not make.
 static void Weather_ApplyFlags(void) {
-    f32 fAmount;
+    f32 fRainStrength;
 
     if (gpWeatherMgr->uFlags & WEATHER_CLEAR) {
         Shadow_SetStrength(1.0f);
     }
     if (gpWeatherMgr->uFlags & WEATHER_RAIN) {
-        fAmount = gpWeatherMgr->fStrength < 0.1f
-                      ? 0.1f
-                      : (gpWeatherMgr->fStrength > 1.0f ? 1.0f : gpWeatherMgr->fStrength);
-        PsMgr_StartEffect(PS_KIND_RAIN, &fAmount, 2);
+        fRainStrength = gpWeatherMgr->fStrength < 0.1f
+                            ? 0.1f
+                            : (gpWeatherMgr->fStrength > 1.0f ? 1.0f : gpWeatherMgr->fStrength);
+        PsMgr_StartEffect(PS_KIND_RAIN, &fRainStrength, 2);
         PsMgr_StartEffect(PS_KIND_RAIN_2, NULL, 2);
         PsMgr_StartEffect(PS_KIND_RAIN_1, NULL, 2);
         if (gpWeatherMgr->fStrength < 0.5f) {
-            Physics_SetWetScaleByType(1);
+            Physics_SetWetScaleByType(TURF_WET);
         } else {
-            Physics_SetWetScaleByType(0);
+            Physics_SetWetScaleByType(TURF_SOAKED);
         }
     }
     if (gpWeatherMgr->uFlags & WEATHER_WINDY) {
@@ -199,7 +199,7 @@ void Weather_StopForHole(void) {
         PsMgr_StopEffect(PS_KIND_RAIN);
         PsMgr_StopEffect(PS_KIND_RAIN_2);
         PsMgr_StopEffect(PS_KIND_RAIN_1);
-        Physics_SetWetScaleByType(2);
+        Physics_SetWetScaleByType(TURF_DRY);
         gpWeatherMgr->uFlags &= ~WEATHER_RAIN;
     }
     if (gpWeatherMgr->uFlags & WEATHER_UNUSED) {

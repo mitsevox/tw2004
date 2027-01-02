@@ -49,7 +49,7 @@ static void DiscError_DrawStatusMessage(s32 nStatus) {
     case DVD_STATE_NO_DISK:
         DiscError_DrawFrame(6);
         DiscError_DrawTextLine(1, 2, 6, gppDiscErrorMessages[DISCERROR_TEXT_INSERT_THE]);
-        if (DiscCheck_GetDisc() == 0) {
+        if (DiscCheck_GetDisc() == GAME_DISC_1) {
             DiscError_DrawTextLine(2, 2, 6, gppDiscErrorMessages[DISCERROR_TEXT_GAME_DISC_1]);
         } else {
             DiscError_DrawTextLine(2, 2, 6, gppDiscErrorMessages[DISCERROR_TEXT_GAME_DISC_2]);
@@ -58,7 +58,7 @@ static void DiscError_DrawStatusMessage(s32 nStatus) {
     case DVD_STATE_WRONG_DISK:
         DiscError_DrawFrame(6);
         DiscError_DrawTextLine(1, 2, 4, gppDiscErrorMessages[DISCERROR_TEXT_INSERT_THE]);
-        if (DiscCheck_GetDisc() == 0) {
+        if (DiscCheck_GetDisc() == GAME_DISC_1) {
             DiscError_DrawTextLine(2, 2, 4, gppDiscErrorMessages[DISCERROR_TEXT_GAME_DISC_1]);
         } else {
             DiscError_DrawTextLine(2, 2, 4, gppDiscErrorMessages[DISCERROR_TEXT_GAME_DISC_2]);

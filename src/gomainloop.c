@@ -35,7 +35,7 @@
 
 // The render context for what covers the whole screen, whatever views are open, and its three parts:
 // made when a game type starts, released when it ends (the start-up screens leave the camera).
-static CamLens*         gpGOCamera;
+static CA_SCamera*      gpGOCamera;
 static FB_SFrameBuffer* gpGOFrameBuffer;
 static VM_SViewport*    gpGOViewport;
 static void*            gpGORenderCtx;
@@ -56,7 +56,7 @@ static void GO_vRenderInGame(void);
 static void GO_vRenderStartup(void);
 static void GO_vRenderFE(void);
 static void GO_SetUIDrawDepth(f32 fDepth);
-static u8   GO_IsHoleQueued(void);
+static u8   HoleLoader_IsHoleQueued(void);
 static void GO_SwapAllBuffers_Empty(int nField);
 static void GO_InitModules_Empty(void);
 static void GO_CloseModules_Empty(void);
@@ -332,7 +332,7 @@ void GO_vCloseFE(void) {
     MC_DeInit();
     PostFx_DeInit();
     FEObj_CloseModule();
-    GameMode4_CloseFE();
+    GameMode4_CloseFE_Empty();
     Aud_ExitSession(1);
     GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
@@ -526,7 +526,7 @@ static u8 GO_vSwitchGameMode(void) {
         && (gSession.bEndLoop || gSession.nExitMode == EXITMODE_RESET)) {
         return_value = 1;
         gSession.bEndLoop = 0;
-    } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && GO_IsHoleQueued()) {
+    } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && HoleLoader_IsHoleQueued()) {
         return_value = 1;
     } else if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE && !gSession.bDemo
                && (gSession.uFlags & SESSION_DEMO_SETUP)) {
@@ -728,7 +728,7 @@ static void GO_vRenderInGame(void) {
         PostFx_DrawSplitScreenLine();
     }
     UI_DrawInterface(1);
-    UFont_DrawQueue();
+    FO_vAddAllToDisplayList();
     GameEffects_UpdateGameEffects(ViewController_GetActivePlayerNumber(0));
     GameEffects_RenderGameBreakerEffects();
     PostFx_RestoreViewsForBlurring();
@@ -745,7 +745,7 @@ static void GO_vRenderStartup(void) {
         GO_vSetGenericViewStates(0);
         UI_DrawInterface(1);
     }
-    UFont_DrawQueue();
+    FO_vAddAllToDisplayList();
     UI_UpdateInterface(1);
     UI_ExitFade();
     PostFx_DrawPostFx();
@@ -775,7 +775,7 @@ static void GO_vRenderFE(void) {
             FE_vRenderGolferAllPhase2();
         }
     }
-    UFont_DrawQueue();
+    FO_vAddAllToDisplayList();
     UI_EATraxDraw();
     UI_ExitFade();
     UI_UpdateInterface(1);
@@ -882,7 +882,7 @@ void GO_vRunMainLoop(void) {
             }
         }
         UI_FreeMarkedEntryPictures();
-        Pict_AfterFree();
+        Pict_AfterDestroy_Empty();
         Displ_EndFrameEmpty();
         Gaud_Monitor();
         if (!gSession.nSplitScreen && gSession.nGameType != GAMESTATE_STARTUP) {
@@ -919,7 +919,7 @@ static void GO_SetUIDrawDepth(f32 fDepth) {
     }
 }
 
-static u8 GO_IsHoleQueued(void) {
+static u8 HoleLoader_IsHoleQueued(void) {
     return gpHoleLoader->bHoleQueued;
 }
 

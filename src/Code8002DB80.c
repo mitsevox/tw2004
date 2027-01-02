@@ -87,7 +87,7 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
         pOut[1] = 0.0f;
         pOut[2] = 0.0f;
         pOut[3] = 0.0f;
-        return 0;
+        return CADDIE_AIM_NONE;
     }
     if (gCaddieFrames > CADDIE_MAX_FRAMES) {
         pOut[0] = 0.0f;
@@ -95,7 +95,7 @@ s8 Caddie_GetTip(int nPlayer, f32* pOut) {
         pOut[2] = 0.0f;
         pOut[3] = 0.0f;
         gCaddieDone = 1;
-        return 2;
+        return CADDIE_AIM_GAVE_UP;
     }
     LLMath_CopyVec(gPlayers[CADDIE_SLOT].targetPos, pOut);
     return (s8)gCaddieDone;
@@ -349,7 +349,7 @@ u8 Player_IsHoled(int nPlayer) {
 
 // The player's ball is in the cup and the golfer's state is not GS_CONCEDED: holed out, not a
 // conceded putt.
-u8 Player_IsHoledNotState23(int nPlayer) {
+u8 Player_IsHoledNotConceded(int nPlayer) {
     int bResult = 0;
     if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e &&
         (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED) {

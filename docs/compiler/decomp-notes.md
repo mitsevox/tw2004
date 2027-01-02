@@ -93,7 +93,9 @@ The fixes that come up most often. Each points to its full entry below.
   differs, but the programmers' style carried over three years, and it decides register
   allocation. **[verified]** on 16 functions, in five patterns:
   - **EA's types:** a player index typed as EA's enum `PlayerNumber_t`, not `int`/`s32`, made four
-    Earnings functions exact; one `s32` -> `int` parameter fixed a PGA Tour loop.
+    Earnings functions exact; one `s32` -> `int` parameter fixed a PGA Tour loop. An array of players
+    and the local that swaps them, both `PlayerNumber_t`, replaced a pointer trick in the GetHonors of
+    GameModeBestBall and GameModeFourBall.
   - **EA's local order:** `i` before `bMoved` (DynTex compaction), the quaternion maths, a music
     track update, a terrain line test.
   - **EA's temporaries, and only EA's:** a named helper local (`numSeconds`, `roundParScore`)
@@ -177,14 +179,16 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `while (i < N) a[i++] = v;` and `for` unroll differently.** Clearing an 18-entry
   array (GameMode2 `fn_800F8B08`), the `while (h < 18)` form unrolls by 9 and the `for` form by
   6; count the stores per iteration to tell which one EA wrote. Likewise a five-player reset in GameMode16
-  `GameModeSkillZoneTarget_ClearPerHoleData` matched only as `i = 0; while (i < 5) gPlayers[i++].nDC0 = 20;`, not as a `for`
+  `GameModeSkillZoneTarget_ClearPerHoleData` matched only as `i = 0; while (i < NUM_PLAYER_SLOTS) gPlayers[i++].ballsHit = 20;`, not as a `for`
   or a pointer walk.
 - **[verified] `x = f(); if (x == NULL) { while (x == NULL) {...} }` gives CodeWarrior's "test the result,
   then jump to the loop test" shape** (`cmplwi r3,0; bne end; b test`). UCirc.c's Circular_CreateBuffer 96.15 ->
   100.
 - **[verified] A count-down fill `n = count; i = 0; while (n-- > 0) a[i++] = v;` gives
   `cmpwi n,0; ble; srwi. n,3; mtctr ... andi. 7`.** A `for (i = 0; i < n; i++)` gives `cmpwi n,8; subi`
-  (49%); plain `while (n--)` gives `beq`. GameHoleContests HoleContest_InitForHole.
+  (49%); plain `while (n--)` gives `beq`. Over players, try a plain
+  `for (i = 0; i < gNumPlayersSetUp; i++)` with `PlayerNumber_t i` first: it gives the count-down's code too
+  (GameHoleContests HoleContest_InitForHole).
 - **[verified] A loop over a global table with a dead `li r7,0; cmpwi r7,13; bge` before the unrolled body
   wants an `s32` counter.** Glows fn_80098740: `int i` 77.4, `s32 i` 100.
 - **[verified] `if (n > 0) do {...} while (--n > 0);`** gives `mr. rN; ble ... subic. rN; bgt` (char
@@ -197,7 +201,7 @@ The fixes that come up most often. Each points to its full entry below.
   (n = nFirst; ...)`) matches where initialising the counter directly does not (FE_CrAPDB FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum,
   FE_CrAP_IsItemEquipped).
 - **[verified] A `const` source pointer lets CW hoist an unrolled copy loop's loads above its stores**;
-  drop the `const` when the original alternates load/store (DynamicRenderingBuffer DynRenderBuffer_AddIndices 83 -> 100).
+  drop the `const` when the original alternates load/store (DynRenderBuffer_AddIndices 83 -> 100).
 - **[verified] `do {} while (++i < 4)`** for a 4-step loop with no ctr and the test at the bottom (UKernel
   Kernel_PostPairToObject 80.5 -> 100).
 - **[verified] The order of a for-loop's increments sets the order of the `addi`s** (hlaudmovie
@@ -399,8 +403,9 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Two calls multiplied: the right-hand one runs first** (`f(a) * f(b)`; Skeleton SKEL_ItterateIKChain,
   GoRenderCtx RenderState_SetViewport). `f = call(); f *= c;` puts the call result first in `fmuls`; `call() * c` puts
   the constant first (GoCamCont CameraController_LagSideVector, TexAnimManager TexAnim_Update).
-- **[verified] A global read twice with no store in between** (once for a test, again for a call): write
-  the second read as `*(volatile T*)&gGlobal` at that one use (GameHoleContests HoleContest_GetWinnerShotKind 95.3 -> 100).
+- **[verified] A global read twice with no store in between** (once as a player index, again for a call):
+  the global and the callee's parameter are both EA's enum `PlayerNumber_t`; either one as `int` or `s32`
+  gives one read (GameHoleContests HoleContest_GetWinnerShotKind, exact with no `*(volatile T*)&gGlobal`).
 - **[verified] `a[i] = a[i] + base` with value and offset in each other's registers:** three statements
   through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_StreamLoadFonts).
 
@@ -524,7 +529,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A list walked with a signed index gets folded into one walking pointer; EA's code keeps the
   list start and a byte offset apart.** The cast in the index, `list[(u32)i]`, brings EA's form back;
   declaring the variable `u32` does not (GoTerrain Ter_DrawPatchPass 96.27 -> 100, Ter_DrawFarClipPatches 89.62 -> 100;
-  also GameHoleContests).
+  a `PlayerNumber_t` index does it with no cast in GameHoleContests HoleContest_RankResults).
 - **[verified] Write index loops, not pointer walks**: EA's pointer registers come from CodeWarrior
   strength-reducing `p[i]`. LLFont FO_WordWrapString 7 -> 0 (`pLine[n]` instead of a `pCut` walk),
   LLDynTex DynTex_RecolorTexture 123 -> 105 (`pIndices[i]`).
@@ -894,10 +899,11 @@ The fixes that come up most often. Each points to its full entry below.
 
 ### Inlining and inline helpers
 
-- **[verified] A `const` on an inline helper's return type moves the caller's first loads.**
-  FourBall `fn_800E8FC8`: `static inline int FourBall_TeamSecond(int)` -> `static inline const int`,
-  94.39 -> 100 (`volatile` works the same; `s32`/`u32`/`long`/`short` go far worse). Getting repeated "pick the team's player" code through small helpers fixed the register
-  numbers there (10 -> 4 differing) but made two neighbouring functions worse: decide per function.
+- **[verified] A type change inside an inline helper moves the caller's first loads.**
+  GameModeFourBall_TeamBestPossibleScore matches when the helpers that pick the team's players return an
+  EA enum constant as `int` (`return teamNum == 0 ? PLR_1_e : PLR_3_e;`); with plain
+  `int` values it does not match. (`const int` as the return type does the same, but is a trick.) The neighbouring functions
+  only match with the same choice written out: decide per function.
 
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
   changes register choice** (GameMode11 `Lessons_Update`'s hint helper).

@@ -186,7 +186,7 @@ int UserInfo_GetNumLadderEventsWon(int nProfile) {
     int nWon = 0;
     int i;
 
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[nProfile].aLadderAward[i].bWon) {
             nWon++;
         }

@@ -162,7 +162,7 @@ typedef struct MsgString {
 // values, and where its answers go (an int or float, or a string to fill in).
 typedef void (*MsgHandler)(MsgArg* pArgs, MsgArg* pResult);
 
-void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (DiscCheck.c
+void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (SwapDisc.c
                                         // calls it directly, with no values)
 
 // Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
@@ -192,7 +192,7 @@ typedef struct UIArc {
 typedef struct UIText {
     s32  nText;                 // 0x00  messages 3 and 4: its string (a MsgString), as an offset
                                 //       from the element
-    s16  nFont;                 // 0x04  its font (UFont_SetFont)
+    s16  nFont;                 // 0x04  its font (FO_SetCurrentFont)
     u8   unk6[2];
     s16  nColor;                // 0x08  message 8, low half: an entry of the colour table, -1: aColor
     s16  nUnreadColorHigh;      // 0x0A  message 8, high half

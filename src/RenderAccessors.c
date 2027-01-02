@@ -4,6 +4,7 @@
 
 #include "engine.h"
 #include "camera.h"
+#include "unsorted/cull.h"
 
 // A viewport's height, as a fraction of the frame buffer's (1: all of it).
 f32 VM_fGetViewportHeight(VM_SViewport* pViewport) {
@@ -26,7 +27,7 @@ f32 VM_fGetViewportLeft(VM_SViewport* pViewport) {
 }
 
 // The viewport a render context draws into.
-VM_SViewport* RC_spGetRenderCtxViewport(RenderCamera* pRenderCtx) {
+VM_SViewport* RC_spGetRenderCtxViewport(Camera* pRenderCtx) {
     return pRenderCtx->pRect;
 }
 

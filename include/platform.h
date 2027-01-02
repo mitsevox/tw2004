@@ -136,6 +136,10 @@ void VIConfigure(struct GXRenderModeObj* pMode);
 void VISetNextFrameBuffer(void* pBuf);
 void VISetPostRetraceCallback(void (*pCallback)(u32 nRetrace));
 u32  VIGetNextField(void);
+// The console's TV format.
+#define VI_NTSC 0
+#define VI_PAL  1
+#define VI_MPAL 2
 int  VIGetTvFormat(void);
 void VISetBlack(int bBlack);
 void VIFlush(void);
@@ -180,7 +184,7 @@ void AXFXReverbHiCallback(void* pData, void* pContext);
 typedef struct DVDDiskID {
     char szGameName[4];         // 0x00
     char szCompany[2];          // 0x04
-    u8   nDiskNumber;           // 0x06  0: the first disc
+    u8   nDiskNumber;           // 0x06  counted from 0
     u8   nGameVersion;          // 0x07
     u8   bStreaming;            // 0x08
     u8   nStreamingBufSize;     // 0x09
