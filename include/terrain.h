@@ -5,6 +5,7 @@
 #ifndef TERRAIN_H
 #define TERRAIN_H
 
+#include "camera.h"                 // VIEWCONTROLLER_NUM_COURSE_VIEWS
 #include "game_types.h"
 #include "platform.h"
 
@@ -121,7 +122,8 @@ typedef struct Ter_ObjectState {
     s32  nTargetPose;           // 0x1C  the pose nPose is stepped to (gTerCrowdPoseSteps)
     s32  aFlags[4];             // 0x20  the first four flag bytes of its mesh (UOBJMESH_F0_* to
                                 //       UOBJMESH_F3_*), copied when it is put in the sort list
-    Ter_ObjectFadeState aView[2];   // 0x30  one per view (Ter_TerrainRendererMgr.iCurrentViewContext)
+    Ter_ObjectFadeState aView[VIEWCONTROLLER_NUM_COURSE_VIEWS];   // 0x30  one per view
+                                //       (Ter_TerrainRendererMgr.iCurrentViewContext)
 } Ter_ObjectState;
 LAYOUT_ASSERT(Ter_ObjectState, 0x40);
 

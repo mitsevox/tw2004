@@ -38,10 +38,6 @@ static void UI_ShowLoadingBarTile(s32 nTile);
 static void UI_ShowLoadingPicture(int nFrames);
 static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p);
 
-static f32 UIPoly_OrderConstants(f32 x) {   // fake match: never called, orders the float constants
-    return x + 1.0f;
-}
-
 // Copies a corner, with its color changed by the colors of the controls around the polygon. Without
 // bKeepColor it is white, and only its alpha is changed.
 static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bKeepColor) {

@@ -114,13 +114,6 @@ static void FE_CloseGolferStream(void);
 static void FE_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 static void FE_CharMgrInit(void);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0, before the 0.5 and 0.0 FE_CharMgrInit uses first; its body is unknown, this one only
-// reproduces the order.
-static void FEgolferanim_StrippedFn(f32* pValue) {
-    *pValue += 1.0f;
-}
-
 // Allocate and set up the menu golfer's state (gpCrAPState): every golfer slot empty and given the
 // next golfer of gFEGolferCycle (a random row), slot 0 shown and loading first; then the loader's
 // state machine starts in its idle state.
@@ -1035,8 +1028,8 @@ static void FE_RenderGolfer(u8 bFull) {
         RenderState_SetClipMode(GX_CLIP_DISABLE);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
         if (bFull) {
-            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL,
-                                         RENDERSURFACE_FORMAT_32BIT);
+            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, SCREENCOPY_FE_WIDTH, SCREENCOPY_FE_HEIGHT,
+                                         0, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
         } else {
             RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT,
                                          gDispFrameCount & 1, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);

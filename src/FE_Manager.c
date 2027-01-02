@@ -60,12 +60,6 @@ s32 gStartLockedGolfers[NUM_START_LOCKED_GOLFERS] = {
     9, 16, 6, 26, 29, 2, 8, 15, 17, 19, 20, 25, 27, 1,
 };
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 0.0f and 0.05f FE_movieFade uses first; its body is unknown.
-static f32 FE_Manager_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // Sets the front end's state up once, at start-up (gomainloop GO_vOpenONCE): no player slot loaded or
 // CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
 // start mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and
@@ -725,7 +719,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 22:
         bLocked = 1;
-        for (i = 0; i < 23; i++) {
+        for (i = 0; i < SAVE_NUM_GAME_AWARDS; i++) {
             if (pProfile->aAward[i].bWon) {
                 nCount++;
             }
@@ -735,13 +729,13 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         }
         break;
     case 23:
-        n += 23;
+        n += SAVE_NUM_GAME_AWARDS;
         bLocked = !pProfile->aAward[n].bWon;
         break;
     case 24:
         bLocked = 1;
         // never runs: i starts past its end
-        for (i = 23; i < 16; i++) {
+        for (i = SAVE_NUM_GAME_AWARDS; i < 16; i++) {
             if (pProfile->aAward[i].bWon) {
                 nCount++;
             }

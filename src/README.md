@@ -308,7 +308,7 @@ these files and the game modes sit together (0x800D9E14-0x80102AC8).
 
 | File | Name | What it is |
 |---|---|---|
-| HoleScore.c | ours (TW06 `analysisutilities.c`, medium) | per-player round analysis: distances, lie, streaks by score |
+| AnalysisUtilities.c | T7 | per-player round analysis: what holing the ball would do, distances, counts and runs of holes by score |
 | GameHoleContests.c | ours | longest drive, closest to the pin, hole-in-one contests |
 | GameEffects.c | T6 | slow motion, the GameBreaker, heartbeat rumble, time rate |
 | GameMode.c | T7 | turns, strokes, mulligans, post-shot reaction, walking to the ball (`GM_*`) |

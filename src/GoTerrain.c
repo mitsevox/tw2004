@@ -1659,7 +1659,7 @@ void Ter_AnimateObjects(void) {
         }
     }
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        for (v = 0; v < 2; v++) {
+        for (v = 0; v < VIEWCONTROLLER_NUM_COURSE_VIEWS; v++) {
             if (gTerRenderer.pObjectStateList[i].aView[v].nFadeState == TER_FADING_IN) {
                 gTerRenderer.pObjectStateList[i].aView[v].fFade += 4.0f * gSession.fFrameTime;
                 if (gTerRenderer.pObjectStateList[i].aView[v].fFade >= 1.0f) {
@@ -2495,13 +2495,12 @@ static void LF_vInitStandardLightingEnvironment(void) {
     LI_vInitLightingEnvironment(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
-// Hands the renderer the blended fog: its colour, a start at 0.375 x its distance and an end at
-// 4.15 x (its distance + 10).
+// Hands the renderer the blended fog: its color, and the start and end its distance gives.
 static void LF_ApplyFogToRenderState(void) {
     RenderState_SetFogColour(gpFogEnvironment->vCurrent[0], gpFogEnvironment->vCurrent[1],
                              gpFogEnvironment->vCurrent[2]);
-    RenderState_SetFogStart(0.375f * gpFogEnvironment->vCurrent[3]);
-    RenderState_SetFogEnd(4.15f * (10.0f + gpFogEnvironment->vCurrent[3]));
+    RenderState_SetFogStart(FG_FOG_START(gpFogEnvironment->vCurrent[3]));
+    RenderState_SetFogEnd(FG_FOG_END(gpFogEnvironment->vCurrent[3]));
 }
 
 // Blends the fog colour for the current camera's heading (FG_BlendFogForCamera). The current render context
