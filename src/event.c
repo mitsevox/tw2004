@@ -330,7 +330,7 @@ static void EVENT_PlaceBallMoveTargetBack(int nPlayer, int nEvent, void* pData, 
     PlaceBall_MoveBack(nPlayer);
 }
 
-// Event 26 (the main loop, once a second of game time, for player 0xFF): counts the second, then
+// Event 26 (the main loop, once a second of game time, for EVENT_NO_PLAYER): counts the second, then
 // queues one commentary situation event on every 60th second and another on every other 10th.
 static void EVENT_Idle(int nPlayer, int nEvent, void* pData, int nArg) {
     gEventIdleSeconds++;
@@ -817,10 +817,10 @@ EventHandler gEventHandlers[76] = {
     EVENT_BallHitDelayed,              // 75
 };
 
-// Calls event nEvent's handler from the table above (0..75, not checked) with the player (0xFF from
-// the main loop and hole start: SitDev_QueueEvent takes it as player 0), pData (the ball, a
-// position, or NULL) and the last argument (for ball events 1 for the real ball, 0 for the AI's
-// simulated one; -1 when there is no value).
+// Calls event nEvent's handler from the table above (0..75, not checked) with the player
+// (EVENT_NO_PLAYER from the main loop, the hole start and the leaderboard: SitDev_QueueEvent takes it as
+// player 0), pData (the ball, a position, or NULL) and the last argument (for ball events 1 for the real
+// ball, 0 for the AI's simulated one; -1 when there is no value).
 void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
     gEventHandlers[nEvent](nPlayer, nEvent, pData, nArg);
 }
