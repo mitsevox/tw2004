@@ -1,6 +1,6 @@
-// uiProcessPolygon.c: the menu UI's polygon element (the UI studio's plugin 0: UIPoly_ProcessMessage,
-// UIPoly_Draw), the pictures its elements load with their screens, the loading screen and its progress
-// bar of eight tiles, the start-up movies and the full-screen pictures shown between them.
+// uiProcessPolygon.c: the menu UI's polygon element, a four-cornered piece of a screen in a color, a
+// texture or a picture; the loading screen with its progress bar; and the start-up movies and the
+// full-screen pictures.
 
 #include "game_types.h"
 #include "llpict.h"
@@ -12,95 +12,87 @@
 #include "unsorted/cull.h"
 #include "game.h"
 
-// Per 'txf2' texture bank (gFEtmBanks): nonzero marks the bank's gUITxf2BankState at the menus'
-// shutdown (uiProcessInterface.c UI_CloseInterface); nothing writes it.
+// Per texture bank of the menus (gFEtmBanks): whether leaving the menus marks it in gUITxf2BankState.
+// Nothing sets one.
 u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
-// Per 'txf2' texture bank: UI_FreeTxf2BankPixels frees a bank's pixels before a movie when its
-// nFreeBeforeMovie is positive (nothing sets it positive).
 UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
-UILoadingScreen gUILoadingScreen;       // the loading screen and its progress bar (UI_InitLoadingBar)
-f32 gUILoadingBarTilePos[8][2];         // the bar's tiles' x, y (UI_InitLoadingBarTilePos)
+UILoadingScreen gUILoadingScreen;
+f32 gUILoadingBarTilePositions[UILOADINGBAR_NUM_TILES][2];  // top left corners, as fractions of the screen
 
-f32* gpUIPolyColourAdd;                 // } the UI studio's colour add and multiply, taken by
-f32* gpUIPolyColourMul;                 // } UIPoly_Draw for UIPoly_TintVertex
-struct TexEntry* gpUILoadingBarTexture; // } the loading bar's texture and its bank
-struct TexBank*  gpUILoadingBarBank;    // } (UI_LoadLoadingBarTexture)
+// What the controls around a polygon add to its colors and multiply them by (UIPoly_Draw sets them).
+f32* gpUIPolyColorAdd;
+f32* gpUIPolyColorMul;
+TX_STextureGroupTexture* gpUILoadingBarTexture;
+TX_STextureGroup* gpUILoadingBarBank;
 
-static void LLMath_Add(f32* pA, f32* pB, f32* pOut);
-static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
-static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep);
-static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2);
-static void UI_DrawLoadingBarTile(int nPoint);
+u8 gbUIFirstMenuDraw = 1;               // the menus have not been drawn yet
+f32 gFEUnreadLockedGolferShade = 0.25f; // 0.2 after the menus ask about a locked golfer, 0 after any other
+int gUILoadingBarBankSlot = -1;         // gpUILoadingBarBank's texture group slot
+
+static void LLMath_Add(const f32* src1, const f32* src2, f32* dest);
+static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);
+static void UI_ShowPicture(LLPict* pPict, int nFrames, f32 fStep);
+static void UIPoly_Draw(FEQuad* pQuad, int nUnused0, int nUnused1);
+static void UI_DrawLoadingBarTile(int nTile);
 static void UI_ShowLoadingBarTile(s32 nTile);
-static void UI_FadeInLoadingScreen(int nFrames);
+static void UI_ShowLoadingPicture(int nFrames);
 static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p);
 
-u8 gbUIFirstMenuDraw = 1;               // cleared on the first menu draw (UI_ClearFirstMenuDraw)
-// 0.2 for a locked golfer, else 0 (FE_MessageTable.c GM_vIsGolferUnlocked and
-// GM_vIsGolferUnlockedByDefault write it); no code reads it.
-f32 gFELockedGolferShade = 0.25f;
-int gUILoadingBarBankSlot = -1;         // the loading bar's texture-bank slot (-1: none)
-
-// Copy pSrc to pDst with its colour tinted to gpUIPolyColourMul * (colour + gpUIPolyColourAdd);
-// without bTint the colour is white and only the alpha is tinted.
-static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
+// Copies a corner, with its color changed by the colors of the controls around the polygon. Without
+// bKeepColor it is white, and only its alpha is changed.
+static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bKeepColor) {
     memcpy(pDst, pSrc, sizeof(FEVertex));
-    if (bTint) {
-        pDst->vColor[0] = gpUIPolyColourMul[0] * (pSrc->vColor[0] + gpUIPolyColourAdd[0]);
-        pDst->vColor[1] = gpUIPolyColourMul[1] * (pSrc->vColor[1] + gpUIPolyColourAdd[1]);
-        pDst->vColor[2] = gpUIPolyColourMul[2] * (pSrc->vColor[2] + gpUIPolyColourAdd[2]);
-        pDst->vColor[3] = gpUIPolyColourMul[3] * (pSrc->vColor[3] + gpUIPolyColourAdd[3]);
+    if (bKeepColor) {
+        pDst->vColor[0] = gpUIPolyColorMul[0] * (pSrc->vColor[0] + gpUIPolyColorAdd[0]);
+        pDst->vColor[1] = gpUIPolyColorMul[1] * (pSrc->vColor[1] + gpUIPolyColorAdd[1]);
+        pDst->vColor[2] = gpUIPolyColorMul[2] * (pSrc->vColor[2] + gpUIPolyColorAdd[2]);
+        pDst->vColor[3] = gpUIPolyColorMul[3] * (pSrc->vColor[3] + gpUIPolyColorAdd[3]);
     } else {
         pDst->vColor[0] = 0xFF;
         pDst->vColor[1] = 0xFF;
         pDst->vColor[2] = 0xFF;
-        pDst->vColor[3] = gpUIPolyColourMul[3] * (pSrc->vColor[3] + gpUIPolyColourAdd[3]);
+        pDst->vColor[3] = gpUIPolyColorMul[3] * (pSrc->vColor[3] + gpUIPolyColorAdd[3]);
     }
 }
 
-// Draw pQuad, a polygon element of the menu UI. With a UI file entry (nTable its table, nEntry its
-// entry; nTable -1: none) it is textured: a texture entry binds its texture (in the menus,
-// game type 3, the first texture of 'txf2' bank nEntry; else the entry's texture in the bank its
-// name picks, UI_GetTextureBankIndex) and keeps its corner colours only with nFlags bit 0 (else
-// they are white, alpha kept); a picture entry binds its decoded picture, and the texture
-// coordinates are scaled to the part of the texture the picture fills. Colour-table colour nColour
-// (not -1) replaces the corners' colours first. The colours are tinted by the UI studio's multiply
-// and add, scaled by the transform's colour level and offset; the corners go through the current UI
-// transform, a perspective divide by the view distance, and are put at the front end's draw depth.
-// Nothing is drawn when all four corners are transparent. The last two parameters are not read.
-static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
-    FEVertex aVtx[4];
-    Vec4 aPos[4];
-    Vec4 aOut[4];
-    f32 aUV[4][4];
-    f32 aColour[4][4];
-    f32 vScale[4];
-    f32 vAdd[4];
-    f32 vPictUV[4];     // UI_GetPictureUVScale fills all four, two are used
-    f32 fDist;
-    f32 fZ;
-    f32 fProj;
+// Draws a polygon, with the texture or picture of its UI file entry if it has one. A color of the front
+// end's color table, if it names one, replaces its corners' own colors for good. The corners go through the
+// UI's transform and are put in perspective, and the colors take the color scale and the added color of the
+// control the polygon is in. Nothing is drawn when all four corners are transparent. That is all the colors
+// do for a picture, which is otherwise drawn opaque and in its own colors.
+static void UIPoly_Draw(FEQuad* pQuad, int nUnused0, int nUnused1) {
+    FEVertex aVerts[4];
+    Vec4 aPositions[4];
+    Vec4 aScreenPositions[4];
+    f32 aTexCoords[4][4];
+    f32 aColors[4][4];
+    f32 vColorScale[4];
+    f32 vColorAdd[4];
+    f32 vPictScale[4];  // u and v, then two that are not used
+    f32 fViewDistance;
+    f32 fDepth;
+    f32 fPerspective;
     UIFileEntry* pEntry;
     LLPict* pPict;
-    UITransform* pMtx;
-    UITransform* pColour;
-    UITransform* pAdd;
-    TexBank* pBank;
-    TexEntry* pTex;
+    UITransform* pTransform;
+    UITransform* pScaleTransform;
+    UITransform* pAddTransform;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
     char* szName;
     int nBank;
-    s16 nColour;
-    u8 bTint;
+    s16 nColor;
+    u8 bKeepColors;
     int i;
 
-    fDist = UITransform_GetViewParams()->fDistance;
-    fZ = UI_GetDrawDepth();
-    pMtx = UITransform_GetCurrent();
-    pColour = UITransform_GetCurrent();
-    pAdd = UITransform_GetCurrent();
-    gpUIPolyColourMul = &UISGetColorMultipler()->r;
-    gpUIPolyColourAdd = &UISGetColorAdditive()->r;
-    bTint = 1;
+    fViewDistance = UITransform_GetViewParams()->fDistance;
+    fDepth = UI_GetDrawDepth();
+    pTransform = UITransform_GetCurrent();
+    pScaleTransform = UITransform_GetCurrent();
+    pAddTransform = UITransform_GetCurrent();
+    gpUIPolyColorMul = &UISGetColorMultipler()->r;
+    gpUIPolyColorAdd = &UISGetColorAdditive()->r;
+    bKeepColors = 1;
     if (pQuad->nTable != -1) {
         pEntry = gpFrontEnd->pFile->pTables->apTables[pQuad->nTable]->apEntries[pQuad->nEntry];
         szName = pEntry->szName;
@@ -110,16 +102,15 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
                 pTex = UI_GetTexBankFirstTexture(pBank);
                 RenderState_SetBankTexture(pBank, pTex);
             } else {
-                // the texture bank by the entry's name (UI_GetTextureBankIndex: -1, 0 or 1)
                 nBank = UI_GetTextureBankIndex(szName);
                 RenderState_SetBankTexture(gpFrontEnd->pTextureBanks->apTextureBanks[nBank],
                                            pEntry->pResource);
             }
-            if (!(pQuad->nFlags & 1)) {
-                bTint = 0;
+            if (!(pQuad->uFlags & FEQUAD_KEEP_COLORS)) {
+                bKeepColors = 0;
             }
         } else if (pEntry->uFlags & UIFILEENTRY_PICTURE) {
-            pPict = (LLPict*)pEntry->pColorOrPict;
+            pPict = pEntry->pPict;
             RenderState_SetPicture(pPict);
         }
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
@@ -127,98 +118,97 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
     }
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    vScale[0] = (1.0f / 511.0f) * pColour->colorScale.r;
-    vScale[1] = (1.0f / 511.0f) * pColour->colorScale.g;
-    vScale[2] = (1.0f / 511.0f) * pColour->colorScale.b;
-    vScale[3] = (1.0f / 511.0f) * pColour->colorScale.a;
-    vAdd[0] = pAdd->vColorAdd[0];
-    vAdd[1] = pAdd->vColorAdd[1];
-    vAdd[2] = pAdd->vColorAdd[2];
-    vAdd[3] = pAdd->fAlphaAdd;
-    nColour = pQuad->nColour;
-    if (gpFrontEnd->pColorTable != NULL && nColour < (s16)gpFrontEnd->pColorTable->nCount && nColour != -1) {
-        // the table's colours are alpha, blue, green, red
-        pQuad->aVtx[0].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[1].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[2].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[3].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[0].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[1].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[2].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[3].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[0].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[1].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[2].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[3].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[0].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[1].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[2].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[3].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+    vColorScale[0] = (1.0f / 511.0f) * pScaleTransform->colorScale.r;
+    vColorScale[1] = (1.0f / 511.0f) * pScaleTransform->colorScale.g;
+    vColorScale[2] = (1.0f / 511.0f) * pScaleTransform->colorScale.b;
+    vColorScale[3] = (1.0f / 511.0f) * pScaleTransform->colorScale.a;
+    vColorAdd[0] = pAddTransform->vColorAdd[0];
+    vColorAdd[1] = pAddTransform->vColorAdd[1];
+    vColorAdd[2] = pAddTransform->vColorAdd[2];
+    vColorAdd[3] = pAddTransform->fAlphaAdd;
+    nColor = pQuad->nColor;
+    if (gpFrontEnd->pColorTable != NULL && nColor < (s16)gpFrontEnd->pColorTable->nCount && nColor != -1) {
+        // alpha, blue, green, red
+        pQuad->aVerts[0].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[0];
+        pQuad->aVerts[1].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[0];
+        pQuad->aVerts[2].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[0];
+        pQuad->aVerts[3].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[0];
+        pQuad->aVerts[0].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[1];
+        pQuad->aVerts[1].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[1];
+        pQuad->aVerts[2].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[1];
+        pQuad->aVerts[3].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[1];
+        pQuad->aVerts[0].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[2];
+        pQuad->aVerts[1].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[2];
+        pQuad->aVerts[2].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[2];
+        pQuad->aVerts[3].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[2];
+        pQuad->aVerts[0].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[3];
+        pQuad->aVerts[1].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[3];
+        pQuad->aVerts[2].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[3];
+        pQuad->aVerts[3].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColor]->pColor[3];
     }
-    UIPoly_TintVertex(&pQuad->aVtx[0], &aVtx[0], bTint);
-    UIPoly_TintVertex(&pQuad->aVtx[1], &aVtx[1], bTint);
-    UIPoly_TintVertex(&pQuad->aVtx[2], &aVtx[2], bTint);
-    UIPoly_TintVertex(&pQuad->aVtx[3], &aVtx[3], bTint);
-    UIPoly_UnpackVertex(&aVtx[0], &aPos[0].x, aUV[0], aColour[0], vScale, vAdd);
-    UIPoly_UnpackVertex(&aVtx[1], &aPos[1].x, aUV[1], aColour[1], vScale, vAdd);
-    UIPoly_UnpackVertex(&aVtx[2], &aPos[2].x, aUV[2], aColour[2], vScale, vAdd);
-    UIPoly_UnpackVertex(&aVtx[3], &aPos[3].x, aUV[3], aColour[3], vScale, vAdd);
+    UIPoly_TintVertex(&pQuad->aVerts[0], &aVerts[0], bKeepColors);
+    UIPoly_TintVertex(&pQuad->aVerts[1], &aVerts[1], bKeepColors);
+    UIPoly_TintVertex(&pQuad->aVerts[2], &aVerts[2], bKeepColors);
+    UIPoly_TintVertex(&pQuad->aVerts[3], &aVerts[3], bKeepColors);
+    UIPoly_UnpackVertex(&aVerts[0], &aPositions[0].x, aTexCoords[0], aColors[0], vColorScale, vColorAdd);
+    UIPoly_UnpackVertex(&aVerts[1], &aPositions[1].x, aTexCoords[1], aColors[1], vColorScale, vColorAdd);
+    UIPoly_UnpackVertex(&aVerts[2], &aPositions[2].x, aTexCoords[2], aColors[2], vColorScale, vColorAdd);
+    UIPoly_UnpackVertex(&aVerts[3], &aPositions[3].x, aTexCoords[3], aColors[3], vColorScale, vColorAdd);
     if (pQuad->nTable != -1 && (pEntry->uFlags & UIFILEENTRY_PICTURE)) {
         // a picture fills only part of its texture
-        UI_GetPictureUVScale(vPictUV, pPict);
-        aUV[0][0] *= vPictUV[0];
-        aUV[0][1] *= vPictUV[1];
-        aUV[1][0] *= vPictUV[0];
-        aUV[1][1] *= vPictUV[1];
-        aUV[2][0] *= vPictUV[0];
-        aUV[2][1] *= vPictUV[1];
-        aUV[3][0] *= vPictUV[0];
-        aUV[3][1] *= vPictUV[1];
+        UI_GetPictureUVScale(vPictScale, pPict);
+        aTexCoords[0][0] *= vPictScale[0];
+        aTexCoords[0][1] *= vPictScale[1];
+        aTexCoords[1][0] *= vPictScale[0];
+        aTexCoords[1][1] *= vPictScale[1];
+        aTexCoords[2][0] *= vPictScale[0];
+        aTexCoords[2][1] *= vPictScale[1];
+        aTexCoords[3][0] *= vPictScale[0];
+        aTexCoords[3][1] *= vPictScale[1];
     }
     for (i = 0; i < 4; i++) {
-        LLMath_mat44fltMultiply(pMtx->m, &aPos[i], &aOut[i]);
-        fProj = fDist / (fDist + aOut[i].z);
-        aOut[i].x *= fProj;
-        aOut[i].y *= fProj;
-        aOut[i].z = fZ;
+        LLMath_mat44fltMultiply(pTransform->m, &aPositions[i], &aScreenPositions[i]);
+        fPerspective = fViewDistance / (fViewDistance + aScreenPositions[i].z);
+        aScreenPositions[i].x *= fPerspective;
+        aScreenPositions[i].y *= fPerspective;
+        aScreenPositions[i].z = fDepth;
     }
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_Flush();
-    if (aColour[0][3] != 0.0f || aColour[1][3] != 0.0f || aColour[2][3] != 0.0f
-        || aColour[3][3] != 0.0f) {
+    if (aColors[0][3] != 0.0f || aColors[1][3] != 0.0f || aColors[2][3] != 0.0f
+        || aColors[3][3] != 0.0f) {
         if (pQuad->nTable == -1) {
-            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], NULL, 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aScreenPositions[0].x, aColors[0], NULL, 4);
         } else {
-            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aOut[0].x, aColour[0], aUV[0], 4);
+            PR_vAddPrimsToDisplayList(GX_TRIANGLEFAN, &aScreenPositions[0].x, aColors[0], aTexCoords[0], 4);
         }
     }
 }
 
-// Unpack pVtx into four-float arrays: its position (w 1), its texture coordinates (then 0, 1) and
-// its colour, which is then scaled by pScale and offset by pAdd.
-void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd) {
-    pPos[0] = pVtx->fX;
-    pPos[1] = pVtx->fY;
-    pPos[2] = pVtx->fZ;
-    pPos[3] = 1.0f;
-    pUV[0] = pVtx->fU;
-    pUV[1] = pVtx->fV;
-    pUV[2] = 0.0f;
-    pUV[3] = 1.0f;
-    pColour[0] = pVtx->vColor[0];
-    pColour[1] = pVtx->vColor[1];
-    pColour[2] = pVtx->vColor[2];
-    pColour[3] = pVtx->vColor[3];
-    LLMath_MultiplyVec(pColour, pScale, pColour);
-    LLMath_Add(pColour, pAdd, pColour);
+// Unpacks a corner into the arrays it is drawn from: its position, its texture coordinates and its color,
+// scaled and then added to.
+void UIPoly_UnpackVertex(FEVertex* pVertex, f32* pPosition, f32* pTexCoords, f32* pColor, f32* pColorScale,
+                         f32* pColorAdd) {
+    pPosition[0] = pVertex->fX;
+    pPosition[1] = pVertex->fY;
+    pPosition[2] = pVertex->fZ;
+    pPosition[3] = 1.0f;
+    pTexCoords[0] = pVertex->fU;
+    pTexCoords[1] = pVertex->fV;
+    pTexCoords[2] = 0.0f;
+    pTexCoords[3] = 1.0f;
+    pColor[0] = pVertex->vColor[0];
+    pColor[1] = pVertex->vColor[1];
+    pColor[2] = pVertex->vColor[2];
+    pColor[3] = pVertex->vColor[3];
+    LLMath_MultiplyVec(pColor, pColorScale, pColor);
+    LLMath_Add(pColor, pColorAdd, pColor);
 }
 
-// When a screen loads (UISPLUGIN_INITIALIZE, to the polygon and arc elements): if UI file entry (nTable,
-// nEntry) is a picture entry and not a texture, decode its picture (UI_DecodeEntryPicture:
-// entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
-// are not read.
-void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
+// Decodes the picture of a polygon or an arc as its screen loads, if its UI file entry is one. nTable is
+// -1 for an element with no entry.
+void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nBankOffset, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
@@ -228,17 +218,13 @@ void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnus
     }
 }
 
-// Clear gbUIFirstMenuDraw (uiProcessInterface.c calls it on the first menu draw and at the menus'
-// shutdown; nothing else happens there).
 void UI_ClearFirstMenuDraw(void) {
     gbUIFirstMenuDraw = 0;
 }
 
-// When a screen unloads (UISPLUGIN_SHUTDOWN, to the polygon and arc elements): if UI file entry (nTable,
-// nEntry) is a picture entry and not a texture, wait for the GPU (DL_vWaitForEndOfDrawing) and mark
-// its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it at the
-// end of the frame). The last three arguments are not read.
-void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1) {
+// Marks the picture of a polygon or an arc to be freed at the end of the frame, as its screen unloads, once
+// the GPU has finished drawing.
+void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nBankOffset, int nUnused0, int nUnused1) {
     u32 uFlags;
 
     if (nTable == -1) return;
@@ -249,16 +235,15 @@ void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nU
     }
 }
 
-// The polygon element's messages (the UI studio's plugin 0): UISPLUGIN_INITIALIZE decodes its
-// picture, UISPLUGIN_DRAW draws it, UISPLUGIN_SHUTDOWN marks the picture to be freed; 0 sets corner
-// pArgs[0]'s position (pArgs[1..3]), 1 its texture coordinates (pArgs[1..2]); 2 sets the colour
-// (pArgs[1..3], red, green, blue) and 3 the alpha (pArgs[1]) of corner pArgs[0], or of all four for
-// -1; 5 sets the UI file entry, unless pArgs[0] is -1: with bSplit 1 from one number (low 16 bits
-// the entry, high 16 the table), else table pArgs[0], entry pArgs[1]; 6 is taken and ignored.
-void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs) {
-    s16 nOld;
+// Handles a polygon's messages: the UI Studio library's own, where its picture is decoded as the screen
+// loads and marked to be freed as it unloads, and those a screen's script sends to set up the polygon
+// (UIPolyMessage). pArgs holds the values that come with the message.
+void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
+    FEQuad* pQuad = pObjData;
+    MsgArg* pArgs = pParam;
+    s16 nOldEntry;
 
-    switch (nMsg) {
+    switch (ProcessID) {
     case UISPLUGIN_INITIALIZE:
         UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
@@ -268,100 +253,94 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     case UISPLUGIN_SHUTDOWN:
         UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
-    case 0:
-        pQuad->aVtx[pArgs[0].n].fX = pArgs[1].f;
-        pQuad->aVtx[pArgs[0].n].fY = pArgs[2].f;
-        pQuad->aVtx[pArgs[0].n].fZ = pArgs[3].f;
+    case UIPOLY_SET_POSITION:
+        pQuad->aVerts[pArgs[0].i].fX = pArgs[1].f;
+        pQuad->aVerts[pArgs[0].i].fY = pArgs[2].f;
+        pQuad->aVerts[pArgs[0].i].fZ = pArgs[3].f;
         break;
-    case 1:
-        pQuad->aVtx[pArgs[0].n].fU = pArgs[1].f;
-        pQuad->aVtx[pArgs[0].n].fV = pArgs[2].f;
+    case UIPOLY_SET_TEXTURE_COORDS:
+        pQuad->aVerts[pArgs[0].i].fU = pArgs[1].f;
+        pQuad->aVerts[pArgs[0].i].fV = pArgs[2].f;
         break;
-    case 3:
-        if (pArgs[0].n == -1) {
-            pQuad->aVtx[0].vColor[3] = pArgs[1].n;
-            pQuad->aVtx[1].vColor[3] = pArgs[1].n;
-            pQuad->aVtx[2].vColor[3] = pArgs[1].n;
-            pQuad->aVtx[3].vColor[3] = pArgs[1].n;
+    case UIPOLY_SET_ALPHA:
+        if (pArgs[0].i == UIPOLY_ALL_CORNERS) {
+            pQuad->aVerts[0].vColor[3] = pArgs[1].i;
+            pQuad->aVerts[1].vColor[3] = pArgs[1].i;
+            pQuad->aVerts[2].vColor[3] = pArgs[1].i;
+            pQuad->aVerts[3].vColor[3] = pArgs[1].i;
         } else {
-            pQuad->aVtx[pArgs[0].n].vColor[3] = pArgs[1].n;
+            pQuad->aVerts[pArgs[0].i].vColor[3] = pArgs[1].i;
         }
         break;
-    case 2:
-        if (pArgs[0].n == -1) {
-            pQuad->aVtx[0].vColor[0] = pArgs[1].n;
-            pQuad->aVtx[0].vColor[1] = pArgs[2].n;
-            pQuad->aVtx[0].vColor[2] = pArgs[3].n;
-            pQuad->aVtx[1].vColor[0] = pArgs[1].n;
-            pQuad->aVtx[1].vColor[1] = pArgs[2].n;
-            pQuad->aVtx[1].vColor[2] = pArgs[3].n;
-            pQuad->aVtx[2].vColor[0] = pArgs[1].n;
-            pQuad->aVtx[2].vColor[1] = pArgs[2].n;
-            pQuad->aVtx[2].vColor[2] = pArgs[3].n;
-            pQuad->aVtx[3].vColor[0] = pArgs[1].n;
-            pQuad->aVtx[3].vColor[1] = pArgs[2].n;
-            pQuad->aVtx[3].vColor[2] = pArgs[3].n;
+    case UIPOLY_SET_COLOR:
+        if (pArgs[0].i == UIPOLY_ALL_CORNERS) {
+            pQuad->aVerts[0].vColor[0] = pArgs[1].i;
+            pQuad->aVerts[0].vColor[1] = pArgs[2].i;
+            pQuad->aVerts[0].vColor[2] = pArgs[3].i;
+            pQuad->aVerts[1].vColor[0] = pArgs[1].i;
+            pQuad->aVerts[1].vColor[1] = pArgs[2].i;
+            pQuad->aVerts[1].vColor[2] = pArgs[3].i;
+            pQuad->aVerts[2].vColor[0] = pArgs[1].i;
+            pQuad->aVerts[2].vColor[1] = pArgs[2].i;
+            pQuad->aVerts[2].vColor[2] = pArgs[3].i;
+            pQuad->aVerts[3].vColor[0] = pArgs[1].i;
+            pQuad->aVerts[3].vColor[1] = pArgs[2].i;
+            pQuad->aVerts[3].vColor[2] = pArgs[3].i;
         } else {
-            pQuad->aVtx[pArgs[0].n].vColor[0] = pArgs[1].n;
-            pQuad->aVtx[pArgs[0].n].vColor[1] = pArgs[2].n;
-            pQuad->aVtx[pArgs[0].n].vColor[2] = pArgs[3].n;
+            pQuad->aVerts[pArgs[0].i].vColor[0] = pArgs[1].i;
+            pQuad->aVerts[pArgs[0].i].vColor[1] = pArgs[2].i;
+            pQuad->aVerts[pArgs[0].i].vColor[2] = pArgs[3].i;
         }
         break;
-    case 5:
-        if (pArgs[0].n != -1) {
-            nOld = pQuad->nEntry;
-            if (bSplit == 1) {
-                pQuad->nEntry = pArgs[0].n;
-                pQuad->nTable = (u32)pArgs[0].n >> 16;
+    case UIPOLY_SET_ENTRY:
+        if (pArgs[0].i != -1) {
+            nOldEntry = pQuad->nEntry;
+            if (nParam == 1) {
+                pQuad->nEntry = pArgs[0].i;
+                pQuad->nTable = (u32)pArgs[0].i >> 16;
             } else {
-                pQuad->nEntry = pArgs[1].n;
-                pQuad->nTable = pArgs[0].n;
+                pQuad->nEntry = pArgs[1].i;
+                pQuad->nTable = pArgs[0].i;
             }
-            // fake match: a no-op; the original compares the old nEntry with the new one here
-            if (nOld == pQuad->nEntry) {
+            if (nOldEntry == pQuad->nEntry) {
                 return;
             }
         }
         break;
-    case 6:
+    case UIPOLY_IGNORED_6:
         break;
     }
 }
 
-// Run with the other set-ups before each hole (HoleLoader_PostHoleInit); empty.
-void UI_InitForHole(void) {
+// Called before each hole, with the set-up of the other systems.
+void UI_InitForHole_Empty(void) {
 }
 
-// fake match: stands in for a function the original linker stripped. The pool has 512.0f and
-// 448.0f (the screen size UI_DrawFullScreenPicture uses) before UI_InitLoadingBarTilePos's
-// constants; its body is unknown.
-static f32 fe_movies_StrippedFn(f32 x) {
+static f32 UI_OrderLoadingBarConstants(f32 x) {   // fake match: never called, orders the float constants
     return x + 448.0f + 512.0f;
 }
 
-// The loading bar's eight tile positions (gUILoadingBarTilePos): across the screen an eighth apart,
-// all at height 0.839 (UI_DrawLoadingBarTile draws at them).
-void UI_InitLoadingBarTilePos(void) {
-    gUILoadingBarTilePos[0][0] = 0.0f;
-    gUILoadingBarTilePos[0][1] = 0.839f;
-    gUILoadingBarTilePos[1][0] = 0.125f;
-    gUILoadingBarTilePos[1][1] = 0.839f;
-    gUILoadingBarTilePos[2][0] = 0.25f;
-    gUILoadingBarTilePos[2][1] = 0.839f;
-    gUILoadingBarTilePos[3][0] = 0.375f;
-    gUILoadingBarTilePos[3][1] = 0.839f;
-    gUILoadingBarTilePos[4][0] = 0.5f;
-    gUILoadingBarTilePos[4][1] = 0.839f;
-    gUILoadingBarTilePos[5][0] = 0.625f;
-    gUILoadingBarTilePos[5][1] = 0.839f;
-    gUILoadingBarTilePos[6][0] = 0.75f;
-    gUILoadingBarTilePos[6][1] = 0.839f;
-    gUILoadingBarTilePos[7][0] = 0.875f;
-    gUILoadingBarTilePos[7][1] = 0.839f;
+// Lays the loading bar's tiles out side by side across the screen, near its bottom.
+void UI_InitLoadingBarTilePositions(void) {
+    gUILoadingBarTilePositions[0][0] = 0.0f;
+    gUILoadingBarTilePositions[0][1] = 0.839f;
+    gUILoadingBarTilePositions[1][0] = 0.125f;
+    gUILoadingBarTilePositions[1][1] = 0.839f;
+    gUILoadingBarTilePositions[2][0] = 0.25f;
+    gUILoadingBarTilePositions[2][1] = 0.839f;
+    gUILoadingBarTilePositions[3][0] = 0.375f;
+    gUILoadingBarTilePositions[3][1] = 0.839f;
+    gUILoadingBarTilePositions[4][0] = 0.5f;
+    gUILoadingBarTilePositions[4][1] = 0.839f;
+    gUILoadingBarTilePositions[5][0] = 0.625f;
+    gUILoadingBarTilePositions[5][1] = 0.839f;
+    gUILoadingBarTilePositions[6][0] = 0.75f;
+    gUILoadingBarTilePositions[6][1] = 0.839f;
+    gUILoadingBarTilePositions[7][0] = 0.875f;
+    gUILoadingBarTilePositions[7][1] = 0.839f;
 }
 
-// Load the loading bar's texture bank from FETextureMgr.c's copy of its 'txf2' object and
-// take its first texture, unless SESSION_NO_LOADING_SCREEN is set.
+// Loads the loading bar's texture, from the copy FETextureMgr.c keeps of its object.
 void UI_LoadLoadingBarTexture(void) {
     if (gSession.uFlags & SESSION_NO_LOADING_SCREEN) return;
     gUILoadingBarBankSlot = TG_iAddTextureGroupFromStreamData(gpFEtmLoadingBarObject, NULL, 0);
@@ -369,16 +348,14 @@ void UI_LoadLoadingBarTexture(void) {
     gpUILoadingBarTexture = UI_GetTexBankFirstTexture(gpUILoadingBarBank);
 }
 
-// Decode the loading screen's picture from the 'load' object's data into gUILoadingScreen.pPicture,
-// unless one is there.
+// Decodes the loading screen's picture, if it is not decoded yet.
 static void UI_DecodeLoadingPicture(void) {
     if (gUILoadingScreen.pPicture == NULL) {
         gUILoadingScreen.pPicture = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
     }
 }
 
-// Free the loading screen's picture UI_DecodeLoadingPicture decoded, unless
-// SESSION_NO_LOADING_SCREEN is set.
+// Frees the picture UI_DecodeLoadingPicture decoded.
 void UI_FreeLoadingPicture(void) {
     if (!(gSession.uFlags & SESSION_NO_LOADING_SCREEN) && gUILoadingScreen.pPicture != NULL) {
         Pict_Destroy(gUILoadingScreen.pPicture);
@@ -387,18 +364,15 @@ void UI_FreeLoadingPicture(void) {
     }
 }
 
-// Free the loading bar's texture bank UI_LoadLoadingBarTexture loaded, unless
-// SESSION_NO_LOADING_SCREEN is set.
+// Frees the loading bar's texture with its bank.
 void UI_FreeLoadingBarTexture(void) {
     if (gSession.uFlags & SESSION_NO_LOADING_SCREEN) return;
     TG_vFreeTextureGroupID(gUILoadingBarBankSlot);
 }
 
-// Set the loading screen up (gUILoadingScreen), unless SESSION_NO_LOADING_SCREEN is set or it is
-// running already (bRunning): the clock now (TI_sRead), no bar tile shown yet (nLastTile -1), no
-// time passed; nNumPlayers the number of players when a round is being set up (game type 4), else
-// 0; the seconds per bar tile (fTileSecs, and the first tile's time fNextTile) (4.83 * nNumPlayers
-// + 3.1) / 8. Then decode the loading picture (UI_DecodeLoadingPicture).
+// Starts the loading screen, with no tile of its bar shown yet, unless it is running already. The bar is
+// timed, not measured: each tile stands for an eighth of 3.1 seconds, and of 4.83 more for each player when a
+// round is being set up.
 void UI_InitLoadingBar(void) {
     if (!(gSession.uFlags & SESSION_NO_LOADING_SCREEN) && !gUILoadingScreen.bRunning) {
         gUILoadingScreen.bRunning = 1;
@@ -412,20 +386,16 @@ void UI_InitLoadingBar(void) {
             gUILoadingScreen.nNumPlayers = 0;
         }
         gUILoadingScreen.fTileSecs = gUILoadingScreen.fNextTile =
-            (4.83f * gUILoadingScreen.nNumPlayers + 3.1f) / 8.0f;
+            (4.83f * gUILoadingScreen.nNumPlayers + 3.1f) / UILOADINGBAR_NUM_TILES;
         gUILoadingScreen.fNextRedraw = 0.0f;
         UI_DecodeLoadingPicture();
     }
 }
 
-// One step of the loading screen while something streams in (StreamManager.c calls it between
-// stream updates), unless SESSION_NO_LOADING_SCREEN is set. The seconds since the last step are
-// added to fElapsed. Until fElapsed passes fNextTile the screen is redrawn only every 2 seconds
-// (fNextRedraw); a redraw draws the loading picture over the whole screen and the bar tiles shown
-// so far (0 to nLastTile, at most 8) in one frame. When fElapsed passes fNextTile (or no tile is
-// shown yet) the next tile is shown (UI_ShowLoadingBarTile) and fNextTile moves on by fTileSecs.
-// UI_LOADSCREEN_DONE ends it: every tile not yet shown is shown, a frame each, and bRunning is
-// cleared.
+// A step of the loading screen, taken over and over while files stream in. When the next tile of the bar is
+// due (the first is at once), the screen is drawn again with the tiles shown so far, and then the new tile in
+// a frame of its own; until then the screen is only drawn again every 2 seconds. UI_LOADSCREEN_DONE shows
+// all the tiles that are left, a frame each, and ends the loading screen.
 void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
     f32 fSecs;
     int i;
@@ -449,7 +419,7 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
     UI_DrawFullScreenPicture(gUILoadingScreen.pPicture, 1.0f);
     if (gUILoadingScreen.nLastTile >= 0) {
         for (i = 0; i <= gUILoadingScreen.nLastTile; i++) {
-            if (i >= 8) break;
+            if (i >= UILOADINGBAR_NUM_TILES) break;
             UI_DrawLoadingBarTile(i);
         }
     }
@@ -462,25 +432,24 @@ void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state) {
         if (gUILoadingScreen.fElapsed > gUILoadingScreen.fNextTile) {
             gUILoadingScreen.fNextTile += gUILoadingScreen.fTileSecs;
         }
-        if (++gUILoadingScreen.nLastTile >= 8) return;
+        if (++gUILoadingScreen.nLastTile >= UILOADINGBAR_NUM_TILES) return;
         UI_ShowLoadingBarTile(gUILoadingScreen.nLastTile);
     }
     if (state == UI_LOADSCREEN_DONE) {
         if (gUILoadingScreen.nLastTile < 0) {
             gUILoadingScreen.nLastTile = 0;
         }
-        if (gUILoadingScreen.nLastTile > 7) {
-            gUILoadingScreen.nLastTile = 7;
+        if (gUILoadingScreen.nLastTile > UILOADINGBAR_NUM_TILES - 1) {
+            gUILoadingScreen.nLastTile = UILOADINGBAR_NUM_TILES - 1;
         }
-        for (i = gUILoadingScreen.nLastTile + 1; i < 8; i++) {
+        for (i = gUILoadingScreen.nLastTile + 1; i < UILOADINGBAR_NUM_TILES; i++) {
             UI_ShowLoadingBarTile(i);
         }
         gUILoadingScreen.bRunning = 0;
     }
 }
 
-// Draw loading-bar tile nTile in a frame of its own (start the frame, draw the tile, end the frame,
-// step the audio).
+// Draws a tile of the loading bar in a frame of its own.
 static void UI_ShowLoadingBarTile(s32 nTile) {
     Displ_FrameStart();
     UI_DrawLoadingBarTile(nTile);
@@ -490,78 +459,75 @@ static void UI_ShowLoadingBarTile(s32 nTile) {
     Gaud_Cycle();
 }
 
-// Draw tile nPoint of the loading bar at point nPoint of gUILoadingBarTilePos, an eighth of the
-// screen wide and 0.142 high, from the loading bar's texture: tiles 0-3 come from its top half, 4-7
-// from its bottom half (their u runs past 1 and wraps).
-static void UI_DrawLoadingBarTile(int nPoint) {
-    f32 afColour[4];
-    f32 afXY[8];
-    f32 afUV[8];
+// Draws a tile of the loading bar. The first four tiles show the top half of its texture, a quarter of the
+// width each, and the last four the bottom half.
+static void UI_DrawLoadingBarTile(int nTile) {
+    f32 vColor[4];
+    f32 aCorners[8];
+    f32 aTexCoords[8];
 
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBankTexture(gpUILoadingBarBank, gpUILoadingBarTexture);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_Flush();
-    afColour[0] = 0.5f;
-    afColour[3] = 0.25f;        // overwritten at once
-    afColour[1] = 0.5f;
-    afColour[2] = 0.5f;
-    afColour[3] = 0.5f;
-    RenderView_SetColor(afColour);
-    RenderView_MakeQuad(afXY, NULL, gUILoadingBarTilePos[nPoint][0], gUILoadingBarTilePos[nPoint][1],
-                gUILoadingBarTilePos[nPoint][0] + 0.125f, gUILoadingBarTilePos[nPoint][1] + 0.142f);
-    if (nPoint < 4) {
-        afUV[0] = 0.25f * nPoint;
-        afUV[1] = 0.0f;
-        afUV[2] = 0.0f;
-        afUV[3] = 0.0f;
-        afUV[4] = 0.25f + 0.25f * nPoint;
-        afUV[5] = 0.5f;
-        afUV[6] = 0.0f;
-        afUV[7] = 0.0f;
+    vColor[0] = 0.5f;
+    vColor[3] = 0.25f;
+    vColor[1] = 0.5f;
+    vColor[2] = 0.5f;
+    vColor[3] = 0.5f;
+    PR_vSetCurrentColor(vColor);
+    PR_vFillVerticesWith2DRect(aCorners, NULL,
+                        gUILoadingBarTilePositions[nTile][0], gUILoadingBarTilePositions[nTile][1],
+                        gUILoadingBarTilePositions[nTile][0] + 0.125f,
+                        gUILoadingBarTilePositions[nTile][1] + 0.142f);
+    if (nTile < UILOADINGBAR_NUM_TILES / 2) {
+        aTexCoords[0] = 0.25f * nTile;
+        aTexCoords[1] = 0.0f;
+        aTexCoords[2] = 0.0f;
+        aTexCoords[3] = 0.0f;
+        aTexCoords[4] = 0.25f + 0.25f * nTile;
+        aTexCoords[5] = 0.5f;
+        aTexCoords[6] = 0.0f;
+        aTexCoords[7] = 0.0f;
     } else {
-        afUV[0] = 0.25f * nPoint;
-        afUV[1] = 0.5f;
-        afUV[2] = 0.0f;
-        afUV[3] = 0.0f;
-        afUV[4] = 0.25f + 0.25f * nPoint;
-        afUV[5] = 1.0f;
-        afUV[6] = 0.0f;
-        afUV[7] = 0.0f;
+        aTexCoords[0] = 0.25f * nTile;
+        aTexCoords[1] = 0.5f;
+        aTexCoords[2] = 0.0f;
+        aTexCoords[3] = 0.0f;
+        aTexCoords[4] = 0.25f + 0.25f * nTile;
+        aTexCoords[5] = 1.0f;
+        aTexCoords[6] = 0.0f;
+        aTexCoords[7] = 0.0f;
     }
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, NULL, afUV, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aCorners, NULL, aTexCoords, 2);
 }
 
-// Show the loading screen's picture for 30 frames, fading in (UI_FadeInLoadingScreen), then unbind
-// the texture. GoEntry.c calls it as the menus hand over to a round and after each hole (not in the
-// demo).
+// Shows the loading screen for 30 frames, as the menus hand over to a round and as a hole ends. The demo ends
+// its holes with UI_ShowDemoLoadingScreen instead.
 void UI_ShowLoadingScreen(void) {
-    UI_FadeInLoadingScreen(30);
-    RenderState_SetBankTexture(0, 0);
+    UI_ShowLoadingPicture(30);
+    RenderState_SetBankTexture(NULL, NULL);
     RenderState_Flush();
 }
 
-// Decode the loading screen's picture from the 'load' object's data, show it for nFrames frames
-// fading in over 30 (UI_ShowPictureFadingIn), wait for the GPU (DL_vWaitForEndOfDrawing), then free it.
-static void UI_FadeInLoadingScreen(int nFrames) {
+// Shows the loading screen's picture, opaque from the first frame, for nFrames frames.
+static void UI_ShowLoadingPicture(int nFrames) {
     LLPict* pPict;
 
     pPict = Pict_CreateFromMemory(gpFEtmLoadScreenData, gFEtmLoadScreenInfo.uSize);
-    UI_ShowPictureFadingIn(pPict, nFrames, 1.0f / 30.0f);
+    UI_ShowPicture(pPict, nFrames, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
     Pict_Destroy(pPict);
     Pict_AfterDestroy_Empty();
 }
 
-// The demo's screen between holes (GoEntry.c calls it in the demo where it otherwise calls
-// UI_ShowLoadingScreen): the picture of entry 0 of the UI file's picture table, shown for 30 frames
-// fading in, then freed. The 600 calls to Displ_WaitFrameEmpty after it do nothing (it is
-// empty). Then the texture is unbound.
+// Shows the first picture of the UI file's picture table for 30 frames, as a hole of the demo ends. The loop
+// of 600 waits after it does nothing and takes no time.
 void UI_ShowDemoLoadingScreen(void) {
     int i = 0;
     LLPict* pPict;
@@ -570,29 +536,27 @@ void UI_ShowDemoLoadingScreen(void) {
 
     pEntry = gpFrontEnd->pFile->pTables->apTables[gUIState.nPictureTable]->apEntries[0];
     pData = pEntry->pResource;
-    pEntry->pColorOrPict = (u8*)Pict_CreateFromMemory(pData->aData, pData->uSize);
-    pPict = (LLPict*)pEntry->pColorOrPict;
+    pEntry->pPict = Pict_CreateFromMemory(pData->aData, pData->uSize);
+    pPict = pEntry->pPict;
     RenderState_SetPicture(pPict);
-    UI_ShowPictureFadingIn(pPict, 30, 1.0f / 30.0f);
+    UI_ShowPicture(pPict, 30, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
-    Pict_Destroy((LLPict*)pEntry->pColorOrPict);
-    pEntry->pColorOrPict = NULL;
+    Pict_Destroy(pEntry->pPict);
+    pEntry->pPict = NULL;
     Pict_AfterDestroy_Empty();
     for (; i < 600; i++) {
         Displ_WaitFrameEmpty();
     }
-    RenderState_SetBankTexture(0, 0);
+    RenderState_SetBankTexture(NULL, NULL);
     RenderState_Flush();
 }
 
-// Called by GoEntry.c each time the menus start (game type 3), before the intro movie; empty.
-void UI_OnFrontEndStart(void) {
+// Called each time the menus start.
+void UI_OnFrontEndStart_Empty(void) {
 }
 
-// The start-up movies, as the start-up UI (game type 1, EXITMODE_NORMAL) shuts down (uiProcessInterface.c
-// UI_CloseInterface): "eas", then, except in the demo set-up (SESSION_DEMO_SETUP), one of the two
-// cameo movies "tigcam01" / "tigcam02" at random (any button skips it); then the first 'LEGL'
-// picture startUp.c kept, shown for 180 frames (fading in over 30) and freed.
+// Plays the start-up movies, as start-up ends: "eas", then one of two cameo movies at random, which any
+// button skips and the demo leaves out. Then the legal screen is shown for 180 frames.
 void UI_PlayStartUpMovies(void) {
     char szPath[0x40];
     char szName[0x40];
@@ -606,16 +570,17 @@ void UI_PlayStartUpMovies(void) {
         LLVideo_PlayFile(szPath, FE_IsMovieSkipPressed, 0, 0);
     }
     pPict = Pict_CreateFromMemory(gpLegalPicture, gLegalPictureSize);
-    UI_ShowPictureFadingIn(pPict, 180, 1.0f / 30.0f);
+    UI_ShowPicture(pPict, 180, 1.0f / 30.0f);
     DL_vWaitForEndOfDrawing();
     Pict_Destroy(pPict);
     Circular_MemFreeFunc(gpLegalPicture);
     gpLegalPicture = NULL;
 }
 
-// Show pPict over the whole screen for nFrames frames, a frame each (with the audio stepped and the
-// disc checked, DiscError_WaitForDrive), its alpha rising by fStep a frame from 0 up to 1.
-static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
+// Shows a picture over the whole screen for nFrames frames. Its alpha rises by fStep a frame up to 1, but a
+// picture is drawn opaque whatever its alpha, so nothing fades in. It waits while the disc drive has a
+// problem.
+static void UI_ShowPicture(LLPict* pPict, int nFrames, f32 fStep) {
     f32 fAlpha = 0.0f;
     int i;
 
@@ -634,14 +599,13 @@ static void UI_ShowPictureFadingIn(LLPict* pPict, int nFrames, f32 fStep) {
     }
 }
 
-// Draw pPict over the whole 512 x 448 screen at alpha fAlpha (colour 0.5, the renderer's full
-// strength, alpha 0.5 * fAlpha), through a frame buffer of its own, then put the previous frame
-// buffer back.
+// Draws a picture over the whole screen, through a frame buffer of its own. fAlpha goes into the color it is
+// drawn with, which has no effect on a picture.
 static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
-    f32 afColour[4];
-    f32 afXY[8];
-    f32 afUV[8];
-    FB_SFrameBuffer frameBuf;
+    f32 vColor[4];
+    f32 aCorners[8];
+    f32 aTexCoords[8];
+    FB_SFrameBuffer frameBuffer;
     FB_SFrameBuffer* pOldFrameBuffer;
 
     RenderState_SetPicture(pPict);
@@ -650,25 +614,23 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     pOldFrameBuffer = RC_spGetCurrentRenderCtxFrameBuffer();
-    FB_vSetFrameBuffer(&frameBuf, 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
-    UI_SetCurrentRenderCtxFrameBuffer(&frameBuf);
+    FB_vSetFrameBuffer(&frameBuffer, 0.0f, 0.0f, SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
+    UI_SetCurrentRenderCtxFrameBuffer(&frameBuffer);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_Flush();
-    afColour[0] = 0.5f;
-    afColour[1] = 0.5f;
-    afColour[2] = 0.5f;
-    afColour[3] = 0.5f * fAlpha;
-    RenderView_MakeQuad(NULL, afXY, 0.0f, 0.0f, 1.0f, 1.0f);
-    RenderView_MakePictUV(afUV, pPict);
-    RenderView_SetColor(afColour);
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, NULL, afUV, 2);
+    vColor[0] = 0.5f;
+    vColor[1] = 0.5f;
+    vColor[2] = 0.5f;
+    vColor[3] = 0.5f * fAlpha;
+    PR_vFillVerticesWith2DRect(NULL, aCorners, 0.0f, 0.0f, 1.0f, 1.0f);
+    RenderView_MakePictUV(aTexCoords, pPict);
+    PR_vSetCurrentColor(vColor);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, aCorners, NULL, aTexCoords, 2);
     UI_SetCurrentRenderCtxFrameBuffer(pOldFrameBuffer);
 }
 
-// Before a movie (FE_Manager.c FE_PreMovieSetup): free the pixel data
-// (TX_vFreeTextureDataInTextureGroup) of each 'txf2' texture bank whose gUITxf2BankState
-// nFreeBeforeMovie is positive, waiting for the GPU first. Nothing makes it positive
-// (FE_Manager.c only clears it), so nothing is freed.
+// Frees the pixels of the menus' texture banks that are marked for it, to make room for a movie. Nothing
+// marks any.
 void UI_FreeTxf2BankPixels(void) {
     int i;
 
@@ -680,11 +642,11 @@ void UI_FreeTxf2BankPixels(void) {
     }
 }
 
-// Called after a movie (FE_Manager.c FE_PostMovieSetup); empty.
-void UI_RestoreAfterMovie(void) {
+// Called after each movie of the menus.
+void UI_AfterMovie_Empty(void) {
 }
 
-// The depth the menu UI's polygons and arcs are drawn at: 1 in a round, else 0.
+// The depth polygons and arcs are drawn at.
 f32 UI_GetDrawDepth(void) {
     if (gpFrontEnd != NULL) {
         return gpFrontEnd->fDrawDepth;
@@ -692,35 +654,32 @@ f32 UI_GetDrawDepth(void) {
     return 0.0f;
 }
 
-// The texture coordinates of pPict's far corner (fMaxU, fMaxV: how much of its texture the picture
-// fills), then 0 and 1.
-void UI_GetPictureUVScale(f32* pOut, LLPict* pPict) {
-    pOut[0] = pPict->fMaxU;
-    pOut[1] = pPict->fMaxV;
-    pOut[2] = 0.0f;
-    pOut[3] = 1.0f;
+// How much of its texture a picture fills, as a scale for texture coordinates (u, v, 0, 1).
+void UI_GetPictureUVScale(f32* pScale, LLPict* pPict) {
+    pScale[0] = pPict->fMaxU;
+    pScale[1] = pPict->fMaxV;
+    pScale[2] = 0.0f;
+    pScale[3] = 1.0f;
 }
 
-// b + a into out (four floats)
-static asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src2 + src1 (x, y, z and w).
+static asm void LLMath_Add(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// Makes spFrameBuffer_p the current render context's frame buffer (GoRenderCtx_Gc.c
-// RC_vSetRenderCtxFrameBuffer).
 static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p) {
     RC_vSetRenderCtxFrameBuffer(*gppCurrentRenderCtx, spFrameBuffer_p);
 }
 
-TexEntry* UI_GetTexBankFirstTexture(TexBank* pBank) {
+TX_STextureGroupTexture* UI_GetTexBankFirstTexture(TX_STextureGroup* pBank) {
     return pBank->pTextures;
 }

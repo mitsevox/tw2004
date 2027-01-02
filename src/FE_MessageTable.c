@@ -940,7 +940,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[520] = PGATourMsg_GetLastEventLine;
     gFEMessageHandlers[551] = PGATourMsg_IsSeasonOver;
     gFEMessageHandlers[552] = PGASeasonWrapUp_GetLine;
-    gFEMessageHandlers[553] = (MsgHandler)PGADriver_ShowCalendar_AdvanceSeason;
+    gFEMessageHandlers[553] = PGADriver_ShowCalendar_AdvanceSeason;
     gFEMessageHandlers[559] = PGATourMsg_GetTestText;
     gFEMessageHandlers[560] = GM_vFEMessage560_Return25;
     gFEMessageHandlers[563] = PGASponsor_SignNext;
@@ -1239,7 +1239,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->nHoleNum[1] = 3;
     gpGame->nHoleCourse[2] = 17;
     gpGame->nHoleNum[2] = 1;
-    gpGame->nHoleCourse[3] = 18;
+    gpGame->nHoleCourse[3] = COURSE_WALLABY_CREEK;
     gpGame->nHoleNum[3] = 8;
     for (i = 0; i < 18; i++) {
         gpGame->bHoleSelected[i] = 0;
@@ -1280,7 +1280,7 @@ static void GM_vGetNumPlayers(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 22: player pArgs[0] uses controller pArgs[1]. -1 stands for the CPU;
-// a real controller is also marked in gUIState.abAssigned.
+// a real controller is also marked in gUIState.aPadsAssigned.
 static void GM_vSetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController;
 
@@ -1290,7 +1290,7 @@ static void GM_vSetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     gSession.nController[pArgs[0].i] = nController;
-    gUIState.abAssigned[pArgs[1].i] = 1;
+    gUIState.aPadsAssigned[pArgs[1].i] = 1;
 }
 
 // Front-end message 23: the golfer player pArgs[0] plays.
@@ -1384,7 +1384,7 @@ static void GM_vFEMessage31_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 32: whether controller pArgs[0]'s buttons reach the menu UI (pArgs[1] nonzero:
-// yes), through gUIState.abInputEnabled (UI_SetControllerEnabled), which uiProcessInterface.c's
+// yes), through gUIState.aPadsEnabled (UI_SetControllerEnabled), which uiProcessInterface.c's
 // UI_ReadControllers tests.
 static void GM_vSetControllerInputEnabled(MsgArg* pArgs, MsgArg* pResult) {
     UI_SetControllerEnabled(pArgs[0].i, (u8)pArgs[1].i);
@@ -1546,7 +1546,7 @@ static void GM_vIsGolferAvailable(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (s8)FE_spGetGolfer(pArgs[0].i)->available;
 }
 
-// Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.abPluggedIn). The
+// Front-end message 48: whether controller pArgs[0] is plugged in (gUIState.aPadsPluggedIn). The
 // CPU's always is.
 static void GM_vIsControllerPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
     s32 n;
@@ -1556,7 +1556,7 @@ static void GM_vIsControllerPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 1;
         return;
     }
-    pResult->i = gUIState.abPluggedIn[n];
+    pResult->i = gUIState.aPadsPluggedIn[n];
 }
 
 // Front-end message 49: 1 when the memory card in port pArgs[0], slot pArgs[1] is formatted
@@ -1587,7 +1587,7 @@ static void GM_vMCGetFreeBlocks(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 51: the space the options save needs on the memory card in port pArgs[0], slot
-// pArgs[1]: file type 0, the options (MC_SetCurrentFileType), and its memory-required operation
+// pArgs[1]: the options' save kind and its memory-required operation
 // (MC_CallActionFnMemoryRequired, which runs MC_MemoryRequiredForOptions), between MC_ConnectCard
 // and MC_Disconnect.
 static void GM_vMCOptionsMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
@@ -1595,7 +1595,7 @@ static void GM_vMCOptionsMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
-    MC_SetCurrentFileType(0);
+    MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
     MC_ConnectCard(pos.nPort, pos.nSlot);
     pResult->i = MC_CallActionFnMemoryRequired(&pos);
     MC_Disconnect();
@@ -1780,9 +1780,9 @@ static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = SCREEN_WIDTH * FO_fGetStringSize(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Front-end message 62: the space a profile save (save kind 1, the MC_SaveUser set of gMCFileTypeOps)
+// Front-end message 62: the space a profile save (MC_FILETYPE_USER)
 // needs on the memory card in port pArgs[0], slot pArgs[1]: its memory-required operation
-// (MC_CallActionFnMemoryRequired, which runs fn_800A270C: MC_BlocksNeededForSave kind 1), between
+// (MC_CallActionFnMemoryRequired, which runs fn_800A270C), between
 // MC_ConnectCard and MC_Disconnect. The twin of GM_vMCOptionsMemoryRequired.
 static void GM_vMCUserMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPos pos;
@@ -1790,7 +1790,7 @@ static void GM_vMCUserMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
     MC_ConnectCard(pos.nPort, pos.nSlot);
-    MC_SetCurrentFileType(1);
+    MC_SetCurrentFileType(MC_FILETYPE_USER);
     pResult->i = MC_CallActionFnMemoryRequired(&pos);
     MC_Disconnect();
 }
@@ -1896,25 +1896,25 @@ static void GM_vSaveGolferModel(MsgArg* pArgs, MsgArg* pResult) {
     gGolferTable[gSession.nGolfer[nSlot]].modelID = pProfile->createdGolfer.modelID;
 }
 
-// Front-end message 70: the second string of slot pArgs[0]'s profile, the one stored at szName + 10
-// after the name's first ten bytes (the profile setup, SaveProfile_InitNew, leaves it empty), into the
-// string pArgs[1]. What the menus keep there is not known.
+// Front-end message 70: the second string of slot pArgs[0]'s profile, the one stored at szName +
+// SAVE_SECOND_NAME after the name itself (the profile setup, UserInfo_ResetUserInfo, leaves it empty),
+// into the string pArgs[1]. What the menus keep there is not known.
 static void GM_vGetProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
-    strcpy(((MsgString*)pArgs[1].p)->pStr, &gpSaveData[pArgs[0].i].szName[10]);
+    strcpy(((MsgString*)pArgs[1].p)->pStr, &gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME]);
 }
 
-// Front-end message 71: sets the second string of slot pArgs[0]'s profile (szName + 10, see
+// Front-end message 71: sets the second string of slot pArgs[0]'s profile (szName + SAVE_SECOND_NAME, see
 // GM_vGetProfileSecondName) to the string pArgs[1], less its trailing spaces. An empty string makes
 // the loop test the byte before it (szName[9]).
 static void GM_vSetProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
-    strcpy(&gpSaveData[pArgs[0].i].szName[10], ((MsgString*)pArgs[1].p)->pStr);
-    i = strlen(&gpSaveData[pArgs[0].i].szName[10]) - 1;
-    while (gpSaveData[pArgs[0].i].szName[10 + i] == ' ') {
+    strcpy(&gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME], ((MsgString*)pArgs[1].p)->pStr);
+    i = strlen(&gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME]) - 1;
+    while (gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME + i] == ' ') {
         i--;
     }
-    gpSaveData[pArgs[0].i].szName[10 + i + 1] = '\0';
+    gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME + i + 1] = '\0';
 }
 
 // Front-end message 287: empty.
@@ -1961,15 +1961,15 @@ static void GM_vGetAllGolfersPickable(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage314_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 283: 1 when the second string of slot pArgs[0]'s profile (szName + 10, see
+// Front-end message 283: 1 when the second string of slot pArgs[0]'s profile (szName + SAVE_SECOND_NAME, see
 // GM_vGetProfileSecondName) has anything but spaces, else 0.
 static void GM_vHasProfileSecondName(MsgArg* pArgs, MsgArg* pResult) {
     int i;
-    int nLen = strlen(&gpSaveData[pArgs[0].i].szName[10]);
+    int nLen = strlen(&gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME]);
 
     pResult->i = 0;
     for (i = 0; i < nLen; i++) {
-        if (gpSaveData[pArgs[0].i].szName[10 + i] != ' ') {
+        if (gpSaveData[pArgs[0].i].szName[SAVE_SECOND_NAME + i] != ' ') {
             pResult->i = 1;
             return;
         }
@@ -1981,10 +1981,10 @@ static void GM_vGetProfileCash(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_GetCurrentProfile()->nCurrentCash;
 }
 
-// Front-end message 73: sets the current profile up as a new one (SaveProfile_InitNew: cleared, named "User
-// <slot>", the starting golfers, courses and money).
+// Front-end message 73: sets the current profile up as a new one (UserInfo_ResetUserInfo: cleared,
+// named "User <slot>", the starting golfers, courses and money).
 static void GM_vResetProfile(MsgArg* pArgs, MsgArg* pResult) {
-    SaveProfile_InitNew(FE_GetCurrentProfile());
+    UserInfo_ResetUserInfo(FE_GetCurrentProfile());
 }
 
 // Front-end message 74: how many of the 25 ladder events player 0's profile has won
@@ -2029,7 +2029,7 @@ static void GM_vFEMessage77_Empty(MsgArg* pArgs, MsgArg* pResult) {
 // five save profiles, loaded or not, or by a cheat code in gpPasswordUnlocks) or is a created golfer
 // (FIRST_CREATED_GOLFER on), 0 when it is locked, -1 when its gGolferTable record's available is
 // -1 (not in the game); always 1 while GM_vSetAllGolfersPickable's flag (gpFEProfile->bAllGolfersPickable) is
-// set. pArgs[0] is not read. It also sets uiProcessPolygon.c's gFELockedGolferShade to 0 (answer
+// set. pArgs[0] is not read. It also sets uiProcessPolygon.c's gFEUnreadLockedGolferShade to 0 (answer
 // not 0) or 0.2 (locked); no code reads that value. For a created golfer (30..33) the unlock tests read past
 // aGolferUnlocked[30]; the answer is already 1 then.
 static void GM_vIsGolferUnlocked(MsgArg* pArgs, MsgArg* pResult) {
@@ -2054,9 +2054,9 @@ static void GM_vIsGolferUnlocked(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = -1;
     }
     if (pResult->i != 0) {
-        gFELockedGolferShade = 0.0f;
+        gFEUnreadLockedGolferShade = 0.0f;
     } else {
-        gFELockedGolferShade = 0.2f;
+        gFEUnreadLockedGolferShade = 0.2f;
     }
 }
 
@@ -2249,20 +2249,20 @@ static void GM_vGetNumControllersPluggedIn(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gUIState.nNumPluggedIn;
 }
 
-// Front-end message 96: whether controller pArgs[0] has been given to a player (gUIState.abAssigned,
+// Front-end message 96: whether controller pArgs[0] has been given to a player (gUIState.aPadsAssigned,
 // set by GM_vSetPlayerController, cleared by GM_vClearControllerAssigned and when the menus start).
 static void GM_vIsControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gUIState.abAssigned[pArgs[0].i];
+    pResult->i = gUIState.aPadsAssigned[pArgs[0].i];
 }
 
 // Front-end message 97: clears the mark that controller pArgs[0] (0..3; others are ignored) has
-// been given to a player (gUIState.abAssigned).
+// been given to a player (gUIState.aPadsAssigned).
 static void GM_vClearControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     s32 n;
 
     n = pArgs[0].i;
     if (n < 4) {
-        gUIState.abAssigned[n] = 0;
+        gUIState.aPadsAssigned[n] = 0;
     }
 }
 
@@ -2569,42 +2569,42 @@ static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 130: a record of kind 0, the round's strokes (FE_GetRecordEntry).
 static void GM_vGetLowRoundRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(0, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_LOW_ROUND, pArgs, pResult);
 }
 
 // Front-end message 131: a record of kind 1, the longest drive (FE_GetRecordEntry).
 static void GM_vGetLongestDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(1, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_LONGEST_DRIVE, pArgs, pResult);
 }
 
 // Front-end message 132: a record of kind 2, the longest putt (FE_GetRecordEntry).
 static void GM_vGetLongestPuttRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(2, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_LONGEST_PUTT, pArgs, pResult);
 }
 
 // Front-end message 133: a record of kind 3, the round's greens in regulation (FE_GetRecordEntry).
 static void GM_vGetGreensInRegRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(3, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_GREENS, pArgs, pResult);
 }
 
 // Front-end message 134: a record of kind 4, the fewest putts in a round (FE_GetRecordEntry).
 static void GM_vGetFewestPuttsRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(4, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_FEWEST_PUTTS, pArgs, pResult);
 }
 
 // Front-end message 135: a record of kind 5, the round's fairways hit (FE_GetRecordEntry).
 static void GM_vGetFairwaysHitRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(5, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_FAIRWAYS, pArgs, pResult);
 }
 
 // Front-end message 136: a record of kind 6, the round's eagles or better (FE_GetRecordEntry).
 static void GM_vGetEaglesRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(6, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_EAGLES, pArgs, pResult);
 }
 
 // Front-end message 137: a record of kind 7, the round's birdies or better (FE_GetRecordEntry).
 static void GM_vGetBirdiesRecord(MsgArg* pArgs, MsgArg* pResult) {
-    FE_GetRecordEntry(7, pArgs, pResult);
+    FE_GetRecordEntry(RECORD_BIRDIES, pArgs, pResult);
 }
 
 // Front-end message 138: loads replay pArgs[2] from the memory card in port pArgs[0], slot pArgs[1]
@@ -2641,13 +2641,13 @@ static void GM_vFEMessage140_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 141: how many challenge groups in a row, from the first, save profile pArgs[0]
-// has a medal in (aMedal not 3): the count stops at the first group without one (29 at most).
+// has a medal in (aMedal not 3): the count stops at the first group without one.
 static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
-    for (i = 0; i < 29; i++, n++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++, n++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
     pResult->i = n;
@@ -3044,7 +3044,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     *pnLadder = n;
 
     n = 0;
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (gpSaveData[nProfile].aTourWins[i].award.bWon) {
             n++;
         }
@@ -3070,7 +3070,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     *pnRTE = n;
 
     n = 0;
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (gpSaveData[nProfile].aSponsor[i].bSigned) {
             n++;
         }
@@ -3110,12 +3110,12 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
         }
     }
     nCourses--;
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpSaveData[nProfile].aRewardUnlocked[i]) {
             nRewards++;
         }
     }
-    if (nRewards == 18) {
+    if (nRewards == SAVE_NUM_REWARDS) {
         nCourses++;
     }
     *(s32*)pArgs[9].p = nCourses;
@@ -3161,7 +3161,7 @@ static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[pArgs[0].i].nTourCardLevel >= 1) {
         n = 1;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
             n++;
         }
@@ -3176,7 +3176,7 @@ static void GM_vCountMedal2(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == 2) {
             n++;
         }
@@ -3191,7 +3191,7 @@ static void GM_vCountMedal1(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == 1) {
             n++;
         }
@@ -3209,7 +3209,7 @@ static void GM_vCountBestMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[pArgs[0].i].nTourCardLevel >= 1) {
         n = 1;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == 0) {
             n++;
         }
@@ -3263,10 +3263,11 @@ static void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 181: saves part of the profile being worked on (gpFEProfile) into save slot
 // pArgs[0]: its name, its created golfer (createdGolfer and bytes 0x54C0..0x5500) and its looks,
 // dates, assets and unlock bits (0x5500 up to tour); the slot keeps its own stats, awards and
-// money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus 25,000. The slot
-// is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets TOUR card level 1 if
-// it has none, and its PGA TOUR seasons are cleared (GM_PgaTourSim_ClearAllSeasons). Its saved
-// replays' golfer and the all-time records held under its old name take the new name.
+// money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus
+// SAVE_START_CASH. The slot is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets
+// TOUR card level 1 if it has none, and its PGA TOUR seasons are cleared
+// (GM_PgaTourSim_ClearAllSeasons). Its saved replays' golfer and the all-time records held under its
+// old name take the new name.
 static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     char szOld[0x20];
     int  nSlot;
@@ -3287,7 +3288,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices, 0xB634 - 0x5500);
     if (!gFEState.aLoaded[nSlot]) {
         nMoney = gFEState.nMCRewardMoney + nMoney;
-        gpSaveData[nSlot].nCurrentCash = nMoney + 25000;
+        gpSaveData[nSlot].nCurrentCash = nMoney + SAVE_START_CASH;
     }
     gpSaveData[nSlot].bActive = 1;
     if (gpSaveData[nSlot].nTourCardLevel == 0) {
@@ -3335,8 +3336,8 @@ static void GM_vIsProfileChanged(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].bChanged;
 }
 
-// Front-end message 185: the most rewards (of the first 18, aRewardUnlocked) any of the five save
-// profiles has unlocked, or the cheat codes' unlocks (gpPasswordUnlocks) have, if that is more.
+// Front-end message 185: the most rewards (aRewardUnlocked) any of the five save profiles has
+// unlocked, or the cheat codes' unlocks (gpPasswordUnlocks) have, if that is more.
 static void GM_vGetMostRewardsUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     int i;
     int j;
@@ -3346,7 +3347,7 @@ static void GM_vGetMostRewardsUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     nMax = 0;
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
         nCount = 0;
-        for (j = 0; j < 18; j++) {
+        for (j = 0; j < SAVE_NUM_REWARDS; j++) {
             if (gpSaveData[i].aRewardUnlocked[j] != 0) {
                 nCount++;
             }
@@ -3356,7 +3357,7 @@ static void GM_vGetMostRewardsUnlocked(MsgArg* pArgs, MsgArg* pResult) {
         }
     }
     nCount = 0;
-    for (j = 0; j < 18; j++) {
+    for (j = 0; j < SAVE_NUM_REWARDS; j++) {
         if (gpPasswordUnlocks->aRewardUnlocked[j] != 0) {
             nCount++;
         }
@@ -3412,18 +3413,18 @@ static void GM_vGetCoursePrice(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 192: names the profile being worked on (gpFEProfile) "USER<n>", n being slot
-// pArgs[0] + 1 (SaveProfile_SetName: its name and its created golfer's last name), and stores it in that
-// save slot: when the slot has no profile loaded, gFEState.nMCRewardMoney plus 25,000 is first added to
-// its money; it is marked active, gets TOUR card level 1 if it has none, the slot is marked loaded
-// and backed up (FE_BackupProfileClaimRow).
+// pArgs[0] + 1 (UserInfo_SetUserName: its name and its created golfer's last name), and stores it in that
+// save slot: when the slot has no profile loaded, gFEState.nMCRewardMoney plus SAVE_START_CASH is first
+// added to its money; it is marked active, gets TOUR card level 1 if it has none, the slot is marked
+// loaded and backed up (FE_BackupProfileClaimRow).
 static void GM_vSaveProfileWithDefaultName(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
     char szName[16];
 
     sprintf(szName, "USER%d", nSlot + 1);
-    SaveProfile_SetName(&gpFEProfile->profile, szName);
+    UserInfo_SetUserName(&gpFEProfile->profile, szName);
     if (gFEState.aLoaded[nSlot] == 0) {
-        gpFEProfile->profile.nCurrentCash += gFEState.nMCRewardMoney + 25000;
+        gpFEProfile->profile.nCurrentCash += gFEState.nMCRewardMoney + SAVE_START_CASH;
     }
     gpFEProfile->profile.bActive = 1;
     if (gpFEProfile->profile.nTourCardLevel == 0) {
@@ -3535,8 +3536,8 @@ static void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 202: whether golfer pArgs[1] can be picked without any profile's unlocks: -1
 // when the golfer is not available at all (gGolferTable's available is -1), else 1 when he is a
-// created golfer, one of the 16 golfers of gStartUnlockedGolfers or unlocked by a cheat code
-// (gpPasswordUnlocks), 0 when locked. gFELockedGolferShade is set to 0.2 for a locked golfer,
+// created golfer, one of the golfers of gStartUnlockedGolfers or unlocked by a cheat code
+// (gpPasswordUnlocks), 0 when locked. gFEUnreadLockedGolferShade is set to 0.2 for a locked golfer,
 // else 0. Message 78 makes the same test with the save profiles' unlocks instead of the list (and
 // answers 1 for any golfer while gpFEProfile->bAllGolfersPickable is set).
 static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
@@ -3547,7 +3548,7 @@ static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
         if (pArgs[1].i >= FIRST_CREATED_GOLFER) {
             pResult->i = 1;
         }
-        for (i = 0; i < 16; i++) {
+        for (i = 0; i < NUM_START_UNLOCKED_GOLFERS; i++) {
             if (pArgs[1].i == gStartUnlockedGolfers[i]) {
                 pResult->i = 1;
             }
@@ -3559,9 +3560,9 @@ static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = -1;
     }
     if (pResult->i != 0) {
-        gFELockedGolferShade = 0.0f;
+        gFEUnreadLockedGolferShade = 0.0f;
     } else {
-        gFELockedGolferShade = 0.2f;
+        gFEUnreadLockedGolferShade = 0.2f;
     }
 }
 
@@ -3629,12 +3630,12 @@ static void GM_vGetHighestRewardUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     int i;
     int n = 0;
 
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpSaveData[pArgs[0].i].aRewardUnlocked[i] != 0 && i + 1 > n) {
             n = i + 1;
         }
     }
-    for (i = 0; i < 18; i++) {
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpPasswordUnlocks->aRewardUnlocked[i] != 0 && i + 1 > n) {
             n = i + 1;
         }
@@ -4622,7 +4623,7 @@ static void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 277: the money the memory card rewards. pArgs[0] is kept in
-// gFEState.nMCRewardMoney, which a new profile gets on top of its 25000 start; when pArgs[1] is set (a
+// gFEState.nMCRewardMoney, which a new profile gets on top of SAVE_START_CASH; when pArgs[1] is set (a
 // profile is already loaded) it is also added now to player slot 0's money to spend (nCurrentCash).
 static void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     s32 nAmount;
@@ -4777,13 +4778,15 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].szName);
         break;
-    case 0:
-        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][0][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aLongDriveRecords[pArgs[0].i][0][pArgs[2].i].szName);
+    case LONGDRIVE_VARIANT_TOTAL:
+        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].szName);
         break;
-    case 1:
-        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][1][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aLongDriveRecords[pArgs[0].i][1][pArgs[2].i].szName);
+    case LONGDRIVE_VARIANT_BEST:
+        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_BEST][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_BEST][pArgs[2].i].szName);
         break;
     }
 }
@@ -5091,22 +5094,22 @@ static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
 // new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
-// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40
+// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave: 40
 // when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 0);
+    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, MC_FILETYPE_OPTIONS);
     MC_Disconnect();
 }
 
 // Front-end message 766: GM_vMCGetSaveNeeds for the EA Sports Bio: the new files its save needs
 // (fn_8009D50C: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its blocks
-// (MC_BlocksNeededForSave kind 3) into *pArgs[3].
+// (MC_BlocksNeededForSave) into *pArgs[3].
 static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = fn_8009D50C(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 3);
+    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, MC_FILETYPE_EASBIO);
     MC_Disconnect();
 }
 
@@ -5587,74 +5590,71 @@ static void GM_vGbaResumeLink(MsgArg* pArgs, MsgArg* pResult) {
 // ---- the EA Sports Bio screens (EASportsBio.c does the work) ----
 
 // Front-end message 614: asks EASportsBio.c for the EA Sports Bio's list of games, from game
-// pArgs[0], with pArgs[1] as the game picked (fn_80125600); EASBio_UpdateFE sends the list to the menus
-// on its next frame.
+// pArgs[0], with pArgs[1] as the game picked; EASBio_UpdateFE sends the list to the menus on its next
+// frame.
 static void GM_vEASBioListProducts(MsgArg* pArgs, MsgArg* pResult) {
-    fn_80125600(pArgs[0].i, pArgs[1].i);
+    EASBio_RequestProducts(pArgs[0].i, pArgs[1].i);
 }
 
 // Front-end message 615: asks EASportsBio.c for the accomplishments of the game
 // GM_vEASBioListProducts picked, from entry pArgs[0] (pArgs[1] is kept but not used), sorted by
-// time unless pArgs[2] is set (fn_80125648); EASBio_UpdateFE sends them on its next frame.
+// time unless pArgs[2] is set; EASBio_UpdateFE sends them on its next frame.
 static void GM_vEASBioListAccomplishments(MsgArg* pArgs, MsgArg* pResult) {
-    fn_80125648(pArgs[0].i, pArgs[1].i, pArgs[2].i);
+    EASBio_RequestAccomplishments(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
 // Front-end message 616: while pArgs[0] is set, EASBio_UpdateFE sends the menus the EA Sports Bio's
-// summary (its level, the number of games, the time played; hint 0xB1) every 16 frames
-// (fn_8012566C).
+// summary (its level, the number of games, the time played) every 16 frames.
 static void GM_vEASBioShowSummary(MsgArg* pArgs, MsgArg* pResult) {
-    fn_8012566C(pArgs[0].i);
+    EASBio_SetShowSummary(pArgs[0].i);
 }
 
 // Front-end message 617: while pArgs[0] is set, EASBio_UpdateFE sends the menus the details of the game
 // GM_vEASBioListProducts picked (its name, time played, last played date, games played and the
-// share won, level; hints 0xB3, 0xBF, 0xB2) every 16 frames (fn_80125680).
+// share won, the next level that unlocks something in it) every 16 frames.
 static void GM_vEASBioShowProductDetails(MsgArg* pArgs, MsgArg* pResult) {
-    fn_80125680(pArgs[0].i);
+    EASBio_SetShowProductDetails(pArgs[0].i);
 }
 
-// Front-end message 627: loads the EA Sports Bio from the card: opens it (fn_80125354, which marks
-// the Bio loaded and notes its level) and closes it again (fn_801253F0). 1 when both succeed, else
-// 0; the working profile's nEASBioError keeps the error. pArgs[0], pArgs[1] (the card) are handed
-// on but not used.
+// Front-end message 627: loads the EA Sports Bio from the card: opens it, which marks the Bio
+// loaded and notes its level, and closes it again. 1 when both succeed, else 0; the working profile's
+// nEASBioError keeps the error. pArgs[0], pArgs[1] (the card) are handed on but not used.
 static void GM_vEASBioLoad(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
 
-    nError = fn_80125354(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCOpenFile(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     if (nError != 0) {
         pResult->i = 0;
         return;
     }
-    nError = fn_801253F0(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCCloseFile(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     pResult->i = nError == 0;
 }
 
 // Front-end message 628: saves this game's record into the EA Sports Bio on the card. The Bio is
-// opened and closed first (fn_80125194): when that fails with anything but -18 (MC_ERR_BADDATA,
-// which most library errors become), a new Bio file is made (fn_801252D0), after deleting the old
-// one (fn_80125280) when the error was -43 (EASB_ERROR_WRONG_FILE) or -44
-// (EASB_ERROR_CANNOT_REOPEN); then the record is written (fn_801251EC). The answer is 1, or the
-// first error; the working profile's nEASBioError keeps the error.
+// opened and closed first: when that fails with anything but MC_ERR_BADDATA, which most library errors
+// become, a new Bio file is made, after deleting the old one when the error was MC_ERR_WRONGFILE or
+// MC_ERR_CANNOTREOPEN; then the record is written. The answer is 1, or the first error; the working
+// profile's nEASBioError keeps the error.
 static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
-    s32 aPos[2];
+    MCOpCard card;
     s32 nError;
 
-    aPos[0] = pArgs[0].i;
-    aPos[1] = pArgs[1].i;
-    nError = fn_80125194(aPos[0], aPos[1]);
-    if (nError != 0 && nError != -18) {
-        if (nError == -43 || nError == -44) {
-            nError = fn_80125280(pArgs[0].i, pArgs[1].i);
+    card.nPort = pArgs[0].i;
+    card.nSlot = pArgs[1].i;
+    nError = EASBio_MCCheckFile(card.nPort, card.nSlot);
+    if (nError != 0 && nError != MC_ERR_BADDATA) {
+        if (nError == MC_ERR_WRONGFILE || nError == MC_ERR_CANNOTREOPEN) {
+            nError = EASBio_MCDeleteFile(pArgs[0].i, pArgs[1].i);
             gpFEProfile->nEASBioError = nError;
             if (nError != 0) {
                 pResult->i = (nError != 0) ? nError : 1;
                 return;
             }
         }
-        nError = fn_801252D0(pArgs[0].i, pArgs[1].i);
+        nError = EASBio_MCCreateFile(pArgs[0].i, pArgs[1].i);
         gpFEProfile->nEASBioError = nError;
         if (nError != 0) {
             pResult->i = (nError != 0) ? nError : 1;
@@ -5662,39 +5662,38 @@ static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    nError = fn_801251EC(aPos);
+    nError = EASBio_MCSaveFile(&card);
     pResult->i = (nError != 0) ? nError : 1;
     gpFEProfile->nEASBioError = nError;
 }
 
 // Front-end message 643: whether an EA Sports Bio file is on the card in port pArgs[0], slot
-// pArgs[1] (fn_80125118): TRUE when it opens (it is closed again) or fails to with -18
-// (MC_ERR_BADDATA, a Bio that cannot be read).
+// pArgs[1]: TRUE when it opens (it is closed again) or fails to with MC_ERR_BADDATA.
 static void GM_vEASBioIsOnCard(MsgArg* pArgs, MsgArg* pResult) {
-    s32 aPos[2];
+    MCOpCard card;
 
-    aPos[0] = pArgs[0].i;
-    aPos[1] = pArgs[1].i;
-    pResult->i = fn_80125118(aPos);
+    card.nPort = pArgs[0].i;
+    card.nSlot = pArgs[1].i;
+    pResult->i = EASBio_MCFileExists(&card);
 }
 
 // Front-end message 644: the space the EA Sports Bio needs on the card in port pArgs[0], slot
-// pArgs[1] (fn_801255C4: MC_BlocksNeededForSave for save kind 3).
+// pArgs[1].
 static void GM_vEASBioMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
-    s32 aPos[2];
+    MCOpCard card;
 
-    aPos[0] = pArgs[0].i;
-    aPos[1] = pArgs[1].i;
-    pResult->i = fn_801255C4(aPos);
+    card.nPort = pArgs[0].i;
+    card.nSlot = pArgs[1].i;
+    pResult->i = EASBio_MCMemoryRequired(&card);
 }
 
-// Front-end message 645: loads the EA Sports Bio's game records (fn_80125434: opened, every PROD
-// record read, closed). 1 when it succeeds, else 0; the working profile's nEASBioError keeps the
+// Front-end message 645: loads the EA Sports Bio's game records (the file is opened, every record
+// read, and the file closed). 1 when it succeeds, else 0; the working profile's nEASBioError keeps the
 // error.
 static void GM_vEASBioLoadProducts(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
 
-    nError = fn_80125434(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCLoadProducts(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     if (nError != 0) {
         pResult->i = 0;
@@ -5707,48 +5706,44 @@ static void GM_vEASBioIsLoaded(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = EASBio_IsBioLoaded();
 }
 
-// Front-end message 647: opens the EA Sports Bio on the card (fn_80125354): 0 when that fails with
-// -43 (EASB_ERROR_WRONG_FILE: the tag-file library's error 9), else 1. The Bio is closed afterwards
-// (fn_801253F0) even when the open failed.
+// Front-end message 647: opens the EA Sports Bio on the card (EASBio_MCOpenFile): 0 when that fails with
+// MC_ERR_WRONGFILE, else 1. EASBio_MCCloseFile is called even when the open failed.
 static void GM_vEASBioIsNotWrongFile(MsgArg* pArgs, MsgArg* pResult) {
-    if (fn_80125354(0, 0) == -43) {
+    if (EASBio_MCOpenFile(0, 0) == MC_ERR_WRONGFILE) {
         pResult->i = 0;
     } else {
         pResult->i = 1;
     }
-    fn_801253F0(0, 0);
+    EASBio_MCCloseFile(0, 0);
 }
 
 // Front-end message 648: 1 when the EA Sports Bio had no record of this game and no empty one, so
-// this game takes the slot of the oldest game (fn_80125528: EASBStorage.nSlotKind is 1). pArgs[0],
-// pArgs[1] are handed on but not used.
+// this game takes the slot of the oldest game. pArgs[0], pArgs[1] are handed on but not used.
 static void GM_vEASBioIsReplacingOldest(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_80125528(pArgs[0].i, pArgs[1].i);
+    pResult->i = EASBio_IsReplacingOldestProduct(pArgs[0].i, pArgs[1].i);
 }
 
-// Front-end message 649: 1 when opening the EA Sports Bio on the card fails with -18
-// (MC_ERR_BADDATA: most library errors, a corrupt file among them), else 0. When it opens, it is
-// closed again (fn_801253F0).
+// Front-end message 649: 1 when opening the EA Sports Bio on the card fails with MC_ERR_BADDATA
+// (most library errors, a corrupt file among them), else 0. When it opens, it is closed again.
 static void GM_vEASBioIsBadData(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nError = fn_80125354(0, 0);
+    s32 nError = EASBio_MCOpenFile(0, 0);
 
-    if (nError == -18) {
+    if (nError == MC_ERR_BADDATA) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
     }
     if (nError == 0) {
-        fn_801253F0(0, 0);
+        EASBio_MCCloseFile(0, 0);
     }
 }
 
-// Front-end message 650: deletes the EA Sports Bio file from the card (fn_80125280; the Bio is then
-// no longer loaded). 1 when it succeeds, else 0; the working profile's nEASBioError keeps the
-// error.
+// Front-end message 650: deletes the EA Sports Bio file from the card. 1 when it succeeds (the Bio
+// is then no longer loaded), else 0; the working profile's nEASBioError keeps the error.
 static void GM_vEASBioDelete(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
 
-    nError = fn_80125280(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCDeleteFile(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     pResult->i = nError == 0;
 }
@@ -5758,22 +5753,22 @@ static void GM_vFEMessage655_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 688: the EA Sports Bio's level (fn_80125928; 0 when no Bio is loaded) into the
-// word pArgs[0] points at.
+// Front-end message 688: the EA Sports Bio's level (0 when no Bio is loaded) into the word pArgs[0]
+// points at.
 static void GM_vEASBioGetLevel(MsgArg* pArgs, MsgArg* pResult) {
     s32* pN;
 
     pN = pArgs[0].p;
-    *pN = fn_80125928();
+    *pN = EASBio_GetBioLevel();
 }
 
-// Front-end message 658: whether an EA Sports Bio reward is waiting (fn_801256B8: a new
+// Front-end message 658: whether an EA Sports Bio reward is waiting (a new
 // accomplishment, a level-up, or a level-up that unlocked something); it becomes the current reward
 // message either way (EASBio_eReward_None when there is none).
 static void GM_vEASBioCheckReward(MsgArg* pArgs, MsgArg* pResult) {
-    EASBio_eReward eReward = fn_801256B8();
+    EASBio_eReward eReward = EASBio_CheckReward();
 
-    if (eReward != -1) {
+    if (eReward != EASBio_eReward_None) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
@@ -5785,21 +5780,20 @@ static void GM_vEASBioCheckReward(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage667_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 668: frees the EA Sports Bio's loaded game records (fn_801254EC). The answer is
-// then replaced by fn_801254B8's, which is always -18 (pictures are not supported).
+// Front-end message 668: frees the EA Sports Bio's loaded game records. The answer is then
+// replaced by EASBio_UnloadImages's, which is always MC_ERR_BADDATA (pictures are not supported).
 static void GM_vEASBioUnloadProducts(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_801254EC();
-    pResult->i = fn_801254B8();
+    pResult->i = EASBio_UnloadProducts();
+    pResult->i = EASBio_UnloadImages();
 }
 
-// Front-end message 666: the EA Sports Bio's progress to its next level as a percentage
-// (fn_80124BDC), as a float.
+// Front-end message 666: the EA Sports Bio's progress to its next level as a percentage,
+// as a float.
 static void GM_vEASBioGetLevelProgress(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = fn_80124BDC();
+    pResult->f = EASBio_GetLevelProgress();
 }
 
-// Front-end message 671: the memory-card screens' save kind is pArgs[0] (MC_SetCurrentFileType: 0
-// the options, 1 a profile, 2 a replay, 3 the EA Sports Bio).
+// Front-end message 671: the memory-card screens' save kind is pArgs[0] (MC_FileTypeE).
 static void GM_vMCSetCurrentFileType(MsgArg* pArgs, MsgArg* pResult) {
     MC_SetCurrentFileType(pArgs[0].i);
 }
@@ -5930,15 +5924,15 @@ static void GM_vSetLongDriveOptions(MsgArg* pArgs, MsgArg* pResult) {
         case 0:
         default:
             nMode = GM_LongDriveRace_mode;
-            n = 0;
+            n = LONGDRIVE_VARIANT_TOTAL;
             break;
         case 1:
             nMode = GM_LongDrive_mode;
-            n = 0;
+            n = LONGDRIVE_VARIANT_TOTAL;
             break;
         case 2:
             nMode = GM_LongDrive_mode;
-            n = 1;
+            n = LONGDRIVE_VARIANT_BEST;
             break;
         }
         GM_SetModeType(nMode);
@@ -6074,10 +6068,10 @@ static void GM_vEASBioGetLastError(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->nEASBioError;
 }
 
-// Front-end message 759: opens the EA Sports Bio on the card and closes it again (fn_80125194);
+// Front-end message 759: opens the EA Sports Bio on the card and closes it again (EASBio_MCCheckFile);
 // answers the open's error (0 when it opened).
 static void GM_vEASBioCheck(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_80125194(0, 0);
+    pResult->i = EASBio_MCCheckFile(0, 0);
 }
 
 // Front-end message 761: the space the game's save and the EA Sports Bio need together on the card
@@ -6104,10 +6098,10 @@ static void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage765_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 768: makes a new EA Sports Bio file on the card (fn_801252D0); 1 when it
+// Front-end message 768: makes a new EA Sports Bio file on the card; 1 when it
 // succeeds, else 0. pArgs[0], pArgs[1] (the card) are handed on but not used.
 static void GM_vEASBioCreate(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_801252D0(pArgs[0].i, pArgs[1].i) == 0;
+    pResult->i = EASBio_MCCreateFile(pArgs[0].i, pArgs[1].i) == 0;
 }
 
 // Front-end message 769: the EA Sports Bio reward message to show (EASBio_eReward, as
@@ -6118,39 +6112,38 @@ static void GM_vEASBioGetRewardMessage(MsgArg* pArgs, MsgArg* pResult) {
 
 // Operation 4 of the save kind MC_SetCurrentFileType picked: the space it needs on the card
 // (MC_BlocksNeededForSave for that kind: MC_MemoryRequiredForOptions, fn_800A270C, fn_800A2740,
-// fn_801255C4). The payload starts with the card's port and slot (core/memcard.h).
+// EASBio_MCMemoryRequired). The payload starts with the card's port and slot (core/memcard.h).
 s32 MC_CallActionFnMemoryRequired(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[4](pArg);
 }
 
-// Picks the save kind the MC_CallActionFn* functions work on (the row of gMCFileTypeOps): 0 the
-// options, 1 a profile, 2 a replay, 3 the EA Sports Bio.
+// Picks the save kind the MC_CallActionFn* functions work on (the row of gMCFileTypeOps).
 void MC_SetCurrentFileType(int n) {
     gMCCurrentFileType = n;
 }
 
 // Operation 2 of the save kind MC_SetCurrentFileType picked: its files on the card (a count, or
-// whether the file is there: fn_800A1758, MC_GetNumUser, fn_800A09EC, fn_80125118). The payload is
+// whether the file is there: fn_800A1758, MC_GetNumUser, fn_800A09EC, EASBio_MCFileExists). The payload is
 // the card (MCOpCard).
 static s32 MC_CallActionFnNumFilesOnCard(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[2](pArg);
 }
 
 // Operation 3 of the save kind MC_SetCurrentFileType picked: whether its file on the card is bad
-// data (fn_800A2630, fn_800A26A0, fn_800A2668, fn_8012555C). The payload is an MCCardPos.
+// data (fn_800A2630, fn_800A26A0, fn_800A2668, EASBio_MCIsDataCorrupt). The payload is an MCCardPos.
 static s32 MC_CallActionFnDataCorrupt(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[3](pArg);
 }
 
 // Operation 1 of the save kind MC_SetCurrentFileType picked: load it from the card (MC_LoadOptions,
-// MC_LoadUser, MC_LoadReplay; 0 when it succeeds). The EA Sports Bio's row has none (NULL): kind 3
+// MC_LoadUser, MC_LoadReplay; 0 when it succeeds). The EA Sports Bio's row has none (NULL): it
 // must not be loaded this way. The payload is an MCCardPosStr (the card and a name).
 static s32 MC_CallActionFnLoad(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[1](pArg);
 }
 
 // Operation 0 of the save kind MC_SetCurrentFileType picked: save it to the card (MC_SaveOptions,
-// MC_SaveUser, MC_SaveReplay, or the EA Sports Bio's record, fn_801251EC; 0 when it succeeds). The
+// MC_SaveUser, MC_SaveReplay, or the EA Sports Bio's record, EASBio_MCSaveFile; 0 when it succeeds). The
 // payload is an MCCardPos.
 static s32 MC_CallActionFnSave(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[0](pArg);

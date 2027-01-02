@@ -1,8 +1,6 @@
-// GoCamCont.c: the camera controller of each view (View): setting it up, its frame
-// (CameraController_Idle runs the current camera mode's process from GoGolfCam.c), switching camera
-// modes (CameraController_SetCameraMode), camera events that ask for shots
-// (CameraController_PostEvent), the colour fades, camera shake, the on-screen tests, which golfer
-// the current view hides, and putting a camera that runs into an object back on the fairway.
+// GoCamCont.c: a view's camera controller (View): it runs and switches the golf cameras of GoGolfCam.c,
+// takes the camera events that ask for shots, and does the color fades, the camera shake, the
+// on-screen tests and the golfer hidden from his own view.
 
 #include "golfer.h"
 #include "game.h"
@@ -10,336 +8,335 @@
 #include "unsorted/cull.h"
 #include "core/gameaudio.h"
 
-static u8   CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin);
-static u8   CameraController_HideGolfer(int nPlayer, int nView);
-static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount);
-static void CameraController_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-static void CameraController_ShakeCamera(View* pView);
-static void CameraController_ComputeCurrentSideVector(View* pView);
+static u8   CameraController_PointIsOnScreen(int ePlayerID, f32* worldPoint, f32 errMargin);
+static u8   CameraController_HideGolfer(int ePlayerID, int viewID);
+static void CameraController_SetShakeAmount(View* pCameraController, f32 length, f32 intensity);
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
+static void CameraController_ShakeCamera(View* pCameraController);
+static void CameraController_ComputeCurrentSideVector(View* pCameraController);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 0.0f CameraController_InitOneCamera uses first; its body is unknown.
-static f32 GoCamCont_StrippedFn(f32 x) {
+static f32 CameraController_OrderConstants(f32 x) {     // fake match: never called, pools 1.0f before 0.0f
     return x + 1.0f;
 }
 
-// Sets a view's camera controller up: no camera mode (CAMMODE_STILL), no camera sequences or shots,
-// the script's clocks, fade, flags, positions and shake cleared, vViewScale 1, the script's
-// vLastBallPos (0, 0, 0, 1), and the script's recording shot pRecordShot pointed at the view's own
-// customShot.
-void CameraController_InitOneCamera(View* pView) {
+// Sets up the state the golf cameras share, when the menus or a round start.
+void CameraController_Init(void) {
+    GolfCamera_Init();
+}
+
+// Frees that state, when the menus or a round end.
+void CameraController_DeInit(void) {
+    GolfCamera_DeInit();
+}
+
+// Sets up a view's camera controller: no camera yet (CAMMODE_STILL), no shots, no fade or shake, and
+// nothing scaled. Shots the script records go to the view's own customShot.
+void CameraController_InitOneCamera(View* pCameraController) {
     int i;
 
     for (i = 0; i < 4; i++) {
-        pView->vOrigin[i] = 0.0f;
+        pCameraController->vOrigin[i] = 0.0f;
     }
     for (i = 0; i < 4; i++) {
-        pView->vLookPoint[i] = 0.0f;
+        pCameraController->vLookPoint[i] = 0.0f;
     }
-    pView->vViewScale[0] = 1.0f;
-    pView->vViewScale[1] = 1.0f;
-    pView->vViewScale[2] = 1.0f;
-    pView->nCurCamera = CAMMODE_STILL;
-    pView->script.fCamTime = 0.0f;
-    pView->script.fScriptTime = 0.0f;
-    pView->script.fFadeTime = 0.0f;
-    pView->script.pShot = NULL;
-    pView->script.pNextShot = NULL;
-    pView->script.nFade = CAMFADE_NONE;
-    pView->script.bBlendPending = 0;
-    pView->script.bFairwayFix = 0;
-    pView->script.bNoGround = 0;
-    pView->script.pRecordShot = &pView->customShot;
-    pView->script.fShakeTime = 0.0f;
-    pView->pSavedSequence = NULL;
-    pView->pSwingSequence = NULL;
-    pView->pSwingShot = NULL;
-    pView->pSequence = NULL;
-    pView->nSpecialSwingType = 0;
-    pView->bFade = 0;
+    pCameraController->vViewScale[0] = 1.0f;
+    pCameraController->vViewScale[1] = 1.0f;
+    pCameraController->vViewScale[2] = 1.0f;
+    pCameraController->nCurCamera = CAMMODE_STILL;
+    pCameraController->script.fCamTime = 0.0f;
+    pCameraController->script.fScriptTime = 0.0f;
+    pCameraController->script.fFadeTime = 0.0f;
+    pCameraController->script.pShot = NULL;
+    pCameraController->script.pNextShot = NULL;
+    pCameraController->script.nFade = CAMFADE_NONE;
+    pCameraController->script.bBlendPending = 0;
+    pCameraController->script.bFairwayFix = 0;
+    pCameraController->script.bNoGround = 0;
+    pCameraController->script.pRecordShot = &pCameraController->customShot;
+    pCameraController->script.fShakeTime = 0.0f;
+    pCameraController->pSavedSequence = NULL;
+    pCameraController->pSwingSequence = NULL;
+    pCameraController->pSwingShot = NULL;
+    pCameraController->pSequence = NULL;
+    pCameraController->nSpecialSwingType = SPECIALSWING_NONE;
+    pCameraController->bDelayCounterOn = 0;
     for (i = 0; i < 4; i++) {
-        pView->script.vCamPos[i] = 0.0f;
+        pCameraController->script.vCamPos[i] = 0.0f;
     }
     for (i = 0; i < 4; i++) {
-        pView->script.vNextCamPos[i] = 0.0f;
+        pCameraController->script.vNextCamPos[i] = 0.0f;
     }
     for (i = 0; i < 8; i++) {
-        pView->script.aLookAt[i] = 0.0f;
+        pCameraController->script.aLookAt[i] = 0.0f;
     }
-    pView->script.vLastBallPos[0] = 0.0f;
-    pView->script.vLastBallPos[1] = 0.0f;
-    pView->script.vLastBallPos[2] = 0.0f;
-    pView->script.vLastBallPos[3] = 1.0f;
+    pCameraController->script.vLastBallPos[0] = 0.0f;
+    pCameraController->script.vLastBallPos[1] = 0.0f;
+    pCameraController->script.vLastBallPos[2] = 0.0f;
+    pCameraController->script.vLastBallPos[3] = 1.0f;
 }
 
-// Forgets the view's camera sequences (pSequence, pSavedSequence, pSwingSequence) and shot pSwingShot,
-// and clears bSkipFancyPreshotCams.
-void CameraController_ResetCameraState(View* pView) {
-    pView->pSavedSequence = NULL;
-    pView->pSwingSequence = NULL;
-    pView->pSwingShot = NULL;
-    pView->pSequence = NULL;
-    pView->bSkipFancyPreshotCams = 0;
+// Forgets the view's camera sequences and the swing camera's shot, and clears bSkipFancyPreshotCams.
+void CameraController_ResetCameraState(View* pCameraController) {
+    pCameraController->pSavedSequence = NULL;
+    pCameraController->pSwingSequence = NULL;
+    pCameraController->pSwingShot = NULL;
+    pCameraController->pSequence = NULL;
+    pCameraController->bSkipFancyPreshotCams = 0;
 }
 
-// The view's camera controller, every frame: runs the current camera mode's process (mode 25, no
-// camera, only runs the colour fade, a finished fade-out staying held); on the golfer's animation
-// events 5..14 (not on the CrAP screen, game type 3) starts a camera shake (the tuning's
-// fSwingShakeTime long, fSwingShakeAmount strong) with its sound (Gaud_CameraShake); shakes the
-// camera while the shake lasts; keeps the side vector vSide nonzero
-// (CameraController_ComputeCurrentSideVector, else (1, 0, 0)) and runs the view's fade clock fFade.
-void CameraController_Idle(View* pView, int nPlayer) {
+// Runs the view's camera for a frame: the current camera mode's own function, then what every mode
+// shares. At each shake tag of the golfer's animation (not in the menus) the camera starts to shake,
+// with a sound. A mode that leaves the side vector vSide at zero gets one worked out from where it
+// looks.
+void CameraController_Idle(View* pCameraController, int ePlayerID) {
     int i;
-    int nMove;
+    int oldFadeType;
 
-    if (pView->nCurCamera != CAMMODE_GREEN_ZOOM_TO_AIM) {
-        pView->vSide[0] = 0.0f;
-        pView->vSide[1] = 0.0f;
-        pView->vSide[2] = 0.0f;
-        pView->vSide[3] = 0.0f;
+    if (pCameraController->nCurCamera != CAMMODE_GREEN_ZOOM_TO_AIM) {
+        pCameraController->vSide[0] = 0.0f;
+        pCameraController->vSide[1] = 0.0f;
+        pCameraController->vSide[2] = 0.0f;
+        pCameraController->vSide[3] = 0.0f;
     }
-    switch (pView->nCurCamera) {
-    case 10:
-        GolfCamera_ProcessFlyByCamera(pView, nPlayer);
+    switch (pCameraController->nCurCamera) {
+    case CAMMODE_FLY_BY:
+        GolfCamera_ProcessFlyByCamera(pCameraController, ePlayerID);
         break;
-    case 0:
-        GolfCamera_ProcessShotSetupCamera(pView, nPlayer);
+    case CAMMODE_SHOT_SETUP:
+        GolfCamera_ProcessShotSetupCamera(pCameraController, ePlayerID);
         break;
-    case 11:
-        GolfCamera_ProcessPreShotCamera(pView, nPlayer);
+    case CAMMODE_PRE_SHOT:
+        GolfCamera_ProcessPreShotCamera(pCameraController, ePlayerID);
         break;
-    case 1:
-        GolfCamera_ProcessZoomToAimCamera(pView, nPlayer);
+    case CAMMODE_ZOOM_TO_AIM:
+        GolfCamera_ProcessZoomToAimCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_GREEN_ZOOM_TO_AIM:
-        GolfCamera_ProcessGreenZoomToAimCamera(pView, nPlayer);
+        GolfCamera_ProcessGreenZoomToAimCamera(pCameraController, ePlayerID);
         break;
-    case 3:
-        GolfCamera_ProcessElevatorCamera(pView, nPlayer);
+    case CAMMODE_ELEVATOR:
+        GolfCamera_ProcessElevatorCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_GREEN:
-        GolfCamera_ProcessGreenCamera(pView, nPlayer);
+        GolfCamera_ProcessGreenCamera(pCameraController, ePlayerID);
         break;
-    case 5:
-        GolfCamera_ProcessGreenRollCamera(pView, nPlayer);
+    case CAMMODE_GREEN_ROLL:
+        GolfCamera_ProcessGreenRollCamera(pCameraController, ePlayerID);
         break;
-    case 6:
-        GolfCamera_ProcessReversePuttCamera(pView, nPlayer);
+    case CAMMODE_REVERSE_PUTT:
+        GolfCamera_ProcessReversePuttCamera(pCameraController, ePlayerID);
         break;
-    case 7:
-        GolfCamera_ProcessKneeCamera(pView, nPlayer);
+    case CAMMODE_KNEE:
+        GolfCamera_ProcessKneeCamera(pCameraController, ePlayerID);
         break;
-    case 8:
-        GolfCamera_ProcessPlaceBallCamera(pView, nPlayer);
+    case CAMMODE_PLACE_BALL:
+        GolfCamera_ProcessPlaceBallCamera(pCameraController, ePlayerID);
         break;
-    case 9:
-        GolfCamera_ProcessSpeedGolfRunCamera(pView, nPlayer);
+    case CAMMODE_SPEED_GOLF_RUN:
+        GolfCamera_ProcessSpeedGolfRunCamera(pCameraController, ePlayerID);
         break;
-    case 12:
-        GolfCamera_ProcessSwingCamera(pView, nPlayer);
+    case CAMMODE_SWING:
+        GolfCamera_ProcessSwingCamera(pCameraController, ePlayerID);
         break;
-    case 13:
-        GolfCamera_ProcessReplaySwingCamera(pView, nPlayer);
+    case CAMMODE_REPLAY_SWING:
+        GolfCamera_ProcessReplaySwingCamera(pCameraController, ePlayerID);
         break;
-    case 14:
-        GolfCamera_ProcessBallFlightCamera(pView, nPlayer);
+    case CAMMODE_BALL_FLIGHT:
+        GolfCamera_ProcessBallFlightCamera(pCameraController, ePlayerID);
         break;
-    case 15:
-        GolfCamera_ProcessPostShotCamera(pView, nPlayer);
+    case CAMMODE_POST_SHOT:
+        GolfCamera_ProcessPostShotCamera(pCameraController, ePlayerID);
         break;
-    case 16:
-        GolfCamera_ProcessInHoleCamera(pView, nPlayer);
+    case CAMMODE_IN_HOLE:
+        GolfCamera_ProcessInHoleCamera(pCameraController, ePlayerID);
         break;
-    case 17:
-        GolfCamera_ProcessScoreCardCamera(pView, nPlayer);
+    case CAMMODE_SCORE_CARD:
+        GolfCamera_ProcessScoreCardCamera(pCameraController, ePlayerID);
         break;
-    case 18:
-        GolfCamera_ProcessTutorialWaitCamera(pView, nPlayer);
+    case CAMMODE_TUTORIAL_WAIT:
+        GolfCamera_ProcessTutorialWaitCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_FRONT_END:
-        GolfCamera_ProcessFECamera(pView, nPlayer);
+        GolfCamera_ProcessFECamera(pCameraController, ePlayerID);
         break;
-    case 24:
-        GolfCamera_ProcessGolferBoneCamera(pView, nPlayer);
+    case CAMMODE_GOLFER_BONE:
+        GolfCamera_ProcessGolferBoneCamera(pCameraController, ePlayerID);
         break;
-    case 19:
-        GolfCamera_ProcessSteepSlopeCamera(pView, nPlayer);
+    case CAMMODE_STEEP_SLOPE:
+        GolfCamera_ProcessSteepSlopeCamera(pCameraController, ePlayerID);
         break;
-    case 20:
-        GolfCamera_Process3ScreenCamera(pView, nPlayer);
+    case CAMMODE_3SCREEN:
+        GolfCamera_Process3ScreenCamera(pCameraController, ePlayerID);
         break;
-    case 21:
-        GolfCamera_ProcessHeartBeatCamera(pView, nPlayer);
+    case CAMMODE_HEART_BEAT:
+        GolfCamera_ProcessHeartBeatCamera(pCameraController, ePlayerID);
         break;
-    case 22:
-        GolfCamera_ProcessShutterCamera(pView, nPlayer);
+    case CAMMODE_SHUTTER:
+        GolfCamera_ProcessShutterCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_STILL:
-        nMove = pView->script.nFade;
+        oldFadeType = pCameraController->script.nFade;
         if (gSession.nPaused == 0) {
-            // One frame a call at the 59.94 rate, not gSession.fFrameTime.
-            CamScript_Fade(&pView->script, FRAME_TIME);
-            // A colour fade that just faded out (CAMFADE_OUT_DONE) stays on instead of ending.
-            if (nMove == CAMFADE_OUT_DONE && pView->script.nFade == CAMFADE_NONE) {
-                pView->script.nFade = CAMFADE_OUT_DONE;
+            CamScript_Fade(&pCameraController->script, FRAME_TIME);
+            // a view that has faded out stays covered
+            if (oldFadeType == CAMFADE_OUT_DONE && pCameraController->script.nFade == CAMFADE_NONE) {
+                pCameraController->script.nFade = CAMFADE_OUT_DONE;
             }
-            pView->script.fFadeTime += FRAME_TIME;
+            pCameraController->script.fFadeTime += FRAME_TIME;
         }
         break;
     }
-    if (gPlayers[nPlayer].pCharacterAnim != NULL && gSession.nGameType != GAMESTATE_FE_RUN) {
-        for (i = 0; i <= 9; i++) {
-            if (Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, i + 5)
-                && fn_80062BB0(gPlayers[nPlayer].pCharacterAnim, i + 5)) {
-                fn_80062B98(gPlayers[nPlayer].pCharacterAnim, i + 5);
-                CameraController_SetShakeAmount(pView, gpCamTuning->fSwingShakeTime,
+    if (gPlayers[ePlayerID].pCharacterAnim != NULL && gSession.nGameType != GAMESTATE_FE_RUN) {
+        for (i = 0; i <= SKATAG_SHAKE_LAST - SKATAG_SHAKE_FIRST; i++) {
+            if (Character_IsTagValid(gPlayers[ePlayerID].pCharacterAnim, i + SKATAG_SHAKE_FIRST)
+                && Character_CheckTag(gPlayers[ePlayerID].pCharacterAnim, i + SKATAG_SHAKE_FIRST)) {
+                Character_ResetTag(gPlayers[ePlayerID].pCharacterAnim, i + SKATAG_SHAKE_FIRST);
+                CameraController_SetShakeAmount(pCameraController, gpCamTuning->fSwingShakeTime,
                                                 gpCamTuning->fSwingShakeAmount);
-                Gaud_CameraShake(nPlayer, 0);
+                Gaud_CameraShake(ePlayerID, 0);
             }
         }
     }
-    if (pView->script.fShakeTime > 0.0f && gSession.fFrameTime > 0.0f) {
-        CameraController_ShakeCamera(pView);
-        pView->script.fShakeTime -= gSession.fFrameTime;
+    if (pCameraController->script.fShakeTime > 0.0f && gSession.fFrameTime > 0.0f) {
+        CameraController_ShakeCamera(pCameraController);
+        pCameraController->script.fShakeTime -= gSession.fFrameTime;
     }
-    if ((f32)Math_Sqrt(Vec4_LengthSqClamped(pView->vSide)) == 0.0f) {
-        CameraController_ComputeCurrentSideVector(pView);
-        if ((f32)Math_Sqrt(Vec4_LengthSqClamped(pView->vSide)) == 0.0f) {
-            pView->vSide[0] = 1.0f;
-            pView->vSide[1] = 0.0f;
-            pView->vSide[2] = 0.0f;
+    if ((f32)Math_Sqrt(Vec4_LengthSqClamped(pCameraController->vSide)) == 0.0f) {
+        CameraController_ComputeCurrentSideVector(pCameraController);
+        if ((f32)Math_Sqrt(Vec4_LengthSqClamped(pCameraController->vSide)) == 0.0f) {
+            pCameraController->vSide[0] = 1.0f;
+            pCameraController->vSide[1] = 0.0f;
+            pCameraController->vSide[2] = 0.0f;
         }
     }
-    if (pView->bFade) {
-        pView->fFade += gSession.fFrameTime;
+    if (pCameraController->bDelayCounterOn) {
+        pCameraController->fDelayCounter += gSession.fFrameTime;
     }
 }
 
-// Switches the view to camera mode nCamera (CameraMode_t) for the player: nothing when it is
-// already in that mode; otherwise the mode's init runs with nView as the current view, and the
-// player's depth-of-field blur is turned off.
-void CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int nView) {
-    int nPrevView;
+// Switches the view to another camera mode (CameraMode_t) for the player. The mode's init runs with
+// viewControllerID as the current view, and the player's depth-of-field blur is turned off.
+void CameraController_SetCameraMode(View* pCameraController, int eCameraMode, int ePlayerID,
+                                    int viewControllerID) {
+    int oldId;
 
-    CameraController_GetCameraOrigin(pView);
-    CameraController_GetCameraLookPoint(pView);
-    if (pView->nCurCamera == nCamera) {
+    CameraController_GetCameraOrigin(pCameraController);
+    CameraController_GetCameraLookPoint(pCameraController);
+    if (pCameraController->nCurCamera == eCameraMode) {
         return;
     }
-    nPrevView = ViewController_GetCurrentViewControllerID();
-    ViewController_SetCurrentViewController(nView);
-    switch (nCamera) {
-    case 10:
-        GolfCamera_InitFlyByCamera(pView, nPlayer);
+    oldId = ViewController_GetCurrentViewControllerID();
+    ViewController_SetCurrentViewController(viewControllerID);
+    switch (eCameraMode) {
+    case CAMMODE_FLY_BY:
+        GolfCamera_InitFlyByCamera(pCameraController, ePlayerID);
         break;
-    case 0:
-        GolfCamera_InitShotSetupCamera(pView, nPlayer);
+    case CAMMODE_SHOT_SETUP:
+        GolfCamera_InitShotSetupCamera(pCameraController, ePlayerID);
         break;
-    case 11:
-        GolfCamera_InitPreShotCamera(pView, nPlayer);
+    case CAMMODE_PRE_SHOT:
+        GolfCamera_InitPreShotCamera(pCameraController, ePlayerID);
         break;
-    case 1:
-        GolfCamera_InitZoomToAimCamera(pView, nPlayer);
+    case CAMMODE_ZOOM_TO_AIM:
+        GolfCamera_InitZoomToAimCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_GREEN_ZOOM_TO_AIM:
-        GolfCamera_InitGreenZoomToAimCamera(pView, nPlayer);
+        GolfCamera_InitGreenZoomToAimCamera(pCameraController, ePlayerID);
         break;
-    case 3:
-        GolfCamera_InitElevatorCamera(pView, nPlayer);
+    case CAMMODE_ELEVATOR:
+        GolfCamera_InitElevatorCamera(pCameraController, ePlayerID);
         break;
-    case 8:
-        GolfCamera_InitPlaceBallCamera(pView, nPlayer);
+    case CAMMODE_PLACE_BALL:
+        GolfCamera_InitPlaceBallCamera(pCameraController, ePlayerID);
         break;
-    case 9:
-        GolfCamera_InitSpeedGolfRunCamera(pView, nPlayer);
+    case CAMMODE_SPEED_GOLF_RUN:
+        GolfCamera_InitSpeedGolfRunCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_GREEN:
-        GolfCamera_InitGreenCamera(pView, nPlayer);
+        GolfCamera_InitGreenCamera(pCameraController, ePlayerID);
         break;
-    case 5:
-        GolfCamera_InitGreenRollCamera(pView, nPlayer);
+    case CAMMODE_GREEN_ROLL:
+        GolfCamera_InitGreenRollCamera(pCameraController, ePlayerID);
         break;
-    case 6:
-        GolfCamera_InitReversePuttCamera(pView, nPlayer);
+    case CAMMODE_REVERSE_PUTT:
+        GolfCamera_InitReversePuttCamera(pCameraController, ePlayerID);
         break;
-    case 7:
-        GolfCamera_InitKneeCamera(pView, nPlayer);
+    case CAMMODE_KNEE:
+        GolfCamera_InitKneeCamera(pCameraController, ePlayerID);
         break;
-    case 12:
-        GolfCamera_InitSwingCamera(pView, nPlayer);
+    case CAMMODE_SWING:
+        GolfCamera_InitSwingCamera(pCameraController, ePlayerID);
         break;
-    case 13:
-        GolfCamera_InitReplaySwingCamera(pView, nPlayer);
+    case CAMMODE_REPLAY_SWING:
+        GolfCamera_InitReplaySwingCamera(pCameraController, ePlayerID);
         break;
-    case 14:
-        GolfCamera_InitBallFlightCamera(pView, nPlayer);
+    case CAMMODE_BALL_FLIGHT:
+        GolfCamera_InitBallFlightCamera(pCameraController, ePlayerID);
         break;
-    case 15:
-        GolfCamera_InitPostShotCamera(pView, nPlayer);
+    case CAMMODE_POST_SHOT:
+        GolfCamera_InitPostShotCamera(pCameraController, ePlayerID);
         break;
-    case 16:
-        GolfCamera_InitInHoleCamera(pView, nPlayer);
+    case CAMMODE_IN_HOLE:
+        GolfCamera_InitInHoleCamera(pCameraController, ePlayerID);
         break;
-    case 17:
-        GolfCamera_InitScoreCardCamera(pView, nPlayer);
+    case CAMMODE_SCORE_CARD:
+        GolfCamera_InitScoreCardCamera(pCameraController, ePlayerID);
         break;
-    case 18:
-        GolfCamera_InitTutorialWaitCamera(pView, nPlayer);
+    case CAMMODE_TUTORIAL_WAIT:
+        GolfCamera_InitTutorialWaitCamera(pCameraController, ePlayerID);
         break;
     case CAMMODE_FRONT_END:
-        GolfCamera_InitFECamera(pView, nPlayer);
+        GolfCamera_InitFECamera(pCameraController, ePlayerID);
         break;
-    case 24:
-        GolfCamera_InitGolferBoneCamera(pView, nPlayer);
+    case CAMMODE_GOLFER_BONE:
+        GolfCamera_InitGolferBoneCamera(pCameraController, ePlayerID);
         break;
-    case 19:
-        GolfCamera_InitSteepSlopeCamera(pView, nPlayer);
+    case CAMMODE_STEEP_SLOPE:
+        GolfCamera_InitSteepSlopeCamera(pCameraController, ePlayerID);
         break;
-    case 20:
-        GolfCamera_Init3ScreenCamera(pView, nPlayer);
+    case CAMMODE_3SCREEN:
+        GolfCamera_Init3ScreenCamera(pCameraController, ePlayerID);
         break;
-    case 21:
-        GolfCamera_InitHeartBeatCamera(pView, nPlayer);
+    case CAMMODE_HEART_BEAT:
+        GolfCamera_InitHeartBeatCamera(pCameraController, ePlayerID);
         break;
-    case 22:
-        GolfCamera_InitShutterCamera(pView, nPlayer);
+    case CAMMODE_SHUTTER:
+        GolfCamera_InitShutterCamera(pCameraController, ePlayerID);
         break;
     }
-    pView->nCurCamera = nCamera;
-    DF_TurnOff(nPlayer);
-    ViewController_SetCurrentViewController(nPrevView);
+    pCameraController->nCurCamera = eCameraMode;
+    DF_TurnOff(ePlayerID);
+    ViewController_SetCurrentViewController(oldId);
 }
 
-// Starts a shot of kind nKind chosen for the player (DynamicCam_ChooseScript; none leaves the
-// script without a shot) on the view, with its follow-on as the next shot, and runs the script's
-// first frame at once. Camera mode 24's init starts a CAMSTATE_ANY_SECOND_VIEW shot with it.
-void CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind) {
-    f32* pPos = CameraController_GetCameraOrigin(pView);
-    f32* pAt = CameraController_GetCameraLookPoint(pView);
-    CamShot* pShot = DynamicCam_ChooseScript(nPlayer, nKind, NULL);
+// Starts a shot for the script state nStateType (CameraShotState_e), with its follow-on as the next
+// shot, and runs the script's first frame at once. With no such shot the script is left without one.
+void CameraController_StartScriptOfKind(View* pCameraController, int ePlayerID, int nStateType) {
+    f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    f32* pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    CamShot* pShot = DynamicCam_ChooseScript(ePlayerID, nStateType, NULL);
 
     if (pShot != NULL) {
-        pView->script.pNextShot = pShot->pNext;
+        pCameraController->script.pNextShot = pShot->pNext;
         if (pShot->pNext != NULL) {
-            pView->script.nInterpType = pShot->pNext->nInterpType;
-            pView->script.fInterpTime = pShot->pNext->fInterpTime;
+            pCameraController->script.nInterpType = pShot->pNext->nInterpType;
+            pCameraController->script.fInterpTime = pShot->pNext->fInterpTime;
         }
     }
-    pView->script.fCamTime = 0.0f;
-    pView->script.pShot = pShot;
-    CamScript_RunScript(nPlayer, pPos, pAt, &pView->script, &pView->customShot, 0, 0.0f);
+    pCameraController->script.fCamTime = 0.0f;
+    pCameraController->script.pShot = pShot;
+    CamScript_RunScript(ePlayerID, pCameraOrigin, pCameraLookPoint, &pCameraController->script,
+                        &pCameraController->customShot, 0, 0.0f);
 }
 
-// The player's target is on screen, 0.1 in from the edges.
-u8 CameraController_TargetIsOnScreen(int nPlayer) {
-    return CameraController_PointIsOnScreen(nPlayer, gPlayers[nPlayer].targetPos, 0.1f);
+// Whether the player's target is on his screen, at least a tenth of the screen in from the edges.
+u8 CameraController_TargetIsOnScreen(int ePlayerID) {
+    return CameraController_PointIsOnScreen(ePlayerID, gPlayers[ePlayerID].targetPos, 0.1f);
 }
 
-// fake match: stands in for code the original compiled here and the linker stripped: the pool has
-// RC_vComputeRenderCtxWorldToPrimitiveCoordinate's constants (-0.0001f, 0.0001f, -10000.0f,
-// 10000.0f) at this point, not after CameraController_ResetAimMarkerInSwingCamera's;
-// the body is unknown.
-static f32 GoCamCont_StrippedFn2(f32 x) {
+// fake match: never called, pools RC_vComputeRenderCtxWorldToPrimitiveCoordinate's constants here
+static f32 CameraController_OrderScreenConstants(f32 x) {
     if (x < -0.0001f || x > 0.0001f) {
         return 1.0f / x;
     }
@@ -349,34 +346,34 @@ static f32 GoCamCont_StrippedFn2(f32 x) {
     return 10000.0f;
 }
 
-// pPos is on the player's screen, at least fMargin in from every edge.
-static u8 CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin) {
-    f32 fX;
-    f32 fY;
-    f32 fZ;
+// Whether a point is on the player's screen, at least errMargin of the screen in from every edge.
+static u8 CameraController_PointIsOnScreen(int ePlayerID, f32* worldPoint, f32 errMargin) {
+    f32 textX;
+    f32 textY;
+    f32 textZ;
 
     if (RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
-            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]), pPos, &fX, &fY, &fZ)) {
-        if (fX < 1.0f - fMargin && fX > fMargin && fY < 1.0f - fMargin && fY > fMargin) {
+            ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0]), worldPoint, &textX,
+            &textY, &textZ)) {
+        if (textX < 1.0f - errMargin && textX > errMargin && textY < 1.0f - errMargin && textY > errMargin) {
             return 1;
         }
     }
     return 0;
 }
 
-// The player's ball is on screen, 0.1 in from the edges.
-u8 CameraController_BallIsOnScreen(int nPlayer) {
-    return CameraController_PointIsOnScreen(nPlayer, gPlayers[nPlayer].ball.vPos, 0.1f);
+// Whether the player's ball is on his screen, at least a tenth of the screen in from the edges.
+u8 CameraController_BallIsOnScreen(int ePlayerID) {
+    return CameraController_PointIsOnScreen(ePlayerID, gPlayers[ePlayerID].ball.vPos, 0.1f);
 }
 
-// The player whose golfer the current view hides: the first one CameraController_HideGolfer names
-// for it, -2 if none. char.c leaves that golfer out when drawing the characters (iPlayer2Clip).
+// The player whose golfer the current view does not draw (CameraController_HideGolfer), or -2.
 int CameraController_GetClippedGolfer(void) {
-    int nView = ViewController_GetCurrentViewControllerID();
+    int currentView = ViewController_GetCurrentViewControllerID();
     int i = 0;
 
     while (i < gNumPlayersSetUp) {
-        if (CameraController_HideGolfer(i, nView)) {
+        if (CameraController_HideGolfer(i, currentView)) {
             return i;
         }
         i++;
@@ -384,14 +381,14 @@ int CameraController_GetClippedGolfer(void) {
     return -2;
 }
 
-// The player whose golfer's shadow the current view hides: the same test as
-// CameraController_GetClippedGolfer (gomainloop.c draws no shadow for that player).
+// The player whose golfer's shadow the current view does not draw, or -2: the same player as
+// CameraController_GetClippedGolfer's.
 int CameraController_GetClippedShadow(void) {
-    int nView = ViewController_GetCurrentViewControllerID();
+    int currentView = ViewController_GetCurrentViewControllerID();
     int i = 0;
 
     while (i < gNumPlayersSetUp) {
-        if (CameraController_HideGolfer(i, nView)) {
+        if (CameraController_HideGolfer(i, currentView)) {
             return i;
         }
         i++;
@@ -399,366 +396,365 @@ int CameraController_GetClippedShadow(void) {
     return -2;
 }
 
-// Whether view nView hides the player's golfer: the view is the player's own (his viewControllerID[0],
-// and ViewController_GetActivePlayerNumber gives it to him) and either its current shot does not show
-// the golfer (bShowGolfer 0) and neither does the next shot it blends to (unless interp type 5), or the
-// camera is in mode 15 or 16 and GolfCamera_IsGolferDoneAnimating holds; with no shot, only in the
-// green camera (CAMMODE_GREEN).
-static u8 CameraController_HideGolfer(int nPlayer, int nView) {
-    View* pView;
+// Whether the view does not draw the player's golfer. Only the player's own view hides him: when its shot
+// does not show him and nor does the next one it blends to, once the post-shot or in-hole camera has made
+// its last cut, and in the green camera while it has no shot.
+static u8 CameraController_HideGolfer(int ePlayerID, int viewID) {
+    View* camCont;
 
-    if (gPlayers[nPlayer].viewControllerID[0] == nView && ViewController_GetActivePlayerNumber(nView)
-        == nPlayer) {
-        pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
-        if (pView->script.pShot != NULL) {
-            if ((pView->nCurCamera == 15 || pView->nCurCamera == 16)
-                && GolfCamera_IsGolferDoneAnimating(pView)) {
+    if (gPlayers[ePlayerID].viewControllerID[0] == viewID
+        && ViewController_GetActivePlayerNumber(viewID) == ePlayerID) {
+        camCont = ViewController_GetCameraControl(gPlayers[ePlayerID].viewControllerID[0]);
+        if (camCont->script.pShot != NULL) {
+            if ((camCont->nCurCamera == CAMMODE_POST_SHOT || camCont->nCurCamera == CAMMODE_IN_HOLE)
+                && GolfCamera_IsGolferDoneAnimating(camCont)) {
                 return 1;
             }
-            if (pView->script.pShot->bShowGolfer == 0) {
-                if (pView->script.pNextShot == NULL || pView->script.pNextShot->bShowGolfer == 0
-                    || pView->script.nInterpType == CAMINTERP_CUT) {
+            if (camCont->script.pShot->bShowGolfer == 0) {
+                if (camCont->script.pNextShot == NULL || camCont->script.pNextShot->bShowGolfer == 0
+                    || camCont->script.nInterpType == CAMINTERP_CUT) {
                     return 1;
                 }
             }
-        } else if (pView->nCurCamera == CAMMODE_GREEN) {
+        } else if (camCont->nCurCamera == CAMMODE_GREEN) {
             return 1;
         }
     }
     return 0;
 }
 
-// Posts camera event 2 (CameraController_PostEvent) while the player's ball is coming down below
-// the tuning's fBallLowEventHeight before its first collision.
-void CameraController_CheckForEvents(View* pView, int nPlayer) {
-    if (gPlayers[nPlayer].ball.vVel[1] < 0.0f && gPlayers[nPlayer].ball.fHeight
-        < gpCamTuning->fBallLowEventHeight
-        && gPlayers[nPlayer].ball.nCollideCount < 1) {
-        CameraController_PostEvent(pView, 2, nPlayer);
+// Posts CAMEVENT_BALL_LOW while the player's ball is coming down, near the ground and has not hit
+// anything yet.
+void CameraController_CheckForEvents(View* pCameraController, int ePlayerID) {
+    if (gPlayers[ePlayerID].ball.vVel[1] < 0.0f
+        && gPlayers[ePlayerID].ball.fHeight < gpCamTuning->fBallLowEventHeight
+        && gPlayers[ePlayerID].ball.nCollideCount < 1) {
+        CameraController_PostEvent(pCameraController, CAMEVENT_BALL_LOW, ePlayerID);
     }
 }
 
-// Called by the terrain drawing (GoTerrain.c) when view nView's camera touches the bounds of an object
-// centred at pBounds. While the ball is in flight (GS_SIMULATE, with gpGame->bAllowCameraCollision
-// set), with no next shot and a current shot not of kind 3 at least 0.5 into it, a camera moving
-// towards the object (flat, no faster than the tuning's fCollideMaxMove) while heading and looking
-// towards it (cosines at least fCollideMinMoveCos and fCollideMinLookCos) goes back on the fairway
-// (CamScript_PutBackOnFairway).
-void CameraController_CameraCollision(int nView, f32* pBounds) {
-    View* pView = ViewController_GetCameraControl(nView);
-    int nPlayer = ViewController_GetActivePlayerNumber(nView);
-    f32 vObj[4];
-    f32 vToObj[4];
-    f32 vLook[4];
-    f32 vMove[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32* pPos;
-    f32* pAt;
-    f32 fSpeed;
-    f32 fMoveCos;
-    f32 fLookCos;
+// The view's camera is inside the bounds of an object of the course (GoTerrain.c). If the ball is in
+// flight, and the camera has been on its shot for half a second and is moving and looking towards the
+// object's center, the camera is put back over the fairway.
+void CameraController_CameraCollision(int viewID, f32* centerPos) {
+    View* pCameraController = ViewController_GetCameraControl(viewID);
+    int plr = ViewController_GetActivePlayerNumber(viewID);
+    f32 objectPos[4];
+    f32 camToObj[4];
+    f32 camToLook[4];
+    f32 xzCamVel[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    f32 fVelocity;
+    f32 dotP;
+    f32 lookDotP;
 
-    if (pView == NULL) {
+    if (pCameraController == NULL) {
         return;
     }
     if (!gpGame->bAllowCameraCollision) {
         return;
     }
-    pPos = CameraController_GetCameraOrigin(pView);
-    pAt = CameraController_GetCameraLookPoint(pView);
-    if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SIMULATE) {
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    if ((s8)GOLFERSTATE_GetCurrentState(plr) != GS_SIMULATE) {
         return;
     }
-    if (pView->script.pShot != NULL && pView->script.pShot->nStateType == CAMSTATE_SWING) {
+    if (pCameraController->script.pShot != NULL && pCameraController->script.pShot->nStateType
+        == CAMSTATE_SWING) {
         return;
     }
-    if (pView->script.pNextShot != NULL) {
+    if (pCameraController->script.pNextShot != NULL) {
         return;
     }
-    if (pView->script.fCamTime < 0.5f) {
+    if (pCameraController->script.fCamTime < 0.5f) {
         return;
     }
-    vObj[0] = pBounds[0];
-    vObj[1] = 0.0f;
-    vObj[2] = pBounds[2];
-    vMove[0] = pView->script.vCamMove[0];
-    vMove[1] = 0.0f;
-    vMove[2] = pView->script.vCamMove[2];
-    fSpeed = Math_Sqrt(LLMath_LengthSquared3(vMove));
-    CameraController_Vec3Sub(vObj, pPos, vToObj);
-    vToObj[1] = 0.0f;
-    if (vToObj[0] != 0.0f || vToObj[1] != 0.0f || vToObj[2] != 0.0f) {
-        LLMath_Normalize3(vToObj, vToObj);
+    objectPos[0] = centerPos[0];
+    objectPos[1] = 0.0f;
+    objectPos[2] = centerPos[2];
+    xzCamVel[0] = pCameraController->script.vCamMove[0];
+    xzCamVel[1] = 0.0f;
+    xzCamVel[2] = pCameraController->script.vCamMove[2];
+    fVelocity = Math_Sqrt(LLMath_LengthSquared3(xzCamVel));
+    LLMath_Subtract3(objectPos, pCameraOrigin, camToObj);
+    camToObj[1] = 0.0f;
+    if (camToObj[0] != 0.0f || camToObj[1] != 0.0f || camToObj[2] != 0.0f) {
+        LLMath_Normalize3(camToObj, camToObj);
     }
-    if (vMove[0] != 0.0f || vMove[1] != 0.0f || vMove[2] != 0.0f) {
-        LLMath_Normalize3(vMove, vMove);
+    if (xzCamVel[0] != 0.0f || xzCamVel[1] != 0.0f || xzCamVel[2] != 0.0f) {
+        LLMath_Normalize3(xzCamVel, xzCamVel);
     }
-    fMoveCos = LLMath_DotProduct3(vMove, vToObj);
-    CameraController_Vec3Sub(pAt, pPos, vLook);
-    vLook[1] = 0.0f;
-    if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
-        LLMath_Normalize3(vLook, vLook);
+    dotP = LLMath_DotProduct3(xzCamVel, camToObj);
+    LLMath_Subtract3(pCameraLookPoint, pCameraOrigin, camToLook);
+    camToLook[1] = 0.0f;
+    if (camToLook[0] != 0.0f || camToLook[1] != 0.0f || camToLook[2] != 0.0f) {
+        LLMath_Normalize3(camToLook, camToLook);
     }
-    fLookCos = LLMath_DotProduct3(vLook, vToObj);
-    if (fSpeed <= 0.0f) {
+    lookDotP = LLMath_DotProduct3(camToLook, camToObj);
+    if (fVelocity <= 0.0f) {
         return;
     }
-    if (fSpeed > gpCamTuning->fCollideMaxMove) {
+    if (fVelocity > gpCamTuning->fCollideMaxMove) {
         return;
     }
-    if (fMoveCos < gpCamTuning->fCollideMinMoveCos || fLookCos < gpCamTuning->fCollideMinLookCos) {
+    if (dotP < gpCamTuning->fCollideMinMoveCos || lookDotP < gpCamTuning->fCollideMinLookCos) {
         return;
     }
-    CamScript_PutBackOnFairway(&pView->script, pPos, pAt, nPlayer, &pView->customShot, pPos);
+    CamScript_PutBackOnFairway(&pCameraController->script, pCameraOrigin, pCameraLookPoint, plr,
+                               &pCameraController->customShot, pCameraOrigin);
 }
 
-// Colour fade CAMFADE_IN (CamScript_Fade): the colour pVec over the view, its alpha falling from pVec[3]
-// to 0 over fTime.
-void CameraController_FadeIn(View* pView, f32 fTime, f32* pVec) {
-    pView->script.nFade = CAMFADE_IN;
-    LLMath_CopyVec(pVec, pView->script.vFadeColor);
-    pView->script.fFadeTime = 0.0f;
-    pView->script.fFadeLength = fTime;
+// Fades the view in: a color over it whose alpha falls from color[3] to 0 in time seconds.
+void CameraController_FadeIn(View* pCameraController, f32 time, f32* color) {
+    pCameraController->script.nFade = CAMFADE_IN;
+    LLMath_CopyVec(color, pCameraController->script.vFadeColor);
+    pCameraController->script.fFadeTime = 0.0f;
+    pCameraController->script.fFadeLength = time;
 }
 
-// Colour fade CAMFADE_OUT (CamScript_Fade): the colour pVec over the view, its alpha rising from 0 to
-// pVec[3] over fTime.
-void CameraController_FadeOut(View* pView, f32 fTime, f32* pVec) {
-    pView->script.nFade = CAMFADE_OUT;
-    LLMath_CopyVec(pVec, pView->script.vFadeColor);
-    pView->script.fFadeTime = 0.0f;
-    pView->script.fFadeLength = fTime;
+// Fades the view out: a color over it whose alpha rises from 0 to color[3] in time seconds.
+void CameraController_FadeOut(View* pCameraController, f32 time, f32* color) {
+    pCameraController->script.nFade = CAMFADE_OUT;
+    LLMath_CopyVec(color, pCameraController->script.vFadeColor);
+    pCameraController->script.fFadeTime = 0.0f;
+    pCameraController->script.fFadeLength = time;
 }
 
-// Whether the view's colour fade has finished (CAMFADE_OUT_DONE, CAMFADE_IN_DONE) or is held (CAMFADE_HOLD).
-u8 CameraController_IsFadeDone(View* pView) {
-    if (pView->script.nFade == CAMFADE_IN_DONE || pView->script.nFade == CAMFADE_OUT_DONE
-        || pView->script.nFade == CAMFADE_HOLD) {
+// Whether the view's fade has just ended or is held.
+u8 CameraController_IsFadeDone(View* pCameraController) {
+    if (pCameraController->script.nFade == CAMFADE_IN_DONE
+        || pCameraController->script.nFade == CAMFADE_OUT_DONE
+        || pCameraController->script.nFade == CAMFADE_HOLD) {
         return 1;
     }
     return 0;
 }
 
-// Whether a fade out (CAMFADE_OUT) has just finished (CAMFADE_OUT_DONE).
-u8 CameraController_IsFadeOutDone(View* pView) {
-    return pView->script.nFade == CAMFADE_OUT_DONE;
+// Whether the view has just faded out.
+u8 CameraController_IsFadeOutDone(View* pCameraController) {
+    return pCameraController->script.nFade == CAMFADE_OUT_DONE;
 }
 
-// Whether a colour fade covers the view: fading in, fading out or just faded out (CAMFADE_IN,
-// CAMFADE_OUT, CAMFADE_OUT_DONE).
-u8 CameraController_IsFadeOn(View* pView) {
-    if (pView->script.nFade == CAMFADE_IN || pView->script.nFade == CAMFADE_OUT || pView->script.nFade
-        == CAMFADE_OUT_DONE) {
+// Whether the view is fading, or has just faded out.
+u8 CameraController_IsFadeOn(View* pCameraController) {
+    if (pCameraController->script.nFade == CAMFADE_IN || pCameraController->script.nFade == CAMFADE_OUT
+        || pCameraController->script.nFade == CAMFADE_OUT_DONE) {
         return 1;
     }
     return 0;
 }
 
-// Covers the view with the colour pVec, held (CAMFADE_HOLD) until another fade starts.
-void CameraController_HoldFadeColor(View* pView, f32* pVec) {
-    pView->script.nFade = CAMFADE_HOLD;
-    LLMath_CopyVec(pVec, pView->script.vFadeColor);
+// Covers the view with a color until another fade starts.
+void CameraController_HoldFadeColor(View* pCameraController, f32* color) {
+    pCameraController->script.nFade = CAMFADE_HOLD;
+    LLMath_CopyVec(color, pCameraController->script.vFadeColor);
 }
 
-// Posts camera event nKind to the view: it becomes the view's requested event
-// (CameraScriptSettings_t.nRequestedEvent). Without a club (25) only events 0, 5, 8, 11 and
-// CAMEVENT_PRESHOT_TIMED are taken. Event 12 first holds the current camera (recorded into
-// customShot) for 0.3 while the view fades to grey (alpha 0.5), then goes on to a kind-12 shot chosen
-// for the player; event 7 becomes 10 when the ball lies in water. While event 12
-// waits only 5, 8 and 10 replace it; 6 is never taken; 2 and 3 do not replace 7, nor 7 them.
-void CameraController_PostEvent(View* pView, int nKind, int nPlayer) {
-    f32* pPos = CameraController_GetCameraOrigin(pView);
-    f32* pAt = CameraController_GetCameraLookPoint(pView);
+// Asks the view's camera for the shot that goes with an event (CameraEvent_e). On a putt only the start
+// of the flight, the cup (made or predicted), the post-shot camera and the timed pre-shot event count.
+// The first bounce and the falling ball (CAMEVENT_BALL_LOW) do not replace a collision, nor a collision
+// them. The code for CAMEVENT_GAMEBREAKER_HIT is never reached: nothing posts that event.
+void CameraController_PostEvent(View* pCameraController, int event, int ePlayerID) {
+    f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    f32* pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
     f32 vNormal[4];
-    f32 vGrey[4] = {0.1f, 0.1f, 0.1f, 0.5f};
+    f32 vGray[4] = {0.1f, 0.1f, 0.1f, 0.5f};
     const TGD_MaterialInfo* pSurface;
     CamShot* pShot;
-    int nAsked;
+    int nOldEvent;
 
-    if (gPlayers[nPlayer].club == 25 && nKind != 0 && nKind != 8 && nKind != 5 && nKind != 11
-        && nKind != CAMEVENT_PRESHOT_TIMED) {
+    if (gPlayers[ePlayerID].club == CLUB_PUTTER_e && event != CAMEVENT_FLIGHT_START
+        && event != CAMEVENT_IN_HOLE && event != CAMEVENT_POST_SHOT && event != CAMEVENT_PREDICTED_IN_HOLE
+        && event != CAMEVENT_PRESHOT_TIMED) {
         return;
     }
-    if (nKind == 12 && pView->script.nRequestedEvent != 12) {
-        pShot = DynamicCam_ChooseScript(nPlayer, CAMSTATE_GAMEBREAKER_HIT, NULL);
+    if (event == CAMEVENT_GAMEBREAKER_HIT
+        && pCameraController->script.nRequestedEvent != CAMEVENT_GAMEBREAKER_HIT) {
+        pShot = DynamicCam_ChooseScript(ePlayerID, CAMSTATE_GAMEBREAKER_HIT, NULL);
         if (pShot != NULL) {
-            CameraScript_RecordCurrentCam(&pView->customShot, pPos, pAt, nPlayer, &pView->script, 0);
-            pView->customShot.pNext = pShot;
-            CameraScript_InterpToNewScript(&pView->script, &pView->customShot, nPlayer, pPos, pAt,
-                                           CAMINTERP_CUT,
-                                           0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
-            pView->script.nInterpType = CAMINTERP_CUT;
-            pView->script.fInterpTime = 0.3f;
-            CameraController_FadeOut(pView, 0.3f, vGrey);
+            CameraScript_RecordCurrentCam(&pCameraController->customShot, pCameraOrigin, pCameraLookPoint,
+                                          ePlayerID, &pCameraController->script, 0);
+            pCameraController->customShot.pNext = pShot;
+            CameraScript_InterpToNewScript(&pCameraController->script, &pCameraController->customShot,
+                                           ePlayerID, pCameraOrigin, pCameraLookPoint,
+                                           CAMINTERP_CUT, 0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
+            pCameraController->script.nInterpType = CAMINTERP_CUT;
+            pCameraController->script.fInterpTime = 0.3f;
+            CameraController_FadeOut(pCameraController, 0.3f, vGray);
         }
     }
-    if (nKind == 7) {
-        if (!(Ter_GetSupportingWorldData(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos, &pSurface, vNormal)
+    if (event == CAMEVENT_COLLISION) {
+        if (!(Ter_GetSupportingWorldData(Ter_GetTGD(), gPlayers[ePlayerID].ball.vPos, &pSurface, vNormal)
               < -60000.0f)
             && pSurface != NULL
-                    && (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e)) {
-            nKind = 10;
+            && (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e)) {
+            event = CAMEVENT_WATER;
         }
     }
-    nAsked = pView->script.nRequestedEvent;
-    if (nAsked == 12 && nKind != 8 && nKind != 5 && nKind != 6 && nKind != 10) {
+    nOldEvent = pCameraController->script.nRequestedEvent;
+    if (nOldEvent == CAMEVENT_GAMEBREAKER_HIT && event != CAMEVENT_IN_HOLE && event != CAMEVENT_POST_SHOT
+        && event != CAMEVENT_OUT_OF_BOUNDS && event != CAMEVENT_WATER) {
         return;
     }
-    if (nKind == 6) {
+    if (event == CAMEVENT_OUT_OF_BOUNDS) {
         return;
     }
-    if (nKind == 3 || nKind == 2) {
-        if (nAsked != 7) {
-            pView->script.nRequestedEvent = nKind;
+    if (event == CAMEVENT_FIRST_BOUNCE || event == CAMEVENT_BALL_LOW) {
+        if (nOldEvent != CAMEVENT_COLLISION) {
+            pCameraController->script.nRequestedEvent = event;
         }
-    } else if (nKind == 7) {
-        if (nAsked != 3 && nAsked != 2) {
-            pView->script.nRequestedEvent = nKind;
+    } else if (event == CAMEVENT_COLLISION) {
+        if (nOldEvent != CAMEVENT_FIRST_BOUNCE && nOldEvent != CAMEVENT_BALL_LOW) {
+            pCameraController->script.nRequestedEvent = event;
         }
     } else {
-        pView->script.nRequestedEvent = nKind;
+        pCameraController->script.nRequestedEvent = event;
     }
 }
 
-// Lags a side vector: turns the current direction pA a fifth of the way towards the desired pB
-// (both normalised first) into pOut; while the game is paused pA is copied unchanged.
-void CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut) {
-    f32 qTurn[4];
-    f32 vAxis[4];
-    f32 vA[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32 vB[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32 fAngle;
+// Turns a side vector a fifth of the way towards the one wanted, so that the view rolls smoothly.
+// While the game is paused it does not turn.
+void CameraController_LagSideVector(f32* current, f32* desired, f32* result) {
+    f32 rotationQuat[4];
+    f32 rotationAxis[4];
+    f32 currentNorm[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 desiredNorm[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 angleDiff;
 
     if (gSession.nPaused != 0) {
-        Vec3Copy(pA, pOut);
+        vec4flt_Copy3(current, result);
         return;
     }
-    if (pA[0] != 0.0f || pA[1] != 0.0f || pA[2] != 0.0f) {
-        LLMath_Normalize3(pA, vA);
+    if (current[0] != 0.0f || current[1] != 0.0f || current[2] != 0.0f) {
+        LLMath_Normalize3(current, currentNorm);
     } else {
-        vA[0] = 0.0f;
-        vA[1] = 0.0f;
-        vA[2] = 0.0f;
+        currentNorm[0] = 0.0f;
+        currentNorm[1] = 0.0f;
+        currentNorm[2] = 0.0f;
     }
-    if (pB[0] != 0.0f || pB[1] != 0.0f || pB[2] != 0.0f) {
-        LLMath_Normalize3(pB, vB);
+    if (desired[0] != 0.0f || desired[1] != 0.0f || desired[2] != 0.0f) {
+        LLMath_Normalize3(desired, desiredNorm);
     } else {
-        vB[0] = 0.0f;
-        vB[1] = 0.0f;
-        vB[2] = 0.0f;
+        desiredNorm[0] = 0.0f;
+        desiredNorm[1] = 0.0f;
+        desiredNorm[2] = 0.0f;
     }
-    fAngle = acosf(LLMath_DotProduct3(vA, vB) < -1.0f  ? -1.0f
-                         : LLMath_DotProduct3(vA, vB) > 1.0f ? 1.0f
-                                                      : LLMath_DotProduct3(vA, vB));
-    fAngle *= 0.2f;
-    vec4flt_CrossProduct(vA, vB, vAxis);
-    if (vAxis[0] != 0.0f || vAxis[1] != 0.0f || vAxis[2] != 0.0f) {
-        LLMath_Normalize3(vAxis, vAxis);
+    angleDiff = acosf(LLMath_DotProduct3(currentNorm, desiredNorm) < -1.0f  ? -1.0f
+                      : LLMath_DotProduct3(currentNorm, desiredNorm) > 1.0f ? 1.0f
+                      : LLMath_DotProduct3(currentNorm, desiredNorm));
+    angleDiff *= 0.2f;
+    vec4flt_CrossProduct(currentNorm, desiredNorm, rotationAxis);
+    if (rotationAxis[0] != 0.0f || rotationAxis[1] != 0.0f || rotationAxis[2] != 0.0f) {
+        LLMath_Normalize3(rotationAxis, rotationAxis);
     }
-    Vec3_Scale(fAngle, vAxis, vAxis);
-    Quat_BuildFromVector(vAxis, qTurn);
-    vA[3] = 0.0f;
-    Quat_RotateVector(qTurn, vA, pOut);
+    Vec3_Scale(angleDiff, rotationAxis, rotationAxis);
+    Quat_BuildFromVector(rotationAxis, rotationQuat);
+    currentNorm[3] = 0.0f;
+    Quat_RotateVector(rotationQuat, currentNorm, result);
 }
 
-// The view's side vector vSide: square to its flat look direction (vOrigin to vLookPoint) and
-// turned about that direction by the script's roll fRoll (0 without a shot).
-static void CameraController_ComputeCurrentSideVector(View* pView) {
-    f32 vDir[4];
-    f32 vUp[4] = {0.0f, 1.0f, 0.0f, 0.0f};
-    f32 vSide[4];
-    f32 qTurn[4];
+// Works out the view's side vector from where it looks: level, then turned about the look direction by
+// the script's roll (none without a shot).
+static void CameraController_ComputeCurrentSideVector(View* pCameraController) {
+    f32 targetToPos[4];
+    f32 upVector[4] = {0.0f, 1.0f, 0.0f, 0.0f};
+    f32 crossP[4];
+    f32 rotationQuat[4];
 
-    CameraController_Vec3Sub(pView->vLookPoint, pView->vOrigin, vDir);
-    vDir[1] = 0.0f;
-    if (vDir[0] == 0.0f && vDir[2] == 0.0f) {
-        vDir[0] = 0.01f;
+    LLMath_Subtract3(pCameraController->vLookPoint, pCameraController->vOrigin, targetToPos);
+    targetToPos[1] = 0.0f;
+    if (targetToPos[0] == 0.0f && targetToPos[2] == 0.0f) {
+        targetToPos[0] = 0.01f;
     }
-    if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
-        LLMath_Normalize3(vDir, vDir);
+    if (targetToPos[0] != 0.0f || targetToPos[1] != 0.0f || targetToPos[2] != 0.0f) {
+        LLMath_Normalize3(targetToPos, targetToPos);
     }
-    vec4flt_CrossProduct(vUp, vDir, vSide);
-    if (pView->script.pShot == NULL) {
-        pView->script.fRoll = 0.0f;
+    vec4flt_CrossProduct(upVector, targetToPos, crossP);
+    if (pCameraController->script.pShot == NULL) {
+        pCameraController->script.fRoll = 0.0f;
     }
-    Vec3_Scale(pView->script.fRoll, vDir, vDir);
-    Quat_BuildFromVector(vDir, qTurn);
-    vSide[3] = 0.0f;
-    Quat_RotateVector(qTurn, vSide, pView->vSide);
+    Vec3_Scale(pCameraController->script.fRoll, targetToPos, targetToPos);
+    Quat_BuildFromVector(targetToPos, rotationQuat);
+    crossP[3] = 0.0f;
+    Quat_RotateVector(rotationQuat, crossP, pCameraController->vSide);
 }
 
-// Shakes the camera: moves its position a random amount, up to half the shake strength (the
-// script's fShakeAmount, CameraController_SetShakeAmount) each way.
-static void CameraController_ShakeCamera(View* pView) {
-    pView->vOrigin[0] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
-    pView->vOrigin[1] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
-    pView->vOrigin[2] += pView->script.fShakeAmount * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
+// Moves the camera a random amount along each axis, up to half the shake's strength each way.
+static void CameraController_ShakeCamera(View* pCameraController) {
+    pCameraController->vOrigin[0] += pCameraController->script.fShakeAmount
+            * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
+    pCameraController->vOrigin[1] += pCameraController->script.fShakeAmount
+            * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
+    pCameraController->vOrigin[2] += pCameraController->script.fShakeAmount
+            * (Misc_RandFuncf(RANDOM_GAME) - 0.5f);
 }
 
-// Starts a camera shake lasting fTime (the script's fShakeTime, counted down by
-// CameraController_Idle) at strength fAmount (fShakeAmount).
-static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount) {
-    pView->script.fShakeTime = fTime;
-    pView->script.fShakeAmount = fAmount;
+// Starts a camera shake of length seconds.
+static void CameraController_SetShakeAmount(View* pCameraController, f32 length, f32 intensity) {
+    pCameraController->script.fShakeTime = length;
+    pCameraController->script.fShakeAmount = intensity;
 }
 
-// Whether the view's frame buffer is kept rather than cleared: the golf cameras' bComicCam flag
-// (GolfCamera_bIs3ScreenCamOn; 0 before they are set up). gomainloop.c then draws its full-screen
-// quad with flags 1 instead of 3.
-u8 CameraController_bDontClearFrameBuffer(void) {
+// Whether the last frame's picture is kept under the new one: while the comic camera is on, its other
+// panels must stay on the screen.
+s32 CameraController_bDontClearFrameBuffer(void) {
     return GolfCamera_bIs3ScreenCamOn();
 }
 
-// Restarts the view's current shot: the script cuts to it again (blend 5), so its look-at point
-// (the aim marker's lag, CameraScript_LagAimMarker) starts over. stateFunc.c calls it when the
-// player picks another target before swinging.
-void CameraController_ResetAimMarkerInSwingCamera(View* pView, int nPlayer) {
-    f32* pPos = CameraController_GetCameraOrigin(pView);
+// Cuts to the view's current shot again, so that the lag of its look-at point starts over: the player has
+// pressed the button that plans the shot again, before swinging (STATEFUNC_SwingUpdate).
+void CameraController_ResetAimMarkerInSwingCamera(View* pCameraController, int ePlayerID) {
+    f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
 
-    CameraScript_InterpToNewScript(&pView->script, pView->script.pShot, nPlayer, pPos,
-                                   CameraController_GetCameraLookPoint(pView), CAMINTERP_CUT, 0.0f, 100.0f,
+    CameraScript_InterpToNewScript(&pCameraController->script, pCameraController->script.pShot, ePlayerID,
+                                   pCameraOrigin,
+                                   CameraController_GetCameraLookPoint(
+                                           pCameraController), CAMINTERP_CUT, 0.0f, 100.0f,
                                    CAMEVENT_NONE, 0.0f);
 }
 
-// Puts the point pPos through the camera onto the screen: pX and pY from 0 to 1 across it, pZ its
-// depth. 0 when the point is behind the camera.
-u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32* pX, f32* pY, f32* pZ) {
-    f32 v[4];
-    u8 bInFront = 1;
+// Where a point in the world is on the screen: x and y from 0 to 1 across it, z its depth (each may be
+// NULL). Returns 0 when the point is behind the camera.
+u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(RC_SRenderCtx* spRenderCtx_p, f32* worldVec, f32* x,
+                                                  f32* y, f32* z) {
+    f32 pointInScreenSpace[4];
+    u8 onscreen = 1;
 
-    pPos[3] = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)pCamera)->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
-    if (v[3] >= 0.0f) {
-        bInFront = 0;
+    worldVec[3] = 1.0f;
+    LLMath_mat44fltMultiply(spRenderCtx_p->mWorldToScreen, (Vec4*)worldVec, (Vec4*)pointInScreenSpace);
+    if (pointInScreenSpace[3] >= 0.0f) {
+        onscreen = 0;
     }
-    if (v[3] < -0.0001f || v[3] > 0.0001f) {
-        LLMath_Scale(1.0f / v[3], v, v);
-    } else if (v[3] < 0.0f) {
-        LLMath_Scale(-10000.0f, v, v);
+    if (pointInScreenSpace[3] < -0.0001f || pointInScreenSpace[3] > 0.0001f) {
+        LLMath_Scale(1.0f / pointInScreenSpace[3], pointInScreenSpace, pointInScreenSpace);
+    } else if (pointInScreenSpace[3] < 0.0f) {
+        LLMath_Scale(-10000.0f, pointInScreenSpace, pointInScreenSpace);
     } else {
-        LLMath_Scale(10000.0f, v, v);
+        LLMath_Scale(10000.0f, pointInScreenSpace, pointInScreenSpace);
     }
-    if (pX != NULL) {
-        *pX = 0.5f * (1.0f + v[0]);
+    if (x != NULL) {
+        *x = 0.5f * (1.0f + pointInScreenSpace[0]);
     }
-    if (pY != NULL) {
-        *pY = 0.5f * (1.0f + v[1]);
+    if (y != NULL) {
+        *y = 0.5f * (1.0f + pointInScreenSpace[1]);
     }
-    if (pZ != NULL) {
-        *pZ = v[2];
+    if (z != NULL) {
+        *z = pointInScreenSpace[2];
     }
-    return bInFront;
+    return onscreen;
 }
 
-// a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-static asm void CameraController_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// src1 - src2 into dest, three floats.
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }

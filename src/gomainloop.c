@@ -11,7 +11,7 @@
 #include "breakline.h"
 #include "greengrid.h"
 #include "grassshader.h"
-#include "uiobject.h"
+#include "uiObject.h"
 #include "sitdev.h"
 #include "trax.h"
 #include "core/startup.h"
@@ -38,7 +38,7 @@
 static CA_SCamera*      gpGOCamera;
 static FB_SFrameBuffer* gpGOFrameBuffer;
 static VM_SViewport*    gpGOViewport;
-static void*            gpGORenderCtx;
+static RC_SRenderCtx*   gpGORenderCtx;
 
 static u8 gbGOFEFrameDrawn;     // the front end has drawn a frame: its interface is drawn from the
                                 // second one on
@@ -235,7 +235,7 @@ static void GO_vSetGenericViewStates(int iViewID_p) {
     RC_vSetCurrentRenderCtx(ViewController_GetRenderContext(iViewID_p));
     GO_ApplyCurrentRenderCtx();
     RC_ApplyCurrentViewport();
-    if (iViewID_p < 2 && !CameraController_bDontClearFrameBuffer()
+    if (iViewID_p < 2 && !(u8)CameraController_bDontClearFrameBuffer()
         && gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
         GO_ClearCurrentRenderCtxScreen(RC_CLEAR_KEEP_DEPTH_WRITE | RC_CLEAR_WRITE_COLOR);
         return;
@@ -420,7 +420,7 @@ void GO_vCloseIG(void) {
     FB_vReleaseFrameBuffer(gpGOFrameBuffer);
     CA_vReleaseCamera(gpGOCamera);
     UI_FreeLoadingBarTexture();
-    Grass_CloseModule();
+    Grass_CloseModule_Empty();
     PsBallFx_CloseModule();
     BFX_vClose();
     BreakLine_CloseModule();
@@ -652,7 +652,8 @@ static void GO_vRenderInGame(void) {
                     && playerNum != CameraController_GetClippedShadow()
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
-                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pCharacterAnim, 0, 0);
+                    Shadow_DrawCharacterIntoTexture(gPlayers[playerNum].pCharacterAnim,
+                                                    SHADOW_MESH_GOLFERS, 0);
                 }
             }
         }
@@ -668,7 +669,7 @@ static void GO_vRenderInGame(void) {
                     && playerNum != CameraController_GetClippedShadow()
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
-                    Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, 0, 0);
+                    Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, SHADOW_MESH_GOLFERS, 0);
                 }
             }
             if (!gSession.nSplitScreen) {
@@ -686,7 +687,7 @@ static void GO_vRenderInGame(void) {
             gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &= ~1;
         }
         if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
-            Grass_Render();
+            Grass_Draw();
         }
         PostFx_DrawScreenDimming(viewport);
         if (viewport < 2) {
@@ -965,7 +966,7 @@ static void GO_DestroyScreenCopy(void) {
 }
 
 static void GO_SendCloseIGMessage(void) {
-    GameMsg_Send(3);
+    GameMsg_Send(GAMEMSG_CLOSE_IN_GAME);
 }
 
 // Each shader type (a row of gSDShaderObjectInterfaces) can have a hook for six points of a frame:

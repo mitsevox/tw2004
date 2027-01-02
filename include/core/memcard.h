@@ -70,7 +70,9 @@ typedef enum MCError {
     MC_ERR_EXIST        = -32,  // CARD_RESULT_EXIST
     MC_ERR_FATAL        = -33,  // CARD_RESULT_FATAL_ERROR
     MC_ERR_LIMIT        = -34,  // CARD_RESULT_LIMIT
-    MC_ERR_NOTMOUNTED   = -35   // MC_CheckCardReady, fn_8009E918: the card is not mounted
+    MC_ERR_NOTMOUNTED   = -35,  // MC_CheckCardReady, fn_8009E918: the card is not mounted
+    MC_ERR_WRONGFILE    = -43,  // EASB_ERROR_WRONG_FILE: not the EA Sports Bio file opened before
+    MC_ERR_CANNOTREOPEN = -44   // EASB_ERROR_CANNOT_REOPEN: the EA Sports Bio cannot be opened again
 } MCError;
 
 // A card and something on it, as MC.c's file functions take them (12 bytes).
@@ -100,7 +102,16 @@ typedef struct MCOpSet {
 } MCOpSet;
 LAYOUT_ASSERT(MCOpSet, 0x14);
 
-extern MCOpSet gMCFileTypeOps[4];
+// The kinds of save (gMCCurrentFileType). The first three are in the one save file.
+typedef enum MC_FileTypeE {
+    MC_FILETYPE_OPTIONS = 0,
+    MC_FILETYPE_USER = 1,       // a player's profile
+    MC_FILETYPE_REPLAY = 2,
+    MC_FILETYPE_EASBIO = 3,     // the EA Sports Bio, a file of its own
+    MC_NUM_FILETYPES
+} MC_FileTypeE;
+
+extern MCOpSet gMCFileTypeOps[MC_NUM_FILETYPES];
 
 // The operations do not all take the same payload: the menus' message GM_vMCCallActionFn builds op 0
 // and 3 an MCCardPos, op 1 an MCCardPosStr, op 2 the card alone and op 4 the card and a name.
@@ -207,7 +218,7 @@ void MC_Init(void);
 void MC_DeInit(void);
 void MC_Connect(void);
 void MC_Disconnect(void);
-// The space a save of kind nKind needs (0-2 the game's save, 3 the EA Sports Bio): compared with
+// The space a save of kind nKind (MC_FileTypeE) needs: compared with
 // MCCardState.nFreeBlocks. arg2 is not used.
 s32  MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind);
 s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
@@ -230,7 +241,7 @@ void MC_RegisterStreamClients(void);
 void MC_UnRegisterStreamClients(void);
 s32  fn_8009EE28(s32 nPort, s32 nSlot);
 u32  fn_8009EF90(void);
-void fn_8009F02C(void);             // bring the images back, the first one from ARAM (fn_8009EF98)
+void fn_8009F02C(void);             // bring the images back, the first one from ARAM (MC_ParkSaveImages)
 // Up to nMax names of the card's files whose name holds pPattern, into apName; how many in pnFound.
 s32  MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 nMax, s32* pnFound);
 // Read from open file nFile at the file position, moving it on. arg3 is not used (SFIO_vReadCallback
@@ -294,7 +305,7 @@ s32   fn_800A27F4(void);            // gMCLastSavedProfile
 // Copy a string of 16-bit characters into 8-bit ones (and back), nMax characters at most, the
 // terminator included. A character above 0xFF becomes 0xAC.
 void  MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax);
-void  fn_800A27BC(const char* szSrc, u16* szDst, s32 nMax);
+void  MC_ConvertCharToWideChar(const char* szSrc, u16* szDst, s32 nMax);
 s32   MC_LoadOptions(MCCardPos* pPos);
 s32   MC_SaveOptions(MCCardPos* pPos);
 s32   MC_LoadReplay(MCCardPos* pPos);

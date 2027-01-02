@@ -14,12 +14,9 @@ typedef struct UISColorVector_t {
     f32 a;                          // 0x0C
 } UISColorVectorT;
 
-// The values screen controls are drawn with (UISUtils.c): each control adds its
-// UISControlInfoT.Transform.AdditiveFactor to the first and multiplies its MultiplerFactor into the
-// second for its children.
-extern UISColorVectorT _AdditiveColorFactor;
-extern UISColorVectorT _MultiplerColorFactor;
-
+// The values the screen controls being drawn have added to their colors and multiplied into them
+// (UISUtils.c): while a control's children are drawn, its own factors are worked in
+// (UISControlInfoT.Transform).
 UISColorVectorT* UISGetColorAdditive(void);
 UISColorVectorT* UISGetColorMultipler(void);
 

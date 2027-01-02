@@ -143,8 +143,8 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
             LF_vSetDynamicLightModifiers();
         }
         SKN_GetCharPosition(pChar, vPos);
-        LF_SetCurrentBrightness(0.5f * Ter_GetAmbientLight(Ter_GetTGD(), vPos) + 0.5f);
-        LF_LoadCurrentLights();
+        LF_vSetGeneralColorationColorModifier(0.5f * Ter_GetAmbientLight(Ter_GetTGD(), vPos) + 0.5f);
+        LF_vApplyLightingEnvironment();
         LF_UseCurrentFogSettings();
     }
     LF_UpdateFog();
@@ -197,7 +197,7 @@ static int SKN_GetLightCourse(void) {
     int nCourse;
 
     nCourse = Game_GetCourse();
-    if (nCourse == 7) {
+    if (nCourse == COURSE_SKILLZ) {
         switch (Game_GetCurHoleNum()) {
         case 0:
             return nCourse;
@@ -339,7 +339,7 @@ void RC_ApplyCurrentViewport(void) {
 }
 
 // Makes the render context's viewport (left, top, width, height) the one drawn to.
-void RC_ApplyViewport(void* pRenderCtx) {
+void RC_ApplyViewport(struct RC_SRenderCtx* pRenderCtx) {
     VM_SViewport* pRect;
 
     pRect = RC_spGetRenderCtxViewport(pRenderCtx);
@@ -347,25 +347,25 @@ void RC_ApplyViewport(void* pRenderCtx) {
                 VM_fGetViewportHeight(pRect));
 }
 
-// Lighting off after a lit draw: color channel 4 unlit with a gray ambient color.
+// Lighting off after a lit draw.
 void LI_ResetLights(void) {
-    fn_8006ED70();
+    LI_ResetGXLights();
 }
 
 // Loads the lights for drawing pObj, in its space (NULL: in world space).
 void LI_SetObjectLights(TObject* pObj) {
-    fn_8006EADC(pObj);
+    LI_SetGXObjectLights(pObj);
 }
 
 // Loads the current light-fog environment's lights.
-void LF_LoadCurrentLights(void) {
-    LI_LoadLightGroup(&LF_spGetCurrentLightFogEnvironment()->group);
+void LF_vApplyLightingEnvironment(void) {
+    LI_vApplyLightingEnvironment(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
 // Sets the current light-fog environment's brightness: the factor its lights' colors are scaled by
 // (1 by default).
-void LF_SetCurrentBrightness(f32 fBrightness) {
-    LF_spGetCurrentLightFogEnvironment()->group.vBrightness[0] = fBrightness;
+void LF_vSetGeneralColorationColorModifier(f32 fColorModifier_p) {
+    LF_spGetCurrentLightFogEnvironment()->group.aColorModifiers[0] = fColorModifier_p;
 }
 
 // Sets up a shader object of type nType (SD_EShaderObjectType): takes the type's hooks and
@@ -394,10 +394,9 @@ void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n) {
     pObj->pHooks->pfnFill(pObj, pData, n);
 }
 
-// Loads the group's lights: the directional light becomes the ambient color, the
-// point lights fill the point slots.
-void LI_LoadLightGroup(LightGroup* pGroup) {
-    fn_8006E7A4(pGroup);
+// Makes the environment's lights the ones drawn with.
+void LI_vApplyLightingEnvironment(LI_SLightingEnvironment* spLightingEnvironment_p) {
+    LI_vUseLightingEnvironment(spLightingEnvironment_p);
 }
 
 // Copies the character's position (its root bone's) to pOut; nothing without a character.

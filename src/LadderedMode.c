@@ -252,7 +252,7 @@ static void GameMode4_EndGame(void) {
         nProfile = gPlayers[0].PlayerID;
         if (gpSaveData[nProfile].bActive) {
             EASBio_SetCurrentGameWon(1);
-            GUI_QueueMessage(0, 0x6E, nPrize, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_LADDER, nPrize, nProfile);
             GM_Earnings_AwardMoney(0, nMoney, NULL);
             nEvent = GameMode4_GetCurrentEvent();
             gPlayers[0].money.worldTourPurseMoneyThisCourse += gEarningsTable.aLadderPrize[nEvent].nBase;
@@ -270,7 +270,7 @@ void GameMode4_WinSkinsEvent(void) {
     if (nMoney != 0) {
         int nProfile = gPlayers[0].PlayerID;
         if (gpSaveData[nProfile].bActive) {
-            GUI_QueueMessage(0, 0x6E, nPrize, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_LADDER, nPrize, nProfile);
             GM_Earnings_AwardMoney(0, nMoney, NULL);
             gPlayers[0].money.worldTourPurseMoneyThisCourse += nMoney;
         }
@@ -282,22 +282,22 @@ void GameMode4_WinSkinsEvent(void) {
 static void GameMode4_QueueRegionFinalMessage(void) {
     switch (GameMode4_GetCurrentEvent()) {
     case 11:
-        GUI_QueueMessage(11, 3, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_LADDER, 3, 0, 0);
         break;
     case 3:
-        GUI_QueueMessage(11, 4, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_LADDER, 4, 0, 0);
         break;
     case 19:
-        GUI_QueueMessage(11, 5, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_LADDER, 5, 0, 0);
         break;
     case 7:
-        GUI_QueueMessage(11, 7, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_LADDER, 7, 0, 0);
         break;
     case 15:
-        GUI_QueueMessage(11, 8, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_LADDER, 8, 0, 0);
         break;
     case 23:
-        GUI_QueueMessage(11, 13, 0, 0);
+        GUI_QueUIMessageMessage(GUI_QUEUE_LADDER, 13, 0, 0);
         break;
     }
 }
@@ -314,11 +314,11 @@ void GameMode4_WinEvent(void) {
         GM_Earnings_GiveAwardToUser(nProfile, &gpSaveData[nProfile].aLadderAward[nEvent]);
         if (gLadderOpponent != NUM_GOLFERS && !UserInfo_IsGolferAvailable(nProfile, gLadderOpponent)) {
             UserInfo_UnlockGolfer(nProfile, gLadderOpponent);
-            GUI_QueueMessage(4, gLadderOpponent, 0, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_GOLFER_UNLOCK, gLadderOpponent, 0, nProfile);
         }
         if (gLadderReward != 0) {
             UserInfo_UnlockReward(nProfile, gLadderReward - 1);
-            GUI_QueueMessage(3, 0x16, gLadderReward, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_UNLOCK, 0x16, gLadderReward, nProfile);
         }
         if (gLadderEventBonus != 0) {
             GM_Earnings_AwardDoubleMoney(0, gLadderEventBonus);
@@ -329,14 +329,14 @@ void GameMode4_WinEvent(void) {
                 bWorldFinal = 1;
             }
             if (bWorldFinal == 1) {
-                GUI_QueueMessage(5, 0x1A, 0, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 0x1A, 0, nProfile);
                 if (GM_Earnings_AwardTrophyBall(0, 15)) {
-                    GUI_QueueMessage(2, 15, gEarningsTable.nLadderDone, nProfile);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, 15, gEarningsTable.nLadderDone, nProfile);
                     GM_Earnings_AwardMoney(0, gEarningsTable.nLadderDone, NULL);
                     gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nLadderDone;
                 }
             } else if ((nEvent + 1) % LADDER_EVENTS_PER_REGION == 0) {
-                GUI_QueueMessage(5, nEvent / LADDER_EVENTS_PER_REGION + 20, 0, nProfile);
+                GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, nEvent / LADDER_EVENTS_PER_REGION + 20, 0, nProfile);
             }
         }
     }

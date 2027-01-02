@@ -8,6 +8,7 @@
 #include "terrain.h"
 #include "dynobj.h"
 #include "sitdev.h"
+#include "greengrid.h"
 #include "core/easb.h"
 #include "core/gameaudio.h"
 #include "game/modes/mode26.h"
@@ -112,7 +113,7 @@ static void EVENT_PracticeSwing(int nPlayer, int nEvent, void* pData, int nArg) 
 // Event 10 (Ball.c: the ball is struck), only for the real ball (nArg 1; 0 is the AI's simulated
 // ball): in the demo (SESSION_DEMO_SETUP) of mode 26 the demo's timer restarts
 // (DEMO_ResetE3DemoTiming); then the mode's ball-hit hook (gpGame->pfnHitBall), the lessons (their
-// crowd sound), the swing effect at the ball (fn_800A31E0), SitDev starts watching the ball
+// crowd sound), what the swing throws up (PsBallFx_HitBall), SitDev starts watching the ball
 // (SitDev_SetBallHitTime), a commentary situation event, and GameMode26's split-screen flag
 // (GameMode26_NoteSplitScreenShot, which ignores the player).
 static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
@@ -122,7 +123,7 @@ static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
         }
         gpGame->pfnHitBall(nPlayer);
         Lessons_OnEvent(nPlayer, 10);
-        fn_800A31E0(pData, nPlayer);
+        PsBallFx_HitBall(pData, nPlayer);
         SitDev_SetBallHitTime(&gPlayers[nPlayer].ball);
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_HIT_BALL);
         GameMode26_NoteSplitScreenShot(nPlayer);
@@ -271,8 +272,8 @@ static void EVENT_NextStance(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 19 (aiming): the aim point's turn input ramps toward +1 (Target_RotateRight) and the green grid of
-// the player's view is laid out again; nothing when a lesson blocks it.
+// Event 19 (aiming): the aim point's turn input ramps toward +1 (Target_RotateRight) and the green grid
+// of the player's view is laid out again; nothing when a lesson blocks it.
 static void EVENT_RotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, 19)) {
         Target_RotateRight(nPlayer);
@@ -305,26 +306,26 @@ static void EVENT_MoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg)
     }
 }
 
-// Event 23 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum, not the
-// turn despite the event's name) ramps toward -1 (PlaceBall_MoveRight).
+// Event 23 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum,
+// not the turn despite the event's name) ramps toward -1 (PlaceBall_MoveRight).
 static void EVENT_PlaceBallRotateRight(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveRight(nPlayer);
 }
 
-// Event 22 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum, not the
-// turn despite the event's name) ramps toward +1 (PlaceBall_MoveLeft).
+// Event 22 (placing the ball): the placement cursor's sideways move input (BPXdistanceTargetMomentum,
+// not the turn despite the event's name) ramps toward +1 (PlaceBall_MoveLeft).
 static void EVENT_PlaceBallRotateLeft(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveLeft(nPlayer);
 }
 
-// Event 24 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps toward +1
-// (PlaceBall_MoveForward).
+// Event 24 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps
+// toward +1 (PlaceBall_MoveForward).
 static void EVENT_PlaceBallMoveTargetForward(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveForward(nPlayer);
 }
 
-// Event 25 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps toward -1
-// (PlaceBall_MoveBack).
+// Event 25 (placing the ball): the placement cursor's move input (BPZdistanceTargetMomentum) ramps
+// toward -1 (PlaceBall_MoveBack).
 static void EVENT_PlaceBallMoveTargetBack(int nPlayer, int nEvent, void* pData, int nArg) {
     PlaceBall_MoveBack(nPlayer);
 }
@@ -341,12 +342,13 @@ static void EVENT_Idle(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 28 (Ball.c: the ball tops its arc), only for the real ball (nArg 1) and unless a lesson
-// blocks it: camera event 1 for the player's view (CameraController_PostEvent), the
+// blocks it: CAMEVENT_TOP_OF_ARC for the player's view (CameraController_PostEvent), the
 // golfer's emotion (Emotion_PostBallEvent), and CharacterState_SetSKAState with 13 on the golfer's
 // character, which that function ignores.
 static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1 && !Lessons_OnEvent(nPlayer, 28)) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 1,
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   CAMEVENT_TOP_OF_ARC,
                                    nPlayer);
         Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_TOP_OF_ARC);
         CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_IGNORED);
@@ -354,7 +356,7 @@ static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 29 (Ball.c: the ball's first bounce), only for the real ball (nArg 1): a commentary situation
-// event unless a lesson blocks it, camera event 3 for the player's view, the golfer's
+// event unless a lesson blocks it, CAMEVENT_FIRST_BOUNCE for the player's view, the golfer's
 // emotion (Emotion_PostBallEvent), then EVENT_FirstBounceOnline for an online player,
 // EVENT_FirstBounceDefault otherwise (both empty), and the spin asked for with the stick
 // (SW_vGetCurrentSpin) goes onto the ball (Physics_SetSpin), saved to the replay first unless a replay
@@ -369,7 +371,8 @@ static void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
         if (!Lessons_OnEvent(nPlayer, 29)) {
             SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_FIRST_BOUNCE);
         }
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 3,
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   CAMEVENT_FIRST_BOUNCE,
                                    nPlayer);
         Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_FIRST_BOUNCE);
         if (PLR_IsOnlinePlayer(nPlayer)) {
@@ -385,21 +388,21 @@ static void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 30 (a later bounce), only for the real ball (nArg 1): camera event 30 for the player's
-// view. Nothing fires the event.
+// Event 30 (a later bounce), only for the real ball (nArg 1): CAMEVENT_LATER_BOUNCE for the
+// player's view. Nothing fires the event.
 static void EVENT_NonFirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
-                                   30, nPlayer);
+                                   CAMEVENT_LATER_BOUNCE, nPlayer);
     }
 }
 
 // Event 31 (Ball.c: the last bounce the spin can still act on), only for the real ball (nArg 1):
-// camera event 31 for the player's view, the spin window closed and the boost display hidden.
+// CAMEVENT_LAST_SPIN_BOUNCE for the player's view, the spin window closed and the boost display hidden.
 static void EVENT_LastBounceForSpinna(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
-                                   31, nPlayer);
+                                   CAMEVENT_LAST_SPIN_BOUNCE, nPlayer);
         SW_vCloseSpinWindow(nPlayer);
         SW_vSetDisplayBoostUI(nPlayer, 0);
     }
@@ -423,11 +426,13 @@ static void EVENT_BallStop(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 33 (Ball.c: the ball drops in the cup), only for the real ball (nArg 1): camera event 8 for
-// the player's view, the golfer's emotion, Gaud_BallInCup and a commentary situation event.
+// Event 33 (Ball.c: the ball drops in the cup), only for the real ball (nArg 1):
+// CAMEVENT_IN_HOLE for the player's view, the golfer's emotion, Gaud_BallInCup and a commentary
+// situation event.
 static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 8,
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   CAMEVENT_IN_HOLE,
                                    nPlayer);
         Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_IN_HOLE);
         Gaud_BallInCup(nPlayer);
@@ -436,11 +441,12 @@ static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 34 (Ball.c: the ball is out of bounds), only for the real ball (nArg 1) and unless a lesson
-// takes the event (a lesson judges the shot here): camera event 6 for the player's view and
+// takes the event (a lesson judges the shot here): CAMEVENT_OUT_OF_BOUNDS for the player's view and
 // a commentary situation event.
 static void EVENT_OutOfBounds(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1 && !Lessons_OnEvent(nPlayer, 34)) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 6,
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   CAMEVENT_OUT_OF_BOUNDS,
                                    nPlayer);
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_STOP);
     }
@@ -621,24 +627,24 @@ static void EVENT_EndSuperZoomCam(int nPlayer, int nEvent, void* pData, int nArg
 }
 
 // Event 59 (the special swing is over: GoGolfCam.c with nArg 1 when the matrix or super-zoom camera
-// ends, stateFunc.c with 0 at the hit when neither ran): the ball effects of emitters 9 and 10 at
-// the ball when nArg is set (fn_800A2FFC), and with nArg 1 the special shot's audio ends
+// ends, stateFunc.c with 0 at the hit when neither ran): when nArg is set, an explosion at the ball and
+// a trail behind it (PsBallFx_StartSpecialShotTrail), and with nArg 1 the special shot's audio ends
 // (Gaud_ExitSpecialShot).
 static void EVENT_SpecialSwingEnded(int nPlayer, int nEvent, void* pData, int nArg) {
-    fn_800A2FFC(nPlayer, nArg);
+    PsBallFx_StartSpecialShotTrail(nPlayer, nArg);
     if (nArg == 1) {
         Gaud_ExitSpecialShot(nPlayer);
     }
 }
 
 // Event 60 (GameMode.c: the look-ahead ball, Player.estimatedBall, has been worked out): queues
-// a commentary situation event, and when that ball ends in the cup, camera event 11 for the
-// player's view.
+// a commentary situation event, and when that ball ends in the cup,
+// CAMEVENT_PREDICTED_IN_HOLE for the player's view.
 static void EVENT_BallPredictionDone(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_PREDICTION_DONE);
     if (gPlayers[nPlayer].estimatedBall.nLie == LIE_INCUP_e) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
-                                   11, nPlayer);
+                                   CAMEVENT_PREDICTED_IN_HOLE, nPlayer);
     }
 }
 
@@ -820,19 +826,20 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // The landings, events 35..38 (EVENT_Collision the ground, EVENT_CollisionObject a course object,
-// EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1): camera
-// event 7 for the player's view, Gaud_BallBounce, the surface's collision effect (fn_800A3348),
-// the golfer's emotion; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.hitObstacle
-// set; on the flagstick Player.hitFlag set and Gaud_BallHitPole; a commentary situation event
-// for a tree, one for an object or a tree, one for the flagstick; then the game mode's landing hook
-// (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
-// (AIBrain_HandleCollision).
+// EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1):
+// CAMEVENT_COLLISION for the player's view, Gaud_BallBounce, the surface's collision effect
+// (PsBallFx_BallCollision), the golfer's emotion; on an object that object's nTargetPose
+// (Ter_SetObjectHit) and Player.hitObstacle set; on the flagstick Player.hitFlag set and Gaud_BallHitPole;
+// a commentary situation event for a tree, one for an object or a tree, one for the flagstick; then the
+// game mode's landing hook (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object
+// aborts the simulation (AIBrain_HandleCollision).
 static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 7,
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   CAMEVENT_COLLISION,
                                    nPlayer);
         Gaud_BallBounce(nPlayer);
-        fn_800A3348(pData, nPlayer);
+        PsBallFx_BallCollision(pData, nPlayer);
         Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_COLLISION);
         if (nEvent == 36 && gPlayers[nPlayer].ball.pHitObject != NULL) {
             Ter_SetObjectHit(gPlayers[nPlayer].ball.pHitObject->nPatch,
@@ -953,7 +960,7 @@ static void NextShotType(int nPlayer) {
 // Tells the front end the player's club changed (front-end message 58). Called by EVENT_NextClub,
 // EVENT_PrevClub and TARGET_UpdateMomentums.
 void GUI_ClubSelected(void) {
-    GameMsg_Send(58);
+    GameMsg_Send(GAMEMSG_CLUB_SELECTED);
 }
 
 // Empty. EVENT_FirstBounce calls it for a player who is not online.
@@ -972,13 +979,12 @@ static void EVENT_BallStopDefault(int nPlayer) {
 static void EVENT_BallStopOnline(int nPlayer) {
 }
 
-// The reason the running GameBreaker started: the lowest of bits 0..23 set in gGameEffects.uFlags
-// (GameEffects.c sets exactly one, 1 << reason), 0 if none.
+// What the scripted GameBreaker that is up is for (GameBreakerTrigger_e), 0 if none.
 static int GameEffects_GetCurrentTriggerType(void) {
     int i;
 
-    for (i = 0; i < 24; i++) {
-        if (gGameEffects.uFlags & (1 << i)) {
+    for (i = 0; i < NUM_GB_TRIGGERS; i++) {
+        if (gGameEffects.uTriggers & (1 << i)) {
             return i;
         }
     }

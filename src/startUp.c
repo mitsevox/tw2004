@@ -843,12 +843,12 @@ static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
             } else {
                 pos.nPort = nPort;
                 pos.nSlot = nSlot;
-                MC_SetCurrentFileType(0);
+                MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
                 nStatus = 2;
                 nBlocks = MC_CallActionFnMemoryRequired(&pos);
-                MC_SetCurrentFileType(3);
+                MC_SetCurrentFileType(MC_FILETYPE_EASBIO);
                 nBlocks3 = MC_CallActionFnMemoryRequired(&pos);
-                MC_SetCurrentFileType(0);
+                MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
                 nBlocks += nBlocks3;
                 nFiles = fn_8009D50C(nPort, nSlot) + MC_GetSaveFilesNeeded(nPort, nSlot);
                 if (fn_8009EE28(nPort, nSlot) == MC_ERR_BADDATA) {

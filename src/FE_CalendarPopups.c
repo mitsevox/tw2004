@@ -25,7 +25,7 @@ static void CalendarPopups_OrderStrings(char* szTitle, char* szText) {
 // Other rows are left as they were.
 void PGATourPopup_GetRow_EventInProgress(int nRow, char* szTitle, char* szText) {
     char szValue[128];
-    s32 aCourses[4];
+    s32 aCourses[PGA_MAX_ROUNDS];
     s32 nEvent;
     s32 nRound;
     s32 nRounds;
@@ -131,7 +131,7 @@ void PGATourPopup_GetRow_EventResults(int nRow, char* szTitle, char* szText) {
 // purse, 8 the course of the selected day's round.
 void PGATourPopup_GetRow_EventUpcoming(int nRow, char* szTitle, char* szText) {
     char szValue[128];
-    s32 aCourses[4];
+    s32 aCourses[PGA_MAX_ROUNDS];
     s32 nEvent;
     s32 nRound;
     Tournament* pTournament;

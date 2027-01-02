@@ -62,7 +62,7 @@ char gCrAPAllEntryNames[CRAP_NUM_PARTS][32] = {
     "",
     "",
 };
-char gCrAPSponsorNames[16][32] = {
+char gCrAPSponsorNames[CRAP_NUM_SPONSORS][32] = {
     "adidas\xAE",
     "Callaway Golf\xAE",
     "Cleveland Golf\xAE",
@@ -1130,7 +1130,7 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
     s32 nSet;
     s32 nVariant;
     s32 nOption;
-    f32* pOption;
+    f32 (*pOption)[3];
     Skin* pSkin;
 
     pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(nPart, b, i);
@@ -1188,8 +1188,8 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
     if (nSet >= 0 && nVariant >= 0) {
         nOption = SkinPart_FindSetOption(pSkin, nSet, nVariant, pAsset->aSetOption[0]);
         if (nOption >= 0) {
-            // the option's data is three RGB colours, 0..1 each
-            pOption = (f32*)SkinPart_GetSetOptionData(pSkin, nSet, nVariant, nOption);
+            // the option's data is three RGB colors, 0..1 each
+            pOption = SkinPart_GetSetOptionData(pSkin, nSet, nVariant, nOption);
             if (pOption == NULL) {
                 pColor[0] = pAsset->aColor[n][0];
                 pColor[1] = pAsset->aColor[n][1];
@@ -1198,22 +1198,22 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
                 return;
             }
             if (pAsset->aColorKind[n] == 0) {
-                pColor[0] = 255.0f * pOption[6];
-                pColor[1] = 255.0f * pOption[7];
-                pColor[2] = 255.0f * pOption[8];
+                pColor[0] = 255.0f * pOption[2][0];
+                pColor[1] = 255.0f * pOption[2][1];
+                pColor[2] = 255.0f * pOption[2][2];
                 pColor[3] = 0xFF;
                 return;
             }
             if (pAsset->aColorKind[n] == 1) {
-                pColor[0] = 255.0f * pOption[3];
-                pColor[1] = 255.0f * pOption[4];
-                pColor[2] = 255.0f * pOption[5];
+                pColor[0] = 255.0f * pOption[1][0];
+                pColor[1] = 255.0f * pOption[1][1];
+                pColor[2] = 255.0f * pOption[1][2];
                 pColor[3] = 0xFF;
                 return;
             }
-            pColor[0] = 255.0f * pOption[0];
-            pColor[1] = 255.0f * pOption[1];
-            pColor[2] = 255.0f * pOption[2];
+            pColor[0] = 255.0f * pOption[0][0];
+            pColor[1] = 255.0f * pOption[0][1];
+            pColor[2] = 255.0f * pOption[0][2];
             pColor[3] = 0xFF;
             return;
         }
@@ -1767,7 +1767,7 @@ int FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n) {
 }
 
 // How many assets offered for the current gender unlock with lock kind nKind and number nLock:
-// EASportsBio.c asks how many a bio level (kind 12) unlocks.
+// EASportsBio.c asks how many an EA Sports Bio level unlocks.
 s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 nKind, s32 nLock) {
     int i;
     int nCount = 0;
@@ -1849,7 +1849,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
         }
     }
     gNumCrAPSponsorshipItems = 0;
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (pProfile->aSponsor[i].bSigned) {
             for (j = 0; j < nAssets; j++) {
                 if (pProfile->aSponsor[i].nSponsor == gpCrAPDB->pAssets[pBase[j]].sponsorID) {

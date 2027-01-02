@@ -54,7 +54,7 @@ Functions still unnamed or named from TW06:
 | `80027764` | `SKEL_SetIKSolutionWeight` | `SKEL_SetIKSolutionWeight` | strong | PS2 nbr(r2,3) |
 | `80028AE0` | `SKEL_TransformBones` | `SKEL_TransformBones` | strong | PS2 nbr(r6,3) |
 | `800290DC` | `SKEL_UpdateState` | `SKEL_UpdateState` | strong | PS2 nbr(r7,3) |
-| `80037DD8` | `PostFx_CopyScreenToBuffer` | `PostFx_CopyScreenToBuffer` | strong | both builds: Xbox anchor(1), PS2 xbox:anchor(1) |
+| `80037DD8` | `PostFx_Init` | `PostFx_CopyScreenToBuffer` | strong | both builds: Xbox anchor(1), PS2 xbox:anchor(1) |
 | `8003B728` | `DynamicCam_GetLocation` | `DynamicCam_GetLocation` | strong | PS2 nbr2(r7,3) |
 | `8003C2E0` | `DynamicCam_ChoosePreFlightSequence` | `DynamicCam_ChoosePreFlightSequence` | strong | PS2 nbr(r0,3) |
 | `8004048C` | `CamScript_SplineCameras` | `CamScript_SplineCameras` | strong | PS2 nbr2(r6,3) |
@@ -117,7 +117,7 @@ Functions still unnamed or named from TW06:
 | `800A3980` | `PsBallFx_TriggerTrail` | `PsBallFx_TriggerTrail` | strong | both builds: Xbox nbr(r6,3), PS2 xbox:nbr(r6,3) |
 | `800A8934` | `Mov_Exit` | `Mov_Exit` | strong | Xbox anchor(1) |
 | `800AE1F8` | `UI_Obj_InitModule` | `UI_Obj_InitModule` | strong | PS2 anchor(1) |
-| `800B251C` | `SH_vSetShadowIntensity` | `SH_vSetShadowIntensity` | strong | both builds: Xbox anchor(1), PS2 xbox:anchor(1) |
+| `800B251C` | `Shadow_Init` | `SH_vSetShadowIntensity` | strong | both builds: Xbox anchor(1), PS2 xbox:anchor(1) |
 | `800B4E28` | `SD_vShaderObject_Rain_Dynamic_Init` | `SD_vShaderObject_Rain_Dynamic_Init` | strong | Xbox anchor(1) |
 | `800BB42C` | `SitDev_LoadScripts` | `SitDev_LoadScripts` | strong | both builds: Xbox anchor(1), PS2 xbox:anchor(1) |
 | `800BDE54` | `GolfCamera_ProcessZoomToAimCamera` | `GolfCamera_ProcessZoomToAimCamera` | strong | PS2 nbr2(r1,4) |

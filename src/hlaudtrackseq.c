@@ -1,543 +1,515 @@
-// hlaudtrackseq.c: the sequencer, the tracks that play events (track commands) instead of a stream. A
-// template holds sets of variations of events; each frame the track waits out the next event's delay,
-// then runs it through the handler table Seq_InitModule fills (gSeqCmdHandlers, OnNoOp ..
-// OnRvbWetAttn). A stepped template (TRACK_STEPPED) runs only the events it is asked for
-// (Seq_Step). Notes take a voice per channel, stealing one when all are busy.
+// hlaudtrackseq.c: the sequencer: the tracks that play notes instead of a stream. A track's template holds
+// sets of variations of events (TTrackCmd), each run once its delay is over; a stepped one (TRACK_STEPPED)
+// runs only the events it is asked for. A note takes a voice per channel, stealing one when all are busy.
 
 #include "core/audtrack.h"
 
-AudSeqHandler gSeqCmdHandlers[13];     // the event handlers by event type (Seq_InitModule)
+AudSeqHandler gSeqCmdHandlers[TRACKCMD_NUM];     // by event type, TRACKCMD_*
 
-static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack);
-static void ResetSequencerPerf(TPerf* pTrack);
-static void SetVarCmdBounds(TPerf* pTrack, TTrackCmd** ppEvent, TTrackCmd** ppEnd);
+static void OnKeyOn(TTrackCmd* pcmd, TPerf* pperf);
+static void ResetSequencerPerf(TPerf* pperf);
+static void SetVarCmdBounds(TPerf* pperf, TTrackCmd** ppbeg, TTrackCmd** ppend);
 static u8 Ses_IsFrontEndSession(void);
-static TTone* Ses_GetInstrumentTone(TInstr* pInstr, u8 nTone);
+static TTone* Ses_GetInstrumentTone(TInstr* pinstr, u8 toneID);
 static f32 Mas_GetUpdateRateScale(void);
 
-// Picks a sequenced track's next variation the way its template's nVariationMode says: 4 and up the
-// next in order, 2 at random but not the same one twice, 3 at random but not the one the template
-// played last (nLastVariation), others at random; the pick wraps below nVariationsPerSet. A template
-// with a single variation (nVariations 0 or 1) always plays 0. A set forced on the template (nVarSet,
-// not 0xFF) becomes the track's set first.
-static void AutoSelectVariation(TPerf* pTrack) {
-    TTrack* pTmpl;
-    u8 nNext;
+// Picks a track's next variation the way its template asks (VARIATION_*), after switching the track to the
+// set forced on the template, if there is one. A variation that may not come twice in a row gives way to the
+// next in order.
+static void AutoSelectVariation(TPerf* pperf) {
+    TTrack* ptrk;
+    u8 var;
 
-    pTmpl = pTrack->pTmpl;
-    if (pTmpl->nVariations <= 1) {
-        pTrack->u.seq.nVariation = 0;
+    ptrk = pperf->pTmpl;
+    if (ptrk->nVariations <= 1) {
+        pperf->u.seq.nVariation = 0;
         return;
     }
-    if (pTmpl->nVarSet != 0xFF) {
-        pTrack->u.seq.nVarSet = pTmpl->nVarSet;
+    if (ptrk->nVarSet != VARSET_NONE) {
+        pperf->u.seq.nVarSet = ptrk->nVarSet;
     }
-    if (pTmpl->nVariationMode >= 4) {
-        nNext = pTrack->u.seq.nVariation + 1;
+    if (ptrk->nVariationMode >= VARIATION_IN_ORDER) {
+        var = pperf->u.seq.nVariation + 1;
     } else {
-        nNext = Aud_RandomBelow(pTmpl->nVariationsPerSet);
-        switch (pTmpl->nVariationMode) {
-        case 2:
-            if (nNext == pTrack->u.seq.nVariation) {
-                nNext++;
+        var = Aud_RandomBelow(ptrk->nVariationsPerSet);
+        switch (ptrk->nVariationMode) {
+        case VARIATION_RANDOM_NEW:
+            if (var == pperf->u.seq.nVariation) {
+                var++;
             }
             break;
-        case 3:
-            if (nNext == pTmpl->nLastVariation) {
-                nNext++;
+        case VARIATION_RANDOM_NEW_SHARED:
+            if (var == ptrk->nLastVariation) {
+                var++;
             }
             break;
         }
     }
-    if (nNext >= pTmpl->nVariationsPerSet) {
-        nNext -= pTmpl->nVariationsPerSet;
+    if (var >= ptrk->nVariationsPerSet) {
+        var -= ptrk->nVariationsPerSet;
     }
-    pTrack->u.seq.nVariation = nNext;
-    pTmpl->nLastVariation = nNext;
+    pperf->u.seq.nVariation = var;
+    ptrk->nLastVariation = var;
 }
 
-// The sequenced voices' end callback (OnKeyOn's): Trk_VoiceEndCB first, then the channel forgets
-// its note, unless the voice was stolen (VOC_END_STOLEN, from Voc_Alloc) while playing a looping tone
-// (bLoops, the request's loop flag): CheckForStolenLoopers plays that note again.
-static void VoiceEndCB(TVoice* pVoice, EVocEndReason reason) {
-    TPerf* pTrack;
-    u8 nChannel;
+// A note's voice has ended or is being stolen. Its channel forgets the note, unless it is a looping one
+// that is being stolen: CheckForStolenLoopers plays that again.
+static void VoiceEndCB(TVoice* pv, EVocEndReason reason) {
+    TPerf* pperf;
+    u8 vocID;
 
-    pTrack = pVoice->pUser;
-    nChannel = pVoice->nIndex;
-    Trk_VoiceEndCB(pVoice, reason);
-    if (reason != VOC_END_STOLEN || !pVoice->flags.b.bLoops) {
-        pTrack->u.seq.apEvents[nChannel] = NULL;
+    pperf = pv->pUser;
+    vocID = pv->nIndex;
+    Trk_VoiceEndCB(pv, reason);
+    if (reason != VOC_END_STOLEN || !pv->flags.b.bLoops) {
+        pperf->u.seq.apEvents[vocID] = NULL;
     }
 }
 
-// Plays again each note whose looping voice was stolen: a channel with no voice that still holds
-// its note (VoiceEndCB keeps it). Seq_Tick calls it on every 16th audio frame.
-static void CheckForStolenLoopers(TPerf* pTrack) {
-    TVoice** ppVoice;
-    TVoice** ppEnd;
-    TTrackCmd** ppEvent;
-    TTrackCmd* pEvent;
+// Plays again each looping note whose voice was stolen: one still held by a channel with no voice.
+static void CheckForStolenLoopers(TPerf* pperf) {
+    TVoice** ppv;
+    TVoice** ppvend;
+    TTrackCmd** ppcmd;
+    TTrackCmd* pcmd;
 
-    ppVoice = pTrack->apVoices;
-    ppEvent = pTrack->u.seq.apEvents;
-    ppEnd = ppVoice + pTrack->pTmpl->nChannels;
-    for (; ppVoice < ppEnd; ppVoice++, ppEvent++) {
-        pEvent = *ppEvent;
-        if (*ppVoice == NULL && pEvent != NULL) {
-            *ppEvent = NULL;
-            OnKeyOn(pEvent, pTrack);
+    ppv = pperf->apVoices;
+    ppcmd = pperf->u.seq.apEvents;
+    ppvend = ppv + pperf->pTmpl->nChannels;
+    for (; ppv < ppvend; ppv++, ppcmd++) {
+        pcmd = *ppcmd;
+        if (*ppv == NULL && pcmd != NULL) {
+            *ppcmd = NULL;
+            OnKeyOn(pcmd, pperf);
         }
     }
 }
 
-// Event 0: does nothing.
-static void OnNoOp(TTrackCmd* pEvent, TPerf* pTrack) {
+static void OnNoOp(TTrackCmd* pcmd, TPerf* pperf) {
 }
 
-// Event 1, the end of a variation. A looping template (TRACK_LOOPS) goes on, unless the track
-// is stopping: a new variation when it picks them (nVariationMode, AutoSelectVariation), from event
-// nIndex of it, bNewVariation telling Seq_Tick to fetch the new events, and Emi_TrackCallback
-// (AUD_TRKCB_LOOPED) when the template asks (TRACK_CB_ON_LOOP). Any other template's track
-// is stopping.
-static void OnEnd(TTrackCmd* pEvent, TPerf* pTrack) {
-    TTrack* pTmpl;
+// The end of a variation. A looping track that is not stopping goes on from event nIndex, of a new
+// variation if the template picks them, and reports to its source's emitter instance if the template asks.
+// Any other track is stopping.
+static void OnEnd(TTrackCmd* pcmd, TPerf* pperf) {
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    if (pTmpl->uFlags & TRACK_LOOPS) {
-        if (pTrack->nState != PERF_STATE_STOPPING) {
-            if (pTmpl->nVariationMode != 0) {
-                AutoSelectVariation(pTrack);
+    ptrk = pperf->pTmpl;
+    if (ptrk->uFlags & TRACK_LOOPS) {
+        if (pperf->nState != PERF_STATE_STOPPING) {
+            if (ptrk->nVariationMode != VARIATION_FIXED) {
+                AutoSelectVariation(pperf);
             }
-            pTrack->u.seq.nNextEvent = pEvent->nIndex;
-            pTrack->bits.b.bNewVariation = 1;
-            if (pTmpl->uFlags & TRACK_CB_ON_LOOP) {
-                Emi_TrackCallback(pTrack->pSource, pTmpl->nTrack, AUD_TRKCB_LOOPED);
+            pperf->u.seq.nNextEvent = pcmd->nIndex;
+            pperf->bits.b.bNewVariation = 1;
+            if (ptrk->uFlags & TRACK_CB_ON_LOOP) {
+                Emi_TrackCallback(pperf->pSource, ptrk->nTrack, AUD_TRKCB_LOOPED);
             }
         }
     } else {
-        pTrack->nState = PERF_STATE_STOPPING;
+        pperf->nState = PERF_STATE_STOPPING;
     }
 }
 
-// Event 2, a note: tone nIndex of the instrument at velocity nValue, its volume nValue << 7 through the
-// track's distance attenuation (fDistAttn) and the instrument's submix; nothing when that is 0. From the
-// channel after the last note's, it takes the first channel that is free (no voice, and no stolen
-// looping note waiting to be played again) or whose voice is easier to steal than the new one will be
-// or is ending, deleting that voice; none, no note. Looping tones are harder to steal; outside the
-// front end, sound 1's track 0 is never stolen. The voice starts with the track's pending settings
-// (pitch 1 unless one is set), which are then cleared.
-static void OnKeyOn(TTrackCmd* pEvent, TPerf* pTrack) {
-    TTrack* pTmpl = pTrack->pTmpl;
-    f32 fAttn;
-    s16 nVolume;
+// Plays tone nIndex of the track's instrument at volume nValue (0-127), lowered by the track's distance and
+// the instrument's submix channel; nothing when that leaves 0. It takes the first channel, from the one
+// after the last note's on, that is free or whose voice is easier to steal than the new one's or among the
+// first to be stolen (VOC_STEAL_FIRST); with none, the note is lost. A channel holding a looping note whose
+// voice was stolen is not free. In play, the swing sound's track 0 is never stolen. The settings other
+// events made for the next note go with it.
+static void OnKeyOn(TTrackCmd* pcmd, TPerf* pperf) {
+    TTrack* ptrk = pperf->pTmpl;
+    f32 attnCumul;
+    s16 basevol;
     TTone* pTone;
-    u8 bLoops;
-    TVocAlloc request;
-    u8 nChannel;
+    u8 looper;
+    TVocAlloc vocalloc;
+    u8 vocID;
     u8 i;
-    TVoice* pVoice;
-    TVocMod* pParams;
-    f32 f;
+    TVoice* pv;
+    TVocMod* pmod;
+    f32 rateFactor;
 
-    pTone = Ses_GetInstrumentTone(pTmpl->data.pInstr, (u8)pEvent->nIndex);
-    fAttn = audfrac_Mul(pTrack->fDistAttn, Mas_GetSubmix(pTmpl->data.pInstr->nSubmix));
-    nVolume = audfrac_Mul((f32)(pEvent->nValue << 7), fAttn);
-    bLoops = pTone->uFlags & 1;
-    if (nVolume == 0) return;
+    pTone = Ses_GetInstrumentTone(ptrk->data.pInstr, (u8)pcmd->nIndex);
+    attnCumul = audfrac_Mul(pperf->fDistAttn, Mas_GetSubmix(ptrk->data.pInstr->nSubmix));
+    basevol = audfrac_Mul((f32)(pcmd->nValue << 7), attnCumul);
+    looper = pTone->uFlags & TONE_LOOPS;
+    if (basevol == 0) return;
     if (pTone == NULL) return;
-    nChannel = pTrack->u.seq.nNextChannel;
-    request.nStealLevel = bLoops ? VOC_STEAL_SECOND : VOC_STEAL_FIRST;
-    if (!Ses_IsFrontEndSession() && pTrack->pSource->nSound == 1 && pTrack->nTrack == 0) {
-        request.nStealLevel = VOC_STEAL_NEVER;
+    vocID = pperf->u.seq.nNextChannel;
+    vocalloc.nStealLevel = looper ? VOC_STEAL_SECOND : VOC_STEAL_FIRST;
+    if (!Ses_IsFrontEndSession() && pperf->pSource->nSound == 1 && pperf->nTrack == 0) {
+        vocalloc.nStealLevel = VOC_STEAL_NEVER;
     }
-    for (i = 0; i < pTmpl->nChannels;) {
-        pVoice = pTrack->apVoices[nChannel];
-        if (pVoice == NULL) {
-            if (pTrack->u.seq.apEvents[nChannel] == NULL) break;
-        } else if (request.nStealLevel > pVoice->nStealLevel || pVoice->nStealLevel == VOC_STEAL_FIRST) {
-            Voc_Delete(pVoice);
-            pTrack->u.seq.apEvents[nChannel] = NULL;
-            pTrack->apVoices[nChannel] = NULL;
-            pTrack->nVoices--;
+    for (i = 0; i < ptrk->nChannels;) {
+        pv = pperf->apVoices[vocID];
+        if (pv == NULL) {
+            if (pperf->u.seq.apEvents[vocID] == NULL) break;
+        } else if (vocalloc.nStealLevel > pv->nStealLevel || pv->nStealLevel == VOC_STEAL_FIRST) {
+            Voc_Delete(pv);
+            pperf->u.seq.apEvents[vocID] = NULL;
+            pperf->apVoices[vocID] = NULL;
+            pperf->nVoices--;
             break;
         }
-        nChannel++;
-        if (nChannel >= pTmpl->nChannels) {
-            nChannel = 0;
+        vocID++;
+        if (vocID >= ptrk->nChannels) {
+            vocID = 0;
         }
         i++;
     }
-    if (i >= pTmpl->nChannels) return;
-    request.pfnCallback = VoiceEndCB;
-    pParams = &pTrack->params;
-    f = 1.0f;
-    request.pUser = pTrack;
-    request.nIndex = nChannel;
-    request.flags.n = 0;
-    request.flags.b.bNoReverb = (pTrack->pSource->pSound->uFlags & EMITTER_NO_REVERB)
-                                || (pTrack->pTmpl->uFlags & TRACK_NO_REVERB);
-    request.flags.b.bLoops = bLoops;
-    request.vols.nVolume = nVolume;
-    request.vols.nUnreadPan = 0x40;
-    request.vols.nUnreadSPan = 0x7F;
-    pVoice = Voc_Alloc(&request);
-    if (pVoice == NULL) return;
-    pVoice->pTone = pTone;
-    if (pParams->flags.b.bPitch) {
-        f = pParams->fPitch;
+    if (i >= ptrk->nChannels) return;
+    vocalloc.pfnCallback = VoiceEndCB;
+    pmod = &pperf->params;
+    rateFactor = 1.0f;
+    vocalloc.pUser = pperf;
+    vocalloc.nIndex = vocID;
+    vocalloc.flags.n = 0;
+    vocalloc.flags.b.bNoReverb = (pperf->pSource->pSound->uFlags & EMITTER_NO_REVERB)
+                                  || (pperf->pTmpl->uFlags & TRACK_NO_REVERB);
+    vocalloc.flags.b.bLoops = looper;
+    vocalloc.vols.nVolume = basevol;
+    vocalloc.vols.nUnreadPan = 0x40;
+    vocalloc.vols.nUnreadSPan = 0x7F;
+    pv = Voc_Alloc(&vocalloc);
+    if (pv == NULL) return;
+    pv->pTone = pTone;
+    if (pmod->flags.b.bPitch) {
+        rateFactor = pmod->fPitch;
     }
-    Voc_Start(pVoice, pParams, f, pEvent->nValue);
-    pTrack->nVoices++;
-    pTrack->apVoices[nChannel] = pVoice;
-    pTrack->u.seq.apEvents[nChannel] = pEvent;
-    pTrack->u.seq.nNextChannel = nChannel;
-    if (++pTrack->u.seq.nNextChannel >= pTmpl->nChannels) {
-        pTrack->u.seq.nNextChannel = 0;
+    Voc_Start(pv, pmod, rateFactor, pcmd->nValue);
+    pperf->nVoices++;
+    pperf->apVoices[vocID] = pv;
+    pperf->u.seq.apEvents[vocID] = pcmd;
+    pperf->u.seq.nNextChannel = vocID;
+    if (++pperf->u.seq.nNextChannel >= ptrk->nChannels) {
+        pperf->u.seq.nNextChannel = 0;
     }
-    pParams->flags.n = 0;
+    pmod->flags.n = 0;
 }
 
-// Event 3: lets the voices playing tone nIndex end, starting from the channel of the last note.
-static void OnKeyOff(TTrackCmd* pEvent, TPerf* pTrack) {
+// Lets the track's voices that play tone nIndex fade out.
+static void OnKeyOff(TTrackCmd* pcmd, TPerf* pperf) {
     TTone* pTone;
-    TTrack* pTmpl;
-    s8 nChannel;
+    TTrack* ptrk;
+    s8 vocID;
     u8 i;
-    TVoice* pVoice;
+    TVoice* pv;
 
-    pTmpl = pTrack->pTmpl;
-    pTone = Ses_GetInstrumentTone(pTmpl->data.pInstr, pEvent->nIndex);
+    ptrk = pperf->pTmpl;
+    pTone = Ses_GetInstrumentTone(ptrk->data.pInstr, pcmd->nIndex);
     if (pTone == NULL) return;
-    nChannel = (u8)(s8)pTrack->u.seq.nNextChannel - 1;     // fake match: the two casts
-    if (nChannel < 0) {
-        nChannel = 0;
+    vocID = (u8)(s8)pperf->u.seq.nNextChannel - 1;  // fake match: the two casts
+    if (vocID < 0) {
+        vocID = 0;
     }
-    for (i = 0; i < pTmpl->nChannels; i++, nChannel++) {
-        if (nChannel >= pTmpl->nChannels) {
-            nChannel -= (s8)pTmpl->nChannels;
+    for (i = 0; i < ptrk->nChannels; i++, vocID++) {
+        if (vocID >= ptrk->nChannels) {
+            vocID -= (s8)ptrk->nChannels;
         }
-        pVoice = pTrack->apVoices[nChannel];
-        if (pVoice != NULL && pVoice->pTone == pTone) {
-            Voc_Stop(pVoice);
+        pv = pperf->apVoices[vocID];
+        if (pv != NULL && pv->pTone == pTone) {
+            Voc_Stop(pv);
         }
     }
 }
 
-// Event 4: empty.
-static void OnPitchBend(TTrackCmd* pEvent, TPerf* pTrack) {
+static void OnPitchBend(TTrackCmd* pcmd, TPerf* pperf) {
 }
 
-// Event 5: sets the pitch ramp (fPitchRamp, added to the pitch every frame) of the source's track
-// nIndex (0xFF: this track) to nValue / 65536, allocating that track when the source has none.
-static void OnPitchRamp(TTrackCmd* pEvent, TPerf* pTrack) {
-    TPerf* pTarget;
-    TEmitInst* pSource;
-    u8 n;
+// Has the pitch of the source's track nIndex (SEQ_TRACK_SELF: this one) change by nValue / 65536 each frame,
+// taking a track from the pool for it if the source has none there.
+static void OnPitchRamp(TTrackCmd* pcmd, TPerf* pperf) {
+    TPerf* pdestperf;
+    TEmitInst* pemit;
+    u8 trkindex;
 
-    n = (u8)pEvent->nIndex;
-    if (n == 0xFF) {
-        pTarget = pTrack;
+    trkindex = (u8)pcmd->nIndex;
+    if (trkindex == SEQ_TRACK_SELF) {
+        pdestperf = pperf;
     } else {
-        pSource = pTrack->pSource;
-        pTarget = pSource->apTracks[n];
-        if (pTarget == NULL) {
-            pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], pTrack->fDistAttn, n);
+        pemit = pperf->pSource;
+        pdestperf = pemit->apTracks[trkindex];
+        if (pdestperf == NULL) {
+            pdestperf = Trk_AllocPerf(pemit, &pemit->pSound->aTracks[trkindex], pperf->fDistAttn, trkindex);
         }
     }
-    if (pTarget != NULL) {
-        pTarget->fPitchRamp = (u32)pEvent->nValue / 65536.0f;
+    if (pdestperf != NULL) {
+        pdestperf->fPitchRamp = (u32)pcmd->nValue / 65536.0f;
     }
 }
 
-// Event 6: switches the source's track nIndex on (nValue non-zero: its bit in uTracksOn) or off (its
-// bit in uTracksOff), for the next Aud_EmiCycle to apply.
-static void OnTrackStatus(TTrackCmd* pEvent, TPerf* pTrack) {
-    TEmitInst* pSource;
-    u8 uBit;
+// Asks for the source's track nIndex to be switched on (nValue not 0) or off at the next Aud_EmiCycle.
+static void OnTrackStatus(TTrackCmd* pcmd, TPerf* pperf) {
+    TEmitInst* pemit;
+    u8 trkmask;
 
-    pSource = pTrack->pSource;
-    uBit = 1 << (s8)pEvent->nIndex;
-    if ((u8)pEvent->nValue != 0) {
-        pSource->uTracksOn |= uBit;
+    pemit = pperf->pSource;
+    trkmask = 1 << (s8)pcmd->nIndex;
+    if ((u8)pcmd->nValue != 0) {
+        pemit->uTracksOn |= trkmask;
         return;
     }
-    pSource->uTracksOff |= uBit;
+    pemit->uTracksOff |= trkmask;
 }
 
-// Event 7: gives the source's streamed track nIndex play list nValue (Stm_SetPlayList), allocating that
-// track when the source has none.
-static void OnTrackSetPlayList(TTrackCmd* pEvent, TPerf* pTrack) {
-    int n;
-    TEmitInst* pSource;
-    TPerf* pTarget;
-    u8 nPlayList;
+// Gives the source's streamed track nIndex play list nValue, taking a track from the pool for it if the
+// source has none there.
+static void OnTrackSetPlayList(TTrackCmd* pcmd, TPerf* pperf) {
+    int trkindex;
+    TEmitInst* pemit;
+    TPerf* pdestperf;
+    u8 listID;
 
-    n = pEvent->nIndex;
-    pSource = pTrack->pSource;
-    nPlayList = pEvent->nValue;
-    pTarget = pSource->apTracks[n];
-    if (pTarget == NULL) {
-        pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], pTrack->fDistAttn, n);
+    trkindex = pcmd->nIndex;
+    pemit = pperf->pSource;
+    listID = pcmd->nValue;
+    pdestperf = pemit->apTracks[trkindex];
+    if (pdestperf == NULL) {
+        pdestperf = Trk_AllocPerf(pemit, &pemit->pSound->aTracks[trkindex], pperf->fDistAttn, trkindex);
     }
-    if (pTarget != NULL) {
-        Stm_SetPlayList(pTarget, nPlayList);
-    }
-}
-
-// Event 8: gives the source's streamed track nIndex stream nValue (Stm_SetStream, mode 0), allocating
-// that track when the source has none.
-static void OnTrackSetStream(TTrackCmd* pEvent, TPerf* pTrack) {
-    int n;
-    TEmitInst* pSource;
-    TPerf* pTarget;
-    u16 nStream;
-
-    n = pEvent->nIndex;
-    pSource = pTrack->pSource;
-    nStream = pEvent->nValue;
-    pTarget = pSource->apTracks[n];
-    if (pTarget == NULL) {
-        pTarget = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[n], pTrack->fDistAttn, n);
-    }
-    if (pTarget != NULL) {
-        Stm_SetStream(pTarget, nStream, 0);
+    if (pdestperf != NULL) {
+        Stm_SetPlayList(pdestperf, listID);
     }
 }
 
-// Event 9: the next note's pitch, nValue / 65536.
-static void OnModPitch(TTrackCmd* pEvent, TPerf* pTrack) {
-    pTrack->params.fPitch = (u32)pEvent->nValue / 65536.0f;
-    pTrack->params.flags.b.bPitch = 1;
+// Gives the source's streamed track nIndex stream nValue of its play list, to play once the one it is
+// playing ends, taking a track from the pool for it if the source has none there.
+static void OnTrackSetStream(TTrackCmd* pcmd, TPerf* pperf) {
+    int trkindex;
+    TEmitInst* pemit;
+    TPerf* pdestperf;
+    u16 streamID;
+
+    trkindex = pcmd->nIndex;
+    pemit = pperf->pSource;
+    streamID = pcmd->nValue;
+    pdestperf = pemit->apTracks[trkindex];
+    if (pdestperf == NULL) {
+        pdestperf = Trk_AllocPerf(pemit, &pemit->pSound->aTracks[trkindex], pperf->fDistAttn, trkindex);
+    }
+    if (pdestperf != NULL) {
+        Stm_SetStream(pdestperf, streamID, COMMENT_PLAY_NEXT);
+    }
 }
 
-// Event 10: the next note's envelope value aAdsr[nIndex] (nIndex 0 attack, 1 decay) = nValue; bAttack
-// or bDecay says which was set.
-static void OnModADSRVol(TTrackCmd* pEvent, TPerf* pTrack) {
-    u8 n;
-
-    n = pEvent->nIndex;
-    pTrack->params.aAdsr[n] = pEvent->nValue;
-    pTrack->params.flags.b.bAttack = n == 0;
-    pTrack->params.flags.b.bDecay = n == 1;
+// The next note's pitch factor: nValue / 65536.
+static void OnModPitch(TTrackCmd* pcmd, TPerf* pperf) {
+    pperf->params.fPitch = (u32)pcmd->nValue / 65536.0f;
+    pperf->params.flags.b.bPitch = 1;
 }
 
-// Event 11: the next note's start offset (nUnreadStartOffset) = nValue.
-static void OnModStartOffset(TTrackCmd* pEvent, TPerf* pTrack) {
-    pTrack->params.nUnreadStartOffset = pEvent->nValue;
-    pTrack->params.flags.b.bUnreadStartOffset = 1;
+// The next note's attack (nIndex 0) or decay (1).
+static void OnModADSRVol(TTrackCmd* pcmd, TPerf* pperf) {
+    u8 nIndex;
+
+    nIndex = pcmd->nIndex;
+    pperf->params.aAdsr[nIndex] = pcmd->nValue;
+    pperf->params.flags.b.bAttack = nIndex == 0;
+    pperf->params.flags.b.bDecay = nIndex == 1;
 }
 
-// Event 12: empty.
-static void OnRvbWetAttn(TTrackCmd* pEvent, TPerf* pTrack) {
+// Where in its sample the next note starts; no voice reads it.
+static void OnModStartOffset(TTrackCmd* pcmd, TPerf* pperf) {
+    pperf->params.nUnreadStartOffset = pcmd->nValue;
+    pperf->params.flags.b.bUnreadStartOffset = 1;
 }
 
-// Fills the sequencer's event handler table, by event type (0 OnNoOp .. 12 OnRvbWetAttn). Always
-// returns 1. Trk_InitModule and Aud_InitOnce both call it.
+static void OnRvbWetAttn(TTrackCmd* pcmd, TPerf* pperf) {
+}
+
 u8 Seq_InitModule(void) {
-    gSeqCmdHandlers[0] = OnNoOp;
-    gSeqCmdHandlers[1] = OnEnd;
-    gSeqCmdHandlers[2] = OnKeyOn;
-    gSeqCmdHandlers[3] = OnKeyOff;
-    gSeqCmdHandlers[4] = OnPitchBend;
-    gSeqCmdHandlers[5] = OnPitchRamp;
-    gSeqCmdHandlers[6] = OnTrackStatus;
-    gSeqCmdHandlers[7] = OnTrackSetPlayList;
-    gSeqCmdHandlers[8] = OnTrackSetStream;
-    gSeqCmdHandlers[9] = OnModPitch;
-    gSeqCmdHandlers[10] = OnModADSRVol;
-    gSeqCmdHandlers[11] = OnModStartOffset;
-    gSeqCmdHandlers[12] = OnRvbWetAttn;
+    gSeqCmdHandlers[TRACKCMD_NO_OP] = OnNoOp;
+    gSeqCmdHandlers[TRACKCMD_END] = OnEnd;
+    gSeqCmdHandlers[TRACKCMD_KEY_ON] = OnKeyOn;
+    gSeqCmdHandlers[TRACKCMD_KEY_OFF] = OnKeyOff;
+    gSeqCmdHandlers[TRACKCMD_PITCH_BEND] = OnPitchBend;
+    gSeqCmdHandlers[TRACKCMD_PITCH_RAMP] = OnPitchRamp;
+    gSeqCmdHandlers[TRACKCMD_TRACK_STATUS] = OnTrackStatus;
+    gSeqCmdHandlers[TRACKCMD_TRACK_SET_PLAY_LIST] = OnTrackSetPlayList;
+    gSeqCmdHandlers[TRACKCMD_TRACK_SET_STREAM] = OnTrackSetStream;
+    gSeqCmdHandlers[TRACKCMD_MOD_PITCH] = OnModPitch;
+    gSeqCmdHandlers[TRACKCMD_MOD_ADSR_VOL] = OnModADSRVol;
+    gSeqCmdHandlers[TRACKCMD_MOD_START_OFFSET] = OnModStartOffset;
+    gSeqCmdHandlers[TRACKCMD_RVB_WET_ATTN] = OnRvbWetAttn;
     return 1;
 }
 
-// A new sequenced track (Trk_AllocPerf): resets its sequencer fields (ResetSequencerPerf).
-void Seq_Init(TPerf* pTrack) {
-    ResetSequencerPerf(pTrack);
+// Sets up the sequencer's part of a track just taken from the pool.
+void Seq_Init(TPerf* pperf) {
+    ResetSequencerPerf(pperf);
 }
 
-// Clears a track's sequencer fields: no wait, variation 0 of set 0, the first channel, the first
-// event (0xFF for a stepped template: it waits for Seq_Step), no step asked for, no notes
-// held.
-static void ResetSequencerPerf(TPerf* pTrack) {
-    TTrack* pTmpl;
+// Puts a track at the start of variation 0 of set 0 with no notes playing. A stepped one waits for Seq_Step.
+static void ResetSequencerPerf(TPerf* pperf) {
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    pTrack->nWait = 0;
-    pTrack->u.seq.nVariation = 0;
-    pTrack->u.seq.nNextChannel = 0;
-    pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
-    pTrack->u.seq.nStepEvent = 0xFF;
-    pTrack->u.seq.nVarSet = 0;
-    pTrack->u.seq.nUnread = 0;
-    Mem_set(pTrack->u.seq.apEvents, 0, sizeof(pTrack->u.seq.apEvents));
+    ptrk = pperf->pTmpl;
+    pperf->nWait = 0;
+    pperf->u.seq.nVariation = 0;
+    pperf->u.seq.nNextChannel = 0;
+    pperf->u.seq.nNextEvent = (ptrk->uFlags & TRACK_STEPPED) ? SEQ_EVENT_NONE : 0;
+    pperf->u.seq.nStepEvent = SEQ_EVENT_NONE;
+    pperf->u.seq.nVarSet = 0;
+    pperf->u.seq.nUnread = 0;
+    Mem_set(pperf->u.seq.apEvents, 0, sizeof(pperf->u.seq.apEvents));
 }
 
-// A freed sequenced track (Trk_FreePerf): resets its sequencer fields (ResetSequencerPerf).
-void Seq_Exit(TPerf* pTrack) {
-    ResetSequencerPerf(pTrack);
+// Clears the sequencer's part of a track being freed.
+void Seq_Exit(TPerf* pperf) {
+    ResetSequencerPerf(pperf);
 }
 
-// Starts a sequenced track (Trk_Start): from its first event (none for a stepped template,
-// which waits for Seq_Step), playing, with a new variation when the template picks them
-// (nVariationMode).
-void Seq_Start(TPerf* pTrack) {
-    TTrack* pTmpl;
+// Starts a track from its first event, in a new variation if the template picks them. A stepped one waits
+// for Seq_Step.
+void Seq_Start(TPerf* pperf) {
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    pTrack->nWait = 0;
-    pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
-    pTrack->nState = PERF_STATE_PLAYING;
-    pTrack->u.seq.nUnread = 0;
-    if (pTmpl->nVariationMode != 0) {
-        AutoSelectVariation(pTrack);
+    ptrk = pperf->pTmpl;
+    pperf->nWait = 0;
+    pperf->u.seq.nNextEvent = (ptrk->uFlags & TRACK_STEPPED) ? SEQ_EVENT_NONE : 0;
+    pperf->nState = PERF_STATE_PLAYING;
+    pperf->u.seq.nUnread = 0;
+    if (ptrk->nVariationMode != VARIATION_FIXED) {
+        AutoSelectVariation(pperf);
     }
 }
 
-// Stops a sequenced track's events (Trk_Stop): it moves past its last one.
-void Seq_Stop(TPerf* pTrack) {
-    pTrack->u.seq.nNextEvent = pTrack->pTmpl->nEvents;
+// Moves a track being stopped past its last event.
+void Seq_Stop(TPerf* pperf) {
+    pperf->u.seq.nNextEvent = pperf->pTmpl->nEvents;
 }
 
-// Ticks a sequenced track once a frame (Trk_Tick). A stopping track runs nothing and returns
-// 1, a stopped one returns 0. A stepped template (TRACK_STEPPED) runs only the event Seq_Step
-// asked for, at once, after picking a new variation when it picks them (nVariationMode). Any other
-// waits out each event's delay (nWait counts the frames) and runs the ones that are due; after a
-// looping End event (bNewVariation) it fetches the new variation's events, and past the variation's
-// last event the track is stopping. On every 16th audio frame it plays stolen looping notes again
-// (CheckForStolenLoopers). Returns 0 once the track has stopped.
-u8 Seq_Tick(TPerf* pTrack) {
-    TTrack* pTmpl;
-    u8 nNext;
-    TTrackCmd* pEvent;
-    TTrackCmd* pEnd;
+// Runs a track's events for one frame. A stepped track runs the one Seq_Step asked for, if any, in a new
+// variation if the template picks them. Any other runs each event once its delay is over, and is stopping
+// after its variation's last one. Every 16th frame it also plays stolen looping notes again. Returns 0 once
+// the track has stopped.
+u8 Seq_Tick(TPerf* pperf) {
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    if (pTrack->nState == PERF_STATE_STOPPING) return 1;
-    if (pTrack->nState == PERF_STATE_STOPPED) return 0;
-    if (pTmpl->uFlags & TRACK_STEPPED) {
-        nNext = pTrack->u.seq.nStepEvent;
-        if (nNext != 0xFF) {
-            if (pTmpl->nVariationMode != 0) {
-                AutoSelectVariation(pTrack);
-            }
-            pTrack->u.seq.nNextEvent = nNext;
-            {
-                // fake match: its own local (pEvent's address is taken below, so it lives on the stack)
-                TTrackCmd* pNext = pTmpl->pEvents + pTrack->u.seq.nVariation * pTmpl->nEvents
-                        + pTrack->u.seq.nNextEvent;
+    ptrk = pperf->pTmpl;
+    if (pperf->nState == PERF_STATE_STOPPING) return 1;
+    if (pperf->nState == PERF_STATE_STOPPED) return 0;
+    if (ptrk->uFlags & TRACK_STEPPED) {
+        TTrackCmd* pcmd;
+        u8 step;
 
-                gSeqCmdHandlers[pNext->nType](pNext, pTrack);
+        step = pperf->u.seq.nStepEvent;
+        if (step != SEQ_EVENT_NONE) {
+            if (ptrk->nVariationMode != VARIATION_FIXED) {
+                AutoSelectVariation(pperf);
             }
-            pTrack->u.seq.nStepEvent = 0xFF;
+            pperf->u.seq.nNextEvent = step;
+            pcmd = ptrk->pEvents + pperf->u.seq.nVariation * ptrk->nEvents + pperf->u.seq.nNextEvent;
+            gSeqCmdHandlers[pcmd->nType](pcmd, pperf);
+            pperf->u.seq.nStepEvent = SEQ_EVENT_NONE;
         }
     } else {
-        SetVarCmdBounds(pTrack, &pEvent, &pEnd);
-        while (pEvent < pEnd) {
-            if (pTrack->nWait < pEvent->nDelay) {
-                pTrack->nWait++;
+        TTrackCmd* pcmd;
+        TTrackCmd* pend;
+
+        SetVarCmdBounds(pperf, &pcmd, &pend);
+        while (pcmd < pend) {
+            if (pperf->nWait < pcmd->nDelay) {
+                pperf->nWait++;
                 break;
             }
-            gSeqCmdHandlers[pEvent->nType](pEvent, pTrack);
-            if (pTrack->bits.b.bNewVariation) {
-                pTrack->bits.b.bNewVariation = 0;
-                SetVarCmdBounds(pTrack, &pEvent, &pEnd);
-                pTrack->nWait = pEvent->nDelay;
+            gSeqCmdHandlers[pcmd->nType](pcmd, pperf);
+            if (pperf->bits.b.bNewVariation) {
+                pperf->bits.b.bNewVariation = 0;
+                SetVarCmdBounds(pperf, &pcmd, &pend);
+                pperf->nWait = pcmd->nDelay;
             } else {
-                pTrack->nWait = 0;
-                pTrack->u.seq.nNextEvent++;
-                pEvent++;
+                pperf->nWait = 0;
+                pperf->u.seq.nNextEvent++;
+                pcmd++;
             }
-            if (pTrack->u.seq.nNextEvent == pTmpl->nEvents) {
-                pTrack->nState = PERF_STATE_STOPPING;
+            if (pperf->u.seq.nNextEvent == ptrk->nEvents) {
+                pperf->nState = PERF_STATE_STOPPING;
             }
         }
     }
     if (!(gAudFrameCount & 0xF)) {
-        CheckForStolenLoopers(pTrack);
+        CheckForStolenLoopers(pperf);
     }
-    return pTrack->nState != PERF_STATE_STOPPED;
+    return pperf->nState != PERF_STATE_STOPPED;
 }
 
-// *ppEvent: the track's next event (nNextEvent) in its variation (nVariation of set
-// nVarSet); *ppEnd: the end of that
-// variation.
-static void SetVarCmdBounds(TPerf* pTrack, TTrackCmd** ppEvent, TTrackCmd** ppEnd) {
-    TTrackCmd* pVariation;
-    TTrackCmd* pEnd;
+// Gives the track's next event and the end of the variation it is in.
+static void SetVarCmdBounds(TPerf* pperf, TTrackCmd** ppbeg, TTrackCmd** ppend) {
+    TTrackCmd* pcmd;
+    TTrackCmd* pend;
     u8 nEvents;
-    TTrack* pTmpl;
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    nEvents = pTmpl->nEvents;
-    pVariation = &pTmpl->pEvents[nEvents * (
-            pTrack->u.seq.nVariation + pTrack->u.seq.nVarSet * pTmpl->nVariationsPerSet)];
-    pEnd = pVariation + nEvents;
-    pVariation += pTrack->u.seq.nNextEvent;
-    *ppEvent = pVariation;
-    *ppEnd = pEnd;
+    ptrk = pperf->pTmpl;
+    nEvents = ptrk->nEvents;
+    pcmd = &ptrk->pEvents[nEvents * (pperf->u.seq.nVariation
+                                     + pperf->u.seq.nVarSet * ptrk->nVariationsPerSet)];
+    pend = pcmd + nEvents;
+    pcmd += pperf->u.seq.nNextEvent;
+    *ppbeg = pcmd;
+    *ppend = pend;
 }
 
-// Asks a stepped template's track to run event n of its variation next (n below nEvents); with
-// bCheck, not when it is on that event already.
-void Seq_Step(TPerf* pTrack, u8 n, u8 bCheck) {
-    TTrack* pTmpl;
+// Asks a stepped track to run event step of its variation next; with debounce, not when it is on that one
+// already.
+void Seq_Step(TPerf* pperf, u8 step, u8 debounce) {
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    if (bCheck && n == pTrack->u.seq.nNextEvent) return;
-    if (n < pTmpl->nEvents) {
-        pTrack->u.seq.nStepEvent = n;
+    ptrk = pperf->pTmpl;
+    if (debounce && step == pperf->u.seq.nNextEvent) return;
+    if (step < ptrk->nEvents) {
+        pperf->u.seq.nStepEvent = step;
     }
 }
 
-// Switches a sequenced track to set n of its variations. A template that picks its variations
-// (nVariationMode) picks one in the new set and starts it over from its first event, with no step
-// waiting.
-void Seq_SetVariationRange(TPerf* pTrack, u8 n) {
-    TTrack* pTmpl;
+// Switches a track to set rangeID of its variations. If the template picks variations it picks one there,
+// and the track starts over from its first event; a set forced on the template then takes rangeID's place.
+void Seq_SetVariationRange(TPerf* pperf, u8 rangeID) {
+    TTrack* ptrk;
 
-    pTmpl = pTrack->pTmpl;
-    pTrack->u.seq.nVarSet = n;
-    if (pTmpl->nVariationMode != 0) {
-        AutoSelectVariation(pTrack);
-        pTrack->nWait = 0;
-        pTrack->u.seq.nNextEvent = (pTmpl->uFlags & TRACK_STEPPED) ? 0xFF : 0;
-        pTrack->u.seq.nStepEvent = 0xFF;
+    ptrk = pperf->pTmpl;
+    pperf->u.seq.nVarSet = rangeID;
+    if (ptrk->nVariationMode != VARIATION_FIXED) {
+        AutoSelectVariation(pperf);
+        pperf->nWait = 0;
+        pperf->u.seq.nNextEvent = (ptrk->uFlags & TRACK_STEPPED) ? SEQ_EVENT_NONE : 0;
+        pperf->u.seq.nStepEvent = SEQ_EVENT_NONE;
     }
 }
 
-// Prepares a loaded template's events once (Trk_Check): every event's delay is scaled by the update
-// rate (Mas_GetUpdateRateScale), a looping template's End events without a delay get 60,
-// and each stream event's stream is looked up in the play list of the play list event before it
-// (the result is not kept).
-void Seq_Check(TTrack* pTmpl) {
-    s8 k;
-    s8 j;
+// Prepares the events of a template just loaded: scales their delays by the update rate, and gives a looping
+// track's end event with no delay one of 60 frames. It also looks up each stream an event names, in the
+// play list of the event before it that set one, but does nothing with what it finds.
+void Seq_Check(TTrack* ptrk) {
     s8 i;
+    s8 j;
+    s8 r;
     TStmPlayList* pList;
-    TTrackCmd* pEvent;
+    TTrackCmd* pcmd;
     f32 fRateScale;
 
     pList = NULL;
     fRateScale = Mas_GetUpdateRateScale();
-    for (i = 0; i < pTmpl->nVarSets; i++) {
-        for (j = 0; j < pTmpl->nVariationsPerSet; j++) {
-            pEvent = &pTmpl->pEvents[pTmpl->nEvents * (j + i * pTmpl->nVariationsPerSet)];
-            for (k = 0; k < pTmpl->nEvents; k++, pEvent++) {
-                pEvent->nDelay = audfrac_Mul(pEvent->nDelay, fRateScale);
-                switch (pEvent->nType) {
-                case 6:
+    for (r = 0; r < ptrk->nVarSets; r++) {
+        for (j = 0; j < ptrk->nVariationsPerSet; j++) {
+            pcmd = &ptrk->pEvents[ptrk->nEvents * (j + r * ptrk->nVariationsPerSet)];
+            for (i = 0; i < ptrk->nEvents; i++, pcmd++) {
+                pcmd->nDelay = audfrac_Mul(pcmd->nDelay, fRateScale);
+                switch (pcmd->nType) {
+                case TRACKCMD_TRACK_STATUS:
                     break;
-                case 1:
-                    if ((pTmpl->uFlags & TRACK_LOOPS) && pEvent->nDelay == 0) {
-                        pEvent->nDelay = 60;
+                case TRACKCMD_END:
+                    if ((ptrk->uFlags & TRACK_LOOPS) && pcmd->nDelay == 0) {
+                        pcmd->nDelay = 60;
                     }
                     break;
-                case 7:
-                    pList = Ses_GetStreamPlayList(pEvent->nValue);
+                case TRACKCMD_TRACK_SET_PLAY_LIST:
+                    pList = Ses_GetStreamPlayList(pcmd->nValue);
                     break;
-                case 8:
-                    Ses_GetStreamFromPlayList(pList, pEvent->nValue, NULL);
+                case TRACKCMD_TRACK_SET_STREAM:
+                    Ses_GetStreamFromPlayList(pList, pcmd->nValue, NULL);
                     break;
                 }
             }
@@ -545,7 +517,7 @@ void Seq_Check(TTrack* pTmpl) {
     }
 }
 
-// A random number from 0 to nRange - 1 (Misc_RandFunc(RANDOM_PRESENTATION)); 0 when nRange is 0.
+// A random number from 0 to nRange - 1; 0 when nRange is 0.
 u32 Aud_RandomBelow(u32 nRange) {
     if (nRange != 0) {
         return Misc_RandFunc(RANDOM_PRESENTATION) % nRange;
@@ -553,18 +525,15 @@ u32 Aud_RandomBelow(u32 nRange) {
     return 0;
 }
 
-// Whether the sound session is the front end's.
 static u8 Ses_IsFrontEndSession(void) {
     return gSesSession == AUD_SESSION_FRONT_END;
 }
 
-// Tone nTone of an instrument.
-static TTone* Ses_GetInstrumentTone(TInstr* pInstr, u8 nTone) {
-    return &pInstr->aTones[nTone];
+static TTone* Ses_GetInstrumentTone(TInstr* pinstr, u8 toneID) {
+    return &pinstr->aTones[toneID];
 }
 
-// The audio update rate given at start-up over 60 (Aud_InitOnce is passed 60, so 1): Seq_Check
-// scales event delays by it.
+// The sound engine's update rate over 60 a second.
 static f32 Mas_GetUpdateRateScale(void) {
     return gMasUpdateRateScale;
 }

@@ -252,14 +252,15 @@ static void GameModeDriverPGATour_EndGame(void) {
     if (gpSaveData[nPlayer].tour.nRound == 0) {
         Tour_Profile(nPlayer)->tour.nEventsStarted++;
     }
-    if (GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent) >= 4 &&
+    if (GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent) >= PGA_MAX_ROUNDS &&
         gpSaveData[nPlayer].tour.nRound == 1) {
         GM_PgaTourSim_CutBadGolfers(0);
         if (GM_PgaTourSim_GetWasCutFromEntrantID(0, 0)) {
-            Tour_CurrentEvent(nPlayer)->nUserRankType = 1;
+            Tour_CurrentEvent(nPlayer)->nUserRankType = GM_PGA_RANKTYPE_CUT;
         }
     }
-    gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent].nUserScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, 0, 1);
+    gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent].nUserScore
+            = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, 0, 1);
     if (gpSaveData[nPlayer].tour.nRound + 1 >=
         GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent)) {
         GameModeDriverPGATour_EndTournament(0);
@@ -331,8 +332,8 @@ PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void) {
     return &gPgaWinInfo;
 }
 
-// After a tournament the player won (called by EndTournament): the end-of-tournament movies go on
-// GUI queue 5. The first tour win gets 31; a major (Tournament.bIsAMajor) gets 8 once three majors
+// After a tournament the player won (called by EndTournament): the end-of-tournament movies are
+// queued. The first tour win gets 31; a major (Tournament.bIsAMajor) gets 8 once three majors
 // are won, else one of 27..30 at random; otherwise tournaments 9 and 8 have their own (9 and 10).
 // Nothing when the win info says the player did not place.
 static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
@@ -342,7 +343,7 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
     int nWins;
     if (gPgaWinInfo.bPlaced == 1) {
         if (GameModeDriverPGATour_GetNumEventsWon() == 0) {
-            GUI_QueueMessage(5, 31, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 31, 0, 0);
         }
         if (p->bIsAMajor) {
             nWins = 0;
@@ -352,14 +353,14 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
                 }
             }
             if (nWins >= 3) {
-                GUI_QueueMessage(5, 8, 0, 0);
+                GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 8, 0, 0);
             } else {
-                GUI_QueueMessage(5, (Misc_RandFunc(RANDOM_PRESENTATION) & 3) + 27, 0, 0);
+                GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, (Misc_RandFunc(RANDOM_PRESENTATION) & 3) + 27, 0, 0);
             }
         } else if (gpSaveData[nPlayer].tour.nEvent == 9) {
-            GUI_QueueMessage(5, 9, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 9, 0, 0);
         } else if (gpSaveData[nPlayer].tour.nEvent == 8) {
-            GUI_QueueMessage(5, 10, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 10, 0, 0);
         }
     }
 }
@@ -403,16 +404,16 @@ static void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
         if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, 0)) {
             p->nUserRank = 0;
             p->nUserScore = 0;
-            p->nUserRankType = 1;
+            p->nUserRankType = GM_PGA_RANKTYPE_CUT;
         } else {
             p->nUserRank = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0);
             p->nUserScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, 0, 1);
-            p->nUserRankType = 2;
+            p->nUserRankType = GM_PGA_RANKTYPE_PLACED;
         }
     } else {
         p->nUserRank = 0;
         p->nUserScore = 0;
-        p->nUserRankType = 0;
+        p->nUserRankType = GM_PGA_RANKTYPE_DID_NOT_PLAY;
     }
     gpSaveData[nPlayer].tour.nRound = 0;
     gpSaveData[nPlayer].tour.nEvent =
@@ -506,7 +507,7 @@ void GameModeDriverPGATour_AwardMoney(int nPlayer, s32 nCash) {
 // most 9. It picks the prize column (Tournament.aPrize) and the field's strength
 // (TourEvent.aFieldLowScore). Profile 0's wins; nPlayer is not read.
 s32 GameModeDriverPGATour_GetCurrentBracket(int nPlayer) {
-    s32 n = GameModeDriverPGATour_GetNumEventsWon() * 10 / 31;
+    s32 n = GameModeDriverPGATour_GetNumEventsWon() * 10 / PGA_NUM_TOURNAMENTS;
     return n > 9 ? 9 : n;
 }
 
@@ -714,7 +715,7 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
 
 // The number of tournaments in a season (31).
 s32 GM_PgaTourMode_GetNEvents(void) {
-    return 31;
+    return PGA_NUM_TOURNAMENTS;
 }
 
 // Which tournament is played on a date and which of its rounds: each tournament starts on its
@@ -732,7 +733,7 @@ u8 GameModeDriverPGATour_GetEventByDate(u16 nDate, s32* pId, s32* pRound) {
     bFound = 0;
     nSeason = nYear - 2004;
     if (nSeason >= 0 && nSeason < 10) {
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             d = nDate - gPgaData.aTournament[i].aStartDate[nSeason];
             if (d >= 0 && d < GameModeDriverPGATour_GetRounds(i)) {
                 *pId = i;
@@ -792,7 +793,7 @@ void GameModeDriverPGATour_SkipToEvent(s32 nEvent) {
 
 // Tournament i's data (gPgaData.aTournament[i]), or NULL for -1 or i past the last (31).
 Tournament* GameModeDriverPGATour_GetEventInfo(s32 i) {
-    if (i != -1 && i < 31) {
+    if (i != -1 && i < PGA_NUM_TOURNAMENTS) {
         return &gPgaData.aTournament[i];
     }
     return 0;
@@ -878,23 +879,23 @@ s32 GameModeDriverPGATour_ComputeFirstPrizeForBracket(s32 i, s32 k) {
     return p->aPrize[k][1] * 1000;
 }
 
-// Tournament i's first day in the current season, 0 when it is not held this season, or 0xFFFF for
-// -1 or i past the last.
+// Tournament i's first day in the current season, 0 when it is not held this season, or
+// CALENDARDATE_INVALID for -1 or i past the last.
 u16 GameModeDriverPGATour_GetStartDate(s32 i) {
     Tournament* p = GameModeDriverPGATour_GetEventInfo(i);
     if (p == NULL) {
-        return 0xFFFF;
+        return CALENDARDATE_INVALID;
     }
     return p->aStartDate[GameModeDriverPGATour_GetCurrentSeason()];
 }
 
 // Tournament i's last day in the current season (its start date plus its rounds less one), or
-// 0xFFFF for -1 or i past the last.
+// CALENDARDATE_INVALID for -1 or i past the last.
 u16 GameModeDriverPGATour_GetEndDate(s32 i) {
     u16 nDate;
     Tournament* p = GameModeDriverPGATour_GetEventInfo(i);
     if (p == NULL) {
-        return 0xFFFF;
+        return CALENDARDATE_INVALID;
     }
     nDate = p->aStartDate[GameModeDriverPGATour_GetCurrentSeason()];
     CalDate_AddDays(&nDate, GameModeDriverPGATour_GetRounds(i) - 1);
@@ -981,7 +982,8 @@ void GameModeDriverPGATour_GetCurrentEventLeader(char* pDst) {
 // argument is 1 unless the leader is the player).
 int GameModeDriverPGATour_GetCurrentLeaderScore(void) {
     s32 nLeader = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, 0);
-    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nLeader, GM_PgaTourSim_IsEntrantUser(0, nLeader) == 0);
+    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nLeader, GM_PgaTourSim_IsEntrantUser(0, nLeader)
+                                                       == 0);
 }
 
 // Tournament i's first prize (the winner's share) as money text into pDst (no "$"): in the bracket
@@ -1008,13 +1010,13 @@ int GameModeDriverPGATour_GetUserScore(s32 nEvent) {
 // a number (pDst is left as it is for any other result kind).
 void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst) {
     switch (gpSaveData->tour.aEvent[i].nUserRankType) {
-    case 0:
+    case GM_PGA_RANKTYPE_DID_NOT_PLAY:
         strcpy(pDst, "Did Not Play");
         return;
-    case 1:
+    case GM_PGA_RANKTYPE_CUT:
         strcpy(pDst, "Cut");
         return;
-    case 2:
+    case GM_PGA_RANKTYPE_PLACED:
         sprintf(pDst, "%d", gpSaveData->tour.aEvent[i].nUserRank);
         return;
     }
@@ -1037,7 +1039,7 @@ s32 GameModeDriverPGATour_GetChampScore(s32 i) {
 static s32 GameModeDriverPGATour_GetNumEventsWon(void) {
     s32 n = 0;
     s32 i;
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (gpSaveData->aTourWins[i].award.bWon == 1) {
             n++;
         }

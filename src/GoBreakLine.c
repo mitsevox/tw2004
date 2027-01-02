@@ -108,7 +108,7 @@ void BreakLine_Update(int viewport) {
 static void BreakLine_Render(int viewport) {
     f32 idVec[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     int PlayerID = ViewController_GetActivePlayerNumber(viewport);
-    PrelitUVFill uvFill;
+    SD_SShaderObjectRefreshData_PrelitUVAnimation_Dynamic uvFill;
     u16 aIndex[BREAKLINE_VERTS];
     s32 nFrame;
     f32 dirVec[4];
@@ -191,10 +191,10 @@ static void BreakLine_Render(int viewport) {
                 gpBreakLine->nVerts[viewport] += 2;
                 gpBreakLine->nTexturePoint[viewport]++;
                 if (gpBreakLine->nTexturePoint[viewport] == gpBreakLine->nPointsPerTexture + 1) {
-                    Vec3Copy(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 2],
-                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
-                    Vec3Copy(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 1],
-                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
+                    vec4flt_Copy3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 2],
+                                  gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
+                    vec4flt_Copy3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 1],
+                                  gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
                     gpBreakLine->nVerts[viewport] += 2;
                 }
                 if (gpBreakLine->nTexturePoint[viewport] > gpBreakLine->nPointsPerTexture) {

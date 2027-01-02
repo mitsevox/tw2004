@@ -15,13 +15,16 @@
 #define RAIN_NUM_ZONES    18
 #define RAIN_NUM_SPLASHES 25
 
+#define RAIN_NUM_VIEWS    2     // views with zones and splashes of their own
+#define RAIN_NUM_FRAMES   2     // zone buffers a view has
+
 // What the rain objects share.
 typedef struct SD_SRainBufferManager {
     s32       nView;            // 0x00  which view's zones and splashes are current: steps at each view
     s32       nFrame;           // 0x04  which of a view's two zone buffers: swaps each frame
     f32       fZoneRadius;      // 0x08  a sphere of this radius covers a zone from any point in it
-    TexBank*  pSplashBank;      // 0x0C  } the "splash" texture
-    TexEntry* pSplashTex;       // 0x10  }
+    TX_STextureGroup* pSplashBank;       // 0x0C  } the "splash" texture
+    TX_STextureGroupTexture* pSplashTex; // 0x10  }
 } SD_SRainBufferManager;
 LAYOUT_ASSERT(SD_SRainBufferManager, 0x14);
 
@@ -47,8 +50,9 @@ LAYOUT_ASSERT(SD_SRainSplashS, 0x28);
 
 typedef struct SD_SShaderObjectData_Rain_DynamicS {
     RainDropList dropList;      // 0x00
-    SD_SRainZoneS* apZones[2 * 2];  // 0x08  [view * 2 + frame], RAIN_NUM_ZONES each
-    SD_SRainSplashS* apSplashes[2]; // 0x18  [view], RAIN_NUM_SPLASHES each
+    SD_SRainZoneS* apZones[RAIN_NUM_VIEWS * RAIN_NUM_FRAMES]; // 0x08  [view * RAIN_NUM_FRAMES +
+                                //       frame], RAIN_NUM_ZONES each
+    SD_SRainSplashS* apSplashes[RAIN_NUM_VIEWS]; // 0x18  [view], RAIN_NUM_SPLASHES each
 } SD_SShaderObjectData_Rain_DynamicS;
 
 // The rain shader object as its type's hooks see it.
@@ -69,7 +73,7 @@ void SD_vShaderObject_Rain_Type_EndView(void);
 void SD_vShaderObject_Rain_Dynamic_Init(RainObject* pRain, f32* pStrength);
 void SD_vShaderObject_Rain_Dynamic_Close(RainObject* pRain);
 void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain);
-// pTime: the seconds since the last frame. n is not read.
-void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int n);
+// pTime: the seconds since the last frame.
+void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int nUnused);
 
 #endif

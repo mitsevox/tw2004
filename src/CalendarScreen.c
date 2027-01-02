@@ -11,8 +11,8 @@
 
 // FE message 468: day cell pArgs[0] of the month grid: its day number into the text pArgs[1], and
 // what the driver shows on that day: text into pArgs[2], icon (-1 none) into *pArgs[3], color
-// (CALENDAR_CELLCOLOR_*) into *pArgs[4] and button state into *pArgs[5]. A day of the month before
-// or after the one shown always has its own color.
+// (CALENDAR_CELLCOLOR_*) into *pArgs[4] and button (CALENDAR_CELLSTATE_*) into *pArgs[5]. A day of
+// the month before or after the one shown always has its own color.
 void Calendar_FillCell(MsgArg* pArgs, MsgArg* pResult) {
     char* szDay = ((MsgString*)pArgs[1].p)->pStr;
     char* szText = ((MsgString*)pArgs[2].p)->pStr;

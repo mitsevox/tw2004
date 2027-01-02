@@ -4,9 +4,9 @@
 #include "Common/SharedFileIO.h"
 #include "Common/TibExtMem.h"
 
-static CheckSumCRC32InfoT _ChecksumCRC32_State = { NULL, { CHECKSUMCRC32_SIZE, NULL }, 0xFFFFFFFF, NULL };
+static CheckSumCRC32InfoT _ChecksumCRC32_State = { NULL, { CHECKSUMCRC32_SIZE, NULL }, 0xFFFFFFFF, 0 };
 
-static ChecksumErrorE _ChecksumCRC32_Init(void* pAllocator);
+static ChecksumErrorE _ChecksumCRC32_Init(u32 uMemID);
 static ChecksumErrorE _ChecksumCRC32_Shutdown(void);
 static BOOL _ChecksumCRC32_IsInitialized(void);
 static ChecksumErrorE _ChecksumCRC32_Start(void);
@@ -47,13 +47,13 @@ static void _ChecksumCRC32_CreateLookupTable(u32* pTable) {
 }
 
 // Allocates and fills the lookup table and starts a checksum.
-static ChecksumErrorE _ChecksumCRC32_Init(void* pAllocator) {
+static ChecksumErrorE _ChecksumCRC32_Init(u32 uMemID) {
     if (_ChecksumCRC32_State.pLookupTable != NULL) return CHECKSUM_ERROR_INITIALIZED;
 #line 213 "../../../Source/Common/Checksum/ChecksumCRC32.c"
-    _ChecksumCRC32_State.pLookupTable = TibExtMemAlloc(pAllocator, CHECKSUMCRC32_NUM_ENTRIES * sizeof(u32), 4,
+    _ChecksumCRC32_State.pLookupTable = TibExtMemAlloc(uMemID, CHECKSUMCRC32_NUM_ENTRIES * sizeof(u32), 4,
                                                        __FILE__, __LINE__);
     if (_ChecksumCRC32_State.pLookupTable == NULL) return CHECKSUM_ERROR_OUTOFMEMORY;
-    _ChecksumCRC32_State.pAllocator = pAllocator;
+    _ChecksumCRC32_State.uMemID = uMemID;
     _ChecksumCRC32_CreateLookupTable(_ChecksumCRC32_State.pLookupTable);
     _ChecksumCRC32_State.uCRC = 0xFFFFFFFF;
     _ChecksumCRC32_State.Result.uSize = CHECKSUMCRC32_SIZE;
@@ -64,7 +64,7 @@ static ChecksumErrorE _ChecksumCRC32_Init(void* pAllocator) {
 // Frees the lookup table.
 static ChecksumErrorE _ChecksumCRC32_Shutdown(void) {
     if (_ChecksumCRC32_State.pLookupTable == NULL) return CHECKSUM_ERROR_NOTINITIALIZED;
-    TibExtMemFree(_ChecksumCRC32_State.pAllocator, _ChecksumCRC32_State.pLookupTable,
+    TibExtMemFree(_ChecksumCRC32_State.uMemID, _ChecksumCRC32_State.pLookupTable,
                   CHECKSUMCRC32_NUM_ENTRIES * sizeof(u32), 4);
     _ChecksumCRC32_State.pLookupTable = NULL;
     return CHECKSUM_ERROR_NONE;

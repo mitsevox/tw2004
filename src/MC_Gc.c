@@ -60,7 +60,7 @@ static void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
     gMCUnreadOperationSize = nSize;
 }
 
-// Park the save file images: take the ARAM once, allocate both images, then let fn_8009EF98 copy
+// Park the save file images: take the ARAM once, allocate both images, then let MC_ParkSaveImages copy
 // the first to ARAM and free both.
 void MC_Init(void) {
     gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
@@ -73,7 +73,7 @@ void MC_Init(void) {
     gpMCWriteImage = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 133);
     gpMCUserWriteImage = gpMCWriteImage;
     gpMCReplayWriteImage = gpMCWriteImage;
-    fn_8009EF98();
+    MC_ParkSaveImages();
 }
 
 // Free the icon and banner objects, MC.c's 'eagm' list (MC_FreeEAGameList), the first image and the
@@ -242,9 +242,9 @@ static s32 MC_CardProbe(s32 nPort, s32 nSlot) {
     }
 }
 
-// The space a save of kind nKind needs: 40 when its file is not on the card yet (the EA Sports
-// Bio's own size for kind 3), else 0; 40 also when there is no card. Mounts the card for the look
-// if needed.
+// The space a save of kind nKind (MC_FileTypeE) needs: 40 when its file is not on the card yet (the EA
+// Sports Bio's own size for that kind), else 0; 40 also when there is no card. Mounts the card for the
+// look if needed.
 s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
@@ -254,12 +254,12 @@ s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     if (MC_CardProbe(nPort, nSlot) != 0) return 0;
     if (!bMounted && MC_MountCard(nPort, nSlot) != 0) return 0;
     switch (nKind) {
-    case 0:
-    case 1:
-    case 2:
+    case MC_FILETYPE_OPTIONS:
+    case MC_FILETYPE_USER:
+    case MC_FILETYPE_REPLAY:
         nResult = MC_FileExists(nPort, nSlot, MC_FILE_NAME);
         break;
-    case 3:
+    case MC_FILETYPE_EASBIO:
         nResult = MC_FileExists(nPort, nSlot, "EASB");
         break;
     default:
@@ -268,37 +268,37 @@ s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     }
     if (nResult != 0) {
         switch (nKind) {
-        case 0:
-        case 1:
-        case 2:
+        case MC_FILETYPE_OPTIONS:
+        case MC_FILETYPE_USER:
+        case MC_FILETYPE_REPLAY:
             return 40;
-        case 3:
-            return fn_801255F8();
+        case MC_FILETYPE_EASBIO:
+            return EASBio_GetNumBlocks();
         default:
             return 0;
         }
     }
     switch (nKind) {
-    case 0:
-    case 1:
-    case 2:
+    case MC_FILETYPE_OPTIONS:
+    case MC_FILETYPE_USER:
+    case MC_FILETYPE_REPLAY:
         if (MC_FileExists(nPort, nSlot, MC_BACKUP_NAME) != 0) return 0;
         break;
-    case 3:
+    case MC_FILETYPE_EASBIO:
         return 0;
     }
     if (!bMounted && MC_UnmountCard(nPort, nSlot) != 0) return 0;
     return 0;
 }
 
-// MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's (fn_801255C4).
+// MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's.
 s32 MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot) {
-    s32 aPos[2];
+    MCOpCard card;
     s32 nCount = 0;
-    aPos[0] = nPort;
-    aPos[1] = nSlot;
-    nCount += MC_BlocksNeededForSave(nPort, nSlot, 0, 0);
-    nCount += fn_801255C4(aPos);
+    card.nPort = nPort;
+    card.nSlot = nSlot;
+    nCount += MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS);
+    nCount += EASBio_MCMemoryRequired(&card);
     return nCount;
 }
 
@@ -333,15 +333,16 @@ s32 fn_8009D50C(s32 nPort, s32 nSlot) {
 }
 
 // Whether file pName is on the card (0), tried by opening and closing it. The name "EASB" means
-// the EA Sports Bio file, asked of its own code (fn_80125194), whose -44, -43 and -18 count as there.
+// the EA Sports Bio file, asked of its own code: one that fails to open as the wrong file, as bad data or
+// because it cannot be reopened counts as there.
 s32 MC_FileExists(s32 nPort, s32 nSlot, const char* pName) {
     CARDFileInfo file;
     s32 nResult;
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (strcmp("EASB", pName) == 0) {
-        nResult = fn_80125194(0, 0);
-        if (nResult == -44 || nResult == -43 || nResult == -18) {
+        nResult = EASBio_MCCheckFile(0, 0);
+        if (nResult == MC_ERR_CANNOTREOPEN || nResult == MC_ERR_WRONGFILE || nResult == MC_ERR_BADDATA) {
             nResult = 0;
         }
         return nResult;
@@ -495,7 +496,7 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     return bWasMounted ? MC_ERR_MOUNTED : 0;
 }
 
-// Unmount the card if it is mounted, then park the save file images in ARAM (fn_8009EF98).
+// Unmount the card if it is mounted, then park the save file images in ARAM (MC_ParkSaveImages).
 s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
@@ -519,7 +520,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
             return MC_ERR_UNKNOWN;
         }
     }
-    fn_8009EF98();
+    MC_ParkSaveImages();
     return 0;
 }
 
@@ -747,7 +748,7 @@ static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
 }
 
 // Describe the open file's banner and icon in its directory entry: the banner and icon images
-// start at 0x40 (SaveImage.aBanner), both in format 2, the icon shown at speed 3 and looping, and
+// start at 0x40 (SaveImage.aBanner), both RGB5A3, the icon shown slowly and looping, and
 // the comment strings at the start.
 static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     CARDStat stat;
@@ -756,10 +757,10 @@ static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     if (nResult != 0) return nResult;
     stat.commentAddr = 0;
     stat.iconAddr = 0x40;
-    stat.iconFormat = (stat.iconFormat & ~3) | 2;
-    stat.bannerFormat = (stat.bannerFormat & ~3) | 2;
-    stat.iconSpeed = (stat.iconSpeed & ~3) | 3;
-    stat.bannerFormat &= ~4;
+    CARDSetIconFormat(&stat, 0, CARD_STAT_ICON_RGB5A3);
+    CARDSetBannerFormat(&stat, CARD_STAT_BANNER_RGB5A3);
+    CARDSetIconSpeed(&stat, 0, CARD_STAT_SPEED_SLOW);
+    CARDSetIconAnim(&stat, CARD_STAT_ANIM_LOOP);
     nResult = fn_8009E360(nPort, nSlot, nFile, &stat);
     if (nResult != 0) return nResult;
     return 0;
@@ -1034,7 +1035,7 @@ u32 fn_8009EF90(void) {
 
 // Park the save file images: copy the first to ARAM, then give the memory back. In game type 6
 // the images are skalib's two lent clip bank areas, which get their own contents back from ARAM.
-void fn_8009EF98(void) {
+void MC_ParkSaveImages(void) {
     if (gpMCReadImage != NULL) {
         gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
         GoARAM_WaitTransfer(GoARAM_CopyToAram(gpMCReadImage, gMCSaveAramAddress, gMCSaveAramSize));
@@ -1201,7 +1202,7 @@ static s32 fn_8009F4D8(const void* pA, const void* pB) {
     return uTimeA < uTimeB;
 }
 
-// Create pName with nLen bytes (only the EA Sports Bio's "EASB"), set its attribute bit 0x40 and
+// Create pName with nLen bytes (only the EA Sports Bio's "EASB"), share it with EA's other games and
 // note it as the file to open (gMCCurrentFile). An I/O error marks the card damaged.
 s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
     CARDFileInfo file;
@@ -1210,7 +1211,7 @@ s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
     if (strcmp("EASB", pName) == 0) {
         nResult = fn_8009DFD8(nPort, nSlot, pName, nLen, &file);
         CARDGetAttributes(nPort, file.fileNo, &uAttr);
-        uAttr |= 0x40;
+        uAttr |= CARD_ATTR_COMPANY;
         CARDSetAttributes(nPort, file.fileNo, uAttr);
         gMCCurrentFile = file.fileNo;
         if (nResult == MC_ERR_IOERROR) {

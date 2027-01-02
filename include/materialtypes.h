@@ -45,6 +45,26 @@ typedef enum SurfaceClass_t {
                                     // (SitDevStateVector.c). No row has it
 } SurfaceClass_t;
 
+// The effects a ball plays (PsBallFx_PlayEffect): on a surface it hits, on one it is hit from, and in
+// the target games.
+typedef enum CollisionEffect_t {
+    PSBALLFX_NONE = 0,
+    PSBALLFX_SAND_SPRAY = 1,
+    PSBALLFX_ROUGH_SPRAY = 2,
+    PSBALLFX_WATER_SPLASH = 3,
+    PSBALLFX_SAND_SPLASH = 4,
+    PSBALLFX_DARK_SAND_SPLASH = 5,      // unused
+    PSBALLFX_DUST_SPLASH = 6,
+    PSBALLFX_DARK_SAND_SPRAY = 7,       // unused
+    PSBALLFX_BULLSEYE = 8,              // the fireworks; also for hitting a bonus object
+    PSBALLFX_BONUS_X2 = 9,
+    PSBALLFX_BONUS_X3 = 10,
+    PSBALLFX_BONUS_X4 = 11,
+    PSBALLFX_BONUS_X5 = 12,
+    PSBALLFX_TALL_ROUGH_SPRAY = 13,     // unused
+    PSBALLFX_NUM_EFFECTS = 14
+} CollisionEffect_t;
+
 // A row of gSurfaceTypes (0x44 bytes): how a ball behaves on one kind of ground.
 typedef struct TGD_MaterialInfo {
     f32  impactV;               // 0x00  launch: share of the speed kept; + the ball's fLieModifier
@@ -67,9 +87,9 @@ typedef struct TGD_MaterialInfo {
     u32  lieID;                 // 0x2C  surface class (SurfaceClass_t), not a Lie_t
     u32  soundID;               // 0x30  the landing sound (Gaud_BallBounce)
     u32  flags;                 // 0x34  MATERIAL_*
-    u32  uiCollisionEffectID;   // 0x38  the effect where a ball lands (a row of gPsBallFxEffectEmitters)
+    u32  uiCollisionEffectID;   // 0x38  the effect where a ball lands (CollisionEffect_t)
     u32  uiSwingSoundID;        // 0x3C  0, or 1 + the landing sound on hole 3 of Skillz instead of soundID
-    u32  uiSwingEffectID;       // 0x40  the effect where a ball is hit from (gPsBallFxEffectEmitters)
+    u32  uiSwingEffectID;       // 0x40  the effect where a ball is hit from (CollisionEffect_t)
 } TGD_MaterialInfo;
 LAYOUT_ASSERT(TGD_MaterialInfo, 0x44);
 

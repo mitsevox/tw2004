@@ -34,7 +34,7 @@ typedef struct TourRound {
 // A tournament's format (0x54 bytes).
 typedef struct TourEvent {
     s32  nRounds;               // 0x00
-    TourRound aRound[4];        // 0x04
+    TourRound aRound[PGA_MAX_ROUNDS];   // 0x04
     s32  nTeeSet;               // 0x34  every player's tee set (GAME_GLOBALS_t.nTeeSet)
     u8   unk38[8];
     s16  aFieldLowScore[10];    // 0x40  per bracket (GameModeDriverPGATour_GetCurrentBracket): the
@@ -52,10 +52,10 @@ typedef struct PgaSponsorship {
 
 // The tour's data, loaded from the 'PGA' stream objects.
 typedef struct PgaData {
-    Tournament aTournament[31]; // 0x0000  'PGAc'
-    TourEvent  aTourEvent[31];  // 0x0C1C  'PGAt'
+    Tournament aTournament[PGA_NUM_TOURNAMENTS];    // 0x0000  'PGAc'
+    TourEvent  aTourEvent[PGA_NUM_TOURNAMENTS];     // 0x0C1C  'PGAt'
     u8         unk1648[0x6FC8 - 0x1648];
-    PgaSponsorship aSponsorship[11];    // 0x6FC8  'PGAp'
+    PgaSponsorship aSponsorship[PGA_NUM_SPONSORSHIPS];  // 0x6FC8  'PGAp'
     char*      pNames;          // 0x704C  'PGAn'
     u8         unk7050[4];
 } PgaData;
@@ -108,7 +108,7 @@ s32  GameModeDriverPGATour_GetSponsorshipBonusCash(s32 i);                // aSp
 
 // GameModeDriverPGATour.c, as the PGA TOUR menus (FE_PGATourMessages.c) use it
 void GameModeDriverPGATour_CheckAdvanceTournament(s32 nPlayer);
-s32  GM_PgaTourMode_GetNEvents(void);                 // the number of tournaments (31)
+s32  GM_PgaTourMode_GetNEvents(void);                 // PGA_NUM_TOURNAMENTS
 s32  GameModeDriverPGATour_AdvanceSeason(void);                 // the next season: 0 after the tenth
 s32  GameModeDriverPGATour_GetCurrentSeasonYear(void);                 // the current season's year
 s32  GameModeDriverPGATour_GetCurrentEventID(void);

@@ -11,13 +11,16 @@
 #include "frontend/uistudio.h"
 
 // An entry of a table in the UI file's second list; uFlags says what it is. For a color (the color
-// table, UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For a texture
+// table, UI_FindColorTable) pColor points at its alpha, blue, green and red. For a texture
 // UI_ResolveFileEntries points pResource at the texture; for a picture, at its record in the picture list
-// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, uiPicture.c).
+// (a UIPictureData), and pPict is the picture once decoded (uiPicture.c).
 typedef struct UIFileEntry {
     u32  uFlags;                // 0x0  UIFILEENTRY_*
     void* pResource;            // 0x4
-    u8*  pColorOrPict;          // 0x8
+    union {
+        u8* pColor;
+        struct LLPict* pPict;
+    };                          // 0x8
     char szName[4];             // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
 
@@ -43,7 +46,7 @@ typedef struct UIFileTable {
 
 // A pair in the UI file's first list. UI_ResLoad hands pScreenData to the studio.
 typedef struct UIFilePair {
-    void* pName;                // 0x0    the screen's name
+    char* szName;               // 0x0  the screen's name
     void* pScreenData;          // 0x4
 } UIFilePair;
 
@@ -90,7 +93,7 @@ typedef struct UIFontTable {
 #define UI_MAX_TEXTURE_BANKS 5
 typedef struct UITextureBanks {
     s32   nCount;               // 0x0
-    struct TexBank* apTextureBanks[UI_MAX_TEXTURE_BANKS];   // 0x4
+    struct TX_STextureGroup* apTextureBanks[UI_MAX_TEXTURE_BANKS]; // 0x4
 } UITextureBanks;
 LAYOUT_ASSERT(UITextureBanks, 0x18);
 
@@ -99,12 +102,13 @@ LAYOUT_ASSERT(UITextureBanks, 0x18);
 
 typedef struct FrontEnd {
     UIFile* pFile;              // 0x0
-    void* pHandler;             // 0x4  where GameMessages.c sends its messages (UISProcessHint)
+    UISInfoT* pHandler;         // 0x4  the studio, which the game sends its messages to (UISProcessHint)
     UITextureBanks* pTextureBanks;  // 0x8
     UIPictureList* pPictureList;    // 0xC  NULL while the menus' is only in ARAM
     UIFontTable* pFonts;        // 0x10
     UIFileTable* pColorTable;   // 0x14  the colors a text or a polygon can pick from, NULL: none
-    f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
+    f32   fDrawDepth;           // 0x18  the depth polygons and arcs are drawn at: 0, or 1 in a
+                                //       round
 } FrontEnd;
 
 extern FrontEnd* gpFrontEnd;
@@ -115,12 +119,20 @@ typedef struct UIButtonEvent {
     s32 nEvent;                 // 0x4  the event UISProcessEvent sends the UI
 } UIButtonEvent;
 #define UI_NUM_BUTTON_EVENTS 16
-extern UIButtonEvent gUIButtonEvents[UI_NUM_BUTTON_EVENTS];
-extern s32 gUIButtonHeldFrames[8];     // per controller (0..3): frames Input_uiMap(0x20, 1)'s
-                                       // button is held
-                                // in game type 6; past 10 GUI_SendButtonHeld runs
-extern s8 gSavedCrAPHidden;         // CrAPState.bHidden put aside while UI_ReadControllers's lone-player UI
-                                    // is up (-1: none)
+
+// The UI's plugins (UISRegisterPluginFnc): what an object of a UI file is.
+typedef enum UIPluginIndex {
+    UI_PLUGIN_POLYGON = 0,      // uiProcessPolygon.c
+    UI_PLUGIN_BLANK_1 = 1,      // } these do nothing
+    UI_PLUGIN_BLANK_2 = 2,      // }
+    UI_PLUGIN_BLANK_3 = 3,      // }
+    UI_PLUGIN_BLANK_4 = 4,      // }
+    UI_PLUGIN_BLANK_5 = 5,      // }
+    UI_PLUGIN_BLANK_6 = 6,      // }
+    UI_PLUGIN_TEXT = 7,         // uiText.c
+    UI_PLUGIN_ARC = 8,          // uiArc.c
+    UI_NUM_PLUGINS = 9
+} UIPluginIndex;
 
 // uiLoadFile.c
 void  UI_ResetLoadedFiles(void);
@@ -144,8 +156,8 @@ void  UI_ParkFileInAram(void);
 void* UI_GetFileBuffer(void);
 void  UI_RestoreFileFromAram(void);
 
-// Print nValue into szOut with a comma between every three digits ("1,234,567").
-void UI_GetMoneyString(int nValue, char* szOut);
+// Prints an amount of money with a comma between every three digits ("1,234,567").
+void UI_GetMoneyString(int money, char* string);
 
 // One value of a message: an int or a float (the mask passed with it says which), or a pointer.
 typedef union MsgArg {
@@ -288,7 +300,7 @@ void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
 s32  MC_CallActionFnMemoryRequired(void* pArg);
 
-extern u8 gbPausedWithoutScoreCard;         // set by the pause handler (GameUICommands.c GM_vPauseGame)
+extern u8 gbUnreadPausedWithoutScoreCard;   // set by the pause handler (GameUICommands.c GM_vPauseGame)
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed
                                       // tests it
 
@@ -333,16 +345,17 @@ UIViewParams* UITransform_GetViewParams(void);
 void UITransform_Shutdown(void);
 
 // The studio's message handlers the front end registers (uiProcessInterface.c UI_OpenInterface).
-void UIText_ProcessMessage(UIText* pText, int nMsg, s32 nParams, MsgArg* pArgs, MsgArg* pResult);  // uiText.c
+// uiText.c, uiArc.c
+void UIText_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 void UIText_SetFontDrawAtOnce(void);
 void UIText_SetFontDrawQueued(void);
-void UIArc_ProcessMessage(UIArc* pArc, int nMsg, s32 nParams, MsgArg* pArgs);              // uiArc.c
+void UIArc_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
 // uiProcessInterface.c: start the front end with the UI set szSet ("frontend", "ingame" or
 // "startup").
 FrontEnd* UI_OpenInterface(char* szSet);
 // uiProcessInterface.c: run the UI once a frame and draw it (gomainloop.c passes 1 to both).
-void UI_UpdateInterface(u32 uEvent);
+void UI_UpdateInterface(u32 nTicks);
 void UI_DrawInterface(s32 nTicks);
 void UI_vInitModule(void);
 void UI_vCloseModule(void);
@@ -350,9 +363,10 @@ u8   UI_IsClosed(void);
 void UI_SendPendingMessages(void);
 void UI_ExitFade(void);
 
-// uiProcessInterface.c: for a UI name starting "tu", 1 in a lesson and -1 otherwise; else 0.
+// uiProcessInterface.c: the texture bank of a UI name: 0 for every name in start-up; after that 1 in a
+// lesson and -1 (none) outside one for a name starting "tu", 0 for the rest.
 int UI_GetTextureBankIndex(const char* szName);
-void UI_SetControllerEnabled(s32 n, s32 b);
+void UI_SetControllerEnabled(s32 nController, s32 bEnabled);
 void UI_RefreshFileEntries(void);
 
 // uiPicture.c: the pictures in the UI file's picture table; nEntry is an entry of it.

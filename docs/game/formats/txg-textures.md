@@ -3,7 +3,7 @@ TXG texture groups (`txf ` objects)
 
 Status: **decoded and verified** by eye (`tools/formats/txg_export.py` exports every texture
 of a hole as PNG; grass, cliffs and trees come out right in all three formats seen).
-Read from the files, not yet from code; the loader side is `LLTex.c` (`0x8000FC10`).
+Read from the files; the loader is `LLTex.c` TX_spParseTextureGroupFromStream.
 
 Layout (big-endian, tagged sections with a u32 length after the tag):
 

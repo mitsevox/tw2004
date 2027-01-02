@@ -8,7 +8,7 @@ order	area	file	task	scope	state
 7	Cameras	GoDynamicCam.c	chunk 3/3	DynamicCam_MatchHeightDiff .. GameEffects_IsLetterboxOn	done
 8	Cameras	GoDynamicCam.c	whole-file review	the whole file	done
 9	Cameras	GoComicCam.c	pass	the whole file	done
-10	Cameras	GoCamCont.c	pass	the whole file	open
+10	Cameras	GoCamCont.c	pass	the whole file	done
 11	Cameras	gocamscripts.c	chunk 1/4	gocamscripts_StrippedFn .. CamScript_LerpCameras	open
 12	Cameras	gocamscripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	open
 13	Cameras	gocamscripts.c	chunk 3/4	CameraScript_CalculateShoulderShake .. CameraScript_KeepPointInView	open
@@ -72,10 +72,10 @@ order	area	file	task	scope	state
 69	Audio	hlaudvoice.c	pass	the whole file	done
 70	Audio	hlaudemitterpool.c	pass	the whole file	done
 71	Audio	hlaudemitter.c	pass	the whole file	done
-72	Audio	hlaudtrackseq.c	pass	the whole file	open
+72	Audio	hlaudtrackseq.c	pass	the whole file	done
 73	Audio	hlaudtrack.c	pass	the whole file	done
 74	Audio	hlaudsession.c	pass	the whole file	done
-75	Audio	hlaudtrackstm.c	pass	the whole file	open
+75	Audio	hlaudtrackstm.c	pass	the whole file	done
 76	Audio	GameAudio.c	chunk 1/3	Aud_InitOnce .. Gaud_ExitFE	open
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
 78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Aud_SesTmplOvrTrackRvbMode	open
@@ -106,7 +106,7 @@ order	area	file	task	scope	state
 104	Golfers	target.c	whole-file review	the whole file	open
 105	Golfers	stateFunc.c	chunk 1/3	stateFunc_StrippedFn .. STATEFUNC_ReplaySwingUpdate	open
 106	Golfers	stateFunc.c	chunk 2/3	STATEFUNC_ReplaySwingExit .. STATEFUNC_FadeToTapInInit	open
-107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. CameraController_DeInit	open
+107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. fn_80062DDC	open
 108	Golfers	stateFunc.c	whole-file review	the whole file	open
 109	Characters	hwsMaterial_Gc.c	pass	the whole file	done
 110	Characters	hwsOverride_Gc.c	pass	the whole file	done
@@ -151,18 +151,18 @@ order	area	file	task	scope	state
 148	The round	HoleScore.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_Vec3Sub	open
 149	The round	HoleScore.c	whole-file review	the whole file	open
 150	The round	GameHoleContests.c	pass	the whole file	done
-151	The round	GameMessages.c	pass	the whole file	open
+151	The round	GameMessages.c	pass	the whole file	done
 152	The round	GameRound.c	chunk 1/2	GM_Vec4Sub .. GM_UserHasEagledHole	open
 153	The round	GameRound.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendMessage31	open
 154	The round	GameRound.c	whole-file review	the whole file	open
-155	The round	GameUI.c	pass	the whole file	open
-156	The round	GameEffects.c	pass	the whole file	open
+155	The round	GameUI.c	pass	the whole file	done
+156	The round	GameEffects.c	pass	the whole file	done
 157	The round	GameMode.c	chunk 1/2	GameManager_StrippedFn .. GM_ShowPostShotAnimation	open
 158	The round	GameMode.c	chunk 2/2	GM_ShowPostShotCrowdFlyby .. GUI_ToggleMulligan	open
 159	The round	GameMode.c	whole-file review	the whole file	open
 160	Game modes	GameMode6.c	pass	the whole file	done
 161	Game modes	GameMode_Practice.c	pass	the whole file	done
-162	Game modes	GameMode26.c	pass	the whole file	open
+162	Game modes	GameMode26.c	pass	the whole file	done
 163	Game modes	GameModeDriverPGATour.c	chunk 1/2	GameModeDriverPGATour_Init .. GameModeDriverPGATour_GoToPlayoff	open
 164	Game modes	GameModeDriverPGATour.c	chunk 2/2	GM_PgaTourMode_GetNEvents .. GameModeDriverPGATour_GetUsersCurrentEventID	open
 165	Game modes	GameModeDriverPGATour.c	whole-file review	the whole file	open
@@ -182,10 +182,10 @@ order	area	file	task	scope	state
 179	Game modes	GameMode_Battle.c	pass	the whole file	done
 180	Game modes	GameMode12.c	pass	the whole file	done
 181	Game modes	GameMode_Skins.c	pass	the whole file	done
-182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	open
+182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	done
 183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	done
-184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	open
-185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	open
+184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	done
+185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	done
 186	Game modes	PlayNowMode.c	chunk 1/2	PlayNow_Init .. PlayNow_GetMedal	open
 187	Game modes	PlayNowMode.c	chunk 2/2	PlayNow_IsSpeedGolf .. PlayNow_SendMessage18	open
 188	Game modes	PlayNowMode.c	whole-file review	the whole file	open
@@ -193,8 +193,8 @@ order	area	file	task	scope	state
 190	Game modes	GameMode8.c	chunk 2/3	SpeedGolfPoints_ScoreHoleResult .. SpeedGolf_HoleOverInit	open
 191	Game modes	GameMode8.c	chunk 3/3	SpeedGolf_HoleOverUpdate .. SpeedGolf_Vec4Sub	open
 192	Game modes	GameMode8.c	whole-file review	the whole file	open
-193	Game modes	GameMode_SkillZoneTimed.c	pass	the whole file	open
-194	Game modes	GameMode22.c	pass	the whole file	open
+193	Game modes	GameMode_SkillZoneTimed.c	pass	the whole file	done
+194	Game modes	GameMode22.c	pass	the whole file	done
 195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	done
 196	Career	Calendar.c	pass	the whole file	done
 197	Career	LadderMap.c	pass	the whole file	done
@@ -211,7 +211,7 @@ order	area	file	task	scope	state
 208	Career	Earnings.c	chunk 3/4	GM_Earnings_CheckWinAllTournaments .. HighScoreRecords_GetSkillZoneRecordType	open
 209	Career	Earnings.c	chunk 4/4	Earnings_GetLongDriveRecordType .. Earnings_GetAwardMessageId	open
 210	Career	Earnings.c	whole-file review	the whole file	open
-211	Career	FE_Calendar.c	pass	the whole file	open
+211	Career	FE_Calendar.c	pass	the whole file	done
 212	Situation scripts and commentary	SitDevSignedValues.c	pass	the whole file	done
 213	Situation scripts and commentary	SitDevCommentaryZones.c	pass	the whole file	done
 214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	done
@@ -222,7 +222,6 @@ order	area	file	task	scope	state
 219	Situation scripts and commentary	event.c	whole-file review	the whole file	open
 220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
 221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	done
-222	Save data	user.c	pass	the whole file	done
 223	Save data	Common/Crypt/CryptXOR.c	pass	the whole file	done
 224	Save data	gbacable.c	chunk 1/2	Gba_CalcCheckByte .. Gba_StepPorts	open
 225	Save data	gbacable.c	chunk 2/2	fn_80123E34_Read .. Gba_UpdateLinkState	open
@@ -230,20 +229,20 @@ order	area	file	task	scope	state
 227	Save data	Common/Checksum/ChecksumCRC32.c	pass	the whole file	done
 228	Save data	TibExt.c	pass	the whole file	done
 228	Save data	SharedFileIOCallbacks.c	pass	the whole file	done
-229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	open
-230	Save data	EASB.c	pass	the whole file	open
-231	Save data	Common/TagFile/TagFile.c	pass	the whole file	open
+229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	done
+230	Save data	EASB.c	pass	the whole file	done
+231	Save data	Common/TagFile/TagFile.c	pass	the whole file	done
 232	Save data	MC.c	chunk 1/2	MC_LoadInitialUser .. MC_SaveUser	open
 233	Save data	MC.c	chunk 2/2	fn_800A1164 .. fn_800A27F4	open
 234	Save data	MC.c	whole-file review	the whole file	open
 235	Save data	MC_Gc.c	chunk 1/2	fn_8009CB9C .. fn_8009E360	open
 236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_pGetMC	open
 237	Save data	MC_Gc.c	whole-file review	the whole file	open
-238	Save data	EASportsBio.c	pass	the whole file	open
-239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	fn_8016CFF8_SetSaveDescriptor .. SFIOGetSessionInfo	open
-240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	fn_8016FBB8_DeleteStart .. SFIOGetHeaderSize	open
+238	Save data	EASportsBio.c	pass	the whole file	done
+239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	fn_8016CFF8_SetSaveDescriptor .. SFIOGetStorageMediaInfo	open
+240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetHeaderSize	open
 241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	open
-242	Save data	EASBStorage.c	chunk 1/3	fn_80127D84 .. fn_80129218	open
+242	Save data	EASBStorage.c	chunk 1/3	fn_80127D84 .. EASB_GameLevelToBioLevel	open
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. fn_8012B190	open
 244	Save data	EASBStorage.c	chunk 3/3	fn_8012B27C .. fn_8012CCCC	open
 245	Save data	EASBStorage.c	whole-file review	the whole file	open
@@ -252,11 +251,11 @@ order	area	file	task	scope	state
 248	Disc	DiscErrorMessages.c	pass	the whole file	done
 249	Movies	maddeca.c	pass	the whole file	done
 250	Movies	madidct.c	pass	the whole file	done
-251	Movies	LLVideo.c	pass	the whole file	open
+251	Movies	LLVideo.c	pass	the whole file	done
 252	Movies	LLPictInt.c	pass	the whole file	done
 253	Movies	LLPict_Gc.c	pass	the whole file	done
 254	Movies	rcmp_mad_codec.c	pass	the whole file	done
-255	Movies	maddec.c	pass	the whole file	open
+255	Movies	maddec.c	pass	the whole file	done
 256	Boot and game flow	ScreenClear.c	pass	the whole file	done
 257	Boot and game flow	GoHoleLoader.c	pass	the whole file	done
 258	Boot and game flow	globals.c	pass	the whole file	done
@@ -274,23 +273,24 @@ order	area	file	task	scope	state
 269	Shader objects and effects	GoShaderObjectCommon_TexAnimManager_Gc.c	pass	the whole file	done
 270	Shader objects and effects	GoShaderObjectCommon_MorphAnimManager_Gc.c	pass	the whole file	done
 270	Characters	SKA.c	pass	the whole file	done
-271	Shader objects and effects	UFstPart.c	pass	the whole file	open
+271	Shader objects and effects	UFstPart.c	pass	the whole file	done
 272	Shader objects and effects	GoShaderObject_PrelitTextured_Gc.c	pass	the whole file	done
 273	Shader objects and effects	GoShaderObject_PrelitTexturedLine_Gc.c	pass	the whole file	done
 274	Shader objects and effects	GoShaderObjectContainer_OBFData_Gc.c	pass	the whole file	done
 275	Shader objects and effects	PsMgr.c	pass	the whole file	done
 276	Shader objects and effects	weather.c	pass	the whole file	done
-277	Shader objects and effects	GoShaderObject_Rain_Gc.c	pass	the whole file	open
-278	Shader objects and effects	GoShaderObject_Particle_Gc.c	pass	the whole file	open
-279	Shader objects and effects	GoShaderObject_Grass_Gc.c	pass	the whole file	open
-280	Shader objects and effects	PsBallFx.c	pass	the whole file	open
+277	Shader objects and effects	GoShaderObject_Rain_Gc.c	pass	the whole file	done
+278	Shader objects and effects	GoShaderObject_Particle_Gc.c	pass	the whole file	done
+278	Core services	LLMem.c	pass	the whole file	done
+279	Shader objects and effects	GoShaderObject_Grass_Gc.c	pass	the whole file	done
+280	Shader objects and effects	PsBallFx.c	pass	the whole file	done
 281	Shader objects and effects	GoShaderObject_Glows_Gc.c	pass	the whole file	done
 281	Shader objects and effects	ColGlow.c	pass	the whole file	done
-282	Shader objects and effects	GoShaderObjectCommon_ShaderObjectsData_Gc.c	pass	the whole file	open
+282	Shader objects and effects	GoShaderObjectCommon_ShaderObjectsData_Gc.c	pass	the whole file	done
 283	Shader objects and effects	GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	pass	the whole file	done
 284	Shader objects and effects	GoShaderObject_PrelitRGBAUVAnimation_Gc.c	pass	the whole file	done
 284	Shader objects and effects	GoShaderObject_PrelitTexturedMorph_Gc.c	pass	the whole file	done
-285	Shader objects and effects	GoShaderObject_PrelitUVAnimation_Gc.c	pass	the whole file	open
+285	Shader objects and effects	GoShaderObject_PrelitUVAnimation_Gc.c	pass	the whole file	done
 286	Shader objects and effects	unsorted/sweep_800977CC.c	fold	prove its file and fold it in	done
 287	Shader objects and effects	unsorted/sweep_80070168.c	fold	prove its file and fold it in	done
 288	Shader objects and effects	unsorted/sweep_8009554C.c	fold	prove its file and fold it in	done
@@ -300,40 +300,40 @@ order	area	file	task	scope	state
 292	Rendering	GoFrameBuf.c	pass	the whole file	done
 293	Rendering	GoRenderSurface.c	pass	the whole file	done
 294	Rendering	GoFog.c	pass	the whole file	done
-295	Rendering	LLFont.c	pass	the whole file	open
+295	Rendering	LLFont.c	pass	the whole file	done
 296	Rendering	RenderAccessors.c	pass	the whole file	done
 297	Rendering	LLTexGrp.c	pass	the whole file	done
 298	Rendering	SunFlr_Gc.c	pass	the whole file	done
 299	Rendering	LLDisp_Gc.c	pass	the whole file	done
-300	Rendering	LLTex.c	pass	the whole file	open
+300	Rendering	LLTex.c	pass	the whole file	done
 301	Rendering	SFXGlow.c	pass	the whole file	done
 302	Rendering	GoCamera.c	pass	the whole file	done
-303	Rendering	LLObj_Gc.c	pass	the whole file	open
+303	Rendering	LLObj_Gc.c	pass	the whole file	done
 304	Rendering	UFont.c	pass	the whole file	done
-305	Rendering	GoLighting.c	pass	the whole file	open
+305	Rendering	GoLighting.c	pass	the whole file	done
 306	Rendering	UObject3D.c	pass	the whole file	done
 307	Rendering	GxUtil.c	pass	the whole file	done
-308	Rendering	GoRenderCtx_Gc.c	pass	the whole file	open
-309	Rendering	LLDynTex.c	pass	the whole file	open
+308	Rendering	GoRenderCtx_Gc.c	pass	the whole file	done
+309	Rendering	LLDynTex.c	pass	the whole file	done
 310	Rendering	GlowMgr.c	pass	the whole file	done
 311	Rendering	BallGlow.c	pass	the whole file	done
 312	Rendering	GoLightFogEnv.c	pass	the whole file	done
 313	Rendering	LLDisSt_Gc.c	pass	the whole file	done
 314	Rendering	GoBallShadow.c	pass	the whole file	done
 315	Rendering	goballfx.c	pass	the whole file	done
-316	Rendering	SunFlr.c	pass	the whole file	open
+316	Rendering	SunFlr.c	pass	the whole file	done
 317	Rendering	LLPrims_Gc.c	pass	the whole file	done
-318	Rendering	GoGreenGrid.c	pass	the whole file	open
+318	Rendering	GoGreenGrid.c	pass	the whole file	done
 319	Rendering	DepthField.c	pass	the whole file	done
 320	Rendering	GoBreakLine.c	pass	the whole file	done
-321	Rendering	GoPostFx.c	pass	the whole file	open
-322	Rendering	shadow.c	pass	the whole file	open
+321	Rendering	GoPostFx.c	pass	the whole file	done
+322	Rendering	shadow.c	pass	the whole file	done
 323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_StrippedFn .. Ter_LODStepsFromDistances	open
 324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_StrippedFn4 .. Ter_SetObjectRenderState	open
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdAnimation .. Ter_DrawGrassPatchesPass3	open
 326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. CharacterRender_RenderSetup	open
 327	Rendering	GoTerrain.c	whole-file review	the whole file	open
-328	Rendering	GoGrass.c	pass	the whole file	open
+328	Rendering	GoGrass.c	pass	the whole file	done
 329	Rendering	unsorted/sweep_8009B314.c	fold	prove its file and fold it in	done
 330	Rendering	unsorted/code_800080D0.c	fold	prove its file and fold it in	done
 331	Rendering	unsorted/sweep_800136F4.c	fold	prove its file and fold it in	done
@@ -342,20 +342,20 @@ order	area	file	task	scope	state
 334	EA UI Studio library	UISError.c	pass	the whole file	done
 335	EA UI Studio library	UISActionProcess.c	pass	the whole file	done
 336	EA UI Studio library	UISEvent.c	pass	the whole file	done
-337	EA UI Studio library	UISUtils.c	pass	the whole file	open
+337	EA UI Studio library	UISUtils.c	pass	the whole file	done
 338	EA UI Studio library	UIStudio.c	chunk 1/1	_ParseInitialize .. UISUpdateVisibility	open
 339	EA UI Studio library	UIStudio.c	whole-file review	the whole file	open
 340	EA UI Studio library	UISStack.c	chunk 1/1	_UISPatchFncPC .. UISStackProcess	open
 341	EA UI Studio library	UISStack.c	whole-file review	the whole file	open
 342	Front end and UI	uiTransform.c	pass	the whole file	done
 343	Front end and UI	FEObject.c	pass	the whole file	done
-344	Front end and UI	uiObject.c	pass	the whole file	open
+344	Front end and UI	uiObject.c	pass	the whole file	done
 345	Front end and UI	uiPicture.c	pass	the whole file	done
 346	Front end and UI	StartupMessages.c	pass	the whole file	done
 347	Front end and UI	uiEATrax.c	pass	the whole file	done
 348	Front end and UI	FE_LogoDesign.c	pass	the whole file	done
 349	Front end and UI	uiText.c	pass	the whole file	done
-350	Front end and UI	PasswordManager.c	pass	the whole file	open
+350	Save data	user.c	pass	the whole file	done
 351	Front end and UI	uiLoadFile.c	pass	the whole file	done
 352	Front end and UI	fe_craputils.c	pass	the whole file	done
 353	Front end and UI	GameUICommands.c	chunk 1/4	IG_RunGameMessage .. GM_vClosePauseMenu	open
@@ -368,8 +368,8 @@ order	area	file	task	scope	state
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	open
 361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open
 362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	open
-363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	open
-364	Front end and UI	uiProcessPolygon.c	pass	the whole file	open
+363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	done
+364	Front end and UI	uiProcessPolygon.c	pass	the whole file	done
 365	Front end and UI	FEgolferanim.c	chunk 1/3	FE_CharMgrInit .. FE_vUpdateGolferAll	open
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	open
 367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. FE_Vec4Sub	open
@@ -389,10 +389,14 @@ order	area	file	task	scope	state
 381	Front end and UI	FE_MessageTable.c	chunk 7/8	GM_vSetCustomRoundSlot .. GM_vGbaIsLinkFailed	open
 382	Front end and UI	FE_MessageTable.c	chunk 8/8	GM_vGbaResumeLink .. MC_CallActionFnSave	open
 383	Front end and UI	FE_MessageTable.c	whole-file review	the whole file	open
-384	Front end and UI	uiProcessInterface.c	pass	the whole file	open
+384	Front end and UI	uiProcessInterface.c	pass	the whole file	done
+391	Front end and UI	FE_TrophyRoom.c	pass	the whole file	done
 385	Unplaced	unsorted/sweep_8003944C.c	fold	prove its file and fold it in	done
 386	Unplaced	unsorted/sweep_80095780.c	fold	prove its file and fold it in	done
 387	Unplaced	unsorted/sweep_80095798.c	fold	prove its file and fold it in	done
 388	Unplaced	unsorted/sweep_800957B0.c	fold	prove its file and fold it in	done
 389	Unplaced	unsorted/sweep_80095744.c	fold	prove its file and fold it in	done
 390	Unplaced	unsorted/sweep_800957D8.c	fold	prove its file and fold it in	done
+391	Core services	LLInput.c	pass	the whole file	done
+392	Core services	ObjCounter.c	pass	the whole file	done
+393	Core services	RPN.c	pass	the whole file	done

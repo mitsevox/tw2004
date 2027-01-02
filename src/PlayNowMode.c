@@ -151,9 +151,9 @@ void PlayNow_SelectGroup(int nGroup) {
     gPlayNowSelectedChallenge = i;
 }
 
-// The number of challenge groups the menu lists: 29, as many as SaveProfile.aMedal has entries.
+// The number of challenge groups the menu lists.
 s32 PlayNow_GetNumGroups(void) {
-    return 29;
+    return SAVE_NUM_CHALLENGE_GROUPS;
 }
 
 void PlayNow_RegisterStreamClients(void) {
@@ -620,11 +620,11 @@ s32 gPlayNowMedalMessages[3][3] = {
     {6, 7, 8},
 };
 
-// Queues a message for medal nMedal (0 best .. 2): one of its three ids in gPlayNowMedalMessages,
-// picked at random, as GUI message kind 7.
+// Queues a message for medal nMedal (0 best .. 2): one of its three in gPlayNowMedalMessages, picked at
+// random.
 static void PlayNow_QueueMedalMessage(int nMedal) {
     s32 nMsg = gPlayNowMedalMessages[nMedal][Misc_RandFunc(RANDOM_GAME) % 3];
-    GUI_QueueMessage(7, nMsg, 0, 0);
+    GUI_QueUIMessageMessage(GUI_QUEUE_MEDAL, nMsg, 0, 0);
 }
 
 // Mode 5's end of game (pfnEndGame): the played mode's own end game runs first. Then, outside a
@@ -668,25 +668,26 @@ static void PlayNow_EndGame(void) {
                 if (nMoney) {
                     switch (nMedal) {
                     case 0:
-                        GUI_QueueMessage(0, 0x6F, nMoney, nProfile);
+                        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_GOLD_MEDAL, nMoney, nProfile);
                         break;
                     case 1:
-                        GUI_QueueMessage(0, 0x70, nMoney, nProfile);
+                        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_SILVER_MEDAL, nMoney, nProfile);
                         break;
                     case 2:
-                        GUI_QueueMessage(0, 0x71, nMoney, nProfile);
+                        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_BRONZE_MEDAL, nMoney, nProfile);
                         break;
                     }
                 }
                 GM_Earnings_AwardMoney(0, nMoney, (CourseMoneyTracking*)aOut);
                 if (PlayNow_GetCalendarFlag() && Earnings_IsTourAwardEarned(0, 0x1C)
                     && GM_Earnings_AwardTrophyBall(0, 0x1C)) {
-                    GUI_QueueMessage(6, 0x1C, gEarningsTable.nCalendarMedalPrize, nProfile);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, 0x1C, gEarningsTable.nCalendarMedalPrize,
+                                            nProfile);
                     GM_Earnings_AwardMoney(0, gEarningsTable.nCalendarMedalPrize, 0);
                     gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nCalendarMedalPrize;
                 }
                 if (PlayNow_HasAllMedals(nProfile) && GM_Earnings_AwardTrophyBall(0, 0xC)) {
-                    GUI_QueueMessage(2, 0xC, gEarningsTable.nAllMedalsPrize, nProfile);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, 0xC, gEarningsTable.nAllMedalsPrize, nProfile);
                     GM_Earnings_AwardMoney(0, gEarningsTable.nAllMedalsPrize, 0);
                     gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nAllMedalsPrize;
                 }
@@ -695,15 +696,15 @@ static void PlayNow_EndGame(void) {
     }
 }
 
-// Whether profile nProfile has a medal in every one of the 29 challenge groups (no aMedal is 3) and
-// a TOUR card (level 1 or more).
+// Whether profile nProfile has a medal in every challenge group (no aMedal is 3) and a TOUR card
+// (level 1 or more).
 static u8 PlayNow_HasAllMedals(int nProfile) {
     SaveProfile* p = &gpSaveData[nProfile];
     int i;
     if (p->nTourCardLevel < 1) {
         return 0;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (p->aMedal[i] == CHALLENGE_MEDAL_NONE) {
             return 0;
         }
@@ -1238,7 +1239,7 @@ void PlayNow_Restart(void) {
     gCurChallenge = gPlayNowSelectedChallenge;
     GM_EndOfGolferTurn(0);
     gpGame->pfnRestartHole();
-    GameMsg_SetPending(2);
+    GameMsg_SetPending(GAMEMSG_PENDING_HOLE_RESTARTED);
     GM_ClearDataForNewGame();
     if (GM_Currently_RealtimeMode()) {
         GameModeDriverRTE_StartEvent();

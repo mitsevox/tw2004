@@ -1,6 +1,5 @@
-// SunFlr.c: the sun flare. It is set up for the players' views. Each frame, except in rain that is
-// not on its last hole, it measures how much of the sun each one sees, but nothing in this game
-// draws it.
+// SunFlr.c: the sun flare. It is set up for the players' views, and measures how much of the sun each
+// one sees as the view's glows are updated (GlowMgr.c). Nothing in this game draws the flare.
 
 #include "glows.h"
 #include "camera.h"
@@ -320,9 +319,8 @@ SF_SSunFlareListForFlares gSunFlareFlareLists[SUNFLARE_NUM_LISTS] = {
     }, 37 },
 };
 
-// Builds the outline of the whole screen that a flash from the sun would be drawn with: points every
-// tenth of a side, going round from (0, 1) and back to it, all with color 0. Vertex 0 is not
-// filled.
+// Builds the outline of the whole screen: points every tenth of a side, going round from (0, 1) and
+// back to it, all with color 0. Vertex 0 is not filled. Nothing draws the outline.
 static void SF_vBuildSaturationPolys(void) {
     int iPointCnt;
     int iPoint;
@@ -375,7 +373,7 @@ static void SF_vBuildSaturationPolys(void) {
     }
     LLMath_CopyVec(gpSunFlareMgr->aSaturationVerts[1], gpSunFlareMgr->aSaturationVerts[iPointCnt]);
     LLMath_CopyVec(gpSunFlareMgr->aSaturationColors[1], gpSunFlareMgr->aSaturationColors[iPointCnt]);
-    gpSunFlareMgr->nNumSaturationVerts = iPointCnt + 1;
+    gpSunFlareMgr->nUnreadNumSaturationVerts = iPointCnt + 1;
 }
 
 // Sets the sun flare up, and on, for the given number of views, with a pale yellow sun until a
@@ -394,8 +392,8 @@ void SF_vInitModule(s32 iNumberOfViewports_p) {
     gpSunFlareMgr->fUnread1 = 0.0f;
     gpSunFlareMgr->fUnread2 = 1.0f;
     gpSunFlareMgr->pSunLists = gSunFlareSunLists;
-    gpSunFlareMgr->pGlowLists = gSunFlareGlowLists;
-    gpSunFlareMgr->pFlareLists = gSunFlareFlareLists;
+    gpSunFlareMgr->pUnreadGlowLists = gSunFlareGlowLists;
+    gpSunFlareMgr->pUnreadFlareLists = gSunFlareFlareLists;
     for (iList = 0; iList < SUNFLARE_NUM_LISTS; iList++) {
         gpSunFlareMgr->aMaxSunRadii[iList] = 0.0f;
         spSunFlareListForSun = &gpSunFlareMgr->pSunLists[iList];
@@ -411,8 +409,8 @@ void SF_vInitModule(s32 iNumberOfViewports_p) {
     for (iViewport = 0; iViewport < iNumberOfViewports_p; iViewport++) {
         spSunFlareViewportInfo = &gpSunFlareMgr->viewportInfo[iViewport];
         SF_vPlatformVPInit(iViewport, spSunFlareViewportInfo);
-        spSunFlareViewportInfo->aZBufferCoverages[0] = 0.0f;
-        spSunFlareViewportInfo->aZBufferCoverages[1] = 0.0f;
+        spSunFlareViewportInfo->aUnreadZBufferCoverages[0] = 0.0f;
+        spSunFlareViewportInfo->aUnreadZBufferCoverages[1] = 0.0f;
         spSunFlareViewportInfo->bUnread = 1;
     }
     SF_vEnableSunFlare(1);
@@ -449,9 +447,9 @@ void SF_vDownloadZBufferData(void) {
     }
 }
 
-// A view's update: finds the sun on the view's screen, works out how much of it shows from a depth
-// copy made on an earlier field, and copies the depth round it for a later one. The sizes it reads
-// first are not used.
+// A view's update: finds the sun on the view's screen, works out how much of it shows from the depth
+// copy made three frames ago, and copies the depth round it for three frames on. The sizes it reads
+// first, and the answer, are not used.
 void SF_vUpdateSunFlare(s32 iViewportID) {
     VM_SViewport* pViewport;
     FB_SFrameBuffer* pFrameBuffer;
@@ -468,11 +466,11 @@ void SF_vUpdateSunFlare(s32 iViewportID) {
     pMgr = gpSunFlareMgr;
     if (pMgr->bEnabled) {
         spSunFlareViewportInfo = &pMgr->viewportInfo[iViewportID];
-        spSunFlareViewportInfo->bSunInFront = RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
+        spSunFlareViewportInfo->bUnreadSunInFront = RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
                 ViewController_GetRenderContext(iViewportID), pMgr->vSunPosition,
                 &spSunFlareViewportInfo->fSunX, &spSunFlareViewportInfo->fSunY,
                 &spSunFlareViewportInfo->fSunZ);
-        spSunFlareViewportInfo->aZBufferCoverages[1 - (gDispFrameCount & 1)] =
+        spSunFlareViewportInfo->aUnreadZBufferCoverages[1 - (gDispFrameCount & 1)] =
                 SF_fComputeZBufferCoverage(iViewportID, spSunFlareViewportInfo);
         SF_vCopyZBufferZone(iViewportID);
     }

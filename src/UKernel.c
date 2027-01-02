@@ -425,7 +425,7 @@ void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup) {
     if (pRef != NULL) {
         pRef->pModel->fRadius = pRef->pModel->apLod[0]->pInfo->fRadius;
         Object_Init(&pObj->obj, pRef->pModel, nObjFlags);
-        Vec3Copy(pObj->obj.pModel->apLod[0]->pInfo->vCenter, pObj->obj.pModel->vUnreadCenter);
+        vec4flt_Copy3(pObj->obj.pModel->apLod[0]->pInfo->vCenter, pObj->obj.pModel->vUnreadCenter);
     } else {
         Object_Init(&pObj->obj, NULL, nObjFlags);
     }

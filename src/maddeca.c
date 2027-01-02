@@ -20,7 +20,7 @@ static void discardbits(int bits) {
     if (madbitcount < 16) {
         madshiftreg |= MAD_ReadLittleEndian(maddataptr, 2) << (16 - madbitcount);
         madbitcount += 16;
-        maddataptr += 2;
+        maddataptr++;
     }
 }
 
