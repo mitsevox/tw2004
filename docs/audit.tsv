@@ -176,7 +176,6 @@ Skin.c	open
 SkinBurn.c	done	d5de21af	claude-review
 SkinMorph.c	done	00674a04	claude-review
 SkinPart.c	open		
-SkinUtil.c	done	83bbdccf	claude-review
 SpudUI.c	done	30432b25	claude-review
 StartupMessages.c	done	0006c90c	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review

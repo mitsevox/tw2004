@@ -721,14 +721,7 @@ extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet make
                                         // view in split screen (Character.pClubSet;
                                         // Character_FreeClubSkinSets frees them)
 
-// ---- a skin's default pose, its pose's morph weights, freeing it (SkinUtil.c) ----
-void  SKN_InitDefaultPose(Skin* pSkin, TSkeleton* pSkeleton, int skelOffset, int skelOffsetStart);
-void  SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose);
-void  SKN_Free(Skin* pSKN);
-void  SKN_FreeDescChannelData(SkinDesc* pDesc);
-
-
-// ---- making a skin and building its matrices (Skin.c) ----
+// ---- making a skin, posing it and freeing it (Skin.c) ----
 Skin* SKN_Create(u8* pData, u8 bHighMem);               // from its file
 s32   SKN_AllocRenderData(Skin* pSkin, u8 bInitParts);  // what posing and drawing it needs
 s32   SKN_FreeRenderData(Skin* pSkin);
@@ -737,6 +730,10 @@ void  SKN_Shutdown(void);
 void  SKN_BeginFrame(void);                             // each frame, before the characters are posed
 void  SKN_BuildMatrices(Skin* pSkin, TSkeleton* pCharModel, int nSkip, int nFirst, int nView);
 void  SKN_SetChannelMatrices(Skin* pSkin, int nView);
+void  SKN_InitDefaultPose(Skin* pSkin, TSkeleton* pSkeleton, int skelOffset, int skelOffsetStart);
+void  SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose);
+void  SKN_Free(Skin* pSKN);
+void  SKN_FreeDescChannelData(SkinDesc* pDesc);
 
 // ---- posing and drawing the characters (CharRend.c) ----
 void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
