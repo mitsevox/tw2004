@@ -3,7 +3,7 @@
 
 // EA's UI Studio library: the runtime the menu screens are built on. It keeps the loaded screens, a stack of
 // pending actions, and "rate functions" that move a screen variable towards a target over a set time. The
-// comments in the UIS sources call a control (UISControlT) a node.
+// comments in UIStudio.c and UISUtils.c call a control (UISControlT) a node.
 
 #include "game_types.h"
 #include "platform.h"

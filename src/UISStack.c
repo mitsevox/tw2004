@@ -30,9 +30,10 @@ static UISParamT uisFormatStringStack[UISSTACK_MAX_FORMAT_PARAMS];
     } while (0)
 
 // Runs a screen's script from pStackState->pPC: byte code that works on a stack of 32-bit words (ints,
-// floats and pointers) growing up from pStackState->pStack, where the script's caller has put its
-// arguments. Returns UISPROCESS_CONTINUE at the script's end, or UISPROCESS_DOMODAL when the script waits
-// for another screen: UISInternalUnloadModal then runs it on from the ModalStack record made here.
+// floats and pointers). pStackState->pStack is the next free word; the arguments the script's caller
+// pushed lie below it, from pBeginStack up. Returns UISPROCESS_CONTINUE at the script's end, or
+// UISPROCESS_DOMODAL when the script waits for another screen: UISInternalUnloadModal then runs it on from
+// the ModalStack record made here.
 s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState, UISScreenT* pScreen,
                    UISControlInfoT* pControlInfo) {
     s32* pStack;
@@ -812,7 +813,6 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             u32 b;
             u32 c;
             u32 d;
-            s32 n;
 
             a = *pStackState->pPC;
             pStackState->pPC++;
