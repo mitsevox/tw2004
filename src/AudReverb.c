@@ -85,7 +85,7 @@ u8 Rvb_InitModule(void) {
 }
 
 // The reverb's step in Ses_Init: picks the session's effect. The front end, and a round before
-// its first hole is loaded, get the short reverb. The third hole of course 7 (the target games) gets
+// its first hole is loaded, get the short reverb. The third hole of COURSE_SKILLZ (the target games) gets
 // the long reverb, every other hole the echo.
 // Always 1.
 u8 Rvb_InitSession(u8 nSession, u8 nSubsession) {

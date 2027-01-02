@@ -13,10 +13,10 @@ Sweep files (src/unsorted) are skipped. The goal is zero of all four; merges may
 
     python tools/quality/typeaudit.py --layout           struct types with the same layout under
     python tools/quality/typeaudit.py --layout --count   different names (one number; not a gate yet)
-Two names for one layout (TourStats in save.h, PgaStatCounts in pgatoursim.h) are the same drift
-as a type defined twice, only harder to see. Offsets and sizes are measured by the compiler
-(headers, and each .c's own types); fields named unk*/pad* are ignored, and an array's elements
-count for overlap but not as agreement (u32 a[20] fits any run of words)."""
+Two names for one layout are the same drift as a type defined twice, only harder to see. Offsets
+and sizes are measured by the compiler (headers, and each .c's own types); fields named unk*/pad*
+are ignored, and an array's elements count for overlap but not as agreement (u32 a[20] fits any run
+of words)."""
 import collections, pathlib, re, struct, sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]   # the checkout this script lives in

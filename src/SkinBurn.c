@@ -271,7 +271,7 @@ static void SkinBurn_BurnModel(Skin* pSkin, HwsBurn* pBurn) {
 // Gives a material entry the texture, and the texture scale and offset, of the sets chosen for the skin,
 // and makes that final: the burnt entry no longer looks them up. The burn calls it on each entry.
 static void SkinBurn_BakeMaterialEntryCallback(Skin* pSkin, SkinMaterialEntry* pEntry) {
-    SkinPart_ApplySetsToMaterialEntry(pSkin, pEntry, NULL, NULL, 0);
+    SkinPart_ApplySetsToMaterialEntry(pSkin, pEntry, NULL, NULL, SKINCHOICE_DRAWN);
     pEntry->uFlags &= ~SKINMATERIALENTRY_UV_FROM_SETS;
     pEntry->nUVTransforms = 0;
 }
@@ -300,9 +300,9 @@ void SkinBurn_BurnSkin(Skin* pSkin, s32* aAllVariantParts, s32* aKeptMorphs) {
             if (i == aAllVariantParts[j]) break;
         }
         if (aAllVariantParts[j] < 0) {
-            HwsBurn_SetPartVariant(pBurn, i, SkinPart_GetPartVariant(pSkin, i, 0));
+            HwsBurn_SetPartVariant(pBurn, i, SkinPart_GetPartVariant(pSkin, i, SKINCHOICE_DRAWN));
         }
-        HwsBurn_SetPartOption(pBurn, i, SkinPart_GetPartOption(pSkin, i, 0));
+        HwsBurn_SetPartOption(pBurn, i, SkinPart_GetPartOption(pSkin, i, SKINCHOICE_DRAWN));
     }
 
     nCount = SkinMorph_GetNumTargets(pSkin->pModel->pDesc);

@@ -1,23 +1,18 @@
-// MC_Gc.c: the GameCube memory card layer under MC.c: mounting, checking and formatting the cards
-// and reading and writing the save file through the CARD library, turning its results into the
-// game's error codes, and keeping what it learns about each card in gMCCards
-// (include/core/memcard.h).
-//
-// The CARD library calls take the port through an int copy, nChan (and fn_8009E280 its file
-// number, nFileNo). The copies do nothing, but EA's code evidently had them: the int-to-long copy
-// is what the original's register use shows (fake match: nothing else reproduces it).
+// MC_Gc.c: the GameCube side of the memory card code: mounts, checks and formats the cards, reads and
+// writes files on them through the CARD library, and keeps what it learns about each card in gMCCards.
+// MC.c, the game side, works on top of it.
 
 #include "core/memcard.h"
 #include "frontend/fe.h"
 #include "core/goaram.h"
 #include "core/easb.h"
 
-static void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult);
-static void fn_8009DCE8(void);
+static void MC_ProcessMountResult(s32 port, s32 slot, s32 nResult);
+static void MC_ProcessMountResult_Empty(void);
 static void fn_8009EB30(TStreamData* pObject);
 static void fn_8009EB38(TStreamData* pObject);
 static void MC_OnBusy(s32 nPort, s32 nSlot);
-static s32  fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat);
+static s32  MC_CardGetStatus(s32 port, s32 slot, s32 nFile, CARDStat* pStat);
 static s32  fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName);
 static s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
 static s32  fn_8009EF68(s32 nPort, s32 nSlot);
@@ -27,22 +22,22 @@ void* gpMCCardWorkArea = gMCCardWorkArea;
 u8    gbMCUnreadSeekFromStart = 1;
 s32   gMCCurrentFile = -1;
 
-u8    gMCCardWorkArea[0xA000];
-CARDStat gMCFoundFiles[127];
-CARDFileInfo gMCOpenFiles[127];
+u8    gMCCardWorkArea[CARD_WORKAREA_SIZE];
+CARDStat gMCFoundFiles[CARD_MAX_FILE];
+CARDFileInfo gMCOpenFiles[CARD_MAX_FILE];
 
 u8    gbMCMultitapPluggedIn[MC_NUM_PORTS];
 s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS];
 s32   gMCCurrentFileType;
 s32   gMCLastSavedProfile;
 s32   gMCNumEATitles;
-MCEagmEntry* gpMCEATitles;
-SaveImage* gpMCReplayReadImage;
-SaveImage* gpMCReadImage;
-SaveImage* gpMCUserReadImage;
-SaveImage* gpMCReplayWriteImage;
-SaveImage* gpMCWriteImage;
-SaveImage* gpMCUserWriteImage;
+MC_EATITLEINFO_t* gpMCEATitles;
+MC_SAVEFILE_t* gpMCReplayReadImage;
+MC_SAVEFILE_t* gpMCReadImage;
+MC_SAVEFILE_t* gpMCUserReadImage;
+MC_SAVEFILE_t* gpMCReplayWriteImage;
+MC_SAVEFILE_t* gpMCWriteImage;
+MC_SAVEFILE_t* gpMCUserWriteImage;
 u8    gbMCCardIOError[8];               // only [0] and [1] are used
 s32   gMCEASBFile;
 s32   gMCFilePosition;
@@ -53,15 +48,15 @@ TStreamData* gpMCIconObject;
 s32   gMCUnreadOperationSize;
 s32   gMCNumFoundFiles;
 
-// Before a mount, read, write, delete or format: note the operation's size (gMCUnreadOperationSize)
-// and the CARD library's transfer count so far (nXferStart).
-static void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
-    gMCCards[nPort][nSlot].nXferStart = CARDGetXferredBytes(nPort);
-    gMCUnreadOperationSize = nSize;
+// Notes the size of an operation about to start, and how many bytes the CARD library has moved so far.
+// Nothing reads either.
+static void MC_RecordOperationStart(s32 port, s32 slot, s32 size) {
+    gMCCards[port][slot].nUnreadXferStart = CARDGetXferredBytes(port);
+    gMCUnreadOperationSize = size;
 }
 
-// Park the save file images: take the ARAM once, allocate both images, then let MC_ParkSaveImages copy
-// the first to ARAM and free both.
+// Takes the ARAM the first save file image is parked in, and allocates both images; MC_ParkSaveImages then
+// copies the first to the ARAM and frees both until a card is mounted.
 void MC_Init(void) {
     gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
     if (gMCSaveAramAddress == 0) {
@@ -76,8 +71,8 @@ void MC_Init(void) {
     MC_ParkSaveImages();
 }
 
-// Free the icon and banner objects, MC.c's 'eagm' list (MC_FreeEAGameList), the first image and the
-// ARAM. The second image is not freed.
+// Frees the icon and banner objects, the list of EA's games and the ARAM, and the first save file image when
+// the images are not parked.
 void MC_DeInit(void) {
     if (gpMCIconObject != NULL) {
         Circular_MemFreeFunc(gpMCIconObject);
@@ -100,40 +95,38 @@ void MC_DeInit(void) {
     }
 }
 
-// Reset: gbMCMultitapPluggedIn 0 and gMCUnreadSlotsPerPort 1 for both ports, no I/O error noted
-// (gbMCCardIOError); then mount slot 0 of each port once and unmount it again, which notes what is in
-// it.
+// Starts the card work from scratch: one slot a port, no multitap and no I/O error noted; then looks at the
+// card in each port.
 void MC_Connect(void) {
-    int i;
+    int port;
     gbMCMultitapPluggedIn[0] = 0;
     gbMCMultitapPluggedIn[1] = 0;
     gMCUnreadSlotsPerPort[0] = 1;
     gMCUnreadSlotsPerPort[1] = 1;
     gbMCCardIOError[0] = 0;
     gbMCCardIOError[1] = 0;
-    for (i = 0; i < MC_NUM_PORTS; i++) {
-        fn_8009DCEC(i, 0);
+    for (port = 0; port < MC_NUM_PORTS; port++) {
+        MC_RefreshCardState(port, 0);
     }
 }
 
-// Empty on the GameCube. The menus and the start-up checks call it when their card work is done;
-// that work begins with MC_Connect or MC_ConnectCard.
+// Ends the card work MC_Connect or MC_ConnectCard started. Empty on the GameCube.
 void MC_Disconnect(void) {
 }
 
-// Looks at the card in nPort, nSlot once (mounts it, notes the result, unmounts it) so its noted
-// state is fresh; the menus call it before a card operation.
-void MC_ConnectCard(s32 nPort, s32 nSlot) {
-    fn_8009DCEC(nPort, nSlot);
+// Looks at one card, so that what gMCCards says about it is fresh; the menus and the round's screens call
+// it before they ask about a card.
+void MC_ConnectCard(s32 port, s32 slot) {
+    MC_RefreshCardState(port, slot);
 }
 
-// Rename file pOldName on the card to pNewName.
-static s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* pNewName) {
-    int nChan = nPort;
+// Renames file pOldName on the card to pNewName.
+static s32 MC_CardRename(s32 port, s32 slot, const char* pOldName, const char* pNewName) {
+    int nChan = port;
     s32 nResult;
     CARDRenameAsync(nChan, pOldName, pNewName, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
         Gaud_Cycle();
     }
@@ -141,7 +134,7 @@ static s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* p
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
@@ -152,7 +145,7 @@ static s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* p
     case CARD_RESULT_NAMETOOLONG:
         return MC_ERR_NAMETOOLONG;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -161,27 +154,27 @@ static s32 fn_8009CDA0(s32 nPort, s32 nSlot, const char* pOldName, const char* p
     }
 }
 
-// Open file pName on the card into pFile.
-static s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pFile) {
+// Opens file name on the card into pFile.
+static s32 MC_CardOpen(int port, s32 slot, const char* name, CARDFileInfo* pFile) {
     s32 nResult;
-    int nChan = nPort;
+    int nChan = port;
     do {
         Gaud_Cycle();
-        nResult = CARDOpen(nChan, pName, pFile);
+        nResult = CARDOpen(nChan, name, pFile);
         GO_vMinimalMainLoop();
     } while (nResult == CARD_RESULT_BUSY);
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nChan][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nChan][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_BROKEN:
-        gMCCards[nChan][nSlot].uFlags |= MC_CARD_BROKEN;
+        gMCCards[nChan][slot].uFlags |= MC_CARD_BROKEN;
         return MC_ERR_BROKEN;
     default:
         return MC_ERR_UNKNOWN;
@@ -190,8 +183,7 @@ static s32 MC_CardOpen(int nPort, s32 nSlot, const char* pName, CARDFileInfo* pF
     }
 }
 
-// Close pFile.
-static s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
+static s32 MC_CardClose(s32 port, s32 slot, CARDFileInfo* pFile) {
     s32 nResult;
     do {
         Gaud_Cycle();
@@ -202,7 +194,7 @@ static s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     default:
         return MC_ERR_UNKNOWN;
@@ -211,214 +203,217 @@ static s32 MC_CardClose(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     }
 }
 
-// See whether there is a card in the port, and note its size and sector size.
-static s32 MC_CardProbe(s32 nPort, s32 nSlot) {
+// Looks whether there is a memory card in the port, and notes its size and sector size.
+static s32 MC_CardProbe(s32 port, s32 slot) {
     s32 nMemSize;
     s32 nSectorSize;
     s32 nResult;
-    gMCCards[nPort][nSlot].nSectorSize = 0;
-    gMCCards[nPort][nSlot].nMemSize = 0;
-    gMCCards[nPort][nSlot].uFlags |= MC_CARD_PRESENT;
+    gMCCards[port][slot].nSectorSize = 0;
+    gMCCards[port][slot].nMemSize = 0;
+    gMCCards[port][slot].uFlags |= MC_CARD_PRESENT;
     do {
         Gaud_Cycle();
-        nResult = CARDProbeEx(nPort, &nMemSize, &nSectorSize);
+        nResult = CARDProbeEx(port, &nMemSize, &nSectorSize);
         GO_vMinimalMainLoop();
     } while (nResult == CARD_RESULT_BUSY);
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_WRONGDEVICE:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_WRONGDEVICE;
+        gMCCards[port][slot].uFlags |= MC_CARD_WRONGDEVICE;
         return MC_ERR_WRONGDEVICE;
     default:
         return MC_ERR_UNKNOWN;
     case CARD_RESULT_READY:
-        gMCCards[nPort][nSlot].nSectorSize = nSectorSize;
-        gMCCards[nPort][nSlot].nMemSize = nMemSize;
+        gMCCards[port][slot].nSectorSize = nSectorSize;
+        gMCCards[port][slot].nMemSize = nMemSize;
         return 0;
     }
 }
 
-// The space a save of kind nKind (MC_FileTypeE) needs: 40 when its file is not on the card yet (the EA
-// Sports Bio's own size for that kind), else 0; 40 also when there is no card. Mounts the card for the
-// look if needed.
-s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
-    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
-    u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
+// The blocks a save of kind eType needs on the card: 0 when its file is there, else the save file's or the
+// EA Sports Bio's size. With no card noted in the slot, or port and slot -1, it is the save file's size
+// for every kind; with a card that cannot be looked at or mounted it is 0. Mounts the card for the look if
+// needed. id is not used.
+s32 MC_BlocksNeededForSave(s32 port, s32 slot, s32 id, MC_FileTypeE eType) {
+    u32 uFlags = gMCCards[port][slot].uFlags;
+    u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
     s32 nResult;
-    if (nPort == -1 && nSlot == -1) return 40;
-    if (!(uFlags & MC_CARD_PRESENT)) return 40;
-    if (MC_CardProbe(nPort, nSlot) != 0) return 0;
-    if (!bMounted && MC_MountCard(nPort, nSlot) != 0) return 0;
-    switch (nKind) {
+    if (port == -1 && slot == -1) return MC_SAVE_NUM_BLOCKS;
+    if (!(uFlags & MC_CARD_PRESENT)) return MC_SAVE_NUM_BLOCKS;
+    if (MC_CardProbe(port, slot) != 0) return 0;
+    if (!bMounted && MC_MountCard(port, slot) != 0) return 0;
+    switch (eType) {
     case MC_FILETYPE_OPTIONS:
     case MC_FILETYPE_USER:
     case MC_FILETYPE_REPLAY:
-        nResult = MC_FileExists(nPort, nSlot, MC_FILE_NAME);
+        nResult = MC_FileExists(port, slot, MC_FILE_NAME);
         break;
     case MC_FILETYPE_EASBIO:
-        nResult = MC_FileExists(nPort, nSlot, "EASB");
+        nResult = MC_FileExists(port, slot, EASB_FILE_NAME);
         break;
     default:
         nResult = MC_ERR_NOFILE;
         break;
     }
     if (nResult != 0) {
-        switch (nKind) {
+        switch (eType) {
         case MC_FILETYPE_OPTIONS:
         case MC_FILETYPE_USER:
         case MC_FILETYPE_REPLAY:
-            return 40;
+            return MC_SAVE_NUM_BLOCKS;
         case MC_FILETYPE_EASBIO:
             return EASBio_GetNumBlocks();
         default:
             return 0;
         }
     }
-    switch (nKind) {
+    switch (eType) {
     case MC_FILETYPE_OPTIONS:
     case MC_FILETYPE_USER:
     case MC_FILETYPE_REPLAY:
-        if (MC_FileExists(nPort, nSlot, MC_BACKUP_NAME) != 0) return 0;
+        if (MC_FileExists(port, slot, MC_BACKUP_NAME) != 0) return 0;
         break;
     case MC_FILETYPE_EASBIO:
         return 0;
     }
-    if (!bMounted && MC_UnmountCard(nPort, nSlot) != 0) return 0;
+    if (!bMounted && MC_UnmountCard(port, slot) != 0) return 0;
     return 0;
 }
 
-// MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's.
-s32 MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot) {
-    MCOpCard card;
+// The blocks the save file and the EA Sports Bio need together on the card.
+s32 MC_GetTotalBlocksNeeded(s32 port, s32 slot) {
+    MC_ArgsMemoryRequiredT card;
     s32 nCount = 0;
-    card.nPort = nPort;
-    card.nSlot = nSlot;
-    nCount += MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS);
+    card.nPort = port;
+    card.nSlot = slot;
+    nCount += MC_BlocksNeededForSave(port, slot, 0, MC_FILETYPE_OPTIONS);
     nCount += EASBio_MCMemoryRequired(&card);
     return nCount;
 }
 
-// How many new files a save of the game needs: 1 when the save file or its backup is not on the
-// card yet or there is no card, else 0 (also 0 when the card cannot be read). Mounts the card for
-// the look if needed.
-s32 MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot) {
-    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
-    u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
-    if (nPort == -1 && nSlot == -1) return 1;
+// How many new files a save of the game needs on the card: 1 when the save file or its backup is not
+// there, or there is no card, else 0 (also with a card that cannot be looked at or mounted). Mounts the
+// card for the look if needed.
+s32 MC_GetSaveFilesNeeded(s32 port, s32 slot) {
+    u32 uFlags = gMCCards[port][slot].uFlags;
+    u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
+    if (port == -1 && slot == -1) return 1;
     if (!(uFlags & MC_CARD_PRESENT)) return 1;
-    if (MC_CardProbe(nPort, nSlot) != 0) return 0;
-    if (!bMounted && MC_MountCard(nPort, nSlot) != 0) return 0;
-    if (MC_FileExists(nPort, nSlot, MC_FILE_NAME) != 0) return 1;
-    if (MC_FileExists(nPort, nSlot, MC_BACKUP_NAME) != 0) return 1;
-    if (!bMounted && MC_UnmountCard(nPort, nSlot) != 0) return 0;
+    if (MC_CardProbe(port, slot) != 0) return 0;
+    if (!bMounted && MC_MountCard(port, slot) != 0) return 0;
+    if (MC_FileExists(port, slot, MC_FILE_NAME) != 0) return 1;
+    if (MC_FileExists(port, slot, MC_BACKUP_NAME) != 0) return 1;
+    if (!bMounted && MC_UnmountCard(port, slot) != 0) return 0;
     return 0;
 }
 
-// How many new files a save of the EA Sports Bio needs on the card: 1 when there is no "EASB" file
-// yet, else 0 (also 0 when the card cannot be read). Mounts the card for the look if needed.
-s32 fn_8009D50C(s32 nPort, s32 nSlot) {
-    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
-    u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
-    if (nPort == -1 && nSlot == -1) return 1;
+// How many new files a save of the EA Sports Bio needs on the card: 1 when its file is not there, or there
+// is no card, else 0 (also with a card that cannot be looked at or mounted). Mounts the card for the look
+// if needed.
+s32 MC_GetEASBFilesNeeded(s32 port, s32 slot) {
+    u32 uFlags = gMCCards[port][slot].uFlags;
+    u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
+    if (port == -1 && slot == -1) return 1;
     if (!(uFlags & MC_CARD_PRESENT)) return 1;
-    if (MC_CardProbe(nPort, nSlot) != 0) return 0;
-    if (!bMounted && MC_MountCard(nPort, nSlot) != 0) return 0;
-    if (MC_FileExists(nPort, nSlot, "EASB") != 0) return 1;
-    if (!bMounted && MC_UnmountCard(nPort, nSlot) != 0) return 0;
+    if (MC_CardProbe(port, slot) != 0) return 0;
+    if (!bMounted && MC_MountCard(port, slot) != 0) return 0;
+    if (MC_FileExists(port, slot, EASB_FILE_NAME) != 0) return 1;
+    if (!bMounted && MC_UnmountCard(port, slot) != 0) return 0;
     return 0;
 }
 
-// Whether file pName is on the card (0), tried by opening and closing it. The name "EASB" means
-// the EA Sports Bio file, asked of its own code: one that fails to open as the wrong file, as bad data or
-// because it cannot be reopened counts as there.
-s32 MC_FileExists(s32 nPort, s32 nSlot, const char* pName) {
+// 0 when file name is on the card, tried by opening and closing it, else why it does not open. The EA
+// Sports Bio's file is looked for by EASportsBio.c, in port 0 whatever port was asked about;
+// MC_ERR_CANNOTREOPEN, MC_ERR_WRONGFILE and MC_ERR_BADDATA (most of that library's errors) count as there.
+s32 MC_FileExists(s32 port, s32 slot, const char* name) {
     CARDFileInfo file;
     s32 nResult;
-    nResult = MC_CheckCardReady(nPort, nSlot);
+    nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    if (strcmp("EASB", pName) == 0) {
+    if (strcmp(EASB_FILE_NAME, name) == 0) {
         nResult = EASBio_MCCheckFile(0, 0);
         if (nResult == MC_ERR_CANNOTREOPEN || nResult == MC_ERR_WRONGFILE || nResult == MC_ERR_BADDATA) {
             nResult = 0;
         }
         return nResult;
     }
-    nResult = MC_CardOpen(nPort, nSlot, pName, &file);
+    nResult = MC_CardOpen(port, slot, name, &file);
     if (nResult == 0) {
-        nResult = MC_CardClose(nPort, nSlot, &file);
+        nResult = MC_CardClose(port, slot, &file);
     }
     return nResult;
 }
 
-// Look for the save file, then for its backup: 0 when one is there.
-static s32 fn_8009D6CC(s32 nPort, s32 nSlot) {
-    s32 nResult = MC_FileExists(nPort, nSlot, MC_FILE_NAME);
+// 0 when the save file or its backup is on the card.
+static s32 MC_SaveOrBackupExists(s32 port, s32 slot) {
+    s32 nResult = MC_FileExists(port, slot, MC_FILE_NAME);
     if (nResult != 0) {
-        nResult = MC_FileExists(nPort, nSlot, MC_BACKUP_NAME);
+        nResult = MC_FileExists(port, slot, MC_BACKUP_NAME);
     }
     return nResult;
 }
 
-// The detach callback given to CARDMountAsync: the card was pulled out, so it is no longer mounted.
-static void fn_8009D728(s32 nPort, s32 nResult) {
+// The CARD library calls it when a mounted card is pulled out: the card is no longer mounted.
+static void MC_CardDetachCallback(s32 port, s32 nResult) {
     if (nResult == CARD_RESULT_NOCARD) {
-        gMCCards[nPort][0].uFlags &= ~MC_CARD_MOUNTED;
+        gMCCards[port][0].uFlags &= ~MC_CARD_MOUNTED;
     }
 }
 
-// Mount the card (unmounting it first if it was mounted: the answer is then MC_ERR_MOUNTED), check it
-// and note what it holds: its encoding, free space and free directory entries. The flags start again
-// from present and formatted; bFormatIOError is cleared, but put back when the card is broken. A card
-// with an I/O error is not touched. Brings the save file images back (fn_8009F02C).
-s32 MC_MountCard(s32 nPort, s32 nSlot) {
+// Mounts the card, checks its file system, and notes its free space and free directory entries. A card
+// that was mounted already is unmounted first, and the answer is then MC_ERR_MOUNTED, not 0. The card's
+// flags start again from present and formatted, and bFormatIOError from 0, but it is put back when the
+// card turns out broken. On success the save file images are brought back from ARAM. A card with an I/O
+// error noted is left alone.
+s32 MC_MountCard(s32 port, s32 slot) {
     int nChan;
     s32 nFreeBytes;
     s32 nFreeFiles;
     u16 uEncoding;
     u32 bWasMounted = 0;
-    u8 b94;
+    u8 bFormatIOError;
     s32 nResult;
-    if (gbMCCardIOError[nPort] != 0) return MC_ERR_IOERROR;
-    nChan = nPort;
-    b94 = gMCCards[nPort][nSlot].bFormatIOError;
-    gMCCards[nPort][nSlot].bFormatIOError = 0;
-    nResult = MC_CardProbe(nChan, nSlot);
+    if (gbMCCardIOError[port] != 0) return MC_ERR_IOERROR;
+    nChan = port;
+    bFormatIOError = gMCCards[port][slot].bFormatIOError;
+    gMCCards[port][slot].bFormatIOError = 0;
+    nResult = MC_CardProbe(nChan, slot);
     if (nResult != 0) return nResult;
-    if (gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED) {
-        nResult = MC_UnmountCard(nPort, nSlot);
+    if (gMCCards[port][slot].uFlags & MC_CARD_MOUNTED) {
+        nResult = MC_UnmountCard(port, slot);
         if (nResult != 0) return nResult;
         bWasMounted = 1;
     }
-    fn_8009CB9C(nPort, nSlot, 0xA000);
-    gMCCards[nPort][nSlot].nFreeBlocks = 0;
-    gMCCards[nPort][nSlot].uFlags = 0;
-    gMCCards[nPort][nSlot].uFlags |= MC_CARD_PRESENT | MC_CARD_FORMATTED;
-    CARDMountAsync(nChan, gpMCCardWorkArea, fn_8009D728, NULL);
+    MC_RecordOperationStart(port, slot, CARD_WORKAREA_SIZE);
+    gMCCards[port][slot].nFreeBlocks = 0;
+    gMCCards[port][slot].uFlags = 0;
+    gMCCards[port][slot].uFlags |= MC_CARD_PRESENT | MC_CARD_FORMATTED;
+    CARDMountAsync(nChan, gpMCCardWorkArea, MC_CardDetachCallback, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_WRONGDEVICE:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_WRONGDEVICE;
+        gMCCards[port][slot].uFlags |= MC_CARD_WRONGDEVICE;
         return MC_ERR_WRONGDEVICE;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     case CARD_RESULT_ENCODING:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
+        gMCCards[port][slot].uFlags |= MC_CARD_MOUNTED;
+        gMCCards[port][slot].uFlags |= MC_CARD_ENCODING;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_FORMATTED;
         return MC_ERR_ENCODING;
     default:
         return MC_ERR_UNKNOWN;
@@ -429,27 +424,27 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     CARDCheckAsync(nChan, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     case CARD_RESULT_ENCODING:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
+        gMCCards[port][slot].uFlags |= MC_CARD_MOUNTED;
+        gMCCards[port][slot].uFlags |= MC_CARD_ENCODING;
         return MC_ERR_ENCODING;
     case CARD_RESULT_BROKEN:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_BROKEN;
-        gMCCards[nPort][nSlot].bFormatIOError = b94;
+        gMCCards[port][slot].uFlags |= MC_CARD_MOUNTED;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_FORMATTED;
+        gMCCards[port][slot].uFlags |= MC_CARD_BROKEN;
+        gMCCards[port][slot].bFormatIOError = bFormatIOError;
         return MC_ERR_BROKEN;
     default:
         return MC_ERR_UNKNOWN;
@@ -460,11 +455,11 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_READY:
-        if (uEncoding != 0) {
-            gMCCards[nPort][nSlot].uFlags |= MC_CARD_ENCODING;
+        if (uEncoding != CARD_ENCODE_ANSI) {
+            gMCCards[port][slot].uFlags |= MC_CARD_ENCODING;
         }
         break;
     case CARD_RESULT_WRONGDEVICE:
@@ -475,34 +470,34 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_BROKEN:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_BROKEN;
-        gMCCards[nPort][nSlot].bFormatIOError = b94;
+        gMCCards[port][slot].uFlags |= MC_CARD_BROKEN;
+        gMCCards[port][slot].bFormatIOError = bFormatIOError;
         return MC_ERR_BROKEN;
     case CARD_RESULT_READY:
-        // the free bytes in whole sectors, rounded up
-        gMCCards[nPort][nSlot].nFreeBlocks = (gMCCards[nPort][nSlot].nSectorSize - 1 + nFreeBytes)
-                                               / gMCCards[nPort][nSlot].nSectorSize;
-        gMCCards[nPort][nSlot].nFreeFiles = nFreeFiles;
+        // in whole sectors, rounded up
+        gMCCards[port][slot].nFreeBlocks = (gMCCards[port][slot].nSectorSize - 1 + nFreeBytes)
+                                               / gMCCards[port][slot].nSectorSize;
+        gMCCards[port][slot].nFreeFiles = nFreeFiles;
         break;
     default:
         return MC_ERR_UNKNOWN;
     }
-    MC_OnBusy(nPort, nSlot);
-    gMCCards[nPort][nSlot].uFlags |= MC_CARD_MOUNTED;
-    fn_8009F02C();
+    MC_OnBusy(port, slot);
+    gMCCards[port][slot].uFlags |= MC_CARD_MOUNTED;
+    MC_UnparkSaveImages();
     return bWasMounted ? MC_ERR_MOUNTED : 0;
 }
 
-// Unmount the card if it is mounted, then park the save file images in ARAM (MC_ParkSaveImages).
-s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
+// Unmounts the card if it is mounted, and parks the save file images in ARAM unless the unmount failed.
+s32 MC_UnmountCard(s32 port, s32 slot) {
     s32 nResult;
     int nChan;
-    if (gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED) {
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_MOUNTED;
-        nChan = nPort;
+    if (gMCCards[port][slot].uFlags & MC_CARD_MOUNTED) {
+        gMCCards[port][slot].uFlags &= ~MC_CARD_MOUNTED;
+        nChan = port;
         do {
             Gaud_Cycle();
             nResult = CARDUnmount(nChan);
@@ -512,7 +507,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
         case CARD_RESULT_FATAL_ERROR:
             return MC_ERR_FATAL;
         case CARD_RESULT_NOCARD:
-            gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+            gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
             return MC_ERR_NOCARD;
         case CARD_RESULT_READY:
             break;
@@ -524,9 +519,10 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
     return 0;
 }
 
-// Note a mount's result: an I/O error marks the card damaged (gbMCCardIOError).
-static void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
-    fn_8009DCE8();
+// Notes an I/O error in a mount's result (gbMCCardIOError), after which mounts, loads and deletes on that
+// card fail at once.
+static void MC_ProcessMountResult(s32 port, s32 slot, s32 nResult) {
+    MC_ProcessMountResult_Empty();
     switch (nResult) {
     case MC_ERR_LIMIT:
     case MC_ERR_FATAL:
@@ -546,98 +542,98 @@ static void fn_8009DC80(s32 nPort, s32 nSlot, s32 nResult) {
     case MC_ERR_NOCARD:
         break;
     case MC_ERR_IOERROR:
-        gbMCCardIOError[nPort] = 1;
+        gbMCCardIOError[port] = 1;
         break;
     }
 }
 
-static void fn_8009DCE8(void) {
+static void MC_ProcessMountResult_Empty(void) {
 }
 
-// Mount the card to see what is there, note the result, and unmount it.
-void fn_8009DCEC(s32 nPort, s32 nSlot) {
-    s32 nResult = MC_MountCard(nPort, nSlot);
-    fn_8009DC80(nPort, nSlot, nResult);
-    MC_UnmountCard(nPort, nSlot);
+// Mounts the card and unmounts it again, which notes its state in gMCCards.
+void MC_RefreshCardState(s32 port, s32 slot) {
+    s32 nResult = MC_MountCard(port, slot);
+    MC_ProcessMountResult(port, slot, nResult);
+    MC_UnmountCard(port, slot);
 }
 
-// Whether the card holds a save file (0) or its backup. pName is not used.
-s32 MC_GotoDirectory(s32 nPort, s32 nSlot, const char* pName) {
-    s32 nResult = MC_CheckCardReady(nPort, nSlot);
+// 0 when the card can be used and holds the save file or its backup. directory is not used.
+s32 MC_GotoDirectory(s32 port, s32 slot, const char* directory) {
+    s32 nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    return fn_8009D6CC(nPort, nSlot);
+    return MC_SaveOrBackupExists(port, slot);
 }
 
-// Read the whole of file pName (nLen bytes) into pBuf, then check that it is one of the game's
-// saves: its banner and icon at 0x40 and its comments at the start, else MC_ERR_BADDATA. A card
-// with an I/O error is not touched.
-s32 MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen) {
+// Reads size bytes, from the start, of file name on the card into data. Gives MC_ERR_BADDATA for a file
+// whose directory entry does not put the comment and the images where the game's saves have them. A card
+// with an I/O error noted is left alone.
+s32 MC_LoadFile(s32 port, s32 slot, const char* name, void* data, s32 size) {
     CARDFileInfo file;
     CARDStat stat;
     int nChan;
     s32 nResult;
-    if (gbMCCardIOError[nPort] != 0) return MC_ERR_IOERROR;
-    nResult = MC_CheckCardReady(nPort, nSlot);
+    if (gbMCCardIOError[port] != 0) return MC_ERR_IOERROR;
+    nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    nResult = MC_CardProbe(nPort, nSlot);
+    nResult = MC_CardProbe(port, slot);
     if (nResult != 0) return nResult;
-    nResult = MC_CardOpen(nPort, nSlot, pName, &file);
+    nResult = MC_CardOpen(port, slot, name, &file);
     if (nResult != 0) return nResult;
-    fn_8009CB9C(nPort, nSlot, nLen);
-    CARDReadAsync(&file, pBuf, nLen, 0, NULL);
-    nChan = nPort;
+    MC_RecordOperationStart(port, slot, size);
+    CARDReadAsync(&file, data, size, 0, NULL);
+    nChan = port;
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
-        MC_CardClose(nPort, nSlot, &file);
+        MC_CardClose(port, slot, &file);
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        MC_CardClose(nPort, nSlot, &file);
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        MC_CardClose(port, slot, &file);
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
-        MC_CardClose(nPort, nSlot, &file);
+        MC_CardClose(port, slot, &file);
         return MC_ERR_NOFILE;
     case CARD_RESULT_LIMIT:
-        MC_CardClose(nPort, nSlot, &file);
+        MC_CardClose(port, slot, &file);
         return MC_ERR_LIMIT;
     case CARD_RESULT_CANCELED:
-        MC_CardClose(nPort, nSlot, &file);
+        MC_CardClose(port, slot, &file);
         return MC_ERR_CANCELED;
     default:
         return MC_ERR_UNKNOWN;
     case CARD_RESULT_READY:
-        nResult = fn_8009E280(nPort, nSlot, file.fileNo, &stat);
+        nResult = MC_CardGetStatus(port, slot, file.fileNo, &stat);
         if (nResult != 0) return nResult;
-        if (stat.iconAddr != 0x40 || stat.commentAddr != 0) {
-            MC_CardClose(nPort, nSlot, &file);
+        if (stat.iconAddr != CARD_COMMENT_SIZE || stat.commentAddr != 0) {
+            MC_CardClose(port, slot, &file);
             return MC_ERR_BADDATA;
         }
-        nResult = MC_CardClose(nPort, nSlot, &file);
+        nResult = MC_CardClose(port, slot, &file);
         if (nResult != 0) return nResult;
         return 0;
     }
 }
 
-// Create file pName of uSize bytes on the card, open in pFile.
-static s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDFileInfo* pFile) {
-    int nChan = nPort;
+// Creates file name, size bytes long, on the card and opens it into pFile.
+static s32 MC_CardCreate(s32 port, s32 slot, const char* name, u32 size, CARDFileInfo* pFile) {
+    int nChan = port;
     s32 nResult;
-    CARDCreateAsync(nChan, pName, uSize, pFile, NULL);
+    CARDCreateAsync(nChan, name, size, pFile, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_EXIST:
         return MC_ERR_EXIST;
@@ -648,7 +644,7 @@ static s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDF
     case CARD_RESULT_NAMETOOLONG:
         return MC_ERR_NAMETOOLONG;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -657,28 +653,28 @@ static s32 fn_8009DFD8(s32 nPort, s32 nSlot, const char* pName, u32 uSize, CARDF
     }
 }
 
-// Write nLen bytes from pBuf to open file pFile at nOffset.
-static s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pBuf, s32 nLen, s32 nOffset) {
-    int nChan = nPort;
+// Writes size bytes from data to open file pFile at nOffset.
+static s32 MC_CardWrite(s32 port, s32 slot, CARDFileInfo* pFile, const void* data, s32 size, s32 nOffset) {
+    int nChan = port;
     s32 nResult;
-    CARDWriteAsync(pFile, pBuf, nLen, nOffset, NULL);
+    CARDWriteAsync(pFile, data, size, nOffset, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     case CARD_RESULT_LIMIT:
         return MC_ERR_LIMIT;
@@ -691,10 +687,10 @@ static s32 fn_8009E130(s32 nPort, s32 nSlot, CARDFileInfo* pFile, const void* pB
     }
 }
 
-// Read the directory entry of file nFile into pStat.
-static s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
+// Reads the directory entry of file nFile into pStat.
+static s32 MC_CardGetStatus(s32 port, s32 slot, s32 nFile, CARDStat* pStat) {
     s32 nResult;
-    int nChan = nPort;
+    int nChan = port;
     int nFileNo = nFile;
     do {
         Gaud_Cycle();
@@ -705,7 +701,7 @@ static s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nChan][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[nChan][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
@@ -718,9 +714,9 @@ static s32 fn_8009E280(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     }
 }
 
-// Write pStat back as the directory entry of file nFile.
-static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
-    int nChan = nPort;
+// Makes pStat the directory entry of file nFile.
+static s32 MC_CardSetStatus(s32 port, s32 slot, s32 nFile, CARDStat* pStat) {
+    int nChan = port;
     s32 nResult;
     CARDSetStatus(nChan, nFile, pStat);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
@@ -731,14 +727,14 @@ static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -748,27 +744,27 @@ static s32 fn_8009E360(s32 nPort, s32 nSlot, s32 nFile, CARDStat* pStat) {
 }
 
 // Describe the open file's banner and icon in its directory entry: the banner and icon images
-// start at 0x40 (SaveImage.aBanner), both RGB5A3, the icon shown slowly and looping, and
+// start at 0x40 (MC_SAVEFILE_t.aBanner), both RGB5A3, the icon shown slowly and looping, and
 // the comment strings at the start.
 static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     CARDStat stat;
     s32 nFile = pFile->fileNo;
-    s32 nResult = fn_8009E280(nPort, nSlot, nFile, &stat);
+    s32 nResult = MC_CardGetStatus(nPort, nSlot, nFile, &stat);
     if (nResult != 0) return nResult;
     stat.commentAddr = 0;
-    stat.iconAddr = 0x40;
+    stat.iconAddr = CARD_COMMENT_SIZE;
     CARDSetIconFormat(&stat, 0, CARD_STAT_ICON_RGB5A3);
     CARDSetBannerFormat(&stat, CARD_STAT_BANNER_RGB5A3);
     CARDSetIconSpeed(&stat, 0, CARD_STAT_SPEED_SLOW);
     CARDSetIconAnim(&stat, CARD_STAT_ANIM_LOOP);
-    nResult = fn_8009E360(nPort, nSlot, nFile, &stat);
+    nResult = MC_CardSetStatus(nPort, nSlot, nFile, &stat);
     if (nResult != 0) return nResult;
     return 0;
 }
 
 // Fill in the save file's comment strings (the game's name and "Users and Options") and copy the
 // icon ('MCI ') and banner ('MCB ') images when asked for.
-void fn_8009E544(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
+void MC_FillSaveFileHeader(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
     memset(pGameName, 0, 32);
     memset(pComment, 0, 32);
     strcpy(pGameName, "Tiger Woods PGA Tour 2004");
@@ -791,15 +787,15 @@ s32 MC_SaveFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen,
     if (nResult != 0) return nResult;
     nResult = MC_CardProbe(nPort, nSlot);
     if (nResult != 0) return nResult;
-    fn_8009CB9C(nPort, nSlot, nLen + 0x6000);
+    MC_RecordOperationStart(nPort, nSlot, nLen + 0x6000);
     nResult = MC_CardOpen(nPort, nSlot, pName, &file);
     if (nResult == MC_ERR_NOFILE) {
-        nResult = fn_8009DFD8(nPort, nSlot, pName, nLen, &file);
+        nResult = MC_CardCreate(nPort, nSlot, pName, nLen, &file);
         if (nResult != 0) return nResult;
     } else if (nResult != 0) {
         return nResult;
     }
-    nResult = fn_8009E130(nPort, nSlot, &file, pBuf, nLen, 0);
+    nResult = MC_CardWrite(nPort, nSlot, &file, pBuf, nLen, 0);
     if (nResult != 0) {
         MC_CardClose(nPort, nSlot, &file);
         return nResult;
@@ -825,8 +821,8 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     nChan = nPort;
     nResult = MC_CardProbe(nPort, nSlot);
     if (nResult != 0) return nResult;
-    fn_8009CB9C(nPort, nSlot, 0x54000);
-    if (strcmp("EASB", pName) == 0) {
+    MC_RecordOperationStart(nPort, nSlot, 0x54000);
+    if (strcmp(EASB_FILE_NAME, pName) == 0) {
         CARDFastDeleteAsync(nChan, gMCEASBFile, NULL);
     } else {
         CARDDeleteAsync(nChan, pName, NULL);
@@ -857,16 +853,16 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
 }
 
 // Format the card (it must be there and mounted). An I/O error also sets bFormatIOError.
-s32 fn_8009E918(s32 nPort, s32 nSlot) {
+s32 MC_FormatCard_Gc(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
-    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return -4;
+    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
     if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
     nChan = nPort;
     nResult = MC_CardProbe(nChan, nSlot);
     if (nResult != 0) return nResult;
     gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
-    fn_8009CB9C(nPort, nSlot, gMCCards[nPort][nSlot].nMemSize + 0xA000);
+    MC_RecordOperationStart(nPort, nSlot, gMCCards[nPort][nSlot].nMemSize + CARD_WORKAREA_SIZE);
     CARDFormatAsync(nChan, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
@@ -932,8 +928,8 @@ s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
     if (nResult == 0) {
         nResult = MC_CardProbe(nPort, nSlot);
         if (nResult == 0) {
-            for (i = 0; i < 127; i++) {
-                nResult = fn_8009E280(nPort, nSlot, i, &stat);
+            for (i = 0; i < CARD_MAX_FILE; i++) {
+                nResult = MC_CardGetStatus(nPort, nSlot, i, &stat);
                 if (nResult == 0) {
                     strncpy(szGameCode, stat.gameName, 4);
                     szGameCode[4] = '\0';
@@ -950,7 +946,8 @@ s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
 }
 
 // Make the backup the save file: when both are on the card, delete pName first; then load the
-// backup, and if it is good rename it to pName. A bad backup is deleted (-38). No backup: -37.
+// backup, and if it is good rename it to pName. A bad backup is deleted (MC_ERR_BADBACKUP). With no
+// backup: MC_ERR_NOBACKUP.
 static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
     s32 nResult = MC_FileExists(nPort, nSlot, pBackupName);
     if (nResult == 0) {
@@ -959,14 +956,14 @@ static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBac
             if (nResult != 0) return nResult;
         }
         nResult = fn_8009EF68(nPort, nSlot);
-        if (nResult == 0) return fn_8009CDA0(nPort, nSlot, pBackupName, pName);
+        if (nResult == 0) return MC_CardRename(nPort, nSlot, pBackupName, pName);
         if (nResult == MC_ERR_BADDATA) {
             nResult = MC_DeleteFile(nPort, nSlot, pBackupName);
-            return (nResult != 0) ? nResult : -38;
+            return (nResult != 0) ? nResult : MC_ERR_BADBACKUP;
         }
         return nResult;
     }
-    return (nResult != MC_ERR_NOFILE) ? nResult : -37;
+    return (nResult != MC_ERR_NOFILE) ? nResult : MC_ERR_NOBACKUP;
 }
 
 // Load and check the save file, then its backup, each into the first image (a backup on the card is
@@ -996,7 +993,7 @@ static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBac
 
 // Mount the card, load and check the save file and its backup (fn_8009ED34), and unmount it again
 // if this mounted it. When the card's state is bad (MC_CheckCardReady) the card is left mounted.
-s32 fn_8009EE28(s32 nPort, s32 nSlot) {
+s32 MC_CheckSaveGame_WithRestore(s32 nPort, s32 nSlot) {
     s32 nMount;
     s32 nResult;
     nMount = MC_MountCard(nPort, nSlot);
@@ -1057,11 +1054,13 @@ void MC_ParkSaveImages(void) {
 
 // Bring the save file images back: take the memory (skalib's lent clip bank areas in game type 6, whose
 // contents go to ARAM meanwhile) and copy the first image back from ARAM.
-void fn_8009F02C(void) {
+void MC_UnparkSaveImages(void) {
     if (gpMCReadImage == NULL) {
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage = (SaveImage*)Skalib_LendBankMemory(0);
-            gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage = (SaveImage*)Skalib_LendBankMemory(1);
+            gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
+                (MC_SAVEFILE_t*)Skalib_LendBankMemory(0);
+            gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage =
+                (MC_SAVEFILE_t*)Skalib_LendBankMemory(1);
         } else {
             gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
                 Circular_MemAllocFunc(gMCSaveAramSize, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2805);
@@ -1080,7 +1079,7 @@ s32 MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 
     int nChan = nPort;
     int i;
     gMCNumFoundFiles = 0;
-    for (i = 0; i < 127; i++) {
+    for (i = 0; i < CARD_MAX_FILE; i++) {
         if (CARDGetStatus(nChan, i, &stat) == CARD_RESULT_READY &&
             strstr(stat.fileName, pPattern) != NULL) {
             memcpy(&gMCFoundFiles[gMCNumFoundFiles], &stat, sizeof(CARDStat));
@@ -1110,7 +1109,7 @@ s32 MC_ReadFile(s32 nFile, void* pBuf, s32 nLen, s32 arg3) {
 // move the position on. An I/O error marks the card in port 0 damaged; any other result clears that
 // and gives 0.
 s32 MC_WriteFile(s32 nFile, void* pBuf, s32 nLen) {
-    s32 nResult = fn_8009E130(0, 0, &gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
+    s32 nResult = MC_CardWrite(0, 0, &gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
     gMCFilePosition += nLen;
     if (nResult == MC_ERR_IOERROR) {
         gbMCCardIOError[0] = 1;
@@ -1168,7 +1167,7 @@ s32 MC_GetNumFreeEntries(s32 nPort, s32 nSlot, const char* pName, s32* pnFreeFil
 }
 
 // Open the file MC_FindFiles or MC_CreateDirectory noted last (gMCCurrentFile) and start at its
-// beginning. pName "EASB" also hands it to the EA Sports Bio's code (fn_8012CCCC). uFlags is not used.
+// beginning. pName "EASB" also hands it to the EA Sports Bio's code (EASB_SetFileHandle). uFlags is not used.
 s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile) {
     CARDFileInfo file;
     s32 nResult;
@@ -1178,8 +1177,8 @@ s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile
     if (nResult != 0) return nResult;
     memcpy(&gMCOpenFiles[file.fileNo], &file, sizeof(CARDFileInfo));
     *pnFile = file.fileNo;
-    if (strcmp("EASB", pName) == 0) {
-        fn_8012CCCC(file.fileNo);
+    if (strcmp(EASB_FILE_NAME, pName) == 0) {
+        EASB_SetFileHandle(file.fileNo);
         gMCEASBFile = file.fileNo;
     }
     return 0;
@@ -1208,8 +1207,8 @@ s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
     CARDFileInfo file;
     u8 uAttr;
     s32 nResult;
-    if (strcmp("EASB", pName) == 0) {
-        nResult = fn_8009DFD8(nPort, nSlot, pName, nLen, &file);
+    if (strcmp(EASB_FILE_NAME, pName) == 0) {
+        nResult = MC_CardCreate(nPort, nSlot, pName, nLen, &file);
         CARDGetAttributes(nPort, file.fileNo, &uAttr);
         uAttr |= CARD_ATTR_COMPANY;
         CARDSetAttributes(nPort, file.fileNo, uAttr);
@@ -1233,11 +1232,11 @@ s32 MC_DeleteDirectory(s32 nPort, s32 nSlot, const char* pName) {
     return 0;
 }
 
-s32 fn_8009F6A0(s32 nPort, s32 nSlot) {
+s32 MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot) {
     CARDStat stat;
     int nChan = nPort;
     int i;
-    for (i = 0; i < 127; i++) {
+    for (i = 0; i < CARD_MAX_FILE; i++) {
         if (CARDGetStatus(nChan, i, &stat) == CARD_RESULT_READY &&
             strstr(stat.fileName, "BASLUS-20572") != NULL) {
             return 0;
@@ -1247,42 +1246,17 @@ s32 fn_8009F6A0(s32 nPort, s32 nSlot) {
 }
 
 // Whether the card in this port had an I/O error.
-s32 fn_8009F728(int nPort) {
+s32 MC_GetCardIOError(int nPort) {
     return gbMCCardIOError[nPort];
 }
 
 // 0 when the card can be used for files (present, formatted and mounted), read from the flags
-// already noted without asking the card; else -4 (no card), -1 (not formatted) or
+// already noted without asking the card; else MC_ERR_NOTPRESENT, MC_ERR_UNFORMATTED or
 // MC_ERR_NOTMOUNTED.
 s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
-    if (!(uFlags & MC_CARD_PRESENT)) return -4;
-    if (!(uFlags & MC_CARD_FORMATTED)) return -1;
+    if (!(uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
+    if (!(uFlags & MC_CARD_FORMATTED)) return MC_ERR_UNFORMATTED;
     if (!(uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
     return 0;
-}
-
-// Vertex format 2: position (x, y, z floats), colour (RGBA8) and a texture coordinate (s, t floats).
-void SD_InitVertexFormat(void) {
-    GXSetVtxAttrFmt(2, GX_VA_POS, 1, 4, 0);
-    GXSetVtxAttrFmt(2, 11, 1, 5, 0);
-    GXSetVtxAttrFmt(2, 13, 1, 4, 0);
-}
-
-void SD_ShutdownVertexFormat_Empty(void) {
-}
-
-// Whether a multitap is plugged into the port (gbMCMultitapPluggedIn); MC_Connect sets it to 0 for both
-// ports.
-u8 MC_IsMultitapPluggedIn(int nPort) {
-    return gbMCMultitapPluggedIn[nPort];
-}
-
-// Copies the card's noted state (MCCardState) into pState.
-void MC_GetMC(MCCardState* pState, int nPort, int nSlot) {
-    *pState = gMCCards[nPort][nSlot];
-}
-
-MCCardState* MC_pGetMC(s32 nPort, s32 nSlot) {
-    return &gMCCards[nPort][nSlot];
 }

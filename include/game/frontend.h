@@ -173,12 +173,9 @@ typedef struct MsgString {
     char* pStr;
 } MsgString;
 
-// A handler in the menus' message tables (FE_MessageTable.c, GameUICommands.c): the message's
-// values, and where its answers go (an int or float, or a string to fill in).
+// A handler in the UI's message tables (FE_MessageTable.c, GameUICommands.c, StartupMessages.c): the
+// message's values, and where its answers go (an int or float, or a string to fill in).
 typedef void (*MsgHandler)(MsgArg* pArgs, MsgArg* pResult);
-
-void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c: FE_vExitUI (SwapDisc.c
-                                        // calls it directly, with no values)
 
 // Messages to a front-end handler (FrontEnd.pHandler) go through UISDoHint (UISUtils.c; its
 // prototype is in frontend/uistudio.h). The values are passed as an s32 array.
@@ -283,22 +280,16 @@ void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // a round 
 void Startup_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult);    // start-up (StartupMessages.c)
 void Startup_InitGameMessages(void);
 
-void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult);  // FE_MessageTable.c; start-up's message 22 too
-
-// The round's handlers (GameUICommands.c): IG_InitGameMessages fills the table. Entries 0 and 119 stay
-// empty.
-#define UI_NUM_ROUND_COMMANDS 214
-extern MsgHandler gIGMessageHandlers[UI_NUM_ROUND_COMMANDS];
-
-// Menu handlers (FE_MessageTable.c) that the round's table also runs, or that round handlers
-// pass on to.
+// The menus' message handlers (FE_MessageTable.c) that other files use too: SwapDisc.c the first, as a disc
+// change ends in the menus, start-up's message 22 the second, and the round's messages the rest.
+void GM_vSetupPlayers(MsgArg* pArgs, MsgArg* pResult);
+void GM_vGetDiscChangeStatus(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetNumReplays(MsgArg* pArgs, MsgArg* pResult);
 void GM_vFEGetLetter(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
-s32  MC_CallActionFnMemoryRequired(void* pArg);
 
 extern u8 gbUnreadPausedWithoutScoreCard;   // set by the pause handler (GameUICommands.c GM_vPauseGame)
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed

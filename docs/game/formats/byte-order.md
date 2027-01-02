@@ -46,8 +46,8 @@ Objects delivered by UStream
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |
 | `SKLO` | SkeletalObject_StreamCallback | char.c (sweep block) | swapped: Character_CreateFromMem > BYTESWAP_SWAPDATA | little-endian on disc |
 | `MAL ` | MtaLib_LoadBankCallback | sweep | swapped: MtaLib_LoadBank > ByteSwap_Records | little-endian on disc |
-| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `AnimLib`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
-| `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `ClipBank` is used in place, its clip offsets turned into 32-bit pointers. |
+| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `TSKALibrary`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
+| `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `TSKABank` is used in place, its clip offsets turned into 32-bit pointers. |
 | `stat` | GolferStats_StreamCallback | GamePlayer.c | swapped: GolferStats_ByteSwapClubNames > BYTESWAP_SWAPDATA | yes: copied over `gGolferTable[34]` (`GolferData_t`); only 0x98..0x140 of each record is swapped, in 8-byte units; the u32 at 0x90 is not. A |
 | `rcrd` | RECORDS_LoadFromStream | globals.c | none seen | yes: copied straight over `gSession.aCourseRecord`, big-endian |
 | `ter ` | Ter_HoleDataLoadCallback | GoTerrain.c | none seen | asm |
@@ -73,8 +73,8 @@ Objects delivered by UStream
 | `TRAX`, `TRXT` | UI_vEATraxLoadfromStream, UI_vEATraxLoadLogoFromStream | sweep | none seen | asm |
 | `CRI `, `CMPS` | GM_CourseInfo_LoadCRIfromStream, GM_CourseInfo_LoadCMPSfromStream | CourseInfo.c | none seen | yes: copied over `gCourseInfo` (`CourseData[21]`) and `gCompilationCourses` (`GM_CompilationCourseData_t[7]`), include/game.h |
 | `ERN ` | EarningsInfo_LoadERNFromStream | Earnings.c | none seen | yes: copied over the prize table `lbl_80200538` (`EarningsTable`, include/game/earnings.h) |
-| `PLY ` | PlayNow_LoadPLYFromStream | PlayNowMode.c | none seen | yes: copied over `gPlayNowChallenges` (`Challenge[83]`, include/game/modes/challenge.h) |
-| `PLYs` | PlayNow_LoadPLYsFromStream | PlayNowMode.c | none seen | bytes: a string block, copied |
+| `PLY ` | Locale_PlayNowMode_LoadPLYfromStream | PlayNowMode.c | none seen | yes: copied over `gPlayNowChallenges` (`Challenge[83]`, include/game/modes/challenge.h) |
+| `PLYs` | Locale_PlayNowMode_LoadPLYsfromStream | PlayNowMode.c | none seen | bytes: a string block, copied |
 | `PGAc`, `PGAt`, `PGAp` | fn_800EDF34, fn_800EDF60, fn_800EDF90 | GameModeDriverPGATour.c | none seen | yes: copied over `gPgaData.aTournament`, `.aTourEvent`, `.aTriple` (`Tournament`, `TourEvent`, `PgaTriple`, include/game/modes/pgatour.h) |
 | `PGAn` | fn_800EDFC0 | GameModeDriverPGATour.c | none seen | bytes: names, copied |
 | `RTEc`, `RTEs` | GameModeDriverRTE_Locale_LoadRTEcFromStream, GameModeDriverRTE_LoadRTEsFromStream | GameModeDriver_RealTimeEvents.c | none seen | yes: copied over `gRTEs.aEvents`, `.aChallenges` (`CalendarEntry_t`, `Challenge`, include/game/modes/rte.h) |
@@ -104,14 +104,14 @@ The memory card
 
 | Data | Code | Swap | Overlay |
 |---|---|---|---|
-| the save profile (`SaveProfile`, include/game/save.h, 0x10600 bytes, with raw replays) | MC_Gc.c: `CARDReadAsync` (MC_LoadFile), `CARDWriteAsync` (fn_8009E130), `CARDRead` (MC_ReadFile) | none seen: nothing in MC_Gc.c or MC.c calls a swap routine | yes: read and written as the struct's bytes (`gpSaveData`). The load and store are in MC_Gc.c |
+| the save profile (`SaveProfile`, include/game/save.h, 0x10600 bytes, with raw replays) | MC_Gc.c: `CARDReadAsync` (MC_LoadFile), `CARDWriteAsync` (MC_CardWrite), `CARDRead` (MC_ReadFile) | none seen: nothing in MC_Gc.c or MC.c calls a swap routine | yes: read and written as the struct's bytes (`gpSaveData`). The load and store are in MC_Gc.c |
 
 Other byte-order facts
 ----------------------
 
-- SharedFileIO.c:101: `gSFIODefaultDescriptor` is a big-endian BMP header (128x128, 8-bit).
+- llEASB.c: `gEASBBitMapFileHeader` is a BMP header (128x128, 8-bit), little-endian as in any BMP.
 - A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
   width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),
-  Skeleton.c (fn_80028564), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
+  Skeleton.c (SKEL_LoadFromMem), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
   (CharSlider_CreateDefinitionsFromMem), GoGrass.c (Grass_LoadNetworkData).

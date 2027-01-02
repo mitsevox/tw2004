@@ -107,6 +107,12 @@ typedef struct LightParams {
 } LightParams;
 LAYOUT_ASSERT(LightParams, 0x30);
 
+// The entries of Character.pCourseLights past the courses' own (GM_CourseType_t, 0 to 20).
+#define LIGHTPARAMS_FRONT_END           21
+#define LIGHTPARAMS_SKILLZ_HOLE_2       22  // COURSE_SKILLZ's own (CharacterRender_GetLightEntry)
+#define LIGHTPARAMS_SKILLZ_HOLE_3       23
+#define LIGHTPARAMS_SKILLZ_HOLES_16_18  24
+
 extern LF_SLightFogEnvMgr* gpLightFogEnvMgr;    // gLightFogEnvMgr
 extern LF_SLightFogEnvMgr gLightFogEnvMgr;
 

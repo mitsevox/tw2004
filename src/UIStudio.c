@@ -584,7 +584,7 @@ void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u
     pInfo->pGlobalScript = (UISScreenT*)((u8*)pInfo + Offset);
     Offset += sizeof(UISScreenT);
     pInfo->pGlobalScript->bWaitingToBeUnloaded = 0;
-    pInfo->pGlobalScript->ControllerDisable = -1;
+    pInfo->pGlobalScript->ControllerDisable = UISSCREEN_ALL_CONTROLLERS;
     pInfo->pGlobalScript->GroupID = UISSCREEN_NONE;
     pInfo->pGlobalScript->ScreenID = UISSCREEN_NONE;
     pInfo->pGlobalScript->ParentGroupID = UISSCREEN_NONE;

@@ -155,7 +155,7 @@ SFIO + 100, cipher + 200, checksum + 300.
 | 0x438 | `aReplay[5]` | saved replays (0xF28 bytes each) |
 | 0x5000 | `nTourCardLevel` | 0..6: level 1 from the lessons, the rest from `GM_Earnings_PayRoundGoals`; scales payouts |
 | 0x5004, 0x504C | `bPar5Eagled[71]`, `nPar5EagleDate[71]` | per marked hole (`UserInfo_GetPar5EagleStat`), continued at 0x10578 / 0x1057C for holes 71..74 |
-| 0x516C | `aMedal[29]` | the best challenge medal per group (0 best, 3 none), and the day at 0x51E4 |
+| 0x516C | `aMedal[29]` | the best challenge medal per group (0 gold, 1 silver, 2 bronze, 3 none), and the day at 0x51E4 |
 | 0x5230 | `aSavedRound[3]` | three saved custom rounds, 0x70 bytes each |
 | 0x54C2 | | the created golfer kept in this slot: its names at 0x54C8, outfit 0x54F8, ball 0x54F9 |
 | 0xB634 | `tour` | the PGA TOUR season (TW06's `PGATourSeason_t`: 31 tournaments of 0x24 bytes) |

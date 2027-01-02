@@ -33,7 +33,7 @@ void FG_BlendFogForCamera(void) {
     fZ = pLens->mViewToWorld[2][2];
     fX = pLens->mViewToWorld[2][0];
     fLengthSquared = fX * fX + fZ * fZ;
-    fScale = (fLengthSquared == 0.0f) ? 0.0f : 1.0f / Math_Sqrtf(fLengthSquared);
+    fScale = (fLengthSquared == 0.0f) ? 0.0f : 1.0f / sqrtf(fLengthSquared);
     fX *= fScale;
     fZ *= fScale;
     fCos = (fX < -1.0f) ? -1.0f : (fX > 1.0f) ? 1.0f : fX;

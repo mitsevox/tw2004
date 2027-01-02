@@ -7,14 +7,14 @@
 
 #include "golfer.h"
 #include "ball.h"
-#include "game/save.h"          // SaveProfile, SaveRecords (ReplayBuffer)
+#include "game/save.h"          // SaveProfile, GAME_RECORDS_t (ReplayBuffer)
 #include "holeloader.h"
 
 // ---- the round -------------------------------------------------------------------------------
 
 extern s32 gCurrentPlayer;              // the player whose turn it is
-extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); modes 6, 7, 8,
-                                        // 22 and 26 put it back as they start
+extern u8  gbSplitScreen;               // the split-screen choice (GM_SetSplitScreen); speed golf and
+                                        // the long-drive modes put it back as they are set up
 
 extern REPLAY_MOMENT_t gReplayData;     // the shot to replay or take back
 
@@ -26,7 +26,7 @@ extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", .
 // taken back.
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
-    SaveRecords records;        // 0x10600  the session's record tables
+    GAME_RECORDS_t records;     // 0x10600  the session's record tables
     // The display queues' counts (gNumRecordMessages and so on, below).
     s32  nNumRecordMessages;    // 0x1522C
     s32  nNumPrizeMessages;     // 0x15230
@@ -150,9 +150,9 @@ void STATEMAIN_Update(void);
 void STATEMAIN_CloseONCE(void);
 void STATEMAIN_Set(s8 nState);          // MAINSTATE_*
 
-u8   SW_vUpdateSwing(int nPlayer);          // the per-frame swing poll: the ball was struck
-void SW_vInitSwing(int nPlayer);          // reset the player's swing
-f32  SW_vGetShotPower(int nPlayer);          // the swing's shot power
+u8   SW_vUpdateSwing(int PlayerID);         // a frame of the swing; 1 when the ball is struck
+void SW_vInitSwing(int PlayerID);         // reset the player's swing
+f32  SW_vGetShotPower(int PlayerID);         // the swing's shot power
 void STATEFUNC_SimulateInit(int nPlayer);
 void STATEFUNC_SimulateUpdate(int nPlayer);
 void STATEFUNC_SimulateExit(int nPlayer);
@@ -167,7 +167,7 @@ void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
 void GameMsg_SendInt(int nMsg, int nValue);
-void fn_80062B84(int a);
+void STATEFUNC_NotifySkipOrQuit_Empty(int a);
 
 // The hole's weather (weather.c): a flag for each kind (0x8 is not used).
 #define WEATHER_CLEAR  0x1
@@ -347,7 +347,6 @@ int  GameAnalysis_vGetPlayerWindDirection(int PlayerID);             // a SitDev
 int  GameAnalysis_GetSidehillLie(int PlayerID);                      // in degrees
 
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
-int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
 // SitDevStateVector.c: what the game mode answers the situation scripts with
 s32  GM_GetPotentialHoleResult(int PlayerID);   // gpGame->pfnGetPotentialHoleResult's answer
 s32  GM_GetCurrentEventLead(int PlayerID);      // gpGame->pfnGetCurrentLead's answer
@@ -514,76 +513,88 @@ u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c
 u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
+void GM_vInitModuleONCE(void);
+void GM_vCloseModuleONCE(void);
+void GM_InitModule_PreDataStream(void);
+void GM_InitModule_PostDataStream(void);
+void GM_DeInitModule(void);
 int  GM_GotoNextSelectedHole(void);
-void GM_EndOfGolferTurn(int nPlayer);
-void GM_BallHit(int nPlayer);
-void GM_PlayerAddStroke(int nPlayer);
-u8   GM_CheckForBallOOB(int nPlayer);
-void GM_BumpBallForObstructions(int nPlayer);
-void GM_PlayerTookShot(int nPlayer);
-u8   GM_PlayerTakeMulligan(int nPlayer);
-int  GM_DoPreshotAnimation(int nPlayer);
-int  GM_ShowPostShotAnimation(int nPlayer);
+void GM_InitForHole(void);
+void GM_EndOfGolferTurn(int PlayerID);
+void GM_BallHit(int PlayerID);
+void GM_PlayerAddStroke(int PlayerID);
+u8   GM_CheckForBallOOB(int PlayerID);
+void GM_BumpBallForObstructions(int PlayerID);
+void GM_PlayerTookShot(int PlayerID);
+u8   GM_PlayerTakeMulligan(int PlayerID);
+int  GM_DoPreshotAnimation(int index);
+int  GM_ShowPostShotAnimation(int index);
 u8   GM_ShowPostShotCrowdFlyby(void);
 void GM_FlyByMode_Init(void);
+void GM_Update(void);
+void GM_RestartHole(void);
+f32  GM_GetGolferDistanceToPin(int nPlayer);
 void GM_ReplaceOOBBall(int nPlayer);
 void GM_ReplaceLateralHazardBall(int nPlayer);
+void GM_GolferConcede_Hole(int nPlayer);
 void GM_MovePlayerToBall(int nPlayer);
 void GM_CheckForShotChanges(int nPlayer);
 void GM_DoPostShotInHoleUI(int nPlayer);
 int  GM_ChooseRemoveBallState(int nPlayer);
 void GM_SimulateBallMovement(int nPlayer);
+void GM_CheckControllerPulled(void);
+void GM_SetupCustomHoleSelection(void);
+int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
+f32  GM_GetBonusProgress(SaveProfile* pProfile);
 void GM_SetNeedToBuildPlayoffHoleList(u8 v);
 void GUI_ToggleReplay(int a);
 void GUI_ToggleMulligan(int a);
 
-// GameRound.c
-void GM_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void GM_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void GM_SetModeType(int nMode);            // set up game mode nMode: defaults, then the mode's own setup
-void GM_ClearPlayerHoleData(int nPlayer, int nHole);
+// GameModeCore.c
+void GM_SetModeType(int mode);
+void GM_ClearPlayerHoleData(int PlayerID, int holeindex);
 void GM_ClearDataForNewGame(void);
-void GM_SelectHoleSet(int nPreset);          // a hole-selection preset for the round
-void GM_SelectSingleHole(int nHole);
+void GM_SelectHoleSet(int selection);                       // a GM_HoleSelectType_t
+void GM_SelectSingleHole(int singlehole);
 void GM_InitializeCurrentHoleToFirstSelected(void);
-void GM_SetCurrentHole(int nHole);            // make a hole of the round the current one
-void GM_SetCurrentCourse(int nCourse);
-u8   GM_OnFirstSelectedHole(void);                 // the current hole is the round's first
-int  Game_GetMulliganRule(void);
-int  GM_GetPlayerRoundScore(int nPlayer);          // the player's total for the round
-int  GM_GetPlayerRoundStrokes(int nPlayer);          // the player's total strokes
-int  GM_GetGolferRelativeCumulativeScore(int nPlayer, u8 bCurrent);
-u8   GM_FullRoundOfGolf(void);                 // whether the round plays every hole
-u8   GM_CurrentlyOnLastHole(void);                 // no selected hole is left after the current one
-int  GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole);         // a course and hole to its
-                                                                              // marked-hole index, or -1
-u8   GM_IsShotOverLimit(int nPlayer, int nStrokes);
-u8   GM_CanPlayerTakeMulligan(int nPlayer);
+void GM_SetCurrentHole(int nHole);
+void GM_SetCurrentCourse(int course);
+int  GM_GetNextSelectedHole(void);
+u8   GM_OnFirstSelectedHole(void);
+int  GM_GetMulligans(void);
+int  GM_GetPlayerRoundScore(int index);
+int  GM_GetPlayerRoundStrokes(int index);
+int  GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole);
+int  GM_GetGolferRelativeCumulativeScore(int PlayerID, u8 bIncludeCurrentHole);
+int  GM_GetPlayerRoundScoreThroughHole(int index, int holeNum);
+u8   GM_FullRoundOfGolf(void);
+u8   GM_CurrentlyOnLastHole(void);
+int  GM_ConvertCourseAndHoleToPar5EagleIndex(int eCourse, int hole);
+u8   GM_UserHasEagledHole(int userID, int eCourse, int hole);
+int  GM_GetPar5EagleDate(int userID, int eCourse, int hole);
+u8   GM_IsShotOverLimit(int PlayerID, int strokes);
+u8   GM_CanPlayerTakeMulligan(int PlayerID);
 void GM_ClearMulliganCounters(void);
-char* GM_GetCourseName(void);                // the course's folder name ("01_Peb")
-char* GameManager_GetHoleName(int nHole);   // "HOLE_01".."HOLE_18"
+int  GM_GetMinPlayersForMode(int mode);
+void GM_SetSplitScreenForMode(void);
+char* GM_GetCourseName(void);                               // the course's folder name ("01_Peb")
+char* GM_GetHoleName(int hole);                             // "HOLE_01".."HOLE_18"
 u8   GM_IsValidPostShotGameType(void);
 int  GM_GetElapsedHoleTime(void);
-u8   Gimme_Allowed(int nPlayer);
-s32  GM_GetHonors(void);                 // the first player to play (the mode's choice after nobody)
-s32  GM_GetSecondHonors(void);                 // the player after that one
+u8   GM_CanPlayerTapIn(int PlayerID);
+s32  GM_GetHonors(void);                                    // the player to play next
+s32  GM_GetSecondHonors(void);                              // the player after that one
 void GM_InitBallsToTee(void);
 void GM_SetupGolfer_IfAllWaiting(void);
-u8   GM_IsBallOOB(int nPlayer, Ball* pBall);   // out of bounds
-void GM_Pick_PlayOffHole(void);                 // a random hole from the selection
-u8   GM_CheckForBallInHole(int nPlayer);
-u8   GM_RenderBallTarget(int nPlayer);          // placing the ball (state 22), or the mode says so
-u8   GM_Currently_SkillZoneMode(void);
-u8   GM_IsSpeedGolfMode(void);                 // modes 6, 7 and 8
-void GUI_SendMessage31(void);
-int  GM_GetNextSelectedHole(void);
-int  GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles);
-u8   GM_UserHasEagledHole(int nSlot, int a, int b);
-int  GM_GetPar5EagleDate(int nSlot, int a, int b);
-int  GM_GetMinPlayersForMode(int nMode);
-void GM_SetSplitScreenForMode(void);
+u8   GM_IsBallOOB(int PlayerID, Ball* ball);
+void GM_Pick_PlayOffHole(void);
+u8   GM_CheckForBallInHole(int PlayerID);
+u8   GM_RenderBallTarget(int PlayerID);
 void GM_SetupDefaultProfile(void);
 void GM_BuildRandom18(void);
+u8   GM_Currently_SkillZoneMode(void);
+u8   GM_IsSpeedGolfMode(void);
+void GUI_SendControllersPresent(void);
 
 // GameUI.c
 
@@ -787,6 +798,7 @@ typedef enum GameMessage {
     GAMEMSG_GOLFER_UNLOCK = 27,             // a queued message's three values
     GAMEMSG_TOGGLE_MULLIGAN = 29,           // this, REPLAY and TAPIN: a button prompt shown or not
     GAMEMSG_TOGGLE_TARGET_INFO = 30,        // Player.nUISlot, shown or not
+    GAMEMSG_CONTROLLERS_PRESENT = 31,       // no controller is missing
     GAMEMSG_UPDATE_WIND = 32,
     GAMEMSG_SPECIAL_HUD = 33,               // a GUI_SpecialHudStats_t
     GAMEMSG_CADDIE_TIP = 34,                // CADDIETIP_*, a CaddieTip_StringIndex_t
@@ -917,24 +929,6 @@ u8   GameModeMatch_HoleFinished(int PlayerID, u8 predict);
 u8   GameModeMatch_GameFinished(u8 predict);
 u8   GameModeMatch_GoToPlayoff(u8 predict);
 void GameModeMatch_EndHole(void);
-
-// PlayNowMode.c
-s32  PlayNow_GetCurrentGroup(void);
-int  PlayNow_GetGroupFirstChallenge(int nGroup);
-void PlayNow_DeInit(void);
-void PlayNow_SelectChallenge(s32 nChallenge);
-void PlayNow_StartChallenge(void);
-u8   PlayNow_IsChallengeRunning(void);
-int  PlayNow_GetMedal(void);
-void PlayNow_OnPause(void);
-u8   PlayNow_IsIntroPending(void);
-void PlayNow_ClearIntroPending(void);
-void PlayNow_SetCalendarFlag(u8 bOn);
-u8   PlayNow_GetCalendarFlag(void);
-void PlayNow_ForceWeather(f32 fAmount);
-void PlayNow_SendMessage18(s32 nPlayer);
-void PlayNow_RegisterStreamClients(void);
-void PlayNow_UnregisterStreamClients(void);
 
 void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Practice.c
 void GameModePractice_FinishHole(void);
@@ -1210,22 +1204,41 @@ static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, in
 }
 
 // GameMode11.c: the lessons
-extern s32 gLessonNum;                // the current lesson, 1..12
-u8   Lessons_IsRunning(void);                 // in a lesson (mode 11)
-int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else AI_SHOT_SHAPE_MAX (none)
-u8   Lessons_IsShortBackswingLesson(void);                 // lesson 5 of mode 11
+typedef enum LessonNumber {
+    LESSON_NONE = 0,
+    LESSON_TEE_SHOT = 1,        // a long drive to the fairway
+    LESSON_PITCH = 2,
+    LESSON_FLOP = 3,
+    LESSON_PUNCH = 4,
+    LESSON_SHORT_SWING = 5,     // a lob wedge with a short backswing
+    LESSON_CHIP = 6,
+    LESSON_PUTT = 7,
+    LESSON_HOOK = 8,
+    LESSON_SLICE = 9,
+    LESSON_POWER_BOOST = 10,
+    LESSON_SPIN = 11,
+    LESSON_ALL_DONE = 12
+} LessonNumber;
+#define LESSON_TEXT_NONE (-1)   // GUI_ShowLessonText: no text
+extern s32 gCurrentLesson;      // a LessonNumber
+u8   Lessons_IsRunning(void);
+void Lessons_StopWaiting(void);
+int  Lessons_GetShape(int nPlayer);     // AI_SHOT_SHAPE_MAX: the lesson sets none, or another mode
+int  Lessons_GetClub(int nPlayer);      // CLUB_MAX_e: the same
+int  Lessons_GetShotKind(void);         // SHOT_TYPES_MAX_e: the same
+char* Lessons_GetAnimName(void);
+u8   Lessons_IsShortBackswingLesson(void);
+void Lessons_RestartLesson(void);
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);
-u8   Lessons_OnEvent(int nPlayer, int nEvent);  // an event (event.c's numbers) in a lesson; nonzero blocks it
-u8   Lessons_IsLucky(int nPlayer);          // a CPU in game mode 11 is always lucky
-u8   Lessons_IsLessonAnim(char* szName);         // one of the lessons' animations
-char* Lessons_GetAnimName(void);        // the pre-shot clip the current lesson asks for, by name
+u8   Lessons_OnEvent(int nPlayer, int nEvent);  // nonzero: the handler leaves work out (event.c)
+void Lessons_ChooseQuit(void);
+void Lessons_ChooseContinue(void);
+u8   Lessons_IsLucky(int nPlayer);
+u8   Lessons_AllowCPUSpin(void);
+u8   Lessons_IsLessonAnim(char* szName);
 void Lessons_PauseMenuClosed(void);
-void  Lessons_StopWaiting(void);
-void  Lessons_RestartLesson(void);
-void  Lessons_ChooseQuit(void);
-void  Lessons_ChooseContinue(void);
-void  Lessons_StartFromMenu(void);
+void Lessons_StartFromMenu(void);
 
 u8   GameMode4_IsEventRunning(void);
 
@@ -1273,21 +1286,6 @@ void Weather_StopForHole(void);
 void SW_vDeInitForHole(void);
 // uiProcessPolygon.c
 void UI_InitForHole_Empty(void);
-// GameMode.c
-void GM_InitForHole(void);
-void GM_vInitModuleONCE(void);
-void GM_vCloseModuleONCE(void);
-void GM_InitModule_PreDataStream(void);
-void GM_InitModule_PostDataStream(void);
-void GM_DeInitModule(void);
-void GM_Update(void);
-void GM_RestartHole(void);
-f32  GM_GetGolferDistanceToPin(int nPlayer);
-void GM_GolferConcede_Hole(int nPlayer);
-void GM_CheckControllerPulled(void);
-void GM_SetupCustomHoleSelection(void);
-int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
-f32  GM_GetBonusProgress(SaveProfile* pProfile);
 
 // Demo.c
 void DEMO_Start(void);

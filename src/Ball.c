@@ -457,7 +457,7 @@ static void Physics_ForceBallInHole(Ball* pBall) {
 }
 
 // The ball is out of play (out of bounds or in water): state 5
-// (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, event 0x22 for a
+// (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, kEventID_OutOfBounds for a
 // player's ball. On the cup and its bevel it is holed instead (Physics_ForceBallInHole).
 static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
     if (pBall->nSurface == SURFACE_CUP_BEVEL || pBall->nSurface == SURFACE_CUP) {
@@ -467,7 +467,7 @@ static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
     pBall->nState = PHYSICS_BALLSTATE_BallOutOfBounds_e;
     pBall->nLie   = LIE_OUT_OF_BOUNDS_e;
     if (bSound && pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 0x22, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_OutOfBounds, pBall, !gSimulating);
     }
 }
 
@@ -913,7 +913,7 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
 
 // Strike the ball: Physics_GetShotData turns club, kind, power, aim, stance and the two launch
 // blocks into its velocity and spin (failing that it is a hazard). A putt (or the putter) starts
-// rolling (state 3), anything else is in the air (state 2). Event 10.
+// rolling (state 3), anything else is in the air (state 2). kEventID_HitBall.
 void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
                         f32* pA, f32* pB) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
@@ -947,7 +947,7 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
         vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
     }
     if (pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 10, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_HitBall, pBall, !gSimulating);
     }
 }
 
@@ -985,7 +985,7 @@ static f32 Ball_StrippedFn2(f32 x) {
 // ground: x (0.25 + 0.75 x height / 25 ft) below 25 ft. Air speed is the velocity less 0.19 x
 // the wind. Drag and lift are quadratic in air speed with coefficients that depend on speed and
 // spin; lift is along spin x air velocity. Gravity 0.10717 - and, for a real ball (or a sim
-// with gSimFullCup set), three times that within 2.25 in of the top of the cup. Event 0x1C
+// with gSimFullCup set), three times that within 2.25 in of the top of the cup. kEventID_TopOfArc
 // at the top of the flight. Spin decays 0.3% a tick, faster flying into the wind.
 static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     f32 vWind[4];
@@ -1041,7 +1041,7 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     if (!pBall->bHitTopArc && pBall->nPlayer >= 0 && pBall->vVel[1] < 0.0f
         && pBall->vVel[1] - fTicks * vAccel[1] >= 0.0f) {
         pBall->bHitTopArc = 1;
-        EVENT_Trigger(pBall->nPlayer, 0x1C, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_TopOfArc, pBall, !gSimulating);
     }
     fInto  = vWind[0] * pBall->vVel[0] + vWind[2] * pBall->vVel[2];
     if (fInto < 0.0f) {
@@ -1187,7 +1187,7 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
 //   comes straight back.
 // - In the frame of that normal: restitution is the surface's restitution (0.5..1 counts as 0.5);
 //   on surfaces with a negative one (parts of trees) a real ball's value is randomised by
-//   +-0.75 x (1 + it), pushed down by 0.005 x LUCK - the "kinder" deflection - and course 9
+//   +-0.75 x (1 + it), pushed down by 0.005 x LUCK - the "kinder" deflection - and The Predator
 //   halves it first. Fast balls on short grass bounce less (x 1 - 1.2 x (speed - 8.8) / terminalVy),
 //   short grass and rough lose a bit more when slow, and rain deadens the bounce.
 // - Friction at the contact point (grip x 0.3, x rain) takes sliding speed and turns
@@ -1341,7 +1341,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
             if (fK < -1.0f) {
                 fK = -1.0f;
             }
-            if (Game_GetCourse() == 9) {
+            if (Game_GetCourse() == COURSE_THE_PREDATOR) {
                 fRest -= 0.5f * (1.0f + fRest);
             }
             fRest = (0.75f * (1.0f + fRest)) * fK + fRest;
@@ -1692,7 +1692,7 @@ static inline f32 Ball_SpinKeep(Ball* pBall) {
 // so almost always negative; a sim, gNoRandomRolls, the phantom or a perfect shot rolls 0 (+12, +12).
 // The ball is put at the hit point (backed off along its velocity on a solid surface), a fraction
 // of the tick used is returned in *pFrac, a hit on SURFACE_OUT_OF_BOUNDS is a hazard, and gravity
-// is given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
+// is given back for the part of the tick not flown. First bounce of a shot in flight: kEventID_FirstBounce,
 // and the spin stick's input becomes the ball's spin (backspin x (1.9 - green setting), side x
 // (1.95 - green setting)), turned to the direction of travel; event 0x1F.
 static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
@@ -1764,7 +1764,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     if (pSurface->restitution >= 0.0f && !pBall->bLanded && pBall->nPlayer >= 0 && pBall->nState == 2) {
         if (!pBall->bLanded) {
             pBall->bLanded = 1;
-            EVENT_Trigger(pBall->nPlayer, 0x1D, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, kEventID_FirstBounce, pBall, !gSimulating);
         }
         if (pBall->fSpinX != 0.0f || pBall->fSpinY != 0.0f) {
             fBack = pBall->fSpinY;
@@ -1901,7 +1901,7 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
     pBall->vPos[1] = 0.0013888889f + (BALL_RADIUS + fGround);
 }
 
-// The ball has stopped. Holed: state 1, lie 12, events 0x21 and 0x20. Otherwise it is settled
+// The ball has stopped. Holed: state 1, lie 12, event 0x21 and kEventID_BallStop. Otherwise it is settled
 // (Physics_FixBallHeight) and given the lie of the surface under it or, with no surface at all, it
 // is a hazard.
 static void Physics_StopBall(Ball* pBall) {
@@ -1912,7 +1912,7 @@ static void Physics_StopBall(Ball* pBall) {
         pBall->nLieAngle = 0;
         if (pBall->nPlayer >= 0) {
             EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gSimulating);
-            EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, kEventID_BallStop, pBall, !gSimulating);
         }
         return;
     }
@@ -1928,7 +1928,7 @@ static void Physics_StopBall(Ball* pBall) {
     pBall->nState = 1;
     Physics_SetLie(pBall, pSurface);
     if (pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, kEventID_BallStop, pBall, !gSimulating);
     }
 }
 

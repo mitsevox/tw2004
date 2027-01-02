@@ -1433,7 +1433,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_WAIST:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
         vec4flt_Copy3(waistPos, lookAt);
         if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, -link->fLookSideOffset);
@@ -1442,7 +1442,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_WAIST_LAGGED:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
         if (CameraScript_SnapToScript(settings, link)) {
             vec4flt_Copy3(waistPos, lookAt);
             if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
@@ -1456,7 +1456,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_HEAD:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
         vec4flt_Copy3(headPos, lookAt);
         if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, -link->fLookSideOffset);
@@ -1465,7 +1465,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_GOLFER_HEAD_LAGGED:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
         if (CameraScript_SnapToScript(settings, link)) {
             vec4flt_Copy3(headPos, lookAt);
             if (CameraScript_FlipCameraForLefty(ePlayerID, link)) {

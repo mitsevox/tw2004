@@ -87,10 +87,10 @@ static void SFIO_vFindCallback(const char* pSavename, SFIODeviceE eDevice) {
 // The library's error for each memory-card error, by -error.
 s32 gSFIOCardErrorMap[SFIO_NUM_CARD_ERRORS] = {
     SFIO_ERROR_NONE,              // 0: success
-    SFIO_ERROR_UNKNOWN,           // 1: not formatted
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_UNFORMATTED
     SFIO_ERROR_UNKNOWN,           // 2
     SFIO_ERROR_NODEVICE,          // -MC_ERR_NOCARD
-    SFIO_ERROR_UNKNOWN,           // 4: no card (MC_CheckCardReady)
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_NOTPRESENT
     SFIO_ERROR_UNKNOWN,           // -MC_ERR_INSSPACE
     SFIO_ERROR_UNKNOWN,           // -MC_ERR_NAMETOOLONG
     SFIO_ERROR_UNKNOWN,           // 7
@@ -101,9 +101,9 @@ s32 gSFIOCardErrorMap[SFIO_NUM_CARD_ERRORS] = {
     SFIO_ERROR_NOFILE,            // -MC_ERR_NOFILE
     SFIO_ERROR_UNKNOWN,           // 13
     SFIO_ERROR_NOFILE,            // 14
-    SFIO_ERROR_UNKNOWN,           // 15
-    SFIO_ERROR_UNKNOWN,           // 16
-    SFIO_ERROR_UNKNOWN,           // 17
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_NOUSER
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_NOREPLAY
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_REPLAYSFULL
     SFIO_ERROR_UNKNOWN,           // -MC_ERR_BADDATA
     SFIO_ERROR_UNKNOWN,           // 19
     SFIO_ERROR_UNKNOWN,           // 20
@@ -122,15 +122,15 @@ s32 gSFIOCardErrorMap[SFIO_NUM_CARD_ERRORS] = {
     SFIO_ERROR_UNKNOWN,           // -MC_ERR_FATAL
     SFIO_ERROR_NOTENOUGHSPACE,    // -MC_ERR_LIMIT
     SFIO_ERROR_NODEVICE,          // -MC_ERR_NOTMOUNTED
-    SFIO_ERROR_NOTENOUGHSPACE,    // 36
-    SFIO_ERROR_UNKNOWN,           // 37
-    SFIO_ERROR_UNKNOWN,           // 38
+    SFIO_ERROR_NOTENOUGHSPACE,    // -MC_ERR_USERSFULL
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_NOBACKUP
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_BADBACKUP
     SFIO_ERROR_UNKNOWN,           // 39
     SFIO_ERROR_UNKNOWN,           // 40
     SFIO_ERROR_UNKNOWN,           // 41
     SFIO_ERROR_UNKNOWN,           // 42
-    SFIO_ERROR_UNKNOWN,           // 43
-    SFIO_ERROR_UNKNOWN,           // 44
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_WRONGFILE
+    SFIO_ERROR_UNKNOWN,           // -MC_ERR_CANNOTREOPEN
     SFIO_ERROR_UNKNOWN,           // 45
 };
 

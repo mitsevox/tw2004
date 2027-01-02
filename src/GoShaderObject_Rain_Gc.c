@@ -24,9 +24,9 @@ static void Rain_LLMathNegate(const f32* src, f32* dest);
 void SD_vShaderObject_Rain_Type_Init(void) {
     gpRainBufferMgr->nView = 0;
     gpRainBufferMgr->nFrame = 0;
-    gpRainBufferMgr->fZoneRadius = Math_Sqrtf(RAIN_ZONE_WIDTH * RAIN_ZONE_WIDTH +
-                                              RAIN_ZONE_HEIGHT * RAIN_ZONE_HEIGHT +
-                                              RAIN_ZONE_WIDTH * RAIN_ZONE_WIDTH);
+    gpRainBufferMgr->fZoneRadius = sqrtf(RAIN_ZONE_WIDTH * RAIN_ZONE_WIDTH +
+                                         RAIN_ZONE_HEIGHT * RAIN_ZONE_HEIGHT +
+                                         RAIN_ZONE_WIDTH * RAIN_ZONE_WIDTH);
     gpRainBufferMgr->pSplashBank = NULL;
     gpRainBufferMgr->pSplashTex = NULL;
 }

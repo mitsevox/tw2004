@@ -158,7 +158,7 @@ typedef struct MiniPrize {
 // ("Unlocked A Course") posted with it.
 typedef struct CoursePrice {
     s32  nPrice;                // 0x0  the profile's money (SaveProfile.nTotalCash) that unlocks it;
-                                //      0 = not for sale
+                                //      0 = unlocked at the first payout
     s32  nBio;                  // 0x4  aBio index, -1 none
 } CoursePrice;
 
@@ -195,13 +195,11 @@ typedef struct EarningsTable {
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
     s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
                                 //        it
-    s32  nAllMedalsPrize;       // 0x9E4  paid with award 0xC, once every challenge has a medal
-                                //        (PlayNowMode.c)
+    s32  nAllMedalsPrize;       // 0x9E4  paid with AWARD_ALL_MEDALS (PlayNowMode.c)
     u8   unk9E8[0x9F0 - 0x9E8];
     s32  nLadderDone;           // 0x9F0  paid when the last ladder event is won
     u8   unk9F4[0xA24 - 0x9F4];
-    s32  nCalendarMedalPrize;   // 0xA24  paid with award 0x1C, for a best medal on the calendar's challenge
-                                //        (PlayNowMode.c)
+    s32  nSpecialChallengePrize; // 0xA24  paid with AWARD_SPECIAL_CHALLENGE (PlayNowMode.c)
     u8   unkA28[0xA54 - 0xA28];
     BioAccomplishment aBio[NUM_BIO_ACCOMPLISHMENTS];    // 0xA54
     u8   unk181C[0x1860 - 0x181C];

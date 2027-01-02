@@ -18,11 +18,22 @@ typedef enum GM_CourseType_t {
     COURSE_SAWGRASS = 2,
     COURSE_BLACK_ROCK_COVE = 3,
     COURSE_PENGUIN_FALLS = 4,
+    COURSE_BETHPAGE_BLACK = 5,
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_SKILLZ = 7,              // "Skillz": the target games
+    COURSE_BAY_HILL = 8,
+    COURSE_THE_PREDATOR = 9,
+    COURSE_SPYGLASS_HILL = 10,
+    COURSE_POPPY_HILLS = 11,
+    COURSE_THE_HIGHLANDS = 12,
+    COURSE_SCOTTSDALE = 13,
     COURSE_TORREY_PINES = 14,
     COURSE_SAINTANDREWS = 15,
+    COURSE_SAHALEE = 16,
+    COURSE_JAPAN = 17,              // "Emerald Dragon"
     COURSE_WALLABY_CREEK = 18,
+    COURSE_KAPALUA = 19,
+    COURSE_PINEHURST = 20,
     COURSE_NA = 21,                 // "NA": no course; its unlock is GM_vIsCourseChoiceUnlocked's choice 2
     COURSE_TIGERS_DREAM_18 = 22,    // "Tiger's Dream 18": row 0 of the compilation table
     COURSE_RANDOM_18 = 23,          // "Random 18": holes drawn at random (GM_BuildRandom18)
@@ -33,6 +44,9 @@ typedef enum GM_CourseType_t {
     COURSE_COMPILATION_5 = 28,
     COURSE_COMPILATION_6 = 29
 } GM_CourseType_t;
+
+// The lists of courses to draw holes from or count: all but Penguin Falls and Skillz, Pebble Beach twice.
+#define COURSELIST_NUM_COURSES 20
 
 // An award in a save profile: whether it is won, and when.
 typedef struct Award {
@@ -46,7 +60,7 @@ typedef struct Award {
 #define PGA_FULL_SEASON_EVENTS 15   // tournaments to start before the season's scoring lead and season
                                     // awards count
 
-// How the player ended a tournament (SeasonEvent.nUserRankType).
+// How the player ended a tournament (PGATourSeason_EventData.nUserRankType).
 typedef enum GM_PgaRankType_e {
     GM_PGA_RANKTYPE_DID_NOT_PLAY = 0,
     GM_PGA_RANKTYPE_CUT = 1,
@@ -64,8 +78,16 @@ typedef enum TourAward {
 } TourAward;
 #define TOURAWARD_NUM_TROPHIES 4
 
+// SaveProfile.aMoneyListAward: the player's place in the tour's career winnings.
+typedef enum MoneyListAward {
+    MONEYLISTAWARD_LEADER = 0,
+    MONEYLISTAWARD_TOP_5 = 1,
+    MONEYLISTAWARD_TOP_25 = 2,
+    SAVE_NUM_MONEY_LIST_AWARDS = 3
+} MoneyListAward;
+
 // A tournament of the season in a save profile.
-typedef struct SeasonEvent {
+typedef struct PGATourSeason_EventData {
     char szChampName[0x10];     // 0x00  the tournament's champion
     s32  nChampScore;           // 0x10
     u16  nEventPar;             // 0x14
@@ -73,27 +95,31 @@ typedef struct SeasonEvent {
     s32  nUserScore;            // 0x18
     s32  nUserRank;             // 0x1C  the player's finishing place
     s32  nUserRankType;         // 0x20  GM_PgaRankType_e
-} SeasonEvent;
+} PGATourSeason_EventData;
 
 // The tour golfers: 174 pros (the table the 'PGST' stream object fills) and the player.
 #define PGA_NUM_PROS        174
 #define PGA_USER_GOLFER     174     // the player's golfer id
 #define PGA_NUM_GOLFERS     175
-#define PGA_MAX_ENTRANTS    128     // a tournament's field
+#define PGA_USER_ENTRANT    0       // the player's entrant number, when in a tournament's field
+#define PGA_MAX_ENTRANTS    128     // the table of a tournament's field
+#define PGA_MIN_ENTRANTS    100     // the smallest field
+#define PGA_CUT_PLACE       70      // the last place that makes the cut, ties included
+#define PGA_NUM_PAID_PLACES 70      // the places with a share of the purse
 
 // One golfer's season counts, from which each tour statistic is worked out (0x58 bytes). The
 // profile keeps one per tour golfer (PGATourSimulation.c simulates the pros'); the player's round
 // is counted in gPgaRoundStats and added to the player's own
 // (GameModeDriverPGATour_CommitUserRoundStatCounts).
-typedef struct PgaStatCounts {
+typedef struct GM_Pga_StatCounts {
     u16  nEvents;               // 0x00  tournaments started (counted in a first round)
     u16  nRounds;               // 0x02
-    u16  nLongestDrive;         // 0x04
+    u16  longestDrive;          // 0x04
     u16  nDrives;               // 0x06
-    u32  nDriveDistance;        // 0x08  all drives together
-    u16  nLongestPutt;          // 0x0C
+    u32  totalDriveDistance;    // 0x08  all drives together
+    u16  longestPutt;           // 0x0C
     u16  nFairwaysHit;          // 0x0E
-    u16  nFairways;             // 0x10
+    u16  nFairwaysPossible;     // 0x10
     u16  nGreensHit;            // 0x12  greens in regulation
     u16  nHoles;                // 0x14
     u16  nPutts;                // 0x16
@@ -102,7 +128,7 @@ typedef struct PgaStatCounts {
     u16  nBunkers;              // 0x1C
     u16  nNonGIRPars;           // 0x1E  pars on greens missed in regulation
     u16  nBirdiesAfterBogey;    // 0x20
-    u16  nBogeys;               // 0x22  bogeys or worse
+    u16  nBogeysOrWorse;        // 0x22
     u16  nEagles;               // 0x24
     u16  nBirdies;              // 0x26  birdies or better
     u16  nPar3Birdies;          // 0x28
@@ -117,49 +143,49 @@ typedef struct PgaStatCounts {
     u16  nPar4Strokes;          // 0x3A
     u16  nPar5Strokes;          // 0x3C
     u8   unk3E[2];
-    u32  nSeasonWinnings;       // 0x40
-    u32  nMonthWinnings;        // 0x44  the leader at a month's end gets that month's award, then
-                                //       every golfer's is cleared
+    u32  seasonWinnings;        // 0x40
+    u32  monthlyWinnings;       // 0x44  at a month's end the player gets that month's award if no pro
+                                //       has more, then every golfer's is cleared
                                 //       (GM_PgaTourSim_CheckEndOfTournamentAward)
     u16  nSeasonWins;           // 0x48
-    u8   nPlayerOfYearPoints;   // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
+    u8   playerOfYearPoints;    // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
                                 //       bIsAMajor is set
-    u8   unk4B;
+    u8   nCareerStatStart;      // 0x4B  the counts from here on are kept from season to season
     u16  nConsecutiveCuts;      // 0x4C
     u8   unk4E[2];
-    u32  nCareerWinnings;       // 0x50
+    u32  careerWinnings;        // 0x50
     u16  nCareerWins;           // 0x54  kept from season to season
     u8   unk56[2];
-} PgaStatCounts;
-LAYOUT_ASSERT(PgaStatCounts, 0x58);
+} GM_Pga_StatCounts;
+LAYOUT_ASSERT(GM_Pga_StatCounts, 0x58);
 
 // An entrant of the current tournament in a save profile (0x1C bytes; GetEntrantMCPtr).
-typedef struct PgaEntrantMC {
+typedef struct PgaTourSim_Entrant_MC_t {
     s16  nGolfer;               // 0x00  golfer id (PGA_USER_GOLFER: the player)
     s16  nTargetScore;          // 0x02  the four-round total the simulation aims at
     s32  aRoundStrokes[PGA_MAX_ROUNDS]; // 0x04  per round
     s32  bWasCut;               // 0x14  set with the golfer's consecutive-cuts count cleared
     s32  nWinnings;             // 0x18  its share of the purse (SplitWinnings)
-} PgaEntrantMC;
-LAYOUT_ASSERT(PgaEntrantMC, 0x1C);
+} PgaTourSim_Entrant_MC_t;
+LAYOUT_ASSERT(PgaTourSim_Entrant_MC_t, 0x1C);
 
 // The current tournament's field in a save profile (0xE04 bytes, cleared as one).
-typedef struct PgaField {
+typedef struct PgaTourSim_Tournament_MC_t {
     s16  nEntrants;             // 0x000  (GM_PgaTourSim_GetNumEntrants)
     s16  nWinner;               // 0x002  the winning entrant, -1 while the tournament is on
-    PgaEntrantMC aEntrant[PGA_MAX_ENTRANTS];    // 0x004
-} PgaField;
-LAYOUT_ASSERT(PgaField, 0xE04);
+    PgaTourSim_Entrant_MC_t aEntrants[PGA_MAX_ENTRANTS];   // 0x004
+} PgaTourSim_Tournament_MC_t;
+LAYOUT_ASSERT(PgaTourSim_Tournament_MC_t, 0xE04);
 
 // The PGA TOUR in a save profile (0x4E9C bytes, cleared as one): the season, every tour golfer's
 // season counts, and the current tournament's field.
-typedef struct TourSeason {
+typedef struct SeasonInfo {
     s32  nSeason;               // 0x0000  0 = 2004
     s32  nEvent;                // 0x0004  the current tournament
     s32  nRound;                // 0x0008  its round
-    SeasonEvent aEvent[PGA_NUM_TOURNAMENTS];    // 0x000C
-    PgaStatCounts aStats[PGA_NUM_GOLFERS];      // 0x0468  per golfer id
-    PgaField field;             // 0x4090
+    PGATourSeason_EventData aEvents[PGA_NUM_TOURNAMENTS];   // 0x000C
+    GM_Pga_StatCounts aStats[PGA_NUM_GOLFERS];  // 0x0468  per golfer id
+    PgaTourSim_Tournament_MC_t field;           // 0x4090
     u16  nEventsStarted;        // 0x4E94  tournaments started (counted in a first round,
                                 //         GameModeDriverPGATour_EndGame)
     u16  nWinStreak;            // 0x4E96  tournaments won in a row: +1 for a win, 0 when the
@@ -170,8 +196,8 @@ typedef struct TourSeason {
                                 //         after a round over par
     u16  nMajorWins;            // 0x4E9A  majors won (Tournament.bIsAMajor;
                                 //         GM_PgaTourSim_CheckEndOfTournamentAward)
-} TourSeason;
-LAYOUT_ASSERT(TourSeason, 0x4E9C);
+} SeasonInfo;
+LAYOUT_ASSERT(SeasonInfo, 0x4E9C);
 
 // A saved custom round (0x70 bytes): 18 holes, each a hole number and the course it is from. A new
 // profile has three, emptied by the profile setup.
@@ -179,8 +205,8 @@ typedef struct SavedRound {
     u8   bInUse;                // 0x00  the custom round is in use (GM_vSetSavedRoundInUse,
                                 //       GM_vIsCustomRoundUsed); cleared by the setup
     char szName[0x14];          // 0x01  the round's name, shown as its course (GameUICommands.c)
-    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; menu messages set and read it
-                                //       (read signed: GM_vGetCustomRoundN15)
+    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; only menu messages 214 and 221
+                                //       set and read it
     s8   nHoleNum[18];          // 0x16  -1 = none
     s32  nCourse[18];           // 0x28
 } SavedRound;
@@ -192,7 +218,7 @@ typedef struct SavedRound {
 typedef struct TourWin {
     Award award;                // 0x0  won, and the day (GM_Earnings_GiveAwardToUser)
     u16  nScore;                // 0x4  the player's score (GM_PgaTourSim_GetTotalScoreFromEntrantID,
-                                //      as SeasonEvent.nUserScore)
+                                //      as PGATourSeason_EventData.nUserScore)
     u16  nPrizeThousands;       // 0x6  the tournament's aPrize[bracket][1] (thousands of dollars:
                                 //      PGATourWins_GetDetails reads it unsigned)
 } TourWin;
@@ -243,6 +269,12 @@ typedef struct SkinChoice {
 } SkinChoice;
 LAYOUT_ASSERT(SkinChoice, 8);
 
+// The room SkinChoices has for a skin's choices.
+#define SKINCHOICES_MAX_PARTS       40  // of the body's skin
+#define SKINCHOICES_MAX_SETS        116
+#define SKINCHOICES_MAX_CLUB_PARTS  10  // of each club skin
+#define SKINCHOICES_MAX_CLUB_SETS   10
+
 #define CRAP_NUM_SLIDERS 26     // the created golfer's body and face sliders
 #define CRAP_NUM_ITEM_SLOTS 53  // where the created golfer wears an asset, one in each
 #define CRAP_MAX_ASSETS 3000    // the most Create-A-Player assets a profile keeps bits for
@@ -258,7 +290,7 @@ typedef enum CustomAnim_Category_e {
 
 // A golfer's look as kept outside the skins: SaveProfile.choices from 0x5500 (the created golfer),
 // or what Character.pChoices points at. SkinPart_ApplyBodyChoices fills it from the body's skin
-// or the skin from it; SkinPart_ApplyClubChoices gives the other six skins theirs;
+// or the skin from it; SkinPart_ApplyClubChoices gives the six club skins theirs;
 // char_tex_manager.c puts its logos on the model.
 typedef struct SkinChoices {
     // The created golfer's custom animations, by their clips' names. They replace the golfer's own
@@ -272,10 +304,11 @@ typedef struct SkinChoices {
     s8   bLeftHanded;           // 0x113  the created golfer is left-handed
                                 //        (FE_SetProfileLeftHanded; FEgolferanim.c hands it on with
                                 //        FE_CRAPSetHandednessForScreen)
-    SkinChoice aParts[40];      // 0x114  the body's, per part (-1 -1 throughout: not set yet)
-    SkinChoice aSets[116];      // 0x254  the body's, per set
-    SkinChoice aSkinParts[6][10];   // 0x5F4  the six skins' of CharSkinSet
-    SkinChoice aSkinSets[6][10];    // 0x7D4
+    SkinChoice aParts[SKINCHOICES_MAX_PARTS];   // 0x114  the body's, per part (-1 -1 throughout: not set yet)
+    SkinChoice aSets[SKINCHOICES_MAX_SETS];     // 0x254  the body's, per set
+    SkinChoice aClubParts[CLUBCLASS_NUM][SKINCHOICES_MAX_CLUB_PARTS];   // 0x5F4  the club skins',
+                                //        per club class (CharSkinSet.apSkins)
+    SkinChoice aClubSets[CLUBCLASS_NUM][SKINCHOICES_MAX_CLUB_SETS];     // 0x7D4
     s8   aSliders[CRAP_NUM_SLIDERS];    // 0x9B4  the sliders, in percent (CharSliders.c)
     u8   unk9CE[2];
     LogoRecord aLogo[SAVE_NUM_LOGOS];   // 0x9D0  the user logos (textures "_usrtextr0".."_usrtextr4")
@@ -321,17 +354,21 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define PAR5STAT_EAGLED 0       // the par 5 has been eagled
 #define PAR5STAT_DATE   1       // when
 
+#define SAVE_TOP_TOUR_CARD_LEVEL 6      // the highest SaveProfile.nTourCardLevel
+
 // A bit of SaveProfile.aUserFlags.
 #define USERFLAG_GBA_UNLOCKS 1  // the Game Boy Advance link's unlocks were given
 #define NUM_USERFLAGS 2
 
 // How many of each thing a profile keeps a win or an unlock for.
 #define SAVE_NUM_REWARDS            18
-#define SAVE_NUM_MONEY_LIST_AWARDS  3
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
+#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
+#define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
+#define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
 #define SAVE_START_CASH 25000   // the money a new profile starts with
@@ -376,7 +413,7 @@ typedef struct SaveProfile {
                                 //          start cash are added, the menus set it (the pro shop)
     u8   bChanged;              // 0x00070  set when a statistic, an award or money changes or a
                                 //          challenge starts; cleared when a round is set up
-                                //          (GameRound.c)
+                                //          (GameModeCore.c)
     u8   unk71[3];
     // The profile's statistics (GM_RecordIndividualShotStats / HoleStats / RoundStats), shown by
     // the menus (FE_MessageTable.c); counted only with mulligans off.
@@ -413,16 +450,17 @@ typedef struct SaveProfile {
     Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
-    REPLAY_MOMENT_t aReplay[5]; // 0x00438  a saved shot each, kept with awards 0, 6, 9, 3 and 13
+    REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
+                                //          0, 6, 9, 3 and 13
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
     u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
     s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
-    s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
-    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group (0
-                                //          best, 3 none)
+    s32  nUnreadMedal;          // 0x05168  set to CHALLENGE_MEDAL_NONE with the medals by the profile setup
+    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group
+                                //          (MedalType)
     u8   unk51E0[4];
     u16  aMedalDate[SAVE_NUM_CHALLENGE_GROUPS]; // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];
@@ -460,21 +498,21 @@ typedef struct SaveProfile {
                                 //          when last checked
     u32  aAssetOwned[CRAP_NUM_ASSET_WORDS];     // 0x0B1CC  owned: set for the level-0 assets and when bought
                                 //          (GM_vPurchaseCrAPItem), cleared when sold; an asset of
-                                //          lock kind 0 stays locked until the bit its
+                                //          lock mode CRAP_LOCK_OWNED stays locked until the bit its
                                 //          FE_CrAP_GetPartGMLockValByAssetNum names is set
     u32  aAssetNew[CRAP_NUM_ASSET_WORDS];       // 0x0B344  unlocked since it was last seen
                                 //          (GM_vCheckCrAPUnlocks)
     u32  aAssetMarkedNew[CRAP_NUM_ASSET_WORDS]; // 0x0B4BC  a new one the menus marked (GM_vMarkNewCrAPItem);
                                 //          GM_vClearMarkedNewCrAPItems clears both bits
-    TourSeason tour;            // 0x0B634
+    SeasonInfo tour;            // 0x0B634
     u8   aRTETrophyFlags[RTE_NUM_EVENTS];  // 0x104D0  per real-time event, by the ids of
                                 //          GM_RealtimeMode_GetStartDate (0..117). No code sets one;
                                 //          TrophyRoom_CountEventsInMonth counts them in a month
     u8   unk10546[0x10548 - 0x10546];
     u32  aUserFlags[1];         // 0x10548  USERFLAG_* bits; the menus set and read bits by number too
     SponsorSlot aSponsor[PGA_NUM_SPONSORSHIPS];     // 0x1054C  the sponsorship slots; cleared by the
-                                //          profile setup; FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor
-                                //          signed) and 11 (so many slots signed) read them
+                                //          profile setup; FE_CrAP_IsItemLocked's CRAP_LOCK_SPONSOR (a sponsor
+                                //          signed) and CRAP_LOCK_NUM_SPONSORS (so many slots) read them
     u8   bPar5EagledExtra[SAVE_NUM_EXTRA_PAR5S];    // 0x10578  } the last par 5s, as bPar5Eagled and
     s32  nPar5EagleDateExtra[SAVE_NUM_EXTRA_PAR5S]; // 0x1057C  } nPar5EagleDate
     u8   unk1058C[0x10600 - 0x1058C];
@@ -485,13 +523,15 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 
 // The session's record tables as the save file keeps them: a copy of gSession from aCourseRecord
 // to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
-typedef struct SaveRecords {
+typedef struct GAME_RECORDS_t {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x41A0
-    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x44C0
-    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x4844
-} SaveRecords;
-LAYOUT_ASSERT(SaveRecords, 0x4C2C);
+    GLOBAL_RECORD_t aAllTimeRecords[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];    // 0x41A0
+    GLOBAL_RECORD_t aSkillZoneRecords[RECORD_NUM_SKILLZONE_HOLES][RECORD_NUM_SKILLZONE_TYPES]
+                                     [RECORD_NUM_PLACES];   // 0x44C0
+    GLOBAL_RECORD_t aLongDriveRecords[RECORD_NUM_LONG_DRIVE_HOLES][RECORD_NUM_LONG_DRIVE_TYPES]
+                                     [RECORD_NUM_PLACES];   // 0x4844
+} GAME_RECORDS_t;
+LAYOUT_ASSERT(GAME_RECORDS_t, 0x4C2C);
 
 extern SaveProfile* gpSaveData;         // the save profiles, SAVE_NUM_SLOTS of them (PlayerNumber_t)
 extern SaveProfile* gpPasswordUnlocks;  // unlocks that hold for every profile: the starting ones
@@ -539,7 +579,7 @@ f32  GM_GetGameProgress(SaveProfile* pProfile);
 
 // Earnings.c: the awards
 // Mark an award won today; 1 if it was not won before.
-u8   GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward);
+u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t nPlayer, Award* pAward);
 
 // fe_craputils.c
 void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile);

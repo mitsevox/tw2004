@@ -1,12 +1,6 @@
-// skalib.c: the golfers' animation library. It loads the animation libraries ('SAL ') and clip banks
-// ('BNK ') of the three animation slots (slot 0's sac file is malesac, slot 1's femsac), and each
-// golfer's own overlay library (from its 'CHR ' object and 'SAC ' file). Before the round and between
-// holes it plans each slot's clip bank within the round's memory budget: the slot's library and its
-// overlays are merged (same-named clips shared), cut down to fit, and the clips still used copied into
-// the bank, their frame data kept in ARAM (AnimLib_PlanBank, AnimLib_MergeOverlay). It applies the
-// created golfers' custom animations, picks the clip a golfer plays for an animation group, style,
-// club class and key (AnimLib_Find, AnimLib_Pick), parks the bank files in ARAM (the front end brings
-// them back per character), and lends bank memory to the memory card code for its save images.
+// skalib.c: the golfers' animation library: the 'SAL ' libraries and 'BNK ' clip banks of the three
+// animation slots and each golfer's own overlay library. It merges them into banks that fit the memory,
+// and picks the clip a golfer plays for an animation group, emotion, club class and key.
 
 #include "golfer.h"
 #include "game.h"
@@ -16,65 +10,62 @@
 #include "game/save.h"
 #include "core/memcard.h"
 
-static void  AnimLib_ApplyCustomAnims(struct LibOverlay* pOv, int nSlot, s32 n);
-static void  AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle,
-                                        int nKey, char* pNames, int nNames);
-static u32   Skalib_NextSlot(void);
-static void  Skalib_SetBudgets(void);
-static u32   AnimLib_PlanBank(u32 nSlot);
-static void  AnimLib_FreeCopies(void);
-static void  ClipBank_FreeAram(void);
+static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n);
+static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle,
+                                       int nKey, char* pNames, int nNames);
+static u32  SKALIB_SelectNextSlot(void);
+static void SKALIB_SetBudgets(void);
+static u32  AnimLib_PlanBank(u32 nSlot);
+static void AnimLib_FreeCopies(void);
+static void ClipBank_FreeAram(void);
 
-TStreamData* gClipBankFiles[3];
-u32            gClipBankAramSizes[3];
-u32            gClipBankAram[3];
-LibSlot        gLibSlots[3];
-AnimLib*       gBankLibs[3];
-ClipBank*      gClipBanks[3];
-SlotStats      gClipBankStats[3];
-u8             gSkaFrame2Space[0x1DC];
-u8             gSkaFrame1Space[0x1DC];
-u8             gSkaRangeSpace[0x6290];
-u8             gSkaKeySpace[0x6290];
+TStreamData* gClipBankFiles[ANIM_SLOT_NUM];
+u32          gClipBankAramSizes[ANIM_SLOT_NUM];
+u32          gClipBankAram[ANIM_SLOT_NUM];
+LibSlot      gLibSlots[ANIM_SLOT_NUM];
+TSKALibrary* gBankLibs[ANIM_SLOT_NUM];
+TSKABank*    gClipBanks[ANIM_SLOT_NUM];
+SlotStats    gClipBankStats[ANIM_SLOT_NUM];
+u8           gSKAAram8BitFrameSpace[0x1DC];
+u8           gSKAAram16BitFrameSpace[0x1DC];
+u8           gSKAAramRangesSpace[0x6290];
+u8           gSKAAramKeysSpace[0x6290];
 
 s32 gTrimMinLeafClips = 3;
 s32 gClipsPerLeaf = 6;
 u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
-f32            gSlot0BankShare;
-u32            gAnimLibClearedInMenus;
-char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];
-u32            gLentBankAramSizes[2];
-u32            gLentBankAram[2];
-s16*           gBuildClubNode;
-s16*           gBuildStyleNode;
-s16*           gBuildGroupNode;
-s32            gWalkKey;
-s32            gWalkClub;
-s32            gWalkStyle;
-s32            gWalkGroup;
-u8             gSacReloading;
+f32          gSlot0BankShare;
+u32          gAnimLibClearedInMenus;
+char       (*gLastReactionClips)[2][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
+u32          gLentBankAramSizes[2];
+u32          gLentBankAram[2];
+s16*         gBuildClubNode;
+s16*         gBuildEmotionNode;
+s16*         gBuildGroupNode;
+s32          gWalkKey;
+s32          gWalkClub;
+s32          gWalkEmotion;
+s32          gWalkGroup;
+u8           gSacReloading;
 TStreamData* gClipBankRestoreFile;
-u32            gClipBankBudget;
-u8             gSlotsDoubleBuffered;
+u32          gClipBankBudget;
+u8           gSlotsDoubleBuffered;
 
 // The clip with this name, or NULL.
-void* AnimLib_FindByName(AnimLib* pLib, const char* pName) {
+void* SKALIB_FindClipByName(TSKALibrary* pLib, const char* szName) {
     int i;
     for (i = 0; i < pLib->nClips; i++) {
-        if (pLib->ppClips[i] != NULL && strcmp(((TSkeletonAnimation*)pLib->ppClips[i])->szName, pName) == 0) {
+        if (pLib->ppClips[i] != NULL
+            && strcmp(((TSkeletonAnimation*)pLib->ppClips[i])->szName, szName) == 0) {
             return pLib->ppClips[i];
         }
     }
     return NULL;
 }
 
-// Starts the animation library module (Legacy_Character_InitModule): no library or clip bank in any of
-// the three slots, every slot's overlay list empty (entries inactive, stream ids -1, no copies),
-// gAnimLibClearedBuffer[0] cleared, gAnimLibClearedInMenus cleared in game types 3 and 10, the
-// last-played reaction table (four players) allocated and cleared, and ska_shared.c's four ARAM
-// staging buffers (a frame of each of a clip's two frame streams, the tracks' ranges and the tracks'
-// keys) pointed into this file's own buffers, each at the first 32-byte boundary after its array's start.
+// Starts the animation library: no library, bank or overlay in any slot, no reaction played yet, and the
+// buffers clips pass through to and from ARAM at 32-byte boundaries in the space kept for them here.
 void SKALIB_InitModule(void) {
     int i;
     s32 j;
@@ -86,67 +77,65 @@ void SKALIB_InitModule(void) {
     gBankLibs[2] = NULL;
     gClipBanks[2] = NULL;
     gAnimLibClearedBuffer[0] = 0;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < ANIM_SLOT_NUM; i++) {
         gLibSlots[i].nCopied   = 0;
         gLibSlots[i].nOverlays = 0;
         gLibSlots[i].pLib      = NULL;
         gLibSlots[i].pCopy     = NULL;
-        for (j = 0; j < 10; j++) {
-            gLibSlots[i].overlays[j].bActive   = 0;
-            gLibSlots[i].overlays[j].nStreamId = -1;
-            gLibSlots[i].overlays[j].nGolferId = -1;
-            gLibSlots[i].overlays[j].pCopy     = NULL;
-            gLibSlots[i].overlays[j].pWork     = NULL;
+        for (j = 0; j < LIBSLOT_MAX_OVERLAYS; j++) {
+            gLibSlots[i].aOverlays[j].bCustomAnims = 0;
+            gLibSlots[i].aOverlays[j].nStreamId    = -1;
+            gLibSlots[i].aOverlays[j].nGolferId    = -1;
+            gLibSlots[i].aOverlays[j].pCopy        = NULL;
+            gLibSlots[i].aOverlays[j].pWork        = NULL;
         }
     }
     if (gSession.nGameType == GAMESTATE_FE_RUN || gSession.nGameType == GAMESTATE_FE_SETUP) {
         gAnimLibClearedInMenus = 0;
     }
-    // four players
-    gLastReactionClips =
-        Circular_MemAllocFunc(4 * sizeof(*gLastReactionClips), MEMTYPE_LOW, 0, "skalib.c", 508);
-    Mem_set(gLastReactionClips, 0, 4 * sizeof(*gLastReactionClips));
-    gpSKAAram8BitFrame = gSkaFrame2Space;
+    gLastReactionClips = Circular_MemAllocFunc(LASTREACTION_NUM_PLAYERS * sizeof(*gLastReactionClips),
+                                               MEMTYPE_LOW, 0, "skalib.c", 508);
+    Mem_set(gLastReactionClips, 0, LASTREACTION_NUM_PLAYERS * sizeof(*gLastReactionClips));
+    gpSKAAram8BitFrame = gSKAAram8BitFrameSpace;
     gpSKAAram8BitFrame = (u8*)((((uptr)gpSKAAram8BitFrame >> 5) + 1) << 5);
-    gpSKAAram16BitFrame = gSkaFrame1Space;
+    gpSKAAram16BitFrame = gSKAAram16BitFrameSpace;
     gpSKAAram16BitFrame = (u8*)((((uptr)gpSKAAram16BitFrame >> 5) + 1) << 5);
-    gpSKAAramRanges = gSkaRangeSpace;
+    gpSKAAramRanges = gSKAAramRangesSpace;
     gpSKAAramRanges = (u8*)((((uptr)gpSKAAramRanges >> 5) + 1) << 5);
-    gpSKAAramKeys = gSkaKeySpace;
+    gpSKAAramKeys = gSKAAramKeysSpace;
     gpSKAAramKeys = (u8*)((((uptr)gpSKAAramKeys >> 5) + 1) << 5);
 }
 
-static void ClipBank_Free(ClipBank* pBank);
+static void SKALIB_FreeBank(TSKABank* pBank);
 
-// Shuts the animation library module down (Legacy_Character_CloseModule): frees the slots' pristine
-// library copies (AnimLib_FreeCopies), the last-played reaction table, each slot's bank library and
-// clip bank (forgetting the restore buffer when a bank's file is that buffer, so it is not freed
-// twice), then the banks' ARAM copies and the restore buffer (ClipBank_FreeAram).
+// Shuts the animation library down and frees what it still holds: the slots' library copies, the last
+// reactions, and the banks with their libraries, their ARAM and the buffer they are restored into.
 void SKALIB_CloseModule(void) {
     int i;
 
     AnimLib_FreeCopies();
     Circular_MemFreeFunc(gLastReactionClips);
     gLastReactionClips = NULL;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < ANIM_SLOT_NUM; i++) {
         if (gBankLibs[i] != NULL) {
-            AnimLib_Free(gBankLibs[i]);
+            SKALIB_FreeLibrary(gBankLibs[i]);
             gBankLibs[i] = NULL;
         }
         if (gClipBanks[i] != NULL) {
+            // the restore buffer goes with the bank that sits in it
             if (gClipBanks[i]->pFile == gClipBankRestoreFile) {
                 gClipBankRestoreFile = NULL;
             }
-            ClipBank_Free(gClipBanks[i]);
+            SKALIB_FreeBank(gClipBanks[i]);
             gClipBanks[i] = NULL;
         }
     }
     ClipBank_FreeAram();
 }
 
-// Frees a library: just its file when it was loaded from one (plus the clip table it allocated
-// for its own clips), otherwise each part it was built from.
-void AnimLib_Free(AnimLib* pLib) {
+// Frees a library: its file and the clip table allocated for its own clips, or each of its parts when it
+// has no file.
+void SKALIB_FreeLibrary(TSKALibrary* pLib) {
     if (pLib->pFile != NULL) {
         if (pLib->pClipData != NULL) {
             Circular_MemFreeFunc(pLib->ppClips);
@@ -169,9 +158,9 @@ void AnimLib_Free(AnimLib* pLib) {
     }
 }
 
-// Frees a bank, and the ARAM of any of its clips that live there.
-static void ClipBank_Free(ClipBank* pBank) {
-    u32   i;
+// Frees a bank, and the ARAM its clips keep their frames in.
+static void SKALIB_FreeBank(TSKABank* pBank) {
+    u32 i;
     TSkeletonAnimation* pClip;
 
     for (i = 0; i < pBank->nClips; i++) {
@@ -187,93 +176,110 @@ static void ClipBank_Free(ClipBank* pBank) {
     }
 }
 
-// A slot's clip bank (NULL past the three slots).
-ClipBank* ClipBank_Get(u32 nSlot) {
-    if (nSlot >= 3) return NULL;
+// An animation slot's clip bank, or NULL when it has none.
+TSKABank* SKALIB_GetBank(u32 nSlot) {
+    if (nSlot >= ANIM_SLOT_NUM) return NULL;
     return gClipBanks[nSlot];
 }
 
-// The node at offset nOff of a library's tree, or NULL when there is no library or no node.
-#define SKA_NODE(pLib, nOff) \
-    (((pLib) != NULL && (nOff) >= 0) ? (s16*)((pLib)->pTree + (nOff)) : NULL)
-// The child nIdx of a node, or NULL.
-// fake match: an inline, not a macro, so each result is worked out before the call's arguments
-// are loaded (as a macro, pA and pB go into r3/r4 before the last child is found).
-static inline s16* fn_80021F50_Read(AnimLib* pLib, s16* pNode, int nIdx) {
-    return (pNode != NULL && pNode[nIdx] >= 0) ? (s16*)(pLib->pTree + pNode[nIdx]) : NULL;
+// Steps down a library's clip tree: each gives the node or leaf one level below, or NULL when there is none
+// (or no node to start from).
+static inline AnimLeaf* SKALIB_GetDefaultLeaf(TSKALibrary* pLib) {
+    return (pLib != NULL && pLib->nDefault >= 0) ? (AnimLeaf*)(pLib->pTree + pLib->nDefault) : NULL;
 }
 
-// fake match: SKA_NODE(pLib, pLib->nDefault) as an inline, for the same reason.
-static inline s16* fn_80021F50_Get(AnimLib* pLib) {
-    return (pLib != NULL && pLib->nDefault >= 0) ? (s16*)(pLib->pTree + pLib->nDefault) : NULL;
+static inline TSKALIBStateHeader* SKALIB_GetGroupNode(TSKALibrary* pLib, int nGroup) {
+    return (pLib != NULL && pLib->aGroups[nGroup] >= 0)
+               ? (TSKALIBStateHeader*)(pLib->pTree + pLib->aGroups[nGroup]) : NULL;
 }
 
-// Walks the clip trees of two libraries side by side (either may be NULL) and calls pfn at every
-// position either one has: level 0 with the two libraries' default leaves, 1 each group (its
-// default leaves), 2 each style (no leaves), 3 each club (its default leaves), 4 each key (its
-// leaves); nIndex is the group, style, club or key. The position is also kept in gWalkGroup
-// (group), gWalkStyle (style), gWalkClub (club) and gWalkKey (key), -1 for levels above
-// it, for the callbacks. Stops at the first callback result above 0 and returns it; 0 when the walk
-// ends.
-static int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* pCtx) {
-    int  nRet;
-    int  nGroup;
-    int  nStyle;
-    int  nClub;
-    int  nKey;
-    s16* pGroupA;
-    s16* pGroupB;
-    s16* pStyleA;
-    s16* pStyleB;
-    s16* pClubA;
-    s16* pClubB;
-    s16* pLeafA;
-    s16* pLeafB;
+static inline AnimLeaf* SKALIB_GetGroupDefaultLeaf(TSKALibrary* pLib, TSKALIBStateHeader* pGroup) {
+    return (pGroup != NULL && pGroup->nDefault >= 0) ? (AnimLeaf*)(pLib->pTree + pGroup->nDefault) : NULL;
+}
+
+static inline TSKALIBEmotion* SKALIB_GetEmotionNode(TSKALibrary* pLib, TSKALIBStateHeader* pGroup,
+                                                    int nEmotion) {
+    return (pGroup != NULL && pGroup->aEmotions[nEmotion] >= 0)
+               ? (TSKALIBEmotion*)(pLib->pTree + pGroup->aEmotions[nEmotion]) : NULL;
+}
+
+static inline TSKALIBClub* SKALIB_GetClubNode(TSKALibrary* pLib, TSKALIBEmotion* pEmotion, int nClub) {
+    return (pEmotion != NULL && pEmotion->aClubs[nClub] >= 0)
+               ? (TSKALIBClub*)(pLib->pTree + pEmotion->aClubs[nClub]) : NULL;
+}
+
+static inline AnimLeaf* SKALIB_GetClubDefaultLeaf(TSKALibrary* pLib, TSKALIBClub* pClub) {
+    return (pClub != NULL && pClub->nDefault >= 0) ? (AnimLeaf*)(pLib->pTree + pClub->nDefault) : NULL;
+}
+
+static inline AnimLeaf* SKALIB_GetKeyLeaf(TSKALibrary* pLib, TSKALIBClub* pClub, int nKey) {
+    return (pClub != NULL && pClub->aKeys[nKey] >= 0) ? (AnimLeaf*)(pLib->pTree + pClub->aKeys[nKey]) : NULL;
+}
+
+// Walks the clip trees of two libraries side by side (either may be NULL), calling pfnCallback at the top,
+// at every node either of them has and for every key of a club. The callbacks also read the place from
+// gWalkGroup, gWalkEmotion, gWalkClub and gWalkKey. The first result above 0 stops the walk and is returned;
+// otherwise 0.
+static int SKALIB_WalkLibraries(TSKALibrary* pLibA, TSKALibrary* pLibB, SKALIBWalkFn pfnCallback,
+                                void* pCtx) {
+    int nResult;
+    int nGroup;
+    int nEmotion;
+    int nClub;
+    int nKey;
+    TSKALIBStateHeader* pGroupA;
+    TSKALIBStateHeader* pGroupB;
+    TSKALIBEmotion* pEmotionA;
+    TSKALIBEmotion* pEmotionB;
+    TSKALIBClub* pClubA;
+    TSKALIBClub* pClubB;
+    AnimLeaf* pLeafA;
+    AnimLeaf* pLeafB;
 
     gWalkGroup = -1;
-    gWalkStyle = -1;
+    gWalkEmotion = -1;
     gWalkClub = -1;
     gWalkKey = -1;
-    pLeafB = fn_80021F50_Get(pB);
-    pLeafA = fn_80021F50_Get(pA);
-    nRet = pfn(pA, pB, pLeafA, pLeafB, pCtx, 0, 0);
-    if (nRet > 0) return nRet;
-    for (nGroup = 0; nGroup < 21; nGroup++) {
+    pLeafB = SKALIB_GetDefaultLeaf(pLibB);
+    pLeafA = SKALIB_GetDefaultLeaf(pLibA);
+    nResult = pfnCallback(pLibA, pLibB, pLeafA, pLeafB, pCtx, SKALIBWALK_LIBRARY, 0);
+    if (nResult > 0) return nResult;
+    for (nGroup = 0; nGroup < IGSKA_NUM; nGroup++) {
         gWalkGroup = nGroup;
-        gWalkStyle = -1;
+        gWalkEmotion = -1;
         gWalkClub = -1;
         gWalkKey = -1;
-        pGroupA = SKA_NODE(pA, pA->groups[nGroup]);
-        pGroupB = SKA_NODE(pB, pB->groups[nGroup]);
+        pGroupA = SKALIB_GetGroupNode(pLibA, nGroup);
+        pGroupB = SKALIB_GetGroupNode(pLibB, nGroup);
         if (pGroupA == NULL && pGroupB == NULL) continue;
-        pLeafA = fn_80021F50_Read(pA, pGroupA, 0);
-        pLeafB = fn_80021F50_Read(pB, pGroupB, 0);
-        nRet = pfn(pA, pB, pLeafA, pLeafB, pCtx, 1, nGroup);
-        if (nRet > 0) return nRet;
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
-            gWalkStyle = nStyle;
+        pLeafA = SKALIB_GetGroupDefaultLeaf(pLibA, pGroupA);
+        pLeafB = SKALIB_GetGroupDefaultLeaf(pLibB, pGroupB);
+        nResult = pfnCallback(pLibA, pLibB, pLeafA, pLeafB, pCtx, SKALIBWALK_GROUP, nGroup);
+        if (nResult > 0) return nResult;
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
+            gWalkEmotion = nEmotion;
             gWalkClub = -1;
-            pStyleA = fn_80021F50_Read(pA, pGroupA, 1 + nStyle);
-            pStyleB = fn_80021F50_Read(pB, pGroupB, 1 + nStyle);
-            if (pStyleA == NULL && pStyleB == NULL) continue;
-            nRet = pfn(pA, pB, NULL, NULL, pCtx, 2, nStyle);
-            if (nRet > 0) return nRet;
-            for (nClub = 0; nClub < 6; nClub++) {
+            pEmotionA = SKALIB_GetEmotionNode(pLibA, pGroupA, nEmotion);
+            pEmotionB = SKALIB_GetEmotionNode(pLibB, pGroupB, nEmotion);
+            if (pEmotionA == NULL && pEmotionB == NULL) continue;
+            nResult = pfnCallback(pLibA, pLibB, NULL, NULL, pCtx, SKALIBWALK_EMOTION, nEmotion);
+            if (nResult > 0) return nResult;
+            for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 gWalkClub = nClub;
                 gWalkKey = -1;
-                pClubA = fn_80021F50_Read(pA, pStyleA, nClub);
-                pClubB = fn_80021F50_Read(pB, pStyleB, nClub);
+                pClubA = SKALIB_GetClubNode(pLibA, pEmotionA, nClub);
+                pClubB = SKALIB_GetClubNode(pLibB, pEmotionB, nClub);
                 if (pClubA == NULL && pClubB == NULL) continue;
-                pLeafA = fn_80021F50_Read(pA, pClubA, 1);
-                pLeafB = fn_80021F50_Read(pB, pClubB, 1);
-                nRet = pfn(pA, pB, pLeafA, pLeafB, pCtx, 3, nClub);
-                if (nRet > 0) return nRet;
-                for (nKey = 0; nKey < 11; nKey++) {
+                pLeafA = SKALIB_GetClubDefaultLeaf(pLibA, pClubA);
+                pLeafB = SKALIB_GetClubDefaultLeaf(pLibB, pClubB);
+                nResult = pfnCallback(pLibA, pLibB, pLeafA, pLeafB, pCtx, SKALIBWALK_CLUB, nClub);
+                if (nResult > 0) return nResult;
+                for (nKey = 0; nKey < SKALIB_NUM_KEYS; nKey++) {
                     gWalkKey = nKey;
-                    pLeafA = fn_80021F50_Read(pA, pClubA, 2 + nKey);
-                    pLeafB = fn_80021F50_Read(pB, pClubB, 2 + nKey);
-                    nRet = pfn(pA, pB, pLeafA, pLeafB, pCtx, 4, nKey);
-                    if (nRet > 0) return nRet;
+                    pLeafA = SKALIB_GetKeyLeaf(pLibA, pClubA, nKey);
+                    pLeafB = SKALIB_GetKeyLeaf(pLibB, pClubB, nKey);
+                    nResult = pfnCallback(pLibA, pLibB, pLeafA, pLeafB, pCtx, SKALIBWALK_KEY, nKey);
+                    if (nResult > 0) return nResult;
                 }
             }
         }
@@ -281,80 +287,76 @@ static int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* p
     return 0;
 }
 
-// Merge walk, first pass (AnimLib_PlanBank: pLibA the slot's library, pLib an overlay, no context):
-// adds to the overlay's nTreeSize the bytes of the merged tree at this position (8 for a leaf when
-// either side has one, plus the level's node: 0x14 a group, 0xC a style, 0x20 a club) and marks the
-// leaves (AnimLeaf.uMask; 2 its clips go unused, 1 they are kept). Where both have a leaf: at a
-// streamed position (AnimStream_IsStreamed) both are marked 2; in group 20 the overlay's is; otherwise, when
-// the overlay's leaf is not flagged 1, the library's clips come off the overlay's nClips, and the
-// library's leaf is marked 2 (replaced) unless either leaf is flagged 1, then 1 (both kept). A
-// library leaf alone is marked 1, or 2 at a streamed position. Always 0.
-static int AnimLib_MergeSizeCb(AnimLib* pLibA, AnimLib* pLib, AnimLeaf* pLeaf, AnimLeaf* pOver,
-                               MergeCtx* pCtx, int nLevel, int nIndex) {
-    int bAny = 0;
+// Walks a slot's library with one of its overlays: adds what the merged tree needs here to the overlay's
+// nTreeSize, takes the library's clips it replaces off the overlay's nClips, and marks the leaves the merge
+// does not use. A library's leaf is not used when every overlay so far replaces it. An overlay's pool of
+// custom animations is not used where the library has one too.
+static int SKALIB_MarkUnusedLeavesCallback(TSKALibrary* pLib, TSKALibrary* pOverlay, AnimLeaf* pLibLeaf,
+                                           AnimLeaf* pOverlayLeaf, MergeCtx* pCtx, int nLevel, int nIndex) {
+    int bAnyLeaf = 0;
 
-    if (pLeaf != NULL || pOver != NULL) {
-        bAny = 1;
+    if (pLibLeaf != NULL || pOverlayLeaf != NULL) {
+        bAnyLeaf = 1;
     }
-    if (bAny) {
-        pLib->nTreeSize += 8;
+    if (bAnyLeaf) {
+        pOverlay->nTreeSize += sizeof(AnimLeaf);
     }
     switch (nLevel) {
-    case 0:
+    case SKALIBWALK_LIBRARY:
         break;
-    case 1:
-        pLib->nTreeSize += 0x14;
+    case SKALIBWALK_GROUP:
+        pOverlay->nTreeSize += sizeof(TSKALIBStateHeader);
         break;
-    case 2:
-        pLib->nTreeSize += 0xC;
+    case SKALIBWALK_EMOTION:
+        pOverlay->nTreeSize += sizeof(TSKALIBEmotion);
         break;
-    case 3:
-        pLib->nTreeSize += 0x20;
+    case SKALIBWALK_CLUB:
+        pOverlay->nTreeSize += sizeof(TSKALIBClub);
         break;
-    case 4:
+    case SKALIBWALK_KEY:
         break;
     }
-    if (pLeaf != NULL) {
-        if (pOver != NULL) {
-            if (AnimStream_IsStreamed(gWalkGroup, gWalkStyle, gWalkClub, gWalkKey)) {
-                pOver->uMask |= 2;
-                pLeaf->uMask |= 2;
-            } else if (gWalkGroup == 20) {
-                pOver->uMask |= 2;
+    if (pLibLeaf != NULL) {
+        if (pOverlayLeaf != NULL) {
+            if (AnimStream_IsStreamed(gWalkGroup, gWalkEmotion, gWalkClub, gWalkKey)) {
+                pOverlayLeaf->uMask |= ANIMLEAF_UNUSED;
+                pLibLeaf->uMask |= ANIMLEAF_UNUSED;
+            } else if (gWalkGroup == IGSKA_CUSTOM_ANIMS) {
+                pOverlayLeaf->uMask |= ANIMLEAF_UNUSED;
             } else {
-                if (!(pOver->uMask & 1)) {
-                    pLib->nClips -= pLeaf->nCount;
+                if (!(pOverlayLeaf->uMask & ANIMLEAF_KEEP_LIBRARY)) {
+                    pOverlay->nClips -= pLibLeaf->nCount;
                 }
-                if (!(pOver->uMask & 1) && !(pLeaf->uMask & 1)) {
-                    pLeaf->uMask |= 2;
+                if (!(pOverlayLeaf->uMask & ANIMLEAF_KEEP_LIBRARY)
+                    && !(pLibLeaf->uMask & ANIMLEAF_KEEP_LIBRARY)) {
+                    pLibLeaf->uMask |= ANIMLEAF_UNUSED;
                 } else {
-                    pLeaf->uMask &= ~2;
-                    pLeaf->uMask |= 1;
+                    pLibLeaf->uMask &= ~ANIMLEAF_UNUSED;
+                    pLibLeaf->uMask |= ANIMLEAF_KEEP_LIBRARY;
                 }
             }
-        } else if (AnimStream_IsStreamed(gWalkGroup, gWalkStyle, gWalkClub, gWalkKey)) {
-            pLeaf->uMask |= 2;
+        } else if (AnimStream_IsStreamed(gWalkGroup, gWalkEmotion, gWalkClub, gWalkKey)) {
+            pLibLeaf->uMask |= ANIMLEAF_UNUSED;
         } else {
-            pLeaf->uMask &= ~2;
-            pLeaf->uMask |= 1;
+            pLibLeaf->uMask &= ~ANIMLEAF_UNUSED;
+            pLibLeaf->uMask |= ANIMLEAF_KEEP_LIBRARY;
         }
     }
     return 0;
 }
 
-// Merge walk, release pass (AnimLib_PlanBank): each clip of a leaf marked 2 (unused by the merged
-// library: replaced, streamed, or an overlay's group 20) loses a user (ClipRecord.nUsers); a clip no
-// leaf uses any more comes off the context's clip count and byte total (its nBytes). Always 0.
-static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
-                                  MergeCtx* pCtx, int nLevel, int nIndex) {
+// Stops an unused leaf from counting as a user of its clips. A clip with no users left comes off the
+// context's clip count and bytes.
+static int SKALIB_ReleaseUnusedLeavesCallback(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA,
+                                              AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel, int nIndex) {
     ClipRecord* pRec;
-    int         i;
-    s16*        pIdx;
+    int i;
+    s16* pIndex;
 
-    if (pLeafA != NULL && (pLeafA->uMask & 2) && pLeafA->nCount != 0) {
-        pIdx = pLibA->pIndex + pLeafA->nFirst;
-        for (i = 0; i < pLeafA->nCount; pIdx++, i++) {
-            pRec = &pLibA->pRecords[*pIdx];
+    if (pLeafA != NULL && (pLeafA->uMask & ANIMLEAF_UNUSED) && pLeafA->nCount != 0) {
+        pIndex = pLibA->pIndex + pLeafA->nFirst;
+        for (i = 0; i < pLeafA->nCount; pIndex++, i++) {
+            pRec = &pLibA->pRecords[*pIndex];
             pRec->nUsers--;
             if (pRec->nUsers == 0) {
                 (*pCtx->pCount)--;
@@ -362,10 +364,10 @@ static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLea
             }
         }
     }
-    if (pLeafB != NULL && (pLeafB->uMask & 2) && pLeafB->nCount != 0) {
-        pIdx = pLibB->pIndex + pLeafB->nFirst;
-        for (i = 0; i < pLeafB->nCount; pIdx++, i++) {
-            pRec = &pLibB->pRecords[*pIdx];
+    if (pLeafB != NULL && (pLeafB->uMask & ANIMLEAF_UNUSED) && pLeafB->nCount != 0) {
+        pIndex = pLibB->pIndex + pLeafB->nFirst;
+        for (i = 0; i < pLeafB->nCount; pIndex++, i++) {
+            pRec = &pLibB->pRecords[*pIndex];
             pRec->nUsers--;
             if (pRec->nUsers == 0) {
                 (*pCtx->pCount)--;
@@ -376,19 +378,17 @@ static int AnimLib_MergeReleaseCb(AnimLib* pLibA, AnimLib* pLibB, AnimLeaf* pLea
     return 0;
 }
 
-// Whether slots 0 and 1 are double buffered (Skalib_SetBudgets: both have overlays and there is
-// more than one player): their libraries are then reloaded in turn and the bank memory is split
-// between them.
-static u8 Skalib_IsDoubleBuffered(void) {
+// Whether the male and female slots take turns at being reloaded between holes, and share one slot's bank
+// memory.
+static u8 SKALIB_IsDoubleBuffered(void) {
     return gSlotsDoubleBuffered;
 }
 
-// Picks the slot whose libraries the next hole reloads (AnimLib_ReloadSlot), makes it the current
-// slot (Skalib_CurSlot) and returns it: double buffered, it alternates between 0 and 1; otherwise
-// it is slot 0 when that has overlays, else slot 1.
-static u32 Skalib_NextSlot(void) {
-    if (Skalib_IsDoubleBuffered()) {
-        gCurLibSlot = (gCurLibSlot == 0);
+// Picks the slot whose libraries are reloaded for the next hole, and returns it: the other one when the two
+// take turns, otherwise the male one if it has overlays, else the female one.
+static u32 SKALIB_SelectNextSlot(void) {
+    if (SKALIB_IsDoubleBuffered()) {
+        gCurLibSlot = (gCurLibSlot == ANIM_SLOT_MALE);
     } else if (Skalib_HasOverlays(ANIM_SLOT_MALE)) {
         gCurLibSlot = ANIM_SLOT_MALE;
     } else {
@@ -397,90 +397,84 @@ static u32 Skalib_NextSlot(void) {
     return gCurLibSlot;
 }
 
-// The slot Skalib_NextSlot last picked (Skalib_SetBudgets starts it at random); StreamManager.c
-// streams that slot's sac file.
-u32 Skalib_CurSlot(void) {
+// The slot last picked for a reload; a random one of the two before that.
+u32 SKALIB_GetCurSlot(void) {
     return gCurLibSlot;
 }
 
-// Sets the round's clip bank limits: the clips a leaf may keep (all of them with one player, 10
-// with more) and each slot's bank budget (0xE6000 bytes, 920 KB). When slots 0 and 1 both have
-// overlays and there is more than one player they are double buffered, and the 920 KB is split
-// between them by the clip bytes (AnimLib.nClipBytes) of each slot's library and overlays: slot 0's
-// share goes into gSlot0BankShare, kept to 44..56%. The current slot starts at random.
-static void Skalib_SetBudgets(void) {
-    s32      aKeepSingle[4] = {100000, 10, 10, 10};
-    s32      aKeepDouble[4] = {100000, 10, 10, 10};
-    s32      aBytes[4];
-    u32      nSize0;
-    LibSlot* pSlot1;
+// Sets the round's limits by its number of players: how many clips a leaf keeps, and the bytes of a slot's
+// clip bank. With more than one player and overlays in both the male and the female slot, the two slots take
+// turns and share one bank's bytes by the size of their clips, 44% to 56% each.
+static void SKALIB_SetBudgets(void) {
+    s32      aSingleClipsPerLeaf[4] = {100000, 10, 10, 10};
+    s32      aDoubleClipsPerLeaf[4] = {100000, 10, 10, 10};
+    s32      aBudgets[4];
+    u32      nMaleBytes;
+    LibSlot* pFemaleSlot;
     int      i;
-    int      n;
-    LibSlot* pSlot0;
-    u32      nSize1;
+    int      nPlayers;
+    LibSlot* pMaleSlot;
+    u32      nFemaleBytes;
 
-    aBytes[0] = 0xE6000;
-    aBytes[1] = 0xE6000;
-    aBytes[2] = 0xE6000;
-    aBytes[3] = 0xE6000;
+    aBudgets[0] = SKALIB_BANK_BYTES;
+    aBudgets[1] = SKALIB_BANK_BYTES;
+    aBudgets[2] = SKALIB_BANK_BYTES;
+    aBudgets[3] = SKALIB_BANK_BYTES;
     gSlotsDoubleBuffered = 0;
     if (!Skalib_HasOverlays(ANIM_SLOT_MALE) || !Skalib_HasOverlays(ANIM_SLOT_FEMALE)) {
-        gClipsPerLeaf = aKeepSingle[gSession.nNumPlayers - 1];
-        gClipBankBudget = aBytes[0];
+        gClipsPerLeaf = aSingleClipsPerLeaf[gSession.nNumPlayers - 1];
+        gClipBankBudget = aBudgets[0];
     } else {
-        n = gSession.nNumPlayers;
-        if (n > 1) {
+        nPlayers = gSession.nNumPlayers;
+        if (nPlayers > 1) {
             gSlotsDoubleBuffered = 1;
         }
-        gClipsPerLeaf = aKeepDouble[n - 1];
-        gClipBankBudget = aBytes[n - 1];
+        gClipsPerLeaf = aDoubleClipsPerLeaf[nPlayers - 1];
+        gClipBankBudget = aBudgets[nPlayers - 1];
     }
     gCurLibSlot = (Misc_RandFunc(RANDOM_PRESENTATION) & 1) ^ 1;
     if (gSlotsDoubleBuffered) {
-        pSlot0 = &gLibSlots[ANIM_SLOT_MALE];
-        pSlot1 = &gLibSlots[ANIM_SLOT_FEMALE];
-        nSize0 = pSlot0->pLib->nClipBytes;
-        nSize1 = pSlot1->pLib->nClipBytes;
-        for (i = 0; pSlot0->nOverlays > i; i++) {
-            nSize0 += pSlot0->overlays[i].pWork->nClipBytes;
+        pMaleSlot = &gLibSlots[ANIM_SLOT_MALE];
+        pFemaleSlot = &gLibSlots[ANIM_SLOT_FEMALE];
+        nMaleBytes = pMaleSlot->pLib->nClipBytes;
+        nFemaleBytes = pFemaleSlot->pLib->nClipBytes;
+        for (i = 0; pMaleSlot->nOverlays > i; i++) {
+            nMaleBytes += pMaleSlot->aOverlays[i].pWork->nClipBytes;
         }
-        for (i = 0; pSlot1->nOverlays > i; i++) {
-            nSize1 += pSlot1->overlays[i].pWork->nClipBytes;
+        for (i = 0; pFemaleSlot->nOverlays > i; i++) {
+            nFemaleBytes += pFemaleSlot->aOverlays[i].pWork->nClipBytes;
         }
-        gSlot0BankShare = (f32)nSize0 / (f32)(nSize0 + nSize1);
-        gSlot0BankShare = (gSlot0BankShare
-                           < 0.44f) ? 0.44f : ((gSlot0BankShare > 0.56f) ? 0.56f : gSlot0BankShare);
+        gSlot0BankShare = (f32)nMaleBytes / (f32)(nMaleBytes + nFemaleBytes);
+        gSlot0BankShare = (gSlot0BankShare < 0.44f) ? 0.44f
+                                                    : ((gSlot0BankShare > 0.56f) ? 0.56f : gSlot0BankShare);
     }
 }
 
-static f32 Skalib_Random(void);
+static f32 SKALIB_GetRandomFraction(void);
 
-// Merge walk, trim pass (AnimLib_PlanBank, before the clips are matched): cuts each leaf down to
-// the round's per-leaf limit (gClipsPerLeaf), keeping a run of that many clips from a random start
-// (Skalib_Random); every clip cut loses a user (ClipRecord.nUsers), and with a context one nobody uses
-// any more comes off its clip count and byte total. A streamed position (AnimStream_IsStreamed) keeps
-// everything; when pA's leaf is marked 2 (unused) none are kept. Clips cut from pB's leaf also come
-// off pB's nClips. Always 0.
-static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                          int nLevel, int nIndex) {
-    s32         nKeep;
-    s32         nCountA;
-    s32         nCountB;
-    int         nStart;
-    int         i;
+// Cuts each leaf down to gClipsPerLeaf clips, a run of them from a random start; an unused leaf of pLibA
+// keeps none. A clip with no users left comes off the context's clip count and bytes, when there is a
+// context.
+static int SKALIB_TrimLeavesCallback(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA,
+                                     AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel, int nIndex) {
+    s32 nKeep;
+    s32 nCountA;
+    s32 nCountB;
+    int nStart;
+    int i;
     ClipRecord* pRec;
 
-    if (AnimStream_IsStreamed(gWalkGroup, gWalkStyle, gWalkClub, gWalkKey)) {
+    if (AnimStream_IsStreamed(gWalkGroup, gWalkEmotion, gWalkClub, gWalkKey)) {
         nKeep = 10000;
-    } else if (pLeafA != NULL && (pLeafA->uMask & 2)) {
+    } else if (pLeafA != NULL && (pLeafA->uMask & ANIMLEAF_UNUSED)) {
         nKeep = 0;
     } else {
         nKeep = gClipsPerLeaf;
     }
     if (pLeafA != NULL && (nCountA = pLeafA->nCount) > nKeep) {
-        nStart = (nCountA - nKeep) * Skalib_Random();
+        nStart = (nCountA - nKeep) * SKALIB_GetRandomFraction();
         for (i = 0; i < nStart; i++) {
-            pRec = &pA->pRecords[pA->pIndex[pLeafA->nFirst + i]];
+            pRec = &pLibA->pRecords[pLibA->pIndex[pLeafA->nFirst + i]];
             pRec->nUsers--;
             if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
@@ -488,7 +482,7 @@ static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
             }
         }
         for (i = nStart + nKeep; i < pLeafA->nCount; i++) {
-            pRec = &pA->pRecords[pA->pIndex[pLeafA->nFirst + i]];
+            pRec = &pLibA->pRecords[pLibA->pIndex[pLeafA->nFirst + i]];
             pRec->nUsers--;
             if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
@@ -499,20 +493,20 @@ static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
         pLeafA->nCount = nKeep;
     }
     if (pLeafB != NULL && (nCountB = pLeafB->nCount) > nKeep) {
-        nStart = (nCountB - nKeep) * Skalib_Random();
+        nStart = (nCountB - nKeep) * SKALIB_GetRandomFraction();
         for (i = 0; i < nStart; i++) {
-            pRec = &pB->pRecords[pB->pIndex[pLeafB->nFirst + i]];
+            pRec = &pLibB->pRecords[pLibB->pIndex[pLeafB->nFirst + i]];
             pRec->nUsers--;
-            pB->nClips--;
+            pLibB->nClips--;
             if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
             }
         }
         for (i = nStart + nKeep; i < pLeafB->nCount; i++) {
-            pRec = &pB->pRecords[pB->pIndex[pLeafB->nFirst + i]];
+            pRec = &pLibB->pRecords[pLibB->pIndex[pLeafB->nFirst + i]];
             pRec->nUsers--;
-            pB->nClips--;
+            pLibB->nClips--;
             if (pRec->nUsers == 0 && pCtx != NULL) {
                 (*pCtx->pCount)--;
                 pCtx->nBytes -= pRec->nBytes;
@@ -524,109 +518,98 @@ static int AnimLib_TrimCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
     return 0;
 }
 
-// A random fraction in [0, 1) (Misc_RandFuncf, RANDOM_PRESENTATION): where AnimLib_TrimCb starts a
-// leaf's kept run.
-static f32 Skalib_Random(void) {
+// A random number from 0 up to 1.
+static f32 SKALIB_GetRandomFraction(void) {
     return Misc_RandFuncf(RANDOM_PRESENTATION);
 }
 
-// A clip that can still be flagged for dropping: not merged into another record (2, 0x10), not
-// flagged already (1), and used by between 1 and nMaxUsers leaves.
-#define SKA_MARKABLE(pRec, pCtx) \
-    (!((pRec)->uFlags & 2) && !((pRec)->uFlags & 0x10) && !((pRec)->uFlags & 1) && (pRec)->nUsers > 0 && \
-     (pRec)->nUsers <= (pCtx)->nMaxUsers)
+// Whether a clip can be marked to drop: not marked yet, and used, by no more leaves than the context allows.
+#define CLIPRECORD_CAN_DROP(pRec, pCtx) \
+    (!((pRec)->uFlags & CLIPRECORD_DROP) && (pRec)->nUsers > 0 && (pRec)->nUsers <= (pCtx)->nMaxUsers)
 
-// Trim walk, mark pass (AnimLib_TrimToFit, first try): for the one leaf given (pA's, else pB's)
-// when it is in use (not marked 2) and holds more than pCtx->nKeep clips, flags that many surplus
-// clips (ClipRecord.uFlags 1) for AnimLib_DropCb, each picked at random: from a random start the
-// first markable clip forward, else backward (markable: not merged into another record (2, 0x10),
-// not flagged yet, used by 1 to nMaxUsers leaves). During a lesson (Lessons_IsRunning, game mode 11) a
-// lesson animation (Lessons_IsLessonAnim) is never flagged but still counts as a pick. The picks it could
-// not make are tried again through merged records, following each to the record it points to.
-// Always 0.
-static int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
-                                    MergeCtx* pCtx, int nLevel, int nIndex) {
-    AnimLeaf*   pLeaf;
-    AnimLib*    pLib;
-    s16*        pIdx;
+// Marks the clips a leaf (pLibA's, else pLibB's) has over the context's nKeep to be dropped, picked at
+// random. When too few of the leaf's own clips can go, it also picks among those merged into another
+// library's. During a lesson, a pick that lands on one of the lessons' animations is not marked.
+static int SKALIB_MarkRandomClipsCallback(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA,
+                                          AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel, int nIndex) {
+    AnimLeaf* pLeaf;
+    TSKALibrary* pLib;
+    s16* pIndex;
     ClipRecord* pRec;
-    int         nStart;
-    int         i;
-    int         nMarked;
-    int         nExtra;
-    int         j;
+    int nStart;
+    int i;
+    int nPicked;
+    int nExtra;
+    int j;
 
     if (pLeafA != NULL) {
         pLeaf = pLeafA;
-        pLib  = pA;
+        pLib  = pLibA;
     } else {
         pLeaf = pLeafB;
-        pLib  = pB;
+        pLib  = pLibB;
     }
     if (pLeaf != NULL && pLib != NULL) {
-        if (pLeaf->uMask & 2) return 0;
+        if (pLeaf->uMask & ANIMLEAF_UNUSED) return 0;
         if (pLeaf->nCount > pCtx->nKeep) {
             nExtra  = pLeaf->nCount - pCtx->nKeep;
-            nMarked = 0;
-            pIdx    = pLib->pIndex + pLeaf->nFirst;
+            nPicked = 0;
+            pIndex  = pLib->pIndex + pLeaf->nFirst;
             for (i = 0; i < nExtra; i++) {
+                // the first that can go from a random one on, else the nearest before it
                 nStart = Misc_RandFunc(RANDOM_PRESENTATION) % pLeaf->nCount;
                 for (j = nStart; j < pLeaf->nCount; j++) {
-                    pRec = &pLib->pRecords[pIdx[j]];
-                    if (SKA_MARKABLE(pRec, pCtx)) {
-                        // fake match: skips the other search (breaks and a test: 169 differ, not 0)
+                    pRec = &pLib->pRecords[pIndex[j]];
+                    if (!CLIPRECORD_IS_MERGED(pRec) && CLIPRECORD_CAN_DROP(pRec, pCtx)) {
                         goto found;
                     }
                 }
                 for (j = nStart; j >= 0; j--) {
-                    pRec = &pLib->pRecords[pIdx[j]];
-                    if (SKA_MARKABLE(pRec, pCtx)) {
-                        // fake match: skips the other search (breaks and a test: 169 differ, not 0)
+                    pRec = &pLib->pRecords[pIndex[j]];
+                    if (!CLIPRECORD_IS_MERGED(pRec) && CLIPRECORD_CAN_DROP(pRec, pCtx)) {
                         goto found;
                     }
                 }
                 continue;
             found:
                 if (Lessons_IsRunning()) {
-                    if (!Lessons_IsLessonAnim(pRec->name)) {
-                        pRec->uFlags |= 1;
+                    if (!Lessons_IsLessonAnim(pRec->szName)) {
+                        pRec->uFlags |= CLIPRECORD_DROP;
                     }
-                    nMarked++;
+                    nPicked++;
                 } else {
-                    pRec->uFlags |= 1;
-                    nMarked++;
+                    pRec->uFlags |= CLIPRECORD_DROP;
+                    nPicked++;
                 }
             }
-            for (i = nMarked; i < nExtra; i++) {
+            for (i = nPicked; i < nExtra; i++) {
                 nStart = Misc_RandFunc(RANDOM_PRESENTATION) % pLeaf->nCount;
                 for (j = nStart; j < pLeaf->nCount; j++) {
-                    pRec = &pLib->pRecords[pIdx[j]];
-                    while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
+                    pRec = &pLib->pRecords[pIndex[j]];
+                    while (CLIPRECORD_IS_MERGED(pRec)) {
                         pRec = (ClipRecord*)pRec->pClip;
                     }
-                    if (!(pRec->uFlags & 1) && pRec->nUsers > 0 && pRec->nUsers <= pCtx->nMaxUsers) {
-                        // fake match: skips the other search (breaks and a test: 169 differ, not 0)
-                        goto found2;
+                    if (CLIPRECORD_CAN_DROP(pRec, pCtx)) {
+                        goto foundShared;
                     }
                 }
                 for (j = nStart; j >= 0; j--) {
-                    pRec = &pLib->pRecords[pIdx[j]];
-                    while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
+                    pRec = &pLib->pRecords[pIndex[j]];
+                    while (CLIPRECORD_IS_MERGED(pRec)) {
                         pRec = (ClipRecord*)pRec->pClip;
                     }
-                    if (!(pRec->uFlags & 1) && pRec->nUsers > 0 && pRec->nUsers <= pCtx->nMaxUsers) {
-                        // fake match: skips the other search (breaks and a test: 169 differ, not 0)
-                        goto found2;
+                    if (CLIPRECORD_CAN_DROP(pRec, pCtx)) {
+                        goto foundShared;
                     }
                 }
                 continue;
-            found2:
+            foundShared:
                 if (Lessons_IsRunning()) {
-                    if (!Lessons_IsLessonAnim(pRec->name)) {
-                        pRec->uFlags |= 1;
+                    if (!Lessons_IsLessonAnim(pRec->szName)) {
+                        pRec->uFlags |= CLIPRECORD_DROP;
                     }
                 } else {
-                    pRec->uFlags |= 1;
+                    pRec->uFlags |= CLIPRECORD_DROP;
                 }
             }
         }
@@ -634,76 +617,75 @@ static int AnimLib_MarkDropRandomCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, 
     return 0;
 }
 
-// Trim walk, mark pass (AnimLib_TrimToFit, retry): flags surplus clips for AnimLib_DropCb as
-// AnimLib_MarkDropRandomCb does, but each pick is the markable clip of the leaf with the highest
-// ClipRecord.nFileBytes instead of a random one. Always 0.
-static int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
-                                     MergeCtx* pCtx, int nLevel, int nIndex) {
-    int         i;
-    int         nMarked;
-    AnimLeaf*   pLeaf;
-    AnimLib*    pLib;
-    s16*        pIdx;
-    ClipRecord* pBest;
-    int         nExtra;
-    int         j;
+// Marks clips to be dropped as SKALIB_MarkRandomClipsCallback does, but picks the largest (nFileBytes) each
+// time.
+static int SKALIB_MarkLargestClipsCallback(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA,
+                                           AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel, int nIndex) {
+    int i;
+    int nPicked;
+    AnimLeaf* pLeaf;
+    TSKALibrary* pLib;
+    s16* pIndex;
+    ClipRecord* pLargest;
+    int nExtra;
+    int j;
     ClipRecord* pRec;
 
     if (pLeafA != NULL) {
         pLeaf = pLeafA;
-        pLib  = pA;
+        pLib  = pLibA;
     } else {
         pLeaf = pLeafB;
-        pLib  = pB;
+        pLib  = pLibB;
     }
     if (pLeaf != NULL && pLib != NULL) {
-        if (pLeaf->uMask & 2) return 0;
+        if (pLeaf->uMask & ANIMLEAF_UNUSED) return 0;
         if (pLeaf->nCount > pCtx->nKeep) {
             nExtra  = pLeaf->nCount - pCtx->nKeep;
-            nMarked = 0;
-            pIdx    = pLib->pIndex + pLeaf->nFirst;
+            nPicked = 0;
+            pIndex  = pLib->pIndex + pLeaf->nFirst;
             for (i = 0; i < nExtra; i++) {
-                pBest = NULL;
+                pLargest = NULL;
                 for (j = 0; j < pLeaf->nCount; j++) {
-                    pRec = &pLib->pRecords[pIdx[j]];
-                    if (SKA_MARKABLE(pRec, pCtx)) {
-                        if (pBest == NULL || pRec->nFileBytes > pBest->nFileBytes) {
-                            pBest = pRec;
+                    pRec = &pLib->pRecords[pIndex[j]];
+                    if (!CLIPRECORD_IS_MERGED(pRec) && CLIPRECORD_CAN_DROP(pRec, pCtx)) {
+                        if (pLargest == NULL || pRec->nFileBytes > pLargest->nFileBytes) {
+                            pLargest = pRec;
                         }
                     }
                 }
-                if (pBest != NULL) {
+                if (pLargest != NULL) {
                     if (Lessons_IsRunning()) {
-                        if (!Lessons_IsLessonAnim(pBest->name)) {
-                            pBest->uFlags |= 1;
+                        if (!Lessons_IsLessonAnim(pLargest->szName)) {
+                            pLargest->uFlags |= CLIPRECORD_DROP;
                         }
-                        nMarked++;
+                        nPicked++;
                     } else {
-                        pBest->uFlags |= 1;
-                        nMarked++;
+                        pLargest->uFlags |= CLIPRECORD_DROP;
+                        nPicked++;
                     }
                 }
             }
-            for (i = nMarked; i < nExtra; i++) {
-                pBest = NULL;
+            for (i = nPicked; i < nExtra; i++) {
+                pLargest = NULL;
                 for (j = 0; j < pLeaf->nCount; j++) {
-                    pRec = &pLib->pRecords[pIdx[j]];
-                    while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
+                    pRec = &pLib->pRecords[pIndex[j]];
+                    while (CLIPRECORD_IS_MERGED(pRec)) {
                         pRec = (ClipRecord*)pRec->pClip;
                     }
-                    if (!(pRec->uFlags & 1) && pRec->nUsers > 0 && pRec->nUsers <= pCtx->nMaxUsers) {
-                        if (pBest == NULL || pRec->nFileBytes > pBest->nFileBytes) {
-                            pBest = pRec;
+                    if (CLIPRECORD_CAN_DROP(pRec, pCtx)) {
+                        if (pLargest == NULL || pRec->nFileBytes > pLargest->nFileBytes) {
+                            pLargest = pRec;
                         }
                     }
                 }
-                if (pBest != NULL) {
+                if (pLargest != NULL) {
                     if (Lessons_IsRunning()) {
-                        if (!Lessons_IsLessonAnim(pBest->name)) {
-                            pBest->uFlags |= 1;
+                        if (!Lessons_IsLessonAnim(pLargest->szName)) {
+                            pLargest->uFlags |= CLIPRECORD_DROP;
                         }
                     } else {
-                        pBest->uFlags |= 1;
+                        pLargest->uFlags |= CLIPRECORD_DROP;
                     }
                 }
             }
@@ -712,21 +694,21 @@ static int AnimLib_MarkDropHighestCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA,
     return 0;
 }
 
-// Merge walk: the largest clip count of any leaf still in play goes into gClipsPerLeaf.
-static int AnimLib_MaxCountCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                              int nLevel, int nIndex) {
+// Raises gClipsPerLeaf to the clip count of the longest leaf in use.
+static int SKALIB_FindMaxLeafClipsCallback(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA,
+                                           AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel, int nIndex) {
     AnimLeaf* pLeaf;
-    AnimLib*  pLib;
+    TSKALibrary* pLib;
 
     if (pLeafA != NULL) {
         pLeaf = pLeafA;
-        pLib  = pA;
+        pLib  = pLibA;
     } else {
         pLeaf = pLeafB;
-        pLib  = pB;
+        pLib  = pLibB;
     }
     if (pLeaf != NULL && pLib != NULL) {
-        if (pLeaf->uMask & 2) return 0;
+        if (pLeaf->uMask & ANIMLEAF_UNUSED) return 0;
         if (pLeaf->nCount > gClipsPerLeaf) {
             gClipsPerLeaf = pLeaf->nCount;
         }
@@ -734,43 +716,40 @@ static int AnimLib_MaxCountCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLe
     return 0;
 }
 
-// Trim walk, drop pass (AnimLib_TrimToFit): takes the flagged clips (ClipRecord.uFlags 1) out of
-// the leaf (pA's, else pB's, when in use), while the leaf is longer than gTrimMinLeafClips; for
-// pB's leaf merged records are followed to the record they point to. Each clip taken out loses a
-// user; one nobody uses any more is dropped (pClip NULL, users -1) and comes off the context's byte
-// total and clip count. Returns 1 (stopping the walk) once the bytes fall under pCtx->nTarget, else
-// 0.
-static int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, MergeCtx* pCtx,
-                          int nLevel, int nIndex) {
-    int         bDone = 0;
-    AnimLeaf*   pLeaf;
-    AnimLib*    pLib;
-    s16*        p;
-    int         i;
-    s16*        pIdx;
+// Takes the clips marked to drop out of a leaf (pLibA's, else pLibB's) while it has more than
+// gTrimMinLeafClips. A clip that loses its last user is dropped, and comes off the context's bytes and clip
+// count. Returns 1, which ends the walk, once the bytes are under the context's nTarget.
+static int SKALIB_DropMarkedClipsCallback(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA,
+                                          AnimLeaf* pLeafB, MergeCtx* pCtx, int nLevel, int nIndex) {
+    int bDone = 0;
+    AnimLeaf* pLeaf;
+    TSKALibrary* pLib;
+    s16* pEntry;
+    int i;
+    s16* pIndex;
     ClipRecord* pRec;
-    int         j;
+    int j;
 
     if (pLeafA != NULL) {
         pLeaf = pLeafA;
-        pLib  = pA;
+        pLib  = pLibA;
     } else {
         pLeaf = pLeafB;
-        pLib  = pB;
+        pLib  = pLibB;
     }
     if (pLeaf != NULL && pLib != NULL) {
-        if (pLeaf->uMask & 2) return 0;
-        pIdx = pLib->pIndex + pLeaf->nFirst;
+        if (pLeaf->uMask & ANIMLEAF_UNUSED) return 0;
+        pIndex = pLib->pIndex + pLeaf->nFirst;
         for (i = 0; i < pLeaf->nCount; i++) {
             if (pLeaf->nCount <= gTrimMinLeafClips) return 0;
-            p    = &pIdx[i];
-            pRec = &pLib->pRecords[*p];
+            pEntry = &pIndex[i];
+            pRec   = &pLib->pRecords[*pEntry];
             if (pLeaf == pLeafB) {
-                while ((pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
+                while (CLIPRECORD_IS_MERGED(pRec)) {
                     pRec = (ClipRecord*)pRec->pClip;
                 }
             }
-            if (pRec->uFlags & 1) {
+            if (pRec->uFlags & CLIPRECORD_DROP) {
                 pRec->nUsers--;
                 if (pRec->nUsers == 0) {
                     pRec->pClip = NULL;
@@ -781,8 +760,8 @@ static int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
                         bDone = 1;
                     }
                 }
-                for (j = i; j < pLeaf->nCount - 1; j++, p++) {
-                    *p = p[1];
+                for (j = i; j < pLeaf->nCount - 1; j++, pEntry++) {
+                    *pEntry = pEntry[1];
                 }
                 pLeaf->nCount = pLeaf->nCount - 1;
                 i--;
@@ -793,7 +772,7 @@ static int AnimLib_DropCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* 
     return 0;
 }
 
-static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink);
+static void* AnimLib_ResolveRecord(TSKALibrary* pLib, int nRec, ClipRecord* pOut, u8 bLink);
 
 // Space for a node or leaf at the end of the tree being built.
 #define SKA_ALLOC(pLib, p, nSize)                  \
@@ -802,18 +781,18 @@ static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8
 
 // Merge walk, build pass (AnimLib_MergeOverlay: pA the slot's library, pB the golfer's overlay):
 // writes the merged clip tree into pCtx->pLib (a node for each group, style and club, kept in
-// gBuildGroupNode, gBuildStyleNode and gBuildClubNode while their children are written, and a leaf wherever
+// gBuildGroupNode, gBuildEmotionNode and gBuildClubNode while their children are written, and a leaf wherever
 // either side has one) and fills each leaf's clips, each copied with its record into pCtx->pRecords
 // (AnimLib_ResolveRecord): from the one side that has a leaf, from the overlay alone when its leaf
-// replaces the library's (as AnimLib_MergeSizeCb marked them), or from both, the library's first.
+// replaces the library's (as SKALIB_MarkUnusedLeavesCallback marked them), or from both, the library's first.
 // Group 20 takes only the library's. Copies taken from the library alone are flagged 2, as are the
 // library's in a combined leaf at a streamed position. Always 0.
-static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB, BuildCtx* pCtx,
-                           int nLevel, int nIndex) {
-    AnimLib*    pLib    = pCtx->pLib;
+static int AnimLib_BuildCb(TSKALibrary* pA, TSKALibrary* pB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
+                           BuildCtx* pCtx, int nLevel, int nIndex) {
+    TSKALibrary*    pLib    = pCtx->pLib;
     ClipRecord* pRecs   = pCtx->pRecords;
     AnimLeaf*   pSrc    = NULL;
-    AnimLib*    pSrcLib = NULL;
+    TSKALibrary*    pSrcLib = NULL;
     AnimLeaf*   pNew    = NULL;
     u8          bKeep;
     int         bAny    = 0;
@@ -827,9 +806,9 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
     bAny   = (bAny != 0);
     bFromA = 0;
     switch (nLevel) {
-    case 0:
-        for (i = 0; i < 21; i++) {
-            pLib->groups[i] = -1;
+    case SKALIBWALK_LIBRARY:
+        for (i = 0; i < IGSKA_NUM; i++) {
+            pLib->aGroups[i] = -1;
         }
         if (bAny) {
             pLib->nDefault = pLib->nTreeSize;
@@ -838,8 +817,8 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
             pLib->nDefault = -1;
         }
         break;
-    case 1:
-        pLib->groups[nIndex] = (s16)pLib->nTreeSize;
+    case SKALIBWALK_GROUP:
+        pLib->aGroups[nIndex] = (s16)pLib->nTreeSize;
         SKA_ALLOC(pLib, gBuildGroupNode, 0x14);
         if (bAny) {
             gBuildGroupNode[0] = pLib->nTreeSize;
@@ -851,15 +830,15 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
             gBuildGroupNode[1 + i] = -1;
         }
         break;
-    case 2:
+    case SKALIBWALK_EMOTION:
         gBuildGroupNode[1 + nIndex] = pLib->nTreeSize;
-        SKA_ALLOC(pLib, gBuildStyleNode, 0xC);
-        for (i = 0; i < 6; i++) {
-            gBuildStyleNode[i] = -1;
+        SKA_ALLOC(pLib, gBuildEmotionNode, 0xC);
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
+            gBuildEmotionNode[i] = -1;
         }
         break;
-    case 3:
-        gBuildStyleNode[nIndex] = pLib->nTreeSize;
+    case SKALIBWALK_CLUB:
+        gBuildEmotionNode[nIndex] = pLib->nTreeSize;
         SKA_ALLOC(pLib, gBuildClubNode, 0x20);
         if (bAny) {
             gBuildClubNode[1] = pLib->nTreeSize;
@@ -867,11 +846,11 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
         } else {
             gBuildClubNode[1] = -1;
         }
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < SKALIB_NUM_KEYS; i++) {
             gBuildClubNode[2 + i] = -1;
         }
         break;
-    case 4:
+    case SKALIBWALK_KEY:
         if (bAny) {
             gBuildClubNode[2 + nIndex] = pLib->nTreeSize;
             SKA_ALLOC(pLib, pNew, 8);
@@ -881,8 +860,8 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
         break;
     }
     if (pNew == NULL) return 0;
-    bKeep = AnimStream_IsStreamed(gWalkGroup, gWalkStyle, gWalkClub, gWalkKey);
-    if (gWalkGroup == 20) {
+    bKeep = AnimStream_IsStreamed(gWalkGroup, gWalkEmotion, gWalkClub, gWalkKey);
+    if (gWalkGroup == IGSKA_CUSTOM_ANIMS) {
         pLeafB = NULL;
     }
     if (pLeafA != NULL && pLeafB == NULL) {
@@ -894,8 +873,8 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
         pSrc    = pLeafB;
         pSrcLib = pB;
     } else if (pLeafA != NULL && pLeafB != NULL) {
-        if ((pLeafA->uMask & 2) || !(pLeafB->uMask & 1)) {
-            if (!bKeep || !(pLeafB->uMask & 1)) {
+        if ((pLeafA->uMask & ANIMLEAF_UNUSED) || !(pLeafB->uMask & ANIMLEAF_KEEP_LIBRARY)) {
+            if (!bKeep || !(pLeafB->uMask & ANIMLEAF_KEEP_LIBRARY)) {
                 // fake match: a jump into the other branch (without: 97.4%, not 99.8%)
                 goto useB;
             }
@@ -912,7 +891,7 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
             pLib->ppClips[pLib->nClips] = AnimLib_ResolveRecord(pSrcLib, *pIdx, &pRecs[pLib->nClips], bKeep);
             pIdx++;
             if (bFromA) {
-                pRecs[pLib->nClips].uFlags |= 2;
+                pRecs[pLib->nClips].uFlags |= CLIPRECORD_FROM_LIBRARY;
             }
             pLib->nClips++;
         }
@@ -925,7 +904,7 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
             pLib->ppClips[pLib->nClips] = AnimLib_ResolveRecord(pA, *pIdx, &pRecs[pLib->nClips], bKeep);
             pIdx++;
             if (bFromA || bKeep) {
-                pRecs[pLib->nClips].uFlags |= 2;
+                pRecs[pLib->nClips].uFlags |= CLIPRECORD_FROM_LIBRARY;
             }
             pLib->nClips++;
         }
@@ -934,7 +913,7 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
             pLib->ppClips[pLib->nClips] = AnimLib_ResolveRecord(pB, *pIdx, &pRecs[pLib->nClips], bKeep);
             pIdx++;
             if (bFromA) {
-                pRecs[pLib->nClips].uFlags |= 2;
+                pRecs[pLib->nClips].uFlags |= CLIPRECORD_FROM_LIBRARY;
             }
             pLib->nClips++;
         }
@@ -945,18 +924,18 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
 // Copies record nRec of a library into pOut, following it to where it was moved; flags the copy
 // 2 when it was moved, 4 (keeping the original's nFileOffset unless it moved) when the original was
 // linked (4) and bLink is set. Returns the clip, or NULL for a linked record.
-static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8 bLink) {
+static void* AnimLib_ResolveRecord(TSKALibrary* pLib, int nRec, ClipRecord* pOut, u8 bLink) {
     ClipRecord* pRec    = &pLib->pRecords[nRec];
     u8          bMoved  = 0;
     u8          bLinked = 0;
     s32         n20;
     s32         bMove;
 
-    if ((pRec->uFlags & 4) && bLink) {
+    if ((pRec->uFlags & CLIPRECORD_STREAMED) && bLink) {
         bLinked = 1;
     }
     n20 = pRec->nFileOffset;
-    while ((bMove = pRec->uFlags & 2) || (pRec->uFlags & 0x10)) {
+    while ((bMove = pRec->uFlags & CLIPRECORD_FROM_LIBRARY) || (pRec->uFlags & CLIPRECORD_FROM_OVERLAY)) {
         if (bMove) {
             bMoved = 1;
         }
@@ -964,10 +943,10 @@ static void* AnimLib_ResolveRecord(AnimLib* pLib, int nRec, ClipRecord* pOut, u8
     }
     Mem_cpy(pOut, pRec, sizeof(ClipRecord));
     if (bMoved) {
-        pOut->uFlags |= 2;
+        pOut->uFlags |= CLIPRECORD_FROM_LIBRARY;
     }
     if (bLinked) {
-        pOut->uFlags |= 4;
+        pOut->uFlags |= CLIPRECORD_STREAMED;
     }
     if (bLinked && !bMoved) {
         pOut->nFileOffset = n20;
@@ -985,16 +964,16 @@ int Skalib_HasOverlays(int nSlot) {
 // the per-leaf limit, marking the surplus clips to drop (highest nFileBytes first, or at random), and
 // dropping the marked ones from leaves longer than gTrimMinLeafClips (3 down to 1). First the overlays'
 // clips are marked, then the library's. TRUE when the target was reached.
-static u8 AnimLib_TrimToFit(MergeCtx* pCtx, AnimLib* pLib, LibOverlay* pOvs, int nOvs, u8 bBest) {
+static u8 AnimLib_TrimToFit(MergeCtx* pCtx, TSKALibrary* pLib, LibOverlay* pOvs, int nOvs, u8 bBest) {
     int      nRet = 0;
     int      i;
-    AnimLib* pOvLib;
+    TSKALibrary* pOvLib;
 
     pCtx->nMaxUsers = 100000;
     gClipsPerLeaf    = 0;
-    AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_MaxCountCb, pCtx);
+    SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_FindMaxLeafClipsCallback, pCtx);
     for (i = 0; i < nOvs; i++) {
-        AnimLib_WalkPair(NULL, pOvs[i].pWork, (AnimLibWalkFn)AnimLib_MaxCountCb, pCtx);
+        SKALIB_WalkLibraries(NULL, pOvs[i].pWork, (SKALIBWalkFn)SKALIB_FindMaxLeafClipsCallback, pCtx);
     }
     pCtx->nKeep = gClipsPerLeaf;
     for (gTrimMinLeafClips = 3; gTrimMinLeafClips >= 1; gTrimMinLeafClips--) {
@@ -1003,15 +982,16 @@ static u8 AnimLib_TrimToFit(MergeCtx* pCtx, AnimLib* pLib, LibOverlay* pOvs, int
             for (i = 0; i < nOvs; i++) {
                 pOvLib = pOvs[i].pWork;
                 if (bBest) {
-                    AnimLib_WalkPair(NULL, pOvLib, (AnimLibWalkFn)AnimLib_MarkDropHighestCb, pCtx);
+                    SKALIB_WalkLibraries(NULL, pOvLib, (SKALIBWalkFn)SKALIB_MarkLargestClipsCallback, pCtx);
                 } else {
-                    AnimLib_WalkPair(NULL, pOvLib, (AnimLibWalkFn)AnimLib_MarkDropRandomCb, pCtx);
+                    SKALIB_WalkLibraries(NULL, pOvLib, (SKALIBWalkFn)SKALIB_MarkRandomClipsCallback, pCtx);
                 }
             }
-            nRet = AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_DropCb, pCtx);
+            nRet = SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_DropMarkedClipsCallback, pCtx);
             if (nRet == 0) {
                 for (i = 0; i < nOvs; i++) {
-                    nRet = AnimLib_WalkPair(NULL, pOvs[i].pWork, (AnimLibWalkFn)AnimLib_DropCb, pCtx);
+                    nRet = SKALIB_WalkLibraries(NULL, pOvs[i].pWork,
+                                                (SKALIBWalkFn)SKALIB_DropMarkedClipsCallback, pCtx);
                     if (nRet != 0) break;
                 }
             }
@@ -1026,11 +1006,11 @@ static u8 AnimLib_TrimToFit(MergeCtx* pCtx, AnimLib* pLib, LibOverlay* pOvs, int
         while (pCtx->nKeep > gTrimMinLeafClips) {
             pCtx->nKeep--;
             if (bBest) {
-                AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_MarkDropHighestCb, pCtx);
+                SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_MarkLargestClipsCallback, pCtx);
             } else {
-                AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_MarkDropRandomCb, pCtx);
+                SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_MarkRandomClipsCallback, pCtx);
             }
-            nRet = AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_DropCb, pCtx);
+            nRet = SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_DropMarkedClipsCallback, pCtx);
             if (nRet != 0) {
                 // fake match: the shared exit as a jump (without: 90.9%, not 100%)
                 goto done;
@@ -1048,8 +1028,9 @@ static f32 skalib_StrippedFn(f32 x) {
 }
 
 // Plans the clip bank of slot nSlot from its library and overlays (nothing, 0, for a slot without
-// overlays). Every leaf is trimmed to the per-leaf limit (AnimLib_TrimCb; not in slot 2), the
-// leaves the merge will not use are released (AnimLib_MergeSizeCb, AnimLib_MergeReleaseCb), and
+// overlays). Every leaf is trimmed to the per-leaf limit (SKALIB_TrimLeavesCallback; not in slot 2), the
+// leaves the merge will not use are released (SKALIB_MarkUnusedLeavesCallback,
+// SKALIB_ReleaseUnusedLeavesCallback), and
 // each overlay clip is matched by name against the library's and earlier overlays' clips: a match
 // shares the first one's record (flag 2 when it is the library's, 0x10 an overlay's). Outside slot
 // 2, when the result is over the slot's budget (gClipBankBudget, or its share of 920 KB when double
@@ -1065,9 +1046,9 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
     u32         nRet  = 0;
     u8          bBoth = 0;
     s32         nRecSize;
-    ClipRecord* apRecords[10];
-    u8*         apTree[10];
-    s16*        apIndex[10];
+    ClipRecord* apRecords[LIBSLOT_MAX_OVERLAYS];
+    u8*         apTree[LIBSLOT_MAX_OVERLAYS];
+    s16*        apIndex[LIBSLOT_MAX_OVERLAYS];
     MergeCtx    ctx;
     MergeCtx    ctxOv;
     s32         nClips;
@@ -1079,23 +1060,23 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
     ClipRecord* pRecordsCopy;
     u8*         pTreeCopy;
     s16*        pIndexCopy;
-    AnimLib*    pLib;
+    TSKALibrary*    pLib;
     s32         nBytes;
     LibOverlay* pOvs;
     int         nOvs;
-    AnimLib*    pOvLib;
+    TSKALibrary*    pOvLib;
     ClipRecord* pRec;
     int         j;
     s32         nLeft;
     int         i;
-    AnimLib*    pOther;
+    TSKALibrary*    pOther;
     int         k;
     ClipRecord* pRecO;
     int         m;
-    AnimLib*    pWork;
+    TSKALibrary*    pWork;
     s32         nTotal;
     s32         nBudget;
-    ClipBank*   pBank;
+    TSKABank*   pBank;
     int         n;
 
     if (gLibSlots[ANIM_SLOT_MALE].nOverlays != 0 && gLibSlots[ANIM_SLOT_FEMALE].nOverlays != 0) {
@@ -1108,7 +1089,7 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
     nOvs   = pSlot->nOverlays;
     pLib   = pSlot->pLib;
     nClips = 0;
-    pOvs   = pSlot->overlays;
+    pOvs   = pSlot->aOverlays;
     if (pLib != NULL) {
         nLibClips = pLib->nRecords;
         nBytes    = pLib->nClipBytes;
@@ -1126,27 +1107,27 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
             if (pLib != NULL) {
                 pWork->nClips += pLib->nClips;
             }
-            AnimLib_WalkPair(pLib, pWork, (AnimLibWalkFn)AnimLib_MergeSizeCb, NULL);
+            SKALIB_WalkLibraries(pLib, pWork, (SKALIBWalkFn)SKALIB_MarkUnusedLeavesCallback, NULL);
             if (pWork->nTreeSize & 15) {
                 pWork->nTreeSize = ((pWork->nTreeSize >> 4) + 1) << 4;
             }
-            pOvs[i].nGolferId = pOvs[i].nStreamId - 3;
+            pOvs[i].nGolferId = pOvs[i].nStreamId - ANIM_SLOT_NUM;
         }
     }
-    if (pLib != NULL && nSlot != 2) {
-        AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_TrimCb, &ctx);
+    if (pLib != NULL && nSlot != ANIM_SLOT_OTHER) {
+        SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_TrimLeavesCallback, &ctx);
         nBytes = ctx.nBytes;
     }
     for (i = 0; i < nOvs; i++) {
-        if (pOvs[i].pWork != NULL && nSlot != 2) {
-            AnimLib_WalkPair(NULL, pOvs[i].pWork, (AnimLibWalkFn)AnimLib_TrimCb, NULL);
+        if (pOvs[i].pWork != NULL && nSlot != ANIM_SLOT_OTHER) {
+            SKALIB_WalkLibraries(NULL, pOvs[i].pWork, (SKALIBWalkFn)SKALIB_TrimLeavesCallback, NULL);
         }
     }
     for (i = 0; i < nOvs; i++) {
         pOvLib       = pOvs[i].pWork;
         nOvClips     = pOvLib->nRecords;
         ctxOv.pCount = &nOvClips;
-        AnimLib_WalkPair(NULL, pOvLib, (AnimLibWalkFn)AnimLib_MergeReleaseCb, &ctxOv);
+        SKALIB_WalkLibraries(NULL, pOvLib, (SKALIBWalkFn)SKALIB_ReleaseUnusedLeavesCallback, &ctxOv);
         nLeft = pOvLib->nRecords;
         for (j = 0; j < pOvLib->nRecords; j++) {
             pRec = &pOvLib->pRecords[j];
@@ -1158,7 +1139,7 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                     if (pOther != NULL) {
                         for (m = 0; m < pOther->nRecords; m++) {
                             pRecO = &pOther->pRecords[m];
-                            if (strcmp(pRec->name, pRecO->name) == 0) {
+                            if (strcmp(pRec->szName, pRecO->szName) == 0) {
                                 if (pRecO->nUsers != 0) {
                                     nLeft--;
                                     nBytes -= pRec->nBytes;
@@ -1167,9 +1148,9 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                                 pRec->nUsers   = 0;
                                 pRec->pClip = pRecO;
                                 if (k != -1) {
-                                    pRec->uFlags |= 0x10;
+                                    pRec->uFlags |= CLIPRECORD_FROM_OVERLAY;
                                 } else {
-                                    pRec->uFlags |= 2;
+                                    pRec->uFlags |= CLIPRECORD_FROM_LIBRARY;
                                 }
                                 // fake match: leaves both loops (a found flag: 635 differ, not 421)
                                 goto next;
@@ -1179,14 +1160,14 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                     k++;
                     pOther = pOvs[k].pWork;
                 } while (k < i);
-            } else if (pRec->uFlags & 4) {
+            } else if (pRec->uFlags & CLIPRECORD_STREAMED) {
                 k      = -1;
                 pOther = pLib;
                 do {
                     if (pOther != NULL) {
                         for (m = 0; m < pOther->nRecords; m++) {
                             pRecO = &pOther->pRecords[m];
-                            if (strcmp(pRec->name, pRecO->name) == 0) {
+                            if (strcmp(pRec->szName, pRecO->szName) == 0) {
                                 pRecO->nUsers += pRec->nUsers;
                                 nLeft--;
                                 pRec->nUsers   = 0;
@@ -1209,7 +1190,7 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
     ctx.nBytes = nBytes;
     ctx.pCount = &nLibClips;
     if (pLib != NULL && nClips != 0) {
-        AnimLib_WalkPair(pLib, NULL, (AnimLibWalkFn)AnimLib_MergeReleaseCb, &ctx);
+        SKALIB_WalkLibraries(pLib, NULL, (SKALIBWalkFn)SKALIB_ReleaseUnusedLeavesCallback, &ctx);
     }
     for (i = 0; i < nOvs; i++) {
     }
@@ -1222,13 +1203,13 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
     nIndexSize = ((nClipsAll * 4 >> 4) + 1) << 4;
     nRecSize   = ((nClipsAll >> 4) + 1) << 4;
     nTotal     = 0x20 + ctx.nBytes + nIndexSize + nRecSize;
-    if (nSlot != 2) {
+    if (nSlot != ANIM_SLOT_OTHER) {
         nBudget = gClipBankBudget;
         if (gSlotsDoubleBuffered) {
             if (nSlot == ANIM_SLOT_MALE) {
-                nBudget = 942080.0f * gSlot0BankShare;
+                nBudget = (f32)SKALIB_BANK_BYTES * gSlot0BankShare;
             } else {
-                nBudget = 942080.0f * (1.0f - gSlot0BankShare);
+                nBudget = (f32)SKALIB_BANK_BYTES * (1.0f - gSlot0BankShare);
             }
         }
         gClipBankStats[nSlot].nKeep     = gClipsPerLeaf;
@@ -1283,7 +1264,7 @@ static u32 AnimLib_PlanBank(u32 nSlot) {
                         nBudget = ctx.nBytes;
                     } else {
                         nBudget      = ctx.nBytes;
-                        gSlot0BankShare = nBudget / 942080.0f;
+                        gSlot0BankShare = nBudget / (f32)SKALIB_BANK_BYTES;
                     }
                 }
             }
@@ -1333,7 +1314,7 @@ static inline u8* Skalib_LentMemory(int n, u32 uSize) {
     return (u8*)gClipBanks[n];
 }
 
-// Lends clip bank memory to the memory card code as save file image n (0 or 1; MC_Gc fn_8009F02C in
+// Lends clip bank memory to the memory card code as save file image n (0 or 1; MC_Gc MC_UnparkSaveImages in
 // game type 6): fn_8009EF90 bytes (the image size) at n times that size into the one bank when only
 // one of slots 0 and 1 has one, otherwise slot n's bank. Its clip data is first copied to ARAM
 // (allocated the first time) and comes back with Skalib_ReclaimBankMemory. Returns the memory.
@@ -1374,7 +1355,7 @@ void Skalib_ReclaimBankMemory(int n) {
 // and the parts kept in main memory (tracks, the pBaseAngles / pFixedRots data, its morph library,
 // the tracks' two bit arrays) copied to the end of the bank's records (LibSlot.pEnd); its frame
 // streams, ranges and keys go to ARAM through the staging buffers, each padded to 32 bytes. The
-// copied bytes are added to the bank (ClipBank.uId) and the slot's stats, and the record then
+// copied bytes are added to the bank (TSKABank.uId) and the slot's stats, and the record then
 // points at the copy (flag 8). For a golfer's overlay the merged library (AnimLib_BuildCb over the
 // slot's library and the overlay) is then built into the golfer's 0x2800-byte library block, with
 // its records in the character's pRecords (allocated the first time). Returns 0x2800 for a golfer's
@@ -1383,8 +1364,8 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
     u8*         pClipSrc;
     LibSlot*    pSlot;
     LibOverlay* pOv;
-    ClipBank*   pBank;
-    AnimLib*    pSrc;
+    TSKABank*   pBank;
+    TSKALibrary*    pSrc;
     TSkeletonAnimation* pHdr;
     u32         uAram;
     u32         nStride1;
@@ -1400,12 +1381,12 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
     s32         n;
     u32         uAl;
     u8*         pOut;
-    AnimLib*    pNew;
+    TSKALibrary*    pNew;
     s32         nSize;
     ClipRecord* pRec;
     int         i;
     s32         nRet = 0;
-    AnimLib*    pLibFile;
+    TSKALibrary*    pLibFile;
     u32         k;
     u32         uAramStart;
     s32         n4CAl;
@@ -1416,16 +1397,16 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
     u8          bFound;
     Player*     pPlayer;
 
-    if (nSlot < 3) {
+    if (nSlot < ANIM_SLOT_NUM) {
         k        = nSlot;
         pSlot    = &gLibSlots[k];
         pLibFile = pSlot->pLib;
         pSrc     = pLibFile;
     } else {
-        for (k = 0; k < 3; k++) {
+        for (k = 0; k < ANIM_SLOT_NUM; k++) {
             pSlot = &gLibSlots[k];
             for (i = 0; i < pSlot->nOverlays; i++) {
-                pOv = &pSlot->overlays[i];
+                pOv = &pSlot->aOverlays[i];
                 if (pOv->nStreamId == nSlot) {
                     k        = pOv->pChar->nSlot;
                     pOv->nStreamId = -1;
@@ -1560,20 +1541,20 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             pHdr = (TSkeletonAnimation*)((u8*)pHdr + nCopied);
             gClipBankStats[k].nUnreadCopiedBytes += nCopied;
             pSrc->pRecords[i].pClip = pBank->ppClips[pSlot->nCopied];
-            pSrc->pRecords[i].uFlags |= 8;
+            pSrc->pRecords[i].uFlags |= CLIPRECORD_IN_BANK;
             pSlot->nCopied++;
         }
         pSlot->pEnd = (u8*)pHdr;
-        if (nSlot >= 3) {
-            nSize = sizeof(AnimLib) + pSrc->nTreeSize + pSrc->nClips * 4;
+        if (nSlot >= ANIM_SLOT_NUM) {
+            nSize = sizeof(TSKALibrary) + pSrc->nTreeSize + pSrc->nClips * 4;
             pNew  = pOv->pChar->pLib;
             // fake match: += (nRet is still 0 here); with = the first scheduling pass issues the
             // store's li before the size's slwi, which changes the registers
             nRet += 0x2800;
-            Mem_cpy(pNew, pSrc, 21 * 4);
+            Mem_cpy(pNew, pSrc, IGSKA_NUM * sizeof(s32));
             pNew->nUnread      = pSrc->nUnread;
             pNew->nDefault  = pSrc->nDefault;
-            pNew->pTree     = (u8*)pNew + sizeof(AnimLib);
+            pNew->pTree     = (u8*)pNew + sizeof(TSKALibrary);
             pNew->ppClips   = (void**)(pNew->pTree + pSrc->nTreeSize);
             pNew->pIndex    = NULL;
             pNew->pFile     = pNew;
@@ -1591,7 +1572,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             }
             ctx.pLib     = pNew;
             ctx.pRecords = pOv->pChar->pRecords;
-            AnimLib_WalkPair(pLibFile, pSrc, (AnimLibWalkFn)AnimLib_BuildCb, &ctx);
+            SKALIB_WalkLibraries(pLibFile, pSrc, (SKALIBWalkFn)AnimLib_BuildCb, &ctx);
             if (pNew->nTreeSize & 15) {
                 pNew->nTreeSize = ((pNew->nTreeSize >> 4) + 1) << 4;
             }
@@ -1599,11 +1580,11 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
         } else {
             for (p = 0; p < gSession.nNumPlayers; p++) {
                 bFound = 0;
-                for (s = 0; s < 3; s++) {
+                for (s = 0; s < ANIM_SLOT_NUM; s++) {
                     if (bFound) break;
                     pSlot = &gLibSlots[k];
                     for (o = 0; o < pSlot->nOverlays; o++) {
-                        if (pSlot->overlays[o].pChar == gPlayers[p].pCharacterAnim) {
+                        if (pSlot->aOverlays[o].pChar == gPlayers[p].pCharacterAnim) {
                             bFound = 1;
                             break;
                         }
@@ -1626,22 +1607,22 @@ void AnimLib_FreeWorkCopies(void) {
     u32         i;
     LibOverlay* pOv;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < ANIM_SLOT_NUM; i++) {
         pSlot = &gLibSlots[i];
         if (gSacReloading != 0 && i != gCurLibSlot) continue;
         if (pSlot->nOverlays != 0) {
             for (k = 0; pSlot->nOverlays > k; k++) {
             }
             for (k = 0; k < pSlot->nOverlays; k++) {
-                pOv = &pSlot->overlays[k];
-                AnimLib_Free(pOv->pWork);
+                pOv = &pSlot->aOverlays[k];
+                SKALIB_FreeLibrary(pOv->pWork);
                 pOv->pWork = NULL;
                 pOv->nStreamId   = -1;
             }
             pSlot->nCopied = 0;
         }
         if (pSlot->pLib != NULL) {
-            AnimLib_Free(pSlot->pLib);
+            SKALIB_FreeLibrary(pSlot->pLib);
         }
         pSlot->pLib = NULL;
     }
@@ -1655,11 +1636,11 @@ static void AnimLib_FreeCopies(void) {
     u32         i;
     int         j;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < ANIM_SLOT_NUM; i++) {
         pSlot = &gLibSlots[i];
         if (pSlot->nOverlays != 0) {
             for (j = 0; j < pSlot->nOverlays; j++) {
-                pOv = &pSlot->overlays[j];
+                pOv = &pSlot->aOverlays[j];
                 Circular_MemFreeFunc(pOv->pCopy);
                 pOv->pCopy = NULL;
             }
@@ -1682,42 +1663,42 @@ void AnimLib_ApplySlotCustomAnims(int nSlot) {
     int         i;
 
     if (n != 0) {
-        pOv = pSlot->overlays;
+        pOv = pSlot->aOverlays;
         for (i = 0; i < n; pOv++, i++) {
-            if (pOv->bActive) {
+            if (pOv->bCustomAnims) {
                 AnimLib_ApplyCustomAnims(pOv, nSlot, pOv->pChar->nPlayer);
             }
         }
     }
 }
 
-// Sets the round's clip bank budgets (Skalib_SetBudgets) and plans the bank of each of the three
+// Sets the round's clip bank budgets (SKALIB_SetBudgets) and plans the bank of each of the three
 // slots (AnimLib_PlanBank), before Character_PostInit loads the sac files into them. The sizes it
 // adds up are not used.
 void Skalib_PlanBanks(void) {
     u32 i;
     int nTotal = 0;
-    Skalib_SetBudgets();
-    for (i = 0; i < 3; i++) {
+    SKALIB_SetBudgets();
+    for (i = 0; i < ANIM_SLOT_NUM; i++) {
         nTotal += AnimLib_PlanBank(i);
     }
 }
 
 // Before a hole (Character_ReloadSacFiles): rebuilds the libraries of the next slot
-// (Skalib_NextSlot) so its sac files can be merged again. The ARAM of the slot's bank clips is
+// (SKALIB_SelectNextSlot) so its sac files can be merged again. The ARAM of the slot's bank clips is
 // freed; when the slot has overlays its library and overlays are copied again from their pristine
 // copies (they were swapped in place, so a reload starts from the file) and set up (AnimLib_Load),
 // each overlay waiting for its sac file again (stream id golfer id + 3). Then the golfers' custom
 // animations are applied, the animation stream set up for the slot's players
 // (AnimStream_SizeSlotClips) and the bank planned (AnimLib_PlanBank).
 void AnimLib_ReloadSlot(void) {
-    u32         nSlot = Skalib_NextSlot();
+    u32         nSlot = SKALIB_SelectNextSlot();
     u32         i;
     LibSlot*    pSlot;
     int         j;
     LibOverlay* pOv;
     TSkeletonAnimation* pClip;
-    AnimLib*    pLib;
+    TSKALibrary*    pLib;
 
     for (i = 0; i < gClipBanks[nSlot]->nClips; i++) {
         pClip = gClipBanks[nSlot]->ppClips[i];
@@ -1729,14 +1710,14 @@ void AnimLib_ReloadSlot(void) {
     if (pSlot->nOverlays != 0) {
         pSlot->pLib = Circular_MemAllocFunc(pSlot->nSize, MEMTYPE_HIGH, 0x40, "skalib.c", 3193);
         Mem_cpy(pSlot->pLib, pSlot->pCopy, pSlot->nSize);
-        pLib = AnimLib_Load((u8*)pSlot->pLib, ClipBank_Get(nSlot));
+        pLib = AnimLib_Load((u8*)pSlot->pLib, SKALIB_GetBank(nSlot));
         pLib->pFile = pSlot->pLib;
         for (j = 0; j < pSlot->nOverlays; j++) {
-            pOv        = &pSlot->overlays[j];
+            pOv        = &pSlot->aOverlays[j];
             pOv->pWork = Circular_MemAllocFunc(pOv->nSize, MEMTYPE_HIGH, 0x40, "skalib.c", 3207);
             Mem_cpy(pOv->pWork, pOv->pCopy, pOv->nSize);
-            AnimLib_Load((u8*)pOv->pWork, ClipBank_Get(nSlot));
-            pOv->nStreamId = pOv->nGolferId + 3;
+            AnimLib_Load((u8*)pOv->pWork, SKALIB_GetBank(nSlot));
+            pOv->nStreamId = pOv->nGolferId + ANIM_SLOT_NUM;
         }
     }
     AnimLib_ApplySlotCustomAnims(nSlot);
@@ -1751,7 +1732,7 @@ void AnimLib_ReloadSlot(void) {
 // sets ANIMLIB_NO_CLIPS in *pFlags; a missing key falls back to the club's default leaf, then the group's,
 // then the library's, and sets ANIMLIB_NO_KEY_CLIPS. NULL for arguments out of range or when no
 // default is left.
-void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
+void** AnimLib_Find(TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
                     u32* pFlags, u32** ppUsed, s32* pFirst) {
     s16* pNode;
     s16* pClub;
@@ -1761,10 +1742,10 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
     if (ppUsed != NULL) {
         *ppUsed = NULL;
     }
-    if (nGroup >= 0 && nGroup < 21 && nStyle >= 0 && nStyle < SKAEMOTION_NUM &&
-        nClub >= 0 && nClub < 6 && nKey >= 0 && nKey < 11) {
+    if (nGroup >= 0 && nGroup < IGSKA_NUM && nStyle >= 0 && nStyle < SKAEMOTION_NUM &&
+        nClub >= 0 && nClub < CLUBCLASS_NUM && nKey >= 0 && nKey < SKALIB_NUM_KEYS) {
         *pCount = 1;
-        nOff = pLib->groups[nGroup];
+        nOff = pLib->aGroups[nGroup];
         if (nOff < 0) {
             *pFlags |= ANIMLIB_NO_CLIPS;
             nOff = pLib->nDefault;
@@ -1837,7 +1818,7 @@ static u8 AnimLib_WasLastPlayed(int nPlayer, const char* pName, char** ppSlot, i
     default:
         return 0;
     }
-    if (nPlayer < 0 || nPlayer >= 4) return 0;
+    if (nPlayer < 0 || nPlayer >= LASTREACTION_NUM_PLAYERS) return 0;
     // fake match: the slot's byte offset summed in one local, player and kind first, and added to
     // the table's base: the same element as gLastReactionClips[nPlayer][nKind][nStyle][nClub], whose
     // index form colours the sum and the base differently
@@ -1857,7 +1838,7 @@ static int   AnimLib_RandomIndex(u32 uUsed, int nCount);
 // at random, never the reaction the player played last (the next one instead), and, through the
 // leaf's played mask, none again until all of them have been played. A reaction's pick is recorded
 // as the player's last.
-void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, u32* pFlags,
+void* AnimLib_Pick(int nPlayer, TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, u32* pFlags,
                    const char* pName) {
     s32    nCount;
     u32*   pUsed;
@@ -1874,7 +1855,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
         pClip = AnimStream_GetClip(nPlayer, nGroup, nStyle, nClub);
         if (pClip != NULL) return pClip;
     }
-    if (nGroup >= 0 && nGroup < 21) {
+    if (nGroup >= 0 && nGroup < IGSKA_NUM) {
         ppClips = AnimLib_Find(pLib, nGroup, nStyle, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
         if (ppClips != NULL && nCount > 0) {
             if (pName == NULL) {
@@ -1912,7 +1893,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
                 }
                 return ppClips[nPick];
             }
-            return AnimLib_FindByName(pLib, pName);
+            return SKALIB_FindClipByName(pLib, pName);
         }
     }
     return NULL;
@@ -1952,7 +1933,7 @@ static void AnimLib_SwapStyleNode(void* pSrc, void* pDst) {
     ByteSwap_Records(&pSrc, &pDst, fmt, 2, 1);
 }
 
-// Byte-swaps a club node of a library's clip tree (AnimClubNode, 0x20 bytes) from pSrc into pDst:
+// Byte-swaps a club node of a library's clip tree (TSKALIBClub, 0x20 bytes) from pSrc into pDst:
 // its halfwords (the default leaf and the eleven keys' leaves among them), then its flags word.
 static void AnimLib_SwapClubNode(void* pSrc, void* pDst) {
     SwapField fmt[5] = {{2, 2}, {2, 2}, {0x16, 2}, {2, 2}, {4, 4}};
@@ -1967,7 +1948,7 @@ static void AnimLib_SwapLeaf(void* pSrc, void* pDst) {
 }
 
 // Swaps the whole clip tree, walking it the way AnimLib_Find does.
-static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
+static void AnimLib_SwapTree(TSKALibrary* pLib, u8* pSrc, u8* pDst) {
     int  nGroup;
     int  nStyle;
     int  nClub;
@@ -1980,8 +1961,8 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
     if (pLib->nDefault >= 0) {
         AnimLib_SwapLeaf(pSrc + pLib->nDefault, pDst + pLib->nDefault);
     }
-    for (nGroup = 0; nGroup < 21; nGroup++) {
-        nOff = pLib->groups[nGroup];
+    for (nGroup = 0; nGroup < IGSKA_NUM; nGroup++) {
+        nOff = pLib->aGroups[nGroup];
         if (nOff < 0) continue;
         pNode = (s16*)(pDst + nOff);
         AnimLib_SwapGroupNode(pSrc + nOff, pNode);
@@ -1993,7 +1974,7 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
             if (nOff <= 0) continue;
             pStyle = (s16*)(pDst + nOff);
             AnimLib_SwapStyleNode(pSrc + nOff, pStyle);
-            for (nClub = 0; nClub < 6; nClub++) {
+            for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 nOff = pStyle[nClub];
                 if (nOff <= 0) continue;
                 pClub = (s16*)(pDst + nOff);
@@ -2001,7 +1982,7 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
                 if (pClub[1] >= 0) {
                     AnimLib_SwapLeaf(pSrc + pClub[1], pDst + pClub[1]);
                 }
-                for (nKey = 0; nKey < 11; nKey++) {
+                for (nKey = 0; nKey < SKALIB_NUM_KEYS; nKey++) {
                     nOff = pClub[2 + nKey];
                     if (nOff > 0) {
                         AnimLib_SwapLeaf(pSrc + nOff, pDst + nOff);
@@ -2019,7 +2000,7 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
 // there is no bank). Otherwise it has a clip index and records: with flag 1 its clips follow them
 // in the file (SKA_LoadFromMem, into a clip table allocated here); without, it is an overlay
 // library whose clips a sac file brings into a bank later (no clip table).
-AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank) {
+TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank) {
 
     SwapField hdrFmt[19] = {{0x100, 4}, {8, -8}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4},
                             {4, 4},     {4, -4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {2, 2},
@@ -2028,17 +2009,17 @@ AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank) {
     void*     pDst;
     void*     pSrc;
     u32       uPad;
-    AnimLib*  pLib;
+    TSKALibrary*  pLib;
     int       i;
 
     uPad = 16 - ((uptr)pData & 15);
     if (uPad == 16) {
         uPad = 0;
     }
-    pLib        = (AnimLib*)(pData + uPad);
+    pLib        = (TSKALibrary*)(pData + uPad);
     pLib->pFile = pData;
     pData       = (u8*)pLib;
-    pData       = pData + sizeof(AnimLib);   // from here on, where the next part of the file is
+    pData       = pData + sizeof(TSKALibrary);   // from here on, where the next part of the file is
     pDst = pSrc = pLib;
     // the file ('SAL ', or 'SAC ' for an overlay) is little-endian on disc; it is used in place, its
     // offsets becoming pointers
@@ -2107,11 +2088,11 @@ AnimLib* AnimLib_Load(u8* pData, ClipBank* pBank) {
 // Sets up a clip bank file at pFile in place and returns it: the header at the first uAlign
 // boundary is byte-swapped, and each clip offset of the table after it turned into its clip
 // (SKA_LoadFromMem, from the 16-aligned data after the table).
-static ClipBank* ClipBank_Load(u8* pFile, u32 uAlign) {
+static TSKABank* ClipBank_Load(u8* pFile, u32 uAlign) {
     u32       uUnused;
     u8*       pSrc;
     u32       uPad;
-    ClipBank* pBank;
+    TSKABank* pBank;
     int       i;
     u8*       pData;
 
@@ -2120,7 +2101,7 @@ static ClipBank* ClipBank_Load(u8* pFile, u32 uAlign) {
     if (uPad == uAlign) {
         uPad = 0;
     }
-    pBank = (ClipBank*)(pData + uPad);
+    pBank = (TSKABank*)(pData + uPad);
     // the file ('BNK ') is little-endian on disc; it is used in place, its clip offsets becoming pointers
     ClipBank_SwapHeader(pData + uPad);
     pBank->pFile   = NULL;
@@ -2150,13 +2131,13 @@ static ClipBank* ClipBank_Load(u8* pFile, u32 uAlign) {
 static void AnimLib_OnLoaded(TStreamData* pFile) {
     u8       bFree = 1;
     u32      nSlot = pFile->uId;
-    AnimLib* pLib;
+    TSKALibrary* pLib;
 
-    if (nSlot < 3 && gBankLibs[nSlot] == NULL) {
+    if (nSlot < ANIM_SLOT_NUM && gBankLibs[nSlot] == NULL) {
         gLibSlots[nSlot].pCopy = Circular_MemAllocFunc(pFile->uSize, MEMTYPE_LOW, 0x40, "skalib.c", 4520);
         Mem_cpy(gLibSlots[nSlot].pCopy, pFile->pData, pFile->uSize);
         gLibSlots[nSlot].nSize = pFile->uSize;
-        pLib = AnimLib_Load(pFile->pData, ClipBank_Get(nSlot));
+        pLib = AnimLib_Load(pFile->pData, SKALIB_GetBank(nSlot));
         pLib->pFile = pFile;
         if (pLib->pBank != NULL) {
             gBankLibs[nSlot] = pLib;
@@ -2186,7 +2167,7 @@ static void ClipBank_Install(TStreamData* pFile) {
     u8  bFree = 1;
     u32 nSlot = pFile->uId;
 
-    if (nSlot < 3 && gClipBanks[nSlot] == NULL) {
+    if (nSlot < ANIM_SLOT_NUM && gClipBanks[nSlot] == NULL) {
         gClipBanks[nSlot]        = ClipBank_Load(pFile->pData, 16);
         bFree                      = 0;
         gClipBanks[nSlot]->pFile = pFile;
@@ -2252,7 +2233,7 @@ void ClipBank_Restore(int nSlot) {
 // Frees the banks' ARAM and the restore buffer.
 static void ClipBank_FreeAram(void) {
     int i;
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < ANIM_SLOT_NUM; i++) {
         if (gClipBankAram[i] != 0) {
             GoARAM_Free(gClipBankAram[i]);
             gClipBankAram[i] = 0;
@@ -2292,14 +2273,14 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
     AnimLeaf* pTo;
     AnimLeaf* pFrom;
     ClipRecord* pRec;
-    AnimClubNode* pNode;
+    TSKALIBClub* pNode;
     s16 nOff;
     int nGroupOff;
     u8* pTree;
     u8* pGroup;
 
     if (nNames == 0) return;
-    nGroupOff = pOv->pWork->groups[20];
+    nGroupOff = pOv->pWork->aGroups[IGSKA_CUSTOM_ANIMS];
     if (nGroupOff < 0) return;
     pTree = pOv->pWork->pTree;
     pGroup = pTree;
@@ -2312,13 +2293,13 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
     if (nOff < 0) return;
     pFrom = (AnimLeaf*)(pTree + nOff);
 
-    nGroupOff = pOv->pWork->groups[nGroup];
+    nGroupOff = pOv->pWork->aGroups[nGroup];
     if (nGroupOff < 0) return;
     nOff = ((s16*)(pTree + nGroupOff + 2))[nStyle];
     if (nOff < 0) return;
     nOff = *(s16*)(pTree + nOff + nClub * 2);
     if (nOff < 0) return;
-    pNode = (AnimClubNode*)(pTree + nOff);
+    pNode = (TSKALIBClub*)(pTree + nOff);
     if (nKey < 0) {
         nOff = pNode->nDefault;
         if (nOff < 0) return;
@@ -2334,7 +2315,7 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
         pFromIdx = pOv->pWork->pIndex + pFrom->nFirst;
         for (j = 0; j < pFrom->nCount; j++) {
             pRec = &pOv->pWork->pRecords[pFromIdx[j]];
-            if (strcmp(pRec->name, &pNames[(i % nNames) * 16]) == 0) {
+            if (strcmp(pRec->szName, &pNames[(i % nNames) * 16]) == 0) {
                 pToIdx[i] = pFromIdx[j];
                 pRec->nUsers++;
                 break;
@@ -2356,14 +2337,14 @@ static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
 
 // The working overlay library loaded for the character in slot 0 or 1, or NULL (AnimStream sets up
 // a player's streamed clips from it).
-AnimLib* AnimLib_GetCharOverlay(Character* pChar) {
+TSKALibrary* AnimLib_GetCharOverlay(Character* pChar) {
     int i;
     int nSlot;
 
     for (nSlot = 0; nSlot <= 1; nSlot++) {
         for (i = 0; i < gLibSlots[nSlot].nOverlays; i++) {
-            if (gLibSlots[nSlot].overlays[i].pChar == pChar) {
-                return gLibSlots[nSlot].overlays[i].pWork;
+            if (gLibSlots[nSlot].aOverlays[i].pChar == pChar) {
+                return gLibSlots[nSlot].aOverlays[i].pWork;
             }
         }
     }
@@ -2372,6 +2353,6 @@ AnimLib* AnimLib_GetCharOverlay(Character* pChar) {
 
 // The own library (LibSlot.pLib, the one overlays merge over) of the character's animation slot;
 // NULL once the work copies are freed.
-AnimLib* AnimLib_GetCharSlotLib(Character* pChar) {
+TSKALibrary* AnimLib_GetCharSlotLib(Character* pChar) {
     return gLibSlots[pChar->nSlot].pLib;
 }

@@ -256,7 +256,7 @@ void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
         LLMath_Add(vLeftAnkle, vRightAnkle, vPos);
         LLMath_Scale(0.5f, vPos, vPos);
     } else {
-        Character_GetBonePos(pChar, 0, vPos);
+        Character_GetBonePos(pChar, SKEL_BONE_ORIGIN, vPos);
     }
     // the ground there: just above that point when it is within 0.25, else just below, else the lowest
     if (bFlat) {
@@ -353,7 +353,7 @@ void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
     RenderState_SetScissor(1, 1, pShadow->nWidth - 1, pShadow->nHeight - 1);
     RenderState_Flush();
     CharacterRender_RenderSetup(SKIN_DRAW_SHADOW);
-    SKN_DrawCharacter(pChar, SKIN_DRAW_SHADOW);
+    CharacterRender_Render(pChar, SKIN_DRAW_SHADOW);
     Shadow_CopyToTexture();
     RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     DS_vEnableZBufferUpdate(1);
