@@ -1862,16 +1862,16 @@ static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
                 gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].szName);
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 0) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                        Game_GetCurHoleNum())][0][pArgs[2].i].szName);
+                        Game_GetCurHoleNum())][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].szName);
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 1) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_BEST) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                        Game_GetCurHoleNum())][1][pArgs[2].i].szName);
+                        Game_GetCurHoleNum())][LONGDRIVE_VARIANT_BEST][pArgs[2].i].szName);
         return;
     }
     sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
@@ -1901,14 +1901,14 @@ static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].nValue;
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 0) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
         pResult->i = gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                Game_GetCurHoleNum())][0][pArgs[2].i].nValue;
+                Game_GetCurHoleNum())][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 1) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_BEST) {
         pResult->i = gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                Game_GetCurHoleNum())][1][pArgs[2].i].nValue;
+                Game_GetCurHoleNum())][LONGDRIVE_VARIANT_BEST][pArgs[2].i].nValue;
         return;
     }
     pResult->i = gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i].nValue;
@@ -2467,9 +2467,9 @@ static void GM_vIGMessage195_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 169: a long-drive contest number of player pArgs[0] (modes 22 and 26 keep them), picked
 // by pArgs[1]: 0 drives taken (nDrivesTaken), 1 the average length of the drives that count
-// (nAverageDrive), 2 nBestDrive, 3..6 how many drives of kinds 1, 3, 4 and 5 (nBonusDrives,
-// nSandDrives, nSurfacePenaltyDrives, nPenaltyDrives), 7 the points (nDriveScore), 8 the number of
-// players. Any other pArgs[1] leaves the result alone.
+// (nAverageDrive), 2 nBestDrive, 3..6 how many drives ended on the bonus fairway, in sand, in water or
+// with a penalty (nBonusDrives, nSandDrives, nWaterDrives, nPenaltyDrives), 7 the points (nDriveScore),
+// 8 the number of players. Any other pArgs[1] leaves the result alone.
 static void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
     Player* pPlayer = &gPlayers[pArgs[0].i];
 
@@ -2490,7 +2490,7 @@ static void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = pPlayer->nSandDrives;
         return;
     case 5:
-        pResult->i = pPlayer->nSurfacePenaltyDrives;
+        pResult->i = pPlayer->nWaterDrives;
         return;
     case 6:
         pResult->i = pPlayer->nPenaltyDrives;

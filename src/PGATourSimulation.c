@@ -337,8 +337,8 @@ void GM_PgaTourSim_SimTournamentWinner(int nPlayer) {
 // back to 0 when the player plays and does not win. Leading every pro's career winnings, being in the
 // top 5 or in the top 25 wins the career-money awards (aMoneyListAward: all three, the last two, the
 // last one), the highest one's movie playing the first time it is won. After the season's last
-// tournament: aTourAward[12] two or more wins in the first season, [13] leading the Player of the Year
-// points, [14] leading the season's winnings, [15] leading the scoring average with 15 tournaments or
+// tournament the four trophies (TourAward): two or more wins in the first season, leading the Player of the
+// Year points, leading the season's winnings, and leading the scoring average with 15 tournaments or
 // more. When a month ends (the next tournament ends in another month, or the season is over), no pro
 // ahead of the player's winnings for the month (nMonthWinnings) wins that month's award
 // aTourAward[month - 1], and every golfer's month winnings start again.
@@ -387,15 +387,18 @@ static void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bF
     if (nNext == -1) {
         if (gpSaveData[nPlayer].tour.nSeason == 0
             && pStats->nSeasonWins > 1
-            && GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nPlayer].aTourAward[12])) {
+            && GM_Earnings_GiveAwardToUser(nPlayer,
+                                           &gpSaveData[nPlayer].aTourAward[TOURAWARD_ROOKIE_OF_YEAR])) {
             PlayPGAAwardVideo(12, 2);
         }
         if (GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, GM_PGA_STAT_PLAYER_OF_YEAR_POINTS)
-            && GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nPlayer].aTourAward[13])) {
+            && GM_Earnings_GiveAwardToUser(nPlayer,
+                                           &gpSaveData[nPlayer].aTourAward[TOURAWARD_PLAYER_OF_YEAR])) {
             PlayPGAAwardVideo(11, 1);
         }
         if (GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, GM_PGA_STAT_SEASON_WINNINGS)
-            && GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nPlayer].aTourAward[14])) {
+            && GM_Earnings_GiveAwardToUser(nPlayer,
+                                           &gpSaveData[nPlayer].aTourAward[TOURAWARD_MONEY_LEADER])) {
             if ((Misc_RandFunc(RANDOM_GAME) & 1) == 0) {
                 PlayPGAAwardVideo(5, 1);
             } else {
@@ -404,7 +407,8 @@ static void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bF
         }
         if (pStats->nEvents >= 15
             && GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, GM_PGA_STAT_SCORING)
-            && GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nPlayer].aTourAward[15])) {
+            && GM_Earnings_GiveAwardToUser(nPlayer,
+                                           &gpSaveData[nPlayer].aTourAward[TOURAWARD_SCORING_LEADER])) {
             PlayPGAAwardVideo(6, 2);
         }
     }

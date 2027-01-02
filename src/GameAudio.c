@@ -1080,8 +1080,8 @@ void Gaud_SwingBallHit(u8 nPlayer) {
 // (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
 // at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
 // On hole 3 of Skillz a surface with a swing sound plays that instead, under alias 4, at
-// up to twice the volume. In the long-drive modes (22, 26) GameMode26.c's GameMode26_BallBounceSound is told.
-// Always ends the top-of-arc build-up.
+// up to twice the volume. In the long-drive modes (22, 26) the bonus fairway has a sound of its own
+// too (GameMode26_PlayBonusFairwaySound). Always ends the top-of-arc build-up.
 void Gaud_BallBounce(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
@@ -1129,7 +1129,7 @@ void Gaud_BallBounce(u8 nPlayer) {
                 Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
             }
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) {
-                GameMode26_BallBounceSound(nPlayer);
+                GameMode26_PlayBonusFairwaySound(nPlayer);
             }
         }
     }

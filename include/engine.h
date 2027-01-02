@@ -1943,7 +1943,6 @@ typedef enum TCommentPlayMode {
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
 void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
-void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);
 void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
 void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)

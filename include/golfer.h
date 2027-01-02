@@ -476,23 +476,22 @@ typedef struct Player {
     s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
     s8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
     u8   unkE9F;
-    // The long-drive contests (modes 22 and 26): kept by GameMode22_ScoreShot and
-    // GameMode26_ScoreShot, cleared (all but vBestDrivePos) by their ClearPlayerStats, read by the
-    // UI (GameUICommands.c IG_vGetLongDriveStat). A fair drive is one of kind 0 or 1 below.
+    // The long-drive modes (22 and 26). A drive's LongDriveKind (game/modes/longdrive.h) says whether it
+    // is a fair one and what it scores.
     s32  nDrivesTaken;          // 0xEA0  every drive
     s32  nFairDrives;           // 0xEA4  the fair ones
     s32  nBestDrive;            // 0xEA8  the longest fair drive
-    f32  vBestDrivePos[3];      // 0xEAC  where its ball lay
+    f32  vUnreadBestDrivePos[3]; // 0xEAC  where its ball ended
     u8   unkEB8[0xEBC - 0xEB8];
     s32  nDriveScore;           // 0xEBC  the points (never below 0)
     s32  nAverageDrive;         // 0xEC0  nFairDriveTotal / nFairDrives
     s32  nFairDriveTotal;       // 0xEC4  the fair drives' lengths added up
-    s32  nFairwayDrives;        // 0xEC8  kind 0: on the fairway, fringe, green or in the cup
-    s32  nBonusDrives;          // 0xECC  kind 1: on SURFACE_FAIRWAY_BONUS (the length plus 20%)
-    s32  nRoughDrives;          // 0xED0  kind 2: on the tee or in the rough (0 points)
-    s32  nSandDrives;           // 0xED4  kind 3: in sand (-50)
-    s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on SURFACE_WATER_2 or SURFACE_WATER_OOB (-100)
-    s32  nPenaltyDrives;        // 0xEDC  kind 5: a penalty shot (-100)
+    s32  nUnreadFairwayDrives;  // 0xEC8  drives of kind LONGDRIVE_FAIRWAY
+    s32  nBonusDrives;          // 0xECC  LONGDRIVE_BONUS
+    s32  nUnreadRoughDrives;    // 0xED0  LONGDRIVE_ROUGH
+    s32  nSandDrives;           // 0xED4  LONGDRIVE_SAND
+    s32  nWaterDrives;          // 0xED8  LONGDRIVE_WATER
+    s32  nPenaltyDrives;        // 0xEDC  LONGDRIVE_PENALTY
     u8   shotClockExpired;      // 0xEE0  the shot clock of an online game ran out (GM_PlayerTookShot);
                                 //        nothing sets it
     u8   unkEE1[3];

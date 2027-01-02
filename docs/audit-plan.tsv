@@ -389,6 +389,7 @@ order	area	file	task	scope	state
 381	Front end and UI	FE_MessageTable.c	chunk 7/8	GM_vSetCustomRoundSlot .. GM_vGbaIsLinkFailed	open
 382	Front end and UI	FE_MessageTable.c	chunk 8/8	GM_vGbaResumeLink .. MC_CallActionFnSave	open
 383	Front end and UI	FE_MessageTable.c	whole-file review	the whole file	open
+391	Front end and UI	FE_TrophyRoom.c	pass	the whole file	open
 384	Front end and UI	uiProcessInterface.c	pass	the whole file	open
 385	Unplaced	unsorted/sweep_8003944C.c	fold	prove its file and fold it in	done
 386	Unplaced	unsorted/sweep_80095780.c	fold	prove its file and fold it in	done

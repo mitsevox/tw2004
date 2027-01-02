@@ -1482,12 +1482,12 @@ f32 GM_GetBonusProgress(SaveProfile* pProfile) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < TOURAWARD_ROOKIE_OF_YEAR; i++) {
         if (pProfile->aTourAward[i].bWon) {
             f += 0.5f;
         }
     }
-    for (i = 12; i < 16; i++) {
+    for (i = TOURAWARD_ROOKIE_OF_YEAR; i < NUM_TOUR_AWARDS; i++) {
         if (pProfile->aTourAward[i].bWon) {
             f += 0.5f;
         }
