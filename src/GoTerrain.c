@@ -2625,7 +2625,7 @@ u8 Weather_IsRaining(void) {
 
 // Sets the sun flare's type: 1 until a course is loaded, then the course's (0 to 3).
 void SF_vSetFlareType(s32 eFlareType_p) {
-    gpSunFlareMgr->nFlareType = eFlareType_p;
+    gpSunFlareMgr->nUnreadFlareType = eFlareType_p;
 }
 
 // Sets the sun's position in the world for the flare.
@@ -2635,7 +2635,7 @@ void SF_vSetSunPosition(f32* xSunPosition_p) {
 
 // Sets the sun's colour for the flare (red, green, blue, 0..1).
 void SF_vSetSunColor(f32* xSunColor_p) {
-    LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vSunColor);
+    LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vUnreadSunColor);
 }
 
 // Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):
