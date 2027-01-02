@@ -928,11 +928,10 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
              gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 3)) continue;
         if (gEarningsTable.aPuttGoal[i].nScore == 9 &&
             gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > 1) continue;
-        // Flag 6: a hole in one, and the round's second (GameAnalysis_CountHoleScoresOrBetter below
-        // -3 counts holes in one).
+        // Flag 6: a hole in one, and the round's second (RELATIVESCORE_HOLE_IN_ONE counts them).
         if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 6) &&
             (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > 1
-             || GameAnalysis_CountHoleScoresOrBetter(nPlayer, -5) < 2)) continue;
+             || GameAnalysis_CountTotalHoleScores(nPlayer, RELATIVESCORE_HOLE_IN_ONE) < 2)) continue;
         if (gEarningsTable.aPuttGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
             gEarningsTable.aPuttGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
             (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aPuttGoal[i].nAward))) continue;
@@ -1074,19 +1073,19 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
         if (!gEarningsTable.aHoleGoal[i].bMidRound && bMore) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[0] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[0]
-                    > GameAnalysis_CountHoleScoresOrBetter(nPlayer, 0)) continue;
+                    > GameAnalysis_CountTotalHoleScores(nPlayer, 0)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[1] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[1]
-                    > GameAnalysis_CountHoleScoresOrBetter(nPlayer, -1)) continue;
+                    > GameAnalysis_CountTotalHoleScores(nPlayer, -1)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[2] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[2]
-                    > GameAnalysis_CountHoleScoresOrBetter(nPlayer, -2)) continue;
+                    > GameAnalysis_CountTotalHoleScores(nPlayer, -2)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[3] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[3]
-                    > GameAnalysis_CountHoleScoresOrBetter(nPlayer, -3)) continue;
+                    > GameAnalysis_CountTotalHoleScores(nPlayer, -3)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[4] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[4]
-                    > GameAnalysis_CountHoleScoresOrBetter(nPlayer, -5)) continue;
+                    > GameAnalysis_CountTotalHoleScores(nPlayer, RELATIVESCORE_HOLE_IN_ONE)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[0] != 0 &&
             gEarningsTable.aHoleGoal[i].aRun[0] > GameAnalysis_CountStreakHoleScores(nPlayer, 0)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[1] != 0 &&
@@ -1096,7 +1095,8 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
         if (gEarningsTable.aHoleGoal[i].aRun[3] != 0 &&
             gEarningsTable.aHoleGoal[i].aRun[3] > GameAnalysis_CountStreakHoleScores(nPlayer, -3)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[4] != 0 &&
-            gEarningsTable.aHoleGoal[i].aRun[4] > GameAnalysis_CountStreakHoleScores(nPlayer, -5)) continue;
+            gEarningsTable.aHoleGoal[i].aRun[4]
+                    > GameAnalysis_CountStreakHoleScores(nPlayer, RELATIVESCORE_HOLE_IN_ONE)) continue;
         if (gEarningsTable.aHoleGoal[i].nFairways != 0) {
             nNeed = gEarningsTable.aHoleGoal[i].nFairways;
             nHoles = GM_CurrentCourseTotalPar4andPar5Holes();
@@ -1124,7 +1124,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
             if (gEarningsTable.aHoleGoal[i].nKind == 3) continue;
             if (gEarningsTable.aHoleGoal[i].nKind == 4
                 && !GM_Earnings_CheckFirstTournamentWin(nPlayer, bPreview)) continue;
-            if (gEarningsTable.aHoleGoal[i].nKind == 5 && GameAnalysis_CountHolesOverPar(nPlayer)
+            if (gEarningsTable.aHoleGoal[i].nKind == 5 && GameAnalysis_CountBogeysOrWorse(nPlayer)
                 != 0) continue;
             if (gEarningsTable.aHoleGoal[i].nKind == 6 && GM_GetCurrentCourseTotalPar(0)
                 <= GM_GetPlayerRoundStrokes(nPlayer)) continue;

@@ -109,8 +109,8 @@ typedef struct HoleGoal {
     s32  nId;                   // 0x00  goals with the same nonzero id compete: the biggest nValue is kept
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
     s8   bEachHole;             // 0x08  checked after each hole (else only when the round is over)
-    s8   aToPar[5];             // 0x09  holes finished at par, -1, -2, -3 and -5 or better
-                                //       (GameAnalysis_CountHoleScoresOrBetter)
+    s8   aToPar[5];             // 0x09  holes finished at par, -1, -2 and -3 or better, and in one
+                                //       (GameAnalysis_CountTotalHoleScores)
     s8   aRun[5];               // 0x0E  the same as runs of holes in a row
                                 //       (GameAnalysis_CountStreakHoleScores)
     s8   nFairways;             // 0x13  holes counted by GameAnalysis_CountTotalFairways (at most the
