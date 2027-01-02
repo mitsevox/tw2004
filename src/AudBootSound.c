@@ -50,7 +50,7 @@ void BootSound_Play(u8 nSound) {
     env.nDecay = 0;
     env.nRelease = 0x200;
     HwVoice_SetSound(gBootSoundVoice, &gBootSounds[nSound].hdr);
-    HwVoice_SetVolume(gBootSoundVoice, 0x3FFF, 0, 0);
+    HwVoice_SetVolume(gBootSoundVoice, VOLUME_MAX, 0, 0);
     HwVoice_SetRate(gBootSoundVoice, gBootSounds[nSound].uRate, 0);
     HwVoice_SetEnvelope(gBootSoundVoice, &env);
     HwVoice_StartOrRelease(gBootSoundVoice, 1);
