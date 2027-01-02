@@ -7,7 +7,6 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
-#include "frontend/fe.h"
 
 // What AIBrain_CheckStats keeps a CPU's attributes within.
 #define STAT_MIN      10
