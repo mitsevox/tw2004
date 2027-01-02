@@ -280,7 +280,8 @@ u8 HwVoice_IsFree(u16 nVoice) {
 }
 
 // With bOn starts a voice that has been set up; without, lets a started one fade out. One that is
-// paused or has not begun to play is reset on the next pass instead.
+// paused or has not begun to play is reset on the next pass instead. A pause still under way is not
+// called off, and can leave the voice paused before it has faded out.
 void HwVoice_StartOrRelease(u16 nVoice, u8 bOn) {
     Voice* pVoice = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
@@ -460,7 +461,8 @@ void HwVoice_SetReverb(u16 nVoice, u8 bReverb1, u8 bReverb2) {
 
 // Sets a streamed voice's decoder from a block for the first half of its ARAM buffer (nHalf 0), where the
 // voice starts and loops back to; a block for the second half changes nothing. The mixer callback sends
-// the coefficients once for each sound. uSize is not read.
+// the coefficients when a sound's first such block comes and again as the voice starts, not for the blocks
+// after that. uSize is not read.
 void HwVoice_SetStreamDecoder(u16 nVoice, StmBlock* pBlock, u32 uSize, int nHalf) {
     Voice* pVoice = &gpHwVoices[nVoice];
     if (nHalf == 0) {
@@ -484,8 +486,9 @@ void HwVoice_SetStreamDecoder(u16 nVoice, StmBlock* pBlock, u32 uSize, int nHalf
     }
 }
 
-// Sets a movie voice's decoder from channel nChannel (MOVIE_CHANNEL_*) of a block of the movie's sound.
-// The ring's first block (nPlace MOVIE_PLACE_FIRST) also sets the frame header the voice loops back to.
+// Sets a movie voice's decoder from channel nChannel (MOVIE_CHANNEL_*) of a block of the movie's sound:
+// its coefficients and the frame header the voice starts with. The ring's first block (nPlace
+// MOVIE_PLACE_FIRST) also sets the frame header the voice loops back to.
 void HwVoice_SetMovieDecoder(u16 nVoice, MovieSoundBlock* pBlock, int nChannel, int nPlace) {
     Voice* pVoice = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();

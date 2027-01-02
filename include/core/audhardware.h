@@ -169,7 +169,8 @@ typedef struct Voice {
     u32           uStart;       // 0x14  }
     u32           aCoefficients[8]; // 0x18  the ADPCM decoder's 16 coefficients, two to a word
     u16           nGain;        // 0x38  always 0
-    u16           nPredScale;   // 0x3A  the first ADPCM frame's header (predictor and scale)
+    u16           nPredScale;   // 0x3A  the frame header (predictor and scale) it starts with: the first
+                                //       ADPCM frame's, but in a movie that of the last block sent
     u16           nYn1;         // 0x3C  } the decoder's last two samples, always 0
     u16           nYn2;         // 0x3E  }
     u32           uRate;        // 0x40  the playback rate, 16.16 fixed point, 1.0 being 32000 Hz
