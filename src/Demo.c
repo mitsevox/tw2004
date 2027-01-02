@@ -12,8 +12,8 @@
 
 // Each set-up's course, hole (from 0) and two golfers.
 static const s32 gDemoCourses[DEMO_NUM_SETUPS] = {
-    5,      // Bethpage Black
-    17,     // Emerald Dragon
+    COURSE_BETHPAGE_BLACK,
+    COURSE_EMERALD_DRAGON,
     19,     // Kapalua Plantation
     COURSE_SAINTANDREWS,
 };
@@ -94,7 +94,7 @@ void DEMO_Start(void) {
             GM_SelectSingleHole(17);
             break;
         case 2:
-            GM_SetCurrentCourse(17);    // Emerald Dragon
+            GM_SetCurrentCourse(COURSE_EMERALD_DRAGON);
             GM_SelectSingleHole(1);
             break;
         case 3:

@@ -1167,7 +1167,7 @@ static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectSingleHole((u8)pArgs[0].i - 1);
 }
 
-// FE message 14: the holes played: 0 none, 1 all 18, 2 the front nine, 3 the back nine, 4 the par 5s, 5
+// FE message 14: the holes played, pArgs[0]: 0 none, 1 all 18, 2 the front nine, 3 the back nine, 4 the par 5s, 5
 // the par 4s, 6 the par 3s, 7 all 18.
 static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectHoleSet((u8)pArgs[0].i);
@@ -1241,8 +1241,8 @@ static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
 
-// FE message 20: player pArgs[0] plays golfer pArgs[1]. In Play Now, player 0 then plays the golfer picked
-// and not the profile's created one.
+// FE message 20: player pArgs[0] plays golfer pArgs[1]. In Play Now, a profile in slot 0 then keeps the
+// golfer picked for player 0, in place of its created one.
 static void GM_vSetPlayerGolfer(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_PlayNow_mode) {
         gpFEProfile->bGolferPicked = 1;
@@ -1337,7 +1337,7 @@ static void GM_vMCGetUserNames(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[5].p)->pStr, state.aszName[3]);
 }
 
-// FE message 30: 1 when a memory card is in port pArgs[0], slot pArgs[1].
+// FE message 30: 1 when a memory card, or another device, is in port pArgs[0], slot pArgs[1].
 static void GM_vMCIsCardPresent(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
 
@@ -2121,7 +2121,7 @@ static void GM_vIsControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vClearControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController = pArgs[0].i;
 
-    if (nController < 4) {
+    if (nController < INPUT_NUM_PADS) {
         gUIState.aPadsAssigned[nController] = 0;
     }
 }

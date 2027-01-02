@@ -113,10 +113,10 @@ void FEtm_StreamLoadScreen(void) {
         case COURSE_TORREY_PINES: nFile = 12; break;
         case 9:  nFile = 13; break;     // The Predator
         case COURSE_PENGUIN_FALLS: nFile = 20; break;
-        case 5:  nFile = 22; break;     // Bethpage Black
-        case 8:  nFile = 14; break;     // Bay Hill Club
+        case COURSE_BETHPAGE_BLACK: nFile = 22; break;
+        case COURSE_BAY_HILL: nFile = 14; break;
         case 16: nFile = 16; break;     // Sahalee CC
-        case 17: nFile = 19; break;     // Emerald Dragon
+        case COURSE_EMERALD_DRAGON: nFile = 19; break;
         case COURSE_WALLABY_CREEK: nFile = 15; break;
         case 19: nFile = 18; break;     // Kapalua Plantation
         case 20: nFile = 17; break;     // Pinehurst No. 2
