@@ -1315,11 +1315,11 @@ static inline u8* Skalib_LentMemory(int n, u32 uSize) {
 }
 
 // Lends clip bank memory to the memory card code as save file image n (0 or 1; MC_Gc MC_UnparkSaveImages in
-// game type 6): fn_8009EF90 bytes (the image size) at n times that size into the one bank when only
+// game type 6): MC_GetSaveAramSize bytes at n times that size into the one bank when only
 // one of slots 0 and 1 has one, otherwise slot n's bank. Its clip data is first copied to ARAM
 // (allocated the first time) and comes back with Skalib_ReclaimBankMemory. Returns the memory.
 u8* Skalib_LendBankMemory(int n) {
-    u32 uSize = fn_8009EF90();
+    u32 uSize = MC_GetSaveAramSize();
     u8* p;
     if (gClipBanks[0] != NULL && gClipBanks[1] == NULL) {
         p = (u8*)gClipBanks[0] + n * uSize;
@@ -1339,7 +1339,7 @@ u8* Skalib_LendBankMemory(int n) {
 // Takes back the clip bank memory lent as save file image n (MC_Gc MC_ParkSaveImages, game type 6, once
 // the image is parked in ARAM): the bank's clip data is copied back from ARAM and the ARAM freed.
 void Skalib_ReclaimBankMemory(int n) {
-    u32 uSize = fn_8009EF90();
+    u32 uSize = MC_GetSaveAramSize();
     GoARAM_WaitTransfer(GoARAM_CopyFromAram(Skalib_LentMemory(n, uSize), gLentBankAram[n],
                                             gLentBankAramSizes[n]));
     if (gLentBankAram[n] != 0) {

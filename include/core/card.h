@@ -1,4 +1,4 @@
-// card.h: the parts of Nintendo's CARD library (the memory card) that EA's code calls: MC_Gc.c in
+// card.h: the parts of Nintendo's CARD library (the memory card) that EA's code calls: mostly MC_Gc.c in
 // the game (core/memcard.h) and llSharedFileIO.c in EA's save library.
 
 #ifndef CORE_CARD_H
@@ -27,7 +27,8 @@
 
 #define CARD_MAX_FILE       127     // the files a card can hold: its directory entries
 #define CARD_WORKAREA_SIZE  (5 * 8 * 1024)  // the memory CARDMountAsync needs, for the card's 5 system blocks
-#define CARD_COMMENT_SIZE   64      // a file's two comment lines, 32 characters each
+#define CARD_COMMENT_LINE_SIZE  32  // one of a file's two comment lines
+#define CARD_COMMENT_SIZE   (2 * CARD_COMMENT_LINE_SIZE)
 #define CARD_ENCODE_ANSI    0       // CARDGetEncoding's answer for a card formatted for ANSI text
 
 // A file's attributes: who may use it.

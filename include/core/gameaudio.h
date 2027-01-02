@@ -90,6 +90,7 @@ void Gaud_Pause(u8 bOn);
 void Gaud_PlayGameUISound(u8 a, int n);
 s32  Gaud_RewardCommentaryIsPlaying(void);
 void Gaud_StartFEMusic(int bFirstTime);
+void Gaud_StopMusic(void);
 u8   Gaud_GetCommentStatus(void);
 u8   Gaud_GetStreamingStatus(void);
 void Aud_InitMovie(void);
