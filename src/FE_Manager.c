@@ -422,9 +422,9 @@ int FE_GetSaleIDFromSaleCategory(int saleCategory) {
     }
 }
 
-// Picks the day's sale for a category and a gender: one of the category's parts, then up to five of its
-// assets that the current profile has unlocked, none of level 0 (owned from the start). Today's date is
-// the random seed, so the sale stays the same all day while the unlocked assets do.
+// Picks the day's sale for a sale category and a gender: one of its asset categories, then up to five of that
+// category's assets that the current profile has unlocked, none of level 0 (owned from the start). Today's
+// date is the random seed, so the sale stays the same all day while the unlocked assets do.
 static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
     int possibleAssetIDs[CRAP_MAX_ASSETS];
     int possibleCategories[88];
@@ -478,20 +478,21 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
     RTClock_GetCurrentTime(&month, &day, &year, &hour, &minute, &second, &millisecond);
     tempDate = FE_DateToInt(month, day, year);
     for (j = 0; j < CRAP_NUM_SALE_ITEMS; j++) {
-        gpFEProfile->aSaleEntry[gender][saleID][j] = -1;
-        gpFEProfile->aSaleChoice[gender][saleID][j] = -1;
+        gpFEProfile->aSaleSubcategories[gender][saleID][j] = -1;
+        gpFEProfile->aSaleEntries[gender][saleID][j] = -1;
     }
     gpFEProfile->nDateSeed = tempDate;
     if (gpFEProfile->nDateSeed == 0) {
         gpFEProfile->nDateSeed = 3081979;          // 3 August 1979, as FE_DateToInt packs it
     }
     Misc_SetSeedFunc(RANDOM_GAME, gpFEProfile->nDateSeed);
-    gpFEProfile->aSalePart[gender][saleID] = possibleCategories[Misc_RandFunc(RANDOM_GAME) % numCategories];
+    gpFEProfile->aSaleCategories[gender][saleID]
+            = possibleCategories[Misc_RandFunc(RANDOM_GAME) % numCategories];
     nGender = gender;
     for (i = 0; i < numDBEntries; i++) {
         FE_CrAP_SetCurrentGender(FE_CrAP_GetAssetGender(i));
         tempCategory = FE_CrAP_GetCategoryFromAssetID(i);
-        if (tempCategory == gpFEProfile->aSalePart[gender][saleID] &&
+        if (tempCategory == gpFEProfile->aSaleCategories[gender][saleID] &&
             (FE_CrAP_GetAssetGender(i) == nGender || FE_CrAP_GetAssetGender(i) == CRAP_GENDER_EITHER) &&
             !FE_CrAP_IsItemLocked(i, pProfile) && FE_CrAP_GetLevelFromAssetID(i) > 0) {
             possibleAssetIDs[numAssets] = i;
@@ -505,11 +506,13 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
         FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(
                 possibleAssetIDs[Misc_RandFunc(RANDOM_GAME) % numAssets],
                 &tempCategory, &tempSubcategory, &tempItemID);
-        gpFEProfile->aSaleEntry[gender][saleID][j] = tempSubcategory;
-        gpFEProfile->aSaleChoice[gender][saleID][j] = tempItemID;
+        gpFEProfile->aSaleSubcategories[gender][saleID][j] = tempSubcategory;
+        gpFEProfile->aSaleEntries[gender][saleID][j] = tempItemID;
         for (i = 0; i < j; i++) {
-            if (gpFEProfile->aSaleEntry[gender][saleID][j] == gpFEProfile->aSaleEntry[gender][saleID][i] &&
-                gpFEProfile->aSaleChoice[gender][saleID][j] == gpFEProfile->aSaleChoice[gender][saleID][i]) {
+            if (gpFEProfile->aSaleSubcategories[gender][saleID][j]
+                        == gpFEProfile->aSaleSubcategories[gender][saleID][i]
+                && gpFEProfile->aSaleEntries[gender][saleID][j]
+                        == gpFEProfile->aSaleEntries[gender][saleID][i]) {
                 goto retry;
             }
         }

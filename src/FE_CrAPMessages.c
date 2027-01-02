@@ -479,12 +479,12 @@ void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult) {
     int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
     s8 gender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSalePart[gender][saleID];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleChoice[gender][saleID][0];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleChoice[gender][saleID][1];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleChoice[gender][saleID][2];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleChoice[gender][saleID][3];
-    *(s32*)pArgs[6].p = gpFEProfile->aSaleChoice[gender][saleID][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSaleCategories[gender][saleID];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntries[gender][saleID][0];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntries[gender][saleID][1];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntries[gender][saleID][2];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntries[gender][saleID][3];
+    *(s32*)pArgs[6].p = gpFEProfile->aSaleEntries[gender][saleID][4];
 }
 
 // Menu message 476: the subcategories of the five sale items that GM_vGetCrAPSaleItems gives for sale
@@ -493,11 +493,11 @@ void GM_vGetCrAPSaleSubcategories(MsgArg* pArgs, MsgArg* pResult) {
     int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
     s8 gender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSaleEntry[gender][saleID][0];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntry[gender][saleID][1];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntry[gender][saleID][2];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntry[gender][saleID][3];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntry[gender][saleID][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSaleSubcategories[gender][saleID][0];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleSubcategories[gender][saleID][1];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleSubcategories[gender][saleID][2];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleSubcategories[gender][saleID][3];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleSubcategories[gender][saleID][4];
 }
 
 // Menu message 477: whether entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] is one of today's
@@ -533,15 +533,16 @@ void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     saleID = FE_GetSaleIDFromSaleCategory(saleCategory);
-    if (gpFEProfile->aSalePart[gender][saleID] != category) {
+    if (gpFEProfile->aSaleCategories[gender][saleID] != category) {
         pResult->i = 0;
         return;
     }
     for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
         if (assetID
             == FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                    gpFEProfile->aSalePart[gender][saleID], gpFEProfile->aSaleEntry[gender][saleID][i],
-                    gpFEProfile->aSaleChoice[gender][saleID][i])) {
+                    gpFEProfile->aSaleCategories[gender][saleID],
+                    gpFEProfile->aSaleSubcategories[gender][saleID][i],
+                    gpFEProfile->aSaleEntries[gender][saleID][i])) {
             pResult->i = 1;
             return;
         }
@@ -799,12 +800,12 @@ void GM_vGetTodaysDate(MsgArg* pArgs, MsgArg* pResult) {
 
 // Menu message 512: a random whole number from 1 to 99, as a float.
 void GM_vGetRandom1To99(MsgArg* pArgs, MsgArg* pResult) {
-    u32 n = 0;
+    u32 nRandom = 0;
 
-    while (n == 0) {
-        n = (u32)(100.0f * Misc_RandFuncg(RANDOM_GAME)) % 100;
+    while (nRandom == 0) {
+        nRandom = (u32)(100.0f * Misc_RandFuncg(RANDOM_GAME)) % 100;
     }
-    pResult->f = n;
+    pResult->f = nRandom;
 }
 
 // Menu message 513: the name of the logo being edited, into the string pArgs[1]. The result is whether the
@@ -852,7 +853,7 @@ void GM_vGetCrAPSubcategoryName(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 528: the name of the color whose ID is pArgs[0], as GM_vGetCrAPItemInfo gives it, into the
-// string pArgs[1]; empty for the color "NONE".
+// string pArgs[1]; empty for the color "NONE", and left alone for ID -1.
 void GM_vGetCrAPColorName(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_GetColorNameFromID(pArgs[0].i, ((MsgString*)pArgs[1].p)->pStr);
 }
@@ -967,8 +968,8 @@ void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage609_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 657: lets an asset that is put on start its animation on the menu golfer (pArgs[0] 1) or not
-// (0).
+// Menu message 657: lets an asset that is put on start its animation on the menu golfer, and the screen
+// switch between the golfer, the clubs and the ball (pArgs[0] 1), or not (0).
 void GM_vSetCrAPTriggerAnims(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_SetTriggerAnims(pArgs[0].i);
 }
@@ -980,7 +981,7 @@ void GM_vRestartCrAPAnim(MsgArg* pArgs, MsgArg* pResult) {
 
 // Menu message 664: shows what subcategory pArgs[1] of category pArgs[0] is about on the Create-A-Player
 // screen: a close-up of the club or the ball for those of the equipment, and the golfer for its shafts and
-// grips and for every other category.
+// grips and for every other category. Nothing changes while GM_vSetCrAPTriggerAnims has the animations off.
 void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult) {
     s32 category = pArgs[0].i;
     s32 subCategory = pArgs[1].i;
@@ -1031,7 +1032,8 @@ void GM_vSetCrAPClub(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 685: drops the golfers loaded for the menus.
+// Menu message 685: drops the golfer loaded for the menus, and has one loaded again on every kind of screen
+// but CRAP_SCREEN_NO_RELOAD.
 void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult) {
     FE_vClearGolferCache();
 }
@@ -1041,11 +1043,11 @@ void GM_vFEMessage598_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 689: gives the created golfer a random look and random clothes, and leaves the assets'
-// animations off. What is worn of headwear, eyewear, jewelry and the miscellaneous assets comes off first,
-// and categories 4, 5 and 6 go back to their first entries. The last number of most calls below is the
-// chance in percent that the category is left as it is (in the demo setup, put on its first entry). The
-// facial hair takes the hair color's entry 95% of the time, and the face is a desirable one as often. The
-// shoes are picked a second time, from subcategory 1 or 2.
+// animations off. What is worn in the headwear and eyewear slots and in seven more that can be empty (5 to
+// 8, 11, 12 and 14) comes off first, and categories 4, 5 and 6 go back to their first entries. The last
+// number of most calls below is the chance in percent that the category is left as it is (in the demo setup,
+// put on its first entry). The facial hair takes the hair color's entry 95% of the time, and the face is a
+// desirable one as often. The shoes are picked a second time, from subcategory 1 or 2.
 void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int nRoll = Misc_RandFunc(RANDOM_GAME) % 100;
@@ -1142,9 +1144,9 @@ void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_UpdateUserAttributeMods(pProfile);
 }
 
-// Menu message 554: gives the created golfer a random look (FE_CrAP_RandomizeFace), with the Create-A-Player
-// camera on its face shot, zoomed out. The assets' animations are left off, and the golfer's attribute tiers
-// are not worked out again.
+// Menu message 554: gives the created golfer a random head, with new headwear, eyewear and jewelry too
+// (FE_CrAP_RandomizeFace), and puts the Create-A-Player camera on its face shot, zoomed out. The assets'
+// animations are left off, and the golfer's attribute tiers are not worked out again.
 void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
@@ -1194,8 +1196,9 @@ void GM_vGetNumCrAPSaleItemsOwned(MsgArg* pArgs, MsgArg* pResult) {
     *pNumOwned = 0;
     for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
         assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                gpFEProfile->aSalePart[gender][saleID], gpFEProfile->aSaleEntry[gender][saleID][i],
-                gpFEProfile->aSaleChoice[gender][saleID][i]);
+                gpFEProfile->aSaleCategories[gender][saleID],
+                gpFEProfile->aSaleSubcategories[gender][saleID][i],
+                gpFEProfile->aSaleEntries[gender][saleID][i]);
         if (BitArray_TestBit(pProfile->aAssetOwned, assetID)) {
             (*pNumOwned)++;
         }
