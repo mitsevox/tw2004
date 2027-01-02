@@ -56,7 +56,7 @@ static void FO_GXSetViewportv(const f32* pViewport);
 static void FO_GXSetTexCoordGen(s32 nCoord, s32 nFunc, s32 nSrc, s32 nMtx);
 static void FO_GXEnd(void);
 static void FO_GXTexCoord2f32(f32 fU, f32 fV);
-static void FO_GXColor1u32(s32 nColor);
+static void FO_GXColor1u32(s32 uColor);
 static void FO_GXPosition2f32(f32 fX, f32 fY);
 
 static u8 gbFontWordWrapping;           // FO_WordWrapString is drawing a string's lines

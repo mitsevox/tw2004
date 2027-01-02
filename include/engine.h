@@ -403,8 +403,8 @@ typedef struct TX_STextureGroup {
 } TX_STextureGroup;
 LAYOUT_ASSERT(TX_STextureGroup, 0x30);
 
-// ObjCounter.c: a counter keeps how many course objects made from an actor are live.
 struct DynObjDef;
+// ObjCounter.c: a counter keeps how many course objects made from an actor are live.
 typedef struct ObjCounterState {
     u8   unk0[0x10];
     u32  nUnread;               // 0x10  set to 0 when OBJCOUNTER_MSG_SET_ON clears OBJCOUNTER_OFF

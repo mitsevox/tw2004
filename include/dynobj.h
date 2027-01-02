@@ -673,8 +673,8 @@ typedef enum DC_EClippingMethod {
     DC_CLIP_OUT_OF_VIEW = 3     // not drawn
 } DC_EClippingMethod;
 
-// LLObj_Gc.c: how a mesh is clipped against the camera (DC_EClippingMethod).
 struct RC_SRenderCtx;
+// LLObj_Gc.c: how a mesh is clipped against the camera (DC_EClippingMethod).
 int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, struct RC_SRenderCtx* pRenderCtx, f32 fDist, f32 fHalfFovTan,
                              f32 fScale);
 
