@@ -1517,9 +1517,9 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
                 return;
             }
         }
-        fn_80062B78(nPlayer);
-        fn_80062B74(nPlayer);
-        fn_80062B70();
+        STATEFUNC_OnPostShotUIDone_Empty(nPlayer);
+        STATEFUNC_OnPostShotUIDone2_Empty(nPlayer);
+        STATEFUNC_OnPostShotUIDone3_Empty();
         if (GM_CanPlayerTapIn(nPlayer)) {
             GOLFERSTATE_Switch(GS_FADE_TO_TAP_IN, nPlayer);
         } else {
@@ -2115,13 +2115,13 @@ static void fn_80062B68(int nPlayer) {
 static void fn_80062B6C(int nPlayer) {
 }
 
-void fn_80062B70(void) {
+void STATEFUNC_OnPostShotUIDone3_Empty(void) {
 }
 
-void fn_80062B74(int nPlayer) {
+void STATEFUNC_OnPostShotUIDone2_Empty(int nPlayer) {
 }
 
-void fn_80062B78(int nPlayer) {
+void STATEFUNC_OnPostShotUIDone_Empty(int nPlayer) {
 }
 
 static u8 fn_80062B7C(void) {

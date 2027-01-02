@@ -2137,6 +2137,7 @@ typedef enum EVENTID_e {
     kEventID_SlowMotionEnd = 54,
     kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above
     kEventID_FastMotionEnd = 56,
+    kEventID_BallPredictionDone = 60,       // the look-ahead ball has come to rest (Player.estimatedBall)
     kEventID_ScriptedGameBreakerStarted = 61,   // also as a pause of one ends (GameEffects.c)
     kEventID_ScriptedGameBreakerEnd = 62,       // also as it is paused
     kEventID_PredictedGameBreakerStarted = 63,

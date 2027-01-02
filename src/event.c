@@ -637,8 +637,8 @@ static void EVENT_SpecialSwingEnded(int nPlayer, int nEvent, void* pData, int nA
     }
 }
 
-// Event 60 (GameMode.c: the look-ahead ball, Player.estimatedBall, has been worked out): queues
-// a commentary situation event, and when that ball ends in the cup,
+// kEventID_BallPredictionDone (GameMode.c: the look-ahead ball, Player.estimatedBall, has been worked
+// out): queues a commentary situation event, and when that ball ends in the cup,
 // CAMEVENT_PREDICTED_IN_HOLE for the player's view.
 static void EVENT_BallPredictionDone(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BALL_PREDICTION_DONE);

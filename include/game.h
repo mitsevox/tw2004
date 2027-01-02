@@ -156,9 +156,9 @@ f32  SW_vGetShotPower(int nPlayer);          // the swing's shot power
 void STATEFUNC_SimulateInit(int nPlayer);
 void STATEFUNC_SimulateUpdate(int nPlayer);
 void STATEFUNC_SimulateExit(int nPlayer);
-void fn_80062B70(void);
-void fn_80062B74(int nPlayer);
-void fn_80062B78(int nPlayer);
+void STATEFUNC_OnPostShotUIDone3_Empty(void);
+void STATEFUNC_OnPostShotUIDone2_Empty(int nPlayer);
+void STATEFUNC_OnPostShotUIDone_Empty(int nPlayer);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
@@ -533,22 +533,22 @@ u8   GM_ShowPostShotCrowdFlyby(void);
 void GM_FlyByMode_Init(void);
 void GM_Update(void);
 void GM_RestartHole(void);
-f32  GM_GetGolferDistanceToPin(int nPlayer);
-void GM_ReplaceOOBBall(int nPlayer);
-void GM_ReplaceLateralHazardBall(int nPlayer);
-void GM_GolferConcede_Hole(int nPlayer);
-void GM_MovePlayerToBall(int nPlayer);
-void GM_CheckForShotChanges(int nPlayer);
-void GM_DoPostShotInHoleUI(int nPlayer);
-int  GM_ChooseRemoveBallState(int nPlayer);
-void GM_SimulateBallMovement(int nPlayer);
+f32  GM_GetGolferDistanceToPin(int PlayerID);
+void GM_ReplaceOOBBall(int PlayerID);
+void GM_ReplaceLateralHazardBall(int PlayerID);
+void GM_GolferConcede_Hole(int PlayerID);
+void GM_MovePlayerToBall(int PlayerID);
+void GM_CheckForShotChanges(int PlayerID);
+void GM_DoPostShotInHoleUI(int PlayerID);
+int  GM_ChooseRemoveBallState(int PlayerID);
+void GM_SimulateBallMovement(int PlayerID);
 void GM_CheckControllerPulled(void);
 void GM_SetupCustomHoleSelection(void);
 int  GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile);
 f32  GM_GetBonusProgress(SaveProfile* pProfile);
-void GM_SetNeedToBuildPlayoffHoleList(u8 v);
-void GUI_ToggleReplay(int a);
-void GUI_ToggleMulligan(int a);
+void GM_SetNeedToBuildPlayoffHoleList(u8 needToBuild);
+void GUI_ToggleReplay(int bOn);
+void GUI_ToggleMulligan(int bOn);
 
 // GameModeCore.c
 void GM_SetModeType(int mode);
