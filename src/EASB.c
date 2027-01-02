@@ -311,7 +311,7 @@ EASBErrorE EASB_UnloadProducts(void) {
 }
 
 // How this game's place in the Bio file was picked (an EASBSlotKind); EASB_ERROR_NOFILE before that.
-EASBErrorE EASB_GetSlotKind(u32* pnSlotKind) {
+EASBErrorE EASB_GetSlotKind(s32* pnSlotKind) {
     EASBErrorE eError;
 
     if (pnSlotKind == NULL) return EASB_ERROR_NULL_PARAMETERS;

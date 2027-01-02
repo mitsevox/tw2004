@@ -957,8 +957,9 @@ static void EASB_MergeTotals(EASBTotals* pInto, const EASBTotals* pFrom, s32 nSl
 }
 
 // Adds the record the file has for this game (pFrom) into the one it plays with (pInto), when both are in
-// use. EASB_AddAccomplishmentAtTime also adds to that record. Where the game started and its slot come from
-// the file, and of the two next unlock levels the higher stays.
+// use. Its accomplishments go in through EASB_AddAccomplishmentAtTime, which adds to the record the game
+// plays with. Where the game started and its slot come from the file, and of the two next unlock levels the
+// higher stays.
 static void EASB_MergeProduct(EASBProduct* pInto, const EASBProduct* pFrom) {
     u32 i;
 
@@ -999,10 +1000,9 @@ static void EASB_MergeProduct(EASBProduct* pInto, const EASBProduct* pFrom) {
 #define EASB_PROD_SIZE 0x1104
 #define EASB_IMAG_SIZE 0x4301
 
-EASBErrorE EASB_ErrorFromTagError(TagErrorE eTagError);
-static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, SFIODeviceE* pDevices);
+static EASBErrorE EASB_StartTagFile(SFIOCallbacksT* pCallbacks, SFIODeviceE* aDevices);
 static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess);
-static EASBErrorE fn_8012CC48(void);
+static EASBErrorE EASB_StopTagFile(void);
 
 // Checks that a file holds nCount records tagged uTag, each of nSize bytes.
 static EASBErrorE EASB_CheckRecords(TagFileDescriptorT* pFile, u32 uTag, u32 nCount, u32 nSize) {
@@ -1495,9 +1495,9 @@ static EASBErrorE EASB_RunWriteProductStep(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: creates the Bio file on the chosen device; when that completes, keeps the session and
-// starts with no records read.
-static EASBErrorE fn_8012B27C(EASBProcessE* peProcess) {
+// EASB_STEP_CREATE: creates the Bio file with its banner and icon, and forgets the records and the slot of
+// any before it. The file is not open yet.
+static EASBErrorE EASB_RunCreateStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
@@ -1530,9 +1530,8 @@ static EASBErrorE fn_8012B27C(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: deletes the Bio file; when that completes, forgets the session, every record read and
-// the game's slot.
-static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
+// EASB_STEP_DELETE: deletes the Bio file, and forgets its descriptor, its records and this game's slot.
+static EASBErrorE EASB_RunDeleteStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
@@ -1561,9 +1560,9 @@ static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: reads the HEAD record, then every PROD record, adding each valid record into the
-// totals. A corrupt record is marked and skipped.
-static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
+// EASB_STEP_RECOUNT_TOTALS: reads every record, and adds up the file's totals from the PROD records. A
+// corrupt record is marked and left out. It never runs: nothing starts the two repair operations.
+static EASBErrorE EASB_RunRecountTotalsStep(EASBProcessE* peProcess) {
     EASBProduct product;
     EASBErrorE eError;
 
@@ -1620,9 +1619,9 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: rewrites the records marked corrupt: the HEAD record from the totals, a PROD record
-// empty.
-static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
+// EASB_STEP_REPAIR_TOTALS_AND_PRODUCTS: writes a corrupt HEAD record again from the recounted totals, and
+// every corrupt PROD record as an empty one. It never runs.
+static EASBErrorE EASB_RunRepairTotalsAndProductsStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
     u8 nNext;
 
@@ -1677,9 +1676,9 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: rewrites the PROD records marked corrupt, the game's own from its record and the
-// others empty.
-static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
+// EASB_STEP_REPAIR_PRODUCTS: writes every corrupt PROD record again, this game's from the record it plays
+// with and the others empty. It never runs.
+static EASBErrorE EASB_RunRepairProductsStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
     u8 nNext;
 
@@ -1726,9 +1725,9 @@ static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: writes the 25 PROD records of a new file: the game's record in slot 0, the others
+// EASB_STEP_WRITE_NEW_PRODUCTS: writes a new file's PROD records: this game's in slot 0, and the rest
 // empty.
-static EASBErrorE fn_8012BA58(EASBProcessE* peProcess) {
+static EASBErrorE EASB_RunWriteNewProductsStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
@@ -1767,9 +1766,9 @@ static EASBErrorE fn_8012BA58(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Step: writes 25 IMAG records: the game's picture in slot 0, the others empty. No operation
-// lists this step.
-static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
+// EASB_STEP_WRITE_NEW_IMAGES: writes a new file's IMAG records: the game's picture in slot 0, and the rest
+// empty. No operation lists it.
+static EASBErrorE EASB_RunWriteNewImagesStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
@@ -1802,8 +1801,8 @@ static EASBErrorE fn_8012BBD8(EASBProcessE* peProcess) {
     return eError;
 }
 
-// Starts the storage code: the state, with no file, slot or operation, and a copy of the
-// memory-card callbacks.
+// Starts the storage code, with no file, slot or operation yet. pCallbacks, the memory-card callbacks, are
+// copied.
 EASBErrorE EASB_StorageInit(u32 uHeapID, SFIOCallbacksT* pCallbacks) {
     if (gpEASBStorage != NULL) {
         return EASB_ERROR_INITIALIZED;
@@ -1819,7 +1818,7 @@ EASBErrorE EASB_StorageInit(u32 uHeapID, SFIOCallbacksT* pCallbacks) {
     gpEASBStorage->bCanReopen = 0;
     gpEASBStorage->nOperation = EASB_OPERATION_NONE;
     gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
-    gpEASBStorage->pnSteps = NULL;
+    gpEASBStorage->pStep = NULL;
     gpEASBStorage->nSlotKind = EASB_SLOT_NONE;
     gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
     gpEASBStorage->pBuffer = NULL;
@@ -1859,7 +1858,8 @@ EASBErrorE EASB_StorageShutdown(void) {
     return eError;
 }
 
-// Starts operation nOperation with pArgs, first starting the tag-file library if it needs it.
+// Starts an operation with pArgs, unless one is running. The clean-up works on the failed operation's file,
+// any other on the one kept in savedSession. The tag-file library is started first if the operation needs it.
 static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
     SFIODeviceE aDevices[2] = {SFIO_DEVICE_FIRST, SFIO_DEVICE_INVALID};
     EASBErrorE eError;
@@ -1867,14 +1867,14 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
     eError = EASB_ERROR_NONE;
     if (gpEASBStorage->nOperation == EASB_OPERATION_NONE) {
         if (gEASBStorageOps[nOperation].bStartTagFile) {
-            eError = fn_8012CAA8(&gpEASBStorage->callbacks, aDevices);
+            eError = EASB_StartTagFile(&gpEASBStorage->callbacks, aDevices);
         }
         if (eError == EASB_ERROR_NONE) {
             gpEASBStorage->nOperation = nOperation;
             gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
-            gpEASBStorage->pnSteps = gEASBStorageOps[nOperation].aSteps;
+            gpEASBStorage->pStep = gEASBStorageOps[nOperation].aSteps;
             gpEASBStorage->nResult = EASB_ERROR_NONE;
-            gpEASBStorage->nLastOperation = EASB_OPERATION_NONE;
+            gpEASBStorage->nFailedOperation = EASB_OPERATION_NONE;
             if (gpEASBStorage->nOperation != EASB_OPERATION_ERROR) {
                 memcpy(&gpEASBStorage->session, &gpEASBStorage->savedSession, sizeof(TagFileDescriptorT));
             }
@@ -1887,24 +1887,25 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
     return eError;
 }
 
-// Ends operation nOperation, shutting the tag-file library down if the table says so. After the
-// clean-up operation (EASB_OPERATION_ERROR) the result is the failed operation's error.
-static EASBErrorE fn_8012C03C(s32 nOperation) {
+// Ends an operation whose steps are all done, and keeps its file for the next one, except after a repair or
+// the clean-up. The tag-file library is shut down if the operation ends with that. After the clean-up
+// (EASB_OPERATION_ERROR) the result is the error of the operation that failed.
+static EASBErrorE EASB_FinishOperation(s32 nOperation) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
     if (nOperation == gpEASBStorage->nOperation) {
         gpEASBStorage->nOperation = EASB_OPERATION_NONE;
         gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
-        gpEASBStorage->pnSteps = NULL;
+        gpEASBStorage->pStep = NULL;
         gpEASBStorage->nRecord = 0;
         if (gEASBStorageOps[nOperation].bStopTagFile) {
-            eError = fn_8012CC48();
+            eError = EASB_StopTagFile();
             gpEASBStorage->bFileOpen = 0;
         }
         if (nOperation == EASB_OPERATION_ERROR) {
-            if (gpEASBStorage->nLastOperation == EASB_OPERATION_CREATE
-                || gpEASBStorage->nLastOperation == EASB_OPERATION_OPEN) {
+            if (gpEASBStorage->nFailedOperation == EASB_OPERATION_CREATE
+                || gpEASBStorage->nFailedOperation == EASB_OPERATION_OPEN) {
                 memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
                 gpEASBStorage->bFileOpen = 0;
                 gpEASBStorage->bOpenedBefore = 0;
@@ -1930,10 +1931,10 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
     return eError;
 }
 
-// After a step fails. An error of the file library (TAG_ERROR_SFIO_*) in a create, open or reopen, and
-// any error in a close or the clean-up itself, ends the operation there; any other failure starts
-// the clean-up operation, which later returns the error.
-static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
+// After a step fails. A create, open or reopen that the shared file library stopped (TAG_ERROR_SFIO_*) ends
+// there, and so does a close or the clean-up itself, whatever the error. After any other failure the clean-up
+// operation takes over: it closes the file, then gives the error.
+static void EASB_ProcessFailedStep(EASBErrorE* peError, EASBProcessE* peProcess) {
     EASBStorageArgs args;
     s32 nOperation;
     u8 bCleanUp;
@@ -1962,7 +1963,7 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
         memset(&args, 0, sizeof(EASBStorageArgs));
         EASB_StartOperation(EASB_OPERATION_ERROR, &args);
         *peProcess = EASB_PROCESS_CONTINUE;
-        gpEASBStorage->nLastOperation = nOperation;
+        gpEASBStorage->nFailedOperation = nOperation;
         gpEASBStorage->nResult = *peError;
         *peError = EASB_ERROR_NONE;
         return;
@@ -1970,17 +1971,17 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     *peProcess = EASB_PROCESS_COMPLETE;
     gpEASBStorage->nOperation = EASB_OPERATION_NONE;
     gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
-    gpEASBStorage->pnSteps = NULL;
+    gpEASBStorage->pStep = NULL;
     gpEASBStorage->nRecord = 0;
     if (gEASBStorageOps[nOperation].bStartTagFile || gEASBStorageOps[nOperation].bStopTagFile) {
         if (TagFileIsInitialized()) {
-            fn_8012CC48();
+            EASB_StopTagFile();
         }
         gpEASBStorage->bFileOpen = 0;
     }
     if (nOperation == EASB_OPERATION_ERROR) {
-        if (gpEASBStorage->nLastOperation == EASB_OPERATION_CREATE
-            || gpEASBStorage->nLastOperation == EASB_OPERATION_OPEN) {
+        if (gpEASBStorage->nFailedOperation == EASB_OPERATION_CREATE
+            || gpEASBStorage->nFailedOperation == EASB_OPERATION_OPEN) {
             memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
             gpEASBStorage->bFileOpen = 0;
             gpEASBStorage->bOpenedBefore = 0;
@@ -1992,13 +1993,13 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     }
 }
 
-// Runs the current operation's step once. *peProcess says whether the operation goes on,
-// *pnOperation which operation it is.
+// Runs the current operation's step once. *peProcess says whether the operation goes on, and *pnOperation
+// which operation it is.
 EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
-    if (gpEASBStorage->nOperation != EASB_OPERATION_NONE && gpEASBStorage->pnSteps == NULL) {
+    if (gpEASBStorage->nOperation != EASB_OPERATION_NONE && gpEASBStorage->pStep == NULL) {
         return EASB_ERROR_INTERNAL;
     }
     *pnOperation = gpEASBStorage->nOperation;
@@ -2006,7 +2007,7 @@ EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation) {
         *peProcess = EASB_PROCESS_NONE;
         return EASB_ERROR_NONE;
     }
-    switch (*gpEASBStorage->pnSteps) {
+    switch (*gpEASBStorage->pStep) {
     case EASB_STEP_OPEN:
         eError = EASB_RunOpenStep(&gpEASBStorage->eStepProcess);
         break;
@@ -2041,28 +2042,28 @@ EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation) {
         eError = EASB_RunWriteTotalsStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_CREATE:
-        eError = fn_8012B27C(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunCreateStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_INIT_TOTALS:
         eError = EASB_RunInitTotalsStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_DELETE:
-        eError = fn_8012B3B0(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunDeleteStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_RECOUNT_TOTALS:
-        eError = fn_8012B4C0(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunRecountTotalsStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_REPAIR_TOTALS_AND_PRODUCTS:
-        eError = fn_8012B708(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunRepairTotalsAndProductsStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_REPAIR_PRODUCTS:
-        eError = fn_8012B8E4(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunRepairProductsStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_WRITE_NEW_PRODUCTS:
-        eError = fn_8012BA58(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunWriteNewProductsStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_WRITE_NEW_IMAGES:
-        eError = fn_8012BBD8(&gpEASBStorage->eStepProcess);
+        eError = EASB_RunWriteNewImagesStep(&gpEASBStorage->eStepProcess);
         break;
     case EASB_STEP_CHECK_RECORDS:
         eError = EASB_RunCheckRecordsStep(&gpEASBStorage->eStepProcess);
@@ -2073,22 +2074,22 @@ EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation) {
     }
     *peProcess = gpEASBStorage->eStepProcess;
     if (gpEASBStorage->eStepProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
-        gpEASBStorage->pnSteps++;
-        if (*gpEASBStorage->pnSteps != EASB_STEP_END) {
+        gpEASBStorage->pStep++;
+        if (*gpEASBStorage->pStep != EASB_STEP_END) {
             gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
             *peProcess = EASB_PROCESS_CONTINUE;
         } else {
-            eError = fn_8012C03C(gpEASBStorage->nOperation);
+            eError = EASB_FinishOperation(gpEASBStorage->nOperation);
         }
     }
     if (eError != EASB_ERROR_NONE) {
-        fn_8012C1AC(&eError, peProcess);
+        EASB_ProcessFailedStep(&eError, peProcess);
     }
     return eError;
 }
 
-// Opens the Bio file (EASB_OpenFile): EASB_OPERATION_OPEN when no file has been opened yet, else
-// EASB_OPERATION_REOPEN, which needs bCanReopen.
+// Starts opening the Bio file. If none has been opened or created yet, the file's totals and record are added
+// to the game's; otherwise it is only opened again, if it can be.
 EASBErrorE EASB_StartOpen(EASBTotals* pTotals, EASBProduct* pProduct, char* szName) {
     EASBStorageArgs args;
 
@@ -2113,8 +2114,8 @@ EASBErrorE EASB_StartClose(void) {
     return EASB_StartOperation(EASB_OPERATION_CLOSE, &args);
 }
 
-// Creates the Bio file on eDevice.
-EASBErrorE EASB_StartCreate(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
+// Starts making a new Bio file on eDevice; SFIO_DEVICE_INVALID leaves the choice to the library.
+EASBErrorE EASB_StartCreate(EASBTotals* pTotals, EASBProduct* pProduct, SFIODeviceE eDevice, void* pHeader,
                             EASBImage_t* pImage) {
     EASBStorageArgs args;
 
@@ -2142,7 +2143,7 @@ EASBErrorE EASB_StartLoadProducts(EASBProduct* pProducts) {
     return EASB_StartOperation(EASB_OPERATION_LOAD_PRODUCTS, &args);
 }
 
-// Saves the totals and the game's record; not without a slot for the game.
+// Starts writing the totals and the game's record, which needs a slot. pImage is not written.
 EASBErrorE EASB_StartSave(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage_t* pImage) {
     EASBStorageArgs args;
 
@@ -2175,47 +2176,48 @@ EASBErrorE EASB_GetSlot(u8* pnSlot) {
     return EASB_ERROR_NONE;
 }
 
-EASBErrorE EASB_GetStorageSlotKind(u32* pOut) {
+// How this game's slot was picked (an EASBSlotKind); EASB_ERROR_NOFILE if it has none yet.
+EASBErrorE EASB_GetStorageSlotKind(s32* pnSlotKind) {
     EASBErrorE eError;
 
     eError = EASB_ERROR_NONE;
-    if (pOut == NULL) {
+    if (pnSlotKind == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (gpEASBStorage == NULL) {
         return EASB_ERROR_NOT_INITIALIZED;
     }
-    *pOut = gpEASBStorage->nSlotKind;
-    if ((s32)*pOut == 0) {  // fake match: the original compares signed (cmpwi)
+    *pnSlotKind = gpEASBStorage->nSlotKind;
+    if (*pnSlotKind == EASB_SLOT_NONE) {
         eError = EASB_ERROR_NOFILE;
     }
     return eError;
 }
 
-// The size of the Bio file: a HEAD record and 25 PROD records as the tag file pads them; with
-// bCard set, what that takes on the card (fn_8017124C, which reads only the sizes it is given).
-EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
-    u32 uRecordSize;
-    u32 uEntries;
-    SFIOSystemDataT desc;
+// The size of the Bio file's records, as the tag file pads them. With bOnCard, which no caller sets, it is
+// what they and the header block take on the card.
+EASBErrorE EASB_CalcFileSize(u32* pnSize, u8 bOnCard) {
+    u32 nRecordSize;
+    u32 nEntries;
+    SFIOSystemDataT systemData;
     u32 i;
 
-    *puSize = 0;
-    TagFileCalculateDataSize(EASB_HEAD_SIZE, &uRecordSize);
-    *puSize += uRecordSize;
+    *pnSize = 0;
+    TagFileCalculateDataSize(EASB_HEAD_SIZE, &nRecordSize);
+    *pnSize += nRecordSize;
     for (i = 0; i < EASB_MAX_PRODUCTS; i++) {
-        TagFileCalculateDataSize(EASB_PROD_SIZE, &uRecordSize);
-        *puSize += uRecordSize;
+        TagFileCalculateDataSize(EASB_PROD_SIZE, &nRecordSize);
+        *pnSize += nRecordSize;
     }
-    if (bCard == 1) {
-        desc.uNumBytesData = *puSize;
-        desc.uNumBytesIcon = SFIO_HEADER_SIZE;
-        fn_8017124C(&desc, puSize, &uEntries);
+    if (bOnCard == 1) {
+        systemData.uNumBytesData = *pnSize;
+        systemData.uNumBytesIcon = SFIO_HEADER_SIZE;
+        fn_8017124C(&systemData, pnSize, &nEntries);
     }
     return EASB_ERROR_NONE;
 }
 
-// The EASB error for a tag-file library error; the library's own code is kept for later.
+// The EASB error for one of the tag-file library's, which is kept too (nLastError).
 EASBErrorE EASB_ErrorFromTagError(TagErrorE eTagError) {
     EASBErrorE eError;
 
@@ -2267,16 +2269,16 @@ EASBErrorE EASB_ErrorFromTagError(TagErrorE eTagError) {
     return eError;
 }
 
-// Starts the tag-file library with the memory-card callbacks and the cipher (keyed with EA's
-// copyright line), and allocates the record buffer.
-static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, SFIODeviceE* pDevices) {
+// Starts the tag-file library with the memory-card callbacks and a cipher, keyed with EA's copyright line,
+// and allocates the record buffer.
+static EASBErrorE EASB_StartTagFile(SFIOCallbacksT* pCallbacks, SFIODeviceE* aDevices) {
     char szKey[] = "Copyright Electronic Arts";
     TagFileParamsT params;
     EASBErrorE eError;
     TagErrorE eTagError;
 
     params.uMaxTags = 1 + EASB_MAX_PRODUCTS;
-    params.pDeviceList = pDevices;
+    params.pDeviceList = aDevices;
     params.pCallbacks = pCallbacks;
     params.pKey = szKey;
     params.uKeySize = sizeof(szKey);
@@ -2299,8 +2301,8 @@ static EASBErrorE fn_8012CAA8(SFIOCallbacksT* pCallbacks, SFIODeviceE* pDevices)
     return eError;
 }
 
-// Runs the tag-file library's current operation once: *peProcess becomes where it has got to,
-// or EASB_PROCESS_COMPLETE on an error.
+// Runs the tag-file library's current action once. *peProcess says how far it has got, and is
+// EASB_PROCESS_COMPLETE on an error.
 static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess) {
     SFIOProcessE eSFIOProcess;
     int nResult;
@@ -2336,7 +2338,7 @@ static EASBErrorE EASB_UpdateTagFile(EASBProcessE* peProcess) {
 }
 
 // Frees the record buffer and shuts the tag-file library down.
-static EASBErrorE fn_8012CC48(void) {
+static EASBErrorE EASB_StopTagFile(void) {
     TagErrorE eTagError;
     EASBErrorE eError;
 
@@ -2350,17 +2352,18 @@ static EASBErrorE fn_8012CC48(void) {
         eError = EASB_ERROR_UNKNOWN;
     }
     if (eError == EASB_ERROR_NONE) {
-        // The shutdown's own error is dropped: the free's is converted again.
         TagFileShutdown();
         eError = EASB_ErrorFromTagError(eTagError);
     }
     return eError;
 }
 
+// The operation that the clean-up last followed, or EASB_OPERATION_NONE since another was started.
 s32 EASB_GetFailedOperation(void) {
-    return gpEASBStorage->nLastOperation;
+    return gpEASBStorage->nFailedOperation;
 }
 
-void fn_8012CCCC(int uHandle) {
-    gpEASBStorage->session.SFIODesc.iHandle = uHandle;
+// The memory-card code has opened the Bio file as card file nHandle.
+void EASB_SetFileHandle(int nHandle) {
+    gpEASBStorage->session.SFIODesc.iHandle = nHandle;
 }

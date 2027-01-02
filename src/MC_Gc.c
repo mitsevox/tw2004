@@ -1168,7 +1168,7 @@ s32 MC_GetNumFreeEntries(s32 nPort, s32 nSlot, const char* pName, s32* pnFreeFil
 }
 
 // Open the file MC_FindFiles or MC_CreateDirectory noted last (gMCCurrentFile) and start at its
-// beginning. pName "EASB" also hands it to the EA Sports Bio's code (fn_8012CCCC). uFlags is not used.
+// beginning. pName "EASB" also hands it to the EA Sports Bio's code (EASB_SetFileHandle). uFlags is not used.
 s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile) {
     CARDFileInfo file;
     s32 nResult;
@@ -1179,7 +1179,7 @@ s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile
     memcpy(&gMCOpenFiles[file.fileNo], &file, sizeof(CARDFileInfo));
     *pnFile = file.fileNo;
     if (strcmp("EASB", pName) == 0) {
-        fn_8012CCCC(file.fileNo);
+        EASB_SetFileHandle(file.fileNo);
         gMCEASBFile = file.fileNo;
     }
     return 0;

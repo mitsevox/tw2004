@@ -495,7 +495,7 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 | SharedFileIOCallbacks.c | EA | the memory-card callbacks EA's shared file library calls |
 | gbacable.c | EA | the GBA link cable: link state and commands |
 | EASportsBio.c | EA | the game's side of EA Sports Bio |
-| EASBStorage.c | ours | the storage half of the EA Sports Bio library (may be several EA files) |
+| EASBStorage.c | ours | the lower half of the EA Sports Bio library: its records, the Bio's level, the memory-card operations (may be several EA files) |
 | EASB.c | ours (the library's file tag) | EA Sports Bio's public calls |
 | Common/Checksum/ChecksumCRC32.c | EA | EA shared file library (ProDG GCC build): CRC32 |
 | Common/Crypt/CryptXOR.c | EA | EA shared file library: the XOR cipher that scrambles the save's records |
