@@ -155,8 +155,8 @@ void GM_EndOfGolferTurn(int PlayerID) {
     }
 }
 
-// The hole is over. After the round's last hole, but not after a playoff hole, the round's goals are paid
-// and the round goes into each player's statistics.
+// The hole is over. After the round's last hole, but not after a playoff hole, the game rules' prizes are
+// paid and the round goes into each player's statistics.
 static void GM_EndOfGolferTurn_HoleFinished(int PlayerID) {
     int i;
     EVENT_Trigger(PlayerID, kEventID_EndHole, 0, -1);
@@ -174,7 +174,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int PlayerID) {
     GM_HoleFinished_GameNotFinished(PlayerID);
 }
 
-// The game is over: the mode settles who has won, and in most modes the goals decided at the end are paid.
+// The game is over: the mode settles who has won, and in most modes the game rules decided then are paid.
 // A mode with scorecards then shows its last one, and closing it ends the round. The demo, or a round that
 // is already ending, ends without one.
 static void GM_EndOfGolferTurn_GameFinished(int PlayerID) {
@@ -187,7 +187,7 @@ static void GM_EndOfGolferTurn_GameFinished(int PlayerID) {
     if (EASBio_IsCurrentGameWon() && gSession.bDemo == 0) {
         EASBio_IncrementGamesWon(1);
     }
-    if (gpGame->bPayRoundGoals) {
+    if (gpGame->bPayGameBonus) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             EarningsManager_CheckEndOfGameAwards(i, 1);
         }
@@ -344,13 +344,13 @@ static void GM_CheckBallForUIHints(int PlayerID) {
     }
     diff = gPlayers[PlayerID].strokes[gpGame->nCurHole] - GM_GetCurrentHolePar();
     switch (diff) {
-    case -3: GUI_StartPostShotUI(GUI_POST_SHOT_ALBATROSS, 0.0f, PlayerID); break;
-    case -2: GUI_StartPostShotUI(GUI_POST_SHOT_EAGLE, 0.0f, PlayerID); break;
-    case -1: GUI_StartPostShotUI(GUI_POST_SHOT_BIRDIE, 0.0f, PlayerID); break;
-    case 0:  GUI_StartPostShotUI(GUI_POST_SHOT_PAR, 0.0f, PlayerID); break;
-    case 1:  GUI_StartPostShotUI(GUI_POST_SHOT_BOGEY, 0.0f, PlayerID); break;
-    case 2:  GUI_StartPostShotUI(GUI_POST_SHOT_DOUBLE_BOGEY, 0.0f, PlayerID); break;
-    case 3:  GUI_StartPostShotUI(GUI_POST_SHOT_TRIPLE_BOGEY, 0.0f, PlayerID); break;
+    case RELATIVESCORE_ALBATROSS: GUI_StartPostShotUI(GUI_POST_SHOT_ALBATROSS, 0.0f, PlayerID); break;
+    case RELATIVESCORE_EAGLE: GUI_StartPostShotUI(GUI_POST_SHOT_EAGLE, 0.0f, PlayerID); break;
+    case RELATIVESCORE_BIRDIE: GUI_StartPostShotUI(GUI_POST_SHOT_BIRDIE, 0.0f, PlayerID); break;
+    case RELATIVESCORE_PAR: GUI_StartPostShotUI(GUI_POST_SHOT_PAR, 0.0f, PlayerID); break;
+    case RELATIVESCORE_BOGEY: GUI_StartPostShotUI(GUI_POST_SHOT_BOGEY, 0.0f, PlayerID); break;
+    case RELATIVESCORE_DOUBLE_BOGEY: GUI_StartPostShotUI(GUI_POST_SHOT_DOUBLE_BOGEY, 0.0f, PlayerID); break;
+    case RELATIVESCORE_TRIPLE_BOGEY: GUI_StartPostShotUI(GUI_POST_SHOT_TRIPLE_BOGEY, 0.0f, PlayerID); break;
     default: GUI_StartPostShotUI(GUI_POST_SHOT_OVER_PAR, diff, PlayerID); break;
     }
 }
@@ -1091,7 +1091,7 @@ void GM_SimulateBallMovement(int PlayerID) {
                     if (!gPlayers[PlayerID].tapInFound && distToPin < 5.5f && distToPin > 2.0f &&
                         distToPin - gPlayers[PlayerID].ball.fClosest < 0.3f) {
                         if (gPlayers[PlayerID].estimatedBall.nLie == LIE_INCUP_e &&
-                            GameAnalysis_IsPuttFor(PlayerID) <= 0) {
+                            GameAnalysis_IsPuttFor(PlayerID) <= RELATIVESCORE_PAR) {
                             if (Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50) {
                                 gPlayers[PlayerID].replayFlags |= REPLAYFLAG_EARLY_REACTION;
                                 gPlayers[PlayerID].timedReactionDist = distToPin;

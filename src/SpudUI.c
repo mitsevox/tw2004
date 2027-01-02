@@ -4,10 +4,6 @@
 #include "golfer.h"
 #include "game.h"
 
-// A hole with this many putts or more is left out of the putting statistics: HOLE_NOT_FINISHED is stored
-// for a hole the player gave up or ran out of strokes on.
-#define GUI_SPUD_PUTTS_NOT_COUNTED 10
-
 static u8 gSpecialHUDStatShown[GUI_SPUD_NUM_STATS];     // per statistic: already shown this hole
 
 static u8   GUI_SPUDStatUsableByGameMode(GM_ModeType_t mode, GUI_SpecialHudStats_t stat);
@@ -121,14 +117,14 @@ static int _NumPuttsSoFarThisRound(int playerID) {
     int putts = 0;
     int i;
     for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].putts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].putts[i] < HOLE_PUTTS_NOT_COUNTED) {
             putts += gPlayers[playerID].putts[i];
         }
     }
     return putts;
 }
 
-// Holes scored at exactly par + add (-1 for birdies).
+// Holes scored at exactly par + add (RELATIVESCORE_BIRDIE for birdies).
 static int _CountHoleScores(int playerID, int add) {
     int i;
     int numCount = 0;
@@ -140,7 +136,7 @@ static int _CountHoleScores(int playerID, int add) {
     return numCount;
 }
 
-// Holes scored above par + add (1 for double bogeys or worse).
+// Holes scored above par + add (RELATIVESCORE_BOGEY for double bogeys or worse).
 static int _CountOverHoleScores(int playerID, int add) {
     int i;
     int numCount = 0;
@@ -190,7 +186,7 @@ static int _CountPuttHoles(int playerID) {
     int numCount = 0;
     int i;
     for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].putts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].putts[i] < HOLE_PUTTS_NOT_COUNTED) {
             numCount++;
         }
     }
@@ -222,7 +218,7 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
         numGIRputts = 0;
         for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
             if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].gir[i]
-                && gPlayers[PlayerID].putts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
+                && gPlayers[PlayerID].putts[i] < HOLE_PUTTS_NOT_COUNTED) {
                 numGIRputts += gPlayers[PlayerID].putts[i];
             }
         }
@@ -237,22 +233,22 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
         returnVal = gPlayers[PlayerID].longestputt;
         break;
     case GUI_SPUD_PARS:
-        returnVal = _CountHoleScores(PlayerID, 0);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_PAR);
         break;
     case GUI_SPUD_BIRDIES:
-        returnVal = _CountHoleScores(PlayerID, -1);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_BIRDIE);
         break;
     case GUI_SPUD_EAGLES:
-        returnVal = _CountHoleScores(PlayerID, -2);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_EAGLE);
         break;
     case GUI_SPUD_ALBATROSSES:
-        returnVal = _CountHoleScores(PlayerID, -3);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_ALBATROSS);
         break;
     case GUI_SPUD_BOGEYS:
-        returnVal = _CountHoleScores(PlayerID, 1);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_BOGEY);
         break;
     case GUI_SPUD_DOUBLE_BOGEYS:
-        returnVal = _CountOverHoleScores(PlayerID, 1);
+        returnVal = _CountOverHoleScores(PlayerID, RELATIVESCORE_BOGEY);
         break;
     }
     return returnVal;

@@ -333,8 +333,15 @@ u8   GameAnalysis_LastHoleWasTied(void);
 u32  GameAnalysis_GetInitialStartingLie(int PlayerID);               // a SurfaceClass_t
 u8   GameAnalysis_CurrentShotGIR(int PlayerID, u8 underGIR, u8 predicted);
 u8   GameAnalysis_GetFairwayDrive(int PlayerID);
-#define RELATIVESCORE_HOLE_IN_ONE (-5)  // as relativeScore below: counts only holes in one, since no
-                                        // score is 5 under par
+// A hole's score against par. No score is 5 under: the counts below take that for a hole in one.
+#define RELATIVESCORE_HOLE_IN_ONE  (-5)
+#define RELATIVESCORE_ALBATROSS    (-3)
+#define RELATIVESCORE_EAGLE        (-2)
+#define RELATIVESCORE_BIRDIE       (-1)
+#define RELATIVESCORE_PAR          0
+#define RELATIVESCORE_BOGEY        1
+#define RELATIVESCORE_DOUBLE_BOGEY 2
+#define RELATIVESCORE_TRIPLE_BOGEY 3
 int  GameAnalysis_CountTotalHoleScores(int PlayerID, int relativeScore);
 int  GameAnalysis_CountBogeysOrWorse(int PlayerID);
 int  GameAnalysis_CountStreakHoleScores(int PlayerID, int relativeScore);
@@ -605,7 +612,7 @@ typedef enum GUI_PostShotMessage {
 
 // The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
 typedef enum GUI_MessageQue_t {
-    GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
+    GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a bonus rule's own message, the amount
     GUI_QUEUE_RECORD = 1,           // a record (its HSR_RecordTypes_t and HSR_RecordSetTypes_t)
                                     // or a hole contest's result
     GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
@@ -620,7 +627,7 @@ typedef enum GUI_MessageQue_t {
     GUI_QUEUE_LADDER = 11           // a region's final is won
 } GUI_MessageQue_t;
 
-// GUI_QUEUE_PRIZE's messages for what a mode pays. The goals' own are in the earnings table.
+// GUI_QUEUE_PRIZE's messages for what a mode pays. The bonus rules' own are in the earnings table.
 #define GUI_PRIZE_TOUR_CARD      99     // plus the TOUR card level reached
 #define GUI_PRIZE_STROKE_PLAY    106
 #define GUI_PRIZE_MATCH_PLAY     107    // the other head-to-head modes too

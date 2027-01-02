@@ -359,12 +359,12 @@ GameMode26.c and GameMode22.c sit later.
 ### Career
 
 The long-term modes and their menus: the PGA TOUR season and its simulated field, the career
-calendar with its real-time events, the ladder map, and the money and goals in the save profile.
+calendar with its real-time events, the ladder map, and the money and trophy balls in the save profile.
 
 | File | Name | What it is |
 |---|---|---|
 | Calendar.c | T7 | dates for the tour season: day numbers, weekdays, today's date, date strings |
-| Earnings.c | EA (TW2003 source tree) | money and goals: prize table (`'ERN '`), payouts and multipliers, unlock goals, saved replays |
+| Earnings.c | EA (TW2003 source tree) | money and trophy balls: prize table (`'ERN '`), payouts and multipliers, bonus rules, saved replays |
 | CalendarScreen.c | ours | the career calendar screen's callbacks |
 | FE_Calendar.c | T7 | the calendar's per-mode driver tables and the month grid |
 | PGATourSimulation.c | T6 | the tour field, entrant scores, season statistics and rankings |
