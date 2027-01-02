@@ -245,7 +245,7 @@ EASBErrorE EASB_CheckWideString(const u16* szText, u32 nSize, u32* pnLength) {
 }
 
 // Checks what the game starts the library with: both texts and the callbacks must be given, the language be
-// known and the texts fit a product record.
+// known, and the texts not be empty and fit a product record.
 EASBErrorE EASB_CheckInitParams(EASBInitParams_t* pParams) {
     u32 nTypeLength;
     u32 nNameLength;
@@ -569,7 +569,7 @@ void EASB_SanitizeString(char* szText) {
     }
 }
 
-// The same for wide text.
+// The same for wide text, which changes only if it is English (EASB_SanitizeWideChar).
 void EASB_SanitizeWideString(u16* szText, u16 uLanguage) {
     u16* pChar;
 
