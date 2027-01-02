@@ -15,6 +15,7 @@
 #include "game.h"
 #include "breakline.h"
 #include "dynobj.h"
+#include "greengrid.h"
 #include "engine.h"
 #include "game/save.h"
 #include "core/gameaudio.h"
@@ -239,8 +240,8 @@ u8 Lessons_IsRunning(void) {
     return GM_GetModeType() == GM_Lessons_mode;
 }
 
-// The front end ends the current wait (UI command GM_vLessonStopWaiting), in mode 11 only: a step waiting for
-// the coach's line goes on to gLessonNextStep (the line plays on); so does a wait flagged in
+// The front end ends the current wait (UI command GM_vLessonStopWaiting), in mode 11 only: a step
+// waiting for the coach's line goes on to gLessonNextStep (the line plays on); so does a wait flagged in
 // gLessonSkipPending, which nothing sets.
 void Lessons_StopWaiting(void) {
     if (Lessons_IsRunning()) {
@@ -514,8 +515,8 @@ u8 Lessons_IsShortBackswingLesson(void) {
 // Starts the current lesson over from its demonstration (lesson 1 if none), from the pause menu or
 // the front end's commands, unless the lessons are over, the game is paused or the continue / stop
 // question is up (step 17): the coach stops, step 4 (the demonstration set up again after the
-// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the hints
-// hidden.
+// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the
+// hints hidden.
 void Lessons_RestartLesson(void) {
     if (!Lessons_IsRunning() || gLessonNum == 12) {
         return;
@@ -565,7 +566,7 @@ static inline int Hint(void) {
 // and downswing hints take turns every 59 frames; in lessons 6 and 7 HUD items 4..7 are highlighted
 // in turn every 83 frames); 8..11 play the line for a missed, short, faulty or much-faulted try and
 // start another; 12 goes on to the next lesson (through 19 after lesson 7 and after the last one).
-// 1 waits for the line being spoken, 18 for the fade-out and 0 for button 0 (nothing sets it), each
+// 1 waits for the line being spoken, 18 for the fade-out and 0 for any button (nothing sets it), each
 // then going to gLessonNextStep; 14 waits for the line and then ends the turn; 15 and 16 end the
 // turn (then 3 or 6); 13 quits (event 5). 19 waits for the camera, then after lesson 7 gives
 // profile 0 its first TOUR card level and asks whether to go on (17: on to lesson 8 or quit), and
@@ -575,12 +576,12 @@ static void Lessons_Update(void) {
     f32 v[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     int nView;
     if (gLessonPauseClosed) {
-        GameMsg_Send(39);
+        GameMsg_Send(GAMEMSG_PAUSE_MENU_CLOSED);
         gLessonPauseClosed = 0;
     }
     switch (gLessonStep) {
     case 0:
-        if (Input_ReadControlPad(gPlayers[0].Controller) & Input_uiMap(0, 0)) {
+        if (Input_ReadControlPad(gPlayers[0].Controller) & Input_uiMap(INPUT_ANY, 0)) {
             gLessonStep = gLessonNextStep;
         }
         break;
@@ -876,7 +877,8 @@ static void Lessons_Update(void) {
         if (CameraController_IsFadeOutDone(
                 ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
             nView = gPlayers[0].viewControllerID[0];
-            CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 18, 0, nView);
+            CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_TUTORIAL_WAIT, 0,
+                                           nView);
             if (gLessonNum == 12) {
                 gLessonNextStep = 13;
                 gLessonStep = 1;
@@ -897,7 +899,7 @@ static void Lessons_Update(void) {
     }
 }
 
-// Whether the ball's flight gets its camera (mode 14, STATEFUNC_SimulateInit): not during the
+// Whether the ball's flight gets its camera (CAMMODE_BALL_FLIGHT, STATEFUNC_SimulateInit): not during the
 // demonstration (step 5) of the tee-shot lessons 1, 8, 9 and 10, which is cut short at event 28
 // (Lessons_OnEvent); always otherwise.
 u8 Lessons_AllowFlightCamera(void) {
@@ -1159,9 +1161,9 @@ void Lessons_PauseMenuClosed(void) {
     gLessonPauseClosed = 1;
 }
 
-// The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup (Lessons_StartGamePreData,
-// which also puts golfer 1 in place of the golfer the front end just chose) with player 0 on the
-// first controller.
+// The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup
+// (Lessons_StartGamePreData, which also puts golfer 1 in place of the golfer the front end just chose)
+// with player 0 on the first controller.
 void Lessons_StartFromMenu(void) {
     Lessons_StartGamePreData();
     gPlayers[0].Controller = PLR_CONTROLLER_1a_e;
@@ -1170,26 +1172,26 @@ void Lessons_StartFromMenu(void) {
 // Front-end message 43: which swing hint phase shows: 0 none, 1 the backswing, 2 the downswing, 3
 // the spin of lesson 11.
 static void Lessons_SetHintPhase(int nPhase) {
-    GameMsg_SendInt(43, nPhase);
+    GameMsg_SendInt(GAMEMSG_LESSON_HINT_PHASE, nPhase);
 }
 
 // Front-end message 15: the swing hint shown (bShow 1) with its value (gLessonBackswingHint or
 // gLessonDownswingHint; 0 in the demonstration's other swing states) or hidden (0, 0).
 static void Lessons_ShowSwingHint(u8 bShow, int nHint) {
-    GameMsg_Send2Ints(15, bShow, nHint);
+    GameMsg_Send2Ints(GAMEMSG_LESSON_SWING_HINT, bShow, nHint);
 }
 
 // Front-end message 40, sent after lesson 7: the question whether to go on, answered by
 // Lessons_ChooseContinue or Lessons_ChooseQuit.
 static void Lessons_AskContinue(void) {
-    GameMsg_Send(40);
+    GameMsg_Send(GAMEMSG_LESSON_ASK_CONTINUE);
 }
 
 // Front-end message 38: HUD item nItem (0..8) highlighted (bOn 1) or not. The lessons use item 0
 // (lesson 10), 2 (lessons 10 and 11), 4..7 (the four hints of lessons 6 and 7; 5 in lesson 8, 4 in
 // lesson 9) and 8 (lesson 2).
 static void Lessons_HighlightHudItem(int nItem, int bOn) {
-    GameMsg_Send2Ints(38, nItem, bOn);
+    GameMsg_Send2Ints(GAMEMSG_LESSON_HIGHLIGHT, nItem, bOn);
 }
 
 // Plays the coach's line nLine (commentary playlist 9); a is its play mode (TCommentPlayMode).

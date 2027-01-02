@@ -88,7 +88,7 @@ static void UIArc_Draw(UIArc* pArc, s32 nUnused0, s32 nUnused1) {
     UITransform* pTransform;
     UITransform* pScaleTransform;
     UITransform* pAddTransform;
-    TexBank* pBank;
+    TX_STextureGroup* pBank;
     int nBank;
     u32 nCorner0U;
     int nCorner1U;

@@ -241,7 +241,7 @@ void MC_RegisterStreamClients(void);
 void MC_UnRegisterStreamClients(void);
 s32  fn_8009EE28(s32 nPort, s32 nSlot);
 u32  fn_8009EF90(void);
-void fn_8009F02C(void);             // bring the images back, the first one from ARAM (fn_8009EF98)
+void fn_8009F02C(void);             // bring the images back, the first one from ARAM (MC_ParkSaveImages)
 // Up to nMax names of the card's files whose name holds pPattern, into apName; how many in pnFound.
 s32  MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 nMax, s32* pnFound);
 // Read from open file nFile at the file position, moving it on. arg3 is not used (SFIO_vReadCallback

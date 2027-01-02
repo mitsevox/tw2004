@@ -56,8 +56,9 @@ REVIEW:
 VERDICT:
 - PASS: nothing blocks. In a commit of your own on `review/{BRANCH}`, set the plan row to `done`
   and, for a `pass` or a `whole-file review`, the file's `audit.tsv` row to
-  `done <pass commit> <reviewer>`. Rerun `audit.py --check` (0 problems) and `ninja` (OK). The
-  commit message ends with `build/GW4E69-rev0/main.dol: OK`.
+  `done <last commit of the pass that touches the file> <reviewer>`. Rerun
+  `audit.py --check` (0 problems) and `ninja` (OK). The commit message ends with
+  `build/GW4E69-rev0/main.dol: OK`.
 - FAIL: change no rows and fix nothing. List each blocking problem with `file:line`, the rule it
   breaks, and the fix.
 - Either way, give non-blocking suggestions in a separate short list.

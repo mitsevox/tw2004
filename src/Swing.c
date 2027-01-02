@@ -19,10 +19,10 @@
 // The swing module's data (gpSwing): the trail textures, meshes and buffers and the tuning
 // values. Set up in SW_vInitModule and SW_vUIInit.
 typedef struct SwingState {
-    TexBank*  pBank;            // 0x000  the bank of the three textures below
-    TexEntry* pClubBack;        // 0x004  texture "clubback": the backswing trail's
-    TexEntry* pClubDown;        // 0x008  texture "clubdown": the downswing trail's
-    TexEntry* pTBall;           // 0x00C  texture "tball"
+    TX_STextureGroup* pBank;            // 0x000  the bank of the three textures below
+    TX_STextureGroupTexture* pClubBack; // 0x004  texture "clubback": the backswing trail's
+    TX_STextureGroupTexture* pClubDown; // 0x008  texture "clubdown": the downswing trail's
+    TX_STextureGroupTexture* pTBall;    // 0x00C  texture "tball"
     u8   unk10[0x44 - 0x10];
     ShaderObject mesh[2];       // 0x044  the trail mesh, per view
     f32* pTrailVertices[2];    // 0x094  the trail's vertex positions, per view
@@ -987,7 +987,7 @@ void SW_vUIRender2D(int nPlayer) {
     if ((gPlayers[nPlayer].swing.nPowerBoost > 0 || gPlayers[nPlayer].swing.nSpinBoost > 0) &&
         gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
         gSession.bReplay == 0 &&
-        gSession.nPaused == 0 && !GolfCamera_bIs3ScreenCamOn()) {
+        gSession.nPaused == 0 && !(u8)GolfCamera_bIs3ScreenCamOn()) {
         UI_Obj_RenderBoostUI(gPlayers[nPlayer].viewControllerID[0]);
     }
 }
@@ -1035,7 +1035,7 @@ void SW_vUIRender3D(int nPlayer) {
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;
             nGreen = 255.0f * pSw->fGreenColor;
-            Vec3Copy(vGrip, gpSwing->pTrailVertices[nView]);
+            vec4flt_Copy3(vGrip, gpSwing->pTrailVertices[nView]);
             gpSwing->pTrailVertices[nView][0] = vGrip[0];
             gpSwing->pTrailVertices[nView][1] = vGrip[1];
             gpSwing->pTrailVertices[nView][2] = vGrip[2];
@@ -1543,9 +1543,9 @@ static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 
 // ---- the power boost input --------------------------------------------------------------------
 
-// Every backswing frame, for a human with the power boost option on: while the boost button
-// (Input_uiMap(0x1F)) is held with the stick more than 93 from centre, the boost level
-// (nPowerBoost) rises one a frame up to 8, sending event 0x2D at each step. A running
+// Every backswing frame, for a human with the power boost option on: each press of the boost button
+// (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (nPowerBoost)
+// by one, up to 8, and sends event 0x2D. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
 static void SW_vCheckForSwingBoost(int nPlayer) {
@@ -1559,7 +1559,7 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     nY   = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     nX   = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     fMag = (f32)Math_Sqrt((nX - 128) * (nX - 128) + (nY - 128) * (nY - 128));
-    if ((uButtons & Input_uiMap(0x1F, 0)) && fMag > 93.0f) {
+    if ((uButtons & Input_uiMap(INPUT_POWER_BOOST, 0)) && fMag > 93.0f) {
         if (gPlayers[nPlayer].swing.nPowerBoost < SWING_MAX_POWER_BOOST) {
             (gPlayers[nPlayer].swing.nPowerBoost)++;
             EVENT_Trigger(nPlayer, 0x2D, 0, 0);
@@ -1637,19 +1637,18 @@ void SW_vCloseSpinWindow(int nPlayer) {
     gPlayers[nPlayer].swing.bCanSpin = 0;
 }
 
-// Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option
-// on while the spin button (INPUT_BUTTON_SPIN) is held and the window is open
-// (bCanSpin): sends event 0x2E, grows the amount (nSpinBoost) one a frame up to 20 (a third of a
-// second for full spin), and takes the stick as the direction (nSpinCtrlX/Y) whenever either axis
-// is outside 96..160. The direction starts at x 128, y 255 (full y deflection) until the stick
-// leaves the dead zone.
+// Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
+// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
+// raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
+// (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
+// y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;
     if (PLR_IsAIPlayer(nPlayer)) return;
     if (gSession.options.bSpinEnabled == 0) return;
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
-    if (!(uButtons & Input_uiMap(INPUT_BUTTON_SPIN, 0))) return;
+    if (!(uButtons & Input_uiMap(INPUT_SPIN, 0))) return;
     if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
     EVENT_Trigger(nPlayer, 0x2E, 0, 0);
     nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
@@ -1918,7 +1917,7 @@ static int GM_GetCurrentLesson(void) {
 }
 
 // The texture of the next draw: entry pTex of bank pBank.
-void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex) {
+void RenderState_SetBankTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex) {
     gRenderState.pTexBank = pBank;
     gRenderState.pTexEntry = pTex;
     gRenderState.uFlags |= DS_TEXTURE_BANK;

@@ -700,7 +700,7 @@ void UI_FreeTxf2BankPixels(void);
 void UI_AfterMovie_Empty(void);
 f32  UI_GetDrawDepth(void);
 void UI_GetPictureUVScale(f32* pScale, struct LLPict* pPict);
-struct TexEntry* UI_GetTexBankFirstTexture(struct TexBank* pBank);
+struct TX_STextureGroupTexture* UI_GetTexBankFirstTexture(struct TX_STextureGroup* pBank);
 
 // CalendarScreen.c
 void Calendar_FillCell(MsgArg* pArgs, MsgArg* pResult);
@@ -840,7 +840,7 @@ void PGATourMsg_DidUserQuit(MsgArg* pArgs, MsgArg* pResult);
 void PGASponsor_GetSlot(MsgArg* pArgs, MsgArg* pResult);
 void PGASponsor_GetTotalItemBonus(MsgArg* pArgs, MsgArg* pResult);
 
-// GameMode22.c
+// FE_TrophyRoom.c
 void TrophyRoom_GetTourTrophy(MsgArg* pArgs, MsgArg* pResult);
 void TrophyRoom_GetTourTrophyText(MsgArg* pArgs, MsgArg* pResult);
 void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult);

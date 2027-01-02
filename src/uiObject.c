@@ -15,14 +15,14 @@ f32 gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the display's c
 
 UIObjSettings gUIObjSettings[UIOBJ_NUM_VIEWS];
 f32 gUIObjBoostRingSizes[SWING_MAX_POWER_BOOST];        // a ring for each level of power boost
-LightGroup gUIObjLights;                                // the spin model's one light, an ambient one
+LI_SLightingEnvironment gUIObjLights;                   // the spin model's one light, an ambient one
 
 TObject* gpUIObjModel;                                  // the spin model
 CA_SCamera* gpUIObjCamera;                              // the display's own
-TexEntry* gpUIObjBaseTexture;
-TexEntry* gpUIObjBoostTexture;
-TexEntry* gpUIObjRingTexture;
-TexBank* gpUIObjTexBank;                                // the three textures' bank
+TX_STextureGroupTexture* gpUIObjBaseTexture;
+TX_STextureGroupTexture* gpUIObjBoostTexture;
+TX_STextureGroupTexture* gpUIObjRingTexture;
+TX_STextureGroup* gpUIObjTexBank;                       // the three textures' bank
 f32 gUIObjLightRed;                                     // stays 0
 
 f32 gUIObjLightGreen = 0.05f;
@@ -157,7 +157,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
     if (gGameEffects.bGameBreaker == 0) {
         objYLocation = -0.23f;
     } else {
-        objYLocation = (0.23f - 0.17f) * (GameEffects_GetLetterboxHeight() / 0.15f) + -0.23f;
+        objYLocation = (0.23f - 0.17f) * (GameEffects_GetLetterboxHeight() / GB_LETTERBOX_HEIGHT) + -0.23f;
     }
     gUIObjSettings[viewport].vPosition[1] = objYLocation;
     objLoc[0] = gUIObjSettings[viewport].vPosition[0];
@@ -174,8 +174,8 @@ void UI_Obj_RenderBoostUI(int viewport) {
     xpClearVertices[1][3] = 1.0f;
 
     // clear the depth of the lower right quarter of the view
-    RenderView_SetUseCurrentMatrices(0);
-    RenderView_SetColor(xClearColor);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
+    PR_vSetCurrentColor(xClearColor);
     RC_ApplyCurrentViewport();
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -205,7 +205,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
     fBoostFactor = (f32)gPlayers[PlayerID].swing.nPowerBoost / SWING_MAX_POWER_BOOST;
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(1);
-    RenderView_SetUseCurrentMatrices(1);
+    PR_vSetCurrentUsage(PR_USAGE_3D);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GREATER, 1);
 
@@ -218,7 +218,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
         ballVerts[i][2] = ballVertData[i][2] + gUIObjSettings[viewport].vPosition[2];
         ballVerts[i][3] = 1.0f;
     }
-    RenderView_SetColor(ballColorBG);
+    PR_vSetCurrentColor(ballColorBG);
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, ballVerts[0], NULL, ballUVs[0], 4);
 
     // the ball again, for the power boost
@@ -231,9 +231,9 @@ void UI_Obj_RenderBoostUI(int viewport) {
     RenderState_SetBankTexture(gpUIObjTexBank, gpUIObjBoostTexture);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     if (gPlayers[PlayerID].swing.nPowerBoost > 0) {
-        Vec3Copy(gBoostLevelColors[gPlayers[PlayerID].swing.nPowerBoost - 1], ballColorFG);
+        vec4flt_Copy3(gBoostLevelColors[gPlayers[PlayerID].swing.nPowerBoost - 1], ballColorFG);
     }
-    RenderView_SetColor(ballColorFG);
+    PR_vSetCurrentColor(ballColorFG);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, ballVerts[0], NULL, ballUVs[0], 4);
 
@@ -265,7 +265,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
                 ballColorFG[3] = 1.0f - (gUIObjBoostRingSizes[i] - fBoostRingMaxSizeNoAlpha)
                         / (fBoostRingMaxSize - fBoostRingMaxSizeNoAlpha);
             }
-            RenderView_SetColor(ballColorFG);
+            PR_vSetCurrentColor(ballColorFG);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, ballVerts[0], NULL, ballUVs[0], 4);
             gUIObjBoostRingSizes[i] += gUIObjSettings[0].fBoostRingGrowth;
         }
@@ -352,8 +352,8 @@ static void UI_Obj_DrawSpinModel(void) {
     gUIObjLights.apLights[0]->u.ambient.vColor[1] = gUIObjLightGreen;
     gUIObjLights.apLights[0]->u.ambient.vColor[2] = gUIObjLightBlue;
     gUIObjLights.apLights[0]->u.ambient.vColor[3] = 0.0f;
-    LI_LoadLightGroup(&gUIObjLights);
-    LI_LoadObjectLightsToGX(gpUIObjModel);
+    LI_vApplyLightingEnvironment(&gUIObjLights);
+    LI_SetGXObjectLights(gpUIObjModel);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(1);
     RenderState_SetConstantAlpha(255.0f * gUIObjAlpha);

@@ -22,8 +22,8 @@ f32 gUILoadingBarTilePositions[UILOADINGBAR_NUM_TILES][2];  // top left corners,
 // What the controls around a polygon add to its colors and multiply them by (UIPoly_Draw sets them).
 f32* gpUIPolyColorAdd;
 f32* gpUIPolyColorMul;
-TexEntry* gpUILoadingBarTexture;
-TexBank* gpUILoadingBarBank;
+TX_STextureGroupTexture* gpUILoadingBarTexture;
+TX_STextureGroup* gpUILoadingBarBank;
 
 u8 gbUIFirstMenuDraw = 1;               // the menus have not been drawn yet
 f32 gFEUnreadLockedGolferShade = 0.25f; // 0.2 after the menus ask about a locked golfer, 0 after any other
@@ -81,8 +81,8 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused0, int nUnused1) {
     UITransform* pTransform;
     UITransform* pScaleTransform;
     UITransform* pAddTransform;
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
     char* szName;
     int nBank;
     s16 nColor;
@@ -474,7 +474,7 @@ static void UI_DrawLoadingBarTile(int nTile) {
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBankTexture(gpUILoadingBarBank, gpUILoadingBarTexture);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
@@ -484,8 +484,8 @@ static void UI_DrawLoadingBarTile(int nTile) {
     vColor[1] = 0.5f;
     vColor[2] = 0.5f;
     vColor[3] = 0.5f;
-    RenderView_SetColor(vColor);
-    RenderView_MakeQuad(aCorners, NULL,
+    PR_vSetCurrentColor(vColor);
+    PR_vFillVerticesWith2DRect(aCorners, NULL,
                         gUILoadingBarTilePositions[nTile][0], gUILoadingBarTilePositions[nTile][1],
                         gUILoadingBarTilePositions[nTile][0] + 0.125f,
                         gUILoadingBarTilePositions[nTile][1] + 0.142f);
@@ -626,9 +626,9 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     vColor[1] = 0.5f;
     vColor[2] = 0.5f;
     vColor[3] = 0.5f * fAlpha;
-    RenderView_MakeQuad(NULL, aCorners, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vFillVerticesWith2DRect(NULL, aCorners, 0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_MakePictUV(aTexCoords, pPict);
-    RenderView_SetColor(vColor);
+    PR_vSetCurrentColor(vColor);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aCorners, NULL, aTexCoords, 2);
     UI_SetCurrentRenderCtxFrameBuffer(pOldFrameBuffer);
 }
@@ -684,6 +684,6 @@ static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p) 
     RC_vSetRenderCtxFrameBuffer(*gppCurrentRenderCtx, spFrameBuffer_p);
 }
 
-TexEntry* UI_GetTexBankFirstTexture(TexBank* pBank) {
+TX_STextureGroupTexture* UI_GetTexBankFirstTexture(TX_STextureGroup* pBank) {
     return pBank->pTextures;
 }

@@ -1355,7 +1355,7 @@ u8* Skalib_LendBankMemory(int n) {
     return p;
 }
 
-// Takes back the clip bank memory lent as save file image n (MC_Gc fn_8009EF98, game type 6, once
+// Takes back the clip bank memory lent as save file image n (MC_Gc MC_ParkSaveImages, game type 6, once
 // the image is parked in ARAM): the bank's clip data is copied back from ARAM and the ARAM freed.
 void Skalib_ReclaimBankMemory(int n) {
     u32 uSize = fn_8009EF90();

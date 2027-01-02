@@ -337,12 +337,11 @@ void GM_PgaTourSim_SimTournamentWinner(int nPlayer) {
 // back to 0 when the player plays and does not win. Leading every pro's career winnings, being in the
 // top 5 or in the top 25 wins the career-money awards (aMoneyListAward: all three, the last two, the
 // last one), the highest one's movie playing the first time it is won. After the season's last
-// tournament come the tour trophies (aTourAward): Rookie of the Year for two or more wins in the
-// first season, Player of the Year for leading its points, the money leader, and the scoring leader
-// with PGA_FULL_SEASON_EVENTS tournaments or more. When a month ends (the next tournament ends in
-// another month, or the season is over), no pro ahead of the player's winnings for the month
-// (nMonthWinnings) wins that month's award aTourAward[month - 1], and every golfer's month winnings
-// start again.
+// tournament the four trophies (TourAward): two or more wins in the first season, leading the Player of the
+// Year points, leading the season's winnings, and leading the scoring average with 15 tournaments or
+// more. When a month ends (the next tournament ends in another month, or the season is over), no pro
+// ahead of the player's winnings for the month (nMonthWinnings) wins that month's award
+// aTourAward[month - 1], and every golfer's month winnings start again.
 static void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bFirst) {
     int i;
     s32 nAhead;

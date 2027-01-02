@@ -9,7 +9,7 @@ TStreamData* gpFEtmLoadingBarObject;    // a copy of the 'txf2' object FETM_LOAD
 u8* gpFEtmLoadingBarData;               // the first FETM_LOADING_BAR_DATA_SIZE bytes of its data
 u8* gpFEtmLoadScreenData;               // the 'load' object's data (FETM_LOAD_SCREEN_DATA_SIZE)
 int gFEtmNumBanks;                      // how many 'txf2' objects became banks
-TexBank* gFEtmBanks[FETM_NUM_BANKS];    // the banks, each at its object's id (modulo 100000)
+TX_STextureGroup* gFEtmBanks[FETM_NUM_BANKS]; // the banks, each at its object's id (modulo 100000)
 u8 gFEtmBankLoaded[FETM_NUM_BANKS];     // 1: the slot holds a bank from a 'txf2' object
 LoadObjInfo gFEtmLoadScreenInfo;
 
@@ -117,7 +117,7 @@ void FEtm_StreamLoadScreen(void) {
         case 8:  nFile = 14; break;     // Bay Hill Club
         case 16: nFile = 16; break;     // Sahalee CC
         case 17: nFile = 19; break;     // Emerald Dragon
-        case 18: nFile = 15; break;     // Wallaby Creek
+        case COURSE_WALLABY_CREEK: nFile = 15; break;
         case 19: nFile = 18; break;     // Kapalua Plantation
         case 20: nFile = 17; break;     // Pinehurst No. 2
         default: nFile = 0;  break;
@@ -152,8 +152,8 @@ static void FEtm_vStreamCallback(TStreamData* xpStreamData_p) {
 // The pixels of the first level of the texture named pName, in any bank: 1 and *ppPixels set, or 0
 // when either pointer is NULL or no bank has the texture.
 u8 FEtm_GetTexturePixels(char* pName, u8** ppPixels) {
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
 
     if (pName == NULL || ppPixels == NULL) {
         return 0;
@@ -168,17 +168,17 @@ u8 FEtm_GetTexturePixels(char* pName, u8** ppPixels) {
 
 // The texture named pName in the first slot (from 0) whose bank has it: its bank and entry, and the
 // slot is returned. -1 and both NULL when none has it.
-int FEtm_FindTexture(char* pName, TexBank** ppBank, TexEntry** ppTex) {
+int FEtm_FindTexture(char* pName, TX_STextureGroup** ppBank, TX_STextureGroupTexture** ppTex) {
     int i;
     u64 uName = FEtm_PackName(pName);
     u64 nTex;
-    TexBank* pBank;
+    TX_STextureGroup* pBank;
 
     for (i = 0; i < FETM_NUM_BANKS; i++) {
         if (gFEtmBankLoaded[i]) {
             pBank = gFEtmBanks[i];
             if (pBank != NULL) {
-                nTex = (u32)TX_uiFindTextureIndexFromID(pBank, uName);
+                nTex = TX_uiFindTextureIndexFromID(pBank, uName);
                 if (nTex != TX_NO_TEXTURE_INDEX) {
                     *ppBank = pBank;
                     *ppTex = &pBank->pTextures[nTex];

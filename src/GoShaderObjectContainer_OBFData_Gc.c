@@ -75,19 +75,20 @@ void SD_vContainer_OBFData_Close(SD_SContainerData_OBFData* pData) {
     }
 }
 
-void SD_vShaderObject_PrelitTextured_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+void SD_vShaderObject_PrelitTextured_Static_Init(SD_SShaderObject_Static* pObj,
+                                                 SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-void SD_vShaderObject_PrelitTextured_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+void SD_vShaderObject_PrelitTextured_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
 // Draws the object's display list, first pointing GX at the positions of its first frame when the
 // list sets no position array.
-void SD_vShaderObject_PrelitTextured_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+void SD_vShaderObject_PrelitTextured_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }

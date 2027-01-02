@@ -1130,7 +1130,7 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
     s32 nSet;
     s32 nVariant;
     s32 nOption;
-    f32* pOption;
+    f32 (*pOption)[3];
     Skin* pSkin;
 
     pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(nPart, b, i);
@@ -1188,8 +1188,8 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
     if (nSet >= 0 && nVariant >= 0) {
         nOption = SkinPart_FindSetOption(pSkin, nSet, nVariant, pAsset->aSetOption[0]);
         if (nOption >= 0) {
-            // the option's data is three RGB colours, 0..1 each
-            pOption = (f32*)SkinPart_GetSetOptionData(pSkin, nSet, nVariant, nOption);
+            // the option's data is three RGB colors, 0..1 each
+            pOption = SkinPart_GetSetOptionData(pSkin, nSet, nVariant, nOption);
             if (pOption == NULL) {
                 pColor[0] = pAsset->aColor[n][0];
                 pColor[1] = pAsset->aColor[n][1];
@@ -1198,22 +1198,22 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
                 return;
             }
             if (pAsset->aColorKind[n] == 0) {
-                pColor[0] = 255.0f * pOption[6];
-                pColor[1] = 255.0f * pOption[7];
-                pColor[2] = 255.0f * pOption[8];
+                pColor[0] = 255.0f * pOption[2][0];
+                pColor[1] = 255.0f * pOption[2][1];
+                pColor[2] = 255.0f * pOption[2][2];
                 pColor[3] = 0xFF;
                 return;
             }
             if (pAsset->aColorKind[n] == 1) {
-                pColor[0] = 255.0f * pOption[3];
-                pColor[1] = 255.0f * pOption[4];
-                pColor[2] = 255.0f * pOption[5];
+                pColor[0] = 255.0f * pOption[1][0];
+                pColor[1] = 255.0f * pOption[1][1];
+                pColor[2] = 255.0f * pOption[1][2];
                 pColor[3] = 0xFF;
                 return;
             }
-            pColor[0] = 255.0f * pOption[0];
-            pColor[1] = 255.0f * pOption[1];
-            pColor[2] = 255.0f * pOption[2];
+            pColor[0] = 255.0f * pOption[0][0];
+            pColor[1] = 255.0f * pOption[0][1];
+            pColor[2] = 255.0f * pOption[0][2];
             pColor[3] = 0xFF;
             return;
         }

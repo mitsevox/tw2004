@@ -104,7 +104,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                                       &fScreenX, &fScreenY);
             if (nMultiplier > gPlayers[nPlayer].shotmultiplier) {
                 gPlayers[nPlayer].shotmultiplier = nMultiplier;
-                GameMsg_Send3Ints(0x35, nMultiplier, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
+                GameMsg_Send3Ints(GAMEMSG_SKILLZONE_MULTIPLIER, nMultiplier, SCREEN_WIDTH * fScreenX,
+                                  SCREEN_HEIGHT * fScreenY);
             }
             if (nPoints != 0) {
                 gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = gGameMode12Surface;
@@ -113,7 +114,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                 nScore = nPoints * (nHits + 1);
                 gPlayers[nPlayer].currentshotcash += nScore * gPlayers[nPlayer].shotmultiplier;
                 if (!gSession.bReplay) {
-                    GameMsg_Send5Ints(0x33, nScore, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY,
+                    GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, nScore, SCREEN_WIDTH * fScreenX,
+                                      SCREEN_HEIGHT * fScreenY,
                                       gGameMode12Surface, nHits + 1);
                 }
             }
@@ -122,7 +124,8 @@ static void GameMode12_BallLanded(int nPlayer) {
                 if (gPlayers[nPlayer].nBonusMeter > GAMEMODE12_MAX_BONUS_METER) {
                     gPlayers[nPlayer].nBonusMeter = GAMEMODE12_MAX_BONUS_METER;
                 }
-                GameMsg_Send3Ints(0x34, nMeterPoints, SCREEN_WIDTH * fScreenX, SCREEN_HEIGHT * fScreenY);
+                GameMsg_Send3Ints(GAMEMSG_SKILLZONE_METER, nMeterPoints, SCREEN_WIDTH * fScreenX,
+                                  SCREEN_HEIGHT * fScreenY);
             }
         }
     }
@@ -178,10 +181,10 @@ static s32 GameMode12_BallHitSurface(int nPlayer) {
         nHits = GameMode12_CountSurfaceHits(nPlayer, gGameMode12Surface);
         GameMode12_GetSurfacePrize(gGameMode12Surface, &nPoints, &nMeterPoints, &nMultiplier);
         if (!GameMode12_IsSurfaceUsedUp(&nPoints, nHits) && nPoints != 0) {
-            return 0;
+            return PSBALLFX_NONE;
         }
     }
-    return 0;
+    return PSBALLFX_NONE;
 }
 
 // The hole is over: each player's points for it are scaled by the score against par, a hole in one
@@ -222,7 +225,8 @@ static void GameMode12_EndHole(void) {
         }
         PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()] =
                 fScoreScale * PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()];
-        GUI_QueueMessage(0, 0x73, PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()], PLAYER(i)->PlayerID);
+        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_SURFACE_POINTS,
+                                PLAYER(i)->nHolePoints[GM_GetCurrentHoleIndex()], PLAYER(i)->PlayerID);
     }
 }
 
@@ -242,7 +246,8 @@ static void GameMode12_EndGame(void) {
             }
             if (gpSaveData[PLAYER(i)->PlayerID].bActive) {
                 if (nMoney) {
-                    GUI_QueueMessage(0, 0x6A, nMoney, PLAYER(i)->PlayerID);
+                    GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_STROKE_PLAY, nMoney,
+                                            PLAYER(i)->PlayerID);
                 }
                 GM_Earnings_AwardMoney(i, nMoney, NULL);
             }
@@ -331,6 +336,6 @@ void GameMode12_ListScoredSurfaces(int nPlayer) {
 // Tells the front end, every frame, that the player's swing is under way.
 static void GameMode12_UpdateSwingUI(int nPlayer) {
     if (gPlayers[nPlayer].swing.nState != SW_IDLE_SWING) {
-        GameMsg_Send(0x36);
+        GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }

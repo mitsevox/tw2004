@@ -7,6 +7,7 @@
 
 #include "golfer.h"
 #include "charstate.h"
+#include "gx.h"
 #include "core/memcard.h"
 #include "frontend/fe.h"
 #include "game/earnings.h"
@@ -28,7 +29,7 @@ static s32 fn_800A270C(MCCardPos* pPos);
 static s32 fn_800A2668(MCCardPos* pPos);
 static s32 fn_800A2740(MCCardPos* pPos);
 
-u32 gDynRenderGXPrimitives[4] = {0x98, 0xA0, 0, 0xB0};
+u32 gDynRenderGXPrimitives[4] = {GX_TRIANGLESTRIP, GX_TRIANGLEFAN, 0, GX_LINESTRIP};
 
 MCOpSet gMCFileTypeOps[MC_NUM_FILETYPES] = {
     {{MC_SaveOptions, MC_LoadOptions, (MCOp)fn_800A1758, fn_800A2630, MC_MemoryRequiredForOptions}},
@@ -192,7 +193,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         if (gpMCWriteImage->uFlags & MC_SAVE_RECORDS) {
             MC_MergeRecords(&gpMCWriteImage->records);
         }
-        fn_8009EF98();
+        MC_ParkSaveImages();
     } else if (gpFrontEnd != NULL) {
         Mem_set(&arg, 0, sizeof(arg));
         UISDoHint(gpFrontEnd->pHandler, 0x86, 1, (s32*)&arg);

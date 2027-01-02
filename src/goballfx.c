@@ -12,8 +12,8 @@ f32       gBallMarkerVerts[BFX_NUM_MARKERS][12];
 u8        gBallMarkerVertColors[BFX_NUM_MARKERS][4][4];
 f32       gBallMarkerTexCoords[BFX_NUM_MARKERS][8];
 ShaderObject gBallMarkerMesh;           // all the markers are drawn through it
-TexEntry* gpBallMarkerTex;              // the "marker" texture
-TexBank*  gpBallMarkerBank;             // and its bank
+TX_STextureGroupTexture* gpBallMarkerTex; // the "marker" texture
+TX_STextureGroup* gpBallMarkerBank;       // and its bank
 u8        gbBallMarkerRestartBuffer;    // the next marker drawn is the frame's first: it replaces what
                                         // the mesh holds
 

@@ -64,8 +64,8 @@ CodeWarrior versions (GameCube)
   separates "1.2.5 or older" from "1.3.2 or newer" without writing any C.
 - **[verified] Float copies.** Copying three floats: GC/1.3.2 loads and stores one at a time;
   GC/2.0 - 2.7 interleave (load, load, store, load, store, store); GC/3.0 loads all then stores all.
-  The interleave needs a `const` source: `Vec3Copy(f32* pSrc, f32* pDst)` gave load/store in turns
-  and the linked DOL failed; `(const f32* pSrc, f32* pDst)` matched (LLObj_Gc.c `Vec3Copy`).
+  The interleave needs a `const` source: `vec4flt_Copy3(f32* pSrc, f32* pDst)` gave load/store in turns
+  and the linked DOL failed; `(const f32* pSrc, f32* pDst)` matched (LLObj_Gc.c `vec4flt_Copy3`).
 - **[verified] Null pointer compare.** GC/2.x and older use an unsigned compare (`cmplwi`), GC/3.0 a signed one (`cmpwi`).
 - **[verified] GC/2.0 vs 2.5+.** Differ when a byte-sized value is masked and then used as an
   index, and in bit-field packing. GC/2.5, 2.6 and 2.7 never differed from each other in our tests.
@@ -233,7 +233,8 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified, EA form] A small constant loop is unrolled after the first CSE**, so its copies'
   constants are not merged with earlier ones: DepthField DF_vDrawBufferToScreen, the two vertices
   as `for (j = 0; j < 2; j++)` (97.88 -> 100). `#pragma opt_unroll_loops off` on one function hands
-  the unroll to the backend (srwi scheme instead of cmpwi 8): GameMode22 GameMode22_DecideWinner (labelled).
+  the unroll to the backend (srwi scheme instead of cmpwi 8). A `PlayerNumber_t` counter does the same
+  without a pragma: GameMode22_DecideWinner.
 - **[verified, fake-match class] A copy in the loop condition extends a parameter's life without a
   copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++)`, statements before the loop
   on pArg: pArg and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
@@ -614,27 +615,27 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Copy a `u16` field to a `u32` local before shifting** it into a pointer offset: plain `slwi`
   instead of `clrlslwi` (SkinMorph SkinMorph_StoreChannel 95 -> 100).
 - **[verified] A 64-bit id packed from u16s**: `u <<= 16; u |= p[i];` gives `slwi; or`
-  (ShaderObjectsData fn_80074A24 67.7 -> 100).
+  (ShaderObjectsData ShaderData_ProcessTextureCmd 67.7 -> 100).
 - **[verified] `int` and `s32` allocate differently, in both directions**: an `s32` parameter where `int`
   fails (GoDynObj DynObj_DrawTargetModels 94 -> 100), `int` locals where `s32` fails (GM_vGetPar5EagleDate 92 -> 100).
 - **[verified] EA's abs is `(v + (v >> 31)) ^ (v >> 31)`** (`srawi; add; xor`); MWCC's `__abs` gives
-  `xor; subf` (ShaderObjectsData fn_80074628).
+  `xor; subf` (ShaderObjectsData ShaderData_ProcessPrimitiveCmd).
 - **[verified] A cast that changes nothing still changes the code:** `(u8)` on a u8 field read reorders
   CodeWarrior's instructions and registers (hlaudtrackseq OnKeyOn, OnPitchRamp: 2 diffs -> 0
   each; the permuter found `& 0xFFu` and `(unsigned int)`, which also work).
 - **[verified, EA form] A byte swap in C, mask first**, `((v & 0xFF000000) >> 24) | ((v & 0xFF0000)
   >> 8) | ((v & 0xFF00) << 8) | ((v & 0xFF) << 24)`, stays rlwinm/rlwimi through allocation and the
   post-RA peephole makes it `stwbrx`: LLPictInt PictInt_Decode 93.26 -> 100 (the shift-first
-  spelling is not recognised at one swap). Mask-first also fixed maddec fn_800B769C's
-  `MAD_ENTRY` (`((u32)v & 0x3FF) << 22`).
+  spelling is not recognised at one swap). Mask-first also fixed maddec madinit's
+  `MAD_MakeEntry` (`((u32)v & 0x3FF) << 22`).
 - **[verified, EA form] CodeWarrior's cast-lvalue post-increment keeps a moving cursor**:
-  `pSection = ((TexSection*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
+  `pSection = ((TX_SFileChukHeader*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
   LLTex TX_spParseTextureGroupFromStream 111 -> 106.
 - **[verified] A `long` (s32) passed to an `int` parameter inside a loop makes the frontend hoist
   `(int)x` into loop-invariant copies** (spilled): `int nSet` gave EA's single register
   (GoShaderObject_Grass_Gc SD_vShaderObject_Grass_Static_Init 265 -> 231). Its last miss was a
   temp's live range: sched750's first-pass model ranked 7628 statement orders by that range, a
-  climb from the best reached 0 (labelled statement-order fake).
+  climb from the best reached 0 (plain C, in an order found by search).
 
 ### Function calls and parameters
 
@@ -684,8 +685,8 @@ The fixes that come up most often. Each points to its full entry below.
   parameter: the function takes something in r3 it never reads (`Physics_GetFeetAngle_RightLeft(Ball*, f32, f32*)`).
 - **[verified] 64-bit arguments skip r4.** `fn(handle, 0, k)` sites where the original sets r5 and
   r6 but never r4 are `fn(handle, (unsigned long long)k)`: a 64-bit integer goes in an aligned
-  register pair (r5:r6). The animation-event lookups (`Character_GetTagTime`, `Character_IsTagSet`,
-  `fn_80062BB0`, `fn_80062B98`) take the 64-bit event id that `FEtm_PackName` packs.
+  register pair (r5:r6). The animation-event lookups (`Character_GetTagTime`, `Character_IsTagValid`,
+  `Character_CheckTag`, `Character_ResetTag`) take the 64-bit event id that `FEtm_PackName` packs.
 - **[verified] A function that returns its pointer argument** keeps r3 untouched and works on a
   copy in another register (`mr r6, r3`); a `void` function advances r3 directly.
 - **[verified] The caller's cast and the prototype's type decide the extension.** A `clrlwi` on
@@ -714,7 +715,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `li r3/r4` missing before a call is not a missing argument**: CW reuses a still-live
   argument register (char Character_SetClubsAndClothes).
 - **[verified] A `(u8)` cast on each argument to an `int` parameter is computed once (CSE)**; a `u8`
-  parameter masks at every call (Particle fn_80094534 91.3 -> 96.4).
+  parameter masks at every call (Particle_DrawParticles 91.3 -> 96.4).
 - **[verified] A call whose result EA ignores is a bare call statement**; assigning it to a later-overwritten
   pointer keeps a dead `mulli`/`add` (FEgolferanim FE_CharPositionOverwrite).
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
@@ -730,7 +731,8 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] EA's vector-scale helpers take the scale first** (TW07 `LLMath_Scale3(float, const float*,
   float*)`): Vec3_Scale / LLMath_Scale fixed in 149 calls; Physics_BallFlying became exact.
 - **[verified] The late `void*` parameter copy also fixes argument-setup order** (hlaudtrackstm
-  Stm_SendSilenceToVoices 84.5 -> 100: memset's `li r4,0` ahead of its size).
+  Stm_SendSilenceToVoices 84.5 -> 100: memset's `li r4,0` ahead of its size). Its plain form is a `void*`
+  parameter: `f(void* pTrack) { TPerf* pperf = pTrack; ...`.
 - **[verified, negative] Parameter order does not move StaticCam_GetFlybyInformation** (all 364
   float placements).
 - **[verified] A callee's parameter order sets its callers' argument schedule**, even when every
@@ -880,13 +882,13 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A `u8` function returning an `int` local** gives the `li; li; clrlwi` join; a `u8` local lets
   CW use `bnelr` (LLDynTex DynTex_IsAsyncLoadingDone 80 -> 100).
 - **[verified] A command reader returning the advanced pointer** wants the advance in its own local or as a
-  post-increment in the `switch` (ShaderObjectsData fn_80074BE0, fn_80074CF4).
+  post-increment in the `switch` (ShaderObjectsData ShaderData_ProcessTexAnimCmd, ShaderData_ProcessBlendModeCmd).
 - **[verified] Early exits:** `if (A || B) return;` compiles B as `bcond; b exit` while separate ifs
   branch straight out (GoCamCont CameraController_CameraCollision); a `blt` to a return block placed after the fall-through
   code is a `goto` to a label after that code (char GetTerrainHeightAndNormal); a duplicated tail is
   written twice (`if (n < 30) { if (x) return 1; return t; } return t;`, fe_craputils UserInfo_IsGolferAvailable).
 - **[verified] A switch's compare tree shows its empty cases**: add `case 0: case 3: break;` to get it
-  (GoAnimalActors ActAnimal_Update, GoLighting fn_8006E7A4); a one-case switch with default gives `beq A; b B`
+  (GoAnimalActors ActAnimal_Update, GoLighting LI_vUseLightingEnvironment); a one-case switch with default gives `beq A; b B`
   where if/else gives `bne` (char_state UpdateSKAState).
 - **[verified] Block-scoped locals per switch case** allocate differently from one function-level local
   (EventInfo PGATourPopup_GetRow_EventInProgress); case labels merged into `default` (`case 3: default:`) reshape the compare
@@ -947,7 +949,7 @@ The fixes that come up most often. Each points to its full entry below.
   inline that returns the address** (`static inline Player* F(int n) { return &gPlayers[fn(n)]; }`):
   BreakLine_Reset 19 diffs -> 0, gbacable Gba_ReadPads 22 -> 11 (then a declaration swap -> 0), Skin
   SKN_SwapDesc 16 -> 7. The same for a value: `eLayout` read through `static inline u16 ReadU16(u16* p,
-  int i)` moved r27 -> r31 (ShaderObjectsData fn_80074628 exact).
+  int i)` moved r27 -> r31 (ShaderObjectsData ShaderData_ProcessPrimitiveCmd exact).
 
 ### Floating point
 
@@ -1006,7 +1008,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A shared product kept in a local sets the `fmadds` operand order** (UMatFlt mat44flt_EulerAngles).
 - **[verified] Angles: write `x / 180.0f * PI`, not `DEG(x)`.** MWCC rounds some `DEG()` products one bit
   off EA's constants (175, -17, -5 degrees); objdiff masks it, constcheck catches it (GoLighting
-  fn_8006EDC0).
+  LI_vInitLightingEnvironment).
 - **[verified] `(int)` before a float-to-u8 conversion** gives `fctiwz` + `clrlwi` (GoComicCam ComicCam_Init9ScreenRapidMode).
 - **[verified] `(u32)` of a float held in a local calls `__cvt_fp2unsigned`**; the same cast of a literal is
   folded (DynChain DynChain_CalcSwaySpeed 75.5 -> 95.4).
@@ -1145,8 +1147,9 @@ The fixes that come up most often. Each points to its full entry below.
   sections cannot do; `#include "char_tex_manager.c"` into char.c (one TU, as TW07's
   golf2_unity.cpp) links it (char Character_LoadTextures). Suspect one when a unit's data starts
   off 8-byte alignment.
-- **[verified] 4-byte `.sbss` gaps before 8-aligned small globals**: `__attribute__((aligned(8)))`
-  on the two u8s links LLTex (labelled fake; likely several EA files there, boundaries at the gaps).
+- **[verified] 4-byte `.sbss` gaps before 8-aligned small globals are file boundaries**: LLTex linked
+  with `__attribute__((aligned(8)))` on two u8s; split at the gaps into ObjCounter, RPN and LLTex it
+  links with plain globals.
 - **[verified] Pool order**: a function static (even block-scope) is emitted when its function
   starts, and an int -> float conversion's constant is pooled after the function's literal
   constants; a function that is never called and uses the constants in EA's order fixes both
@@ -1272,7 +1275,7 @@ Which lever first, by symptom (each has its entry below):
   folds every constant condition and no backend pass removes a compare.
 - **[verified, fake-match class] Volatile loads keep their order in both scheduling passes**, a
   way to pin independent loads the last pass reorders: Stm_Tick 99.10 -> 100 with
-  `((volatile TPerf*)pTrack)->u.stm.pStream` / `.uReadPos` and
+  `((volatile TPerf*)pperf)->u.stm.pStream` / `.uReadPos` and
   `((volatile TStmPlayListEntry*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
   subset: any two of them, or one more (uLength), do not match.
 - **[verified, fake-match class] The "load deletion" pass removes an unused `li` only when
@@ -1356,7 +1359,7 @@ Which lever first, by symptom (each has its entry below):
   merged, a parameter copy excepted), and a copy whose source stays live is not coalesced; a copy's
   destination does not interfere with its direct source. A parameter vreg that dies before the
   first call is always merged with its incoming register (UISScreen fn_8016A2D4, UISApi
-  fn_80169DC4, Particle fn_80094534). The frontend keeps a user copy variable only when its right
+  fn_80169DC4, Particle_DrawParticles). The frontend keeps a user copy variable only when its right
   side is the first occurrence of a CSE'd cast; `int` and `long` casts form one CSE group, `(u8*)`
   another, `unsigned int` none (fn_80169DC4).
 - **[verified, fake-match class] A two-definition phi keeps a hoisted stack address**:
@@ -1398,7 +1401,7 @@ Which lever first, by symptom (each has its entry below):
   phantoms.** A copy is coalesced only into a frontend temp (inline parameters are temps) and only
   if it survives copy propagation (the destination has a second definition): `Calc(f32 x, f32 y)
   { if (x <= y) x = y; return x; }` around an identity `Read(expr)` makes one permanent neighbour
-  per call, which fixed the saved-FPR order of the loop constants: Particle fn_80094534 99.36 ->
+  per call, which fixed the saved-FPR order of the loop constants: Particle_DrawParticles 99.36 ->
   100 (`fRed = Calc(Read(v10 * t + v0), v20)` for each channel; a named copy local does nothing).
 - **[verified] Spill slots are handed out in vreg order** (locals in reverse declaration order),
   so declaration order sets EA's slot map (skalib AnimLib_PlanBank; uiArc's f64 corners). A local
@@ -1419,7 +1422,7 @@ Which lever first, by symptom (each has its entry below):
   height). GoShaderObject_Particle_Gc SD_vShaderObject_Particle_Dynamic_Render; `sched750.py` models it.
 - **[verified] Replay the allocator offline**: mwccdbg's `regalloc-*-pass-1-all/assigned.txt` are
   enough to rebuild the priority list and colouring exactly (all 122 GPRs of LLDynTex DynTex_RecolorTexture,
-  all 98 FPRs of Particle fn_80094534); a search over declaration orders against the replay found
+  all 98 FPRs of Particle_DrawParticles); a search over declaration orders against the replay found
   EA's registers where objdiff-score climbs stalled (DynTex_RecolorTexture aligned 30 -> 4, then exact). `rasim.py` does it.
 - **[verified] One `rlwinm; srawi` fold per basic block per peephole-forward pass, the last one**:
   where EA keeps a srawi, EA's block had later signed candidates (the RGB565 decode written
@@ -1442,10 +1445,10 @@ Which lever first, by symptom (each has its entry below):
   (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals ->
   `gPlayers[nPlayer].clubDirection` and `.strokeDirection` at each call, 6 -> 0.
 - **[verified] Reassigning a variable elsewhere can bring back a copy the frontend folds to a
-  constant**: LLTex RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
+  constant**: RPN RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
   EA's `mr r30,r31`, 98.99 -> 100.
 - **[verified] A `void*` copy stops the AST optimizer's copy propagation** (it rewrote pBlock to
-  pData): Particle Mem_AllocFunc 92.0 -> 100 (`void* pBlock = pData`, the header field's own type).
+  pData): LLMem Mem_AllocFunc 92.0 -> 100 (`void* pBlock = pData`, the header field's own type).
 - **[observed] Unsolved pattern: EA keeps a copy our backend's first copy-propagation pass folds**
   (UISScreen fn_8016AD54, fn_8016ABBC, fn_8016B4D4, fn_8016AEEC, fn_8016A2D4): no flag or form found.
   All five are now exact through levers (the OR lever, the call-result

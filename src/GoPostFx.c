@@ -1,6 +1,6 @@
 // GoPostFx.c: the screen effects drawn over each view: a fade to a color, a motion blur made from
 // the last frame's picture, a focus that colors the view's edges, and the dimming of the whole
-// screen.
+// view.
 
 #include "engine.h"
 #include "core/gameaudio.h"
@@ -9,10 +9,12 @@
 #include "camera.h"
 #include "unsorted/cull.h"
 
-// The screen copy's size: half the 512 x 448 screen.
+// The size of this file's screen copy, and in a round of the shared one (gpScreenCopy): half the screen
+// each way.
 #define POSTFX_COPY_WIDTH  256
 #define POSTFX_COPY_HEIGHT 224
-// The half-size picture under a focus effect.
+// The size gPostFxFocusTexture reads the shared screen copy at, and of the corner of the frame
+// PostFx_DrawFocusScreenCopy draws in, which only a focus with bBlur does, and no caller sets it.
 #define POSTFX_FOCUS_WIDTH  256
 #define POSTFX_FOCUS_HEIGHT 128
 
@@ -26,13 +28,13 @@ static void PostFx_DrawFocusAllViews(void);
 static void PostFx_DrawBlurAllViews(void);
 static void PostFx_DrawFadeAllViews(void);
 static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake);
-static void PostFx_SetUpViewForBlurring(int nField, Camera* pCamera);
-static void PostFx_RestoreViewForBlurring(int nField, Camera* pCamera);
+static void PostFx_SetUpViewForBlurring(int nField, RC_SRenderCtx* pCamera);
+static void PostFx_RestoreViewForBlurring(int nField, RC_SRenderCtx* pCamera);
 static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, int nView, int nField);
 static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVerts, f32* pColor,
                                  f32 fCenterX, f32 fCenterY, f32 fStartX, f32 fStartY, f32 fEndX,
                                  f32 fEndY, f32 fMaxDistance);
-static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera);
+static void PostFx_DrawFocusScreenCopy(int nField, RC_SRenderCtx* pCamera);
 static u8   PostFx_IsDisabled(void);
 
 PostFxFade gPostFxFade[VIEWCONTROLLER_NUM_VIEWS];
@@ -44,7 +46,8 @@ GxTexture gPostFxFocusTexture;
 
 void* gpPostFxScreenCopy;
 
-// Makes room for the screen copy when a round is being set up, and clears every effect.
+// In a round (HwsRender_InitHole, before each hole) makes room for the screen copy; the front end and the
+// start-up screens go without one. Clears every effect.
 void PostFx_Init(void) {
     gpPostFxScreenCopy = NULL;
     if (gSession.nGameType >= GAMESTATE_IG_SETUP && gSession.nGameType <= GAMESTATE_IG_SHUTDOWN) {
@@ -84,12 +87,12 @@ void PostFx_DeInit(void) {
     }
 }
 
-// Fades every view towards color, or stops fading them.
-void PostFx_SetFadeAllViews(u8 on, f32* color) {
+// Fades every view towards pColor, or stops fading them.
+void PostFx_SetFadeAllViews(u8 bOn, f32* pColor) {
     int i;
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
-        PostFx_SetFade(on, i, color);
+        PostFx_SetFade(bOn, i, pColor);
     }
 }
 
@@ -127,7 +130,7 @@ void PostFx_DrawSplitScreenLine(void) {
     f32 aVerts[8][4];
     f32 aColors[8][4];
 
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetDrawFlags(DS_DRAW_BLENDED);
@@ -255,7 +258,7 @@ static void PostFx_DrawFadeAllViews(void) {
     f32 fHeight;
     f32 fWidth;
 
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetDrawFlags(DS_DRAW_BLENDED);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -277,8 +280,8 @@ static void PostFx_DrawFadeAllViews(void) {
             RenderState_SetViewport(RC_spGetCurrentRenderCtx());
             RenderState_SetCameraMatrices();
             RenderState_Flush();
-            RenderView_MakeQuad(aVerts, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
-            RenderView_SetColor(gPostFxFade[i].vColor);
+            PR_vFillVerticesWith2DRect(aVerts, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+            PR_vSetCurrentColor(gPostFxFade[i].vColor);
             PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, NULL, 2);
             gPostFxFade[i].bOn = 0;
         }
@@ -299,7 +302,7 @@ void PostFx_AddTintToFullScreenNow(f32* color) {
     f32 aVerts[8];
     f32 aUVs[8];
 
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderView_SetFullViewport();
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -307,8 +310,8 @@ void PostFx_AddTintToFullScreenNow(f32* color) {
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     RenderState_Flush();
-    RenderView_MakeQuad(aVerts, aUVs, 0.0f, 0.0f, 1.0f, 1.0f);
-    RenderView_SetColor(color);
+    PR_vFillVerticesWith2DRect(aVerts, aUVs, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vSetCurrentColor(color);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, NULL, 2);
     DS_vEnableZBufferUpdate(1);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -316,8 +319,8 @@ void PostFx_AddTintToFullScreenNow(f32* color) {
     RenderState_Flush();
 }
 
-void PostFx_GetFadeColor(int viewController, f32* pOut) {
-    LLMath_CopyVec(gPostFxFade[viewController].vColor, pOut);
+void PostFx_GetFadeColor(int nView, f32* pOut) {
+    LLMath_CopyVec(gPostFxFade[nView].vColor, pOut);
 }
 
 // Draws the last frame's picture over a view at alpha fBlur, moved by up to half of fShake each way.
@@ -334,7 +337,7 @@ static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake) {
     f32 fOffsetX;
     f32 fOffsetY;
 
-    pRect = ((Camera*)ViewController_GetRenderContext(nView))->pRect;
+    pRect = ViewController_GetRenderContext(nView)->pViewport;
     fLeft = pRect->fLeft;
     fTop = pRect->fTop;
     fRight = pRect->fLeft + pRect->fWidth;
@@ -347,7 +350,7 @@ static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetTexture(nField ? &gPostFxScreenTextures[0] : &gPostFxScreenTextures[1]);
-    RenderView_MakeQuad(aVerts, NULL, fLeft, fTop, fRight, fBottom);
+    PR_vFillVerticesWith2DRect(aVerts, NULL, fLeft, fTop, fRight, fBottom);
     aUVs[0] = aVerts[0];
     aUVs[1] = aVerts[1];
     aUVs[4] = aVerts[4];
@@ -362,8 +365,8 @@ static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake) {
     vColor[1] = 0.5f;
     vColor[2] = 0.5f;
     vColor[3] = 1.0f;
-    RenderView_SetColor(vColor);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentColor(vColor);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_Flush();
     // The alpha comes from the stage before: the constant alpha, less where the interface set
     // the screen's alpha; not the picture's own.
@@ -402,25 +405,26 @@ void PostFx_RestoreViewsForBlurring(void) {
 }
 
 // Clears the screen's alpha inside the render context's viewport.
-static void PostFx_SetUpViewForBlurring(int nField, Camera* pCamera) {
-    GxUtil_ClearAlphaRect(1, pCamera->pRect->fLeft, pCamera->pRect->fTop,
-                          pCamera->pRect->fLeft + pCamera->pRect->fWidth,
-                          pCamera->pRect->fTop + pCamera->pRect->fHeight);
+static void PostFx_SetUpViewForBlurring(int nField, RC_SRenderCtx* pCamera) {
+    GxUtil_ClearAlphaRect(1, pCamera->pViewport->fLeft, pCamera->pViewport->fTop,
+                          pCamera->pViewport->fLeft + pCamera->pViewport->fWidth,
+                          pCamera->pViewport->fTop + pCamera->pViewport->fHeight);
 }
 
 // Copies the screen's alpha, and has the next draws go through it.
-static void PostFx_RestoreViewForBlurring(int nField, Camera* pCamera) {
+static void PostFx_RestoreViewForBlurring(int nField, RC_SRenderCtx* pCamera) {
     GxUtil_StartAlphaMask(1);
 }
 
 // Draws a color over a view as a fan from (fCenterX, fCenterY), given as fractions of the view, to
-// its edges: clear at the center, and at the color's own alpha at the farthest corner. No
-// caller sets bBlur, so the textured path never runs.
+// its edges: clear at the center and thicker with the distance from it, up to the color's own alpha at
+// the corner of the screen farthest away. No caller sets bBlur, so the screen copy
+// under the fan is never drawn.
 static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, int nView, int nField) {
     f32 aVerts[POSTFX_FAN_NUM_VERTS][4];
     f32 aUVs[POSTFX_FAN_NUM_VERTS][4];
     f32 aColors[POSTFX_FAN_NUM_VERTS][4];
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     VM_SViewport* pRect;
     f32 fLeft;
     f32 fRight;
@@ -432,7 +436,7 @@ static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, 
     f32 fAlpha;
 
     pCamera = ViewController_GetRenderContext(nView);
-    pRect = pCamera->pRect;
+    pRect = pCamera->pViewport;
     if (bBlur) {
         PostFx_DrawFocusScreenCopy(nField, pCamera);
     }
@@ -452,7 +456,7 @@ static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, 
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetTexture(&gPostFxFocusTexture);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_Flush();
 
     // The distance to the farthest corner of the screen.
@@ -566,9 +570,10 @@ static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVert
     }
 }
 
-// Never runs, as no caller sets bBlur: draws the last frame's picture under a view at half size.
+// Never runs, as no caller sets bBlur: draws the last frame's picture into a POSTFX_FOCUS_WIDTH by
+// POSTFX_FOCUS_HEIGHT corner of the frame, across the view's width and from its top to twice its bottom.
 // nField picks which of the two textures of the same picture is used.
-static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
+static void PostFx_DrawFocusScreenCopy(int nField, RC_SRenderCtx* pCamera) {
     f32 vColor[4];
     f32 aVerts[8];
     f32 aUVs[8];
@@ -578,7 +583,7 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
     f32 fRight;
     f32 fBottom;
 
-    pRect = pCamera->pRect;
+    pRect = pCamera->pViewport;
     fLeft = pRect->fLeft;
     fTop = pRect->fTop;
     fRight = pRect->fLeft + pRect->fWidth;
@@ -588,12 +593,12 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetTexture(nField ? &gPostFxScreenTextures[1] : &gPostFxScreenTextures[0]);
-    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 224, 0, DS_WRITE_ALL,
-                                 RENDERSURFACE_FORMAT_32BIT);
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, 0,
+                                 DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderView_SetScreenSize(POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_UpdateViewport();
-    RenderView_MakeQuad(aVerts, NULL, fLeft, fTop, fRight, 2.0f * fBottom);
+    PR_vFillVerticesWith2DRect(aVerts, NULL, fLeft, fTop, fRight, 2.0f * fBottom);
     aUVs[0] = aVerts[0];
     aUVs[1] = aVerts[1];
     aUVs[4] = aVerts[4];
@@ -602,8 +607,8 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
     vColor[1] = 0.5f;
     vColor[2] = 0.5f;
     vColor[3] = 1.0f;
-    RenderView_SetColor(vColor);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentColor(vColor);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, aUVs, 2);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
@@ -617,10 +622,10 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
 }
 
 // Keeps a half-size copy of the finished frame for the next frame's effects.
-void PostFx_CopyScreen(void) {
+void PostFx_CopyScreenToBuffer(void) {
     if (gpPostFxScreenCopy != NULL) {
         GXSetZMode(0, GX_LEQUAL, 0);
-        GXSetTexCopySrc(0, 0, 2 * POSTFX_COPY_WIDTH, 2 * POSTFX_COPY_HEIGHT);
+        GXSetTexCopySrc(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         GXSetTexCopyDst(POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, GX_TF_RGBA8, 1);
         GXCopyTex(gpPostFxScreenCopy, 0);
         GXPixModeSync();
@@ -632,27 +637,27 @@ void PostFx_SetScreenDimmingPercentage(int viewController, f32 fPercent) {
     gPostFxDimming[viewController] = fPercent;
 }
 
-// Covers the screen in black, by the view's share (0..1) of the tuning's darkening.
-void PostFx_DrawScreenDimming(int viewController) {
+// Covers the view being drawn in black, by its share (0..1) of the tuning's darkening.
+void PostFx_DrawScreenDimming(int nView) {
     f32 vColor[4];
     f32 aVerts[16];    // only the first 8 are used
     f32 fPercent;
 
-    fPercent = gPostFxDimming[viewController];
+    fPercent = gPostFxDimming[nView];
     if (fPercent) {
         vColor[0] = 0.0f;
         vColor[1] = 0.0f;
         vColor[2] = 0.0f;
         vColor[3] = gpCamTuning->fScreenDarkenAlpha * fPercent;
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vEnableZBufferUpdate(0);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
-        RenderView_SetColor(vColor);
+        PR_vSetCurrentColor(vColor);
         RenderState_Flush();
-        RenderView_MakeQuad(aVerts, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+        PR_vFillVerticesWith2DRect(aVerts, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
         PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, NULL, 2);
         DS_vEnableZBufferUpdate(1);
         DS_vSetZBufferMode(DS_COMPARE_LEQUAL);

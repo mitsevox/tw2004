@@ -60,7 +60,7 @@ static void fn_8009CB9C(s32 nPort, s32 nSlot, s32 nSize) {
     gMCUnreadOperationSize = nSize;
 }
 
-// Park the save file images: take the ARAM once, allocate both images, then let fn_8009EF98 copy
+// Park the save file images: take the ARAM once, allocate both images, then let MC_ParkSaveImages copy
 // the first to ARAM and free both.
 void MC_Init(void) {
     gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
@@ -73,7 +73,7 @@ void MC_Init(void) {
     gpMCWriteImage = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 133);
     gpMCUserWriteImage = gpMCWriteImage;
     gpMCReplayWriteImage = gpMCWriteImage;
-    fn_8009EF98();
+    MC_ParkSaveImages();
 }
 
 // Free the icon and banner objects, MC.c's 'eagm' list (MC_FreeEAGameList), the first image and the
@@ -496,7 +496,7 @@ s32 MC_MountCard(s32 nPort, s32 nSlot) {
     return bWasMounted ? MC_ERR_MOUNTED : 0;
 }
 
-// Unmount the card if it is mounted, then park the save file images in ARAM (fn_8009EF98).
+// Unmount the card if it is mounted, then park the save file images in ARAM (MC_ParkSaveImages).
 s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
     s32 nResult;
     int nChan;
@@ -520,7 +520,7 @@ s32 MC_UnmountCard(s32 nPort, s32 nSlot) {
             return MC_ERR_UNKNOWN;
         }
     }
-    fn_8009EF98();
+    MC_ParkSaveImages();
     return 0;
 }
 
@@ -1035,7 +1035,7 @@ u32 fn_8009EF90(void) {
 
 // Park the save file images: copy the first to ARAM, then give the memory back. In game type 6
 // the images are skalib's two lent clip bank areas, which get their own contents back from ARAM.
-void fn_8009EF98(void) {
+void MC_ParkSaveImages(void) {
     if (gpMCReadImage != NULL) {
         gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
         GoARAM_WaitTransfer(GoARAM_CopyToAram(gpMCReadImage, gMCSaveAramAddress, gMCSaveAramSize));

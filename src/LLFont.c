@@ -1,5 +1,6 @@
 // LLFont.c: the font renderer under UFont.c: loads 'sfn ' fonts, sets GX up for text and draws a
-// string's glyphs, turned, aligned, word-wrapped or with a shadow.
+// string's glyphs, turned, aligned, word-wrapped or with a shadow. Also GxUtil_Begin and GxUtil_End, the
+// wrappers for GXBegin and GXEnd.
 
 #include "engine.h"
 #include "gx.h"
@@ -47,73 +48,73 @@ u32 gFontColors[FO_NUM_COLORS] = {
 };
 
 // A character the font has no glyph for is drawn as this one.
-#define FONT_MISSING_GLYPH 0xAC
+#define FO_MISSING_GLYPH 0xAC
 
-static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw, char* sz);
+static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw, char* szText);
 static u32 FO_CalcGradientColor(FO_SFontPacket* pPacket, f32 fXScale, f32 fYScale, f32 fX, f32 fY);
 static void FO_GXSetViewportv(const f32* pViewport);
-static void FO_GXSetTexCoordGen(s32 eDst, s32 eFunc, s32 eSrc, s32 nMtx);
+static void FO_GXSetTexCoordGen(s32 nCoord, s32 nFunc, s32 nSrc, s32 nMtx);
 static void FO_GXEnd(void);
 static void FO_GXTexCoord2f32(f32 fU, f32 fV);
-static void FO_GXColor1u32(s32 nColor);
+static void FO_GXColor1u32(s32 uColor);
 static void FO_GXPosition2f32(f32 fX, f32 fY);
 
 static u8 gbFontWordWrapping;           // FO_WordWrapString is drawing a string's lines
 
 // Byte swaps for a stream stored little-endian.
-#define LLFONT_SWAP32(x) (((u32)(x) >> 24) + (((x) & 0xFF0000) >> 8) + (((x) << 8) & 0xFF0000) + ((x) << 24))
-#define LLFONT_SWAP16(x) ((((x) & 0xFF00) >> 8) + (((x) << 8) & 0xFF00))
+#define FO_SWAP32(x) \
+    (((u32)(x) >> 24) + (((x) & 0xFF0000) >> 8) + (((x) << 8) & 0xFF0000) + ((x) << 24))
+#define FO_SWAP16(x) ((((x) & 0xFF00) >> 8) + (((x) << 8) & 0xFF00))
 
-// fake match: puts 1.0 first among the file's constants.
-static f32 LLFont_StrippedFn(f32 fValue) {
+static f32 FO_OrderConstants(f32 fValue) {  // fake match: never called, orders the float constants
     return fValue + 1.0f;
 }
 
 // Makes a font from an 'sfn ' stream object's data: its glyphs, with their sizes and texture
 // coordinates, and a 4-bit palette texture with the bitmap's rows reordered into GX's 8x8 tiles.
 FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
-    u8* pRec;
+    u8* vpGenPtr;
     u8* pBytes;
-    int k;
-    FO_SFont* pFont;
+    int nByte;
+    FO_SFont* spFont;
     FO_SFontFileHeader* pFile;
     u8* pSrc;
     int nPalette;
     int nRowBytes;
-    LLTexelPair* pDst;
+    FO_SFontTexturePixel* pDst;
     s32 i;
-    int nRow;
-    LLGlyphRec* pGlyphRec;
+    int nTileLine;
+    FO_SFontCharacter* pGlyphRec;
     int nTileCol;
     int nTexHeight;
     int nTileRow;
-    f32 fX;
-    f32 fY;
-    f32 fX1;
-    f32 fY1;
+    f32 fLeftU;
+    f32 fTopV;
+    f32 fRightU;
+    f32 fBotV;
 
     pFile = (FO_SFontFileHeader*)pData;
     pBytes = (u8*)pData;
     if (((FO_SFontFileHeader*)pData)->uFlags > 100) { // flags this high: the bytes are the other way round
-        pFile->nUnread1 = LLFONT_SWAP32(pFile->nUnread1);
-        pFile->nUnread2 = LLFONT_SWAP32(pFile->nUnread2);
-        pFile->nVersion = LLFONT_SWAP16(pFile->nVersion);
-        pFile->nGlyphs = LLFONT_SWAP16(pFile->nGlyphs);
-        pFile->uFlags = LLFONT_SWAP32(pFile->uFlags);
-        pFile->nGlyphsOffset = LLFONT_SWAP32(pFile->nGlyphsOffset);
-        pFile->nUnread3 = LLFONT_SWAP32(pFile->nUnread3);
-        pFile->nBitmapOffset = LLFONT_SWAP32(pFile->nBitmapOffset);
+        pFile->nUnread1 = FO_SWAP32(pFile->nUnread1);
+        pFile->nUnread2 = FO_SWAP32(pFile->nUnread2);
+        pFile->nVersion = FO_SWAP16(pFile->nVersion);
+        pFile->nGlyphs = FO_SWAP16(pFile->nGlyphs);
+        pFile->uFlags = FO_SWAP32(pFile->uFlags);
+        pFile->nGlyphsOffset = FO_SWAP32(pFile->nGlyphsOffset);
+        pFile->nUnread3 = FO_SWAP32(pFile->nUnread3);
+        pFile->nBitmapOffset = FO_SWAP32(pFile->nBitmapOffset);
     }
-    pFont = Circular_MemAllocFunc(sizeof(FO_SFont) + pFile->nGlyphs * sizeof(LLGlyphRec) +
-                            pFile->nGlyphs * sizeof(LLGlyph),
-                        MEMTYPE_LOW, 16, "LLFont.c", 630);
-    pRec = (u8*)(pFont + 1);
-    pFont->pRecs = (LLGlyphRec*)pRec;
-    pRec += pFile->nGlyphs * sizeof(LLGlyphRec);
-    pFont->pGlyphs = (LLGlyph*)pRec;
-    FO_ResetDrawMode(pFont);
+    spFont = Circular_MemAllocFunc(sizeof(FO_SFont) + pFile->nGlyphs * sizeof(FO_SFontCharacter) +
+                                       pFile->nGlyphs * sizeof(FO_SFontCharacterExtra),
+                                   MEMTYPE_LOW, 16, "LLFont.c", 630);
+    vpGenPtr = (u8*)(spFont + 1);
+    spFont->pRecs = (FO_SFontCharacter*)vpGenPtr;
+    vpGenPtr += pFile->nGlyphs * sizeof(FO_SFontCharacter);
+    spFont->pGlyphs = (FO_SFontCharacterExtra*)vpGenPtr;
+    FO_ResetDrawMode(spFont);
     for (i = 0; i < 256; i++) {
-        pFont->apGlyphs[i] = NULL;
+        spFont->apGlyphs[i] = NULL;
     }
     nPalette = 0;
     switch (pFile->uFlags & FO_FONTFILE_PALETTE_MASK) {
@@ -124,43 +125,43 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
         nPalette = 1;
         break;
     }
-    pFont->nPalette = nPalette;
-    pFont->uUnread = pState->aUnreadPaletteWords[nPalette];
+    spFont->nPalette = nPalette;
+    spFont->uUnread = pState->aUnreadPaletteWords[nPalette];
 
     // The glyph records: 12 bytes each from version 200, 11 before.
     pData = pBytes + pFile->nGlyphsOffset;
     for (i = 0; i < pFile->nGlyphs; i++) {
-        pFont->pRecs[i] = *(LLGlyphRec*)pData;
+        spFont->pRecs[i] = *(FO_SFontCharacter*)pData;
         if (pFile->nVersion >= 200) {
             pData = (u8*)pData + 12;
         } else {
             pData = (u8*)pData + 11;
         }
-        pGlyphRec = &pFont->pRecs[i];
-        pFont->apGlyphs[pGlyphRec->aCode[0] + ((pGlyphRec->aCode[1] << 8) & 0xFF00u)] = &pFont->pGlyphs[i];
+        pGlyphRec = &spFont->pRecs[i];
+        spFont->apGlyphs[pGlyphRec->aCode[0] + ((pGlyphRec->aCode[1] << 8) & 0xFF00u)] = &spFont->pGlyphs[i];
     }
 
     pBytes += pFile->nBitmapOffset;
-    Mem_cpy(&pFont->bitmap, pBytes, sizeof(LLFontBitmap));
-    pFont->bitmap.nWidth = LLFONT_SWAP16(pFont->bitmap.nWidth);
-    pFont->bitmap.nHeight = LLFONT_SWAP16(pFont->bitmap.nHeight);
-    pFont->bitmap.nUnread1 = LLFONT_SWAP16(pFont->bitmap.nUnread1);
-    pFont->bitmap.nUnread2 = LLFONT_SWAP16(pFont->bitmap.nUnread2);
-    pFont->bitmap.nUnread3 = LLFONT_SWAP16(pFont->bitmap.nUnread3);
-    pFont->bitmap.nUnread4 = LLFONT_SWAP16(pFont->bitmap.nUnread4);
-    nRowBytes = (pFont->bitmap.nWidth + 7) / 8 * 8 / 2;
-    nTexHeight = (pFont->bitmap.nHeight + 7) / 8 * 8;
-    pFont->pTexels = Circular_MemAllocFunc(nRowBytes * nTexHeight, MEMTYPE_LOW, 32, "LLFont.c", 795);
+    Mem_cpy(&spFont->bitmap, pBytes, sizeof(FO_SFontShape));
+    spFont->bitmap.nWidth = FO_SWAP16(spFont->bitmap.nWidth);
+    spFont->bitmap.nHeight = FO_SWAP16(spFont->bitmap.nHeight);
+    spFont->bitmap.nUnread1 = FO_SWAP16(spFont->bitmap.nUnread1);
+    spFont->bitmap.nUnread2 = FO_SWAP16(spFont->bitmap.nUnread2);
+    spFont->bitmap.nUnread3 = FO_SWAP16(spFont->bitmap.nUnread3);
+    spFont->bitmap.nUnread4 = FO_SWAP16(spFont->bitmap.nUnread4);
+    nRowBytes = (spFont->bitmap.nWidth + 7) / 8 * 8 / 2;
+    nTexHeight = (spFont->bitmap.nHeight + 7) / 8 * 8;
+    spFont->pTexels = Circular_MemAllocFunc(nRowBytes * nTexHeight, MEMTYPE_LOW, 32, "LLFont.c", 795);
 
     // Rows of texels (two per byte, first in the high nibble) become 8x8 tiles, first texel low.
-    pDst = pFont->pTexels;
+    pDst = spFont->pTexels;
     for (nTileRow = 0; nTileRow < nTexHeight / 8; nTileRow++) {
         for (nTileCol = 0; nTileCol < nRowBytes / 4; nTileCol++) {
-            pSrc = pBytes + sizeof(LLFontBitmap);
-            pSrc += pFont->bitmap.nWidth / 2 * (nTileRow * 8) + nTileCol * 4;
-            for (nRow = 0; nRow < 8; nRow++) {
-                for (k = 0; k < 4; k++) {
-                    if (nTileCol * 4 + k >= pFont->bitmap.nWidth) {
+            pSrc = pBytes + sizeof(FO_SFontShape);
+            pSrc += spFont->bitmap.nWidth / 2 * (nTileRow * 8) + nTileCol * 4;
+            for (nTileLine = 0; nTileLine < 8; nTileLine++) {
+                for (nByte = 0; nByte < 4; nByte++) {
+                    if (nTileCol * 4 + nByte >= spFont->bitmap.nWidth) {
                         pDst->nFirst = 0;
                         pDst->nSecond = 0;
                     } else {
@@ -169,42 +170,42 @@ FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState) {
                     }
                     pDst++;
                 }
-                pSrc += pFont->bitmap.nWidth / 2 - 4;
+                pSrc += spFont->bitmap.nWidth / 2 - 4;
             }
         }
     }
 
-    pFont->nUnread2 = 0;
-    pFont->nUnread3 = 0;
-    pFont->nUnreadWidth1 = pFont->bitmap.nWidth;
-    pFont->nUnreadWidth2 = pFont->bitmap.nWidth;
-    pFont->nUnreadHeight = pFont->bitmap.nHeight;
+    spFont->nUnread2 = 0;
+    spFont->nUnread3 = 0;
+    spFont->nUnreadWidth1 = spFont->bitmap.nWidth;
+    spFont->nUnreadWidth2 = spFont->bitmap.nWidth;
+    spFont->nUnreadHeight = spFont->bitmap.nHeight;
     for (i = 0; i < pFile->nGlyphs; i++) {
-        pFont->pGlyphs[i].pRec = &pFont->pRecs[i];
-        pGlyphRec = &pFont->pRecs[i];
-        fX = pGlyphRec->aX[0] + ((pGlyphRec->aX[1] & 0xFFu) << 8);
-        fX1 = fX + pGlyphRec->nWidth;
-        fY = pGlyphRec->aY[0] + ((pGlyphRec->aY[1] & 0xFFu) << 8);
-        fY1 = fY + pGlyphRec->nHeight;
-        fX /= nRowBytes * 2;
-        fX1 /= nRowBytes * 2;
-        fY /= nTexHeight;
-        fY1 /= nTexHeight;
-        pFont->pGlyphs[i].fU0 = fX;
-        pFont->pGlyphs[i].fU1 = fX1;
-        pFont->pGlyphs[i].fV0 = fY;
-        pFont->pGlyphs[i].fV1 = fY1;
-        pFont->pGlyphs[i].fAdvance = pFont->pRecs[i].nAdvance / (f32)SCREEN_WIDTH;
-        pFont->pGlyphs[i].fOffsetX = pFont->pRecs[i].nOffsetX / (f32)SCREEN_WIDTH;
-        pFont->pGlyphs[i].fOffsetY = pFont->pRecs[i].nOffsetY / (f32)SCREEN_HEIGHT;
-        pFont->pGlyphs[i].fWidth = pFont->pRecs[i].nWidth / (f32)SCREEN_WIDTH;
-        pFont->pGlyphs[i].fHeight = pFont->pRecs[i].nHeight / (f32)SCREEN_HEIGHT;
+        spFont->pGlyphs[i].pRec = &spFont->pRecs[i];
+        pGlyphRec = &spFont->pRecs[i];
+        fLeftU = pGlyphRec->aX[0] + ((pGlyphRec->aX[1] & 0xFFu) << 8);
+        fRightU = fLeftU + pGlyphRec->nWidth;
+        fTopV = pGlyphRec->aY[0] + ((pGlyphRec->aY[1] & 0xFFu) << 8);
+        fBotV = fTopV + pGlyphRec->nHeight;
+        fLeftU /= nRowBytes * 2;
+        fRightU /= nRowBytes * 2;
+        fTopV /= nTexHeight;
+        fBotV /= nTexHeight;
+        spFont->pGlyphs[i].fU0 = fLeftU;
+        spFont->pGlyphs[i].fU1 = fRightU;
+        spFont->pGlyphs[i].fV0 = fTopV;
+        spFont->pGlyphs[i].fV1 = fBotV;
+        spFont->pGlyphs[i].fAdvance = spFont->pRecs[i].nAdvance / (f32)SCREEN_WIDTH;
+        spFont->pGlyphs[i].fOffsetX = spFont->pRecs[i].nOffsetX / (f32)SCREEN_WIDTH;
+        spFont->pGlyphs[i].fOffsetY = spFont->pRecs[i].nOffsetY / (f32)SCREEN_HEIGHT;
+        spFont->pGlyphs[i].fWidth = spFont->pRecs[i].nWidth / (f32)SCREEN_WIDTH;
+        spFont->pGlyphs[i].fHeight = spFont->pRecs[i].nHeight / (f32)SCREEN_HEIGHT;
     }
-    pFont->fLineHeight = pFile->nLineHeight / (f32)SCREEN_HEIGHT;
-    pFont->nUnread1 = 0;
-    GXInitTexObjCI(&pFont->tex, pFont->pTexels, nRowBytes * 2, nTexHeight, GX_TF_C4, GX_CLAMP, GX_CLAMP, 0,
+    spFont->fLineHeight = pFile->nLineHeight / (f32)SCREEN_HEIGHT;
+    spFont->nUnread1 = 0;
+    GXInitTexObjCI(&spFont->tex, spFont->pTexels, nRowBytes * 2, nTexHeight, GX_TF_C4, GX_CLAMP, GX_CLAMP, 0,
                    GX_TLUT0);
-    return pFont;
+    return spFont;
 }
 
 // Builds the glyph palettes' GX colors (the alpha doubled from the table's 0x80 scale, the gray level
@@ -237,9 +238,9 @@ static void FO_FreeFontTexture(FO_SFont* pFont) {
     }
 }
 
-void FO_vFreeFont(FO_SFont* pFont) {
-    FO_FreeFontTexture(pFont);
-    Circular_MemFreeFunc(pFont);
+void FO_vFreeFont(FO_SFont* spFont_p) {
+    FO_FreeFontTexture(spFont_p);
+    Circular_MemFreeFunc(spFont_p);
 }
 
 // Sets GX up to draw text in 2D: each vertex a position, a color and texture coordinates, no culling
@@ -291,339 +292,348 @@ void FO_InitFontTexture(FO_SFont* pFont, UFontState* pState) {
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
 }
 
-// fake match: an inline that returns its argument, for the operands' order in two multiplies.
-static inline f32 FO_SameValue(f32 fValue) {
+static inline f32 FO_SameValue(f32 fValue) {    // fake match: returns its argument, orders a multiply
     return fValue;
 }
 
-// Draws sz (NULL: the packet's own text) in pFont with pPacket's settings, a textured quad a
+// Draws chpOverString_p (NULL: the packet's own text) with the packet's settings, a textured quad a
 // character. With bWordWrap set FO_WordWrapString calls back here a line at a time. A shadow is the
 // same text drawn first, moved and in the shadow's color.
-void FO_vAddPacketToFontSequence(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz) {
+void FO_vAddPacketToFontSequence(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* chpOverString_p) {
     f32 fX1;
     f32 fY1;
-    LLGlyph* pGlyph;
-    char* p;
+    FO_SFontCharacterExtra* spCharacterExtra;
+    char* chpString;
     f32 fY0;
-    f32 fOffX;
+    f32 fStdVpOffsetX;
     f32 fX2;
     f32 fY2;
     f32 fX0;
-    f32 fLeft;
-    f32 fTop;
-    f32 fWidth;
-    f32 fScaleX;
-    f32 fAdvance;
-    f32 fScaleY;
-    f32 fGradX;
-    u32 uColor;
-    u8 bMeasured;
-    f32 fGradY;
-    f32 fX;
-    f32 fOffY;
-    f32 fRun;
+    f32 fCurStdVpPosX;
+    f32 fCurStdVpPosY;
+    f32 fStringSize;
+    f32 fStdWidthScaleFactor;
+    f32 fScaledStdVpAdvance;
+    f32 fStdHeightScaleFactor;
+    f32 fGradientXScale;
+    u32 uiCurColor;
+    u8 boStringSizeUpToDate;
+    f32 fGradientYScale;
+    f32 fCurPosX;
+    f32 fStdVpOffsetY;
+    f32 fTextX;
     f32 fSin;
     f32 fSavedY;
     f32 fNegSin;
-    f32 fAdvScale;
-    f32 fGX1;
+    f32 fSpacingScaleFactor;
+    f32 fGlyphRight;
     f32 fX3;
-    f32 fY;
-    f32 fAlignX;
+    f32 fCurPosY;
+    f32 fMoveRatioX;
     f32 fCos;
     f32 fY3;
-    f32 fRight;
-    f32 fBottom;
+    f32 fOffsetX;
+    f32 fOffsetY;
+    f32 fWidthX;
+    f32 fWidthY;
+    f32 fTextHeight;
     f32 fHeightY;
     s32 nSaved;
-    s32 nSavedFont;
-    GXColor uSavedColor;
-    f32 fGY1;
-    f32 fAlignY;
-    f32 fGX0;
-    f32 fGY0;
+    s32 nSavedColor;
+    GXColor savedColor;
+    f32 fGlyphBottom;
+    f32 fMoveRatioY;
+    f32 fGlyphLeft;
+    f32 fGlyphTop;
     f32 fSavedX;
-    f32 fSizeX;
-    f32 fSizeY;
+    f32 fWidthScaleFactor;
+    f32 fHeightScaleFactor;
 
-    if (pPacket->bWordWrap != 0 && gbFontWordWrapping == 0) {
+    if (spPacket_p->bWordWrap != 0 && gbFontWordWrapping == 0) {
         gbFontWordWrapping = 1;
-        FO_WordWrapString(pFont, pPacket, 1, (sz == NULL) ? pPacket->szText : sz);
+        FO_WordWrapString(spFont_p, spPacket_p, 1,
+                          (chpOverString_p == NULL) ? spPacket_p->szText : chpOverString_p);
         gbFontWordWrapping = 0;
         return;
     }
-    if (pPacket->uTextFlags & FO_TEXT_SHADOW) {
-        uSavedColor = pPacket->color;
-        nSavedFont = pPacket->nColor;
-        fSavedX = pPacket->fX;
-        fSavedY = pPacket->fY;
-        pPacket->nColor = pPacket->nShadowColor;
-        pPacket->color = pPacket->shadowColor;
-        pPacket->fX = pPacket->fX + pPacket->fShadowOffsetX;
-        pPacket->fY = pPacket->fY + pPacket->fShadowOffsetY;
-        pPacket->uTextFlags &= ~FO_TEXT_SHADOW;
-        FO_vAddPacketToFontSequence(pFont, pPacket, sz);
-        pPacket->nColor = nSavedFont;
-        pPacket->color = uSavedColor;
-        pPacket->fX = fSavedX;
-        pPacket->fY = fSavedY;
-        pPacket->uTextFlags |= FO_TEXT_SHADOW;
+    if (spPacket_p->uTextFlags & FO_TEXT_SHADOW) {
+        savedColor = spPacket_p->color;
+        nSavedColor = spPacket_p->nColor;
+        fSavedX = spPacket_p->fX;
+        fSavedY = spPacket_p->fY;
+        spPacket_p->nColor = spPacket_p->nShadowColor;
+        spPacket_p->color = spPacket_p->shadowColor;
+        spPacket_p->fX = spPacket_p->fX + spPacket_p->fShadowOffsetX;
+        spPacket_p->fY = spPacket_p->fY + spPacket_p->fShadowOffsetY;
+        spPacket_p->uTextFlags &= ~FO_TEXT_SHADOW;
+        FO_vAddPacketToFontSequence(spFont_p, spPacket_p, chpOverString_p);
+        spPacket_p->nColor = nSavedColor;
+        spPacket_p->color = savedColor;
+        spPacket_p->fX = fSavedX;
+        spPacket_p->fY = fSavedY;
+        spPacket_p->uTextFlags |= FO_TEXT_SHADOW;
     }
-    if (sz != NULL) {
-        p = sz;
+    if (chpOverString_p != NULL) {
+        chpString = chpOverString_p;
     } else {
-        p = pPacket->szText;
+        chpString = spPacket_p->szText;
     }
-    fAlignX = 0.0f;
-    bMeasured = 0;
-    fAlignY = fAlignX;
-    fSizeY = pPacket->fHeightScale;
-    fSizeX = pPacket->fWidthScale;
-    fScaleX = pPacket->nAreaWidth * fSizeX;
-    fScaleY = pPacket->fScreenScaleY * (pPacket->nAreaHeight * fSizeY);
-    if (pPacket->uTextFlags & FO_TEXT_X_MASK) {
-        fWidth = FO_fComputeStringSize(pFont, pPacket, p);
-        bMeasured = 1;
-        if (pPacket->uTextFlags & FO_TEXT_RIGHT) {
-            fAlignX = 1.0f;
-        } else if (pPacket->uTextFlags & FO_TEXT_CENTER_X) {
-            fAlignX = 0.5f;
-        } else if (pPacket->uTextFlags & FO_TEXT_ALIGN_POINT_X) {
-            fAlignX = pPacket->fAlignPointX;
+    fMoveRatioX = 0.0f;
+    boStringSizeUpToDate = 0;
+    fMoveRatioY = fMoveRatioX;
+    fHeightScaleFactor = spPacket_p->fHeightScale;
+    fWidthScaleFactor = spPacket_p->fWidthScale;
+    fStdWidthScaleFactor = spPacket_p->nAreaWidth * fWidthScaleFactor;
+    fStdHeightScaleFactor = spPacket_p->fScreenScaleY * (spPacket_p->nAreaHeight * fHeightScaleFactor);
+    if (spPacket_p->uTextFlags & FO_TEXT_X_MASK) {
+        fStringSize = FO_fComputeStringSize(spFont_p, spPacket_p, chpString);
+        boStringSizeUpToDate = 1;
+        if (spPacket_p->uTextFlags & FO_TEXT_RIGHT) {
+            fMoveRatioX = 1.0f;
+        } else if (spPacket_p->uTextFlags & FO_TEXT_CENTER_X) {
+            fMoveRatioX = 0.5f;
+        } else if (spPacket_p->uTextFlags & FO_TEXT_ALIGN_POINT_X) {
+            fMoveRatioX = spPacket_p->fAlignPointX;
         }
     }
-    if (pPacket->uTextFlags & FO_TEXT_Y_MASK) {
-        if (pPacket->uTextFlags & FO_TEXT_BOTTOM) {
-            fAlignY = 1.0f;
-        } else if (pPacket->uTextFlags & FO_TEXT_CENTER_Y) {
-            fAlignY = 0.5f;
-        } else if (pPacket->uTextFlags & FO_TEXT_ALIGN_POINT_Y) {
-            fAlignY = pPacket->fAlignPointY;
+    if (spPacket_p->uTextFlags & FO_TEXT_Y_MASK) {
+        if (spPacket_p->uTextFlags & FO_TEXT_BOTTOM) {
+            fMoveRatioY = 1.0f;
+        } else if (spPacket_p->uTextFlags & FO_TEXT_CENTER_Y) {
+            fMoveRatioY = 0.5f;
+        } else if (spPacket_p->uTextFlags & FO_TEXT_ALIGN_POINT_Y) {
+            fMoveRatioY = spPacket_p->fAlignPointY;
         }
     }
-    fX = pPacket->fX;
-    fY = pPacket->fY;
-    if (0.0f != pPacket->fAngle) {
-        fSin = sinf(pPacket->fAngle);
-        fCos = cosf(pPacket->fAngle);
-        if (0.0f != fAlignX) {
-            fWidth = FO_fComputeStringSize(pFont, pPacket, p);
-            bMeasured = 1;
-            fX -= fCos * (fWidth * fAlignX);
-            fY += fSin * (fWidth * fAlignX);
+    fCurPosX = spPacket_p->fX;
+    fCurPosY = spPacket_p->fY;
+    if (0.0f != spPacket_p->fAngle) {
+        fSin = sinf(spPacket_p->fAngle);
+        fCos = cosf(spPacket_p->fAngle);
+        if (0.0f != fMoveRatioX) {
+            fStringSize = FO_fComputeStringSize(spFont_p, spPacket_p, chpString);
+            boStringSizeUpToDate = 1;
+            fCurPosX -= fCos * (fStringSize * fMoveRatioX);
+            fCurPosY += fSin * (fStringSize * fMoveRatioX);
         }
-        fBottom = pFont->fLineHeight * fSizeY;
-        fX -= fSin * (fBottom * fAlignY);
-        fY -= fCos * (fBottom * fAlignY);
+        fTextHeight = spFont_p->fLineHeight * fHeightScaleFactor;
+        fCurPosX -= fSin * (fTextHeight * fMoveRatioY);
+        fCurPosY -= fCos * (fTextHeight * fMoveRatioY);
     } else {
-        if (0.0f != fAlignX) {
-            fWidth = FO_fComputeStringSize(pFont, pPacket, p);
-            bMeasured = 1;
-            fX -= fWidth * fAlignX;
+        if (0.0f != fMoveRatioX) {
+            fStringSize = FO_fComputeStringSize(spFont_p, spPacket_p, chpString);
+            boStringSizeUpToDate = 1;
+            fCurPosX -= fStringSize * fMoveRatioX;
         }
-        fBottom = pFont->fLineHeight * fSizeY;
-        fY -= fBottom * fAlignY;
+        fTextHeight = spFont_p->fLineHeight * fHeightScaleFactor;
+        fCurPosY -= fTextHeight * fMoveRatioY;
     }
-    fRun = 0.0f;
-    fAdvScale = pPacket->fSpacingScale;
-    fLeft = fX * pPacket->nAreaWidth + pPacket->nAreaLeft;
-    fTop = pPacket->nAreaTop * pPacket->fScreenScaleY +
-           (pPacket->fScreenScaleY * (fY * pPacket->nAreaHeight) + (0.5f - 0.5f * pPacket->fScreenScaleY));
-    if (pPacket->uGradientFlags != 0) {
-        if (!bMeasured && pPacket->uGradientFlags != 0) {
-            fWidth = FO_fComputeStringSize(pFont, pPacket, p);
+    fTextX = 0.0f;
+    fSpacingScaleFactor = spPacket_p->fSpacingScale;
+    fCurStdVpPosX = fCurPosX * spPacket_p->nAreaWidth + spPacket_p->nAreaLeft;
+    fCurStdVpPosY = spPacket_p->nAreaTop * spPacket_p->fScreenScaleY +
+                    (spPacket_p->fScreenScaleY * (fCurPosY * spPacket_p->nAreaHeight) +
+                     (0.5f - 0.5f * spPacket_p->fScreenScaleY));
+    if (spPacket_p->uGradientFlags != 0) {
+        if (!boStringSizeUpToDate && spPacket_p->uGradientFlags != 0) {
+            fStringSize = FO_fComputeStringSize(spFont_p, spPacket_p, chpString);
         }
-        fGradX = 1.0f / (fWidth / fSizeX);
-        fGradY = 1.0f / pFont->fLineHeight;
+        fGradientXScale = 1.0f / (fStringSize / fWidthScaleFactor);
+        fGradientYScale = 1.0f / spFont_p->fLineHeight;
     }
-    if (pPacket->nColor == FO_COLOR_CUSTOM) {
-        uColor = *(u32*)&pPacket->color;
+    if (spPacket_p->nColor == FO_COLOR_CUSTOM) {
+        uiCurColor = *(u32*)&spPacket_p->color;
     } else {
-        uColor = gFontColors[pPacket->nColor];
+        uiCurColor = gFontColors[spPacket_p->nColor];
     }
-    nSaved = pFont->nSaved;
+    nSaved = spFont_p->nSaved;
     fNegSin = -fSin;
-    for (;; p++) {
-        if (*p == '\0') {
+    for (;; chpString++) {
+        if (*chpString == '\0') {
             break;
         }
-        pGlyph = pFont->apGlyphs[(u8)*p];
-        if (pGlyph == NULL) {
-            pGlyph = pFont->apGlyphs[FONT_MISSING_GLYPH];
-            if (pGlyph == NULL) {
+        spCharacterExtra = spFont_p->apGlyphs[(u8)*chpString];
+        if (spCharacterExtra == NULL) {
+            spCharacterExtra = spFont_p->apGlyphs[FO_MISSING_GLYPH];
+            if (spCharacterExtra == NULL) {
                 continue;
             }
         }
-        fOffX = pGlyph->fOffsetX * fScaleX;
-        fOffY = pGlyph->fOffsetY * fScaleY;
-        if (*p != ' ') {
-            switch (pFont->nDrawMode) {
+        fStdVpOffsetX = spCharacterExtra->fOffsetX * fStdWidthScaleFactor;
+        fStdVpOffsetY = spCharacterExtra->fOffsetY * fStdHeightScaleFactor;
+        if (*chpString != ' ') {
+            switch (spFont_p->nDrawMode) {
             case FO_DRAW_PLAIN:
                 GxUtil_Begin(GX_QUADS, GX_VTXFMT7, 4);
-                fX0 = fLeft + fOffX;
-                fY0 = fTop + fOffY;
+                fX0 = fCurStdVpPosX + fStdVpOffsetX;
+                fY0 = fCurStdVpPosY + fStdVpOffsetY;
                 FO_GXPosition2f32(fX0, fY0);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU0, pGlyph->fV0);
-                FO_GXPosition2f32(pGlyph->fWidth * fScaleX + fX0, fY0);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU1, pGlyph->fV0);
-                FO_GXPosition2f32(pGlyph->fWidth * fScaleX + fX0, pGlyph->fHeight * fScaleY + fY0);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU1, pGlyph->fV1);
-                FO_GXPosition2f32(fX0, pGlyph->fHeight * fScaleY + fY0);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU0, pGlyph->fV1);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU0, spCharacterExtra->fV0);
+                FO_GXPosition2f32(spCharacterExtra->fWidth * fStdWidthScaleFactor + fX0, fY0);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU1, spCharacterExtra->fV0);
+                FO_GXPosition2f32(spCharacterExtra->fWidth * fStdWidthScaleFactor + fX0,
+                                  spCharacterExtra->fHeight * fStdHeightScaleFactor + fY0);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU1, spCharacterExtra->fV1);
+                FO_GXPosition2f32(fX0, spCharacterExtra->fHeight * fStdHeightScaleFactor + fY0);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU0, spCharacterExtra->fV1);
                 GxUtil_End();
                 break;
             case FO_DRAW_TURNED:
-                if (0.0f != pPacket->fAngle) {
-                    fOffX = fSin * pGlyph->fOffsetY + fCos * pGlyph->fOffsetX;
-                    fX0 = fOffX * fScaleX + fLeft;
-                    fOffY = fCos * pGlyph->fOffsetY - fSin * pGlyph->fOffsetX;
-                    fY0 = fOffY * fScaleY + fTop;
-                    fRight = fCos * pGlyph->fWidth;
-                    fX1 = fRight * fScaleX + fX0;
-                    fBottom = fNegSin * pGlyph->fWidth;
-                    fY1 = fBottom * fScaleY + fY0;
-                    fX3 = fX0 + fSin * pGlyph->fHeight * FO_SameValue(fScaleX);
-                    fHeightY = fCos * pGlyph->fHeight;
-                    fY2 = fY1 + fHeightY * fScaleY;
-                    fX2 = fX1 + fSin * pGlyph->fHeight * FO_SameValue(fScaleX);
-                    fY3 = fY0 + fHeightY * fScaleY;
+                if (0.0f != spPacket_p->fAngle) {
+                    fOffsetX = fSin * spCharacterExtra->fOffsetY + fCos * spCharacterExtra->fOffsetX;
+                    fX0 = fOffsetX * fStdWidthScaleFactor + fCurStdVpPosX;
+                    fOffsetY = fCos * spCharacterExtra->fOffsetY - fSin * spCharacterExtra->fOffsetX;
+                    fY0 = fOffsetY * fStdHeightScaleFactor + fCurStdVpPosY;
+                    fWidthX = fCos * spCharacterExtra->fWidth;
+                    fX1 = fWidthX * fStdWidthScaleFactor + fX0;
+                    fWidthY = fNegSin * spCharacterExtra->fWidth;
+                    fY1 = fWidthY * fStdHeightScaleFactor + fY0;
+                    fX3 = fX0 + fSin * spCharacterExtra->fHeight * FO_SameValue(fStdWidthScaleFactor);
+                    fHeightY = fCos * spCharacterExtra->fHeight;
+                    fY2 = fY1 + fHeightY * fStdHeightScaleFactor;
+                    fX2 = fX1 + fSin * spCharacterExtra->fHeight * FO_SameValue(fStdWidthScaleFactor);
+                    fY3 = fY0 + fHeightY * fStdHeightScaleFactor;
                 } else {
-                    fX0 = fLeft + fOffX;
-                    fY0 = fTop + fOffY;
-                    fX2 = pGlyph->fWidth * fScaleX + fX0;
+                    fX0 = fCurStdVpPosX + fStdVpOffsetX;
+                    fY0 = fCurStdVpPosY + fStdVpOffsetY;
+                    fX2 = spCharacterExtra->fWidth * fStdWidthScaleFactor + fX0;
                     fX3 = fX0;
-                    fY2 = pGlyph->fHeight * fScaleY + fY0;
+                    fY2 = spCharacterExtra->fHeight * fStdHeightScaleFactor + fY0;
                     fY1 = fY0;
                     fX1 = fX2;
                     fY3 = fY2;
                 }
-                if (pPacket->uGradientFlags != 0) {
-                    // The gradient's colors are worked out but not used.
-                    if (pPacket->uGradientFlags & FO_GRADIENT_PER_GLYPH) {
-                        f32 fZero = 0.0f;
-                        f32 fGYMid;
-                        fGYMid = fZero + pGlyph->fOffsetY;
-                        FO_CalcGradientColor(pPacket, fGradX, fGradY,
-                                             0.5f * pGlyph->fWidth + (fRun + pGlyph->fOffsetX),
-                                             0.5f * pGlyph->fHeight + fGYMid);
+                if (spPacket_p->uGradientFlags != 0) {
+                    // No text has a gradient, and the colors worked out here are not used.
+                    if (spPacket_p->uGradientFlags & FO_GRADIENT_PER_GLYPH) {
+                        f32 fTextY = 0.0f;
+                        fGlyphTop = fTextY + spCharacterExtra->fOffsetY;
+                        FO_CalcGradientColor(
+                            spPacket_p, fGradientXScale, fGradientYScale,
+                            0.5f * spCharacterExtra->fWidth + (fTextX + spCharacterExtra->fOffsetX),
+                            0.5f * spCharacterExtra->fHeight + fGlyphTop);
                     } else {
-                        f32 fZero = 0.0f;
-                        fGX0 = fRun + pGlyph->fOffsetX;
-                        fGX1 = fGX0 + pGlyph->fWidth;
-                        fGY0 = fZero + pGlyph->fOffsetY;
-                        fGY1 = fGY0 + pGlyph->fHeight;
+                        f32 fTextY = 0.0f;
+                        fGlyphLeft = fTextX + spCharacterExtra->fOffsetX;
+                        fGlyphRight = fGlyphLeft + spCharacterExtra->fWidth;
+                        fGlyphTop = fTextY + spCharacterExtra->fOffsetY;
+                        fGlyphBottom = fGlyphTop + spCharacterExtra->fHeight;
 
-                        FO_CalcGradientColor(pPacket, fGradX, fGradY, fGX0, fGY0);
-                        FO_CalcGradientColor(pPacket, fGradX, fGradY, fGX1, fGY0);
-                        FO_CalcGradientColor(pPacket, fGradX, fGradY, fGX0, fGY1);
-                        FO_CalcGradientColor(pPacket, fGradX, fGradY, fGX1, fGY1);
+                        FO_CalcGradientColor(spPacket_p, fGradientXScale, fGradientYScale, fGlyphLeft,
+                                             fGlyphTop);
+                        FO_CalcGradientColor(spPacket_p, fGradientXScale, fGradientYScale, fGlyphRight,
+                                             fGlyphTop);
+                        FO_CalcGradientColor(spPacket_p, fGradientXScale, fGradientYScale, fGlyphLeft,
+                                             fGlyphBottom);
+                        FO_CalcGradientColor(spPacket_p, fGradientXScale, fGradientYScale, fGlyphRight,
+                                             fGlyphBottom);
                     }
                 }
                 GxUtil_Begin(GX_QUADS, GX_VTXFMT7, 4);
                 FO_GXPosition2f32(fX0, fY0);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU0, pGlyph->fV0);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU0, spCharacterExtra->fV0);
                 FO_GXPosition2f32(fX1, fY1);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU1, pGlyph->fV0);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU1, spCharacterExtra->fV0);
                 FO_GXPosition2f32(fX2, fY2);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU1, pGlyph->fV1);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU1, spCharacterExtra->fV1);
                 FO_GXPosition2f32(fX3, fY3);
-                FO_GXColor1u32(uColor);
-                FO_GXTexCoord2f32(pGlyph->fU0, pGlyph->fV1);
+                FO_GXColor1u32(uiCurColor);
+                FO_GXTexCoord2f32(spCharacterExtra->fU0, spCharacterExtra->fV1);
                 GxUtil_End();
                 break;
             }
-            pFont->nUnreadGlyphsDrawn++;
+            spFont_p->nUnreadGlyphsDrawn++;
         }
-        if (pPacket->bFixedPitch == 0) {
-            fAdvance = pGlyph->fAdvance;
+        if (spPacket_p->bFixedPitch == 0) {
+            fScaledStdVpAdvance = spCharacterExtra->fAdvance;
         } else {
-            fAdvance = pPacket->fFixedAdvance;
+            fScaledStdVpAdvance = spPacket_p->fFixedAdvance;
         }
-        fAdvance = fAdvScale * fAdvance;
-        fRun += fAdvance;
-        if (0.0f != pPacket->fAngle) {
-            fLeft += fScaleX * (fCos * fAdvance);
-            fTop += fScaleY * (fNegSin * fAdvance);
+        fScaledStdVpAdvance = fSpacingScaleFactor * fScaledStdVpAdvance;
+        fTextX += fScaledStdVpAdvance;
+        if (0.0f != spPacket_p->fAngle) {
+            fCurStdVpPosX += fStdWidthScaleFactor * (fCos * fScaledStdVpAdvance);
+            fCurStdVpPosY += fStdHeightScaleFactor * (fNegSin * fScaledStdVpAdvance);
         } else {
-            fLeft += fAdvance * fScaleX;
+            fCurStdVpPosX += fScaledStdVpAdvance * fStdWidthScaleFactor;
         }
     }
-    pFont->nSaved = nSaved;
+    spFont_p->nSaved = nSaved;
 }
 
 // Called once a font's strings are drawn; does nothing.
-void FO_vFlushText(FO_SFont* pFont) {
+void FO_vFlushText(FO_SFont* spFont) {
 }
 
-// The width of sz in pFont at pPacket's scale. A character with no glyph is as wide as
-// FONT_MISSING_GLYPH, or adds nothing when the font has no such glyph either.
-f32 FO_fComputeStringSize(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz) {
-    f32 fScale;
-    f32 fWidth;
-    LLGlyph* pGlyph;
+// The width of chpString_p in the font at the packet's scale. A character with no glyph is as wide as
+// FO_MISSING_GLYPH, or adds nothing when the font has no such glyph either.
+f32 FO_fComputeStringSize(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* chpString_p) {
+    f32 fAdvanceScalingFactor;
+    f32 fCurPosX;
+    FO_SFontCharacterExtra* spCharacterExtra;
     f32 fAdvance;
 
-    if (pFont == NULL || pPacket == NULL) {
+    if (spFont_p == NULL || spPacket_p == NULL) {
         return 0.0f;
     }
-    fScale = pPacket->fSpacingScale * pPacket->fWidthScale;
-    fWidth = 0.0f;
-    for (; *sz != '\0'; sz++) {
-        pGlyph = pFont->apGlyphs[(u8)*sz];
-        if (pGlyph == NULL) {
-            pGlyph = pFont->apGlyphs[FONT_MISSING_GLYPH];
-            if (pGlyph == NULL) {
+    fAdvanceScalingFactor = spPacket_p->fSpacingScale * spPacket_p->fWidthScale;
+    fCurPosX = 0.0f;
+    for (; *chpString_p != '\0'; chpString_p++) {
+        spCharacterExtra = spFont_p->apGlyphs[(u8)*chpString_p];
+        if (spCharacterExtra == NULL) {
+            spCharacterExtra = spFont_p->apGlyphs[FO_MISSING_GLYPH];
+            if (spCharacterExtra == NULL) {
                 continue;
             }
         }
-        if (pPacket->bFixedPitch == 0) {
-            fAdvance = pGlyph->fAdvance;
+        if (spPacket_p->bFixedPitch == 0) {
+            fAdvance = spCharacterExtra->fAdvance;
         } else {
-            fAdvance = pPacket->fFixedAdvance;
+            fAdvance = spPacket_p->fFixedAdvance;
         }
-        fWidth += fScale * fAdvance;
+        fCurPosX += fAdvanceScalingFactor * fAdvance;
     }
-    return fWidth;
+    return fCurPosX;
 }
 
-// Word-wraps sz (NULL: the packet's own text) into the packet's aWrapBox, drawing each line when
-// bDraw is set. The packet's fX, fY come in as 0..1 within the box and are turned into the text
-// area's; fY then steps down a line at a time. Lines break at spaces and '\n' ('\r' counts as a
-// space); a word wider than the box is cut where it stops fitting. Returns the number of lines
-// broken, 0 for an empty box, or -1 when not even one character fits.
-static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw, char* sz) {
-    f32 fLine;
+// Word-wraps szText into the packet's aWrapBox, drawing each line when bDraw is set. The packet's fX,
+// fY come in as 0..1 within the box and are turned into the text area's; fY then steps down a line at a
+// time. Lines break at spaces and '\n' ('\r' counts as a space); a word wider than the box is cut where
+// it stops fitting. Returns the number of lines broken, 0 for an empty box, or -1 when not even one
+// character fits.
+static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw, char* szText) {
+    f32 fLineHeight;
     char* pLine;
-    char* p;
+    char* pChar;
     char* pBreak;
     int nLines;
     char cSaved;
     char c;
-    int n;
+    int nChars;
 
     if (pPacket->aWrapBox[2] <= 0.0f || pPacket->aWrapBox[3] <= 0.0f) {
         return 0;
     }
     nLines = 0;
-    fLine = pPacket->fLineSpacing * (pFont->fLineHeight * pPacket->fHeightScale);
+    fLineHeight = pPacket->fLineSpacing * (pFont->fLineHeight * pPacket->fHeightScale);
     pPacket->fX = pPacket->aWrapBox[2] * pPacket->fX + pPacket->aWrapBox[0];
     pPacket->fY = pPacket->aWrapBox[3] * pPacket->fY + pPacket->aWrapBox[1];
-    if (sz == NULL) {
+    if (szText == NULL) {
         pLine = pPacket->szText;
     } else {
-        pLine = sz;
+        pLine = szText;
     }
-    p = pLine;
+    pChar = pLine;
     pBreak = NULL;
-    for (;; p++) {
-        c = *p;
+    for (;; pChar++) {
+        c = *pChar;
         if (c != ' ' && c != '\n' && c != '\r' && c != '\0') {
             continue;
         }
@@ -631,65 +641,66 @@ static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw,
         if (c == '\r') {
             cSaved = ' ';
         }
-        *p = '\0';
+        *pChar = '\0';
         if (FO_fComputeStringSize(pFont, pPacket, pLine) <= pPacket->aWrapBox[2]) {
             // The line still fits up to here: remember the break and go on.
-            *p = cSaved;
-            pBreak = p;
-            if (*p == '\0') {
+            *pChar = cSaved;
+            pBreak = pChar;
+            if (*pChar == '\0') {
                 if (bDraw) {
                     FO_vAddPacketToFontSequence(pFont, pPacket, pLine);
                 }
                 break;
             }
-            if (*p == '\r') {
-                *p = ' ';
+            if (*pChar == '\r') {
+                *pChar = ' ';
             }
-            if (*p == '\n') {
-                *p = '\0';
+            if (*pChar == '\n') {
+                *pChar = '\0';
                 if (bDraw) {
                     FO_vAddPacketToFontSequence(pFont, pPacket, pLine);
                 }
-                *p = cSaved;
+                *pChar = cSaved;
                 nLines++;
-                pPacket->fY += fLine;
-                if (bDraw && pPacket->fY + fLine > pPacket->aWrapBox[1] + pPacket->aWrapBox[3]) {
+                pPacket->fY += fLineHeight;
+                if (bDraw && pPacket->fY + fLineHeight > pPacket->aWrapBox[1] + pPacket->aWrapBox[3]) {
                     return nLines;
                 }
-                for (p++; *p != '\0'; p++) {
-                    if (*p != ' ') {
+                for (pChar++; *pChar != '\0'; pChar++) {
+                    if (*pChar != ' ') {
                         break;
                     }
                 }
-                pLine = p;
+                pLine = pChar;
                 pBreak = NULL;
-                p--;
+                pChar--;
             }
         } else {
-            *p = cSaved;
+            *pChar = cSaved;
             if (pBreak == NULL) {
                 // One word wider than the box: cut it where it stops fitting.
-                n = p - pLine - 1;
-                for (; n > 0; n--) {
-                    cSaved = pLine[n];
-                    pLine[n] = '\0';
+                nChars = pChar - pLine - 1;
+                for (; nChars > 0; nChars--) {
+                    cSaved = pLine[nChars];
+                    pLine[nChars] = '\0';
                     if (FO_fComputeStringSize(pFont, pPacket, pLine) <= pPacket->aWrapBox[2]) {
                         if (bDraw) {
                             FO_vAddPacketToFontSequence(pFont, pPacket, pLine);
                         }
                         nLines++;
-                        pPacket->fY += fLine;
-                        if (bDraw && pPacket->fY + fLine > pPacket->aWrapBox[1] + pPacket->aWrapBox[3]) {
+                        pPacket->fY += fLineHeight;
+                        if (bDraw &&
+                            pPacket->fY + fLineHeight > pPacket->aWrapBox[1] + pPacket->aWrapBox[3]) {
                             return nLines;
                         }
-                        pLine[n] = cSaved;
-                        pLine += n;
-                        p = pLine;
+                        pLine[nChars] = cSaved;
+                        pLine += nChars;
+                        pChar = pLine;
                         break;
                     }
-                    pLine[n] = cSaved;
+                    pLine[nChars] = cSaved;
                 }
-                if (n == 0) {
+                if (nChars == 0) {
                     return -1;
                 }
             } else {
@@ -701,8 +712,8 @@ static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw,
                 }
                 *pBreak = c;
                 nLines++;
-                pPacket->fY += fLine;
-                if (bDraw && pPacket->fY + fLine > pPacket->aWrapBox[1] + pPacket->aWrapBox[3]) {
+                pPacket->fY += fLineHeight;
+                if (bDraw && pPacket->fY + fLineHeight > pPacket->aWrapBox[1] + pPacket->aWrapBox[3]) {
                     return nLines;
                 }
                 for (; *pBreak != '\0'; pBreak++) {
@@ -711,7 +722,7 @@ static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw,
                     }
                 }
                 pLine = pBreak;
-                p = pBreak - 1;
+                pChar = pBreak - 1;
                 pBreak = NULL;
             }
         }
@@ -719,10 +730,10 @@ static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw,
     return nLines;
 }
 
-// The color of a point of the text under the packet's gradients, as a GXColor's bytes. fX and fY are
-// where it is, the scales one over the text's width and height. The gradient across runs from
-// fGradientStart to fGradientEnd and repeats, blending between the two stops around the point; the
-// one down blends stop 4 into stop 5, and wins when both are on.
+// The color of a point of the text under the packet's gradients, as a GXColor's bytes (no text has
+// any). fX and fY are where it is, the scales one over the text's width and height. The gradient across
+// runs from fGradientStart to fGradientEnd and repeats, blending between the two stops around the point;
+// the one down blends stop 4 into stop 5, and wins when both are on.
 static u32 FO_CalcGradientColor(FO_SFontPacket* pPacket, f32 fXScale, f32 fYScale, f32 fX, f32 fY) {
     GXColor color;
     int r;
@@ -810,8 +821,8 @@ static void FO_GXSetViewportv(const f32* pViewport) {
     GXSetViewport(pViewport[0], pViewport[1], pViewport[2], pViewport[3], pViewport[4], pViewport[5]);
 }
 
-static void FO_GXSetTexCoordGen(s32 eDst, s32 eFunc, s32 eSrc, s32 nMtx) {
-    GXSetTexCoordGen2(eDst, eFunc, eSrc, nMtx, 0, GX_PTIDENTITY);
+static void FO_GXSetTexCoordGen(s32 nCoord, s32 nFunc, s32 nSrc, s32 nMtx) {
+    GXSetTexCoordGen2(nCoord, nFunc, nSrc, nMtx, 0, GX_PTIDENTITY);
 }
 
 static void FO_GXEnd(void) {
@@ -834,8 +845,8 @@ void GxUtil_UpdateFifoPeak(void) {
     gGXFifoPeak = (gGXFifoPeak <= uCount) ? uCount : gGXFifoPeak;
 }
 
-void GxUtil_Begin(u32 ePrim, u32 eFormat, u16 nVerts) {
-    GXBegin(ePrim, eFormat, nVerts);
+void GxUtil_Begin(u32 nPrim, u32 nFormat, u16 nVerts) {
+    GXBegin(nPrim, nFormat, nVerts);
 }
 
 static void FO_GXTexCoord2f32(f32 fU, f32 fV) {
@@ -843,8 +854,8 @@ static void FO_GXTexCoord2f32(f32 fU, f32 fV) {
     GXWGFifo.f32 = fV;
 }
 
-static void FO_GXColor1u32(s32 nColor) {
-    GXWGFifo.u32 = nColor;
+static void FO_GXColor1u32(s32 uColor) {
+    GXWGFifo.u32 = uColor;
 }
 
 static void FO_GXPosition2f32(f32 fX, f32 fY) {

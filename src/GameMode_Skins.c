@@ -357,7 +357,8 @@ static void GameModeSkins_EndGame(void) {
                             EASBio_IncrementGamesWon(1);
                             bFirstWinner = 0;
                         }
-                        GUI_QueueMessage(0, 0x6C, PLAYER(i)->skinwins, userID);
+                        GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_SKINS, PLAYER(i)->skinwins,
+                                                userID);
                     }
                     GM_Earnings_AwardMoney(i, PLAYER(i)->skinwins, NULL);
                     PLAYER(i)->money.skinsMoneyThisCourse += PLAYER(i)->skinwins;

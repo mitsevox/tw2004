@@ -43,7 +43,7 @@ static s8 gSavedCrAPHidden = -1;
 
 static void UI_CloseInterface(FrontEnd* pFE);
 static void UI_ResolveFileEntries(FrontEnd* pFE);
-static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
+static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash);
 static void UI_SetTextLineSpacing(f32 fSpacing);
 static void ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
 static void UI_ScreenDrawDebug(u16 Group, u16 Screen, const char* szText);
@@ -133,7 +133,7 @@ void UI_DrawInterface(s32 nTicks) {
     s32 aArgs[1];
 
     if (gbUIRunning) {
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vEnableZBufferUpdate(0);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
@@ -141,7 +141,7 @@ void UI_DrawInterface(s32 nTicks) {
         if (gbUIFirstMenuDraw && gSession.nGameType == GAMESTATE_FE_RUN) {
             UI_ClearFirstMenuDraw();
         }
-        RenderView_SetColor(NULL);
+        PR_vSetCurrentColor(NULL);
         RenderView_SetScale(1.0f / SCREEN_WIDTH, 1.0f / SCREEN_HEIGHT);
         FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
         FO_SetWordWrap(1);
@@ -215,7 +215,7 @@ static void UI_ReadControllers(void) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
             pView = ViewController_GetCameraControl(gPlayers[i].viewControllerID[0]);
             if ((CameraController_IsFadeOn(pView) || pView->script.nFade == CAMFADE_HOLD)
-                && pView->nCurCamera != CAMMODE_HEARTBEAT) {
+                && pView->nCurCamera != CAMMODE_HEART_BEAT) {
                 return;
             }
         }
@@ -291,7 +291,7 @@ static void UI_ReadControllers(void) {
         for (k = 0; k < INPUT_NUM_PADS; k++) {
             if (gUIState.aPadsPluggedIn[k] && gUIState.aPadsEnabled[k]) {
                 if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE
-                    || (gSession.nPaused != 2 && gSession.nPaused != 3)) {
+                    || (gSession.nPaused != SESSION_PAUSED_FOR_CONTROLLER && gSession.nPaused != 3)) {
                     pEvent = gUIButtonEvents;
                     for (j = 0; j < UI_NUM_BUTTON_EVENTS; j++) {
                         if (pEvent->uMask & pPressed[k]) {
@@ -307,7 +307,7 @@ static void UI_ReadControllers(void) {
                     GUI_OnControllerPresent(k);
                 }
                 if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-                    if (Input_ReadControlPad(k) & Input_uiMap(INPUT_BUTTON_SPIN, 1)) {
+                    if (Input_ReadControlPad(k) & Input_uiMap(INPUT_SPIN, 1)) {
                         gUIButtonHeldFrames[k]++;
                     } else {
                         gUIButtonHeldFrames[k] = 0;
@@ -668,7 +668,7 @@ static void UI_SetTextLineSpacing(f32 fSpacing) {
 }
 
 // The texture in pBank whose packed name is uHash. A name that is not in the bank gives its first texture.
-static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash) {
+static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash) {
     int nTexture = TX_uiFindTextureIndexFromID(pBank, uHash);
 
     return TX_spGetTextureGroupTextureFromIndex(pBank, nTexture);

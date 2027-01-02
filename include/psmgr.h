@@ -5,7 +5,7 @@
 #define PSMGR_H
 
 #include "engine.h"
-#include "unsorted/cull.h"      // Camera
+#include "unsorted/cull.h"      // RC_SRenderCtx
 
 // The kinds of weather effect, by the weather weather.c starts them for. Only PS_KIND_RAIN, the rain
 // shader object (rain.h), is ever made; the others do nothing.
@@ -45,30 +45,33 @@ void PsMgr_StartFrame(void);
 void PsMgr_Update(int nView);   // moves the rain on by a frame; nView is not read
 void PsMgr_Draw(int nView);     // draws it; nView is not read
 
-// ---- PsBallFx.c: the ball's particle effects ----------------------
+// ---- UFstPart.c: the particle emitters -----------------------------
 
-// One of UFstPart.c's particle emitters (PsBallFx.c starts them), 0x1A8 bytes. Its mesh is a
-// SD_TYPE_PARTICLE shader object (the particle shader, GoShaderObject_Particle_Gc.c) made from its params.
+// The fixed emitters, which effects with a limited number of particles share.
+#define PSEMITTER_POOL_SIZE       6
+#define PSEMITTER_POOL_PARTICLES  128   // the particles each has room for
+#define PSEMITTER_MIN_PARTICLES   16    // the least any emitter has room for
+
+// A particle emitter. It emits in bursts, each of some particles a frame for fBurstDuration.
 typedef struct PsEmitter {
-    f32  mtx[4][4];             // 0x00  the new particles go through it (ParticleMsg.u.emit.pMtx);
-                                //       row 3 is its position (fn_800A3D6C)
-    struct PsEmitter* pNext;    // 0x40  the next in the list fn_80099EA4 pushes onto
-    f32  fBurstTimeLeft;        // 0x44  seconds left of this burst; -1 from fn_80099758
+    f32  mToWorld[4][4];        // 0x00  where the new particles go; row 3 is its position
+    struct PsEmitter* pNext;    // 0x40  the next on the list (gpPsEmitterList)
+    f32  fBurstTimeLeft;        // 0x44  seconds left of this burst; below 0 between bursts
     f32  fTimeToNextBurst;      // 0x48  seconds to the next burst
-    f32  fLastStep;             // 0x4C  the time step FstPart_UpdateAll last moved it on by
-    s32  nEmitted;              // 0x50  how many particles it has emitted; fn_800A3DF4 sets 1000000
-    s32  nUnread;               // 0x54  -1 from fn_80099758; not read
-    s32  nFramesSinceDrawn;     // 0x58  cleared by fn_80099B74; counted up by FstPart_UpdateAll
-    u8   bInUse;                // 0x5C  set by fn_80099758, cleared by fn_80098BDC
+    f32  fLastStep;             // 0x4C  the last frame's time
+    s32  nEmitted;              // 0x50  how many particles it has emitted, compared with its reservoir
+    s32  nUnread;               // 0x54  set to -1; not read
+    s32  nFramesSinceDrawn;     // 0x58  counted up to 119 with PARTICLEPARAMS_PAUSE_UNSEEN
+    u8   bInUse;                // 0x5C  a fixed one is taken until this is 0
     u8   unk5D[0x60 - 0x5D];
-    ParticleParams params;      // 0x60  its settings, copied from those fn_80099758 is given
-    ShaderObject mesh;          // 0x180 its particle system
+    ParticleParams params;      // 0x60  its settings, a copy of those it was made from
+    ShaderObject particles;     // 0x180 its particle system (SD_TYPE_PARTICLE)
 } PsEmitter;
 LAYOUT_ASSERT(PsEmitter, 0x1A8);
+#define PSEMITTER_NEXT_WORD 16          // pNext's place, counted in words (FstPart_SortList)
 
-// A DYNOBJ_TYPE_EMITTER actor's stream record (UKernel.c's Kernel_DownloadActors hands it to
-// FstPart_StartActorEmitter): a particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last
-// three fields. Each field goes to the ParticleParams field of the same name.
+// A DYNOBJ_TYPE_EMITTER actor's stream record: a particle emitter placed on the hole. Some have only the
+// first PSEMITTERRECORD_SHORT_SIZE bytes. Each field goes to the ParticleParams field of the same name.
 typedef struct PsEmitterRecord {
     u8   unk0[8];
     s32  nActorId;              // 0x08  not read
@@ -107,88 +110,116 @@ typedef struct PsEmitterRecord {
     f32  fBurstDuration;        // 0xDC
     s32  nParticlesPerFrame;    // 0xE0
     s32  nUnread;               // 0xE4  not read
-    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen,
-                                //       FstPart_StartActorEmitter starts nothing
+    u32  uFlags;                // 0xE8  PARTICLEPARAMS_*
     f32  fBurstPhase;           // 0xEC
-    f32  fAlphaIn0;             // 0xF0  0 for a 0xF0-byte record
-    f32  fAlphaInRate;          // 0xF4  512 for a 0xF0-byte record
-    f32  fRotDrag;              // 0xF8  0.001 for a 0xF0-byte record
+    f32  fAlphaIn0;             // 0xF0  0 in a short record
+    f32  fAlphaInRate;          // 0xF4  512 in a short record
+    f32  fRotDrag;              // 0xF8  0.001 in a short record
 } PsEmitterRecord;
 LAYOUT_ASSERT(PsEmitterRecord, 0xFC);
+#define PSEMITTERRECORD_SHORT_SIZE 0xF0     // without the last three fields
 
-// One of the four queues UFstPart.c's list sort (fn_80099C50) merges between.
+// One of the four queues FstPart_SortList merges between.
 typedef struct PsSortRun {
     void* pHead;                // 0x0
     void* pTail;                // 0x4  the last node appended
     u32  nCount;                // 0x8  how many nodes it holds (the links past them are not cleared)
 } PsSortRun;
 
-// UFstPart.c's six fixed emitters.
-extern PsEmitter* gPsEmitterPool[6];
-extern s32 gPsEmitterPoolNext;  // UFstPart.c: the fixed emitter fn_80099758 hands out next
-extern f32 gPsEmitterSortOrigin[4]; // UFstPart.c: the point fn_80099E34 orders emitters by distance from
+extern PsEmitter* gPsEmitterPool[PSEMITTER_POOL_SIZE];  // the fixed emitters
+extern s32 gPsEmitterPoolNext;          // the one the next effect gets
+extern PsEmitter* gpPsEmitterList;      // the emitters that have been started
+extern f32 gPsEmitterSortOrigin[4];     // where they are seen from: the view's eye
 
-// PsBallFx.c's state (gPsBallFxState, 0x88 bytes), reached through gpPsBallFxState. The sand trail's
-// fields (0x28-0x74) are arrays of one, indexed by the trail number (fn_800A34C0).
-typedef struct PsBallFxState {
-    ShaderObject mesh[1];       // 0x00  an SD_TYPE_PRELIT_TEXTURED shader object
-    f32* apPositions[1];        // 0x28  } freed by PsBallFx_CloseModule; PsBallFx_InitModule allocates 0x960,
-    f32* apTexCoords[1];        // 0x2C  } 0x640 and 0x320 bytes: 200 vertices' positions (x, y, z),
-    u8*  apColors[1];           // 0x30  } texture corners (0,0) (1,0) (0,1) (1,1) of 50 quads, colours
-    s32  aNextVerts[1];         // 0x34  } the next vertex (ring of 200); cleared by PsBallFx_InitForHole
-    s32  aNextIndices[1];       // 0x38  } the next index (ring of 600)
-    s32  aOldestVerts[1];       // 0x3C  } the oldest vertex once the ring is full
-    s32  aFirstIndices[1];      // 0x40  } the first index drawn
-    s32  aVertCounts[1];        // 0x44  } the vertices in use (up to 200)
-    TexBank*  pBank;            // 0x48  the "sandtrl" texture's bank (PsBallFx_InitModule)
-    TexEntry* pTex;             // 0x4C  and the texture
-    u16* apIndices[1];          // 0x50  the indices; freed by PsBallFx_CloseModule (0x4B0 bytes)
-    f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by
-                                //       PsBallFx_InitForHole
-    f32  aLastDirections[1][4]; // 0x64  the direction it last went
-    PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.viewControllerID[0]); fn_800A2FFC
-    PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.viewControllerID[0])
-} PsBallFxState;
-LAYOUT_ASSERT(PsBallFxState, 0x88);
-
-// gPsBallFxEffectEmitters[14][5]: for each kind of ball effect, up to five emitters (PsBallFx_PlayEffect).
-typedef struct PsBallFxEmit {
-    s32  nDef;                  // 0x0  the emitter (gPsBallFxEmitterParams index); -1: none
-    f32  fMin;                  // 0x4  started only when the caller's value is at least this
-} PsBallFxEmit;
-extern PsBallFxEmit gPsBallFxEffectEmitters[14][5];
-
-// Two vectors per course for emitters 0, 6 and 14 (PsBallFx_InitForHole); gPsBallFxWallabyCreekSandColors
-// replaces them on course 18 in some modes.
-extern f32 gPsBallFxSandColors[21][2][4];  // 21: NUM_COURSE_DATA (game.h)
-extern f32 gPsBallFxWallabyCreekSandColors[2][4];
-
-extern PsBallFxState* gpPsBallFxState;
-extern ParticleParams gPsBallFxEmitterParams[25]; // the ball effects' emitter settings
-extern PsEmitter* gpPsEmitterList;          // UFstPart.c's list head (fn_80099EA4)
-
-// UFstPart.c
-PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
-void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at gpPsEmitterList
-// Start the emitter a stream record places.
-void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
 void FstPart_Init(void);
 void FstPart_Shutdown(void);
-void fn_80098C70(void);
+void FstPart_FreeAllEmitters(void);
+void FstPart_StopPoolEmitters(void);
+void FstPart_InitParticle(ParticleParams* pParams, f32* pPos, f32* pVel, f32* pInitialAngle, f32* pRotSpeed,
+                          f32* pInitialSize);
 void FstPart_UpdateAll(f32 fTime);
-void FstPart_DrawAll(struct Camera* pCamera);
+void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
+PsEmitter* FstPart_CreateEmitter(ParticleParams* pParams);
+void FstPart_DrawAll(struct RC_SRenderCtx* pCamera);
+void FstPart_AddEmitter(PsEmitter* pEmitter);
 
-void fn_800A3D6C(f32* pPos, int nPlayer);
-void fn_800A3DF4(int nPlayer);
+// ---- PsBallFx.c: the ball's particle effects ----------------------
 
-void PsBallFx_InitForHole(void);
+// The sand trail: a ribbon of pairs of vertices, one triangle strip, in two rings.
+#define PSBALLFX_NUM_TRAILS         1
+#define PSBALLFX_MAX_TRAIL_VERTS    200
+#define PSBALLFX_MAX_TRAIL_INDICES  600
+
+typedef struct PsBallFxState {
+    // the sand trail, by trail number
+    ShaderObject aTrails[PSBALLFX_NUM_TRAILS];  // 0x00  SD_TYPE_PRELIT_TEXTURED
+    f32* apPositions[PSBALLFX_NUM_TRAILS];      // 0x28  three for each vertex
+    f32* apTexCoords[PSBALLFX_NUM_TRAILS];      // 0x2C  two for each, the texture's corners; never change
+    u8*  apColors[PSBALLFX_NUM_TRAILS];         // 0x30  four for each
+    s32  aNextVerts[PSBALLFX_NUM_TRAILS];       // 0x34  where the next pair of vertices goes
+    s32  aNextIndices[PSBALLFX_NUM_TRAILS];     // 0x38  where the next pair of indices goes
+    s32  aOldestVerts[PSBALLFX_NUM_TRAILS];     // 0x3C  the next pair to be replaced, when all are in use
+    s32  aFirstIndices[PSBALLFX_NUM_TRAILS];    // 0x40  where the strip starts
+    s32  aVertCounts[PSBALLFX_NUM_TRAILS];      // 0x44  the vertices in use
+    TX_STextureGroup*  pBank;            // 0x48  } its texture
+    TX_STextureGroupTexture* pTex;             // 0x4C  }
+    u16* apIndices[PSBALLFX_NUM_TRAILS];        // 0x50
+    f32  aLastPositions[PSBALLFX_NUM_TRAILS][4];    // 0x54  where the ball was at the last pair
+    f32  aLastDirections[PSBALLFX_NUM_TRAILS][4];   // 0x64  and the way it was going
+    // the emitters that are moved while they run, by view
+    PsEmitter* pBallTrailEmitter[2];            // 0x74  behind a special shot's ball
+    PsEmitter* pGrassSprinkleEmitter[2];        // 0x7C  at the golfer's hand
+} PsBallFxState;
+LAYOUT_ASSERT(PsBallFxState, 0x84);
+
+// The ball effects' emitters, each with its settings (gPsBallFxEmitterParams).
+typedef enum BallEmitter {
+    BALLEMITTER_NONE = -1,
+    BALLEMITTER_SAND_SPRAY = 0,
+    BALLEMITTER_GRASS_SPRAY = 1,
+    BALLEMITTER_WATER_1 = 2,
+    BALLEMITTER_WATER_2 = 3,
+    BALLEMITTER_DARK_SAND_SPRAY = 4,
+    BALLEMITTER_DARK_SAND_SPRAY_2 = 5,
+    BALLEMITTER_SAND_SPLASH = 6,
+    BALLEMITTER_DUST = 7,
+    BALLEMITTER_DARK_SAND_SPLASH = 8,
+    BALLEMITTER_EXPLOSION_1 = 9,        // a special shot's
+    BALLEMITTER_BALL_TRAIL = 10,        // behind a special shot's ball
+    BALLEMITTER_EXPLOSION_2 = 11,       // unused
+    BALLEMITTER_EXPLOSION_3 = 12,       // unused
+    BALLEMITTER_BIG_GRASS_SPRAY = 13,
+    BALLEMITTER_SAND_SPRAY_2 = 14,
+    BALLEMITTER_GRASS_SPRINKLE = 15,    // the grass a golfer drops to test the wind
+    BALLEMITTER_BONUS_X2 = 16,
+    BALLEMITTER_BONUS_X3 = 17,
+    BALLEMITTER_BONUS_X4 = 18,
+    BALLEMITTER_BONUS_X5 = 19,
+    BALLEMITTER_FIREWORKS_1 = 20,
+    BALLEMITTER_FIREWORKS_2 = 21,
+    BALLEMITTER_FIREWORKS_3 = 22,
+    BALLEMITTER_FIREWORKS_4 = 23,
+    BALLEMITTER_FIREWORKS_5 = 24,
+    BALLEMITTER_NUM = 25
+} BallEmitter;
+
+// One of the emitters a ball effect (CollisionEffect_t) starts.
+#define PSBALLFX_MAX_EFFECT_EMITTERS 5
+typedef struct PsBallFxEmit {
+    s32  nEmitter;              // 0x0  BALLEMITTER_*
+    f32  fMinStrength;          // 0x4  it starts only when the effect is played at least this strong
+} PsBallFxEmit;
+
 void PsBallFx_InitModule(void);
 void PsBallFx_CloseModule(void);
-void fn_800A2FFC(int nPlayer, int bOn);
-void fn_800A31E0(struct Ball* pBall, int nPlayer);
-void fn_800A3348(struct Ball* pBall, int nPlayer);
+void PsBallFx_InitForHole(void);
+void PsBallFx_StartSpecialShotTrail(int nPlayer, int bOn);
+void PsBallFx_HitBall(struct Ball* pBall, int nPlayer);
+void PsBallFx_BallCollision(struct Ball* pBall, int nPlayer);
 void PsBallFx_TriggerTrail(struct Ball* pBall, int nPlayer);
 void PsBallFx_Draw(void);
-void fn_800A3CB0(f32* pPos, int nPlayer);
+void PsBallFx_StartGrassSprinkle(f32* pPos, int nPlayer);
+void PsBallFx_MoveGrassSprinkle(f32* pPos, int nPlayer);
+void PsBallFx_StopGrassSprinkle(int nPlayer);
 
 #endif

@@ -224,7 +224,7 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         gpPasswordUnlocks->aTourWins[i].award.bWon = 0;
     }
-    for (i = 0; i < SAVE_NUM_TOUR_AWARDS; i++) {
+    for (i = 0; i < NUM_TOUR_AWARDS; i++) {
         gpPasswordUnlocks->aTourAward[i].bWon = 0;
     }
     for (i = 0; i < SAVE_NUM_MONEY_LIST_AWARDS; i++) {
@@ -352,7 +352,7 @@ void UserInfo_ResetUserInfo(SaveProfile* pProfile) {
     for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         pProfile->aTourWins[i].award.bWon = 0;
     }
-    for (i = 0; i < SAVE_NUM_TOUR_AWARDS; i++) {
+    for (i = 0; i < NUM_TOUR_AWARDS; i++) {
         pProfile->aTourAward[i].bWon = 0;
     }
     for (i = 0; i < SAVE_NUM_MONEY_LIST_AWARDS; i++) {

@@ -12,7 +12,7 @@ LF_SLightFogEnvMgr* gpLightFogEnvMgr = &gLightFogEnvMgr;
 static void LF_vInitLightFogEnvironment(LF_SLightFogEnvironment* spLightFogEnvironment_p);
 static void LF_vFreeLightFogEnvironment(LF_SLightFogEnvironment* spLightFogEnvironment_p);
 static f32 LF_fComputeAngleBetweenLightAndCamera(s32 eLightIndex_p, CA_SCamera* spCamera_p);
-static f32 LI_fComputeAngleBetweenLightAndCamera(GoLight* spLight_p, CA_SCamera* spCamera_p);
+static f32 LI_fComputeAngleBetweenLightAndCamera(LI_SLight* spLight_p, CA_SCamera* spCamera_p);
 
 void LF_vInitModule(void) {
     int iLightFogEnvironment;
@@ -23,7 +23,7 @@ void LF_vInitModule(void) {
         spLightFogEnvironment++;
     }
     LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
-    LF_LoadCurrentLights();
+    LF_vApplyLightingEnvironment();
     LF_UseCurrentFogSettings();
 }
 
@@ -43,7 +43,7 @@ void LF_vCloseModule(void) {
 // light always takes the fourth description.
 void LF_vSetLightingEnvironment(TGD_LightingData* xpLightingData_p) {
     LF_SLightFogEnvironment* spLightFogEnvironment;
-    GoLight* spLight;
+    LI_SLight* spLight;
     TGD_LightDesc* xpLightDesc;
     TGD_LightDesc* pAmbientDesc;
     u8 bAddOne;
@@ -126,10 +126,10 @@ void LF_vSetDynamicLightModifiers(void) {
 // color the key light is tinted with.
 void LF_vSetLightModifiers(LightParams* pParams) {
     LF_SLightFogEnvironment* spLightFogEnvironment;
-    GoLight* spLight;
+    LI_SLight* spLight;
 
     spLightFogEnvironment = LF_spGetCurrentLightFogEnvironment();
-    Vec3Copy(pParams->vKeyLightColor, spLightFogEnvironment->group.vKeyLightColor);
+    vec4flt_Copy3(pParams->vKeyLightColor, spLightFogEnvironment->group.vKeyLightColor);
     spLight = spLightFogEnvironment->group.apLights[LI_LIGHT_AMBIENT];
     spLight->u.ambient.fIntensity = pParams->fAmbientIntensity;
     spLight = spLightFogEnvironment->group.apLights[LI_LIGHT_KEY];
@@ -183,6 +183,6 @@ static f32 LF_fComputeAngleBetweenLightAndCamera(s32 eLightIndex_p, CA_SCamera* 
 
 // The angle between the camera's view direction and the direction toward a directional light, in
 // radians.
-static f32 LI_fComputeAngleBetweenLightAndCamera(GoLight* spLight_p, CA_SCamera* spCamera_p) {
+static f32 LI_fComputeAngleBetweenLightAndCamera(LI_SLight* spLight_p, CA_SCamera* spCamera_p) {
     return acosf(LLMath_DotProduct3(spCamera_p->mViewToWorld[2], spLight_p->u.directional.vDirection));
 }

@@ -91,9 +91,9 @@ static u8 Ter_LineTriangleIntersection(f32* pFrom, f32* pDir, f32 fMax, f32 (*pT
     f32 fV;
     f32 fT;
 
-    Vec3Copy(pTri[0], vA);
-    Vec3Copy(pTri[1], vB);
-    Vec3Copy(pTri[2], vC);
+    vec4flt_Copy3(pTri[0], vA);
+    vec4flt_Copy3(pTri[1], vB);
+    vec4flt_Copy3(pTri[2], vC);
     LLMath_Subtract3(vB, vA, vE1);
     LLMath_Subtract3(vC, vA, vE2);
     vec4flt_CrossProduct(pDir, vE2, vP);
@@ -1092,9 +1092,9 @@ f32 Ter_GetCoveringGroundHeightAndNormal(TGD_TerrainInfo* pTerrainData, f32* loc
     fHeight = Ter_GetCoveringGroundTriangle(pTerrainData, location, &pCell, &pPolyRef, &pVertexData,
                                             &iFirstVertexIndex);
     if (fHeight != TER_NO_GROUND) {
-        Vec3Copy(pVertexData[0], v0);
-        Vec3Copy(pVertexData[1], v1);
-        Vec3Copy(pVertexData[2], v2);
+        vec4flt_Copy3(pVertexData[0], v0);
+        vec4flt_Copy3(pVertexData[1], v1);
+        vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
         vec4flt_CrossProduct(edge1, edge2, normal);
@@ -1123,9 +1123,9 @@ u8 Ter_GetSupportingGroundNormal(TGD_TerrainInfo* pTerrainData, f32* location, f
     if (Ter_GetSupportingGroundTriangle(pTerrainData, location, &pCell, &pPolyRef, &pVertexData,
                                         &iFirstVertexIndex)
         != TER_NO_GROUND) {
-        Vec3Copy(pVertexData[0], v0);
-        Vec3Copy(pVertexData[1], v1);
-        Vec3Copy(pVertexData[2], v2);
+        vec4flt_Copy3(pVertexData[0], v0);
+        vec4flt_Copy3(pVertexData[1], v1);
+        vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
         vec4flt_CrossProduct(edge1, edge2, normal);
@@ -1182,9 +1182,9 @@ f32 Ter_GetSupportingGroundData(TGD_TerrainInfo* pTerrainData, f32* location,
     fHeight = Ter_GetSupportingGroundTriangle(pTerrainData, location, &pCell, &pPolyRef, &pVertexData,
                                               &iFirstVertexIndex);
     if (fHeight != TER_NO_GROUND) {
-        Vec3Copy(pVertexData[0], v0);
-        Vec3Copy(pVertexData[1], v1);
-        Vec3Copy(pVertexData[2], v2);
+        vec4flt_Copy3(pVertexData[0], v0);
+        vec4flt_Copy3(pVertexData[1], v1);
+        vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
         vec4flt_CrossProduct(edge1, edge2, normal);
@@ -1236,9 +1236,9 @@ void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f3
                                                 fSupportingGroundHeight, &pSupportingVertices,
                                                 &pCoveringPolyRef, fCoveringGroundHeight, &pCoveringVertices);
     if (*fSupportingGroundHeight != TER_NO_GROUND) {
-        Vec3Copy(pSupportingVertices[0], v0);
-        Vec3Copy(pSupportingVertices[1], v1);
-        Vec3Copy(pSupportingVertices[2], v2);
+        vec4flt_Copy3(pSupportingVertices[0], v0);
+        vec4flt_Copy3(pSupportingVertices[1], v1);
+        vec4flt_Copy3(pSupportingVertices[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
         vec4flt_CrossProduct(edge1, edge2, supportingNormal);
@@ -1251,9 +1251,9 @@ void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f3
         *pSupportingSurfaceInfo = NULL;
     }
     if (*fCoveringGroundHeight != TER_NO_GROUND) {
-        Vec3Copy(pCoveringVertices[0], v0);
-        Vec3Copy(pCoveringVertices[1], v1);
-        Vec3Copy(pCoveringVertices[2], v2);
+        vec4flt_Copy3(pCoveringVertices[0], v0);
+        vec4flt_Copy3(pCoveringVertices[1], v1);
+        vec4flt_Copy3(pCoveringVertices[2], v2);
         LLMath_Subtract3(v0, v1, coveringEdge1);
         LLMath_Subtract3(v1, v2, coveringEdge2);
         vec4flt_CrossProduct(coveringEdge1, coveringEdge2, coveringNormal);
@@ -1285,9 +1285,9 @@ f32 Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location,
 
     fHeight = Ter_GetSupportingWorldTriangle(pTerrainData, location, &pCell, &pPolyRef, &pVertexData);
     if (fHeight != TER_NO_GROUND) {
-        Vec3Copy(pVertexData[0], v0);
-        Vec3Copy(pVertexData[1], v1);
-        Vec3Copy(pVertexData[2], v2);
+        vec4flt_Copy3(pVertexData[0], v0);
+        vec4flt_Copy3(pVertexData[1], v1);
+        vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
         vec4flt_CrossProduct(edge1, edge2, normal);
@@ -1439,7 +1439,7 @@ u8 Ter_CheckForPinCollision(TGD_TerrainInfo* pTerrainData, int playerID, f32* fP
     vTo[2] = fPoint1[2] - pTerrainData->pin[Game_CurrentPinSet()].z;
     vTo[3] = 1.0f;
     LLMath_Subtract3(vTo, vFrom, vDelta);
-    Vec3Copy(vDelta, vFlat);
+    vec4flt_Copy3(vDelta, vFlat);
     vFlat[1] = 0.0f;
     startToPin[0] = -vFrom[0];
     startToPin[1] = 0.0f;

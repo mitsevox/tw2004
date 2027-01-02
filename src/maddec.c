@@ -1,31 +1,30 @@
-// maddec.c: the core of the MAD picture and movie decoder: the bit reader, the decoder's tables and
-// the macroblock decoder, which MAD_DecodeFrame (rcmp_mad_codec.c) and PictInt_Decode (LLPictInt.c)
-// run 16x16 pixels at a time. A block's coefficients are decoded by madvlcdecode (maddeca.c) and
-// turned back into pixels by idctcompute (madidct.c).
-//
-// A MAD file is a picture: 'MADk' a key frame, 'MADm' and 'MADe' frames coded against the last
-// key or 'MADm' frame. The coded data is read 16 bits at a time, little-endian, into a 32-bit
-// bit buffer.
-//
-// MAD_ReadLittleEndian and MAD_FixedMul, at the end, serve all three files: maddeca.c's
-// discardbits reads through the first, madidct.c's passes multiply with the second.
+// maddec.c: the block decoder of EA's MAD pictures and movies: reads a coded picture's bits and decodes it
+// 16x16 pixels at a time, each block either on its own or from the last reference frame. maddeca.c decodes
+// the coefficients of a block for it, madidct.c turns them into pixels.
 
-#include "engine.h"
-#include "dynobj.h"
-#include "character.h"
-#include "camera.h"
-#include "terrain.h"
 #include "llpict.h"
 
-u8* maddataptr;                 // the next coded byte
+#define MAD_NUM_COEF_CODES      95
+#define MAD_NUM_LONG_COEF_CODES 128
+
+// A macroblock's pattern: a bit for each 8x8 block that is copied from the reference frame.
+#define MAD_PATTERN_Y_TOP_LEFT      0x01
+#define MAD_PATTERN_Y_TOP_RIGHT     0x02
+#define MAD_PATTERN_Y_BOTTOM_LEFT   0x04
+#define MAD_PATTERN_Y_BOTTOM_RIGHT  0x08
+#define MAD_PATTERN_U               0x10
+#define MAD_PATTERN_V               0x20
+#define MAD_PATTERN_ALL             0x3FF
+
+const u16* maddataptr;          // the next 16 coded bits, little-endian
 u32 madshiftreg;                // the bit buffer, next bit at the top
 s32 madbitcount;                // bits left in madshiftreg
-s32 gMadMotion;                 // 0: a key frame, 1: coded against a reference (MAD_initdecode)
-s32 gbMadTablesBuilt;           // madinit has built the decoder's tables
+s32 gMadMotion;                 // 0: the picture is coded on its own, 1: against a reference frame
+s32 gbMadTablesBuilt;           // set once madinit has run
 
-// The run and level codes madinit spreads into madvlctbl1 (codes of up to 9 bits) and madvlctbl3
-// (the rest, after their six zero bits); entry 0 is not used.
-const MadCode gMadCoefCodes[95] = {
+// The shorter codes for a coefficient (a run and a level): those of up to 9 bits go into madvlctbl1, the
+// others, which start with six zero bits, into madvlctbl3. Entry 0, the end of a block, is not used.
+const MadCode gMadCoefCodes[MAD_NUM_COEF_CODES] = {
     {2, 0xFE00, 0, 0x8000}, {3, 0x1, 0, 0xC000}, {3, 0x3FF, 0, 0xE000}, {4, 0x401, 0, 0x6000},
     {4, 0x7FF, 0, 0x7000}, {5, 0x2, 0, 0x4000}, {5, 0x3FE, 0, 0x4800}, {5, 0x801, 0, 0x5000},
     {5, 0xBFF, 0, 0x5800}, {6, 0x3, 0, 0x2800}, {6, 0x3FD, 0, 0x2C00}, {6, 0xC01, 0, 0x3800},
@@ -51,9 +50,9 @@ const MadCode gMadCoefCodes[95] = {
     {13, 0x4BFF, 0, 0x1A8}, {13, 0x4C01, 0, 0x190}, {13, 0x4FFF, 0, 0x198}, {13, 0x5001, 0, 0x170},
     {13, 0x53FF, 0, 0x178}, {13, 0x5401, 0, 0x160}, {13, 0x57FF, 0, 0x168},
 };
-// The longest run and level codes, stored without their zero bits: madinit spreads them into
-// madvlctbl2 (after nine zero bits) and madvlctbl3 (after six).
-const MadCode gMadCoefCodesLong[128] = {
+// The longer codes, without the eight zero bits they all start with: those whose next bit is 0 too go into
+// madvlctbl2, the others into madvlctbl3.
+const MadCode gMadCoefCodesLong[MAD_NUM_LONG_COEF_CODES] = {
     {6, 0xC, 0, 0xD000}, {6, 0x3F4, 0, 0xD400}, {6, 0xD, 0, 0xC800}, {6, 0x3F3, 0, 0xCC00},
     {6, 0xE, 0, 0xC000}, {6, 0x3F2, 0, 0xC400}, {6, 0xF, 0, 0xB800}, {6, 0x3F1, 0, 0xBC00},
     {6, 0x406, 0, 0xB000}, {6, 0x7FA, 0, 0xB400}, {6, 0x407, 0, 0xA800}, {6, 0x7F9, 0, 0xAC00},
@@ -88,7 +87,7 @@ const MadCode gMadCoefCodesLong[128] = {
     {9, 0x7801, 0, 0x1C00}, {9, 0x7BFF, 0, 0x1C80}, {9, 0x7C01, 0, 0x1B00}, {9, 0x7FFF, 0, 0x1B80},
 };
 
-// MPEG-1's default intra quantizer matrix
+// How coarsely each coefficient is stored: MPEG-1's default intra quantizer matrix.
 const s32 gMadIntraQuant[64] = {
     8,  16, 19, 22, 26, 27, 29, 34,
     16, 16, 22, 24, 27, 29, 34, 37,
@@ -100,8 +99,8 @@ const s32 gMadIntraQuant[64] = {
     27, 29, 35, 38, 46, 56, 69, 83,
 };
 
-// the scaled IDCT's factors for each coefficient (0x2000 = 1.0; the reciprocals of the AAN IDCT's
-// scale factors, 0x1712 = 1 / 1.387), which MAD_initdecode folds into madquant
+// What each coefficient is multiplied by for madidct.c's short form of the inverse DCT (0x2000 is 1.0);
+// MAD_initdecode makes it part of the quantizer.
 s32 idctprescale[64] = {
     0x2000, 0x1712, 0x187E, 0x1B37, 0x2000, 0x28BA, 0x3B21, 0x73FC,
     0x1712, 0x10A2, 0x11A8, 0x139F, 0x1712, 0x1D5D, 0x2AA1, 0x539F,
@@ -113,52 +112,48 @@ s32 idctprescale[64] = {
     0x73FC, 0x539F, 0x58C5, 0x62A3, 0x73FC, 0x939F, 0xD650, 0x1A463,
 };
 
-u32 madvlctbl1[512];           // } the coefficient codes: the first 9 bits index madvlctbl1;
-u32 madvlctbl2[256];            // } longer codes continue in madvlctbl2 (after nine zero bits)
-u32 madvlctbl3[256];            // } and madvlctbl3 (after six)
-u32 madvlctbl4[64];             // the delta codes (getdelta), by the buffer's top 6 bits
+s32 madvlctbl1[512];            // the coefficient codes, by their first 9 bits;
+s32 madvlctbl2[256];            // longer ones by the 8 bits after nine zero bits,
+s32 madvlctbl3[256];            // or after six
+volatile s32 madvlctbl4[64];    // the delta codes (getdelta), by their first 6 bits
 s32 madquant[64];               // the quantizer for this picture
 s32 gMadLumaBlock[256];         // a macroblock's 16x16 Y block, 16.16 values
 s32 gMadChromaBlocks[2][64];    // a macroblock's U and V blocks, 16.16 values
-u8 gMadClamp[512];              // a value (-256..255, by its low 9 bits) clamped to a pixel 0..255
+u8 gMadClamp[512];              // the pixel (0..255) for a value centered on 0, by its low 9 bits
 
 static void madinit(void);
 
-// A code's table entry: its length in the low byte, the run in bits 16-21, the level on top.
-#define MAD_ENTRY(nLen, nValue) ((nLen) | ((((u32)(nValue) & 0x3FF) << 22) | (((nValue) & 0xFC00) << 6)))
-
-// fake match: an identity inline around each MAD_ENTRY in madinit moves the entry's
-// computation after the loop setup, as in EA's code
-static inline u32 fn_800B769C_Read(u32 uEntry) {
-    return uEntry;
+// The table entry of a code of nLen bits: nValue has the level in its low 10 bits and the run in the next 6.
+static inline u32 MAD_MakeEntry(int nLen, int nValue) {
+    return nLen | (((u32)(nValue & 0x3FF) << 22) | ((nValue & 0xFC00) << 6));
 }
 
-// Build the decoder's tables: the pixel clamp, the coefficient code lookups and the DC codes.
+// Builds the decoder's tables: the pixel clamp, the coefficient codes and the delta codes.
 static void madinit(void) {
     s32 nCode;
     s32 nValue;
-    s32 nValue2;                        // fake match: the second table's value in its own local
+    s32 nLongValue;
     u32 uEntry;
     int nIndex;
     int nCount;
     int nLen;
-    int nBits;                          // the length left after the table's prefix
+    int nBits;                  // the code's length after the zero bits its table follows
     int i;
     int j;
-    int n;
+    int nPixel;
 
-    // fills the entries for -256..254; the one for 255 is left 0
+    // the entry for 255 is not filled
     for (i = -256; i < 255; i++) {
-        n = i;
-        if (n < -128) {
-            n = -128;
-        } else if (n > 127) {
-            n = 127;
+        nPixel = i;
+        if (nPixel < -128) {
+            nPixel = -128;
+        } else if (nPixel > 127) {
+            nPixel = 127;
         }
-        gMadClamp[i & 0x1FF] = n + 128;
+        gMadClamp[i & 0x1FF] = nPixel + 128;
     }
 
-    // the first 9 bits: the escape and end-of-block prefixes, and where longer codes continue
+    // the prefixes: nine zero bits, six, the escape (000001) and the end of the block (10)
     madvlctbl1[0] = MAD_PREFIX_TABLE2;
     for (i = 1; i < 8; i++) {
         madvlctbl1[i] = MAD_PREFIX_TABLE3;
@@ -170,54 +165,56 @@ static void madinit(void) {
         madvlctbl1[256 + i] = MAD_PREFIX_END_OF_BLOCK;
     }
 
-    for (i = 1; i < 95; i++) {
+    for (i = 1; i < MAD_NUM_COEF_CODES; i++) {
         nCode = gMadCoefCodes[i].nCode;
         nLen = gMadCoefCodes[i].nLen;
         nValue = gMadCoefCodes[i].nValue;
         if (nCode & 0xFC00) {
-            // up to 9 bits: every 9-bit index that starts with the code
+            // up to 9 bits long: every 9-bit index that starts with the code
             nIndex = nCode >> 7;
             nCount = 1 << (MAD_TABLE1_MAX_LENGTH - nLen);
-            uEntry = fn_800B769C_Read(MAD_ENTRY(nLen, nValue));
+            uEntry = MAD_MakeEntry(nLen, nValue);
             for (j = 0; j < nCount; j++) {
                 madvlctbl1[nIndex + j] = uEntry;
             }
         } else {
-            // six zero bits first: the next 8 bits index madvlctbl3
+            // six zero bits, then the part madvlctbl3 is indexed by
             nIndex = nCode >> 2;
             nBits = nLen - 6;
             nCount = 1 << (8 - nBits);
-            uEntry = fn_800B769C_Read(MAD_ENTRY(nBits, nValue));
+            uEntry = MAD_MakeEntry(nBits, nValue);
             for (j = 0; j < nCount; j++) {
                 madvlctbl3[nIndex + j] = uEntry;
             }
         }
     }
 
-    for (i = 0; i < 128; i++) {
+    for (i = 0; i < MAD_NUM_LONG_COEF_CODES; i++) {
         nCode = gMadCoefCodesLong[i].nCode;
         nLen = gMadCoefCodesLong[i].nLen;
-        nValue2 = gMadCoefCodesLong[i].nValue;
+        nLongValue = gMadCoefCodesLong[i].nValue;
         if (!(nCode & 0x8000)) {
+            // nine zero bits in all, one of them in nLen
             nBits = nLen - 1;
             nIndex = nCode >> 7;
             nCount = 1 << (8 - nBits);
-            uEntry = fn_800B769C_Read(MAD_ENTRY(nBits, nValue2));
+            uEntry = MAD_MakeEntry(nBits, nLongValue);
             for (j = 0; j < nCount; j++) {
                 madvlctbl2[nIndex + j] = uEntry;
             }
         } else {
+            // after six zero bits, two more are part of the index
             nBits = nLen + 2;
             nIndex = nCode >> 10;
             nCount = 1 << (8 - nBits);
-            uEntry = fn_800B769C_Read(MAD_ENTRY(nBits, nValue2));
+            uEntry = MAD_MakeEntry(nBits, nLongValue);
             for (j = 0; j < nCount; j++) {
                 madvlctbl3[nIndex + j] = uEntry;
             }
         }
     }
 
-    // the DC codes, by the top 6 bits: a 0 bit is 0; 1 and five bits are 1..16 or -16..-1
+    // the delta codes: a 0 bit is 0; a 1 bit and five more are 1..16 or -16..-1
     for (i = 0; i < 32; i++) {
         madvlctbl4[i] = 1;
     }
@@ -228,29 +225,27 @@ static void madinit(void) {
     gbMadTablesBuilt = 1;
 }
 
-// Drop the top `bits` bits of the buffer, refilling 16 at a time.
+// Drops the bit buffer's first `bits` bits; with under 16 left, adds the next 16 of the coded data.
 static void discardbits(int bits) {
     madshiftreg <<= bits;
     madbitcount -= bits;
     if (madbitcount < 16) {
         madshiftreg |= MAD_ReadLittleEndian(maddataptr, 2) << (16 - madbitcount);
         madbitcount += 16;
-        maddataptr += 2;
+        maddataptr++;
     }
 }
 
-// Reads one delta code from the bit buffer (madvlctbl4, by its top 6 bits): a 0 bit is 0; a 1 bit
-// and five more are 1..16 or -16..-1. MAD_decodemacroblock reads a macroblock's motion (x, then y)
-// and a reference block's level change with it.
+// Reads a small signed number, -16 to 16: how far a macroblock has moved in the reference frame, or how much
+// a copied block's brightness or color changes.
 static s32 getdelta(void) {
-    s32 nCode = madvlctbl4[madshiftreg >> 26];
-    discardbits(MAD_ENTRY_LENGTH(nCode));
-    return MAD_ENTRY_LEVEL(nCode);
+    s32 nEntry = madvlctbl4[madshiftreg >> 26];
+    discardbits(MAD_ENTRY_LENGTH(nEntry));
+    return MAD_ENTRY_LEVEL(nEntry);
 }
 
-// Fills an 8x8 block (rows stride words apart) with the DC value idctinput[0]: what the inverse DCT
-// gives a block whose only coefficient is the DC one (madvlcdecode returned MAD_DC_ONLY), without
-// running it.
+// Fills an 8x8 block (rows stride values apart) with its one coefficient, the DC one: what the inverse DCT
+// would give, without running it.
 static void dcblock(s32* dest, int stride) {
     int i;
 
@@ -267,9 +262,9 @@ static void dcblock(s32* dest, int stride) {
     }
 }
 
-// Copies an 8x8 block of reference pixels (rows stride bytes apart) into the 16-wide luma block as
-// 16.16 values, correction added to each (MAD_decodemacroblock passes a delta x 2 - 128: the
-// block's level change, and the -128 that centres pixels on 0).
+// Copies 8x8 pixels of the reference frame's Y plane (rows stride bytes apart) into a quarter of the 16x16 Y
+// block as 16.16 values, with correction added to each: the change in level, and the -128 that centers a
+// pixel on 0.
 static void getluma(const u8* src, int stride, s32* dest, int correction) {
     int i;
 
@@ -287,7 +282,7 @@ static void getluma(const u8* src, int stride, s32* dest, int correction) {
     }
 }
 
-// getluma for a U or V block: into an 8-wide block.
+// The same for a U or V block, which is 8 values wide.
 static void getchroma(const u8* src, int stride, s32* dest, int correction) {
     int i;
 
@@ -305,8 +300,7 @@ static void getchroma(const u8* src, int stride, s32* dest, int correction) {
     }
 }
 
-// Turns the 16x16 luma block of 16.16 values (centred on 0) back into pixels 0..255 through
-// gMadClamp, rows stride bytes apart.
+// Writes the 16x16 Y block, 16.16 values centered on 0, as pixels (rows stride bytes apart).
 static void setluma(const s32* src, u8* dest, int stride) {
     int i;
 
@@ -332,7 +326,7 @@ static void setluma(const s32* src, u8* dest, int stride) {
     }
 }
 
-// setluma for a U or V block: 8x8.
+// The same for an 8x8 U or V block.
 static void setchroma(const s32* src, u8* dest, int stride) {
     int i;
 
@@ -350,20 +344,18 @@ static void setchroma(const s32* src, u8* dest, int stride) {
     }
 }
 
-// Starts decoding a picture: builds the tables on first use (madinit), loads the first 32 bits of
-// src (its coded data) into the bit buffer and keeps motion (0 a key frame, 1 coded against a
-// reference). quality scales MPEG-1's intra matrix into madquant (gMadIntraQuant[i] x quality / 8),
-// with the IDCT's factors folded in (idctprescale); the DC coefficient's step does not change with
-// quality (it is the quality-8 one).
-void MAD_initdecode(u8* src, int motion, int quality) {
+// Starts decoding the picture coded at src: motion is 0 when it is coded on its own, 1 when it is coded
+// against a reference frame. quality scales the quantizer, in eighths, for all coefficients but the DC one:
+// the higher it is, the coarser the picture.
+void MAD_initdecode(const u16* src, int motion, int quality) {
     int i;
 
     if (gbMadTablesBuilt == 0) {
         madinit();
     }
-    madshiftreg = (MAD_ReadLittleEndian(src, 2) << 16) | MAD_ReadLittleEndian(src + 2, 2);
+    madshiftreg = (MAD_ReadLittleEndian(src, 2) << 16) | MAD_ReadLittleEndian(src + 1, 2);
     madbitcount = 32;
-    maddataptr = src + 4;
+    maddataptr = src + 2;
     gMadMotion = motion;
     madquant[0] = MAD_FixedMul(gMadIntraQuant[0] << 16, idctprescale[0]);
     for (i = 1; i < 64; i++) {
@@ -371,124 +363,128 @@ void MAD_initdecode(u8* src, int motion, int quality) {
     }
 }
 
-// Decode one macroblock (16x16 Y, 8x8 U and V) into dest_y, dest_cb and dest_cr, width the Y rows'
-// spacing (the U and V rows are half that). In a frame coded against a reference, a block with its
-// bit set in the block pattern is the reference block (moved by the macroblock's motion) plus a
-// level; the others are coded in full.
-void MAD_decodemacroblock(u8* src_y, u8* src_cb, u8* src_cr, u8* dest_y, u8* dest_cb, u8* dest_cr,
-                          int width) {
-    int nHalf;
+// Decodes the next macroblock (16x16 Y pixels, 8x8 U and V) into dest_y, dest_cb and dest_cr. width is the Y
+// plane's; the U and V planes are half as wide. With a reference frame, the macroblock starts with its
+// pattern and how far it has moved from src_y, src_cb and src_cr: the blocks in the pattern are copied from
+// there with a change in level, the others are coded in full.
+void MAD_decodemacroblock(const u8* src_y, const u8* src_cb, const u8* src_cr, u8* dest_y, u8* dest_cb,
+                          u8* dest_cr, int width) {
+    int nWidthUV;
     u32 uPattern;
-    int nAdd;
-    int dx;
-    int dy;
-    int nOffset;
+    int nCorrection;
+    int nMoveX;
+    int nMoveY;
+    int nMoveUV;
 
-    nHalf = width >> 1;
+    nWidthUV = width >> 1;
     if (gMadMotion == 0) {
         uPattern = 0;
     } else if (!(madshiftreg & 0xC0000000)) {
+        // 00: no block is copied
         uPattern = 0;
         discardbits(2);
     } else {
         if (madshiftreg & 0x80000000) {
-            uPattern = 0x3FF;
+            // 1: all of them are
+            uPattern = MAD_PATTERN_ALL;
             discardbits(1);
         } else {
+            // 01, then a bit for each block
             uPattern = madshiftreg >> 24;
             discardbits(8);
         }
-        dx = getdelta();
-        dy = getdelta();
-        src_y += dx + dy * width;
-        nOffset = (dx >> 1) + (dy >> 1) * nHalf;
-        src_cb += nOffset;
-        src_cr += nOffset;
+        nMoveX = getdelta();
+        nMoveY = getdelta();
+        src_y += nMoveX + nMoveY * width;
+        nMoveUV = (nMoveX >> 1) + (nMoveY >> 1) * nWidthUV;
+        src_cb += nMoveUV;
+        src_cr += nMoveUV;
     }
-    if (!(uPattern & 1)) {
+    if (!(uPattern & MAD_PATTERN_Y_TOP_LEFT)) {
         if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[0], 16);
         } else {
             idctcompute(&gMadLumaBlock[0], 16);
         }
     } else {
-        nAdd = getdelta() * 2 - 128;
-        getluma(src_y, width, &gMadLumaBlock[0], nAdd);
+        nCorrection = getdelta() * 2 - 128;
+        getluma(src_y, width, &gMadLumaBlock[0], nCorrection);
     }
-    if (!(uPattern & 2)) {
+    if (!(uPattern & MAD_PATTERN_Y_TOP_RIGHT)) {
         if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[8], 16);
         } else {
             idctcompute(&gMadLumaBlock[8], 16);
         }
     } else {
-        nAdd = getdelta() * 2 - 128;
-        getluma(src_y + 8, width, &gMadLumaBlock[8], nAdd);
+        nCorrection = getdelta() * 2 - 128;
+        getluma(src_y + 8, width, &gMadLumaBlock[8], nCorrection);
     }
-    if (!(uPattern & 4)) {
+    if (!(uPattern & MAD_PATTERN_Y_BOTTOM_LEFT)) {
         if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[128], 16);
         } else {
             idctcompute(&gMadLumaBlock[128], 16);
         }
     } else {
-        nAdd = getdelta() * 2 - 128;
-        getluma(src_y + width * 8, width, &gMadLumaBlock[128], nAdd);
+        nCorrection = getdelta() * 2 - 128;
+        getluma(src_y + width * 8, width, &gMadLumaBlock[128], nCorrection);
     }
-    if (!(uPattern & 8)) {
+    if (!(uPattern & MAD_PATTERN_Y_BOTTOM_RIGHT)) {
         if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(&gMadLumaBlock[136], 16);
         } else {
             idctcompute(&gMadLumaBlock[136], 16);
         }
     } else {
-        nAdd = getdelta() * 2 - 128;
-        getluma(src_y + width * 8 + 8, width, &gMadLumaBlock[136], nAdd);
+        nCorrection = getdelta() * 2 - 128;
+        getluma(src_y + width * 8 + 8, width, &gMadLumaBlock[136], nCorrection);
     }
-    if (!(uPattern & 0x10)) {
+    if (!(uPattern & MAD_PATTERN_U)) {
         if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(gMadChromaBlocks[0], 8);
         } else {
             idctcompute(gMadChromaBlocks[0], 8);
         }
     } else {
-        nAdd = getdelta() * 2 - 128;
-        getchroma(src_cb, nHalf, gMadChromaBlocks[0], nAdd);
+        nCorrection = getdelta() * 2 - 128;
+        getchroma(src_cb, nWidthUV, gMadChromaBlocks[0], nCorrection);
     }
-    if (!(uPattern & 0x20)) {
+    if (!(uPattern & MAD_PATTERN_V)) {
         if (madvlcdecode() == MAD_DC_ONLY) {
             dcblock(gMadChromaBlocks[1], 8);
         } else {
             idctcompute(gMadChromaBlocks[1], 8);
         }
     } else {
-        nAdd = getdelta() * 2 - 128;
-        getchroma(src_cr, nHalf, gMadChromaBlocks[1], nAdd);
+        nCorrection = getdelta() * 2 - 128;
+        getchroma(src_cr, nWidthUV, gMadChromaBlocks[1], nCorrection);
     }
     setluma(gMadLumaBlock, dest_y, width);
-    setchroma(gMadChromaBlocks[0], dest_cb, nHalf);
-    setchroma(gMadChromaBlocks[1], dest_cr, nHalf);
+    setchroma(gMadChromaBlocks[0], dest_cb, nWidthUV);
+    setchroma(gMadChromaBlocks[1], dest_cr, nWidthUV);
 }
 
-// Reads nBytes (1 to 4) bytes at pData as a little-endian number; 0 for any other count. The bit
-// buffer's refills read 2 at a time.
-u32 MAD_ReadLittleEndian(u8* pData, int nBytes) {
+// Reads the nBytes bytes (1 to 4) at pData as a little-endian number; 0 for any other count.
+u32 MAD_ReadLittleEndian(const void* pData, int nBytes) {
+    const u8* pBytes = pData;
+
     if (nBytes == 1) {
-        return pData[0];
+        return pBytes[0];
     }
     if (nBytes == 2) {
-        return (pData[1] << 8) | pData[0];
+        return (pBytes[1] << 8) | pBytes[0];
     }
     if (nBytes == 3) {
-        return pData[0] | ((pData[2] << 16) | (pData[1] << 8));
+        return pBytes[0] | ((pBytes[2] << 16) | (pBytes[1] << 8));
     }
     if (nBytes == 4) {
-        return pData[0] | ((pData[1] << 8) | ((pData[3] << 24) | (pData[2] << 16)));
+        return pBytes[0] | ((pBytes[1] << 8) | ((pBytes[3] << 24) | (pBytes[2] << 16)));
     }
     return 0;
 }
 
-// a * b in 16.16 fixed point, rounded (through a 64-bit product).
-s32 MAD_FixedMul(s32 a, s32 b) {
-    return ((s64)a * b + 0x8000) >> 16;
+// Multiplies two 16.16 numbers, rounding the result.
+s32 MAD_FixedMul(s32 nValue, s32 nFactor) {
+    return ((s64)nValue * nFactor + 0x8000) >> 16;
 }

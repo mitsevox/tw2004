@@ -50,7 +50,7 @@ void REPLAY_Save(int nPlayer) {
     gpReplayBuffer->nNumTrophyMessages = gNumTrophyMessages;
     gpReplayBuffer->nNumUnlockMessages = gNumUnlockMessages;
     gpReplayBuffer->nNumGolferUnlockMessages = gNumGolferUnlockMessages;
-    gpReplayBuffer->nNumUnshownMessages = gNumUnshownMessages;
+    gpReplayBuffer->nNumMovieMessages = gNumMovieMessages;
     gpReplayBuffer->nNumTourAwardMessages = gNumTourAwardMessages;
     gpReplayBuffer->nNumMedalMessages = gNumMedalMessages;
     gpReplayBuffer->nNumQueue8Messages = gNumQueue8Messages;
@@ -136,7 +136,7 @@ void REPLAY_Play(int nPlayer) {
         gNumTrophyMessages = gpReplayBuffer->nNumTrophyMessages;
         gNumUnlockMessages = gpReplayBuffer->nNumUnlockMessages;
         gNumGolferUnlockMessages = gpReplayBuffer->nNumGolferUnlockMessages;
-        gNumUnshownMessages = gpReplayBuffer->nNumUnshownMessages;
+        gNumMovieMessages = gpReplayBuffer->nNumMovieMessages;
         gNumTourAwardMessages = gpReplayBuffer->nNumTourAwardMessages;
         gNumMedalMessages = gpReplayBuffer->nNumMedalMessages;
         gNumQueue8Messages = gpReplayBuffer->nNumQueue8Messages;
@@ -165,7 +165,7 @@ void REPLAY_Restore(int nPlayer) {
         gNumTrophyMessages = gpReplayBuffer->nNumTrophyMessages;
         gNumUnlockMessages = gpReplayBuffer->nNumUnlockMessages;
         gNumGolferUnlockMessages = gpReplayBuffer->nNumGolferUnlockMessages;
-        gNumUnshownMessages = gpReplayBuffer->nNumUnshownMessages;
+        gNumMovieMessages = gpReplayBuffer->nNumMovieMessages;
         gNumTourAwardMessages = gpReplayBuffer->nNumTourAwardMessages;
         gNumMedalMessages = gpReplayBuffer->nNumMedalMessages;
         gNumQueue8Messages = gpReplayBuffer->nNumQueue8Messages;

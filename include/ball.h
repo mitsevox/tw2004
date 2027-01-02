@@ -138,6 +138,8 @@ typedef struct TGD_TerrainInfo {
 // TGD_TerrainInfo.pTriFlags, the byte of the triangle that ends at a vertex
 #define TER_TRI_KICK_MASK    0x07   // bits 0-2; 0: the height and collision lookups skip the triangle
                                     // (Ter_GetGroundPolyList's strip list does not test them)
+#define TER_TRI_GRASS_TO_NEXT   0x02 // } the grass shader stops or starts its grass where a row crosses the
+#define TER_TRI_GRASS_TO_SECOND 0x04 // } edge from this vertex to the next one, or to the one after that
 #define TER_TRI_DONE         0x08   // set while a walk over the strips has seen the triangle
 #define TER_TRI_HIGHEST_SHIFT 4     // bits 4-5: which corner (0..2) is highest
 #define TER_TRI_LOWEST_SHIFT  6     // bits 6-7: which corner is lowest
@@ -157,7 +159,7 @@ typedef struct Ball {
     f32  vStart[3];             // 0x40  where the shot started
     u8   unk4C[4];
     f32  fSpeed;                // 0x50
-    f32  fHeight;               // 0x54  height above the ground when dropped
+    f32  fHeight;               // 0x54  height above the ground now (Physics_GetBallAltitude)
     f32  fSpinX;                // 0x58  spin input x 15
     f32  fSpinY;                // 0x5C
     f32  fClosest;              // 0x60  closest approach to the pin so far
@@ -171,7 +173,9 @@ typedef struct Ball {
     s32  nSurface;              // 0x74  surface type under the ball (a row of gSurfaceTypes)
     s32  nStartSurface;         // 0x78  surface at the start of the shot
     TGD_TerrainInfo* pCourse;        // 0x7C
-    s32  nCollideCount;         // 0x80
+    s32  nCollideCount;         // 0x80  collisions since it was last hit, thrown or let fall
+                                //       (Physics_HandleCollision counts them); Physics_DropBall, which
+                                //       sets it on the ground, does not clear it
     s32  nSolidCollideCount;    // 0x84
     const TGD_MaterialInfo* pHitSurface;  // 0x88  what it last hit
     TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit
@@ -451,10 +455,9 @@ void Physics_InitOnce(void);
 void Physics_InitModule(void);
 void Physics_CloseModule(void);
 
-// PsBallFx.c: the ball effects the target games play, rows of gPsBallFxEffectEmitters
-#define PSBALLFX_BULLSEYE 8                         // also for hitting a bonus object
-#define PSBALLFX_MULTIPLIER(nMult) ((nMult) + 7)    // for a shot multiplier of 2, 3 or 5
-void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
+// PsBallFx.c: plays a ball effect (CollisionEffect_t, materialtypes.h) at the ball
+#define PSBALLFX_MULTIPLIER(nMult) ((nMult) + (PSBALLFX_BONUS_X2 - 2))  // a shot multiplier's: 2, 3 or 5
+void PsBallFx_PlayEffect(int nEffect, Ball* pBall, int nPlayer, u8 bFaceVelocity, f32 fStrength);
 
 // goballfx.c: the ball markers
 void BFX_vInit(void);

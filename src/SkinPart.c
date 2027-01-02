@@ -1,7 +1,7 @@
 // SkinPart.c: the choosable pieces of the golfer's skinned body and club skins. A skin's parts
 // (such as the glove) each have variants ("GloveOn", "GloveOff") and options; its sets (a club's
 // shaft or grip, a logo) swap the texture names of their first variant for the chosen variant's and
-// recolour them with the chosen option. Everything is found by name code (SKA_PackName). Each skin
+// recolor them with the chosen option. Everything is found by name code (SKA_PackName). Each skin
 // keeps four copies of its choices (Skin.aParts, Skin.aSets): a new choice goes into copy 3, or
 // into all four at once (SkinPart_SetChangeAllCopies), and char.c moves it down copy by copy as the
 // textures load; copy 2 is what the texture lists are built from (SkinPart_DropUnusedTextures,
@@ -35,13 +35,14 @@ static void  SkinPart_MarkPart(Skin* pSkin, int nPart);
 static s32   SkinPart_FindSetOptionByName(Skin* pSkin, int nSet, int nVariant, const char* pName);
 static s32   SkinPart_GetNumVariantLinks(Skin* pSkin, int nPart, int nVariant);
 static void  SkinPart_ApplyVariantLink(Skin* pSkin, int nPart, int nVariant, int nLink);
-static void  SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, u8* pRecolor, s32 nMode);
+static void  SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, f32 (*pRecolor)[3],
+                                   s32 nMode);
 static void  SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList, s32* pnList, int nCopy);
 static s32   SkinPart_ListChosenTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList, u64* aIds,
                                          int nIds, int nCopy);
 static u8    SkinPart_TexListHas(u64 uId, SkinListEntry* aList, int nList);
 static u64   SkinPart_TexListGetId(int i, SkinListEntry* aList, int nList);
-static u8*   SkinPart_TexListGetRecolor(int i, SkinListEntry* aList, int nList);
+static f32 (*SkinPart_TexListGetRecolor(int i, SkinListEntry* aList, int nList))[3];
 static s32   SkinPart_TexListGetRecolorMode(int i, SkinListEntry* aList, int nList);
 static void  SkinPart_DropTexture(Skin* pSkin, DynTexGroupT* pTex, u64 uId);
 static void  SkinPart_InitChangeAllCopies(void);
@@ -495,7 +496,7 @@ static s32 SkinPart_GetSetOption(Skin* pSkin, int nSet, int nCopy) {
 }
 
 // The data of a set's variant's option, or NULL.
-u8* SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption) {
+f32 (*SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption))[3] {
     SkinDesc* pDesc;
     SkinSet* pSet;
     SkinSetVariant* pVariant;
@@ -506,7 +507,7 @@ u8* SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption) 
     if (nVariant < 0 || nVariant >= SkinPart_GetNumSetVariants(pSkin, nSet)) return NULL;
     pVariant = &pDesc->pSetVariants[pSet->nFirstVariant + nVariant];
     if (nOption >= 0 && nOption < SkinPart_GetNumSetOptions(pSkin, nSet, nVariant)) {
-        return pDesc->pSetOptions[pVariant->nFirstOption + nOption].aRecolor;
+        return pDesc->pSetOptions[pVariant->nFirstOption + nOption].mRecolor;
     }
     return NULL;
 }
@@ -951,9 +952,9 @@ void SkinPart_UpdateSkin_Empty(Skin* pSkin, int nView) {
 
 // Sets up the skin's materials (SkinDesc.pMaterials) from their entries (pMaterialEntries) as copy
 // 0's chosen sets patch them (SkinPart_ApplySetsToMaterialEntry), with textures from the
-// character's dynamic textures (pTarget is a DynTexGroupT). char.c and
-// FEgolferanim.c call it for each skin once new textures are in.
-void SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget) {
+// character's dynamic texture group. char.c and FEgolferanim.c call it for each skin once new
+// textures are in.
+void SkinPart_SetupMaterials(Skin* pSkin, DynTexGroupT* pDynTex) {
     SkinDesc* pDesc;
     SkinMaterialEntry entry;
     int i;
@@ -964,7 +965,7 @@ void SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget) {
         for (i = 0; i < pDesc->nMaterials; i++) {
             Mem_cpy(&entry, &pDesc->pMaterialEntries[i], sizeof(SkinMaterialEntry));
             SkinPart_ApplySetsToMaterialEntry(pSkin, &entry, NULL, NULL, 0);
-            HwsMaterial_SetupMaterial(&entry, &pDesc->pMaterials[i], pTarget->pBank);
+            HwsMaterial_SetupMaterial(&entry, &pDesc->pMaterials[i], pDynTex->pTextureGroup);
         }
     }
 }
@@ -975,10 +976,10 @@ void SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget) {
 // its place and the chosen option's SkinDesc.pSetOptions entry (nSetOption; -1 when the option is
 // out of range). With SKINMATERIALENTRY_UV_FROM_SETS it also takes its texture scale and offset
 // (uvScaleOffset) from SkinDesc.pUVTransforms, at the variant's UV index (0 when out of range).
-// With ppOut and pnOut it gives the option entry's recoloring (aRecolor and nRecolorMode), or NULL
+// With ppOut and pnOut it gives the option entry's recoloring (mRecolor and nRecolorMode), or NULL
 // in *ppOut. Returns whether the name changed or a recoloring was given.
-s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8** ppOut, s32* pnOut,
-                                      int nCopy) {
+s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, f32 (**ppOut)[3],
+                                      s32* pnOut, int nCopy) {
     SkinDesc* pDesc;
     int j;
     int nVariant;
@@ -1034,7 +1035,7 @@ s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8
     if (ppOut != NULL && pnOut != NULL) {
         if (pEntry->nSetOption >= 0 && pEntry->nSetOption < pDesc->nSetOptions) {
             bChanged = 1;
-            *ppOut = pDesc->pSetOptions[pEntry->nSetOption].aRecolor;
+            *ppOut = pDesc->pSetOptions[pEntry->nSetOption].mRecolor;
             *pnOut = pDesc->pSetOptions[pEntry->nSetOption].nRecolorMode;
         } else {
             *ppOut = NULL;
@@ -1043,10 +1044,11 @@ s32 SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8
     return bChanged;
 }
 
-// Adds a texture name code to a texture list, with the recolouring (a set option's
-// SkinSetOption.aRecolor and nRecolorMode) it is to be loaded with, unless the list has that name
+// Adds a texture name code to a texture list, with the recoloring (a set option's
+// SkinSetOption.mRecolor and nRecolorMode) it is to be loaded with, unless the list has that name
 // already.
-static void SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, u8* pRecolor, s32 nMode) {
+static void SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, f32 (*pRecolor)[3],
+                                  s32 nMode) {
     int i;
 
     for (i = 0; i < *pnList; i++) {
@@ -1064,7 +1066,7 @@ static void SkinPart_AddToTexList(u64 uId, SkinListEntry* aList, s32* pnList, u8
 // (SkinPart_ApplySetsToMaterialEntry) and with its set option's recoloring.
 static void SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList, s32* pnList, int nCopy) {
     SkinMaterialEntry entry;
-    u8* pRecolor;
+    f32 (*pRecolor)[3];
     s32 nMode;
     SkinGeom* pGeom;
     s32 nFirst;
@@ -1099,7 +1101,7 @@ static void SkinPart_ListOptionTextures(Skin* pSkin, int n, SkinListEntry* aList
 
 // Lists the textures the skins' parts need as copy nCopy chooses them (each part's chosen variant
 // and option; for a part whose name code is in aIds, every option of every variant), each once with
-// its recolouring, in a new *ppList (MEMTYPE_HIGH; the caller frees it). Returns the list's length.
+// its recoloring, in a new *ppList (MEMTYPE_HIGH; the caller frees it). Returns the list's length.
 static s32 SkinPart_ListChosenTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList, u64* aIds,
                                        int nIds, int nCopy) {
     int j;
@@ -1159,7 +1161,7 @@ static s32 SkinPart_ListChosenTextures(Skin** apSkins, int nSkins, SkinListEntry
 }
 
 // Lists every texture any option of the skins' parts can use (patched for copy 0's chosen sets),
-// each once with its recolouring, in a new *ppList (MEMTYPE_HIGH; the caller frees it). Returns the
+// each once with its recoloring, in a new *ppList (MEMTYPE_HIGH; the caller frees it). Returns the
 // list's length. Character_LoadTextures loads only these outside the front end.
 s32 SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList) {
     s32 nList;
@@ -1212,9 +1214,9 @@ static u64 SkinPart_TexListGetId(int i, SkinListEntry* aList, int nList) {
     return aList[i].uId;
 }
 
-// Entry i's recoloring data (a set option's SkinSetOption.aRecolor, which LLDynTex.c applies to the
+// Entry i's recoloring data (a set option's SkinSetOption.mRecolor, which LLDynTex.c applies to the
 // texture's pixels), or NULL (also for i out of range).
-static u8* SkinPart_TexListGetRecolor(int i, SkinListEntry* aList, int nList) {
+static f32 (*SkinPart_TexListGetRecolor(int i, SkinListEntry* aList, int nList))[3] {
     if (nList <= 0 || aList == NULL || i < 0 || i >= nList) return NULL;
     return aList[i].pRecolor;
 }
@@ -1252,7 +1254,7 @@ void SkinPart_DropUnusedTextures(Skin** apSkins, int nSkins, DynTexGroupT* pTex)
 }
 
 // Queues for loading (LLDynTex.c DynTex_AddTextureToAsyncLoadList) each texture the skins' parts
-// need as copy 2 chooses them that pTex does not hold yet, with its recolouring. The parts whose
+// need as copy 2 chooses them that pTex does not hold yet, with its recoloring. The parts whose
 // name codes are in aIds (nIds of them) get every option's textures: the in-game load passes the
 // "Glove" part, so the glove can come off and go back on.
 void SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, DynTexGroupT* pTex, u64* aIds, int nIds) {
@@ -1261,7 +1263,7 @@ void SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, DynTexGroupT* pTe
     int i;
     int nList;
     u64 uId;
-    TexBank* pBank;
+    TX_STextureGroup* pBank;
 
     pList = NULL;
     if (pTex == NULL) return;
@@ -1331,7 +1333,7 @@ static void SkinPart_InitChangeAllCopies(void) {
 
 // Empty. char.c's Character_LoadTextures calls it with the body skin, its new texture bank and two
 // sizes once the bank is set up.
-void SkinPart_InitTextures(Skin* pSkin, TexBank* pBank, int nSize, int nSize2) {
+void SkinPart_InitTextures(Skin* pSkin, TX_STextureGroup* pBank, int nSize, int nSize2) {
 }
 
 // Whether the iterator is on an entry; false once it has stepped past the last one.

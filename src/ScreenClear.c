@@ -35,8 +35,8 @@ void ScreenClear_DarkenScreen(u8 bFade) {
     aColour[2] = 0.0f;
     bTwoFrameMode = gnScreenClearMode != SCREENCLEAR_MODE_ONE_FRAME;
     aColour[3] = bFade ? 0.1f : 0.5f;
-    RenderView_SetColor(aColour);
-    RenderView_MakeQuad(aXY, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vSetCurrentColor(aColour);
+    PR_vFillVerticesWith2DRect(aXY, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     DL_vWaitForEndOfDrawing();
     if (bFade) {
@@ -47,7 +47,7 @@ void ScreenClear_DarkenScreen(u8 bFade) {
     for (i = 0; i < nFrames; i++) {
         if (bFade && i >= nFrames - 2) {
             aColour[3] = 0.5f;
-            RenderView_SetColor(aColour);
+            PR_vSetCurrentColor(aColour);
         }
         RenderView_FrameStart_Empty();
         Displ_FrameStart();
@@ -58,7 +58,7 @@ void ScreenClear_DarkenScreen(u8 bFade) {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);

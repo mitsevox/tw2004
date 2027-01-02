@@ -485,7 +485,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
     f32 fOver;
 
     nPinSet = Game_CurrentPinSet();
-    Vec3Copy(position, origPosition);
+    vec4flt_Copy3(position, origPosition);
     switch (link->nTrackMode) {
     case CAMTRACK_PERCENT_FLAT:
     case CAMTRACK_PERCENT:
@@ -911,7 +911,7 @@ static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, Camera
 
     origHeight = position[1];
     DynamicCam_GetLocation(CAMPOINT_BALL, ePlayerID, ballLocation, settings, link, lookAt, origCamPos);
-    Vec3Copy(gPlayers[ePlayerID].ball.vVel, ballVelocity);
+    vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, ballVelocity);
     if (link->nTrackMode == CAMTRACK_BALL_LAG_FLAT) {
         ballVelocity[1] = 0.0f;
     }
@@ -938,7 +938,7 @@ static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, Camera
     LLMath_AddScale3(ballLocation, ballVelocity, offset, newPosition);
     DynamicCam_AddOffset(newPosition, ballVelocity, settings, link, ePlayerID, link->fSideOffset, origHeight);
     if (CameraScript_SnapToScript(settings, link)) {
-        Vec3Copy(newPosition, position);
+        vec4flt_Copy3(newPosition, position);
         return;
     }
     fFrames = timeStep / FRAME_TIME;
@@ -1028,7 +1028,7 @@ static void DynamicCam_TrackBallVelocityTight(CamShot* link, int ePlayerID, Came
     f32 offset;
 
     DynamicCam_GetLocation(CAMPOINT_BALL, ePlayerID, ballLocation, settings, link, lookAt, origCamPos);
-    Vec3Copy(gPlayers[ePlayerID].ball.vVel, ballVelocity);
+    vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, ballVelocity);
     if (0.0f != ballVelocity[0] || 0.0f != ballVelocity[1] || 0.0f != ballVelocity[2]) {
         LLMath_Normalize3(ballVelocity, ballVelocity);
     }
@@ -1050,7 +1050,7 @@ static void DynamicCam_TrackBallVelocityTight(CamShot* link, int ePlayerID, Came
     }
     LLMath_AddScale3(ballLocation, ballVelocity, offset, newPosition);
     DynamicCam_AddOffset(newPosition, ballVelocity, settings, link, ePlayerID, link->fSideOffset, origHeight);
-    Vec3Copy(newPosition, position);
+    vec4flt_Copy3(newPosition, position);
 }
 
 // CAMTRACK_FIXED: the camera at the shot's first point (DynamicCam_GetLocation for nFromPoint).
@@ -1059,7 +1059,7 @@ static void DynamicCam_TrackFixed(CamShot* link, int ePlayerID, CameraScriptSett
     f32 objectPosition[4];
 
     DynamicCam_GetLocation(link->nFromPoint, ePlayerID, objectPosition, settings, link, lookAt, origCamPos);
-    Vec3Copy(objectPosition, position);
+    vec4flt_Copy3(objectPosition, position);
 }
 
 // The point of kind tracking for the shot link (CameraTracking_e) into position. A point moved
@@ -1098,72 +1098,72 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         DynamicCam_GetSmoothBallLocation(settings, link, ePlayerID, position, 0);
         break;
     case CAMPOINT_GOLFER_FEET:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x39, rightFootPos);
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x47, leftFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_RANKL, rightFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_LANKL, leftFootPos);
         LLMath_Add3(rightFootPos, leftFootPos, footCenterPos);
         Vec3_Scale(0.5f, footCenterPos, footCenterPos);
-        Vec3Copy(footCenterPos, position);
+        vec4flt_Copy3(footCenterPos, position);
         break;
     case CAMPOINT_GOLFER_HEAD:
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
-        Vec3Copy(headPos, position);
+        vec4flt_Copy3(headPos, position);
         break;
     case CAMPOINT_GOLFER_CHEST:
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 7, chestPos);
-        Vec3Copy(chestPos, position);
+        vec4flt_Copy3(chestPos, position);
         break;
     case CAMPOINT_GOLFER_WAIST:
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
-        Vec3Copy(waistPos, position);
+        vec4flt_Copy3(waistPos, position);
         break;
     case CAMPOINT_BALL_SPOT:
-        Vec3Copy(gPlayers[ePlayerID].Pos, position);
+        vec4flt_Copy3(gPlayers[ePlayerID].Pos, position);
         break;
     case CAMPOINT_AIM:
-        Vec3Copy(gPlayers[ePlayerID].originalTargetPos, position);
+        vec4flt_Copy3(gPlayers[ePlayerID].originalTargetPos, position);
         break;
     case CAMPOINT_LANDING:
-        Vec3Copy(settings->vLandingEstimate, position);
+        vec4flt_Copy3(settings->vLandingEstimate, position);
         break;
     case CAMPOINT_PIN:
         nPin = Game_CurrentPinSet();
         pCourse = Ter_GetTGD();
-        Vec3Copy(&pCourse->pin[nPin].x, position);
+        vec4flt_Copy3(&pCourse->pin[nPin].x, position);
         break;
     case CAMPOINT_TEE:
         nTee = gSession.nTeeSet[ePlayerID];
         pCourse = Ter_GetTGD();
-        Vec3Copy(&pCourse->tee[nTee].x, position);
+        vec4flt_Copy3(&pCourse->tee[nTee].x, position);
         break;
     case CAMPOINT_SHOT_POINT:
-        Vec3Copy(link->vPos, position);
+        vec4flt_Copy3(link->vPos, position);
         break;
     case CAMPOINT_FAIRWAY_CAM:
         if (CameraScript_SnapToScript(settings, link)) {
             if (link == settings->pShot) {
                 CamScript_GetCameraOnFairwayPos(settings, position, lookAt, ePlayerID, settings->pRecordShot,
                                                 origCamPos, NULL);
-                Vec3Copy(position, settings->vCamPos);
+                vec4flt_Copy3(position, settings->vCamPos);
                 settings->bFairwayFix = 1;
             } else if (link == settings->pNextShot) {
                 CamScript_PutBackOnFairway(settings, position, lookAt, ePlayerID, settings->pRecordShot,
                                            origCamPos);
-                Vec3Copy(position, settings->vNextCamPos);
+                vec4flt_Copy3(position, settings->vNextCamPos);
             }
         } else if (link == settings->pShot) {
-            Vec3Copy(settings->vCamPos, position);
+            vec4flt_Copy3(settings->vCamPos, position);
         } else if (link == settings->pNextShot) {
-            Vec3Copy(settings->vCamPos, position);
+            vec4flt_Copy3(settings->vCamPos, position);
         }
         break;
     case CAMPOINT_GOLFER_HEAD_DIR:
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
         pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 10);
         if (pBoneMat == NULL) {
-            Vec3Copy(headPos, position);
+            vec4flt_Copy3(headPos, position);
             break;
         }
-        Vec3Copy(pBoneMat[2], headDir);
+        vec4flt_Copy3(pBoneMat[2], headDir);
         if (0.0f != headDir[0] || 0.0f != headDir[1] || 0.0f != headDir[2]) {
             LLMath_Normalize3(headDir, headDir);
         }
@@ -1173,10 +1173,10 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 7, chestPos);
         pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 7);
         if (pBoneMat == NULL) {
-            Vec3Copy(chestPos, position);
+            vec4flt_Copy3(chestPos, position);
             break;
         }
-        Vec3Copy(pBoneMat[2], chestDir);
+        vec4flt_Copy3(pBoneMat[2], chestDir);
         if (0.0f != chestDir[0] || 0.0f != chestDir[1] || 0.0f != chestDir[2]) {
             LLMath_Normalize3(chestDir, chestDir);
         }
@@ -1186,10 +1186,10 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
         pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 1);
         if (pBoneMat == NULL) {
-            Vec3Copy(waistPos, position);
+            vec4flt_Copy3(waistPos, position);
             break;
         }
-        Vec3Copy(pBoneMat[2], waistDir);
+        vec4flt_Copy3(pBoneMat[2], waistDir);
         if (0.0f != waistDir[0] || 0.0f != waistDir[1] || 0.0f != waistDir[2]) {
             LLMath_Normalize3(waistDir, waistDir);
         }
@@ -1203,10 +1203,10 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         }
         pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 0);
         if (pBoneMat == NULL) {
-            Vec3Copy(originPos, position);
+            vec4flt_Copy3(originPos, position);
             break;
         }
-        Vec3Copy(pBoneMat[0], originDir);
+        vec4flt_Copy3(pBoneMat[0], originDir);
         if (0.0f != originDir[0] || 0.0f != originDir[1] || 0.0f != originDir[2]) {
             LLMath_Normalize3(originDir, originDir);
         }
@@ -1220,10 +1220,10 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         }
         pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 0);
         if (pBoneMat == NULL) {
-            Vec3Copy(originPos, position);
+            vec4flt_Copy3(originPos, position);
             break;
         }
-        Vec3Copy(pBoneMat[2], originDir);
+        vec4flt_Copy3(pBoneMat[2], originDir);
         if (0.0f != originDir[0] || 0.0f != originDir[1] || 0.0f != originDir[2]) {
             LLMath_Normalize3(originDir, originDir);
         }
@@ -1776,7 +1776,7 @@ static void DynamicCam_AddOffset(f32* position, f32* dir, CameraScriptSettings_t
                                  int ePlayerID, f32 offset, f32 origHeight) {
     f32 normalizedDir[4];
 
-    Vec3Copy(dir, normalizedDir);
+    vec4flt_Copy3(dir, normalizedDir);
     normalizedDir[1] = 0.0f;
     if (0.0f != normalizedDir[0] || 0.0f != normalizedDir[1] || 0.0f != normalizedDir[2]) {
         LLMath_Normalize3(normalizedDir, normalizedDir);
@@ -1826,8 +1826,8 @@ static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* se
     }
     switch (link->nHeightRef) {
     case CAMHEIGHT_GOLFER_FEET:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x39, rightFootPos);
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x47, leftFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_RANKL, rightFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_LANKL, leftFootPos);
         LLMath_Add3(rightFootPos, leftFootPos, footCenterPos);
         Vec3_Scale(0.5f, footCenterPos, footCenterPos);
         position[1] = footCenterPos[1];
@@ -1929,7 +1929,7 @@ static void DynamicCam_ClampBallVelocity(f32* ballVelocity, f32* camPos, f32* ba
         }
         return;
     }
-    Vec3Copy(ballVelocity, ballVelocity2D);
+    vec4flt_Copy3(ballVelocity, ballVelocity2D);
     ballVelocity2D[1] = 0.0f;
     if (0.0f != ballVelocity2D[0] || 0.0f != ballVelocity2D[1] || 0.0f != ballVelocity2D[2]) {
         LLMath_Normalize3(ballVelocity2D, ballVelocity2D);
@@ -1969,12 +1969,12 @@ void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot*
         }
     }
     if (ballInCup) {
-        Vec3Copy(settings->vLastBallPos, position);
+        vec4flt_Copy3(settings->vLastBallPos, position);
     } else {
-        Vec3Copy(gPlayers[ePlayerID].ball.vPos, position);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, position);
     }
     if (set && !ballInCup) {
-        Vec3Copy(gPlayers[ePlayerID].ball.vPos, settings->vLastBallPos);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vLastBallPos);
     }
 }
 
