@@ -518,11 +518,11 @@ int FE_StreamGetCurrentState(void) {
 }
 
 // Each front-end frame, after FE_vUpdateGolferAll: update the current view and take its camera into
-// the golfer display: an identity matrix in mModel, the camera's position and look point (View
+// the golfer display: an identity matrix in mModel, the camera's position and look point (the view's
 // vOrigin, vLookPoint) in vUnreadCamPos and vUnreadCamLook, and the screen kind's (nScreenKind) pair
 // of vectors (lbl_80189A40, 60, 80) in vUnreadScreenVector1 and vUnreadScreenVector2.
 void FE_SetupCamera(void) {
-    View* pView;
+    CameraController_t* pView;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     ViewController_Update(ViewController_GetCurrentViewControllerID());
@@ -557,7 +557,7 @@ void FE_vUpdateGolferAll(void) {
     f32 vSaved[4];
     LightParams params;
     LightParams* pLight;
-    View* pView;
+    CameraController_t* pView;
     Character* pChar;
     f32 fEnd;
     f32 fTime;
@@ -1380,7 +1380,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // (FE_CRAPSetHandednessForScreen; he is turned to face PI when he becomes left-handed), any other
 // is played right-handed.
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
-    View* pView;
+    CameraController_t* pView;
     TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
@@ -1498,7 +1498,7 @@ void FE_ResetCrAPZoom(void) {
 // Zoom the CrAP camera in (bZoom) or out: on a change, bZoom follows it and the camera is switched,
 // blending.
 static void FE_ZoomCrAPModel(u8 bZoom) {
-    View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
+    CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
 
     if (bZoom) {
         if (gpCrAPState->bZoom != 1) {
@@ -1588,7 +1588,7 @@ int FE_IsGolferReady(void) {
 // either), or without a character, szAnim or such a clip.
 u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
     char szName[0x20];
-    View* pView;
+    CameraController_t* pView;
     TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());

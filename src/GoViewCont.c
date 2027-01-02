@@ -11,8 +11,8 @@ int gCurViewControllerID;                           // the current view
 static ViewController_t* ViewController_GetDataPtr(int iViewControllerID);
 static void Camera_SetCameraYawPitchRollAndPosition(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
                                                     f32* yawPitchRoll_p);
-static f32* CameraController_GetCameraViewScale(View* pCameraController);
-static f32* CameraController_GetCameraViewOffset(View* pCameraController);
+static f32* CameraController_GetCameraViewScale(CameraController_t* pCameraController);
+static f32* CameraController_GetCameraViewOffset(CameraController_t* pCameraController);
 
 // Marks every view unused.
 void ViewController_ResetAll(void) {
@@ -87,7 +87,7 @@ void ViewController_Delete(int iViewControllerID) {
 // render context's screen values and its transformation matrices.
 void ViewController_Update(int iViewControllerID) {
     struct RC_SRenderCtx* pRenderContext;
-    View* pCameraController;
+    CameraController_t* pCameraController;
 
     pRenderContext = ViewController_GetRenderContext(iViewControllerID);
     pCameraController = ViewController_GetCameraControl(iViewControllerID);
@@ -123,7 +123,7 @@ struct RC_SRenderCtx* ViewController_GetRenderContext(int iViewControllerID) {
     return ViewController_GetDataPtr(iViewControllerID)->pRenderContext;
 }
 
-View* ViewController_GetCameraControl(int iViewControllerID) {
+CameraController_t* ViewController_GetCameraControl(int iViewControllerID) {
     return &ViewController_GetDataPtr(iViewControllerID)->cameraController;
 }
 
@@ -208,11 +208,11 @@ void CA_vSetDefaultScalingVectors(CA_SCamera* spCamera_p) {
     spCamera_p->vScale[3] = 1.0f;
 }
 
-static f32* CameraController_GetCameraViewScale(View* pCameraController) {
+static f32* CameraController_GetCameraViewScale(CameraController_t* pCameraController) {
     return pCameraController->vViewScale;
 }
 
-static f32* CameraController_GetCameraViewOffset(View* pCameraController) {
+static f32* CameraController_GetCameraViewOffset(CameraController_t* pCameraController) {
     return pCameraController->vViewOffset;
 }
 
@@ -220,7 +220,7 @@ static f32* CameraController_GetCameraViewOffset(View* pCameraController) {
 // serves a script state (nStateType), or when no shot follows it (pNext) and no fade out is running.
 // While it is false, ViewController_Update aims the lens by the angles in the look point (outside
 // the green zoom-to-aim camera).
-u8 CameraController_IsFlybyDone(View* pCameraController) {
+u8 CameraController_IsFlybyDone(CameraController_t* pCameraController) {
     if (pCameraController->script.pShot == NULL) return 1;
     if (pCameraController->script.pShot->nStateType) return 1;
     if (pCameraController->script.pShot->pNext == NULL && pCameraController->script.nFade != CAMFADE_OUT) {
@@ -229,10 +229,10 @@ u8 CameraController_IsFlybyDone(View* pCameraController) {
     return 0;
 }
 
-f32* CameraController_GetCameraLookPoint(View* pCameraController) {
+f32* CameraController_GetCameraLookPoint(CameraController_t* pCameraController) {
     return pCameraController->vLookPoint;
 }
 
-f32* CameraController_GetCameraOrigin(View* pCameraController) {
+f32* CameraController_GetCameraOrigin(CameraController_t* pCameraController) {
     return pCameraController->vOrigin;
 }

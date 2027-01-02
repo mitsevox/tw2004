@@ -191,7 +191,7 @@ static void UI_ReadControllers(void) {
     s32 aArgs[1];
     u32 aButtons[PLR_CONTROLLER_NUM_LOCAL_CONTROLLERS];
     u32 aPressed[PLR_CONTROLLER_NUM_LOCAL_CONTROLLERS];
-    View* pView;
+    CameraController_t* pView;
     int i;
     int j;
     int k;

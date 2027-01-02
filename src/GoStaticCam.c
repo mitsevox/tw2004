@@ -11,9 +11,10 @@
 #include "unsorted/cull.h"
 
 static void StaticCam_LoadCAMCfromStream(TStreamData* pStreamData);
-static void StaticCam_SetupFlybyCameraPointers(CamShot* pCurCamera, CamShot** pPrevCamera,
-                                               CamShot** pNextCamera, CamShot** pNextNextCamera);
-static u8   StaticCam_CheckHotZone(CamShot* script, int ePlayerID);
+static void StaticCam_SetupFlybyCameraPointers(CameraChainLink* pCurCamera, CameraChainLink** pPrevCamera,
+                                               CameraChainLink** pNextCamera,
+                                               CameraChainLink** pNextNextCamera);
+static u8   StaticCam_CheckHotZone(CameraChainLink* script, int ePlayerID);
 static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 
@@ -97,8 +98,8 @@ void StaticCam_ParseFlybyCameraActor(TStreamData* pCameraActor) {
     gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].vLook[0] = PI * (camPtr->aLook[0] / 180.0f);
     gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].vLook[1] = PI * (camPtr->aLook[1] / 180.0f);
     gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].vLook[2] = PI * (camPtr->aLook[2] / 180.0f);
-    gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].pNext = (CamShot*)(uptr)(s32)camPtr->nNext;
-    gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].pPrev = (CamShot*)(uptr)(s32)camPtr->nId;
+    gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].pNext = (CameraChainLink*)(uptr)(s32)camPtr->nNext;
+    gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].pPrev = (CameraChainLink*)(uptr)(s32)camPtr->nId;
     gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].nHeightRef = CAMHEIGHT_NONE;
     gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].fHeightOffset = 0.0f;
     gpStaticCams->aFlyBy[gpStaticCams->nFlyBy].pick.nRoute = camPtr->nRoute;
@@ -124,7 +125,7 @@ void StaticCam_ParseStaticCameraActor(TStreamData* pCameraActor) {
     char szName[0x20];
     f32 eulerMatrix[4][4];
     StaticCamFromTess_t* camPtr;
-    CamShot* pShot;
+    CameraChainLink* pShot;
 
     camPtr = (StaticCamFromTess_t*)pCameraActor->pData;
     sprintf(szName, "Static Cam: %d", gpStaticCams->nStatic);
@@ -211,7 +212,7 @@ void StaticCam_Reset(void) {
 }
 
 // A static or fly-by shot's camera position: its vPos, into position. ePlayerID is not used.
-void StaticCam_ProcessScript(CamShot* link, int ePlayerID, f32* position) {
+void StaticCam_ProcessScript(CameraChainLink* link, int ePlayerID, f32* position) {
     vec4flt_Copy3(link->vPos, position);
 }
 
@@ -219,8 +220,8 @@ void StaticCam_ProcessScript(CamShot* link, int ePlayerID, f32* position) {
 // ball positions (StaticCam_CheckHotZone), other than ignoreLink; with dontShowGolfer none that looks
 // at the golfer (CAMPOINT_GOLFER_WAIST_LAGGED). Only on course 12 with Game_GetCurHoleNum 10, and only
 // for STATICCAM_EVENT_PRE_SHOT; NULL otherwise and when none fits.
-CamShot* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 dontShowGolfer,
-                                CamShot* ignoreLink) {
+CameraChainLink* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 dontShowGolfer,
+                                        CameraChainLink* ignoreLink) {
     int possibleScripts[STATICCAM_NUM_STATIC];
     int* pFound;
     int i;
@@ -255,12 +256,12 @@ CamShot* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 d
 // Along each route, as far as its pNext chain stays on the route, each shot's fLength becomes the
 // length of the spline to the next one (CamScript_fGetDistanceBetweenSplinePoints, through the
 // shots StaticCam_SetupFlybyCameraPointers would pick; 0 on the last) and afRouteLength their sum.
-CamShot* StaticCam_GetFlyByCam(int iRouteNum_p) {
+CameraChainLink* StaticCam_GetFlyByCam(int iRouteNum_p) {
     u8 disableGolferDraw[STATICCAM_NUM_ROUTES];
-    CamShot* pCurCamera;
-    CamShot* pNextCamera;
-    CamShot* pPrevCamera;
-    CamShot* pNextNextCamera;
+    CameraChainLink* pCurCamera;
+    CameraChainLink* pNextCamera;
+    CameraChainLink* pPrevCamera;
+    CameraChainLink* pNextNextCamera;
     s32 i;
     int j;
     u8 matchFound;
@@ -389,10 +390,10 @@ void StaticCam_GetFlybyInformation(CameraScriptSettings_t* settings, int nRoute,
                                    f32* fov, int ePlayerID, f32 fParam) {
     f32 origPos[4];
     f32 origPosDiff[4];
-    CamShot* pPrevCamera;
-    CamShot* pNextCamera;
-    CamShot* pNextNextCamera;
-    CamShot* pCurCamera;
+    CameraChainLink* pPrevCamera;
+    CameraChainLink* pNextCamera;
+    CameraChainLink* pNextNextCamera;
+    CameraChainLink* pCurCamera;
     f32 sectionPercent;
     f32 idealDist;
     f32 currentDist;
@@ -536,8 +537,9 @@ void StaticCam_GetFlybyInformation(CameraScriptSettings_t* settings, int nRoute,
 // The four shots a fly-by spline runs through around pCurCamera: the one before (pCurCamera itself
 // at the route's start), pCurCamera, the next one and the one after that (each the one before it
 // at the route's end; a next shot on another route counts as the end).
-static void StaticCam_SetupFlybyCameraPointers(CamShot* pCurCamera, CamShot** pPrevCamera,
-                                               CamShot** pNextCamera, CamShot** pNextNextCamera) {
+static void StaticCam_SetupFlybyCameraPointers(CameraChainLink* pCurCamera, CameraChainLink** pPrevCamera,
+                                               CameraChainLink** pNextCamera,
+                                               CameraChainLink** pNextNextCamera) {
     if (pCurCamera->pPrev != NULL) {
         *pPrevCamera = pCurCamera->pPrev;
     } else {
@@ -565,7 +567,7 @@ static void StaticCam_SetupFlybyCameraPointers(CamShot* pCurCamera, CamShot** pP
 
 // The static camera's area (x between u.aArea[0] and [2], z between [1] and [3], bounds excluded)
 // holds the player's Pos (tested first) or ball.vPos.
-static u8 StaticCam_CheckHotZone(CamShot* script, int ePlayerID) {
+static u8 StaticCam_CheckHotZone(CameraChainLink* script, int ePlayerID) {
     f32* pBallPos;
     f32* pVBall;
     int i;

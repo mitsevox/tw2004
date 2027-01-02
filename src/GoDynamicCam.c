@@ -21,7 +21,7 @@ static void DynamicCam_LoadCAMVfromStream(TStreamData* pStreamData);
 static void DynamicCam_LoadCAMVfromStreamFE(TStreamData* pStreamData);
 static void DynamicCam_LoadCAMAfromStream(TStreamData* pStreamData);
 static void DynamicCam_CopySequenceData(u8* src, u8* dest, int numSeqs);
-static void DynamicCam_CopyScriptData(u8* src, CamShot* dest, u32 numScripts);
+static void DynamicCam_CopyScriptData(u8* src, CameraChainLink* dest, u32 numScripts);
 static void DynamicCam_CopyAnimPairData(u8* src, CameraAnimPairs_t* dest, u32 numPairs);
 static void DynamicCam_ParseCameraViews(int size);
 static void DynamicCam_ParseCameraViewsFE(int size);
@@ -30,20 +30,23 @@ static void DynamicCam_ParseNextSeqs(void);
 static void DynamicCam_ParseAnimPairs(int size);
 static u8   DynamicCam_CanUseScriptOnThisHole(CameraEventTrigger_t* trigger);
 static u8   DynamicCam_CanUseScriptOnThisModel(CameraEventTrigger_t* trigger, int playerID);
-static void DynamicCam_TrackPercent(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+static void DynamicCam_TrackPercent(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                                     f32* position, f32* lookAt, f32* origCamPos);
-static void DynamicCam_TrackOffset(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+static void DynamicCam_TrackOffset(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                                    f32* position, f32* lookAt, f32* origCamPos);
-static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
-                                            f32* position, f32* lookAt, f32* origCamPos, f32 timeStep);
-static void DynamicCam_TrackBallVelocityTight(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
-                                              f32* position, f32* lookAt, f32* origCamPos);
-static void DynamicCam_TrackFixed(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+static void DynamicCam_TrackBallVelocityLag(CameraChainLink* link, int ePlayerID,
+                                            CameraScriptSettings_t* settings, f32* position, f32* lookAt,
+                                            f32* origCamPos, f32 timeStep);
+static void DynamicCam_TrackBallVelocityTight(CameraChainLink* link, int ePlayerID,
+                                              CameraScriptSettings_t* settings, f32* position, f32* lookAt,
+                                              f32* origCamPos);
+static void DynamicCam_TrackFixed(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                                   f32* position, f32* lookAt, f32* origCamPos);
 static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32* position,
-                                   CameraScriptSettings_t* settings, CamShot* link, f32* lookAt,
+                                   CameraScriptSettings_t* settings, CameraChainLink* link, f32* lookAt,
                                    f32* origCamPos);
-static u8   DynamicCamSearchForPairedSequence(char* animName, CameraSequence_t** pSequence, CamShot** pLink);
+static u8   DynamicCamSearchForPairedSequence(char* animName, CameraSequence_t** pSequence,
+                                              CameraChainLink** pLink);
 static u8   DynamicCam_IsDefualtSeq(CameraSequence_t* seq, CameraShotState_e state);
 static CameraLie_e DynamicCam_MaterialToCameraLie(u32 lieID, int playerID);
 static CameraLie_e DynamicCam_BallLieToCameraLie(Lie_t lie, int playerID);
@@ -57,14 +60,14 @@ static u8   DynamicCam_MatchLies(u32 lieFlag, CameraLie_e ballLie);
 static u8   DynamicCam_MatchDistToPin(CameraSequence_t* seq, int ePlayerID, f32 playerToPinDist);
 static u8   DynamicCam_MatchStateType(CameraSequence_t* seq, CameraShotState_e state);
 static u8   DynamicCam_ModeType(CameraSequence_t* seq);
-static u8   DynamicCam_MatchScriptStateType(CamShot* link, CameraShotState_e state);
-static u8   DynamicCam_MatchPlayer(CamShot* script);
-static void DynamicCam_AddOffset(f32* position, f32* dir, CameraScriptSettings_t* settings, CamShot* link,
-                                 int ePlayerID, f32 offset, f32 origHeight);
-static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* settings, CamShot* link,
+static u8   DynamicCam_MatchScriptStateType(CameraChainLink* link, CameraShotState_e state);
+static u8   DynamicCam_MatchPlayer(CameraChainLink* script);
+static void DynamicCam_AddOffset(f32* position, f32* dir, CameraScriptSettings_t* settings,
+                                 CameraChainLink* link, int ePlayerID, f32 offset, f32 origHeight);
+static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* settings, CameraChainLink* link,
                                        int ePlayerID, f32 origHeight);
 static void DynamicCam_ClampBallVelocity(f32* ballVelocity, f32* camPos, f32* ballPos);
-static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, f32* sideOffset,
+static void DynamicCam_CalculateFlippedOffsets(CameraChainLink* pScript, int ePlayerID, f32* sideOffset,
                                                f32* refOffset);
 static f32  DynamicCam_fAdjustMaxHeightByHole(f32 maxHeight);
 static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
@@ -154,7 +157,8 @@ static void DynamicCam_LoadCAMVfromStream(TStreamData* pStreamData) {
         return;
     }
     gpDynCam->pShots = Circular_MemAllocFunc(pStreamData->uSize, MEMTYPE_LOW, 0, "GoDynamicCam.c", 454);
-    DynamicCam_CopyScriptData(pStreamData->pData, gpDynCam->pShots, pStreamData->uSize / sizeof(CamShot));
+    DynamicCam_CopyScriptData(pStreamData->pData, gpDynCam->pShots,
+                              pStreamData->uSize / sizeof(CameraChainLink));
     DynamicCam_ParseCameraViews(pStreamData->uSize);
     Circular_MemFreeFunc(pStreamData);
 }
@@ -167,7 +171,8 @@ static void DynamicCam_LoadCAMVfromStreamFE(TStreamData* pStreamData) {
         return;
     }
     gpDynCam->pShots = Circular_MemAllocFunc(pStreamData->uSize, MEMTYPE_LOW, 0, "GoDynamicCam.c", 495);
-    DynamicCam_CopyScriptData(pStreamData->pData, gpDynCam->pShots, pStreamData->uSize / sizeof(CamShot));
+    DynamicCam_CopyScriptData(pStreamData->pData, gpDynCam->pShots,
+                              pStreamData->uSize / sizeof(CameraChainLink));
     DynamicCam_ParseCameraViewsFE(pStreamData->uSize);
     Circular_MemFreeFunc(pStreamData);
 }
@@ -220,7 +225,7 @@ static void DynamicCam_CopySequenceData(u8* src, u8* dest, int numSeqs) {
 }
 
 // Copies numScripts shots from the file (little-endian) into dest, swapping each value's bytes.
-static void DynamicCam_CopyScriptData(u8* src, CamShot* dest, u32 numScripts) {
+static void DynamicCam_CopyScriptData(u8* src, CameraChainLink* dest, u32 numScripts) {
     SwapField viewElmDef[] = {
         { 32, 1 },                                          // szName
         { 16, 4 }, { 16, 4 },                               // vPos, vLook
@@ -257,7 +262,7 @@ static void DynamicCam_ParseCameraViews(int size) {
     int i;
 
     gpDynCam->nShots = 0;
-    gpDynCam->nShots = size / sizeof(CamShot);
+    gpDynCam->nShots = size / sizeof(CameraChainLink);
     for (i = 0; i < gpDynCam->nShots; i++) {
         // the file holds the index of the shot that follows; its own index for none
         if (i == (s32)gpDynCam->pShots[i].pNext) {
@@ -288,7 +293,7 @@ static void DynamicCam_ParseCameraViewsFE(int size) {
     int i;
 
     gpDynCam->nShots = 0;
-    gpDynCam->nShots = size / sizeof(CamShot);
+    gpDynCam->nShots = size / sizeof(CameraChainLink);
     for (i = 0; i < gpDynCam->nShots; i++) {
         // the file holds the index of the shot that follows; its own index for none
         if (i == (s32)gpDynCam->pShots[i].pNext) {
@@ -458,7 +463,7 @@ void DynamicCam_DeInit(void) {
 //   height without passing it.
 // A CAMTRACK_OFFSET_FLAT_LAGGED camera then trails its place, except on a shot's first frame: it
 // stays no more than half its fDist behind, and closes a smaller gap more slowly.
-void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+void DynamicCam_ProcessScript(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                               f32* position, f32* lookAt, f32* origCamPos, f32 timeStep) {
     f32 origPosition[4];
     f32 origToNewPos[4];
@@ -627,7 +632,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
 // matrix swing cameras' shots or the comic panels'. DynamicCam_ProcessScript keeps such a camera's
 // heights over the ball's spot instead of the ground; CamScript_RunScript keeps it off the flagstick
 // check.
-u8 DynamicCam_bIsSwingCamera(CamShot* camLink) {
+u8 DynamicCam_bIsSwingCamera(CameraChainLink* camLink) {
     u8 nState = camLink->nStateType;
 
     if (nState == CAMSTATE_SWING || nState == CAMSTATE_PRE_SHOT
@@ -643,7 +648,7 @@ u8 DynamicCam_bIsSwingCamera(CamShot* camLink) {
 // A random shot for the state (DynamicCam_MatchScriptStateType), from the first
 // DYNAMICCAM_MAX_POSSIBLE that DynamicCam_MatchPlayer allows, that no other shot leads to
 // (bHasPrev) and that are not dontPick; NULL when there is none. ePlayerID is not used.
-CamShot* DynamicCam_ChooseScript(int ePlayerID, int state, CamShot* dontPick) {
+CameraChainLink* DynamicCam_ChooseScript(int ePlayerID, int state, CameraChainLink* dontPick) {
     int possibleScripts[DYNAMICCAM_MAX_POSSIBLE];
     int* pNextPossible = possibleScripts;
     int scriptsFound = 0;
@@ -664,7 +669,7 @@ CamShot* DynamicCam_ChooseScript(int ePlayerID, int state, CamShot* dontPick) {
 }
 
 // The shot with this name (case ignored), or NULL.
-CamShot* DynamicCam_ChooseScriptByName(char* camName) {
+CameraChainLink* DynamicCam_ChooseScriptByName(char* camName) {
     int i;
 
     for (i = 0; i < gpDynCam->nShots; i++) {
@@ -682,9 +687,9 @@ CamShot* DynamicCam_ChooseScriptByName(char* camName) {
 // The choice's blend goes to each out pointer that is not NULL: interp its nInterpType, time its
 // fInterpTime, speed its fMaxSpeed, timeTrigger its nTimeTrigger, timeTriggerTime its
 // fTimeTriggerTime. NULL for a NULL sequence or when no choice answers the event.
-CamShot* DynamicCam_ChooseScriptInSequence(CameraSequence_t* sequence, CameraEvent_e event, int* interp,
-                                           f32* time, f32* speed, int* timeTrigger, f32* timeTriggerTime,
-                                           int playerID) {
+CameraChainLink* DynamicCam_ChooseScriptInSequence(CameraSequence_t* sequence, CameraEvent_e event,
+                                                   int* interp, f32* time, f32* speed, int* timeTrigger,
+                                                   f32* timeTriggerTime, int playerID) {
     int possibleScripts[DYNAMICCAM_MAX_POSSIBLE];
     int i;
     int scriptsFound = 0;
@@ -759,7 +764,7 @@ static u8 DynamicCam_CanUseScriptOnThisModel(CameraEventTrigger_t* trigger, int 
 // CameraScript_FlipCameraForLefty says so), then its height by DynamicCam_AddHeightOffset (from the
 // height it had). A shot with a ball point (CAMPOINT_BALL, CAMPOINT_BALL_AHEAD) leaves the camera
 // where it is until a frame in which the ball updates (GameEffects_BallUpdatesThisFrame).
-static void DynamicCam_TrackPercent(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+static void DynamicCam_TrackPercent(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                                     f32* position, f32* lookAt, f32* origCamPos) {
     f32 object1Location[4];
     f32 object2Location[4];
@@ -803,7 +808,7 @@ static void DynamicCam_TrackPercent(CamShot* link, int ePlayerID, CameraScriptSe
 // down to fTrackOffsetEndScale at fTrackOffsetEndShare, and its height becomes origCamPos's; on a
 // shot's first frame (CameraScript_SnapToScript) fMaxBallToPin just takes the share. Waits, like
 // DynamicCam_TrackPercent, for a frame in which the ball updates when a point is the ball.
-static void DynamicCam_TrackOffset(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+static void DynamicCam_TrackOffset(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                                    f32* position, f32* lookAt, f32* origCamPos) {
     f32 object1Location[4];
     f32 object2Location[4];
@@ -875,8 +880,9 @@ static void DynamicCam_TrackOffset(CamShot* link, int ePlayerID, CameraScriptSet
 // fCutEaseInTime. While fCutEaseTime is under the tuning's fCutHeightEaseTime the target's height is
 // taken from the camera's only (fCutEaseTime / fCutHeightEaseTime) to the power fCutHeightEasePower,
 // times the frames, of the way.
-static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
-                                            f32* position, f32* lookAt, f32* origCamPos, f32 timeStep) {
+static void DynamicCam_TrackBallVelocityLag(CameraChainLink* link, int ePlayerID,
+                                            CameraScriptSettings_t* settings, f32* position, f32* lookAt,
+                                            f32* origCamPos, f32 timeStep) {
     f32 diffLength;
     f32 ballLocation[4];
     f32 ballVelocity[4];
@@ -889,7 +895,7 @@ static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, Camera
     f32 ballToRotPosNorm[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     f32 rotAxis[4];
     f32 rotationQuat[4];
-    CamShot* pCurShot;
+    CameraChainLink* pCurShot;
     f32 maxHeight;
     f32 minHeight;
     f32 smoothedBallAltitude;
@@ -1012,8 +1018,9 @@ static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, Camera
 // DynamicCam_TrackBallVelocityLag works out, with the flight direction as it is (neither taken level
 // nor kept near it). It stays where it is while the ball is slower than the tuning's
 // fTrackMinBallSpeed.
-static void DynamicCam_TrackBallVelocityTight(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
-                                              f32* position, f32* lookAt, f32* origCamPos) {
+static void DynamicCam_TrackBallVelocityTight(CameraChainLink* link, int ePlayerID,
+                                              CameraScriptSettings_t* settings, f32* position, f32* lookAt,
+                                              f32* origCamPos) {
     f32 ballLocation[4];
     f32 ballVelocity[4];
     f32 newPosition[4];
@@ -1050,7 +1057,7 @@ static void DynamicCam_TrackBallVelocityTight(CamShot* link, int ePlayerID, Came
 }
 
 // CAMTRACK_FIXED: the camera at the shot's first point (DynamicCam_GetLocation for nFromPoint).
-static void DynamicCam_TrackFixed(CamShot* link, int ePlayerID, CameraScriptSettings_t* settings,
+static void DynamicCam_TrackFixed(CameraChainLink* link, int ePlayerID, CameraScriptSettings_t* settings,
                                   f32* position, f32* lookAt, f32* origCamPos) {
     f32 objectPosition[4];
 
@@ -1065,7 +1072,7 @@ static void DynamicCam_TrackFixed(CamShot* link, int ePlayerID, CameraScriptSett
 // next shot from CamScript_PutBackOnFairway (kept in vNextCamPos); on later frames it is vCamPos for
 // both. A kind with no case here leaves position as it was.
 static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32* position,
-                                   CameraScriptSettings_t* settings, CamShot* link, f32* lookAt,
+                                   CameraScriptSettings_t* settings, CameraChainLink* link, f32* lookAt,
                                    f32* origCamPos) {
     f32 leftFootPos[4];
     f32 rightFootPos[4];
@@ -1428,7 +1435,8 @@ CameraSequence_t* DynamicCam_ChoosePreFlightSequence(int ePlayerID, int startLie
 // CAMPAIR_RANDOM_SEQUENCE pair one of pRandomSeq1, pRandomSeq2 and pRandomSeq3 at random
 // (pRandomSeq3 when the one picked is missing; the search goes on when that is missing too), a
 // CAMPAIR_SHOT pair its shot. 0 when no pair gives one.
-static u8 DynamicCamSearchForPairedSequence(char* animName, CameraSequence_t** pSequence, CamShot** pLink) {
+static u8 DynamicCamSearchForPairedSequence(char* animName, CameraSequence_t** pSequence,
+                                            CameraChainLink** pLink) {
     int i;
     u32 randomval;
 
@@ -1469,7 +1477,7 @@ static u8 DynamicCamSearchForPairedSequence(char* animName, CameraSequence_t** p
 // front is tried first. 1 when one is found; *pSequence and *pLink are cleared first, and a NULL out
 // pointer gives 0.
 u8 DynamicCam_ChoosePairedSequenceOrCamera(int ePlayerID, u8 checkReaction, CameraSequence_t** pSequence,
-                                           CamShot** pLink) {
+                                           CameraChainLink** pLink) {
     char copyAnimName[0x18];
     char* animName = NULL;
 
@@ -1731,7 +1739,7 @@ static u8 DynamicCam_ModeType(CameraSequence_t* seq) {
 
 // The shot serves state (its nStateType): CAMSTATE_ANY takes every shot, CAMSTATE_ANY_SECOND_VIEW
 // one of states 6..9.
-static u8 DynamicCam_MatchScriptStateType(CamShot* link, CameraShotState_e state) {
+static u8 DynamicCam_MatchScriptStateType(CameraChainLink* link, CameraShotState_e state) {
     if (state == CAMSTATE_ANY) return 1;
     if (state == CAMSTATE_ANY_SECOND_VIEW) {
         switch (link->nStateType) {
@@ -1750,7 +1758,7 @@ static u8 DynamicCam_MatchScriptStateType(CamShot* link, CameraShotState_e state
 // when the CrAP screen's golfer (CrAPState.pShown) has a character and the shot has the bit for his
 // nGolferId: bit nGolferId of uGolfersLow for ids up to 32 (for 32 the shift by 32 leaves
 // no bit), bit nGolferId - 32 of uGolfersHigh above.
-static u8 DynamicCam_MatchPlayer(CamShot* script) {
+static u8 DynamicCam_MatchPlayer(CameraChainLink* script) {
     CrAPGolfer* pGolfer;
     int nGolferId;
 
@@ -1768,8 +1776,8 @@ static u8 DynamicCam_MatchPlayer(CamShot* script) {
 
 // Moves position offset to the side, square to dir taken level (normalizedDir), then sets its height
 // (DynamicCam_AddHeightOffset, from origHeight).
-static void DynamicCam_AddOffset(f32* position, f32* dir, CameraScriptSettings_t* settings, CamShot* link,
-                                 int ePlayerID, f32 offset, f32 origHeight) {
+static void DynamicCam_AddOffset(f32* position, f32* dir, CameraScriptSettings_t* settings,
+                                 CameraChainLink* link, int ePlayerID, f32 offset, f32 origHeight) {
     f32 normalizedDir[4];
 
     vec4flt_Copy3(dir, normalizedDir);
@@ -1797,7 +1805,7 @@ static void DynamicCam_AddOffset(f32* position, f32* dir, CameraScriptSettings_t
 //   above fRiseHeight, else fFallingHeightShare plus the difference times (target - low limit) /
 //   fRiseHeight. While the settings' fScriptTime is under the tuning's fScriptEaseInTime the share
 //   is raised, all of the way at time 0 and less so by the fourth root of the time's share.
-static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* settings, CamShot* link,
+static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* settings, CameraChainLink* link,
                                        int ePlayerID, f32 origHeight) {
     f32 leftFootPos[4];
     f32 rightFootPos[4];
@@ -1949,8 +1957,8 @@ static void DynamicCam_ClampBallVelocity(f32* ballVelocity, f32* camPos, f32* ba
 // or SURFACE_CUP_BEVEL (where Physics_OutOfBounds holes it), more than 0.005 below the pin and
 // within 2 of the settings' vLastBallPos (ballInCup), vLastBallPos instead. With set, vLastBallPos
 // takes the ball's position whenever it is not used. script is not read.
-void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot* script, int ePlayerID,
-                                      f32* position, u8 set) {
+void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CameraChainLink* script,
+                                      int ePlayerID, f32* position, u8 set) {
     u8 ballInCup = 0;
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPin = Game_CurrentPinSet();
@@ -1978,7 +1986,7 @@ void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot*
 // when not NULL; nothing for a NULL shot). When CameraScript_FlipCameraForLefty holds for the player
 // and the shot, one of them changes sign: the distance for a shot with a CAMPOINT_GOLFER_AXIS_Z
 // point, else the side.
-static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, f32* sideOffset,
+static void DynamicCam_CalculateFlippedOffsets(CameraChainLink* pScript, int ePlayerID, f32* sideOffset,
                                                f32* refOffset) {
     if (pScript != NULL) {
         if (CameraScript_FlipCameraForLefty(ePlayerID, pScript)) {
@@ -2053,7 +2061,7 @@ static asm void LLMath_Subtract3(register const f32* src1, register const f32* s
 // The shot looks at the golfer: its look-at kind (nLookAtKind) is the ball's spot
 // (CAMPOINT_BALL_SPOT) or one of his points, CAMPOINT_GOLFER_FEET..CAMPOINT_GOLFER_HEAD_LAGGED.
 // gocamscripts.c, GoGolfCam.c and GameEffects.c call it too.
-u8 CamScript_DoesScriptTrackGolfer(CamShot* script) {
+u8 CamScript_DoesScriptTrackGolfer(CameraChainLink* script) {
     u8 nKind = script->nLookAtKind;
 
     if (nKind == CAMPOINT_BALL_SPOT

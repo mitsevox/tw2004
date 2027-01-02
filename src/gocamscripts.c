@@ -1,5 +1,5 @@
 // gocamscripts.c: the camera scripts. A view's script (CameraScriptSettings_t) plays a camera shot
-// (CamShot; the shots and sequences GoDynamicCam.c picks) and blends into the next one (straight,
+// (CameraChainLink; the shots and sequences GoDynamicCam.c picks) and blends into the next one (straight,
 // turning, splined, arced or circling moves, picked by the next shot's interp type); it aims the
 // camera at the ball, the golfer, the pin or the aim marker with lag and shoulder shake, keeps it
 // above the ground, off the flagstick and on the fairway, and runs the view's colour fade.
@@ -14,17 +14,18 @@
 
 static void Vec3_Sub(f32* pA, f32* pB, f32* pOut);  // pOut = pA - pB (paired singles)
 static void Vec3_Add(f32* pA, f32* pB, f32* pOut);  // pOut = pA + pB (paired singles)
-static void CameraScript_CalculateShoulderShake(CamShot* pShot, f32* pOut, f32 f1, f32 f2);
-static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CamShot* pShot,
+static void CameraScript_CalculateShoulderShake(CameraChainLink* pShot, f32* pOut, f32 f1, f32 f2);
+static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CameraChainLink* pShot,
                                        CameraScriptSettings_t* pScript, f32* pVec, f32 fTime);
-static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* pTarget, CamShot* pShot,
-                                        CameraScriptSettings_t* pScript, f32 fTime, f32 fLag);
+static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* pTarget,
+                                        CameraChainLink* pShot, CameraScriptSettings_t* pScript, f32 fTime,
+                                        f32 fLag);
 static f32  CameraScript_GetBallHeightWithMaxHeight(int nPlayer, CameraScriptSettings_t* pScript, f32* pPos,
-                                                    f32* pCam, CamShot* pShot);
+                                                    f32* pCam, CameraChainLink* pShot);
 static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32* pTarget,
                                          CameraScriptSettings_t* pScript, f32 fLag);
 static void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 fSide);
-static u8   CamScript_IsSecondViewShot(CamShot* pShot);
+static u8   CamScript_IsSecondViewShot(CameraChainLink* pShot);
 static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* pScript, f32* pCam, u8 b, int nPlayer,
                                           f32 fMaxStep);
 static f32  CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime);
@@ -45,15 +46,15 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
                                  f32* pPrev, f32 fTime);
 static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
                                     f32* pPrev, f32 fTime);
-static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32* pCam,
+static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* pOut, f32* pCam,
                                      CameraScriptSettings_t* pScript, f32* pVec, f32 fTime);
-static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer,
-                                       f32* pCam, f32* pSub, CamShot* pSaved);
+static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
+                                       f32* pCam, f32* pSub, CameraChainLink* pSaved);
 static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                       CamShot* pSaved, f32* pPrev, u8 b);
+                                       CameraChainLink* pSaved, f32* pPrev, u8 b);
 static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer);
 static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                         CamShot* pSaved, f32* pPrev);
+                                         CameraChainLink* pSaved, f32* pPrev);
 static u8   CamScript_CheckObstructedCamera(f32* pCam, int nPlayer);
 static u8   CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* pScript, int nPlayer);
 static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut);
@@ -62,7 +63,7 @@ static f32  CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* pScript);
 static u8   GameEffects_IsDoubleTimeOn(void);
 static u8   CamScript_IngoreCameraCollisionSurface(int n);
 static u8   CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface);
-static f32  CamScript_GetFlybyCamRate(CamShot* pShot, f32 fA, f32 fB, f32 fTime);
+static f32  CamScript_GetFlybyCamRate(CameraChainLink* pShot, f32 fA, f32 fB, f32 fTime);
 static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSub, int nPlayer, f32* pPrev,
                                        f32 fTime);
 
@@ -72,21 +73,21 @@ static f32 gocamscripts_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// The camera script's frame for the golf cameras (pScript is a view's &View.script, pSaved its
-// hand-built customShot, used when the camera is put back on the fairway). While paused or without time
+// The camera script's frame for the golf cameras (pScript is a view's &CameraController_t.script, pSaved
+// its hand-built customShot, used when the camera is put back on the fairway). While paused or without time
 // (b forces the frame) or while the ball holds still in slow motion
-// (CameraScript_DontUpdateCameraDuringSlowMo) only the colour fade runs; otherwise it eases the
-// ball-update rate fBallUpdates (1..2), places the cameras of the current and next shots
-// (DynamicCam_ProcessScript for shots of bDynamic 1, else the static camera, StaticCam_ProcessScript),
-// and either plays the current shot (its look-at point, field of view from fFovStart to fFovEnd over
-// fInterpTime, depth of field fDepthOfField, blur fBlur and fScreenShake, roll fRoll) or blends into
-// the next one by its interp type nInterpType (0, 1, 2/11/12, 3, 7, 13, 14, 15). For shots of bDynamic
-// 1 it keeps the camera above the ground, on the fairway and off the flagstick; then it eases the
-// ground height fGroundHeight, runs the colour fade, steps the script's clocks
-// (CamScript_AccelerateTime), and moves on to the next shot (CameraScript_GoToNewScript) when the
-// blend has run its length fInterpTime (kinds 13 and 15: when their share fBlendShare reaches 1).
-void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript, CamShot* pShot,
-                         u8 b, f32 fTime) {
+// (CameraScript_DontUpdateCameraDuringSlowMo) only the colour fade runs; otherwise it eases the ball-update
+// rate fBallUpdates (1..2), places the cameras of the current and next shots (DynamicCam_ProcessScript for
+// shots of bDynamic 1, else the static camera, StaticCam_ProcessScript), and either plays the current shot
+// (its look-at point, field of view from fFovStart to fFovEnd over fInterpTime, depth of field
+// fDepthOfField, blur fBlur and fScreenShake, roll fRoll) or blends into the next one by its interp type
+// nInterpType (0, 1, 2/11/12, 3, 7, 13, 14, 15). For shots of bDynamic 1 it keeps the camera above the
+// ground, on the fairway and off the flagstick; then it eases the ground height fGroundHeight, runs the
+// colour fade, steps the script's clocks (CamScript_AccelerateTime), and moves on to the next shot
+// (CameraScript_GoToNewScript) when the blend has run its length fInterpTime (kinds 13 and 15: when their
+// share fBlendShare reaches 1).
+void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
+                         CameraChainLink* pShot, u8 b, f32 fTime) {
     f32 vPrev[4];
     f32 vMove[4];
     f32 vBall[4];
@@ -290,8 +291,8 @@ void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings
 // ball-rate easing, no ground, fairway or colour-fade handling, and a shot played outright sets no
 // depth of field or blur; the look-at point goes straight to pSub and the ground height fGroundHeight is
 // cleared.
-void CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript, CamShot* pShot,
-                           int a, f32 fTime) {
+void CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
+                           CameraChainLink* pShot, int a, f32 fTime) {
     f32 vPrev[4];
     f32 vMove[4];
     f32 fFov;
@@ -403,7 +404,7 @@ void CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettin
 // moves on the spline between the shots (CamScript_SplineCameras). Unless b, nothing moves while
 // paused or without time.
 void CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                              CamShot* pShot, u8 b, f32 fTime) {
+                              CameraChainLink* pShot, u8 b, f32 fTime) {
     f32 vPrev[4];
     f32 vMove[4];
     f32 vMoveTo[4];
@@ -584,7 +585,7 @@ static f32 CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime) 
 // The camera's speed along the spline through a fly-by shot's chain (the shot before, pPrev; the
 // shot; its pNext; and that one's pNext, a missing end repeating its neighbour) between the shares fA
 // and fB of the way to the next shot, over fTime. 0 when the shot has no next shot.
-static f32 CamScript_GetFlybyCamRate(CamShot* pShot, f32 fA, f32 fB, f32 fTime) {
+static f32 CamScript_GetFlybyCamRate(CameraChainLink* pShot, f32 fA, f32 fB, f32 fTime) {
     f32 vPrev[4];
     f32 vFrom[4];
     f32 vTo[4];
@@ -592,7 +593,7 @@ static f32 CamScript_GetFlybyCamRate(CamShot* pShot, f32 fA, f32 fB, f32 fTime) 
     f32 vA[4];
     f32 vB[4];
     f32 vDiff[4];
-    CamShot* pNext = pShot->pNext;
+    CameraChainLink* pNext = pShot->pNext;
 
     if (pNext == NULL) return 0.0f;
     vec4flt_Copy3(pShot->vPos, vFrom);
@@ -679,8 +680,8 @@ static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScrip
                                   f32* pPrev, f32 fTime) {
     f32 vMove[4];
     f32 vPos[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CameraScript_GetSmoothTimeParam(pScript);
     f32 f;
     f32 f90;
@@ -743,8 +744,8 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
                                                  f32 fTime) {
     f32 vMove[4];
     f32 vPos[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CamScript_EstimateBallFlightPercent(nPlayer, pScript) / pScript->fInterpTime;
     f32 f;
     f32 f90;
@@ -803,8 +804,8 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
                                               CameraScriptSettings_t* pScript, f32* pPrev, f32 fTime) {
     f32 vMove[4];
     f32 vPos[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CamScript_GetBallToPinPercent(nPlayer, pScript) / pScript->fInterpTime;
     f32 f;
     f32 f90;
@@ -872,8 +873,8 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     f32 vPos[4];
     f32 vAxis[4];
     f32 qTurn[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CameraScript_GetSmoothTimeParam(pScript);
     f32 fDot;
     f32 fAngle;
@@ -957,8 +958,8 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     f32 vMove[4];
     f32 vPos[4];
     f32 vBall[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CameraScript_GetSmoothTimeParam(pScript);
     f32 f;
     f32 f90;
@@ -1030,8 +1031,8 @@ static void CamScript_SplineCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     f32 f;
     f32 f90;
     f32 fT = pScript->fCamTime / pScript->fInterpTime;
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
 
     vec4flt_Copy3(pScript->vCamPos, vPos0);
     vec4flt_Copy3(pScript->vNextCamPos, vPos1);
@@ -1100,8 +1101,8 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
                                  f32* pPrev, f32 fTime) {
     f32 vMove[4];
     f32 vPos[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CameraScript_GetSmoothTimeParam(pScript);
     f32 f;
     f32 f90;
@@ -1153,8 +1154,8 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
                                     f32* pPrev, f32 fTime) {
     f32 vMove[4];
     f32 vPos[4];
-    CamShot* pShot = pScript->pShot;
-    CamShot* pNext = pScript->pNextShot;
+    CameraChainLink* pShot = pScript->pShot;
+    CameraChainLink* pNext = pScript->pNextShot;
     f32 fT = CameraScript_GetSmoothTimeParam(pScript);
     f32 f;
     f32 fShare;
@@ -1283,7 +1284,7 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
 // fPrevScriptTime is taken off first (not on the shot's first frame) and the one at fScriptTime
 // added last. On the first frame (CameraScript_SnapToScript) points are set outright rather than
 // eased.
-static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32* pCam,
+static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* pOut, f32* pCam,
                                      CameraScriptSettings_t* pScript, f32* pVec, f32 fTime) {
     f32 vPos[4];
     f32 vDiff[4];
@@ -1490,7 +1491,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
 // The shot's wobble at time fTime (at speed fSpeed, 0.1 at least): three sums of cosines at
 // unrelated rates, each 0..1 less a half, scaled by the shot's fShakeAmount over the tuning's
 // fShoulderShakeScale. Nothing without fShakeAmount.
-static void CameraScript_CalculateShoulderShake(CamShot* pShot, f32* pOut, f32 fTime, f32 fSpeed) {
+static void CameraScript_CalculateShoulderShake(CameraChainLink* pShot, f32* pOut, f32 fTime, f32 fSpeed) {
     f32 fX;
     f32 fY;
     f32 fT;
@@ -1526,8 +1527,8 @@ static void CameraScript_CalculateShoulderShake(CamShot* pShot, f32* pOut, f32 f
 // height moves by fYShare of the way. With bClose an aim nearer than the tuning's fAimMarkerMinDist
 // is pushed out; with bLimit, one farther than fMinDist sits at most fAimMarkerMaxDrop below the
 // camera. Nothing while paused.
-void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot, u8 bClose, u8 bLimit,
-                               f32 fRate, f32 fMinDist, f32 fYShare) {
+void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CameraChainLink* pShot, u8 bClose,
+                               u8 bLimit, f32 fRate, f32 fMinDist, f32 fYShare) {
     f32 vGoal[4];
     f32 vCur[4];
     f32 vDir[4];
@@ -1631,7 +1632,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot
 // fCutEaseTime; its height eases in over fCutHeightEaseTime of it (power fCutHeightEasePower) and slows
 // near the ground once the ball has passed the top of its arc (fBallLagLowShare). Then the aim lags
 // by the tuning's fBallLagAngle (CameraScript_KeepPointInView). pVec is not read.
-static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CamShot* pShot,
+static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CameraChainLink* pShot,
                                        CameraScriptSettings_t* pScript, f32* pVec, f32 fTime) {
     f32 vMove[4];
     f32 vAim[4];
@@ -1725,8 +1726,9 @@ static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CamSho
 // fLookNearScale times the camera distance. Right after a cut to the next shot it jumps there.
 // Without a next shot (or with blend 5) the aim lags by fLag (CameraScript_KeepPointInView). Only
 // on frames with ball updates or with GolfCamera_IsScriptMatrixModeOn.
-static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* pTarget, CamShot* pShot,
-                                        CameraScriptSettings_t* pScript, f32 fTime, f32 fLag) {
+static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* pTarget,
+                                        CameraChainLink* pShot, CameraScriptSettings_t* pScript, f32 fTime,
+                                        f32 fLag) {
     f32 vMove[4];
     f32 vAim[4];
     f32 vSpan[4];
@@ -1799,7 +1801,7 @@ static void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 
 // viewControllerID[1]), the script's roll fRoll, and the current shot's kind nStateType, nTimeMode,
 // depth of field fDepthOfField and blur fBlur and fScreenShake (none without a current shot). The
 // script is left with no next shot.
-void CameraScript_RecordCurrentCam(CamShot* pShot, f32* pCam, f32* pSub, int nPlayer,
+void CameraScript_RecordCurrentCam(CameraChainLink* pShot, f32* pCam, f32* pSub, int nPlayer,
                                    CameraScriptSettings_t* pScript, u8 bView1) {
     char szName[] = "ON THE FLY CAM";
 
@@ -1953,8 +1955,8 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
 // Interp types 6, 8, 9 and 10
 // are dropped outside golfer states 10 and 11. In single-view play a change of the shot's nTimeMode sets
 // half time, double time and the camera matrix mode as CameraScript_InterpToNewScript does.
-static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer,
-                                       f32* pCam, f32* pSub, CamShot* pSaved) {
+static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
+                                       f32* pCam, f32* pSub, CameraChainLink* pSaved) {
     s32 nOldA0 = pScript->pShot->nTimeMode;
 
     if (pScript->pShot->nStateType == CAMSTATE_FLYBY) {
@@ -2043,8 +2045,8 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CamShot*
 // fMaxSpeed; otherwise pShot and its follow-on start at once. The camera event nTimeTrigger and its
 // time fTimeTriggerTime go to nTriggerKind and fTriggerTime; in single-view play the shot's nTimeMode
 // sets half time (0), double time (2) or neither, and camera matrix mode for 3.
-void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer, f32* pCam,
-                                    f32* pSub, int nInterpType, f32 fInterpTime, f32 fMaxSpeed,
+void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
+                                    f32* pCam, f32* pSub, int nInterpType, f32 fInterpTime, f32 fMaxSpeed,
                                     int nTimeTrigger, f32 fTimeTriggerTime) {
     f32 vDiff[4];
     f32 vPos[4];
@@ -2174,7 +2176,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CamShot* pS
 // The script is on its first frame (fCamTime 0, no blend running) for pShot: not for the current
 // shot while a next shot waits that is not its follow-on, nor for that next shot when it shares
 // the current shot's nTrackMode.
-u8 CameraScript_SnapToScript(CameraScriptSettings_t* pScript, CamShot* pShot) {
+u8 CameraScript_SnapToScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot) {
     if (0.0f != pScript->fCamTime) return 0;
     if (pScript->bBlendPending) return 0;
     if (pScript->pNextShot != NULL && pScript->pShot->pNext != pScript->pNextShot
@@ -2192,7 +2194,7 @@ u8 CameraScript_SnapToScript(CameraScriptSettings_t* pScript, CamShot* pShot) {
 // pPos's height, brought down by the tuning's fAboveMaxHeightShare times how far it is above the
 // shot's fMaxHeight over the script's ground height fGroundHeight (times the lens's fFovScale).
 static f32 CameraScript_GetBallHeightWithMaxHeight(int nPlayer, CameraScriptSettings_t* pScript, f32* pPos,
-                                                   f32* pCam, CamShot* pShot) {
+                                                   f32* pCam, CameraChainLink* pShot) {
     f32 fY = pPos[1];
     f32 fAbove = pPos[1] - pScript->fGroundHeight;
     f32 fDrop;
@@ -2300,7 +2302,7 @@ static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32*
 // The shot is the default swing camera: kind (nStateType) 3 or 29..33, and the camera looks along the aim
 // (the level directions from Player.Pos to the aim and from the camera to the ball agree past
 // the tuning's fDefaultSwingCamMinDot).
-u8 CameraScript_IsDefaultSwingCam(CamShot* pShot, int nPlayer, f32* pCam) {
+u8 CameraScript_IsDefaultSwingCam(CameraChainLink* pShot, int nPlayer, f32* pCam) {
     f32 vAim[4];
     f32 vCam[4];
     f32* pBall;
@@ -2379,7 +2381,7 @@ static u8 CamScript_CheckObstructedCamera(f32* pCam, int nPlayer) {
 // (or, without one, a current shot) of nStateType 4, and not while GolfCamera_IsFreezeTimeActive
 // holds.
 static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                       CamShot* pSaved, f32* pPrev, u8 b) {
+                                       CameraChainLink* pSaved, f32* pPrev, u8 b) {
     f32 vNext[4];
     TNetwork* pNet;
     u8 bEarly = 0;
@@ -2417,7 +2419,7 @@ static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* pScript, f32* pCa
 // tuning's fFairwayCamHeight over the ground there into pOut (not when there is no ground); the
 // ground height goes to *pHeight when it is not NULL.
 void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut, f32* pCam, int nPlayer,
-                                     CamShot* pShot, f32* pSub, f32* pHeight) {
+                                     CameraChainLink* pShot, f32* pSub, f32* pHeight) {
     f32 vNearBall[4];
     f32 vNearTarget[4];
     f32 vPastPin[4];
@@ -2557,7 +2559,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
 // distance times the lens's fFovScale under the tuning's fFlagClearDist) is raised towards
 // fFlagClearHeight above it, more the closer it is.
 static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                         CamShot* pSaved, f32* pPrev) {
+                                         CameraChainLink* pSaved, f32* pPrev) {
     f32 vDiff[4];
     int nPin = Game_CurrentPinSet();
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
@@ -2588,7 +2590,7 @@ static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* p
 // ground height fGroundHeight at the spot (the course's floor at least) and marks the fairway fix
 // (bFairwayFix); the lens takes the new field of view at once.
 void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                CamShot* pShot, f32* pPrev) {
+                                CameraChainLink* pShot, f32* pPrev) {
     f32 fHeight;
     f32 fFov;
 
@@ -2936,7 +2938,7 @@ static u8 CamScript_IngoreCameraCollisionSurface(int n) {
 
 // The shot is of kind (nStateType) 6..10: the camera script sends those shots' field of view and blur to
 // the player's second view (viewControllerID[1]) instead of the first. NULL is not.
-static u8 CamScript_IsSecondViewShot(CamShot* pShot) {
+static u8 CamScript_IsSecondViewShot(CameraChainLink* pShot) {
     if (pShot == NULL) return 0;
     if (pShot->nStateType >= 6 && pShot->nStateType <= 10) {
         return 1;
@@ -2991,11 +2993,12 @@ f32 CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript) 
 // Whether something would stand between the camera and the golfer if the script cut to pShot: a
 // copy of the script is cut to it and run one frame, and the ground is tested from that camera to
 // 1 above Player.Pos.
-u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, CameraScriptSettings_t* pScript) {
+u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CameraChainLink* pShot,
+                                               CameraScriptSettings_t* pScript) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     CameraScriptSettings_t script;
-    CamShot shot;
-    CamShot shotSaved;
+    CameraChainLink shot;
+    CameraChainLink shotSaved;
     f32 vHit[4];
     f32 vNormal[4];
     f32 vCam[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -3005,7 +3008,7 @@ u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, Came
     const TGD_MaterialInfo* pSurface;
 
     if (pCourse == NULL) return 0;
-    Mem_cpy(&shot, pShot, sizeof(CamShot));
+    Mem_cpy(&shot, pShot, sizeof(CameraChainLink));
     Mem_cpy(&script, pScript, sizeof(CameraScriptSettings_t));
     CameraScript_InterpToNewScript(&script, &shot, nPlayer, vCam, vSub, CAMINTERP_CUT, 0.0f, 100.0f,
                                    CAMEVENT_NONE,
@@ -3024,7 +3027,7 @@ u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot, Came
 // From the tee (lie 0) it is shown only for a full swing at 0.9 power or more with a club below 9
 // aimed at the fairway on a par 4 or 5; from elsewhere only while GameBreaker is on or the aim is on
 // SURFACE_GREEN, which is what the cup counts as.
-u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, int nPlayer) {
+u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer) {
     if (!CamScript_DoesScriptTrackGolfer(pShot)) return 0;
     if (gPlayers[nPlayer].club == 25) return 0;
     if (PLR_IsAIPlayer(nPlayer)) return 1;
@@ -3049,7 +3052,7 @@ u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CamShot* pShot, in
 
 // Whether the player's camera offsets are mirrored for a left-handed golfer
 // (Character_IsLeftHanded); never on the CrAP screen (game type 3). pShot is not read.
-u8 CameraScript_FlipCameraForLefty(int nPlayer, CamShot* pShot) {
+u8 CameraScript_FlipCameraForLefty(int nPlayer, CameraChainLink* pShot) {
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return 0;
     }
@@ -3129,7 +3132,7 @@ static u8 GameEffects_IsDoubleTimeOn(void) {
 
 // The shot looks at the ball: its nLookAtKind is CAMPOINT_BALL, CAMPOINT_BALL_GROUND..CAMPOINT_BALL_EXACT
 // or CAMPOINT_BALL_AHEAD (see CamScript_GetLookAtPoint).
-u8 CamScript_DoesScriptTrackBall(CamShot* pShot) {
+u8 CamScript_DoesScriptTrackBall(CameraChainLink* pShot) {
     u8 nKind = pShot->nLookAtKind;
 
     if (nKind == CAMPOINT_BALL

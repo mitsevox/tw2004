@@ -115,7 +115,7 @@ static void TARGET_RenderBallTarget(int PlayerID) {
     f32   fShadowSize;
     f32*  camPos;
     f32*  camLook;
-    View* currCamera;
+    CameraController_t* currCamera;
     struct RC_SRenderCtx* spRenderCtx;
     int   target_xpos;
     int   target_ypos;
@@ -927,7 +927,7 @@ static void PlaceBall_RenderBallTarget(int PlayerID) {
     f32   holeDistance;
     f32   ballDistance;
     f32   dotP;
-    View* currCamera;
+    CameraController_t* currCamera;
     f32*  camPos;
     f32*  camLook;
     struct RC_SRenderCtx* spRenderCtx;

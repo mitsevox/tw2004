@@ -541,7 +541,7 @@ silent block and stream buffers in the sound heap, startUp.c AudAram_InitModule,
 freed); AudMemStack_FreeTop on a block already given back (its stale entry matches: nBlocks drops,
 the top stays; both callers, Ses_Init's, clear the bank pointer after freeing it);
 Camera_SetCameraPositionAndTargetWithOffsetAndScale's LLMath_CopyVec of the 3-float vViewScale (the
-fourth float is View.vViewOffset[0], copied to CA_SCamera.vScale[3], which nothing reads);
+fourth float is CameraController_t.vViewOffset[0], copied to CA_SCamera.vScale[3], which nothing reads);
 BreakLine_InitForHole's LLMath_CopyVec of the pin into the 3-float vPin (the fourth float lands on the
 first vertex's color, which BreakLine_Reset sets before a line is drawn);
 UIStudio.c _ParseRateFncs's loop, which runs the end script again for every step left in the same update when

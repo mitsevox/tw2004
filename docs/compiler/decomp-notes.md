@@ -655,7 +655,7 @@ The fixes that come up most often. Each points to its full entry below.
   original's temporary registers (skalib `SKALIB_InitModule`, 98.54 -> 100).
 - **[verified] A wrong prototype can hide the real call shape and still score in the 80s-90s.**
   Check each prototype against the real definition, then check r3/r4 are set or kept live
-  before each `bl`: `PostFx_SetScreenDimmingPercentage(View*, f32)` was really `(int nView, f32)` (Swing
+  before each `bl`: `PostFx_SetScreenDimmingPercentage(CameraController_t*, f32)` was really `(int nView, f32)` (Swing
   `STATEFUNC_GreenMorphExit` 94.8% -> 100); `GM_BumpBallForObstructions(void)` really takes
   `nPlayer` (`STATEFUNC_ShowYardageExit` 88.8% -> 100). The routine at 0x8000AE94 is
   `double fabs(double)` (it was first taken for `fabsf`): an `f32` declaration changes Swing's

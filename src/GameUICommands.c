@@ -2553,7 +2553,7 @@ static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
 // a hole load is requested (HoleLoader_QueueNextHole) and the view's camera script goes back to 0.
 // The result is always 0.
 static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
-    View* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
+    CameraController_t* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
     f32 vZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     pResult->i = 0;
