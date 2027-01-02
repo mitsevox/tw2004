@@ -758,6 +758,9 @@ The fixes that come up most often. Each points to its full entry below.
   (GameMode11 `Lessons_PlayLine`, 93.9% -> 100).
 - **[verified] A two-value choice `h = (n == 2) ? 6 : 7` compiles branch-free (`subi/nor/srawi`);**
   the original's `li 7; bne; li 6` is `h = 7; if (n == 2) h = 6;` (GameMode11 `Lessons_Update`).
+- **[verified] A function that returns an enum keeps the branch**: `if (n == 12) return 5; return 6;` is
+  branch-free in an `int` function and `li 6; bnelr; li 5` when its return type is an enum (Earnings
+  `EarningsManager_ConvertLieType`, exact).
 - **[verified] A boolean chain assigned to an `int` keeps the original's register order where
   `if (...) b = 1;` does not**: `bDown = (A || B) && (C || D) && (E || F);` (GameMode8
   `SpeedGolf_IsStartXYHeld`, 98.9% -> 100).
@@ -1431,7 +1434,7 @@ Which lever first, by symptom (each has its entry below):
   mask-first, `(u & 0xF800) >> 8`: DynTex_RecolorTexture 93.5 -> 99.05; FO_spLoadFontFromStream +1.8).
 - **[verified] The backend's second CSE turns `li rX,0` into `mr rX,<zero reg>` only for frontend
   temps**: a function-level variable the frontend splits gets EA's `mr`, a block-level one keeps
-  `li` (Earnings GM_Earnings_CheckPuttGoals, with the field store `a[nSlot] = s.aPuttGoal[i].nValue`: exact).
+  `li` (Earnings EarningsManager_GetEndOfHoleBonus, with the field store `a[nSlot] = s.aPuttGoal[i].nValue`: exact).
 - **[verified] Temp creation order**: temps of one expression are coloured in reverse creation
   order; writing one result into an existing local first and re-reading the array reorders them
   (BreakLine_Render's rotation: `fZ = fX*c + v[2]*s; v[0] = fX*-s + v[2]*c; v[2] = fZ;`, exact).

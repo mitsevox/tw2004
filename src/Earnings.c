@@ -92,8 +92,8 @@ static void  EarningsInfo_LoadERNFromStream(TStreamData* pStreamData);
 static int   GM_Earnings_CheckUnlockCourses(int userID, u8 queUI);
 static int   GM_Earnings_CapRating(int nRating);
 static u8    GM_Earnings_IsTrackingTigerTrophy(int trophy);
-static u8    Earnings_TestBit(u32 uMask, int nBit);
-static u8    GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview);
+static u8    EarningsManager_TestBit(u32 num, int bit);
+static u8    GM_Earnings_CheckEagleEveryPar5(int PlayerID, u8 predicted);
 static u8    GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview);
 static u8    GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview);
 static u8    GM_Earnings_AwardShotBonusToUser(int nPlayer);
@@ -428,7 +428,7 @@ void EarningsManager_CheckShotAwards(int PlayerID) {
             GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, gShotRecordKinds[i], nPlace, userID);
         }
     }
-    GM_Earnings_CheckShotGoals(PlayerID, &gPlayers[PlayerID].ball, 0);
+    EarningsManager_GetEndOfShotBonus(PlayerID, &gPlayers[PlayerID].ball, 0);
     EarningsManager_CopyCalculatedAwardsToCurrent();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gPayShotPrizes[i] != 0) {
@@ -482,7 +482,7 @@ void EarningsManager_CheckEndOfHoleAwards(int PlayerID) {
             GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, gPuttRecordKinds[i], nPlace, userID);
         }
     }
-    GM_Earnings_CheckPuttGoals(PlayerID, 0);
+    EarningsManager_GetEndOfHoleBonus(PlayerID, 0);
     EarningsManager_CopyCalculatedAwardsToCurrent();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gPayPuttPrizes[i] != 0) {
@@ -504,7 +504,7 @@ void EarningsManager_CheckEndOfHoleAwards(int PlayerID) {
         }
     }
     if (!gpGame->bInPlayoff) {
-        GM_Earnings_CheckHoleGoals(PlayerID, 0, 0);
+        EarningsManager_GetEndOfGameBonus(PlayerID, 0, 0);
     } else {
         gNumPrizes = 0;
         gNumAwards = 0;
@@ -557,7 +557,7 @@ void EarningsManager_CheckEndOfGameAwards(int PlayerID, u8 bGameIsOver) {
             }
         }
     }
-    GM_Earnings_CheckHoleGoals(PlayerID, 0, bGameIsOver);
+    EarningsManager_GetEndOfGameBonus(PlayerID, 0, bGameIsOver);
     EarningsManager_CopyCalculatedAwardsToCurrent();
     for (i = 0; i < gPayNumPrizes; i++) {
         if (gHolePrizes[i] != 0) {
@@ -597,380 +597,369 @@ void EarningsManager_CheckEndOfGameAwards(int PlayerID, u8 bGameIsOver) {
     }
 }
 
-// The bit of ShotGoal.uLies and PuttGoal.uLies for a surface class (TGD_MaterialInfo.lieID; the goal
-// checkers pass GameAnalysis_GetInitialStartingLie, the surface the shot left): the tee box bit 0,
-// the fairway bit 1, the rough bit 2, sand bit 3, the green bit 4; any other class bit 6.
-static s32 Earnings_GetSurfaceClassBit(u32 n) {
-    if (n == SURFCLASS_TEE_e) return 0;
-    if (n == SURFCLASS_FAIRWAY_e) return 1;
-    if (n == SURFCLASS_ROUGH_e) return 2;
-    if (n == SURFCLASS_SAND_e) return 3;
-    if (n == SURFCLASS_GREEN_e) return 4;
-    return 6;
+// The kind of ground the surface the shot was played from counts as in the bonus rules' uLies.
+static t_BonusShot_Lies EarningsManager_ConvertLieTerrainID(u32 terrainID) {
+    if (terrainID == SURFCLASS_TEE_e) return BONUSLIE_TEE;
+    if (terrainID == SURFCLASS_FAIRWAY_e) return BONUSLIE_FAIRWAY;
+    if (terrainID == SURFCLASS_ROUGH_e) return BONUSLIE_ROUGH;
+    if (terrainID == SURFCLASS_SAND_e) return BONUSLIE_SAND;
+    if (terrainID == SURFCLASS_GREEN_e) return BONUSLIE_GREEN;
+    return BONUSLIE_OTHER;
 }
 
-// The bit of ShotGoal.uBallLies for the ball's lie (Lie_t): 0 the tee; 1 fairway (fairway, tight
-// fairway, fringe); 2 rough (the three roughs, ice, snow, misc); 3 sand; 4 green; 5 in the cup; 6
-// anything else (cart path, water, out of bounds).
-static s32 Earnings_GetLieBit(int n) {
-    int r;
-
-    if (n == 0) return 0;
-    if (n == 1 || n == 2 || n == 10) return 1;
-    if (n == 3 || n == 4 || n == 5 || n == 14 || n == 15 || n == 17) return 2;
-    if (n == 6 || n == 7 || n == 8) return 3;
-    if (n == 9) return 4;
-    r = 6;                      // fake match: a plain "return 6" makes the last test branch-free
-    if (n == 12) {
-        r = 5;
+// The kind of ground the ball's lie counts as in the shot rules' uBallLies.
+static t_BonusShot_Lies EarningsManager_ConvertLieType(Lie_t terrainType) {
+    if (terrainType == LIE_TEE_e) return BONUSLIE_TEE;
+    if (terrainType == LIE_FAIRWAY_e || terrainType == LIE_FAIRWAY_TIGHT_e
+        || terrainType == LIE_FRINGE_e) return BONUSLIE_FAIRWAY;
+    if (terrainType == LIE_ROUGH_HIGH_e || terrainType == LIE_ROUGH_e || terrainType == LIE_THICK_ROUGH_e
+        || terrainType == LIE_ICE_e || terrainType == LIE_SNOW_e || terrainType == LIE_MISC_e) {
+        return BONUSLIE_ROUGH;
     }
-    return r;
+    if (terrainType == LIE_SAND_HIGH_e || terrainType == LIE_SAND_MEDIUM_e
+        || terrainType == LIE_SAND_DEEP_e) return BONUSLIE_SAND;
+    if (terrainType == LIE_GREEN_e) return BONUSLIE_GREEN;
+    if (terrainType == LIE_INCUP_e) return BONUSLIE_INCUP;
+    return BONUSLIE_OTHER;
 }
 
-// Checks the shot goals (the prize table's aShotGoal) against the shot just played and fills the
-// working tables with what they give: awards (trophy balls, GM_Earnings_AwardThisTrophyBallToUser;
-// lbl_80282250 of them, in lbl_802002B8 with their values in lbl_80200240) and money prizes
-// (lbl_80282254 of them: lbl_80200330 as found, lbl_802003A8 after
-// GM_Earnings_ComputeBonusModifiers and, with uMults bit 3, GM_Earnings_ComputeTOURCardModifiers;
-// message ids lbl_80200420, breakdowns lbl_801FFAE8). Of goals with the same nonzero id only the
-// one with the biggest nValue is kept. Nothing is found in the demo set-up (SESSION_DEMO_SETUP),
-// for a player who cannot earn (GM_Earnings_AwardShotBonusToUser), in a lesson or with mulligans;
-// during a challenge that is not a ladder event only goals with mode bit 5 count. With pBall the
-// check runs on that ball in place of the player's own. With bPreview (a what-if from AnalysisUtilities or
-// Earnings_CheckShotAwards) the shot is not counted yet (one stroke fewer), the PGA TOUR awards
-// (23..38) are left out and no EA Sports Bio accomplishment is posted; with bPreview and no ball
-// the tests on the ball are skipped too.
-void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
-    s32 aPrizeIds[EARNINGS_MAX_RESULTS];
-    s32 aAwardIds[EARNINGS_MAX_RESULTS];
-    Ball saved;
+// Finds what the shot just played earns under the shot rules: awards in gShotAwards, money in gShotPrizes.
+// Given a ball, the rules are tested on it in place of the player's own. With predicted the shot isn't
+// counted yet, so it takes one stroke less; the PGA TOUR and career awards are left out and nothing is
+// posted to the EA Sports Bio. Predicted without a ball, where the ball goes isn't asked.
+void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted) {
+    u8 replaceBonus;
+    u8 ignoreBonus;
     int i;
-    u8 bReplace;
-    u8 bLost;
     int j;
-    int nSlot;
+    int newBonusIndex;
+    int newTrophyIndex;
+    int shotBonusID[EARNINGS_MAX_RESULTS];
+    int trophyID[EARNINGS_MAX_RESULTS];
+    Ball tempBall;
+    s32 predictionScoreMod;
+    u8 noballtesting;
     s32 nValue;
-    s32 nAdj;
-    u8 bNoBall;
-    int nHoles;
+    int par45count;
 
     gNumPrizes = 0;
     gNumAwards = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return;
-    if (PLR_IsAIPlayer(nPlayer)) return;
-    if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
+    if (PLR_IsAIPlayer(PlayerID)) return;
+    if (!GM_Earnings_AwardShotBonusToUser(PlayerID)) return;
     if (Lessons_IsRunning()) return;
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
-    if (pBall != NULL) {
-        Mem_cpy(&saved, &gPlayers[nPlayer].ball, sizeof(Ball));
-        Mem_cpy(&gPlayers[nPlayer].ball, pBall, sizeof(Ball));
+    if (ball != NULL) {
+        Mem_cpy(&tempBall, &gPlayers[PlayerID].ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[PlayerID].ball, ball, sizeof(Ball));
     }
-    nAdj = bPreview ? -1 : 0;
-    if (bPreview) {
-        if (pBall == NULL) {
-            bNoBall = 1;
+    predictionScoreMod = predicted ? -1 : 0;
+    if (predicted) {
+        if (ball == NULL) {
+            noballtesting = 1;
         } else {
-            bNoBall = 0;
+            noballtesting = 0;
         }
     } else {
-        bNoBall = 0;
+        noballtesting = 0;
     }
 
     for (i = 0; i < NUM_SHOT_GOALS; i++) {
         if (!gEarningsTable.aShotGoal[i].bEnabled) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uModes, GM_GetModeType())) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uModes, GM_GetModeType())) continue;
         if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()
-            && !Earnings_TestBit(gEarningsTable.aShotGoal[i].uModes, GM_PlayNow_mode)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uPars, 0) && GM_GetCurrentHolePar() == 3) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uPars, 1) && GM_GetCurrentHolePar() == 4) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uPars, 2) && GM_GetCurrentHolePar() == 5) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uLies,
-                              Earnings_GetSurfaceClassBit(
-                                      GameAnalysis_GetInitialStartingLie(nPlayer)))) continue;
+            && !EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uModes, GM_PlayNow_mode)) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uPars, BONUSPAR_3)
+            && GM_GetCurrentHolePar() == 3) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uPars, BONUSPAR_4)
+            && GM_GetCurrentHolePar() == 4) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uPars, BONUSPAR_5)
+            && GM_GetCurrentHolePar() == 5) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uLies,
+                                     EarningsManager_ConvertLieTerrainID(
+                                             GameAnalysis_GetInitialStartingLie(PlayerID)))) continue;
         if (gEarningsTable.aShotGoal[i].fMinInitialPinDistance
-            > GameAnalysis_GetInitialDistanceToPin(nPlayer)) continue;
-        if (!bNoBall && !Earnings_TestBit(gEarningsTable.aShotGoal[i].uBallLies,
-                                     Earnings_GetLieBit(gPlayers[nPlayer].ball.nLie))) continue;
-        if (!bNoBall && gEarningsTable.aShotGoal[i].fMinShotDistance
-            > GameAnalysis_GetCurrentBallFlightDistance(nPlayer)) continue;
-        if (!bNoBall && gEarningsTable.aShotGoal[i].fMaxFinalPinDistance &&
+            > GameAnalysis_GetInitialDistanceToPin(PlayerID)) continue;
+        if (!noballtesting && !EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uBallLies,
+                                     EarningsManager_ConvertLieType(gPlayers[PlayerID].ball.nLie))) continue;
+        if (!noballtesting && gEarningsTable.aShotGoal[i].fMinShotDistance
+            > GameAnalysis_GetCurrentBallFlightDistance(PlayerID)) continue;
+        if (!noballtesting && gEarningsTable.aShotGoal[i].fMaxFinalPinDistance &&
             gEarningsTable.aShotGoal[i].fMaxFinalPinDistance
-                    < GameAnalysis_GetCurrentDistanceToPin(nPlayer)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uShotKinds, gPlayers[nPlayer].type)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aShotGoal[i].uClubs, gPlayers[nPlayer].club)) continue;
-        if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 0)
-            && !GameAnalysis_CurrentShotGIR(nPlayer, 1, bPreview)) continue;
-        if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 1)
-            && !GameAnalysis_CurrentShotGIR(nPlayer, 0, bPreview)) continue;
-        if (!bNoBall && Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 2)
-            && !GameAnalysis_GetFairwayDrive(nPlayer)) continue;
-        if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 3)
-            && gPlayers[nPlayer].madeittogreen) continue;
-        if (!bNoBall && Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 4)
-            && !gPlayers[nPlayer].hitObstacle) continue;
-        if (!bNoBall && Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 5)
-            && !gPlayers[nPlayer].hitFlag) continue;
-        // Flag 6: the hole's first stroke.
-        if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 6) &&
-            nAdj + 1 != gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]) continue;
-        if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 7)
-            && GameAnalysis_CountTotalGIRs(nPlayer, 0) < nAdj
-            + 18) continue;
-        if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uFlags, 8)) {
-            nHoles = GM_CurrentCourseTotalPar4andPar5Holes();
-            if (nHoles < 10) continue;
-            if (nHoles + nAdj > GameAnalysis_CountTotalFairways(nPlayer)) continue;
+                    < GameAnalysis_GetCurrentDistanceToPin(PlayerID)) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uShotKinds,
+                                     gPlayers[PlayerID].type)) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uClubs, gPlayers[PlayerID].club)) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_UNDER_GIR)
+            && !GameAnalysis_CurrentShotGIR(PlayerID, 1, predicted)) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_GIR)
+            && !GameAnalysis_CurrentShotGIR(PlayerID, 0, predicted)) continue;
+        if (!noballtesting
+            && EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_FAIRWAY_DRIVE)
+            && !GameAnalysis_GetFairwayDrive(PlayerID)) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_GREEN_NOT_MADE)
+            && gPlayers[PlayerID].madeittogreen) continue;
+        if (!noballtesting
+            && EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_HIT_OBSTACLE)
+            && !gPlayers[PlayerID].hitObstacle) continue;
+        if (!noballtesting && EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_HIT_FLAG)
+            && !gPlayers[PlayerID].hitFlag) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_FIRST_STROKE) &&
+            predictionScoreMod + 1 != gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_ALL_GREENS)
+            && GameAnalysis_CountTotalGIRs(PlayerID, 0) < predictionScoreMod + 18) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uFlags, BONUSSHOT_ALL_FAIRWAYS)) {
+            par45count = GM_CurrentCourseTotalPar4andPar5Holes();
+            if (par45count < 10) continue;
+            if (par45count + predictionScoreMod > GameAnalysis_CountTotalFairways(PlayerID)) continue;
         }
         if (gEarningsTable.aShotGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
             gEarningsTable.aShotGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
-            (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aShotGoal[i].nAward))) continue;
-        if (gEarningsTable.aShotGoal[i].nAward == SAVE_NUM_GAME_AWARDS - 1 &&
-            GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
+            (predicted
+             || !Earnings_IsTourAwardEarned(PlayerID, gEarningsTable.aShotGoal[i].nAward))) continue;
+        if (gEarningsTable.aShotGoal[i].nAward == AWARD_FULL_PROGRESS &&
+            GM_GetGameProgress(&gpSaveData[PlayerID]) < 100.0f) continue;
 
         if (gEarningsTable.aShotGoal[i].nAward != AWARD_MONEY_PRIZE) {
-            int nSlot;  // fake match: shadows the function-level nSlot (register order)
-
-            if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aShotGoal[i].nAward)) continue;
-            bReplace = 0;
-            bLost = 0;
-            nSlot = gNumAwards;
+            if (!GM_Earnings_AwardThisTrophyBallToUser(PlayerID,
+                                                       gEarningsTable.aShotGoal[i].nAward)) continue;
+            replaceBonus = 0;
+            ignoreBonus = 0;
+            newTrophyIndex = gNumAwards;
             if (gEarningsTable.aShotGoal[i].nId != 0) {
                 for (j = 0; j < gNumAwards; j++) {
-                    if (gEarningsTable.aShotGoal[i].nId == aAwardIds[j]) {
+                    if (gEarningsTable.aShotGoal[i].nId == trophyID[j]) {
                         if (gEarningsTable.aShotGoal[i].nValue > gShotAwardMoney[j]) {
-                            nSlot = j;
-                            bReplace = 1;
+                            newTrophyIndex = j;
+                            replaceBonus = 1;
                         } else {
-                            bLost = 1;
+                            ignoreBonus = 1;
                         }
                     }
                 }
             }
-            if (bLost) continue;
-            gShotAwards[nSlot] = gEarningsTable.aShotGoal[i].nAward;
-            gShotAwardMoney[nSlot] = gEarningsTable.aShotGoal[i].nValue;
-            aAwardIds[nSlot] = gEarningsTable.aShotGoal[i].nId;
-            if (!bReplace) {
+            if (ignoreBonus) continue;
+            gShotAwards[newTrophyIndex] = gEarningsTable.aShotGoal[i].nAward;
+            gShotAwardMoney[newTrophyIndex] = gEarningsTable.aShotGoal[i].nValue;
+            trophyID[newTrophyIndex] = gEarningsTable.aShotGoal[i].nId;
+            if (!replaceBonus) {
                 gNumAwards++;
             }
-            if (!bPreview && gEarningsTable.aShotGoal[i].nBio != -1) {
+            if (!predicted && gEarningsTable.aShotGoal[i].nBio != -1) {
                 EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aShotGoal[i].nBio].szName,
                                          gEarningsTable.aBio[gEarningsTable.aShotGoal[i].nBio].nValue);
             }
         } else {
             nValue = gEarningsTable.aShotGoal[i].nValue;
             if (nValue == 0) continue;
-            bReplace = 0;
-            bLost = 0;
-            nSlot = gNumPrizes;
+            replaceBonus = 0;
+            ignoreBonus = 0;
+            newBonusIndex = gNumPrizes;
             if (gEarningsTable.aShotGoal[i].nId != 0) {
                 for (j = 0; j < gNumPrizes; j++) {
-                    if (gEarningsTable.aShotGoal[i].nId == aPrizeIds[j]) {
+                    if (gEarningsTable.aShotGoal[i].nId == shotBonusID[j]) {
                         if (gEarningsTable.aShotGoal[i].nValue > gShotPrizeBases[j]) {
-                            nSlot = j;
-                            bReplace = 1;
+                            newBonusIndex = j;
+                            replaceBonus = 1;
                         } else {
-                            bLost = 1;
+                            ignoreBonus = 1;
                         }
                     }
                 }
             }
-            if (bLost) continue;
-            gShotPrizeBases[nSlot] = nValue;
-            aPrizeIds[nSlot] = gEarningsTable.aShotGoal[i].nId;
-            gShotPrizes[nSlot] = GM_Earnings_ComputeBonusModifiers(gShotPrizeBases[nSlot], nPlayer,
-                                              Earnings_TestBit(gEarningsTable.aShotGoal[i].uMults, 0),
-                                              Earnings_TestBit(gEarningsTable.aShotGoal[i].uMults, 1),
-                                              Earnings_TestBit(gEarningsTable.aShotGoal[i].uMults, 2),
-                                              &gPrizeBreakdowns[nSlot]);
-            if (Earnings_TestBit(gEarningsTable.aShotGoal[i].uMults, 3)) {
-                gShotPrizes[nSlot] = GM_Earnings_ComputeTOURCardModifiers(gShotPrizes[nSlot], nPlayer,
-                        &gPrizeBreakdowns[nSlot]);
+            if (ignoreBonus) continue;
+            gShotPrizeBases[newBonusIndex] = nValue;
+            shotBonusID[newBonusIndex] = gEarningsTable.aShotGoal[i].nId;
+            gShotPrizes[newBonusIndex] = GM_Earnings_ComputeBonusModifiers(
+                    gShotPrizeBases[newBonusIndex], PlayerID,
+                    EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uMults, BONUSMULT_COURSE),
+                    EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uMults, BONUSMULT_TEE),
+                    EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uMults, BONUSMULT_PINSET),
+                    &gPrizeBreakdowns[newBonusIndex]);
+            if (EarningsManager_TestBit(gEarningsTable.aShotGoal[i].uMults, BONUSMULT_TOURCARD)) {
+                gShotPrizes[newBonusIndex] = GM_Earnings_ComputeTOURCardModifiers(
+                        gShotPrizes[newBonusIndex], PlayerID, &gPrizeBreakdowns[newBonusIndex]);
             }
-            gShotPrizeMsgs[nSlot] = gEarningsTable.aShotGoal[i].nPrizeMessage;
-            if (!bReplace) {
+            gShotPrizeMsgs[newBonusIndex] = gEarningsTable.aShotGoal[i].nPrizeMessage;
+            if (!replaceBonus) {
                 gNumPrizes++;
             }
-            if (!bPreview && gEarningsTable.aShotGoal[i].nBio != -1) {
+            if (!predicted && gEarningsTable.aShotGoal[i].nBio != -1) {
                 EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aShotGoal[i].nBio].szName,
                                          gEarningsTable.aBio[gEarningsTable.aShotGoal[i].nBio].nValue);
             }
         }
     }
 
-    if (pBall != NULL) {
-        Mem_cpy(&gPlayers[nPlayer].ball, &saved, sizeof(Ball));
+    if (ball != NULL) {
+        Mem_cpy(&gPlayers[PlayerID].ball, &tempBall, sizeof(Ball));
     }
 }
 
-// Whether bit nBit of uMask is set.
-static u8 Earnings_TestBit(u32 uMask, int nBit) {
-    return (uMask & (1 << nBit)) != 0;
+// Whether the given bit of num is set.
+static u8 EarningsManager_TestBit(u32 num, int bit) {
+    return (num & (1 << bit)) != 0;
 }
 
-// Checks the putt goals (aPuttGoal) when the ball drops: the score on the hole, the putts and the
-// last shot's tests. It fills the putt tables as GM_Earnings_CheckShotGoals fills the shot tables
-// (awards lbl_80200290 with their values in lbl_80200218; prizes lbl_80200308 as found,
-// lbl_80200380 after the multipliers, message ids lbl_802003F8), keeping of goals with the same
-// nonzero id only the biggest nValue. Nothing is found in the demo set-up (SESSION_DEMO_SETUP), for
-// a player who cannot earn (GM_Earnings_AwardShotBonusToUser), during a challenge that is not a
-// ladder event, or with mulligans. While it runs the holes still to come count HOLE_NOT_FINISHED
-// strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities or
-// Earnings_CheckPuttAwards) the hole counts one more stroke and putt (the ball dropping now), flag
-// tests 2 and 5 are skipped, the PGA TOUR awards (23..38) are left out and no EA Sports Bio
-// accomplishment is posted.
-void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
-    s32 aPrizeIds[EARNINGS_MAX_RESULTS];
-    s32 aAwardIds[EARNINGS_MAX_RESULTS];
+// Finds what the hole just finished earns under the hole rules: awards in gPuttAwards, money in
+// gPuttPrizes. With predicted it asks what the hole would earn if this shot went in: the stroke and putt
+// are counted for the tests, and the PGA TOUR and career awards and the EA Sports Bio are left out.
+void EarningsManager_GetEndOfHoleBonus(int PlayerID, u8 predicted) {
+    u8 replaceBonus;
+    u8 ignoreBonus;
     int i;
-    u8 bReplace;
-    u8 bLost;
-    int j;
     s32 nValue;
+    int j;
+    int newBonusIndex;
+    int newTrophyIndex;
+    int holeBonusID[EARNINGS_MAX_RESULTS];
+    int trophyID[EARNINGS_MAX_RESULTS];
 
     gNumPrizes = 0;
     gNumAwards = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return;
-    if (PLR_IsAIPlayer(nPlayer)) return;
-    if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
+    if (PLR_IsAIPlayer(PlayerID)) return;
+    if (!GM_Earnings_AwardShotBonusToUser(PlayerID)) return;
     if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()) return;
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
+    // The holes still to come must not count as played. They go back to 0 at the end.
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = HOLE_NOT_FINISHED;
-        gPlayers[nPlayer].putts[i] = HOLE_NOT_FINISHED;
+        gPlayers[PlayerID].strokes[i] = HOLE_NOT_FINISHED;
+        gPlayers[PlayerID].putts[i] = HOLE_NOT_FINISHED;
     }
-    if (bPreview) {
-        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
-        gPlayers[nPlayer].putts[GM_GetCurrentHoleIndex()]++;
+    if (predicted) {
+        gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]++;
+        gPlayers[PlayerID].putts[GM_GetCurrentHoleIndex()]++;
     }
 
     for (i = 0; i < NUM_PUTT_GOALS; i++) {
         if (!gEarningsTable.aPuttGoal[i].bEnabled) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uModes, GM_GetModeType())) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uModes, GM_GetModeType())) continue;
         if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()
-            && !Earnings_TestBit(gEarningsTable.aPuttGoal[i].uModes, GM_PlayNow_mode)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uPars, 0) && GM_GetCurrentHolePar() == 3) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uPars, 1) && GM_GetCurrentHolePar() == 4) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uPars, 2) && GM_GetCurrentHolePar() == 5) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uLies,
-                              Earnings_GetSurfaceClassBit(
-                                      GameAnalysis_GetInitialStartingLie(nPlayer)))) continue;
+            && !EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uModes, GM_PlayNow_mode)) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uPars, BONUSPAR_3)
+            && GM_GetCurrentHolePar() == 3) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uPars, BONUSPAR_4)
+            && GM_GetCurrentHolePar() == 4) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uPars, BONUSPAR_5)
+            && GM_GetCurrentHolePar() == 5) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uLies,
+                                     EarningsManager_ConvertLieTerrainID(
+                                             GameAnalysis_GetInitialStartingLie(PlayerID)))) continue;
         if (gEarningsTable.aPuttGoal[i].fMinInitialPinDistance
-            > GameAnalysis_GetInitialDistanceToPin(nPlayer)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uShotKinds, gPlayers[nPlayer].type)) continue;
-        if (!Earnings_TestBit(gEarningsTable.aPuttGoal[i].uClubs, gPlayers[nPlayer].club)) continue;
-        if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 0)
-            && !GameAnalysis_CurrentShotGIR(nPlayer, 1, 0)) continue;
-        if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 1)
-            && !GameAnalysis_CurrentShotGIR(nPlayer, 0, 0)) continue;
-        if (!bPreview && Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 2)
-            && !GameAnalysis_GetFairwayDrive(nPlayer)) continue;
-        if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 4) &&
-            !gPlayers[nPlayer].hitSandThisHole && !gPlayers[nPlayer].hitWaterThisHole) continue;
-        if (!bPreview && Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 5) &&
-            !gPlayers[nPlayer].hitFlag) continue;
+            > GameAnalysis_GetInitialDistanceToPin(PlayerID)) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uShotKinds,
+                                     gPlayers[PlayerID].type)) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uClubs, gPlayers[PlayerID].club)) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uFlags, BONUSHOLE_UNDER_GIR)
+            && !GameAnalysis_CurrentShotGIR(PlayerID, 1, 0)) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uFlags, BONUSHOLE_GIR)
+            && !GameAnalysis_CurrentShotGIR(PlayerID, 0, 0)) continue;
+        if (!predicted
+            && EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uFlags, BONUSHOLE_FAIRWAY_DRIVE)
+            && !GameAnalysis_GetFairwayDrive(PlayerID)) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uFlags, BONUSHOLE_HIT_HAZARD) &&
+            !gPlayers[PlayerID].hitSandThisHole && !gPlayers[PlayerID].hitWaterThisHole) continue;
+        if (!predicted && EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uFlags, BONUSHOLE_HIT_FLAG)
+            && !gPlayers[PlayerID].hitFlag) continue;
         if (gEarningsTable.aPuttGoal[i].nMaxPutts != 0 &&
             gEarningsTable.aPuttGoal[i].nMaxPutts
-                    < gPlayers[nPlayer].putts[GM_GetCurrentHoleIndex()]) continue;
-        // The score on the hole: 2 triple bogey or better, 3 double bogey, 4 bogey, 5 par or better,
-        // 6 birdie, 7 eagle and 8 albatross (not with a hole in one), 9 a hole in one.
-        if (gEarningsTable.aPuttGoal[i].nScore == 2 &&
-            gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > GM_GetCurrentHolePar() + 3) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 3 &&
-            gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() + 2) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 4 &&
-            gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() + 1) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 5 &&
-            gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > GM_GetCurrentHolePar()) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 6 &&
-            gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 1) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 7 &&
-            (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 ||
-             gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 2)) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 8 &&
-            (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 ||
-             gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 3)) continue;
-        if (gEarningsTable.aPuttGoal[i].nScore == 9 &&
-            gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > 1) continue;
-        // Flag 6: a hole in one, and the round's second (RELATIVESCORE_HOLE_IN_ONE counts them).
-        if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uFlags, 6) &&
-            (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] > 1
-             || GameAnalysis_CountTotalHoleScores(nPlayer, RELATIVESCORE_HOLE_IN_ONE) < 2)) continue;
+                    < gPlayers[PlayerID].putts[GM_GetCurrentHoleIndex()]) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_TRIPLE_BOGEY_OR_BETTER &&
+            gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] > GM_GetCurrentHolePar() + 3) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_DOUBLE_BOGEY &&
+            gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() + 2) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_BOGEY &&
+            gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() + 1) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_PAR_OR_BETTER &&
+            gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] > GM_GetCurrentHolePar()) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_BIRDIE &&
+            gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 1) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_EAGLE &&
+            (gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] == 1 ||
+             gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 2)) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_ALBATROSS &&
+            (gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] == 1 ||
+             gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] != GM_GetCurrentHolePar() - 3)) continue;
+        if (gEarningsTable.aPuttGoal[i].nScore == BONUSSCORE_HOLE_IN_ONE &&
+            gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] > 1) continue;
+        if (EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uFlags, BONUSHOLE_SECOND_HOLE_IN_ONE) &&
+            (gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()] > 1
+             || GameAnalysis_CountTotalHoleScores(PlayerID, RELATIVESCORE_HOLE_IN_ONE) < 2)) continue;
         if (gEarningsTable.aPuttGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
             gEarningsTable.aPuttGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
-            (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aPuttGoal[i].nAward))) continue;
-        if (gEarningsTable.aPuttGoal[i].nAward == SAVE_NUM_GAME_AWARDS - 1 &&
-            GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
+            (predicted
+             || !Earnings_IsTourAwardEarned(PlayerID, gEarningsTable.aPuttGoal[i].nAward))) continue;
+        if (gEarningsTable.aPuttGoal[i].nAward == AWARD_FULL_PROGRESS &&
+            GM_GetGameProgress(&gpSaveData[PlayerID]) < 100.0f) continue;
 
         if (gEarningsTable.aPuttGoal[i].nAward != AWARD_MONEY_PRIZE) {
-            int nSlot;
-
-            if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aPuttGoal[i].nAward)) continue;
-            bReplace = 0;
-            bLost = 0;
-            nSlot = gNumAwards;
+            if (!GM_Earnings_AwardThisTrophyBallToUser(PlayerID,
+                                                       gEarningsTable.aPuttGoal[i].nAward)) continue;
+            replaceBonus = 0;
+            ignoreBonus = 0;
+            newTrophyIndex = gNumAwards;
             if (gEarningsTable.aPuttGoal[i].nId != 0) {
                 for (j = 0; j < gNumAwards; j++) {
-                    if (gEarningsTable.aPuttGoal[i].nId == aAwardIds[j]) {
+                    if (gEarningsTable.aPuttGoal[i].nId == trophyID[j]) {
                         if (gEarningsTable.aPuttGoal[i].nValue > gPuttAwardMoney[j]) {
-                            nSlot = j;
-                            bReplace = 1;
+                            newTrophyIndex = j;
+                            replaceBonus = 1;
                         } else {
-                            bLost = 1;
+                            ignoreBonus = 1;
                         }
                     }
                 }
             }
-            if (bLost) continue;
-            gPuttAwards[nSlot] = gEarningsTable.aPuttGoal[i].nAward;
-            gPuttAwardMoney[nSlot] = gEarningsTable.aPuttGoal[i].nValue;
-            aAwardIds[nSlot] = gEarningsTable.aPuttGoal[i].nId;
-            if (!bReplace) {
+            if (ignoreBonus) continue;
+            gPuttAwards[newTrophyIndex] = gEarningsTable.aPuttGoal[i].nAward;
+            gPuttAwardMoney[newTrophyIndex] = gEarningsTable.aPuttGoal[i].nValue;
+            trophyID[newTrophyIndex] = gEarningsTable.aPuttGoal[i].nId;
+            if (!replaceBonus) {
                 gNumAwards++;
             }
-            if (!bPreview && gEarningsTable.aPuttGoal[i].nBio != -1) {
+            if (!predicted && gEarningsTable.aPuttGoal[i].nBio != -1) {
                 EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aPuttGoal[i].nBio].szName,
                                          gEarningsTable.aBio[gEarningsTable.aPuttGoal[i].nBio].nValue);
             }
         } else {
-            int nSlot;
-
             nValue = gEarningsTable.aPuttGoal[i].nValue;
             if (nValue == 0) continue;
-            bReplace = 0;
-            bLost = 0;
-            nSlot = gNumPrizes;
+            replaceBonus = 0;
+            ignoreBonus = 0;
+            newBonusIndex = gNumPrizes;
             if (gEarningsTable.aPuttGoal[i].nId != 0) {
                 for (j = 0; j < gNumPrizes; j++) {
-                    if (gEarningsTable.aPuttGoal[i].nId == aPrizeIds[j]) {
+                    if (gEarningsTable.aPuttGoal[i].nId == holeBonusID[j]) {
                         if (gEarningsTable.aPuttGoal[i].nValue > gPuttPrizeBases[j]) {
-                            nSlot = j;
-                            bReplace = 1;
+                            newBonusIndex = j;
+                            replaceBonus = 1;
                         } else {
-                            bLost = 1;
+                            ignoreBonus = 1;
                         }
                     }
                 }
             }
-            if (bLost) continue;
-            gPuttPrizeBases[nSlot] = gEarningsTable.aPuttGoal[i].nValue;
-            aPrizeIds[nSlot] = gEarningsTable.aPuttGoal[i].nId;
-            gPuttPrizes[nSlot] = GM_Earnings_ComputeBonusModifiers(gPuttPrizeBases[nSlot], nPlayer,
-                                              Earnings_TestBit(gEarningsTable.aPuttGoal[i].uMults, 0),
-                                              Earnings_TestBit(gEarningsTable.aPuttGoal[i].uMults, 1),
-                                              Earnings_TestBit(gEarningsTable.aPuttGoal[i].uMults, 2),
-                                              &gPrizeBreakdowns[nSlot]);
-            if (Earnings_TestBit(gEarningsTable.aPuttGoal[i].uMults, 3)) {
-                gPuttPrizes[nSlot] = GM_Earnings_ComputeTOURCardModifiers(gPuttPrizes[nSlot], nPlayer,
-                        &gPrizeBreakdowns[nSlot]);
+            if (ignoreBonus) continue;
+            gPuttPrizeBases[newBonusIndex] = gEarningsTable.aPuttGoal[i].nValue;
+            holeBonusID[newBonusIndex] = gEarningsTable.aPuttGoal[i].nId;
+            gPuttPrizes[newBonusIndex] = GM_Earnings_ComputeBonusModifiers(
+                    gPuttPrizeBases[newBonusIndex], PlayerID,
+                    EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uMults, BONUSMULT_COURSE),
+                    EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uMults, BONUSMULT_TEE),
+                    EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uMults, BONUSMULT_PINSET),
+                    &gPrizeBreakdowns[newBonusIndex]);
+            if (EarningsManager_TestBit(gEarningsTable.aPuttGoal[i].uMults, BONUSMULT_TOURCARD)) {
+                gPuttPrizes[newBonusIndex] = GM_Earnings_ComputeTOURCardModifiers(
+                        gPuttPrizes[newBonusIndex], PlayerID, &gPrizeBreakdowns[newBonusIndex]);
             }
-            gPuttPrizeMsgs[nSlot] = gEarningsTable.aPuttGoal[i].nPrizeMessage;
-            if (!bReplace) {
+            gPuttPrizeMsgs[newBonusIndex] = gEarningsTable.aPuttGoal[i].nPrizeMessage;
+            if (!replaceBonus) {
                 gNumPrizes++;
             }
-            if (!bPreview && gEarningsTable.aPuttGoal[i].nBio != -1) {
+            if (!predicted && gEarningsTable.aPuttGoal[i].nBio != -1) {
                 EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aPuttGoal[i].nBio].szName,
                                          gEarningsTable.aBio[gEarningsTable.aPuttGoal[i].nBio].nValue);
             }
@@ -978,197 +967,187 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     }
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = 0;
-        gPlayers[nPlayer].putts[i] = 0;
+        gPlayers[PlayerID].strokes[i] = 0;
+        gPlayers[PlayerID].putts[i] = 0;
     }
-    if (bPreview) {
-        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]--;
-        gPlayers[nPlayer].putts[GM_GetCurrentHoleIndex()]--;
+    if (predicted) {
+        gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]--;
+        gPlayers[PlayerID].putts[GM_GetCurrentHoleIndex()]--;
     }
 }
 
-// Checks the hole goals (aHoleGoal) against the round so far and fills the hole tables as
-// GM_Earnings_CheckPuttGoals does (awards lbl_80200268 with their values in lbl_802001F0; prizes
-// lbl_802002E0 as found, lbl_80200358 after the multipliers, message ids lbl_802003D0). Without
-// bRoundOver (after a hole) only the goals marked bEachHole count, and those without bMidRound only on
-// the 18th hole of a full round; with bRoundOver (the game over) only the others. Nothing is found
-// in the demo set-up (SESSION_DEMO_SETUP), for a player who cannot earn
-// (GM_Earnings_AwardShotBonusToUser) or with mulligans. While it runs the holes still to come count
-// HOLE_NOT_FINISHED strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities)
-// this hole counts one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and
-// the others) predict, the PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is
-// posted.
-void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
-    s32 aPrizeIds[EARNINGS_MAX_RESULTS];
-    s32 aAwardIds[EARNINGS_MAX_RESULTS];
+// Finds what the round so far earns under the game rules: awards in gHoleAwards, money in gHolePrizes.
+// After a hole only the rules with bEachHole are tested, once the game is over only the others.
+// predicted is as in EarningsManager_GetEndOfHoleBonus.
+void EarningsManager_GetEndOfGameBonus(int PlayerID, u8 predicted, u8 bGameIsOver) {
+    u8 replaceBonus;
+    u8 ignoreBonus;
+    u8 isMidRound;
     int i;
-    u8 bReplace;
-    u8 bLost;
-    int j;
     s32 nValue;
-    int nHoles;
-    int nNeed;
-    u8 bMore;
+    int j;
+    int newBonusIndex;
+    int newTrophyIndex;
+    int gameBonusID[EARNINGS_MAX_RESULTS];
+    int trophyID[EARNINGS_MAX_RESULTS];
+    int fairwaysHit;
+    int par45count;
 
     gNumPrizes = 0;
     gNumAwards = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return;
-    if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
+    if (!GM_Earnings_AwardShotBonusToUser(PlayerID)) return;
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
+    // The holes still to come must not count as played. They go back to 0 at the end.
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = HOLE_NOT_FINISHED;
-        gPlayers[nPlayer].putts[i] = HOLE_NOT_FINISHED;
+        gPlayers[PlayerID].strokes[i] = HOLE_NOT_FINISHED;
+        gPlayers[PlayerID].putts[i] = HOLE_NOT_FINISHED;
     }
-    if (bPreview) {
-        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
-        gPlayers[nPlayer].putts[GM_GetCurrentHoleIndex()]++;
+    if (predicted) {
+        gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]++;
+        gPlayers[PlayerID].putts[GM_GetCurrentHoleIndex()]++;
     }
-    nNeed = 0;                  // fake match: the flag is worked out in an int first
-    if (!bRoundOver && (!GM_FullRoundOfGolf() || GM_GetCurrentHoleIndex() != 17)) {
-        nNeed = 1;
-    }
-    bMore = nNeed;
+    isMidRound = !bGameIsOver && (!GM_FullRoundOfGolf() || GM_GetCurrentHoleIndex() != 17);
 
     for (i = 0; i < NUM_HOLE_GOALS; i++) {
-        if (gEarningsTable.aHoleGoal[i].bEachHole && bRoundOver) continue;
-        if (!gEarningsTable.aHoleGoal[i].bEachHole && !bRoundOver) continue;
+        if (gEarningsTable.aHoleGoal[i].bEachHole && bGameIsOver) continue;
+        if (!gEarningsTable.aHoleGoal[i].bEachHole && !bGameIsOver) continue;
         if (!gEarningsTable.aHoleGoal[i].bEnabled) continue;
-        if (!Earnings_TestBit(gEarningsTable.aHoleGoal[i].uModes, GM_GetModeType())) continue;
+        if (!EarningsManager_TestBit(gEarningsTable.aHoleGoal[i].uModes, GM_GetModeType())) continue;
         if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()
-            && !Earnings_TestBit(gEarningsTable.aHoleGoal[i].uModes, GM_PlayNow_mode)) continue;
-        if (!gEarningsTable.aHoleGoal[i].bMidRound && bMore) continue;
+            && !EarningsManager_TestBit(gEarningsTable.aHoleGoal[i].uModes, GM_PlayNow_mode)) continue;
+        if (!gEarningsTable.aHoleGoal[i].bMidRound && isMidRound) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[0] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[0]
-                    > GameAnalysis_CountTotalHoleScores(nPlayer, 0)) continue;
+                    > GameAnalysis_CountTotalHoleScores(PlayerID, 0)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[1] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[1]
-                    > GameAnalysis_CountTotalHoleScores(nPlayer, -1)) continue;
+                    > GameAnalysis_CountTotalHoleScores(PlayerID, -1)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[2] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[2]
-                    > GameAnalysis_CountTotalHoleScores(nPlayer, -2)) continue;
+                    > GameAnalysis_CountTotalHoleScores(PlayerID, -2)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[3] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[3]
-                    > GameAnalysis_CountTotalHoleScores(nPlayer, -3)) continue;
+                    > GameAnalysis_CountTotalHoleScores(PlayerID, -3)) continue;
         if (gEarningsTable.aHoleGoal[i].aToPar[4] != 0 &&
             gEarningsTable.aHoleGoal[i].aToPar[4]
-                    > GameAnalysis_CountTotalHoleScores(nPlayer, RELATIVESCORE_HOLE_IN_ONE)) continue;
+                    > GameAnalysis_CountTotalHoleScores(PlayerID, RELATIVESCORE_HOLE_IN_ONE)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[0] != 0 &&
-            gEarningsTable.aHoleGoal[i].aRun[0] > GameAnalysis_CountStreakHoleScores(nPlayer, 0)) continue;
+            gEarningsTable.aHoleGoal[i].aRun[0] > GameAnalysis_CountStreakHoleScores(PlayerID, 0)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[1] != 0 &&
-            gEarningsTable.aHoleGoal[i].aRun[1] > GameAnalysis_CountStreakHoleScores(nPlayer, -1)) continue;
+            gEarningsTable.aHoleGoal[i].aRun[1] > GameAnalysis_CountStreakHoleScores(PlayerID, -1)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[2] != 0 &&
-            gEarningsTable.aHoleGoal[i].aRun[2] > GameAnalysis_CountStreakHoleScores(nPlayer, -2)) continue;
+            gEarningsTable.aHoleGoal[i].aRun[2] > GameAnalysis_CountStreakHoleScores(PlayerID, -2)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[3] != 0 &&
-            gEarningsTable.aHoleGoal[i].aRun[3] > GameAnalysis_CountStreakHoleScores(nPlayer, -3)) continue;
+            gEarningsTable.aHoleGoal[i].aRun[3] > GameAnalysis_CountStreakHoleScores(PlayerID, -3)) continue;
         if (gEarningsTable.aHoleGoal[i].aRun[4] != 0 &&
             gEarningsTable.aHoleGoal[i].aRun[4]
-                    > GameAnalysis_CountStreakHoleScores(nPlayer, RELATIVESCORE_HOLE_IN_ONE)) continue;
+                    > GameAnalysis_CountStreakHoleScores(PlayerID, RELATIVESCORE_HOLE_IN_ONE)) continue;
         if (gEarningsTable.aHoleGoal[i].nFairways != 0) {
-            nNeed = gEarningsTable.aHoleGoal[i].nFairways;
-            nHoles = GM_CurrentCourseTotalPar4andPar5Holes();
-            if (nHoles < 10) continue;
-            if (nNeed > nHoles) {
-                nNeed = nHoles;
+            fairwaysHit = gEarningsTable.aHoleGoal[i].nFairways;
+            par45count = GM_CurrentCourseTotalPar4andPar5Holes();
+            if (par45count < 10) continue;
+            if (fairwaysHit > par45count) {
+                fairwaysHit = par45count;
             }
-            if (nNeed > GameAnalysis_CountTotalFairways(nPlayer)) continue;
+            if (fairwaysHit > GameAnalysis_CountTotalFairways(PlayerID)) continue;
         }
         if (gEarningsTable.aHoleGoal[i].nGreensHit != 0 &&
-            gEarningsTable.aHoleGoal[i].nGreensHit > GameAnalysis_CountTotalGIRs(nPlayer, 0)) continue;
+            gEarningsTable.aHoleGoal[i].nGreensHit > GameAnalysis_CountTotalGIRs(PlayerID, 0)) continue;
         if (gEarningsTable.aHoleGoal[i].nFairwayRun != 0 &&
-            gEarningsTable.aHoleGoal[i].nFairwayRun > GameAnalysis_CountStreakFairways(nPlayer)) continue;
+            gEarningsTable.aHoleGoal[i].nFairwayRun > GameAnalysis_CountStreakFairways(PlayerID)) continue;
         if (gEarningsTable.aHoleGoal[i].nGreenRun != 0 &&
-            gEarningsTable.aHoleGoal[i].nGreenRun > GameAnalysis_CountStreakGIRs(nPlayer)) continue;
+            gEarningsTable.aHoleGoal[i].nGreenRun > GameAnalysis_CountStreakGIRs(PlayerID)) continue;
         if (gEarningsTable.aHoleGoal[i].nPutts != 0 &&
-            gEarningsTable.aHoleGoal[i].nPutts > GameAnalysis_CountTotalPutts(nPlayer)) continue;
+            gEarningsTable.aHoleGoal[i].nPutts > GameAnalysis_CountTotalPutts(PlayerID)) continue;
         if (gEarningsTable.aHoleGoal[i].nMaxStrokes != 0 &&
-            gEarningsTable.aHoleGoal[i].nMaxStrokes < GM_GetPlayerRoundStrokes(nPlayer)) continue;
+            gEarningsTable.aHoleGoal[i].nMaxStrokes < GM_GetPlayerRoundStrokes(PlayerID)) continue;
         if (gEarningsTable.aHoleGoal[i].nKind != 0) {
-            if (gEarningsTable.aHoleGoal[i].nKind == 1
-                && !GM_Earnings_CheckEagleEveryPar5(nPlayer, bPreview)) continue;
-            if (gEarningsTable.aHoleGoal[i].nKind == 2
-                && !GM_Earnings_CheckWinAllTournaments(nPlayer, bPreview)) continue;
-            if (gEarningsTable.aHoleGoal[i].nKind == 3) continue;
-            if (gEarningsTable.aHoleGoal[i].nKind == 4
-                && !GM_Earnings_CheckFirstTournamentWin(nPlayer, bPreview)) continue;
-            if (gEarningsTable.aHoleGoal[i].nKind == 5 && GameAnalysis_CountBogeysOrWorse(nPlayer)
-                != 0) continue;
-            if (gEarningsTable.aHoleGoal[i].nKind == 6 && GM_GetCurrentCourseTotalPar(0)
-                <= GM_GetPlayerRoundStrokes(nPlayer)) continue;
+            if (gEarningsTable.aHoleGoal[i].nKind == BONUSKIND_EAGLE_EVERY_PAR5
+                && !GM_Earnings_CheckEagleEveryPar5(PlayerID, predicted)) continue;
+            if (gEarningsTable.aHoleGoal[i].nKind == BONUSKIND_WIN_ALL_TOURNAMENTS
+                && !GM_Earnings_CheckWinAllTournaments(PlayerID, predicted)) continue;
+            if (gEarningsTable.aHoleGoal[i].nKind == BONUSKIND_NEVER) continue;
+            if (gEarningsTable.aHoleGoal[i].nKind == BONUSKIND_FIRST_TOURNAMENT_WIN
+                && !GM_Earnings_CheckFirstTournamentWin(PlayerID, predicted)) continue;
+            if (gEarningsTable.aHoleGoal[i].nKind == BONUSKIND_NO_BOGEYS
+                && GameAnalysis_CountBogeysOrWorse(PlayerID) != 0) continue;
+            if (gEarningsTable.aHoleGoal[i].nKind == BONUSKIND_UNDER_PAR
+                && GM_GetCurrentCourseTotalPar(0) <= GM_GetPlayerRoundStrokes(PlayerID)) continue;
         }
         if (gEarningsTable.aHoleGoal[i].nAward >= SAVE_NUM_GAME_AWARDS &&
             gEarningsTable.aHoleGoal[i].nAward <= SAVE_NUM_AWARDS - 1 &&
-            (bPreview || !Earnings_IsTourAwardEarned(nPlayer, gEarningsTable.aHoleGoal[i].nAward))) continue;
-        if (gEarningsTable.aHoleGoal[i].nAward == SAVE_NUM_GAME_AWARDS - 1 &&
-            GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
+            (predicted
+             || !Earnings_IsTourAwardEarned(PlayerID, gEarningsTable.aHoleGoal[i].nAward))) continue;
+        if (gEarningsTable.aHoleGoal[i].nAward == AWARD_FULL_PROGRESS &&
+            GM_GetGameProgress(&gpSaveData[PlayerID]) < 100.0f) continue;
 
         if (gEarningsTable.aHoleGoal[i].nAward != AWARD_MONEY_PRIZE) {
-            int nSlot;
-
-            if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aHoleGoal[i].nAward)) continue;
-            bReplace = 0;
-            bLost = 0;
-            nSlot = gNumAwards;
+            if (!GM_Earnings_AwardThisTrophyBallToUser(PlayerID,
+                                                       gEarningsTable.aHoleGoal[i].nAward)) continue;
+            replaceBonus = 0;
+            ignoreBonus = 0;
+            newTrophyIndex = gNumAwards;
             if (gEarningsTable.aHoleGoal[i].nId != 0) {
                 for (j = 0; j < gNumAwards; j++) {
-                    if (gEarningsTable.aHoleGoal[i].nId == aAwardIds[j]) {
+                    if (gEarningsTable.aHoleGoal[i].nId == trophyID[j]) {
                         if (gEarningsTable.aHoleGoal[i].nValue > gHoleAwardMoney[j]) {
-                            nSlot = j;
-                            bReplace = 1;
+                            newTrophyIndex = j;
+                            replaceBonus = 1;
                         } else {
-                            bLost = 1;
+                            ignoreBonus = 1;
                         }
                     }
                 }
             }
-            if (bLost) continue;
-            gHoleAwards[nSlot] = gEarningsTable.aHoleGoal[i].nAward;
-            gHoleAwardMoney[nSlot] = gEarningsTable.aHoleGoal[i].nValue;
-            aAwardIds[nSlot] = gEarningsTable.aHoleGoal[i].nId;
-            if (!bReplace) {
+            if (ignoreBonus) continue;
+            gHoleAwards[newTrophyIndex] = gEarningsTable.aHoleGoal[i].nAward;
+            gHoleAwardMoney[newTrophyIndex] = gEarningsTable.aHoleGoal[i].nValue;
+            trophyID[newTrophyIndex] = gEarningsTable.aHoleGoal[i].nId;
+            if (!replaceBonus) {
                 gNumAwards++;
             }
-            if (!bPreview && gEarningsTable.aHoleGoal[i].nBio != -1) {
+            if (!predicted && gEarningsTable.aHoleGoal[i].nBio != -1) {
                 EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aHoleGoal[i].nBio].szName,
                                          gEarningsTable.aBio[gEarningsTable.aHoleGoal[i].nBio].nValue);
             }
         } else {
-            int nSlot;
-
             nValue = gEarningsTable.aHoleGoal[i].nValue;
             if (nValue == 0) continue;
-            bReplace = 0;
-            bLost = 0;
-            nSlot = gNumPrizes;
+            replaceBonus = 0;
+            ignoreBonus = 0;
+            newBonusIndex = gNumPrizes;
             if (gEarningsTable.aHoleGoal[i].nId != 0) {
                 for (j = 0; j < gNumPrizes; j++) {
-                    if (gEarningsTable.aHoleGoal[i].nId == aPrizeIds[j]) {
+                    if (gEarningsTable.aHoleGoal[i].nId == gameBonusID[j]) {
                         if (gEarningsTable.aHoleGoal[i].nValue > gHolePrizeBases[j]) {
-                            nSlot = j;
-                            bReplace = 1;
+                            newBonusIndex = j;
+                            replaceBonus = 1;
                         } else {
-                            bLost = 1;
+                            ignoreBonus = 1;
                         }
                     }
                 }
             }
-            if (bLost) continue;
-            gHolePrizeBases[nSlot] = nValue;
-            aPrizeIds[nSlot] = gEarningsTable.aHoleGoal[i].nId;
-            gHolePrizes[nSlot] = GM_Earnings_ComputeBonusModifiers(gHolePrizeBases[nSlot], nPlayer,
-                                              Earnings_TestBit(gEarningsTable.aHoleGoal[i].uMults, 0),
-                                              Earnings_TestBit(gEarningsTable.aHoleGoal[i].uMults, 1),
-                                              Earnings_TestBit(gEarningsTable.aHoleGoal[i].uMults, 2),
-                                              &gPrizeBreakdowns[nSlot]);
-            if (Earnings_TestBit(gEarningsTable.aHoleGoal[i].uMults, 3)) {
-                gHolePrizes[nSlot] = GM_Earnings_ComputeTOURCardModifiers(gHolePrizes[nSlot], nPlayer,
-                        &gPrizeBreakdowns[nSlot]);
+            if (ignoreBonus) continue;
+            gHolePrizeBases[newBonusIndex] = nValue;
+            gameBonusID[newBonusIndex] = gEarningsTable.aHoleGoal[i].nId;
+            gHolePrizes[newBonusIndex] = GM_Earnings_ComputeBonusModifiers(
+                    gHolePrizeBases[newBonusIndex], PlayerID,
+                    EarningsManager_TestBit(gEarningsTable.aHoleGoal[i].uMults, BONUSMULT_COURSE),
+                    EarningsManager_TestBit(gEarningsTable.aHoleGoal[i].uMults, BONUSMULT_TEE),
+                    EarningsManager_TestBit(gEarningsTable.aHoleGoal[i].uMults, BONUSMULT_PINSET),
+                    &gPrizeBreakdowns[newBonusIndex]);
+            if (EarningsManager_TestBit(gEarningsTable.aHoleGoal[i].uMults, BONUSMULT_TOURCARD)) {
+                gHolePrizes[newBonusIndex] = GM_Earnings_ComputeTOURCardModifiers(
+                        gHolePrizes[newBonusIndex], PlayerID, &gPrizeBreakdowns[newBonusIndex]);
             }
-            gHolePrizeMsgs[nSlot] = gEarningsTable.aHoleGoal[i].nPrizeMessage;
-            if (!bReplace) {
+            gHolePrizeMsgs[newBonusIndex] = gEarningsTable.aHoleGoal[i].nPrizeMessage;
+            if (!replaceBonus) {
                 gNumPrizes++;
             }
-            if (!bPreview && gEarningsTable.aHoleGoal[i].nBio != -1) {
+            if (!predicted && gEarningsTable.aHoleGoal[i].nBio != -1) {
                 EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aHoleGoal[i].nBio].szName,
                                          gEarningsTable.aBio[gEarningsTable.aHoleGoal[i].nBio].nValue);
             }
@@ -1176,203 +1155,196 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     }
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = 0;
-        gPlayers[nPlayer].putts[i] = 0;
+        gPlayers[PlayerID].strokes[i] = 0;
+        gPlayers[PlayerID].putts[i] = 0;
     }
-    if (bPreview) {
-        gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]--;
-        gPlayers[nPlayer].putts[GM_GetCurrentHoleIndex()]--;
+    if (predicted) {
+        gPlayers[PlayerID].strokes[GM_GetCurrentHoleIndex()]--;
+        gPlayers[PlayerID].putts[GM_GetCurrentHoleIndex()]--;
     }
 }
 
-// Whole-round test 1 of the hole goals (HoleGoal.nKind): the par-5 eagles
-// (GM_ConvertCourseAndHoleToPar5EagleIndex's items, the profile's kind-0 records). Without
-// bPreview: whether the profile has eagled every one of items 0..70. With it (predicting the hole
-// now being finished): whether this hole is a par 5 played in eagle or better, the profile holds 70
-// of items 0..70 and this hole's item is one it does not hold. The strokes are read at
-// Game_GetCurHoleNum (the hole's number on its course), and COURSE_SPYGLASS_HILL (items 27..30) is missing
-// from the table below.
-static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
-    int nProfile;
-    u8 bAll;
+// Whether the player's profile has an eagle on every par 5 but Penguin Falls's. With predicted, whether
+// the strokes on this hole would make its eagle the last one missing.
+static u8 GM_Earnings_CheckEagleEveryPar5(int PlayerID, u8 predicted) {
+    int userID;
+    u8 par5eagles;
     int i;
-    int nHave;
-    int nItem;
+    int totalPar5Eagles;
+    int missing;
 
-    nProfile = gPlayers[nPlayer].PlayerID;
-    if (!gpSaveData[nProfile].bActive) return 0;
-    if (!bPreview) {
-        bAll = 1;
+    userID = gPlayers[PlayerID].PlayerID;
+    if (!gpSaveData[userID].bActive) return 0;
+    if (!predicted) {
+        par5eagles = 1;
         for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
-            if (!UserInfo_GetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_EAGLED, i)) {
-                bAll = 0;
+            if (!UserInfo_GetPar5EagleStat(&gpSaveData[userID], PAR5STAT_EAGLED, i)) {
+                par5eagles = 0;
             }
         }
-        return bAll;
+        return par5eagles;
     }
     if (GM_GetHolePar(Game_GetCourse(), Game_GetCurHoleNum()) == 5 &&
-        gPlayers[nPlayer].strokes[Game_GetCurHoleNum()]
+        gPlayers[PlayerID].strokes[Game_GetCurHoleNum()]
                 <= GM_GetHolePar(gpGame->nCurCourse, Game_GetCurHoleNum()) - 2) {
-        nHave = 0;
+        totalPar5Eagles = 0;
         for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
-            if (UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], PAR5STAT_EAGLED, i)) {
-                nHave++;
+            if (UserInfo_GetPar5EagleStat(&gpSaveData[PlayerID], PAR5STAT_EAGLED, i)) {
+                totalPar5Eagles++;
             }
         }
-        if (nHave == SAVE_NUM_FIRST_PAR5S - 1) {
-            nItem = -1;
+        if (totalPar5Eagles == SAVE_NUM_FIRST_PAR5S - 1) {
+            missing = -1;
             switch (Game_GetCourse()) {
             case COURSE_PEBBLE:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 2: nItem = 0; break;
-                case 6: nItem = 1; break;
-                case 14: nItem = 2; break;
-                case 18: nItem = 3; break;
+                case 2: missing = 0; break;
+                case 6: missing = 1; break;
+                case 14: missing = 2; break;
+                case 18: missing = 3; break;
                 }
                 break;
             case COURSE_PRINCEVILLE:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 2: nItem = 4; break;
-                case 4: nItem = 5; break;
-                case 10: nItem = 6; break;
-                case 15: nItem = 7; break;
+                case 2: missing = 4; break;
+                case 4: missing = 5; break;
+                case 10: missing = 6; break;
+                case 15: missing = 7; break;
                 }
                 break;
             case COURSE_SAWGRASS:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 2: nItem = 8; break;
-                case 9: nItem = 9; break;
-                case 11: nItem = 10; break;
-                case 16: nItem = 11; break;
+                case 2: missing = 8; break;
+                case 9: missing = 9; break;
+                case 11: missing = 10; break;
+                case 16: missing = 11; break;
                 }
                 break;
             case COURSE_BLACK_ROCK_COVE:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 2: nItem = 12; break;
-                case 9: nItem = 13; break;
-                case 13: nItem = 14; break;
-                case 18: nItem = 15; break;
+                case 2: missing = 12; break;
+                case 9: missing = 13; break;
+                case 13: missing = 14; break;
+                case 18: missing = 15; break;
                 }
                 break;
             case COURSE_ROYAL_BIRKDALE:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 6: nItem = 16; break;
-                case 15: nItem = 17; break;
-                case 17: nItem = 18; break;
+                case 6: missing = 16; break;
+                case 15: missing = 17; break;
+                case 17: missing = 18; break;
                 }
                 break;
             case COURSE_THE_HIGHLANDS:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 2: nItem = 19; break;
-                case 6: nItem = 20; break;
-                case 11: nItem = 21; break;
-                case 18: nItem = 22; break;
+                case 2: missing = 19; break;
+                case 6: missing = 20; break;
+                case 11: missing = 21; break;
+                case 18: missing = 22; break;
                 }
                 break;
             case COURSE_THE_PREDATOR:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 4: nItem = 23; break;
-                case 6: nItem = 24; break;
-                case 12: nItem = 25; break;
-                case 16: nItem = 26; break;
+                case 4: missing = 23; break;
+                case 6: missing = 24; break;
+                case 12: missing = 25; break;
+                case 16: missing = 26; break;
                 }
                 break;
-            // No case for COURSE_SPYGLASS_HILL, though GM_ConvertCourseAndHoleToPar5EagleIndex has its
-            // items 27..30.
             case COURSE_POPPY_HILLS:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 4: nItem = 31; break;
-                case 9: nItem = 32; break;
-                case 10: nItem = 33; break;
-                case 12: nItem = 34; break;
-                case 18: nItem = 35; break;
+                case 4: missing = 31; break;
+                case 9: missing = 32; break;
+                case 10: missing = 33; break;
+                case 12: missing = 34; break;
+                case 18: missing = 35; break;
                 }
                 break;
             case COURSE_SCOTTSDALE:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 3: nItem = 36; break;
-                case 13: nItem = 37; break;
-                case 15: nItem = 38; break;
+                case 3: missing = 36; break;
+                case 13: missing = 37; break;
+                case 15: missing = 38; break;
                 }
                 break;
             case COURSE_SAINTANDREWS:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 5: nItem = 39; break;
-                case 14: nItem = 40; break;
+                case 5: missing = 39; break;
+                case 14: missing = 40; break;
                 }
                 break;
             case COURSE_TORREY_PINES:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 6: nItem = 41; break;
-                case 9: nItem = 42; break;
-                case 13: nItem = 43; break;
-                case 18: nItem = 44; break;
+                case 6: missing = 41; break;
+                case 9: missing = 42; break;
+                case 13: missing = 43; break;
+                case 18: missing = 44; break;
                 }
                 break;
             case COURSE_SAHALEE:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 2: nItem = 45; break;
-                case 6: nItem = 46; break;
-                case 11: nItem = 47; break;
+                case 2: missing = 45; break;
+                case 6: missing = 46; break;
+                case 11: missing = 47; break;
                 }
                 break;
             case COURSE_JAPAN:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 1: nItem = 48; break;
-                case 6: nItem = 49; break;
-                case 7: nItem = 50; break;
-                case 11: nItem = 51; break;
-                case 15: nItem = 52; break;
+                case 1: missing = 48; break;
+                case 6: missing = 49; break;
+                case 7: missing = 50; break;
+                case 11: missing = 51; break;
+                case 15: missing = 52; break;
                 }
                 break;
             case COURSE_WALLABY_CREEK:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 5: nItem = 53; break;
-                case 8: nItem = 54; break;
-                case 13: nItem = 55; break;
-                case 18: nItem = 56; break;
+                case 5: missing = 53; break;
+                case 8: missing = 54; break;
+                case 13: missing = 55; break;
+                case 18: missing = 56; break;
                 }
                 break;
             case COURSE_KAPALUA:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 5: nItem = 57; break;
-                case 9: nItem = 58; break;
-                case 15: nItem = 59; break;
-                case 18: nItem = 60; break;
+                case 5: missing = 57; break;
+                case 9: missing = 58; break;
+                case 15: missing = 59; break;
+                case 18: missing = 60; break;
                 }
                 break;
             case COURSE_PINEHURST:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 4: nItem = 61; break;
-                case 10: nItem = 62; break;
-                case 16: nItem = 63; break;
+                case 4: missing = 61; break;
+                case 10: missing = 62; break;
+                case 16: missing = 63; break;
                 }
                 break;
             case COURSE_BETHPAGE_BLACK:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 4: nItem = 64; break;
-                case 7: nItem = 65; break;
-                case 13: nItem = 66; break;
+                case 4: missing = 64; break;
+                case 7: missing = 65; break;
+                case 13: missing = 66; break;
                 }
                 break;
             case COURSE_BAY_HILL:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 4: nItem = 67; break;
-                case 6: nItem = 68; break;
-                case 12: nItem = 69; break;
-                case 16: nItem = 70; break;
+                case 4: missing = 67; break;
+                case 6: missing = 68; break;
+                case 12: missing = 69; break;
+                case 16: missing = 70; break;
                 }
                 break;
             case COURSE_PENGUIN_FALLS:
                 switch (Game_GetCurHoleNum() + 1) {
-                case 1: nItem = 71; break;
-                case 7: nItem = 72; break;
-                case 10: nItem = 73; break;
-                case 18: nItem = 74; break;
+                case 1: missing = 71; break;
+                case 7: missing = 72; break;
+                case 10: missing = 73; break;
+                case 18: missing = 74; break;
                 }
                 break;
             }
-            if (nItem >= 0 && !UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], PAR5STAT_EAGLED, nItem)) {
+            if (missing >= 0 && !UserInfo_GetPar5EagleStat(&gpSaveData[PlayerID], PAR5STAT_EAGLED, missing)) {
                 return 1;
             }
         }
@@ -1633,8 +1605,8 @@ int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTr
 }
 
 // Whether the player can earn goal bonuses: a human player with an active profile, with mulligans
-// off. The shot, putt and hole goal checks (GM_Earnings_CheckShotGoals, GM_Earnings_CheckPuttGoals,
-// GM_Earnings_CheckHoleGoals) stop without it.
+// off. The shot, putt and hole goal checks (EarningsManager_GetEndOfShotBonus,
+// EarningsManager_GetEndOfHoleBonus, EarningsManager_GetEndOfGameBonus) stop without it.
 static u8 GM_Earnings_AwardShotBonusToUser(int nPlayer) {
     if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
@@ -1677,18 +1649,18 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
     return 0;
 }
 
-// Run the shot goal check (GM_Earnings_CheckShotGoals) on pBall, bPreview passed on, and return how
+// Run the shot goal check (EarningsManager_GetEndOfShotBonus) on pBall, bPreview passed on, and return how
 // many awards it listed (Earnings_GetNumAwards). AnalysisUtilities and GameEffects ask it whether a shot
 // earns a trophy ball.
 s32 Earnings_CheckShotAwards(int nPlayer, Ball* pBall, u8 b) {
-    GM_Earnings_CheckShotGoals(nPlayer, pBall, b);
+    EarningsManager_GetEndOfShotBonus(nPlayer, pBall, b);
     return Earnings_GetNumAwards();
 }
 
-// The same for the putt goals (GM_Earnings_CheckPuttGoals), which read the player's own ball: pBall
+// The same for the putt goals (EarningsManager_GetEndOfHoleBonus), which read the player's own ball: pBall
 // is not used.
 s32 Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b) {
-    GM_Earnings_CheckPuttGoals(nPlayer, b);
+    EarningsManager_GetEndOfHoleBonus(nPlayer, b);
     return Earnings_GetNumAwards();
 }
 

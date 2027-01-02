@@ -345,14 +345,14 @@ u32 GameAnalysis_IsShotForTrophyBall(int playerID) {
     u32 trophyIndex;
     int i;
 
-    GM_Earnings_CheckShotGoals(playerID, NULL, 1);
+    EarningsManager_GetEndOfShotBonus(playerID, NULL, 1);
     for (i = 0; i < Earnings_GetNumAwards(); i++) {
         trophyIndex = Earnings_GetShotAwardId(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
             result |= 1 << trophyIndex;
         }
     }
-    GM_Earnings_CheckPuttGoals(playerID, 1);
+    EarningsManager_GetEndOfHoleBonus(playerID, 1);
     for (i = 0; i < Earnings_GetNumAwards(); i++) {
         trophyIndex = Earnings_GetPuttAwardId(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
@@ -360,7 +360,7 @@ u32 GameAnalysis_IsShotForTrophyBall(int playerID) {
         }
     }
     if (!gpGame->bInPlayoff) {
-        GM_Earnings_CheckHoleGoals(playerID, 1, 0);
+        EarningsManager_GetEndOfGameBonus(playerID, 1, 0);
         for (i = 0; i < Earnings_GetNumAwards(); i++) {
             trophyIndex = Earnings_GetHoleAwardId(i);
             if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
