@@ -772,7 +772,7 @@ typedef enum GameMessage {
     GAMEMSG_TROPHY = 13,
     GAMEMSG_SCORECARD = 14,                 // a GUI_ScoreCardType_t, whether it is the mode's own card
     GAMEMSG_LESSON_SWING_HINT = 15,         // shown or not, the hint
-    GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // 1 ready, 2 go
+    GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // SGCOUNTDOWN_* (GameMode8.c)
     GAMEMSG_TIMER = 17,                     // the clock: frames left, or speed golf's SPEED_GOLF_CLOCK_*
     GAMEMSG_REQUEST_TIMER = 18,             // the player; the HUD hands the clock's time back
     GAMEMSG_SPEED_GOLF_HOLE_STARTED = 19,   // Player.nUISlot, 1
@@ -1137,14 +1137,15 @@ void SpeedGolf_StartGamePreData(void);
 
 // GameMode8.c (modes 6, 7 and 8 share it)
 extern u8  gSpeedGolfFirstHoleTips;
-extern s32 gSpeedGolfEventLogCount;              // the next entry of gSpeedGolfEventLog, 0..99
+extern s32 gSpeedGolfEventLogCount;              // the next entry of gSpeedGolfEventLog
 
 // One of the events given on the hole (GameMode8.c; GM_vGetSpeedGolfLogEntry hands them to the UI).
 typedef struct SGLog {
     s32 nEvent;
     s32 nPlayer;
 } SGLog;
-extern SGLog gSpeedGolfEventLog[100];
+#define SPEED_GOLF_MAX_LOG_EVENTS 100
+extern SGLog gSpeedGolfEventLog[SPEED_GOLF_MAX_LOG_EVENTS];
 extern s32 gSpeedGolfUnused;
 void SpeedGolf_Shutdown(void);
 void SpeedGolf_SetGolferStates(void);
