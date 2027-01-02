@@ -66,10 +66,12 @@ typedef enum EASBSlotKind {
 #define EASB_NEED_NO_FILE 1     // no file may be open
 #define EASB_NEED_ANY 2         // either
 
+#define EASB_IMAGE_NUM_COLORS 256
+
 // A game's picture in the Bio: a Windows BMP.
 typedef struct EASBImage_t {
     u8 aBitMapFileHeader[0x36];     // 0x0000
-    u8 aColorTable[0x400];          // 0x0036: 256 BGRA entries
+    u8 aColorTable[EASB_IMAGE_NUM_COLORS * 4];  // 0x0036: blue, green, red and an unused byte for each
     u8 aData[0x4000];               // 0x0436: 128x128 pixels, 8 bits each
 } EASBImage_t;
 
@@ -86,7 +88,7 @@ typedef struct EASBImage_t {
 typedef struct EASBAccomplishment {
     u16 szName[EASB_ACCOMPLISHMENT_NAME_SIZE];  // 0x00: wide text
     u32 nTime;                      // 0x80: when it was set, within 2003-2023
-    u16 uLanguage;                  // 0x84: the language of szName (fn_801298FC)
+    u16 uLanguage;                  // 0x84: the language of szName
     u8 nImportance;                 // 0x86: 1 to EASB_MAX_IMPORTANCE
     u8 bValid;                      // 0x87
 } EASBAccomplishment;               // size 0x88
@@ -109,9 +111,12 @@ typedef struct EASBTotals {
     u32 nOtherSeconds;              // 0x04: EASBProduct.nOtherSeconds
     u32 nGamesPlayed;               // 0x08: EASBProduct.nGamesPlayed, never below nGamesWon
     u32 nGamesWon;                  // 0x0C: EASBProduct.nGamesWon
-    u8 nProducts;                   // 0x10: the records added in
+    u8 nProducts;                   // 0x10: times a game has joined the Bio; one that lost its slot
+                                    //       since stays counted
 } EASBTotals;                       // size 0x14
 LAYOUT_ASSERT(EASBTotals, 0x14);
+
+#define EASB_MAX_TOTAL_PRODUCTS 250 // where EASBTotals.nProducts stops counting
 
 // This game's product record, as stored in the Bio file. Times are seconds since 1970
 // (TibExt.c's clock).
@@ -144,7 +149,7 @@ LAYOUT_ASSERT(EASBProduct, 0x1168);
 
 // A game's picture as the Bio file keeps it (EASBState.pImageBuffer; EASBProduct.nImageSlot picks one).
 typedef struct EASBImageSlot {
-    u8 aColorTable[0x400];          // 0x0000: EASBImage_t.aColorTable
+    u8 aColorTable[EASB_IMAGE_NUM_COLORS * 4];  // 0x0000: EASBImage_t.aColorTable
     u8 aData[0x4000];               // 0x0400: EASBImage_t.aData
     u8 bLoaded;                     // 0x4400
 } EASBImageSlot;                    // size 0x4401
@@ -217,10 +222,10 @@ SFIOCallbacksT* SFIO_spGetCallbacks(void);  // fills in and returns the callback
 
 // A storage operation's arguments, kept in EASBStorage.args while its steps run (EASB_StartOperation).
 typedef struct EASBStorageArgs {
-    char* szName;                   // 0x00: the product name the game's record must have (fn_8012AA7C)
+    char* szName;                   // 0x00: the name this game's record has
     EASBTotals* pTotals;            // 0x04
     EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
-    EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (fn_8012AE40)
+    EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (EASB_RunReadImagesStep)
     EASBImage_t* pImage;            // 0x10
     void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
     int eDevice;                    // 0x18: where to create the file (TagFileCreateStart)
@@ -279,7 +284,7 @@ enum {
     EASB_STEP_END = 20
 };
 
-// What a read or a write has told of a record in the Bio file (EASBStorage.nHeadState, anProductState).
+// What a read or a write has told of a record in the Bio file (EASBStorage.nHeadState, aProductStates).
 enum {
     EASB_RECORD_UNKNOWN = 0,            // not read or written yet
     EASB_RECORD_GOOD = 1,
@@ -299,19 +304,19 @@ typedef struct EASBStorage {
     u8 bCanReopen;                  // 0x092: set as the file is opened or created, cleared by a delete; while
                                     //        it is 0 opening it again fails (EASB_ERROR_CANNOT_REOPEN)
     u8 unk93;
-    s32 nSlotKind;                  // 0x094: an EASBSlotKind, how nSlot was picked (fn_8012A4C4)
+    s32 nSlotKind;                  // 0x094: an EASBSlotKind, how nSlot was picked (EASB_RunFindSlotStep)
     u8 nSlot;                       // 0x098: this game's record, or EASB_PRODUCT_NONE
     u8 unk99[3];
     u8* pBuffer;                    // 0x09C: one record's packed bytes (fn_8012CAA8)
-    u32 uBufferSize;                // 0x0A0: the biggest record: an image (0x4301)
+    u32 nBufferSize;                // 0x0A0: the size of the biggest record, an image
     s32 nHeadState;                 // 0x0A4: the HEAD record, EASB_RECORD_*
-    s32 anProductState[EASB_MAX_PRODUCTS];  // 0x0A8: the same for each PROD record
+    s32 aProductStates[EASB_MAX_PRODUCTS];  // 0x0A8: the same for each PROD record
     EASBTotals totals;              // 0x10C: the totals in the file's HEAD record
     TagFileDescriptorT session;     // 0x120: the file the running operation works on
     u8 nRecord;                     // 0x168: the record a step is on (EASB_PRODUCT_NONE: HEAD)
-    u8 nFoundSlot;                  // 0x169: the slot fn_8012A4C4 picks for the game
+    u8 nFoundSlot;                  // 0x169: the slot EASB_RunFindSlotStep picks for the game
     u8 unk16A[2];
-    u32 uOldestTime;                // 0x16C: the oldest record seen by fn_8012A4C4
+    u32 nOldestTime;                // 0x16C: the oldest record seen by EASB_RunFindSlotStep
     s32 nFoundKind;                 // 0x170: how nFoundSlot was picked (becomes nSlotKind)
     s32 nLastError;                 // 0x174: the tag-file library's last error (EASB_ErrorFromTagError)
     s32 nResult;                    // 0x178: the error that stopped nLastOperation (fn_8012C1AC)
