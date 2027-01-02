@@ -695,6 +695,19 @@ typedef enum CameraSpecialSwings_t {
     SPECIALSWING_SLOW_DOWNSWING = 16    // one replay: the backswing fast, the downswing slow
 } CameraSpecialSwings_t;
 
+// The swing camera shown in place of the swing sequence's own (CameraController_t.nAlternateSwing). 1 to 5
+// are the shots of CAMSTATE_ALT_SWING_1 to CAMSTATE_ALT_SWING_5. The player's button steps through them
+// (GolfCamera_vSwitchToNextAlternateSwingCamera).
+typedef enum AlternateSwing {
+    ALTSWING_NONE = 0,
+    ALTSWING_FIRST = 1,
+    ALTSWING_TARGET_BELOW = 2,  // the swing camera starts with it for a target well below the golfer
+    ALTSWING_SAVED_SHOT = 3,    // back to the swing sequence's own shot (CameraController_t.pSwingShot)
+    ALTSWING_TARGET_ABOVE = 4,  // the swing camera starts with it for a target well above the golfer
+    ALTSWING_ROUGH = 5,         // and with it for a ball in the rough
+    ALTSWING_LAST = 5
+} AlternateSwing;
+
 // A view's camera controller (CameraController_SetCameraMode): the camera mode, its shots and
 // script. It sits at +4 in a ViewController_t.
 typedef struct CameraController_t {
@@ -705,8 +718,8 @@ typedef struct CameraController_t {
                                 //        roll instead
     f32      vSide[4];          // 0x020  the camera's side vector
                                 //        (CameraController_ComputeCurrentSideVector)
-    f32      vGreenStartPos[4]; // 0x030  } the camera's position and look point as the green camera
-    f32      vGreenStartLook[4]; // 0x040  } started, which it blends from
+    f32      vGreenStartPos[4]; // 0x030  } the camera's position, and a point 1 along its look, as
+    f32      vGreenStartLook[4]; // 0x040  } the green camera started: for a move in that never runs
     f32      vViewScale[3];     // 0x050  } the green camera: how much what it sees is scaled, and the
     f32      vViewOffset[3];    // 0x05C  } point of its view that stays put, negated
     f32      fDelayCounter;     // 0x068  seconds since bDelayCounterOn was set: 0.5 after the ball has
@@ -727,9 +740,7 @@ typedef struct CameraController_t {
     s32      nSavedCamera;      // 0x25C  the camera mode to go back to after a mid-hole fly-by
     s32      nSpecialSwingType; // 0x260  the special swing camera picked for this shot
                                 //        (CameraSpecialSwings_t; GolfCamera_ChooseSpecialSwing)
-    s32      nAlternateSwing;   // 0x264  the alternate swing shot in use, 1..5
-                                //        (GolfCamera_GetAlternateSwingCamera), 0 none;
-                                //        GolfCamera_vSwitchToNextAlternateSwingCamera steps it
+    s32      nAlternateSwing;   // 0x264  the alternate swing camera in use (AlternateSwing)
     u8       bSkipFancyPreshotCams; // 0x268  (GolfCamera_SetSkipFancyPreshotCams)
     u8       bShowPostShotAnims;    // 0x269  the golfer's post-shot animations are shown
     u8       bShowRemoveBall;       // 0x26A  the post-shot ball removal is shown
@@ -1379,15 +1390,15 @@ void   GolfCamera_InitShotSetupCamera(CameraController_t* pCameraController, int
 void   GolfCamera_InitZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitElevatorCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_InitGreenCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitGreenRollCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitReversePuttCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitKneeCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_InitGreenCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitGreenRollCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitReversePuttCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitKneeCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitPlaceBallCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_InitSpeedGolfRunCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitFlyByCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitPreShotCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitSwingCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_InitSpeedGolfRunCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitFlyByCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitPreShotCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitSwingCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitReplaySwingCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitBallFlightCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitPostShotCamera(CameraController_t* pView, int nPlayer);
@@ -1406,14 +1417,14 @@ void   GolfCamera_ProcessShotSetupCamera(CameraController_t* pCameraController, 
 void   GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessElevatorCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_ProcessGreenCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessGreenRollCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessReversePuttCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessKneeCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_ProcessGreenCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessGreenRollCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessReversePuttCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessKneeCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessPlaceBallCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_ProcessSpeedGolfRunCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessFlyByCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessPreShotCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_ProcessSpeedGolfRunCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessFlyByCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessPreShotCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessSwingCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessReplaySwingCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessBallFlightCamera(CameraController_t* pView, int nPlayer);
