@@ -82,11 +82,11 @@ void EASBio_InitOnce(void) {
     gEASBioInitParams.uHeapID = 0;
     gEASBioInitParams.uGamesPlayedTypeLanguage = 'en';
     Circular_SetCurrentMemType(MEMTYPE_SYSTEM);
-    fn_8012D394(&gEASBioInitParams);
+    EASB_Init(&gEASBioInitParams);
     Circular_SetCurrentMemType(MEMTYPE_LOW);
     gpEASBioMgr->bNewAccomplishment = 0;
     gpEASBioMgr->bBioLoaded = 0;
-    fn_8012DAB8(2);
+    EASB_SetNextUnlockLevel(2);
     EASBio_SetCurrentRewardMessage(EASBio_eReward_None);
 }
 
@@ -112,7 +112,7 @@ static s32 EASBio_WaitForAsyncProcessToComplete(void) {
 
     eProcess = EASB_PROCESS_NONE;
     while (eProcess != EASB_PROCESS_COMPLETE) {
-        eError = fn_8012D7F8(&eProcess);
+        eError = EASB_UpdateOperation(&eProcess);
         if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
         if (eProcess == EASB_PROCESS_NONE) return 0;
     }
@@ -145,10 +145,10 @@ void EASBio_InitFE(void) {
 
 // How far the Bio has got towards its next level, as a percentage.
 f32 EASBio_GetLevelProgress(void) {
-    u16 uLevel;
+    u16 nLevel;
     f32 fProgress;
 
-    fn_8012DF4C(&uLevel, &fProgress);
+    EASB_GetBioLevel(&nLevel, &fProgress);
     return 100.0f * fProgress;
 }
 
@@ -163,18 +163,18 @@ void EASBio_UpdateFE(void) {
     char szGamesPlayed[0x40];
     s32 nPlayed;
     u32 nDays;
-    u32 uTimeOfDay;
+    u32 nTimeOfDay;
     s32 nWon;
-    u32 uOtherSeconds;
-    u32 uGamePlaySeconds;
-    u32 uDate;
+    u32 nOtherSeconds;
+    u32 nGamePlaySeconds;
+    u32 nDate;
     f32 fProgress;
-    u16 uNextLevel;
+    u16 nNextLevel;
     u16 nYear;
-    u16 uBioLevel;
+    u16 nBioLevel;
     u16 uWantedLanguage;    // the languages asked for: a list of one
     u16 uLanguage;
-    u16 uUnlockLevel;
+    u16 nUnlockLevel;
     u8 nHours;
     u8 nMinutes;
     u8 nSeconds;
@@ -186,19 +186,19 @@ void EASBio_UpdateFE(void) {
     s32 nRow;
     s32 nPercent;
     s32 bLevelReached;
-    s32 bByTime;
+    EASBSortAccomplishmentE eSort;
 
     uWantedLanguage = 'en';
     uLanguage = 'en';
     if (gbEASBioSendProducts) {
-        fn_8012DE90(&nProducts);
+        EASB_GetNumProducts(&nProducts);
         FE_SendHintInt(EASBIO_HINT_NUM_PRODUCTS, nProducts);
-        fn_8012DF4C(&uBioLevel, &fProgress);
+        EASB_GetBioLevel(&nBioLevel, &fProgress);
         for (i = gEASBioFirstProduct, nRow = 0; i < nProducts; nRow++, i++) {
-            fn_8012E1E0(i, &uUnlockLevel);
+            EASB_GetProductNextUnlockLevel(i, &nUnlockLevel);
             // Whether the Bio is at the level that next unlocks something in that game.
-            bLevelReached = uBioLevel >= uUnlockLevel;
-            fn_8012DFDC(i, szName, sizeof(szName));
+            bLevelReached = nBioLevel >= nUnlockLevel;
+            EASB_GetProductName(i, szName, sizeof(szName));
             FE_SendHintIntStringInt(EASBIO_HINT_PRODUCT, nRow, szName, bLevelReached);
         }
         for (i = nProducts; i < EASBIO_NUM_PRODUCT_ROWS; i++) {
@@ -208,12 +208,13 @@ void EASBio_UpdateFE(void) {
     }
     if (gbEASBioSendAccomplishments) {
         nCount = 0;
-        bByTime = gbEASBioSortByImportance == 0;
-        fn_8012E670(gEASBioSelectedProduct, bByTime, &nCount);
+        eSort = gbEASBioSortByImportance == 0;     // EASB_SORT_BY_TIME unless by importance
+        EASB_GetNumProductAccomplishments(gEASBioSelectedProduct, eSort, &nCount);
         FE_SendHintInt(EASBIO_HINT_NUM_ACCOMPLISHMENTS, nCount);
         for (i = gEASBioFirstAccomplishment, nRow = 0; i < nCount; i++) {
-            if (fn_8012E434(gEASBioSelectedProduct, i, bByTime, szWideName, EASB_ACCOMPLISHMENT_NAME_SIZE,
-                            &uDate, &uWantedLanguage, 1, &uLanguage) == EASB_ERROR_NONE) {
+            if (EASB_GetProductAccomplishment(gEASBioSelectedProduct, i, eSort, szWideName,
+                                              EASB_ACCOMPLISHMENT_NAME_SIZE, &nDate, &uWantedLanguage, 1,
+                                              &uLanguage) == EASB_ERROR_NONE) {
                 MC_ConvertWideCharToChar(szWideName, szAccomplishment, sizeof(szAccomplishment) - 1);
                 FE_SendHintIntString(EASBIO_HINT_ACCOMPLISHMENT, nRow, szAccomplishment);
                 nRow++;
@@ -230,15 +231,16 @@ void EASBio_UpdateFE(void) {
         nHours = 0;
         nMinutes = 0;
         nSeconds = 0;
-        uBioLevel = 0;
+        nBioLevel = 0;
         fProgress = 0.0f;
-        fn_8012DF4C(&uBioLevel, &fProgress);
-        fn_8012DDE0(&uGamePlaySeconds);
-        fn_8012DE38(&uOtherSeconds);
-        fn_8012E820(uGamePlaySeconds + uOtherSeconds, (u16*)&nDays, &nHours, &nMinutes, &nSeconds);
-        fn_8012DE90(&nProducts);
-        FE_SendHint7Args(EASBIO_HINT_SUMMARY, uBioLevel, nProducts, nDays, nHours, nMinutes, nSeconds,
-                         uBioLevel);
+        EASB_GetBioLevel(&nBioLevel, &fProgress);
+        EASB_GetGamePlaySeconds(&nGamePlaySeconds);
+        EASB_GetOtherSeconds(&nOtherSeconds);
+        EASB_ConvertTimeToDuration(nGamePlaySeconds + nOtherSeconds, (u16*)&nDays, &nHours, &nMinutes,
+                                   &nSeconds);
+        EASB_GetNumProducts(&nProducts);
+        FE_SendHint7Args(EASBIO_HINT_SUMMARY, nBioLevel, nProducts, nDays, nHours, nMinutes, nSeconds,
+                         nBioLevel);
         gEASBioSummaryCountdown = EASBIO_SEND_DELAY;
     }
     if (gbEASBioSendProductDetails && gEASBioProductDetailsCountdown-- <= 0) {
@@ -251,31 +253,33 @@ void EASBio_UpdateFE(void) {
         nMonth = 0;
         nDay = 0;
         nYear = 0;
-        uTimeOfDay = 0;
+        nTimeOfDay = 0;
         fProgress = 0.0f;
-        fn_8012DFDC(gEASBioSelectedProduct, szName, sizeof(szName));
+        EASB_GetProductName(gEASBioSelectedProduct, szName, sizeof(szName));
         FE_SendHintString(szName, EASBIO_HINT_PRODUCT_NAME);
-        fn_8012E25C(gEASBioSelectedProduct, &uGamePlaySeconds);
-        fn_8012E2D4(gEASBioSelectedProduct, &uOtherSeconds);
-        fn_8012E820(uGamePlaySeconds + uOtherSeconds, (u16*)&nDays, &nHours, &nMinutes, &nSeconds);
-        fn_8012E16C(gEASBioSelectedProduct, &uDate);
+        EASB_GetProductGamePlaySeconds(gEASBioSelectedProduct, &nGamePlaySeconds);
+        EASB_GetProductOtherSeconds(gEASBioSelectedProduct, &nOtherSeconds);
+        EASB_ConvertTimeToDuration(nGamePlaySeconds + nOtherSeconds, (u16*)&nDays, &nHours, &nMinutes,
+                                   &nSeconds);
+        EASB_GetProductTime(gEASBioSelectedProduct, &nDate);
         // The time of day is not shown: its three parts go to one word nothing reads.
-        fn_8012E8A8(uDate, &nYear, &nMonth, &nDay, (u8*)&uTimeOfDay, (u8*)&uTimeOfDay, (u8*)&uTimeOfDay);
-        fn_8012E34C(gEASBioSelectedProduct, (u32*)&nPlayed);
-        fn_8012E3C0(gEASBioSelectedProduct, (u32*)&nWon);
+        EASB_ConvertTimeToDate(nDate, &nYear, &nMonth, &nDay, (u8*)&nTimeOfDay, (u8*)&nTimeOfDay,
+                               (u8*)&nTimeOfDay);
+        EASB_GetProductGamesPlayed(gEASBioSelectedProduct, (u32*)&nPlayed);
+        EASB_GetProductGamesWon(gEASBioSelectedProduct, (u32*)&nWon);
         if (nPlayed == 0) {
             nPercent = 0;
         } else {
             nPercent = 100.0f * nWon / nPlayed;
         }
-        fn_8012E1E0(gEASBioSelectedProduct, &uNextLevel);
-        fn_8012E084(gEASBioSelectedProduct, szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE,
-                    &uWantedLanguage, 1, &uLanguage);
+        EASB_GetProductNextUnlockLevel(gEASBioSelectedProduct, &nNextLevel);
+        EASB_GetProductGamesPlayedType(gEASBioSelectedProduct, szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE,
+                                       &uWantedLanguage, 1, &uLanguage);
         MC_ConvertWideCharToChar(szGamesPlayedType, szGamesPlayed, sizeof(szGamesPlayed) - 1);
         FE_SendHintString(szGamesPlayed, EASBIO_HINT_GAMES_PLAYED_TYPE);
         FE_SendHintString(szName, EASBIO_HINT_PRODUCT_NAME);
         FE_SendHint10Args(EASBIO_HINT_PRODUCT_DETAILS, nDays, nHours, nMinutes, nSeconds, nMonth, nDay,
-                          nYear, nPlayed, nPercent, uNextLevel);
+                          nYear, nPlayed, nPercent, nNextLevel);
         gEASBioProductDetailsCountdown = EASBIO_SEND_DELAY;
     }
 }
@@ -336,7 +340,7 @@ s32 EASBio_MCSaveFile(MCOpCard* pArgs) {
     nPort = pArgs->nPort;
     nError = EASBio_MCOpenFile(nPort, nSlot);
     if (nError != 0) return nError;
-    eError = fn_8012D794(gpEASBioMgr->pOurGameImage);
+    eError = EASB_SaveFile(gpEASBioMgr->pOurGameImage);
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     EASBio_MCCloseFile(nPort, nSlot);
@@ -350,7 +354,7 @@ s32 EASBio_MCDeleteFile(s32 nPort, s32 nSlot) {
     s32 nError;
     EASBErrorE eError;
 
-    eError = fn_8012D694();
+    eError = EASB_DeleteFile();
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     if (nError != 0) return nError;
@@ -367,7 +371,7 @@ s32 EASBio_MCCreateFile(s32 nPort, s32 nSlot) {
     nMount = MC_MountCard(0, 0);
     MC_UnmountCard(0, 0);
     if (nMount == MC_ERR_IOERROR) return MC_ERR_IOERROR;
-    eError = fn_8012D5E4(gpEASBioMgr->pIcon, gpEASBioMgr->pOurGameImage);
+    eError = EASB_CreateFile(gpEASBioMgr->pIcon, gpEASBioMgr->pOurGameImage);
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     if (nError != 0) return nError;
@@ -384,12 +388,12 @@ s32 EASBio_MCOpenFile(s32 nPort, s32 nSlot) {
     nMount = MC_MountCard(0, 0);
     MC_UnmountCard(0, 0);
     if (nMount == MC_ERR_IOERROR) return MC_ERR_IOERROR;
-    eError = fn_8012D560();
+    eError = EASB_OpenFile();
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     if (nError != 0) return nError;
     if (!gpEASBioMgr->bBioLoaded) {
-        fn_8012D9B4(&gpEASBioMgr->uCurLevel);
+        EASB_GetGameLevel(&gpEASBioMgr->nCurLevel);
         gpEASBioMgr->bBioLoaded = 1;
     }
     return 0;
@@ -399,7 +403,7 @@ s32 EASBio_MCCloseFile(s32 nPort, s32 nSlot) {
     s32 nError;
     EASBErrorE eError;
 
-    eError = fn_8012D5B0();
+    eError = EASB_CloseFile();
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nError = EASBio_WaitForAsyncProcessToComplete();
     if (nError != 0) return nError;
@@ -414,7 +418,7 @@ s32 EASBio_MCLoadProducts(s32 nPort, s32 nSlot) {
 
     nError = EASBio_MCOpenFile(nPort, nSlot);
     if (nError != 0) return nError;
-    eError = fn_8012D6C8();
+    eError = EASB_LoadProducts();
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     nLoadError = EASBio_WaitForAsyncProcessToComplete();
     EASBio_MCCloseFile(nPort, nSlot);
@@ -426,7 +430,7 @@ s32 EASBio_MCLoadProducts(s32 nPort, s32 nSlot) {
 s32 EASBio_UnloadImages(void) {
     EASBErrorE eError;
 
-    eError = fn_8012D7F0();
+    eError = EASB_UnloadImages();
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     return 0;
 }
@@ -435,7 +439,7 @@ s32 EASBio_UnloadImages(void) {
 s32 EASBio_UnloadProducts(void) {
     EASBErrorE eError;
 
-    eError = fn_8012D710();
+    eError = EASB_UnloadProducts();
     if (eError != EASB_ERROR_NONE) return EASBio_ConvertError(eError);
     return 0;
 }
@@ -447,10 +451,10 @@ static s32 EASBio_RequestProducts_Empty(u8 nProduct) {
 // Whether this game's record takes the place of the one saved longest ago, as the Bio has no record of
 // this game and no free one.
 u8 EASBio_IsReplacingOldestProduct(s32 nPort, s32 nSlot) {
-    u32 uSlotKind;
+    u32 nSlotKind;
 
-    fn_8012D744(&uSlotKind);
-    return uSlotKind == EASB_SLOT_OLDEST;
+    EASB_GetSlotKind(&nSlotKind);
+    return nSlotKind == EASB_SLOT_OLDEST;
 }
 
 // Whether the Bio file fails to open with MC_ERR_BADDATA, the code of most library errors.
@@ -486,7 +490,7 @@ void EASBio_RequestProducts(s32 nFirstProduct, s32 nSelectedProduct) {
     gEASBioFirstProduct = nFirstProduct;
     gbEASBioSendProducts = 1;
     gEASBioSelectedProduct = nSelectedProduct;
-    fn_8012E818(nSelectedProduct, gpEASBioMgr->pCurrentGameImage);
+    EASB_GetProductImage(nSelectedProduct, gpEASBioMgr->pCurrentGameImage);
     EASBio_RequestProducts_Empty(gEASBioSelectedProduct);
 }
 
@@ -525,8 +529,8 @@ EASBio_eReward EASBio_GetCurrentRewardMessage(void) {
 // level-up that unlocked something.
 EASBio_eReward EASBio_CheckReward(void) {
     EASBio_eReward eReward;
-    u16 uLevel;
-    u16 uNextLevel;
+    u16 nLevel;
+    u16 nNextLevel;
 
     eReward = EASBio_eReward_None;
     if (!EASBio_IsBioLoaded()) return EASBio_eReward_None;
@@ -534,12 +538,12 @@ EASBio_eReward EASBio_CheckReward(void) {
         gpEASBioMgr->bNewAccomplishment = 0;
         eReward = EASBio_eReward_NewAccomplishment;
     }
-    if (fn_8012D9B4(&uLevel) != EASB_ERROR_NONE) return eReward;
-    if (fn_8012DA38(&uNextLevel) != EASB_ERROR_NONE) return eReward;
-    if (uLevel > gpEASBioMgr->uCurLevel || uLevel >= uNextLevel) {
-        gpEASBioMgr->uCurLevel = uLevel;
+    if (EASB_GetGameLevel(&nLevel) != EASB_ERROR_NONE) return eReward;
+    if (EASB_GetNextUnlockLevel(&nNextLevel) != EASB_ERROR_NONE) return eReward;
+    if (nLevel > gpEASBioMgr->nCurLevel || nLevel >= nNextLevel) {
+        gpEASBioMgr->nCurLevel = nLevel;
         eReward = EASBio_eReward_LeveledUp;
-        if (uNextLevel == EASB_MAX_LEVEL + 1 || gpEASBioMgr->uCurLevel < uNextLevel) {
+        if (nNextLevel == EASB_MAX_LEVEL + 1 || gpEASBioMgr->nCurLevel < nNextLevel) {
             return EASBio_eReward_LeveledUp;
         }
         if (EASBio_UpdateNextUnlockLevel()) {
@@ -562,21 +566,21 @@ static u8 EASBio_UpdateNextUnlockLevel(void) {
     if (nNext == -1) {
         nNext = EASB_MAX_LEVEL + 1;
     }
-    fn_8012DAB8((u16)nNext);
+    EASB_SetNextUnlockLevel((u16)nNext);
     return nUnlocked > 0;
 }
 
 // Whether a round is being played: the Bio counts that time apart from the rest.
 void EASBio_SetGamePlayState(u8 bInGamePlay) {
-    fn_8012DD7C(bInGamePlay);
+    EASB_SetInGamePlay(bInGamePlay);
 }
 
-void EASBio_IncrementGamesPlayed(u32 uCount) {
-    fn_8012D8C4(uCount);
+void EASBio_IncrementGamesPlayed(u32 nCount) {
+    EASB_AddGamesPlayed(nCount);
 }
 
-void EASBio_IncrementGamesWon(u32 uCount) {
-    fn_8012D93C(uCount);
+void EASBio_IncrementGamesWon(u32 nCount) {
+    EASB_AddGamesWon(nCount);
 }
 
 // Adds an accomplishment to the Bio, if one is loaded; the next EASBio_CheckReward reports it.
@@ -585,7 +589,7 @@ void EASBio_SetAccomplishment(const char* szName, s32 nImportance) {
 
     if (EASBio_IsBioLoaded()) {
         MC_ConvertCharToWideChar(szName, szWideName, EASB_ACCOMPLISHMENT_NAME_SIZE - 1);
-        if (fn_8012DD24(szWideName, nImportance, 'en') == EASB_ERROR_NONE) {
+        if (EASB_AddAccomplishment(szWideName, nImportance, 'en') == EASB_ERROR_NONE) {
             gpEASBioMgr->bNewAccomplishment = 1;
         }
     }
@@ -594,10 +598,10 @@ void EASBio_SetAccomplishment(const char* szName, s32 nImportance) {
 // The level this game's unlocks go by: the Bio's own, less the levels above 5 it already had when this
 // game joined it.
 s32 EASBio_GetGameLevel(void) {
-    u16 uLevel;
+    u16 nLevel;
 
-    fn_8012D9B4(&uLevel);
-    return uLevel;
+    EASB_GetGameLevel(&nLevel);
+    return nLevel;
 }
 
 void EASBio_SetCurrentGameWon(u8 bWon) {
@@ -610,12 +614,12 @@ u8 EASBio_IsCurrentGameWon(void) {
 
 // The Bio's own level, or 0 when no Bio is loaded.
 s32 EASBio_GetBioLevel(void) {
-    u16 uLevel = 0;
+    u16 nLevel = 0;
     f32 fProgress = 0.0f;
 
     if (gpEASBioMgr->bBioLoaded) {
-        fn_8012DF4C(&uLevel, &fProgress);
-        return uLevel;
+        EASB_GetBioLevel(&nLevel, &fProgress);
+        return nLevel;
     }
     return 0;
 }

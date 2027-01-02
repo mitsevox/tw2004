@@ -6,16 +6,16 @@
 #include "platform.h"
 
 EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1] = {
-    { 0, 1, 1, {0, 0}, {0xB, 0, 0xC, 8, 0xD, 2, EASB_STEP_END, 0} },
-    { 1, 1, 1, {0, 0}, {0xF, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { 2, 1, 1, {0, 0}, {0, 0x10, 0x11, 0x12, 2, EASB_STEP_END, 0, 0} },
-    { 3, 1, 1, {0, 0}, {1, 0x10, 0x11, 0x13, 2, EASB_STEP_END, 0, 0} },
-    { 4, 1, 0, {0, 0}, {0, 0x10, 3, 4, 5, EASB_STEP_END, 0, 0} },
-    { 5, 1, 0, {0, 0}, {1, 0x10, EASB_STEP_END, 0, 0, 0, 0, 0} },
-    { 6, 0, 1, {0, 0}, {2, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { 7, 0, 0, {0, 0}, {8, 9, EASB_STEP_END, 0, 0, 0, 0, 0} },
-    { 8, 0, 0, {0, 0}, {6, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { 9, 0, 0, {0, 0}, {7, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_CREATE, 1, 1, {0, 0}, {0xB, 0, 0xC, 8, 0xD, 2, EASB_STEP_END, 0} },
+    { EASB_OPERATION_DELETE, 1, 1, {0, 0}, {0xF, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_REPAIR, 1, 1, {0, 0}, {0, 0x10, 0x11, 0x12, 2, EASB_STEP_END, 0, 0} },
+    { EASB_OPERATION_REOPEN_REPAIR, 1, 1, {0, 0}, {1, 0x10, 0x11, 0x13, 2, EASB_STEP_END, 0, 0} },
+    { EASB_OPERATION_OPEN, 1, 0, {0, 0}, {0, 0x10, 3, 4, 5, EASB_STEP_END, 0, 0} },
+    { EASB_OPERATION_REOPEN, 1, 0, {0, 0}, {1, 0x10, EASB_STEP_END, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_CLOSE, 0, 1, {0, 0}, {2, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_SAVE, 0, 0, {0, 0}, {8, 9, EASB_STEP_END, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_LOAD_PRODUCTS, 0, 0, {0, 0}, {6, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_LOAD_IMAGES, 0, 0, {0, 0}, {7, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
     { EASB_OPERATION_ERROR, 0, 1, {0, 0}, {2, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
     { EASB_OPERATION_NONE, 0, 0, {0, 0}, {EASB_STEP_END, 0, 0, 0, 0, 0, 0, 0} },
 };
@@ -42,9 +42,9 @@ static s32 fn_80127D84(EASBProduct* pA, EASBProduct* pB) {
         bAFirst = 0;
     } else if (fn_80127F88(pB) != EASB_ERROR_NONE) {
         bAFirst = 1;
-    } else if (pA->uTime < pB->uTime) {
+    } else if (pA->nTime < pB->nTime) {
         bAFirst = 0;
-    } else if (pB->uTime < pA->uTime) {
+    } else if (pB->nTime < pA->nTime) {
         bAFirst = 1;
     } else if (fn_80128CA0(pA->szName, pB->szName, 0) > 0) {
         bAFirst = 0;
@@ -56,9 +56,9 @@ static s32 fn_80127D84(EASBProduct* pA, EASBProduct* pB) {
     return nOrder;
 }
 
-// The order of accomplishments (fn_8012872C): valid ones first, then (unless nSort is set) the
+// The order of accomplishments (fn_8012872C): valid ones first, then (unless sorting by time) the
 // higher nImportance, then the more recent, then by name. Negative when pA goes first.
-static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, s32 nSort) {
+static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, EASBSortAccomplishmentE eSort) {
     s32 nOrder;
     u8 bAFirst;
 
@@ -66,13 +66,13 @@ static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, s32 nSort
         bAFirst = 0;
     } else if (fn_80128054(pB) != EASB_ERROR_NONE) {
         bAFirst = 1;
-    } else if (pA->nImportance > pB->nImportance && nSort == 0) {
+    } else if (pA->nImportance > pB->nImportance && eSort == EASB_SORT_BY_IMPORTANCE) {
         bAFirst = 1;
-    } else if (pB->nImportance > pA->nImportance && nSort == 0) {
+    } else if (pB->nImportance > pA->nImportance && eSort == EASB_SORT_BY_IMPORTANCE) {
         bAFirst = 0;
-    } else if (pA->uTime > pB->uTime) {
+    } else if (pA->nTime > pB->nTime) {
         bAFirst = 1;
-    } else if (pB->uTime > pA->uTime) {
+    } else if (pB->nTime > pA->nTime) {
         bAFirst = 0;
     } else if (fn_80128DD0(pA->szName, pB->szName) > 0) {
         bAFirst = 1;
@@ -101,7 +101,7 @@ EASBErrorE fn_80127F88(EASBProduct* pProduct) {
 
     if (pProduct == NULL) return EASB_ERROR_NULL_PARAMETERS;
     if (pProduct->bValid == 0) return EASB_ERROR_INVALID_PRODUCT;
-    if (pProduct->uTime < EASB_TIME_FIRST || pProduct->uTime > EASB_TIME_LAST) {
+    if (pProduct->nTime < EASB_TIME_FIRST || pProduct->nTime > EASB_TIME_LAST) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
     if (pProduct->nGamesPlayed < pProduct->nGamesWon) return EASB_ERROR_INVALID_PRODUCT;
@@ -114,16 +114,17 @@ EASBErrorE fn_80127F88(EASBProduct* pProduct) {
     return EASB_ERROR_NONE;
 }
 
-// Checks an accomplishment: in use, set within 2003-2023, nImportance in 1-250 and a usable name.
+// Checks an accomplishment: in use, set within 2003-2023, nImportance in 1 to EASB_MAX_IMPORTANCE and a
+// usable name.
 EASBErrorE fn_80128054(const EASBAccomplishment* pAccomplishment) {
     u32 uLength;
 
     if (pAccomplishment == NULL) return EASB_ERROR_NULL_PARAMETERS;
     if (pAccomplishment->bValid == 0) return EASB_ERROR_INVALID_ACCOMPLISHMENT;
-    if (pAccomplishment->uTime < EASB_TIME_FIRST || pAccomplishment->uTime > EASB_TIME_LAST) {
+    if (pAccomplishment->nTime < EASB_TIME_FIRST || pAccomplishment->nTime > EASB_TIME_LAST) {
         return EASB_ERROR_INVALID_ACCOMPLISHMENT;
     }
-    if (pAccomplishment->nImportance < 1 || pAccomplishment->nImportance > 250) {
+    if (pAccomplishment->nImportance < 1 || pAccomplishment->nImportance > EASB_MAX_IMPORTANCE) {
         return EASB_ERROR_INVALID_ACCOMPLISHMENT;
     }
     if (fn_8012835C(pAccomplishment->szName, EASB_ACCOMPLISHMENT_NAME_SIZE, &uLength) != EASB_ERROR_NONE) {
@@ -234,7 +235,7 @@ EASBErrorE fn_8012835C(const u16* sz, u32 uSize, u32* puLength) {
     return EASB_ERROR_NONE;
 }
 
-// Checks the game's start-up parameters (fn_8012D394).
+// Checks the game's start-up parameters (EASB_Init).
 EASBErrorE fn_801283B0(EASBInitParams_t* pParams) {
     u32 uTypeLength;
     u32 uNameLength;
@@ -272,10 +273,10 @@ void fn_80128488(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGamesPla
     pProduct->nGamesPlayed = 0;
     pProduct->nGamesWon = 0;
     pProduct->nStartLevel = 1;
-    pProduct->nNextLevel = 1;
+    pProduct->nNextUnlockLevel = 1;
     pProduct->nGamePlaySeconds = 0;
     pProduct->nOtherSeconds = 0;
-    pProduct->uTime = fn_80128BC4(TibExtCurrentTimeGet());
+    pProduct->nTime = fn_80128BC4(TibExtCurrentTimeGet());
 }
 
 // Starts the totals from one product record (all zero when it is not in use).
@@ -334,7 +335,7 @@ void fn_80128624(EASBProduct* aProducts, u32 nCount) {
 }
 
 // Sorts a list of nCount accomplishments the same way (fn_80127E44's order).
-void fn_8012872C(EASBAccomplishment** apList, u32 nCount, s32 nSort) {
+void fn_8012872C(EASBAccomplishment** apList, u32 nCount, EASBSortAccomplishmentE eSort) {
     s32 i;
     s32 nGap;
     s32 j;
@@ -348,7 +349,7 @@ void fn_8012872C(EASBAccomplishment** apList, u32 nCount, s32 nSort) {
         for (i = nGap; i < (s32)nCount; i++) {
             pAccomplishment = apList[i];
             for (j = i - nGap; j >= 0; j -= nGap) {
-                if (fn_80127E44(pAccomplishment, apList[j], nSort) >= 0) break;
+                if (fn_80127E44(pAccomplishment, apList[j], eSort) >= 0) break;
                 apList[j + nGap] = apList[j];
             }
             apList[j + nGap] = pAccomplishment;
@@ -820,22 +821,22 @@ static void fn_801298FC(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
     EASB_PackValue(pBuffer, &nOffset, 2, pProduct->uGamesPlayedTypeLanguage, 0, 0xFFFF);
     fn_80129644(pBuffer, &nOffset, (EASB_GAMES_PLAYED_TYPE_SIZE - 1) * sizeof(u16),
                 pProduct->szGamesPlayedType, pProduct->uGamesPlayedTypeLanguage);
-    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->uTime, EASB_TIME_FIRST, EASB_TIME_LAST);
+    EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nTime, EASB_TIME_FIRST, EASB_TIME_LAST);
     EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nGamePlaySeconds, 0, 0xFFFFFFFF);
     EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nOtherSeconds, 0, 0xFFFFFFFF);
     EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nGamesPlayed, 0, 0xFFFFFFFF);
     EASB_PackValue(pBuffer, &nOffset, 4, pProduct->nGamesWon, 0, pProduct->nGamesPlayed);
     EASB_PackValue(pBuffer, &nOffset, 2, pProduct->nStartLevel, 0, EASB_MAX_LEVEL);
-    EASB_PackValue(pBuffer, &nOffset, 2, pProduct->nNextLevel, 0, EASB_MAX_LEVEL + 1);
+    EASB_PackValue(pBuffer, &nOffset, 2, pProduct->nNextUnlockLevel, 0, EASB_MAX_LEVEL + 1);
     EASB_PackValue(pBuffer, &nOffset, 1, pProduct->bValid, 0, 1);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         pAccomplishment = &pProduct->aAccomplishments[i];
         EASB_PackValue(pBuffer, &nOffset, 2, pAccomplishment->uLanguage, 0, 0xFFFF);
         fn_80129644(pBuffer, &nOffset, (EASB_ACCOMPLISHMENT_NAME_SIZE - 1) * sizeof(u16),
                     pAccomplishment->szName, pAccomplishment->uLanguage);
-        EASB_PackValue(pBuffer, &nOffset, 4, pAccomplishment->uTime, EASB_TIME_FIRST, EASB_TIME_LAST);
+        EASB_PackValue(pBuffer, &nOffset, 4, pAccomplishment->nTime, EASB_TIME_FIRST, EASB_TIME_LAST);
         if (pAccomplishment->bValid == 1) {
-            EASB_PackValue(pBuffer, &nOffset, 1, pAccomplishment->nImportance, 1, 250);
+            EASB_PackValue(pBuffer, &nOffset, 1, pAccomplishment->nImportance, 1, EASB_MAX_IMPORTANCE);
         } else {
             EASB_PackValue(pBuffer, &nOffset, 1, 0, 0, 0);
         }
@@ -857,13 +858,13 @@ static void fn_80129B30(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
     fn_801296CC(pBuffer, &nOffset, (EASB_GAMES_PLAYED_TYPE_SIZE - 1) * sizeof(u16),
                 pProduct->szGamesPlayedType, pProduct->uGamesPlayedTypeLanguage);
     pProduct->szGamesPlayedType[EASB_GAMES_PLAYED_TYPE_SIZE - 1] = 0;
-    pProduct->uTime = EASB_UnpackValue(pBuffer, &nOffset, 4, EASB_TIME_FIRST, EASB_TIME_LAST);
+    pProduct->nTime = EASB_UnpackValue(pBuffer, &nOffset, 4, EASB_TIME_FIRST, EASB_TIME_LAST);
     pProduct->nGamePlaySeconds = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
     pProduct->nOtherSeconds = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
     pProduct->nGamesPlayed = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, 0xFFFFFFFF);
     pProduct->nGamesWon = EASB_UnpackValue(pBuffer, &nOffset, 4, 0, pProduct->nGamesPlayed);
     pProduct->nStartLevel = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL);
-    pProduct->nNextLevel = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL + 1);
+    pProduct->nNextUnlockLevel = EASB_UnpackValue(pBuffer, &nOffset, 2, 0, EASB_MAX_LEVEL + 1);
     pProduct->bValid = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, 1);
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         pAccomplishment = &pProduct->aAccomplishments[i];
@@ -871,8 +872,8 @@ static void fn_80129B30(EASBProduct* pProduct, u8* pBuffer, u32 uSize) {
         fn_801296CC(pBuffer, &nOffset, (EASB_ACCOMPLISHMENT_NAME_SIZE - 1) * sizeof(u16),
                     pAccomplishment->szName, pAccomplishment->uLanguage);
         pProduct->aAccomplishments[i].szName[EASB_ACCOMPLISHMENT_NAME_SIZE - 1] = 0;
-        pAccomplishment->uTime = EASB_UnpackValue(pBuffer, &nOffset, 4, EASB_TIME_FIRST, EASB_TIME_LAST);
-        pAccomplishment->nImportance = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, 250);
+        pAccomplishment->nTime = EASB_UnpackValue(pBuffer, &nOffset, 4, EASB_TIME_FIRST, EASB_TIME_LAST);
+        pAccomplishment->nImportance = EASB_UnpackValue(pBuffer, &nOffset, 1, 0, EASB_MAX_IMPORTANCE);
         if (pAccomplishment->nImportance == 0) {
             pAccomplishment->bValid = 0;
         } else {
@@ -937,7 +938,7 @@ static void fn_80129F98(EASBTotals* pTotals, const EASBTotals* pAdd, s32 nSlotKi
 }
 
 // Adds pFrom's record into pInto when both are in use: the counters, every valid
-// accomplishment (through fn_8012DB30), nImageSlot, nStartLevel and the higher level.
+// accomplishment (through EASB_AddAccomplishmentAtTime), nImageSlot, nStartLevel and the higher level.
 static void fn_8012A050(EASBProduct* pInto, const EASBProduct* pFrom) {
     u32 i;
 
@@ -951,14 +952,16 @@ static void fn_8012A050(EASBProduct* pInto, const EASBProduct* pFrom) {
     }
     for (i = 0; i < EASB_MAX_ACCOMPLISHMENTS; i++) {
         if (fn_80128054(&pFrom->aAccomplishments[i]) == EASB_ERROR_NONE) {
-            fn_8012DB30(pFrom->aAccomplishments[i].szName, pFrom->aAccomplishments[i].nImportance,
-                        pFrom->aAccomplishments[i].uLanguage, pFrom->aAccomplishments[i].uTime);
+            EASB_AddAccomplishmentAtTime(pFrom->aAccomplishments[i].szName,
+                                         pFrom->aAccomplishments[i].nImportance,
+                                         pFrom->aAccomplishments[i].uLanguage,
+                                         pFrom->aAccomplishments[i].nTime);
         }
     }
     pInto->nImageSlot = pFrom->nImageSlot;
     pInto->nStartLevel = pFrom->nStartLevel;
-    if (pInto->nNextLevel < pFrom->nNextLevel) {
-        pInto->nNextLevel = pFrom->nNextLevel;
+    if (pInto->nNextUnlockLevel < pFrom->nNextUnlockLevel) {
+        pInto->nNextUnlockLevel = pFrom->nNextUnlockLevel;
     }
 }
 
@@ -1148,9 +1151,9 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
                            || gpEASBStorage->nFoundKind == EASB_SLOT_NONE)) {
                 gpEASBStorage->nFoundSlot = gpEASBStorage->nRecord;
                 gpEASBStorage->nFoundKind = EASB_SLOT_EMPTY;
-            } else if (product.bValid == 1 && product.uTime <= gpEASBStorage->uOldestTime
+            } else if (product.bValid == 1 && product.nTime <= gpEASBStorage->uOldestTime
                        && gpEASBStorage->nFoundKind != EASB_SLOT_EMPTY) {
-                gpEASBStorage->uOldestTime = product.uTime;
+                gpEASBStorage->uOldestTime = product.nTime;
                 gpEASBStorage->nFoundSlot = gpEASBStorage->nRecord;
                 gpEASBStorage->nFoundKind = EASB_SLOT_OLDEST;
             }
@@ -1873,7 +1876,8 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
             gpEASBStorage->bFileOpen = 0;
         }
         if (nOperation == EASB_OPERATION_ERROR) {
-            if (gpEASBStorage->nLastOperation == 0 || gpEASBStorage->nLastOperation == 4) {
+            if (gpEASBStorage->nLastOperation == EASB_OPERATION_CREATE
+                || gpEASBStorage->nLastOperation == EASB_OPERATION_OPEN) {
                 memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
                 gpEASBStorage->bFileOpen = 0;
                 gpEASBStorage->bOpenedBefore = 0;
@@ -1882,7 +1886,7 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
                 gpEASBStorage->nSlot = EASB_PRODUCT_NONE;
             }
             eError = gpEASBStorage->nResult;
-        } else if (nOperation == 2) {
+        } else if (nOperation == EASB_OPERATION_REPAIR) {
             gpEASBStorage->bFileOpen = 0;
             gpEASBStorage->bOpenedBefore = 0;
             gpEASBStorage->bCanReopen = 0;
@@ -1899,8 +1903,8 @@ static EASBErrorE fn_8012C03C(s32 nOperation) {
     return eError;
 }
 
-// After a step fails. An error of the file library (TAG_ERROR_SFIO_*) in operations 0, 4 and 5, and
-// any error in operation 6 or the clean-up itself, ends the operation there; any other failure starts
+// After a step fails. An error of the file library (TAG_ERROR_SFIO_*) in a create, open or reopen, and
+// any error in a close or the clean-up itself, ends the operation there; any other failure starts
 // the clean-up operation, which later returns the error.
 static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     EASBStorageArgs args;
@@ -1911,8 +1915,9 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
     if (nOperation == EASB_OPERATION_NONE) {
         return;
     }
-    if (nOperation != EASB_OPERATION_ERROR && nOperation != 6) {
-        if (nOperation == 0 || nOperation == 4 || nOperation == 5) {
+    if (nOperation != EASB_OPERATION_ERROR && nOperation != EASB_OPERATION_CLOSE) {
+        if (nOperation == EASB_OPERATION_CREATE || nOperation == EASB_OPERATION_OPEN
+            || nOperation == EASB_OPERATION_REOPEN) {
             if (gpEASBStorage->nLastError < TAG_ERROR_SFIOFIRST ||
                 gpEASBStorage->nLastError > TAG_ERROR_SFIO_INTERNAL) {
                 bCleanUp = 1;
@@ -1947,7 +1952,8 @@ static void fn_8012C1AC(EASBErrorE* peError, EASBProcessE* peProcess) {
         gpEASBStorage->bFileOpen = 0;
     }
     if (nOperation == EASB_OPERATION_ERROR) {
-        if (gpEASBStorage->nLastOperation == 0 || gpEASBStorage->nLastOperation == 4) {
+        if (gpEASBStorage->nLastOperation == EASB_OPERATION_CREATE
+            || gpEASBStorage->nLastOperation == EASB_OPERATION_OPEN) {
             memset(&gpEASBStorage->session, 0, sizeof(TagFileDescriptorT));
             gpEASBStorage->bFileOpen = 0;
             gpEASBStorage->bOpenedBefore = 0;
@@ -2054,8 +2060,8 @@ EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation) {
     return eError;
 }
 
-// Operations 4 and 5 (fn_8012D560's): 4 when no file has been opened yet, else 5, which needs
-// bCanReopen.
+// Opens the Bio file (EASB_OpenFile): EASB_OPERATION_OPEN when no file has been opened yet, else
+// EASB_OPERATION_REOPEN, which needs bCanReopen.
 EASBErrorE fn_8012C5F8(EASBTotals* pTotals, EASBProduct* pProduct, char* szName) {
     EASBStorageArgs args;
 
@@ -2065,22 +2071,22 @@ EASBErrorE fn_8012C5F8(EASBTotals* pTotals, EASBProduct* pProduct, char* szName)
         args.pTotals = pTotals;
         args.pProduct = pProduct;
         args.szName = szName;
-        return EASB_StartOperation(4, &args);
+        return EASB_StartOperation(EASB_OPERATION_OPEN, &args);
     }
     if (gpEASBStorage->bCanReopen == 0) {
         return EASB_ERROR_CANNOT_REOPEN;
     }
-    return EASB_StartOperation(5, &args);
+    return EASB_StartOperation(EASB_OPERATION_REOPEN, &args);
 }
 
 EASBErrorE fn_8012C69C(void) {
     EASBStorageArgs args;
 
     memset(&args, 0, sizeof(EASBStorageArgs));
-    return EASB_StartOperation(6, &args);
+    return EASB_StartOperation(EASB_OPERATION_CLOSE, &args);
 }
 
-// Operation 0: creates the Bio file on eDevice.
+// Creates the Bio file on eDevice.
 EASBErrorE fn_8012C6D4(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,
                        EASBImage_t* pImage) {
     EASBStorageArgs args;
@@ -2091,14 +2097,14 @@ EASBErrorE fn_8012C6D4(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, 
     args.eDevice = eDevice;
     args.pHeader = pHeader;
     args.pImage = pImage;
-    return EASB_StartOperation(0, &args);
+    return EASB_StartOperation(EASB_OPERATION_CREATE, &args);
 }
 
 EASBErrorE fn_8012C73C(void) {
     EASBStorageArgs args;
 
     memset(&args, 0, sizeof(EASBStorageArgs));
-    return EASB_StartOperation(1, &args);
+    return EASB_StartOperation(EASB_OPERATION_DELETE, &args);
 }
 
 EASBErrorE fn_8012C774(EASBProduct* pProducts) {
@@ -2106,10 +2112,10 @@ EASBErrorE fn_8012C774(EASBProduct* pProducts) {
 
     memset(&args, 0, sizeof(EASBStorageArgs));
     args.pProduct = pProducts;
-    return EASB_StartOperation(8, &args);
+    return EASB_StartOperation(EASB_OPERATION_LOAD_PRODUCTS, &args);
 }
 
-// Operation 7; not without a slot for the game.
+// Saves the totals and the game's record; not without a slot for the game.
 EASBErrorE fn_8012C7BC(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage_t* pImage) {
     EASBStorageArgs args;
 
@@ -2120,7 +2126,7 @@ EASBErrorE fn_8012C7BC(EASBTotals* pTotals, EASBProduct* pProduct, EASBImage_t* 
     args.pTotals = pTotals;
     args.pProduct = pProduct;
     args.pImage = pImage;
-    return EASB_StartOperation(7, &args);
+    return EASB_StartOperation(EASB_OPERATION_SAVE, &args);
 }
 
 u8 fn_8012C83C(void) {
