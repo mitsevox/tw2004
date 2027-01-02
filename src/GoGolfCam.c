@@ -218,14 +218,13 @@ void GolfCamera_InitZoomToAimCamera(CameraController_t* pCameraController, int e
     EVENT_Trigger(ePlayerID, kEventID_StartCameraZoom, NULL, -1);
 }
 
-// The zoom-to-aim camera's frame. First it waits (script.fModeProgress -1), rising to the course's elevator
-// height when it has more than 20 to go. Then it flies on the level to the goal from
-// GolfCamera_ZoomCamGetStartAndEndVecs, faster the further it has left, ramping up over the tuning's
-// fZoomToAimRampDist, with the view blurred by its speed; fModeProgress is the share of the way flown. Its
-// height is customShot.fMinHeight over the ground at that function's start position, and goes over the
-// second half of the way to the tuning's fZoomToAimHeight over the ground at the aim. Once there
-// (fModeProgress 1) it eases on to the goal and that height. The look point trails the aim
-// (CameraScript_LagAimMarker) from when it sets off.
+// The zoom-to-aim camera's frame. First it waits (script.fModeProgress -1), rising to the course's
+// elevator height when it has more than 20 to go. Then it flies on the level to the goal from
+// GolfCamera_ZoomCamGetStartAndEndVecs, faster the further it has left, with the view blurred by its
+// speed; fModeProgress is the share of the way flown. Its height is customShot.fMinHeight over the ground
+// at that function's start position, and goes over the second half of the way to the tuning's
+// fZoomToAimHeight over the ground at the aim. Once there (fModeProgress 1) it eases on to the goal and
+// that height. The look point trails the aim (CameraScript_LagAimMarker) from when it sets off.
 void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32 position[4];
     f32 endPosition[4];
@@ -514,10 +513,11 @@ void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pCameraController, 
     }
 }
 
-// The green zoom-to-aim camera's frame: as GolfCamera_ProcessZoomToAimCamera, without the wait and with the
-// tuning's fGreenZoom values. It rises to fGreenZoomHeight over customShot.fMinHeight, or as high as it
-// takes for the lens to take in the pin (at most 20 from the aim). vSide trails the view's side, and once
-// there the side of the line from Player.Pos to the aim.
+// The green zoom-to-aim camera's frame: as GolfCamera_ProcessZoomToAimCamera, without the wait, with the
+// tuning's fGreenZoom values, and ramping its speed up over fGreenZoomRampDist. It rises to
+// fGreenZoomHeight over customShot.fMinHeight, or as high as it takes for the lens to take in the pin (at
+// most 20 from the aim). vSide trails the view's side, and once there the side of the line from Player.Pos
+// to the aim.
 void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32 position[4];
     f32 endPosition[4];
@@ -696,9 +696,9 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraControlle
     }
 }
 
-// The steep slope camera (moved to where the slope does not hide the aim): with a shot running, it is
-// placed (GolfCamera_ComputeSteepSlopeCamVectors) and kept in customShot as "STEEPSLOPE CAM", with no shot
-// running.
+// The steep slope camera, off in the tuning (bSteepSlopeCam), which moves to where the slope does not hide
+// the aim: with a shot running, it is placed (GolfCamera_ComputeSteepSlopeCamVectors) and kept in
+// customShot as "STEEPSLOPE CAM", with no shot running.
 void GolfCamera_InitSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID) {
     if (pCameraController->script.pShot != NULL) {
         GolfCamera_ComputeSteepSlopeCamVectors(pCameraController, ePlayerID);
@@ -926,10 +926,6 @@ f32 gSpeedGolfRunCamEyeHeight[NUM_PLAYER_SLOTS] = {1.0f, 1.0f, 1.0f, 1.0f}; // t
 s32 gSpeedGolfRunCamSwaySide[NUM_PLAYER_SLOTS] = {0};   // the side the sway is on
 s32 gSpeedGolfRunCamRumble[NUM_PLAYER_SLOTS] = {0};     // the step's rumble: frames since it started (stopped
                                                         // at 2), -1 armed for the next step
-
-// The level axes GolfCamera_ZoomCamGetStartAndEndVecs works with.
-f32 gGolfCamAxisX[4] = {1.0f, 0.0f, 0.0f, 0.0f};
-f32 gGolfCamAxisZ[4] = {0.0f, 0.0f, 1.0f, 0.0f};
 
 // Speed golf's run, in first person: the eye is 1.4 over the runner (BPtargetPos), going down to 0.1 over
 // him in water, and looks along BProtation, tilted by the C stick (BProtationX). It bobs and sways as he
@@ -1542,11 +1538,11 @@ void GolfCamera_ProcessPreShotCamera(CameraController_t* pCameraController, int 
 // the swing sequence that follows the current set-up or pre-shot one, or a new pre-flight one for the lie.
 // The shot is likewise the one the shot already has (pSwingShot, or its alternate); else the sequence's
 // own, with an alternate in its place, where there is one, for a human's target over 10 above or below the
-// golfer, and for a ball in the rough on a hole with grass (not with CLUB_DRIVER3_e). A shot in which
-// something would hide the golfer gives way to a CAMSTATE_SWING_OBSTRUCTED one. Split screen and
-// bSkipFancyPreshotCams go straight to the last shot before one that waits for the flight or the downswing.
-// The shot starts with a cut, unless it comes from the shot set-up camera in a CAMPLAYER_HUMAN sequence. A
-// tap-in then takes the sequence or shot paired with its animation instead.
+// golfer, and for a ball in the rough on a hole with grass (not with CLUB_DRIVER3_e). A shot in which the
+// ground would hide the golfer gives way to a CAMSTATE_SWING_OBSTRUCTED one. Split screen and
+// bSkipFancyPreshotCams go straight to the last shot before one that waits for the flight or the
+// downswing. The shot starts with a cut, unless it comes from the shot set-up camera in a CAMPLAYER_HUMAN
+// sequence. A tap-in then takes the sequence or shot paired with its animation instead.
 void GolfCamera_InitSwingCamera(CameraController_t* pCameraController, int ePlayerID) {
     int interpType;
     f32 interpTime;
@@ -1792,9 +1788,10 @@ void GolfCamera_InitReplaySwingCamera(CameraController_t* pCameraController, int
 }
 
 // The swing replays' frame: runs the script under the tuning's vReplayTint, which fades out over its
-// fReplayTintTime. The slow-motion swing camera (bSlowMoSwingCam) has no tint, and takes the script's clock
-// from the swing instead (GolfCamera_UpdateSwingSlowMoCamera); once the script has moved on from its shot,
-// that shot is queued again, or the script stays on the new one if the old had no follow-on.
+// fReplayTintTime. The slow-motion swing camera (bSlowMoSwingCam), whose special swings nothing picks, has
+// no tint, and takes the script's clock from the swing instead (GolfCamera_UpdateSwingSlowMoCamera); once
+// the script has moved on from its shot, that shot is queued again, or the script stays on the new one if
+// the old had no follow-on.
 void GolfCamera_ProcessReplaySwingCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32 fadeColor[4];
     f32* pCameraOrigin;
@@ -2056,8 +2053,8 @@ void GolfCamera_ProcessShutterCamera(CameraController_t* pCameraController, int 
 // The ball-flight camera. Its sequence is the swing sequence's follow-on if that suits the shot, else one
 // picked for the lie, the distance and the surface the ball ends on (known in a replay, else the fairway);
 // a flop shot takes a CAMSHOT_FLOP one if it can. A move that waited for the flight starts. With no next
-// shot the script holds the camera as it is (customShot). Last, the matrix camera or the super zoom starts
-// if the special swing camera is one of them.
+// shot the script holds the camera as it is (customShot). Last, the matrix camera starts if it is the
+// special swing camera (so would the super zoom, which nothing picks).
 void GolfCamera_InitBallFlightCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32 shotDirection[4];
     f32 shotPath[4];
@@ -2173,14 +2170,14 @@ void GolfCamera_InitBallFlightCamera(CameraController_t* pCameraController, int 
     }
 }
 
-// The ball-flight camera's frame. A new shot is picked when the current one has run its length, or once
-// when a predicted GameBreaker comes on: in a replay or for a CPU player a static camera for what the ball
-// is doing; else the sequence's latest CAMEVENT_FLIGHT_SHARE choice the flight has reached, or its choice
-// for the camera event asked for. The shot starts if it is not the last one, the event is new and
-// CamScript_SkipLookBackCam does not pass it over. A move from a default swing camera takes longer the
-// farther the shot started from the pin, beyond 15; from another shot from before the flight, or from a
-// static flight camera, it is a cut. While the matrix camera or the super zoom runs, it gives the script's
-// time step.
+// The ball-flight camera's frame. A new shot is picked when the current one has run its length (not from
+// the swing camera's own shot while that has a next one), or once when a predicted GameBreaker comes on,
+// but never while the camera is back on the fairway (script.bFairwayFix): the sequence's latest
+// CAMEVENT_FLIGHT_SHARE choice the flight has reached, or its choice for the camera event asked for. The
+// shot starts if it is not the last one, the event is new and CamScript_SkipLookBackCam does not pass it
+// over. A move from a default swing camera takes longer the farther the shot started from the pin, beyond
+// 15; from another shot from before the flight, or from a flight shot with bDynamic 0, it is a cut. While
+// the matrix camera runs, it gives the script's time step.
 void GolfCamera_ProcessBallFlightCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32 originalPos[4];
     f32 interpTime;
@@ -2389,8 +2386,8 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pCameraController, i
 }
 
 // The post-shot camera: the reaction camera if the golfer's post-shot animations are shown; else the crowd
-// fly-by, a post-shot static camera or the sequence's CAMEVENT_POST_SHOT shot. With the ball in sand or
-// water it waits until the current shot has run for the tuning's fPostShotSandWait.
+// fly-by or the sequence's CAMEVENT_POST_SHOT shot. With the ball in sand or water it waits until the
+// current shot has run for the tuning's fPostShotSandWait.
 void GolfCamera_InitPostShotCamera(CameraController_t* pCameraController, int ePlayerID) {
     CameraChainLink* newLink = NULL;
     f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
@@ -2888,6 +2885,8 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pCameraContro
     f32 zoomToAimDist;
     f32 fNearDist;
     TNetwork* network;
+    static f32 xVector[4] = {1.0f, 0.0f, 0.0f, 0.0f};
+    static f32 zVector[4] = {0.0f, 0.0f, 1.0f, 0.0f};
     intersectedBoundary = 0;
     Ter_GetTGD();
     LLMath_CopyVec(gPlayers[ePlayerID].bouncePos, targetPos);
@@ -2901,9 +2900,9 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pCameraContro
     Vec3_Scale(pCameraController->customShot.fDist, playerToAim, playerToAimScaled);
     LLMath_Add3(pPlayerPos, playerToAimScaled, startingPosition);
     startingPosition[0] += pCameraController->customShot.fSideOffset
-            * -LLMath_DotProduct3(playerToAim, gGolfCamAxisZ);
+            * -LLMath_DotProduct3(playerToAim, zVector);
     startingPosition[2] += pCameraController->customShot.fSideOffset
-            * LLMath_DotProduct3(playerToAim, gGolfCamAxisX);
+            * LLMath_DotProduct3(playerToAim, xVector);
     startingPosition[1] = pCameraController->customShot.vLook[1];
     LLMath_Subtract3(targetPos, startingPosition, zoomDir);
     zoomDir[1] = 0.0f;
@@ -3074,9 +3073,10 @@ static u8 GolfCamera_SteepSlopeCamCheckCollision(CameraController_t* pCameraCont
                                        &pSurfaceInfo, &pSurfaceObject);
 }
 
-// Whether the steep-slope camera should stand in for the elevator camera: not with the putter; with the
-// tuning's bCheckSlope on, when the target is at a steep slope; with it off, when the ground hides the
-// target (bCheckTerrain) or it is off the screen.
+// Asked only with the tuning's bSteepSlopeCam on, which it is not: whether the steep-slope camera should
+// stand in for the elevator camera: not with the putter; with the tuning's bCheckSlope on, when the target
+// is at a steep slope; with it off, when the ground hides the target (bCheckTerrain) or it is off the
+// screen.
 u8 GolfCamera_NeedSteepSlopeCam(CameraController_t* pCameraController, int ePlayerID) {
     u8 runThisCamera;
     if (gPlayers[ePlayerID].club == CLUB_PUTTER_e) {
@@ -3476,7 +3476,7 @@ static void GolfCamera_CreateMatrixCamera(CameraController_t* pCameraController,
 
 // The matrix camera's frame. When its move is over, time runs on, and the camera cuts back to the shot
 // before after the tuning's fReturnBlendTime. Returns how far the script goes: fMatrixStepTime at a time,
-// each after that long a wait (or a frame every frame, when that is 0), and nothing while paused.
+// each after that long a wait, and nothing while paused.
 static f32 GolfCamera_UpdateMatrixCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                          f32* lookAt, int ePlayerID) {
     f32 timeStep = 0.0f;
@@ -3522,10 +3522,10 @@ static f32 GolfCamera_UpdateMatrixCamera(CameraController_t* pCameraController, 
     return timeStep;
 }
 
-// The super zoom looks at lookAt from where the camera is, or from the far side of lookAt for
-// SPECIALSWING_SUPER_ZOOM_REVERSE, and its lens goes from the tuning's fSuperZoomStartFov to the view's own
-// field of view, less what a GameBreaker adds (kept in the tuning's fSuperZoomEndFov), as the view makes
-// one full roll. Both of its shots lead back to the shot before (pPrev).
+// The super zoom, which nothing picks, looks at lookAt from where the camera is, or from the far side of
+// lookAt for SPECIALSWING_SUPER_ZOOM_REVERSE, and its lens goes from the tuning's fSuperZoomStartFov to
+// the view's own field of view, less what a GameBreaker adds (kept in the tuning's fSuperZoomEndFov), as
+// the view makes one full roll. Both of its shots lead back to the shot before (pPrev).
 static void GolfCamera_CreateSuperZoomCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                              f32* lookAt, int ePlayerID) {
     f32 vFarSide[4];
@@ -3611,9 +3611,9 @@ static void GolfCamera_CreateSuperZoomCamera(CameraController_t* pCameraControll
     pCameraController->script.pNextShot->fLength = 1.0f;    // replaces the length set just above
 }
 
-// The super zoom's frame. Its lens follows the move to its second shot, slow at first. 0.05 s after that
-// has come, time runs on, and the camera cuts back to the shot before, after the tuning's fReturnBlendTime.
-// Returns how far the script goes: a frame, or nothing while paused.
+// The super zoom's frame (nothing picks it). Its lens follows the move to its second shot, slow at first.
+// 0.05 s after that has come, time runs on, and the camera cuts back to the shot before, after the
+// tuning's fReturnBlendTime. Returns how far the script goes: a frame, or nothing while paused.
 static f32 GolfCamera_UpdateSuperZoomCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                             f32* lookAt, int ePlayerID) {
     f32 timeStep = 0.0f;
@@ -3687,8 +3687,8 @@ void GolfCamera_PickNextSwingReplayCam(CameraController_t* pCameraController, in
 
 // A swing replay's shot: another CAMSTATE_REPLAY_SWING one, unless the ground would hide the golfer, and
 // for the last replay (GolfCamera_HowManyReplaySwings) the shot the swing was hit in, which
-// customShot.pPrev keeps. SPECIALSWING_SLOW_BACKSWING and SPECIALSWING_SLOW_DOWNSWING have one replay, in a
-// CAMSTATE_MATRIX_SWING shot, with the slow-motion swing camera on.
+// customShot.pPrev keeps. SPECIALSWING_SLOW_BACKSWING and SPECIALSWING_SLOW_DOWNSWING, which nothing
+// picks, have one replay, in a CAMSTATE_MATRIX_SWING shot, with the slow-motion swing camera on.
 static void GolfCamera_CreateReplayCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                           f32* lookAt, int ePlayerID) {
     CameraChainLink* link;
@@ -3730,8 +3730,9 @@ static void GolfCamera_CreateReplayCamera(CameraController_t* pCameraController,
     }
 }
 
-// The slow-motion swing camera's clock follows the swing: script.fCamTime goes from 0 to 1 over the
-// backswing (script.fModeMeasure 0), and again from the top to the hit (fModeMeasure 1).
+// The clock of the slow-motion swing camera, which nothing turns on. It follows the swing: script.fCamTime
+// goes from 0 to 1 over the backswing (script.fModeMeasure 0), and again from the top to the hit
+// (fModeMeasure 1).
 static void GolfCamera_UpdateSwingSlowMoCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                                f32* lookAt, int ePlayerID) {
     f32 hitTime;
@@ -3850,9 +3851,9 @@ static void GolfCamera_ChooseReactionCam(CameraController_t* pCameraController, 
     }
 }
 
-// Goes to the golfer once he is done animating: to a post-shot static camera not just used, or to the
-// post-shot shot of the sequence kept from before (pSavedSequence), or to any CAMSTATE_POST_SHOT shot; with
-// none of them the camera stays as it is (customShot). A current shot that hides the golfer also stays.
+// Goes to the golfer once he is done animating: to the post-shot shot of the sequence kept from before
+// (pSavedSequence), else to any CAMSTATE_POST_SHOT shot; with neither the camera stays as it is
+// (customShot). A current shot that hides the golfer also stays.
 void GolfCamera_CutToGolferDoneAnimatingCam(CameraController_t* pCameraController, int ePlayerID) {
     int interpType = CAMINTERP_CUT;
     f32 interpTime = 0.0f;

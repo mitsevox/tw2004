@@ -830,7 +830,7 @@ typedef struct sCameraTuningVars {
     f32  fReplayTintTime;       // 0x078  ... over this many seconds
     f32  fSuperZoomStartFov;    // 0x07C  the super zoom's field of view at the start ...
     f32  fSuperZoomEndFov;      // 0x080  ... and at the end (GolfCamera_CreateSuperZoomCamera sets it
-                                //        to the view's less the letterbox's change)
+                                //        to the view's less what a GameBreaker adds)
     f32  fSuperZoomBlendTime;   // 0x084  ... its blend from one to the other
     f32  fSuperZoomBlur;        // 0x088  ... its motion blur
     f32  fSuperZoomShake;       // 0x08C  ... its screen shake
