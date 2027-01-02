@@ -137,7 +137,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int ignore) {
     return PLAYER_NONE;
 }
 
-// The shot is over: the ball goes back to where it was hit from.
+// The turn is over: the ball goes back to where the last saved shot was hit from, or to the player's tee.
 static void GameModeSkillZoneCapture_EndGolferTurn(int PlayerID) {
     if (gReplayData.bShotSaved) {
         Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(Ball));
@@ -358,7 +358,8 @@ s32 GameModeSkillZoneCapture_GetTargettedRingOwner(int PlayerID) {
     return gCaptureClaims[greenIndex].nOwner;
 }
 
-// The ring that target is held with, SKILLZONE_RING_NONE when it is free; -1 when the aim is not on a target.
+// The ring the target the player aims at is held with, SKILLZONE_RING_NONE when it is free; -1 when the aim
+// is not on a target.
 s32 GameModeSkillZoneCapture_GetTargettedCapturedRing(int PlayerID) {
     if (gPlayers[PlayerID].targetedSurfaceID < SURFACE_TARGET_FIRST
         || gPlayers[PlayerID].targetedSurfaceID > SURFACE_TARGET_LAST) {
