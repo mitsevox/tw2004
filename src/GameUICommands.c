@@ -707,7 +707,7 @@ static void GM_vGetPlayerStanceIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].stance;
 }
 
-// Message 16: how far player pArgs[0]'s ball is from the pin, as a float.
+// Message 16: how far player pArgs[0]'s ball is from the pin in yards, as a float.
 static void GM_vGetPlayerTargetDistance(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = GM_GetGolferDistanceToPin(pArgs[0].i);
 }
@@ -770,7 +770,7 @@ static void GM_vGetNumberMatchWins(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 25: play the hole again from the tee, if the mode allows it. A Play Now challenge starts over,
-// and in the long-drive modes the music does.
+// and in the long-drive modes the next music track starts.
 static void GM_vRestartCurHole(MsgArg* pArgs, MsgArg* pResult) {
     gSession.bReplay = 0;
     gReplayData.bShotSaved = 0;
@@ -1024,7 +1024,7 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 42: player pArgs[0]'s score in round pArgs[1] of the event.
+// Message 42: player pArgs[0]'s strokes in round pArgs[1] of the PGA TOUR event; always 0 in any other mode.
 static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     switch (GM_GetModeType()) {
     case GM_PgaTour_mode:
@@ -1099,7 +1099,8 @@ static void GM_vLeaderboard_Entries(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 52: player pArgs[0]'s speed golf score for hole pArgs[1]: the seconds plus 3 a stroke, or in the
-// game on points the points after it. Whether the hole gained the player points goes into *pArgs[2].
+// game on points the points after it. Whether the hole gained the player points, which only the game on
+// points has, goes into *pArgs[2].
 static void GM_vGetSpeedGolfHoleScore(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = SpeedGolf_GetHoleScore(pArgs[0].i, pArgs[1].i, (s32*)pArgs[2].p);
 }
