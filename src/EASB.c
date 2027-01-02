@@ -250,7 +250,7 @@ EASBErrorE EASB_CloseFile(void) {
     }
 }
 
-// Makes a new Bio file with this game's record in it. pIcon is the save's banner and icon block; pImage
+// Makes a new Bio file with this game's record in it. pIcon is the save's comment and icon block; pImage
 // must be NULL, as pictures are not supported.
 EASBErrorE EASB_CreateFile(void* pIcon, EASBImage_t* pImage) {
     EASBErrorE eError;
@@ -311,7 +311,7 @@ EASBErrorE EASB_UnloadProducts(void) {
 }
 
 // How this game's place in the Bio file was picked (an EASBSlotKind); EASB_ERROR_NOFILE before that.
-EASBErrorE EASB_GetSlotKind(u32* pnSlotKind) {
+EASBErrorE EASB_GetSlotKind(s32* pnSlotKind) {
     EASBErrorE eError;
 
     if (pnSlotKind == NULL) return EASB_ERROR_NULL_PARAMETERS;

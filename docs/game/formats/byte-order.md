@@ -104,12 +104,12 @@ The memory card
 
 | Data | Code | Swap | Overlay |
 |---|---|---|---|
-| the save profile (`SaveProfile`, include/game/save.h, 0x10600 bytes, with raw replays) | MC_Gc.c: `CARDReadAsync` (MC_LoadFile), `CARDWriteAsync` (fn_8009E130), `CARDRead` (MC_ReadFile) | none seen: nothing in MC_Gc.c or MC.c calls a swap routine | yes: read and written as the struct's bytes (`gpSaveData`). The load and store are in MC_Gc.c |
+| the save profile (`SaveProfile`, include/game/save.h, 0x10600 bytes, with raw replays) | MC_Gc.c: `CARDReadAsync` (MC_LoadFile), `CARDWriteAsync` (MC_CardWrite), `CARDRead` (MC_ReadFile) | none seen: nothing in MC_Gc.c or MC.c calls a swap routine | yes: read and written as the struct's bytes (`gpSaveData`). The load and store are in MC_Gc.c |
 
 Other byte-order facts
 ----------------------
 
-- SharedFileIO.c:101: `gSFIODefaultDescriptor` is a big-endian BMP header (128x128, 8-bit).
+- llEASB.c: `gEASBBitMapFileHeader` is a BMP header (128x128, 8-bit), little-endian as in any BMP.
 - A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
   width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),

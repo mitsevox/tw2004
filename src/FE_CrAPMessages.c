@@ -105,7 +105,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (nPart) {
     case CRAP_CATEGORY_HAIR:
-        nSlot = 16;
+        nSlot = CRAP_SLOT_HAIR;
         break;
     case 4:
         nSlot = 19;
@@ -120,13 +120,13 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
         nSlot = 24;
         break;
     case CRAP_CATEGORY_FACE:
-        nSlot = 25;
+        nSlot = CRAP_SLOT_FACE;
         break;
     case CRAP_CATEGORY_HAIR_COLOR:
-        nSlot = 22;
+        nSlot = CRAP_SLOT_HAIR_COLOR;
         break;
     case CRAP_CATEGORY_FACIAL_HAIR_COLOR:
-        nSlot = 23;
+        nSlot = CRAP_SLOT_FACIAL_HAIR_COLOR;
         break;
     case 16:
         nSlot = 20;
@@ -141,7 +141,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
         nSlot = 15;
         break;
     default:
-        nSlot = -1;
+        nSlot = CRAP_SLOT_NONE;
         break;
     }
     if (nPart == CRAP_CATEGORY_EQUIPMENT) {
@@ -172,7 +172,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
             break;
         }
     }
-    if (nSlot == -1) {
+    if (nSlot == CRAP_SLOT_NONE) {
         pResult->i = 0;
     } else {
         n = FE_CrAP_GetEquippedAsset(nSlot);
@@ -886,8 +886,8 @@ void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 535: the Create-A-Player camera's idle state (FE_SetCrAPCameraIdleState): 0 the
-// "Crap Idle" shot, 1 the "Crap Face" shot.
+// Menu message 535: the Create-A-Player camera's idle state (FE_SetCrAPCameraIdleState,
+// CRAP_CAMERA_*).
 void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult) {
     FE_SetCrAPCameraIdleState(pArgs[0].i);
 }
@@ -895,17 +895,17 @@ void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult) {
 // Menu message 538: 1 when the menu golfer's character has been made (FE_HasGolferCharacter), else
 // 0.
 void GM_vHasMenuGolfer(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (u8)FE_HasGolferCharacter();
+    pResult->i = FE_HasGolferCharacter();
 }
 
 // Menu message 562: 1 when the menu golfer is loaded and ready to show (FE_IsGolferReady), else 0.
 void GM_vIsMenuGolferReady(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (u8)FE_IsGolferReady();
+    pResult->i = FE_IsGolferReady();
 }
 
-// Menu message 687: 1 when the menu golfer loader is idle (FE_StreamGetCurrentState is 1), else 0.
+// Menu message 687: 1 when the menu golfer loader is idle (FESTREAM_IDLE), else 0.
 void GM_vIsGolferLoaderIdle(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = FE_StreamGetCurrentState() == 1;
+    pResult->i = FE_StreamGetCurrentState() == FESTREAM_IDLE;
 }
 
 // Menu message 539: does nothing.
@@ -1076,14 +1076,14 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
 
     Misc_RandFunc(RANDOM_GAME);                       // drawn, not used
     FE_CrAP_SetTriggerAnims(0);
-    FE_CrAP_UnequipSlot(2);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_HEADWEAR);
     FE_CrAP_UnequipSlot(5);
     FE_CrAP_UnequipSlot(6);
     FE_CrAP_UnequipSlot(7);
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     FE_CrAP_TurnOnPart(5, 0, 0);
     FE_CrAP_TurnOnPart(6, 0, 0);
@@ -1133,14 +1133,14 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     FE_CrAP_SetTriggerAnims(0);
-    FE_CrAP_UnequipSlot(2);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_HEADWEAR);
     FE_CrAP_UnequipSlot(5);
     FE_CrAP_UnequipSlot(6);
     FE_CrAP_UnequipSlot(7);
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HEADWEAR, 80);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_SHIRTS, 0);
@@ -1155,7 +1155,7 @@ void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Menu message 547: play one of UI sounds 11..18 at random, put the Create-A-Player camera back to
-// the "Crap Idle" shot (zoom reset, idle state 0), turn the menu golfer's animation calls off and
+// the "Crap Idle" shot (zoom reset, CRAP_CAMERA_IDLE), turn the menu golfer's animation calls off and
 // make a random created golfer (FE_CrAP_RandomizeAll: part 12's entries 0..3 and 5..7 at their first choice,
 // a driver in hand, a random shirt, pants and shoes, then a random look, FE_CrAP_RandomizeFace), then work
 // out its equipment tiers again (FE_CrAP_UpdateUserAttributeMods).
@@ -1164,22 +1164,22 @@ void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
     View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     Gaud_PlayUISound((Misc_RandFunc(RANDOM_GAME) & 7) + 11);
     FE_ResetCrAPZoom();
-    FE_SetCrAPCameraIdleState(0);
+    FE_SetCrAPCameraIdleState(CRAP_CAMERA_IDLE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Idle", gpCrAPState->nCamIdleState, 0, 0, 0);
     FE_CrAP_SetTriggerAnims(0);
     FE_CrAP_RandomizeAll(pProfile);
     FE_CrAP_UpdateUserAttributeMods(pProfile);
 }
 
-// Menu message 554: put the Create-A-Player camera on the "Crap Face" shot (zoom reset, idle state
-// 1), turn the menu golfer's animation calls off and give the created golfer a random look
+// Menu message 554: put the Create-A-Player camera on the "Crap Face" shot (zoom reset,
+// CRAP_CAMERA_FACE), turn the menu golfer's animation calls off and give the created golfer a random look
 // (FE_CrAP_RandomizeFace: face, hair and its colours, a hat now and then, a few accessories). The equipment
 // tiers are not worked out again.
 void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     FE_ResetCrAPZoom();
-    FE_SetCrAPCameraIdleState(1);
+    FE_SetCrAPCameraIdleState(CRAP_CAMERA_FACE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Face", gpCrAPState->nCamIdleState, 0, 0, 0);
     FE_CrAP_SetTriggerAnims(0);
     FE_CrAP_RandomizeFace(pProfile);

@@ -26,7 +26,7 @@ DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	done	f7d8c1b3	claude-review
 DynObjBallHit.c	done	8ca3bdd2	claude-review
 EASB.c	done	540a4041	claude-review
-EASBStorage.c	open		
+EASBStorage.c	done	e4823f76	claude-review
 EASportsBio.c	done	75e5d9b3	claude-review
 Earnings.c	open		
 Expert.c	done	3e22b808	claude-review
@@ -34,7 +34,7 @@ FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	done	63a8b193a	claude-review
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
-FE_CrAPDB.c	open		
+FE_CrAPDB.c	done	cd68114e	claude-review
 FE_CrAPMessages.c	open		
 FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
@@ -152,6 +152,7 @@ MC_Gc.c	open
 Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
+NGC/EASB/llEASB.c	done	bb89cd68	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
@@ -199,7 +200,7 @@ UFstPart.c	done	79bbc722	claude-review
 UISActionProcess.c	done	c322ce08	claude-review
 UISError.c	done	e67d408c	claude-review
 UISEvent.c	done	080ca7dc	claude-review
-UISStack.c	open		
+UISStack.c	done	5a29621dc	claude-review
 UISUtils.c	done	32c118ad	claude-review
 UIStudio.c	done	b598141ae	claude-review
 UKernel.c	done	a1798184	claude-review
@@ -220,6 +221,7 @@ char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	done	fa8a22df	claude-review
 event.c	open		
 fe_craputils.c	done	9b39ea5d	claude-review
+fe_hints.c	done	cd68114e	claude-review
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	done	9ab4c95c	claude-review
 globals.c	done	f2c298ad	claude-review

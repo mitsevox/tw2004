@@ -32,9 +32,10 @@ typedef struct GolfMemCard_t {
                                 //       (MC_RefreshMCUserInfo)
     char aszName[NUM_SAVE_PROFILES][MC_USER_NAME_SIZE];  // 0x10  the profiles' names, which the menus show
                                 //       (FE_MessageTable GM_vMCGetUserNames)
-    s32  nFreeFiles;           // 0x84  free directory entries (CARDFreeBlocks)
+    s32  nFreeFiles;            // 0x84  free directory entries (CARDFreeBlocks)
     s32  nSectorSize;           // 0x88  CARDProbeEx
-    s32  nXferStart;            // 0x8C  CARDGetXferredBytes when an operation starts (fn_8009CB9C)
+    s32  nUnreadXferStart;      // 0x8C  CARDGetXferredBytes when an operation starts
+                                //       (MC_RecordOperationStart)
     s32  nMemSize;              // 0x90  the card's size (CARDProbeEx)
     u8   bFormatIOError;        // 0x94  set when a format fails with an I/O error; a mount clears
                                 //       it, but puts it back when the card turns out broken
@@ -44,16 +45,20 @@ LAYOUT_ASSERT(GolfMemCard_t, 0x98);
 
 // GolfMemCard_t.uFlags. Each bit is set or cleared where the CARD library returns the result named.
 #define MC_CARD_PRESENT     0x02    // cleared on CARD_RESULT_NOCARD
-#define MC_CARD_MOUNTED     0x04    // set by a mount (MC_MountCard), cleared by an unmount (MC_UnmountCard)
-#define MC_CARD_FORMATTED   0x08    // cleared before a format and set when it succeeds (MC_FormatCard_Gc);
+#define MC_CARD_MOUNTED     0x04    // set by a mount (MC_MountCard), cleared by an unmount
+                                    // (MC_UnmountCard) or when the card is pulled out
+                                    // (MC_CardDetachCallback)
+#define MC_CARD_FORMATTED   0x08    // set by a mount, and cleared again when CARDMountAsync finds another
+                                    // encoding or CARDCheckAsync a broken card (MC_MountCard); cleared
+                                    // before a format and set when it succeeds (MC_FormatCard_Gc);
                                     // without it MC_CheckCardReady answers MC_ERR_UNFORMATTED
 #define MC_CARD_WRONGDEVICE 0x10    // CARD_RESULT_WRONGDEVICE: not a memory card
 #define MC_CARD_IOERROR     0x20    // CARD_RESULT_IOERROR
 #define MC_CARD_BROKEN      0x40    // CARD_RESULT_BROKEN
-#define MC_CARD_ENCODING    0x80    // CARD_RESULT_ENCODING, or a card with a non-ASCII encoding
+#define MC_CARD_ENCODING    0x80    // CARD_RESULT_ENCODING, or a card with a non-ANSI encoding
 
 // The game's memory card results (0 is success). Most are MC_Gc.c's translation of a CARD library
-// result, named after it: fn_8009CDA0, MC_CardOpen, fn_8009DFD8, fn_8009E130 and the others turn
+// result, named after it: MC_CardRename, MC_CardOpen, MC_CardCreate, MC_CardWrite and the others turn
 // CARD_RESULT_X into MC_ERR_X. The rest are the game's own.
 typedef enum MCError {
     MC_ERR_UNFORMATTED  = -1,   // MC_CheckCardReady: the card is not formatted
@@ -66,13 +71,15 @@ typedef enum MCError {
                                 // the save could not be read or found
     MC_ERR_NOREPLAY     = -16,  // the save has no such replay, or there is no save to replace one in
     MC_ERR_REPLAYSFULL  = -17,  // every replay in the save is taken
-    MC_ERR_BADDATA      = -18,  // the file read back is not a good save (the wrong size or
-                                // attributes, or MC_SaveGameIsValid rejects it)
+    MC_ERR_BADDATA      = -18,  // the file read back is not a good save (MC_LoadFile finds its comment or
+                                // images out of place, or MC_SaveGameIsValid rejects it); also a bad
+                                // position (MC_SeekFile) and most of the EA Sports Bio library's errors
     MC_ERR_MOUNTED      = -22,  // MC_MountCard: the card was mounted already (callers treat it as 0,
                                 // but do not unmount after)
     MC_ERR_NOPERM       = -23,  // CARD_RESULT_NOPERM
     MC_ERR_BROKEN       = -24,  // CARD_RESULT_BROKEN
-    MC_ERR_IOERROR      = -25,  // CARD_RESULT_IOERROR; the card is then marked damaged (gbMCCardIOError)
+    MC_ERR_IOERROR      = -25,  // CARD_RESULT_IOERROR; MC_RefreshCardState, MC_WriteFile and
+                                // MC_CreateDirectory then set gbMCCardIOError
     MC_ERR_NOENT        = -26,  // CARD_RESULT_NOENT: no free directory entry
     MC_ERR_CANCELED     = -27,  // CARD_RESULT_CANCELED
     MC_ERR_UNKNOWN      = -28,  // any CARD result not handled
@@ -160,6 +167,10 @@ typedef enum MC_FileTypeE {
 } MC_FileTypeE;
 
 extern MC_ActionFnsT gMCFileTypeOps[MC_NUM_FILETYPES];
+extern s32 gMCCurrentFileType;          // the row of gMCFileTypeOps in use
+
+void MC_SetCurrentFileType(MC_FileTypeE eFileType);
+s32  MC_CallActionFnMemoryRequired(MC_ArgsMemoryRequiredT* pArgs);
 
 // The save file's names on the card, the second a backup copy.
 #define MC_FILE_NAME    "BASLUS-20757"
@@ -167,6 +178,8 @@ extern MC_ActionFnsT gMCFileTypeOps[MC_NUM_FILETYPES];
 #define MC_DIR_NAME     "../BASLUS-20757"   // stands for the save file
 
 #define MC_BUFFER_SIZE  0x50000     // one save file image in memory
+#define MC_SECTOR_SIZE  0x2000      // the only card sector size the game takes: a block
+#define MC_SAVE_NUM_BLOCKS  (MC_BUFFER_SIZE / MC_SECTOR_SIZE)   // the blocks the save file fills
 
 // The third character of a save's mark: its version. A profile loaded from an older save gets its
 // Create-A-Player data reset.
@@ -265,18 +278,18 @@ void MC_Init(void);
 void MC_DeInit(void);
 void MC_Connect(void);
 void MC_Disconnect(void);
-// The space a save of kind nKind (MC_FileTypeE) needs: compared with
-// GolfMemCard_t.nFreeBlocks. arg2 is not used.
-s32  MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind);
-s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
-s32  MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot);
-s32  MC_GetEASBFilesNeeded(s32 nPort, s32 nSlot); // new files an EA Sports Bio save needs (0 or 1)
-s32  MC_FileExists(s32 nPort, s32 nSlot, const char* pName);
-s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or MC_ERR_MOUNTED when it was already
-s32  MC_UnmountCard(s32 nPort, s32 nSlot);     // unmount it
-void fn_8009DCEC(s32 nPort, s32 nSlot);
-s32  MC_GotoDirectory(s32 nPort, s32 nSlot, const char* pName);
-s32  MC_LoadFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen);  // read a file
+// The blocks a save of kind eType needs on the card, to compare with GolfMemCard_t.nFreeBlocks; 0 when its
+// file is there already. id is not used.
+s32  MC_BlocksNeededForSave(s32 port, s32 slot, s32 id, MC_FileTypeE eType);
+s32  MC_GetTotalBlocksNeeded(s32 port, s32 slot);
+s32  MC_GetSaveFilesNeeded(s32 port, s32 slot);
+s32  MC_GetEASBFilesNeeded(s32 port, s32 slot); // new files an EA Sports Bio save needs (0 or 1)
+s32  MC_FileExists(s32 port, s32 slot, const char* name);
+s32  MC_MountCard(s32 port, s32 slot);     // mount the card; 0, or MC_ERR_MOUNTED when it was already
+s32  MC_UnmountCard(s32 port, s32 slot);     // unmount it
+void MC_RefreshCardState(s32 port, s32 slot);
+s32  MC_GotoDirectory(s32 port, s32 slot, const char* directory);
+s32  MC_LoadFile(s32 port, s32 slot, const char* name, void* data, s32 size);  // read a file
 // Fill in the file's comment strings (szGameName, szComment), banner and icon.
 void MC_FillSaveFileHeader(char* pGameName, char* pComment, u8* pIcon, u8* pBanner);
 // Load and check the save file, or make it from a good backup: 0 when there is a good save, MC_ERR_BADDATA
@@ -317,8 +330,8 @@ s32  MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot);
 // 0 when the card can be used for files, else MC_ERR_NOTPRESENT, MC_ERR_UNFORMATTED (MC_CARD_FORMATTED is
 // clear: a mount sets it, unless the card is broken or its encoding stops the mount) or MC_ERR_NOTMOUNTED.
 s32  MC_CheckCardReady(s32 nPort, s32 nSlot);
-s32  fn_8009F728(int nPort);        // gbMCCardIOError[nPort] (the menus read it as a whole word)
-void         MC_ConnectCard(s32 nPort, s32 nSlot);
+s32  MC_GetCardIOError(int nPort);  // gbMCCardIOError[nPort] (the menus read it as a whole word)
+void         MC_ConnectCard(s32 port, s32 slot);
 s32          MC_NumEASaveGames(s32 nPort, s32 nSlot);
 
 // ---- MC.c ---------------------------------------------------------------------------------------
@@ -369,15 +382,15 @@ s32   MC_GetNumUser(MC_ArgsNumFilesOnCardT* spArgs);
 
 // ---- MC_Gc.c's CARD state (the CARD library itself is in core/card.h) ----------------------------
 
-extern CARDFileInfo gMCOpenFiles[127];  // the open files, by file number
-extern u8    gMCCardWorkArea[0xA000];   // the CARD library's work area (gpMCCardWorkArea points here)
+extern CARDFileInfo gMCOpenFiles[CARD_MAX_FILE];  // the open files, by file number
+extern u8    gMCCardWorkArea[CARD_WORKAREA_SIZE];  // what gpMCCardWorkArea points to
 extern void* gpMCCardWorkArea;  // the CARD library's work area, given to CARDMountAsync
-extern CARDStat gMCFoundFiles[127];     // the directory entries MC_FindFiles found
+extern CARDStat gMCFoundFiles[CARD_MAX_FILE];     // the directory entries MC_FindFiles found
 extern s32   gMCNumFoundFiles;  // how many MC_FindFiles found
 extern u8    gbMCUnreadSeekFromStart; // the last position move (MC_SeekFile) was from the start
 extern s32   gMCCurrentFile;    // the file open through MC_OpenFile (-1: none)
 extern s32   gMCFilePosition;   // where the next MC_ReadFile read starts
 extern s32   gMCEASBFile;       // the file number of the EA Sports Bio file, when MC_OpenFile opens it
-extern s32   gMCUnreadOperationSize; // the size of the operation in progress (fn_8009CB9C)
+extern s32   gMCUnreadOperationSize; // the size of the operation in progress (MC_RecordOperationStart)
 
 #endif

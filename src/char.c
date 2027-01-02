@@ -141,7 +141,7 @@ TIKInit gIKInitSplit = { gIKChainParamsSplit, 2 };   // the same in split screen
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 CharSkinSet* gClubSkinSets[2] = { NULL, NULL };  // the clubs: one set, or one per view in split screen
 
-u64 gClubBoneIds[CLUBCLASS_NUM];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+u64 gClubBoneIds[CLUBCLASS_NUM];   // the club bones' packed names ("IGdriver", -, "IGputter", ...)
 Character* gCharacters[5];      // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
@@ -1323,8 +1323,8 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
 }
 
 // The front end's end callback of a texture load (the golfer that came in): passes the skins'
-// choices down to SKINCHOICE_DRAWN, puts the profile's logos on the model in use, and sets the menu's
-// bNewTextures (FE_SetNewTexturesFlag).
+// choices down to SKINCHOICE_DRAWN, puts the profile's logos on the model in use, and notes that the
+// textures are new (FE_SetNewTexturesFlag).
 void Character_EndLoadTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
@@ -1344,7 +1344,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     DynTexGroupT* pModel;
 
-    FE_SetTextureSwapState(1);
+    FE_SetTextureSwapState(CRAP_TEXSWAP_LOADING);
     pModel = pChar->apDynTex[1 - pChar->nCurDynTex];
     DynTex_Copy(pChar->apDynTex[pChar->nCurDynTex], pModel);
     pChar->pDynTex = pModel;
@@ -1376,7 +1376,7 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
 
     if (FE_IsTextureSwapDue()) {
         FE_SetTextureSwapDue(0);
-        FE_SetTextureSwapState(0);
+        FE_SetTextureSwapState(CRAP_TEXSWAP_DONE);
         pChar->nCurDynTex = 1 - pChar->nCurDynTex;
         pModel = pChar->apDynTex[pChar->nCurDynTex];
         Character_CopySkinChoices1To0(pChar);
@@ -1395,7 +1395,7 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
 // (FE_GetDelayTextureSwap), swaps now.
 void Character_EndSwapTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
-    FE_SetTextureSwapState(2);
+    FE_SetTextureSwapState(CRAP_TEXSWAP_LOADED);
     FE_SetTextureSwapDue(1);
     if (FE_GetDelayTextureSwap() == 0) {
         Character_ExecuteTextureSwapFE(pChar);
@@ -2788,7 +2788,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
     Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
-    pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
+    pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, FESKA_DISPLAY, SKAEMOTION_NEUTRAL, NULL);
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;
@@ -2915,18 +2915,18 @@ void Character_RequestClothesUpdateFE(int n) {
 
 // Each frame in the create-a-player mode (game type 3): for every flag
 // Character_RequestClothesUpdateFE set, once the shown golfer (gpCrAPState->pShown) is ready
-// (bLoaded), the menu golfer's state machine is not in state 4 and nothing holds it
-// (FE_IsTextureSwapDone), the flag is cleared and the running state aborted for state 4, which
+// (bLoaded), the menu golfer's state machine is not in its texture-swap state and no swap is under way
+// (FE_IsTextureSwapDone), the flag is cleared and the running state interrupted for that state, which
 // dresses the shown golfer again and swaps its textures (FE_StreamFunc_SwapTexturesInit).
 void Character_UpdateClothesFE(void) {
     int i;
 
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateFE[i] && gpCrAPState->pShown != NULL && gpCrAPState->pShown->bLoaded &&
-            FE_StreamGetCurrentState() != 4 && FE_IsTextureSwapDone()) {
+            FE_StreamGetCurrentState() != FESTREAM_SWAP_TEXTURES && FE_IsTextureSwapDone()) {
             gSession.bClothesUpdateFE[i] = 0;
             FE_StreamInterruptState();
-            FE_StreamSetNextState(4);
+            FE_StreamSetNextState(FESTREAM_SWAP_TEXTURES);
         }
     }
 }
@@ -3103,15 +3103,15 @@ u8 Character_IsHoldingBall(Character* pChar) {
 // Gives the character a created golfer's look from pChoices: its skins' choices
 // (SkinPart_ApplyBodyChoices), its 26 body sliders (aSliders) and its handedness (bLeftHanded non-zero:
 // left-handed, the model's bLeftHanded), the handedness except in the create-a-player mode (game
-// type 3) off its screens 1 and 4 (gpCrAPState->nScreenKind); then the skeleton is set up again
+// type 3) off CRAP_SCREEN_DIMMABLE and CRAP_SCREEN_NO_RELOAD; then the skeleton is set up again
 // from the model (Character_SetSkeleton).
 void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pChar, pChoices);
     CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
                                                   CRAP_NUM_SLIDERS, pChoices->aSliders,
                                                   &pChar->morphBlend);
-    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind
-        == 4) {
+    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == CRAP_SCREEN_DIMMABLE
+        || gpCrAPState->nScreenKind == CRAP_SCREEN_NO_RELOAD) {
         if (pChoices->bLeftHanded == 0) {
             Character_SetLeftHanded(pChar, 0);
         } else {
@@ -3184,8 +3184,9 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
 
 // Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
 // gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
-// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 in the demo
-// set-up, SESSION_DEMO_SETUP), each class's part variant and its head, shaft and grip sets; then
+// golfer's gGolferTable row found by its id nGolferId (row 7 itself for
+// CREATED_GOLFER_MODEL_MALE in the demo set-up, SESSION_DEMO_SETUP), each class's part variant and its
+// head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
 // menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
 // not used; nothing without a character or its club set.

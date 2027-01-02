@@ -42,6 +42,10 @@ enum {
 #define CREATED_GOLFER_MODEL_MALE   7
 #define CREATED_GOLFER_MODEL_FEMALE 29
 
+// The models (GolferData_t.modelID, Character.nGolferId) that wear a created golfer's look.
+#define CREATED_GOLFER_MODEL_MALE   7
+#define CREATED_GOLFER_MODEL_FEMALE 29
+
 // Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
 typedef enum PlayerCtrl_t {
     PLR_CONTROLLER_1a_e = 0,    // the console's four controller ports
@@ -631,7 +635,7 @@ typedef struct GAME_OPTIONS_t {
     u8   unkA[2];
     s32  nWeather;              // 0x0C  a WEATHER_e (game.h)
     s32  nWind;                 // 0x10  a WIND_e
-    s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
+    s32  nMenuOnlyChoice;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  a GREEN_SPEEDS_e, applied by Physics_SetGreenSpeedByType
     s32  nRough;                // 0x1C  a ROUGH_LENGTHS_e, applied by Physics_SetRoughLengthByType
     s32  nFairwaySpeed;         // 0x20  a FAIRWAY_SPEEDS_e, applied by Physics_SetFairwaySpeedByType;
@@ -686,9 +690,17 @@ typedef enum HighScoreRecord {
 #define RECORD_NUM_COURSE_KINDS     8   // the kinds kept per course and for all time
 #define RECORD_NUM_PLACES           5   // the places kept of each record, the best first
 #define RECORD_NUM_SKILLZONE_HOLES  3
-#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (HighScoreRecords_GetSkillZoneRecordType)
+#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (SkillZoneRecords)
 #define RECORD_NUM_LONG_DRIVE_HOLES 5
 #define RECORD_NUM_LONG_DRIVE_TYPES 2   // one per LONGDRIVE_VARIANT_*
+
+// Which target game a hole's RECORD_SKILLZONE table is for (gSession.aSkillZoneRecords's second index).
+typedef enum SkillZoneRecords {
+    SZ_RECORDS_TARGET = 0,              // GM_SkillZoneTarget_mode
+    SZ_RECORDS_TARGET_TO_TARGET = 1,    // GM_SkillZoneTargetToTarget_mode
+    SZ_RECORDS_TIMED = 2,               // GM_SkillZoneTimed_mode
+    SZ_RECORDS_NONE = 3                 // any other mode
+} SkillZoneRecords;
 
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
 // all-time records (aAllTimeRecords).
