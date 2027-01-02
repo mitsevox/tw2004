@@ -1117,6 +1117,7 @@ config.libs = [
             Object(Matching, "SitDevSignedValues.c"),
             Object(Matching, "uiArc.c"),
             Object(Matching, "FE_CrAPDB.c"),
+            Object(Matching, "fe_hints.c"),
             Object(Matching, "FE_CrAPMessages.c"),
             Object(Matching, "LLDynTex.c"),
             Object(Matching, "GameMode26.c"),

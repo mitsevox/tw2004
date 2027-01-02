@@ -366,7 +366,7 @@ order	area	file	task	scope	state
 358	Front end and UI	uiArc.c	pass	the whole file	done
 359	Front end and UI	FE_CrAPDB.c	chunk 1/3	FE_CrAP_InitModule .. FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID	done
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	done
-361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open
+361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_CrAP_IsAssetRemovable	open
 362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	open
 363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	done
 364	Front end and UI	uiProcessPolygon.c	pass	the whole file	done
@@ -400,4 +400,5 @@ order	area	file	task	scope	state
 391	Core services	LLInput.c	pass	the whole file	done
 392	Core services	ObjCounter.c	pass	the whole file	done
 393	Core services	RPN.c	pass	the whole file	done
+395	Front end and UI	fe_hints.c	pass	the whole file	open
 394	Save data	NGC/EASB/llEASB.c	pass	the whole file	open

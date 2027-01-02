@@ -222,6 +222,7 @@ char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	done	fa8a22df	claude-review
 event.c	open		
 fe_craputils.c	done	9b39ea5d	claude-review
+fe_hints.c	open		
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	done	9ab4c95c	claude-review
 globals.c	done	f2c298ad	claude-review

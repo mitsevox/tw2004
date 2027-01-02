@@ -8,8 +8,6 @@
 #include "dynobj.h"
 #include "game/modes/pgatour.h"
 #include "frontend/fe.h"
-#include "game/frontend.h"
-#include "frontend/uistudio.h"
 
 SwapField gCrAPAssetSwapFields[20] = {
     { 4, 4 },
@@ -128,7 +126,6 @@ static void FE_CrAP_ApplyAssetSets(FE_CrAP_Asset_t* asset, Skin* pSkin);
 static void FE_CrAP_ApplyAssetSetsToClubSkin(FE_CrAP_Asset_t* asset, Skin* pSkin);
 static void FE_CrAP_RemoveAssetParts(FE_CrAP_Asset_t* asset, Skin* pSkin);
 static void FE_CrAP_RemoveAssetSets(FE_CrAP_Asset_t* asset, Skin* pSkin);
-static int  FE_SetHintString(MsgArg* pArg, char* sz);
 
 // Allocates the database, empty until its stream objects load, and its tables.
 void FE_CrAP_InitModule(void) {
@@ -339,7 +336,7 @@ static void FE_CrAP_TurnOffAsset(FE_CrAP_Asset_t* asset) {
 
     FE_GetCurrentProfile();
     pLinkedAsset = sGetLinkedAsset(asset);
-    if (pLinkedAsset->itemSlot != -1) {
+    if (pLinkedAsset->itemSlot != CRAP_SLOT_NONE) {
         pSkin = gpCrAPState->pShown->pChar->pSkin;
         FE_CrAP_RemoveAssetParts(pLinkedAsset, pSkin);
         FE_CrAP_RemoveAssetSets(pLinkedAsset, pSkin);
@@ -474,7 +471,7 @@ static void FE_CrAP_TurnOnAsset(FE_CrAP_Asset_t* asset) {
     asset = sGetLinkedAsset(asset);
     gCrAPReplacedAsset = FE_CrAP_GetEquippedAsset(asset->itemSlot);
     gCrAPLastAppliedAsset = FE_CrAP_GetAssetIndexFromAsset(asset);
-    if (asset->itemSlot == -1) {
+    if (asset->itemSlot == CRAP_SLOT_NONE) {
         return;
     }
     category = asset->category;
@@ -1120,10 +1117,10 @@ int FE_CrAP_GetPartValue(s16 category, int subCategoryIndex, int entryNum, int n
     return asset->aPartValues[nValue];
 }
 
-// One of an entry's six colors, as RGBA bytes, for the menus (opaque black: no such entry). A color kind of
-// 0, 1 or 2 asks for the third, second or first color of the entry's first tint, looked up on a club's skin
-// (shafts and grips: the driver's for the "fwd_" sets, else the irons') or on the body's. Other kinds, a skin
-// without that tint and a golfer not made yet give the asset's own color.
+// One of an entry's six colors, as RGBA bytes, for the menus (opaque black: no such entry). A color from
+// the entry's first tint is looked up on a club's skin (shafts and grips: the driver's for the "fwd_"
+// sets, else the irons') or on the body's. Other colors, a skin without that tint and a golfer not made
+// yet give the asset's own color.
 void FE_CrAP_GetPartColorRGBA(s16 category, int subCategoryIndex, int entryNum, int nColor, u8* pColor) {
     char szSet[16];
     FE_CrAP_Asset_t* asset;
@@ -1142,7 +1139,7 @@ void FE_CrAP_GetPartColorRGBA(s16 category, int subCategoryIndex, int entryNum, 
         pColor[3] = 0xFF;
         return;
     }
-    if (asset->aColorKind[nColor] == -1 || asset->aColorKind[nColor] > 2) {
+    if (asset->aColorKind[nColor] == CRAP_COLOR_OWN || asset->aColorKind[nColor] > CRAP_COLOR_TINT_FIRST) {
         pColor[0] = asset->aColor[nColor][0];
         pColor[1] = asset->aColor[nColor][1];
         pColor[2] = asset->aColor[nColor][2];
@@ -1198,14 +1195,14 @@ void FE_CrAP_GetPartColorRGBA(s16 category, int subCategoryIndex, int entryNum, 
                 pColor[3] = asset->aColor[nColor][3];
                 return;
             }
-            if (asset->aColorKind[nColor] == 0) {
+            if (asset->aColorKind[nColor] == CRAP_COLOR_TINT_THIRD) {
                 pColor[0] = 255.0f * pOption[2][0];
                 pColor[1] = 255.0f * pOption[2][1];
                 pColor[2] = 255.0f * pOption[2][2];
                 pColor[3] = 0xFF;
                 return;
             }
-            if (asset->aColorKind[nColor] == 1) {
+            if (asset->aColorKind[nColor] == CRAP_COLOR_TINT_SECOND) {
                 pColor[0] = 255.0f * pOption[1][0];
                 pColor[1] = 255.0f * pOption[1][1];
                 pColor[2] = 255.0f * pOption[1][2];
@@ -1464,7 +1461,7 @@ int FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(s16 category, int sub
     return -1;
 }
 
-// An entry's asset is the one in its slot of the profile.
+// Whether an entry's asset, or the one it stands for, is in its slot of the profile.
 u8 FE_CrAP_IsItemEquipped(s16 category, int subCategoryIndex, int entryNum) {
     int subCat;
     int i;
@@ -1557,8 +1554,8 @@ u8 FE_CrAP_GetUnlockMessageFrom(s16 category, int subCategory, int entryNum, cha
     return 0;
 }
 
-// A club asset (a subcategory FE_CrAP_GetClubSkinsForAsset knows): put it on all six club skins, not only
-// the ones its subcategory uses. 0 when it is not a club asset or the golfer has no club skins.
+// Puts a club, a shaft or a grip on the skins of all six club classes, not only those its subcategory uses
+// (FE_CrAP_GetClubSkinsForAsset). 0 when the asset is none of these or there is no menu golfer with clubs.
 static u8 FE_CrAP_TryClubSwappingAsset(FE_CrAP_Asset_t* asset) {
     Skin* apSkins[6];
     int nSkins;
@@ -1582,8 +1579,8 @@ static u8 FE_CrAP_TryClubSwappingAsset(FE_CrAP_Asset_t* asset) {
     return 1;
 }
 
-// Puts the club skins an asset's subcategory goes on into apSkins; how many (0: not a club subcategory, or
-// no menu golfer with club skins). Shafts and grips go on all six.
+// Lists the club skins an asset's subcategory goes on in apSkins: all six for shafts and grips. How many
+// there are; 0 when it does not go on a club, or there is no menu golfer with clubs.
 static int FE_CrAP_GetClubSkinsForAsset(FE_CrAP_Asset_t* asset, Skin** apSkins) {
     char* szSubCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
 
@@ -1624,9 +1621,9 @@ static int FE_CrAP_GetClubSkinsForAsset(FE_CrAP_Asset_t* asset, Skin** apSkins) 
     return 0;
 }
 
-// A CRAP_CATEGORY_EQUIPMENT asset of the subcategory "balls": pass its ball's name (its first swap texture
-// node) to FE_QueueBallChange and store the ball's index (DynObj_GetGolfBallLogoIndex) in the profile's
-// nGolferBallLogo; 1 when done. 0 for any other asset, or when there is no menu golfer with club skins.
+// Gives the golfer a ball: its logo goes in the profile, and on the ball shown once the queued animation
+// starts. The asset's first swap texture node names the logo's texture. 0 when the asset is not a ball or
+// there is no menu golfer with clubs.
 static u8 FE_CrAP_TryBallSwappingAsset(FE_CrAP_Asset_t* asset) {
     char szName[16];
     char* szSubCategory;
@@ -1650,13 +1647,13 @@ static u8 FE_CrAP_TryBallSwappingAsset(FE_CrAP_Asset_t* asset) {
     return 0;
 }
 
-// Put the asset on a skin: each of its parts the skin has gets the asset's variant.
+// Changes the asset's parts on a skin: each one the skin has gets the asset's variant.
 static void FE_CrAP_ApplyAssetParts(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     int i;
     s32 nPart;
     s32 nVariant;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < CRAP_NUM_SWAPS; i++) {
         nPart = SkinPart_FindPart(pSkin, asset->swapParts[i]);
         nVariant = SkinPart_FindPartVariant(pSkin, nPart, asset->swapNodes[i]);
         if (nPart >= 0 && nVariant >= 0) {
@@ -1665,16 +1662,17 @@ static void FE_CrAP_ApplyAssetParts(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     }
 }
 
-// Put the asset's sets on a skin: each of its four sets the skin has gets the asset's variant and tint;
-// SkinPart_DropSetVariantTextures gets them too when SkinPart_GetChangeAllCopies is set.
+// Changes the asset's sets on a skin: each one the skin has gets the asset's variant and tint. When a
+// change goes to all copies of the skin's choices (SkinPart_GetChangeAllCopies), the set's textures are
+// dropped, to load again in the new tint.
 static void FE_CrAP_ApplyAssetSets(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     s32 nSet;
     s32 nVariant;
     s32 nOption;
     int i;
 
-    for (i = 0; i < 4; i++) {
-        nSet =SkinPart_FindSet(pSkin, asset->swapTextures[i]);
+    for (i = 0; i < CRAP_NUM_SWAPS; i++) {
+        nSet = SkinPart_FindSet(pSkin, asset->swapTextures[i]);
         nVariant = SkinPart_FindSetVariant(pSkin, nSet, asset->swapTextureNodes[i]);
         if (nSet >= 0 && nVariant >= 0) {
             nOption = SkinPart_FindSetOption(pSkin, nSet, nVariant, asset->swapTints[i]);
@@ -1687,8 +1685,8 @@ static void FE_CrAP_ApplyAssetSets(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     }
 }
 
-// FE_CrAP_ApplyAssetSets for a club skin: a set that has a "DefaultL" variant gets that one instead
-// when the profile's choices.bLeftHanded is 1.
+// FE_CrAP_ApplyAssetSets for a club's skin. For a left-handed golfer, a set that has a left-handed variant
+// ("DefaultL") gets that one instead.
 static void FE_CrAP_ApplyAssetSetsToClubSkin(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     s32 nSet;
     s32 nVariant;
@@ -1696,7 +1694,7 @@ static void FE_CrAP_ApplyAssetSetsToClubSkin(FE_CrAP_Asset_t* asset, Skin* pSkin
     s32 nOption;
     int i;
 
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < CRAP_NUM_SWAPS; i++) {
         nSet = SkinPart_FindSet(pSkin, asset->swapTextures[i]);
         nVariant = SkinPart_FindSetVariant(pSkin, nSet, asset->swapTextureNodes[i]);
         nDefaultL = SkinPart_FindSetVariantByName(pSkin, nSet, "DefaultL");
@@ -1714,13 +1712,13 @@ static void FE_CrAP_ApplyAssetSetsToClubSkin(FE_CrAP_Asset_t* asset, Skin* pSkin
     }
 }
 
-// Take the asset's parts off a skin: each goes back to variant 0.
+// Puts the asset's parts on a skin back to their first variant.
 static void FE_CrAP_RemoveAssetParts(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     int i;
     s32 nPart;
 
     if (asset != NULL) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < CRAP_NUM_SWAPS; i++) {
             nPart = SkinPart_FindPart(pSkin, asset->swapParts[i]);
             if (nPart >= 0) {
                 SkinPart_ChoosePartVariant(pSkin, nPart, 0);
@@ -1729,15 +1727,14 @@ static void FE_CrAP_RemoveAssetParts(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     }
 }
 
-// Take the asset's sets off a skin: each goes back to its "Defaults" variant (or variant 0 when it
-// has none). Nothing for a NULL asset.
+// Puts the asset's sets on a skin back to their "Defaults" variant, or their first when they have none.
 static void FE_CrAP_RemoveAssetSets(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     int i;
     int nSet;
     s32 nVariant;
 
     if (asset != NULL) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < CRAP_NUM_SWAPS; i++) {
             nSet = SkinPart_FindSet(pSkin, asset->swapTextures[i]);
             if (nSet >= 0) {
                 nVariant = SkinPart_FindSetVariantByName(pSkin, nSet, "Defaults");
@@ -1750,8 +1747,7 @@ static void FE_CrAP_RemoveAssetSets(FE_CrAP_Asset_t* asset, Skin* pSkin) {
     }
 }
 
-// How many of the assets in the profile's slots carry the sponsor's brand (gCrAPSponsorNames names the
-// brands).
+// How many of the assets the golfer wears are the sponsor's.
 int FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor) {
     s16 iSlot;
     int assetID;
@@ -1767,8 +1763,8 @@ int FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor) {
     return numItems;
 }
 
-// How many assets offered for the current gender unlock with lock mode (an FE_eCrAP_LockMode) and number
-// val: EASportsBio.c asks how many an EA Sports Bio level unlocks.
+// How many assets offered for the current gender unlock by lock mode (an FE_eCrAP_LockMode) with the number
+// val, such as those a new EA Sports Bio level unlocks.
 s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 mode, s32 val) {
     int i;
     int numItems = 0;
@@ -1783,8 +1779,7 @@ s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 mode, s32 val) {
 }
 
 // Copies the names of the first three assets offered for the current gender with lock mode and number val;
-// how many there are, up to 3. FE_CalendarPopups.c lists an event's rewards (CRAP_LOCK_RTE_AWARD) this
-// way.
+// how many there are, up to 3. The calendar lists a real-time event's rewards this way.
 s32 FE_CrAP_GetFirstThreeItemsWithLockModeAndVal(s32 mode, s32 val, char* itemName1, char* itemName2,
                                                  char* itemName3) {
     int i;
@@ -1810,11 +1805,12 @@ s32 FE_CrAP_GetFirstThreeItemsWithLockModeAndVal(s32 mode, s32 val, char* itemNa
     return numItems;
 }
 
-// The lowest lock number above val among the assets with lock mode, whatever their gender (-1: none):
-// EASportsBio.c's next bio level that unlocks something.
+// The lowest lock number above val among the assets with lock mode, whatever their gender (-1: none): the
+// next EA Sports Bio level that unlocks something.
 s32 FE_CrAP_GetNextUnlockVal(s32 mode, s32 val) {
     int i;
-    int nextVal = 999999999;
+    int aReallyBigNumber = 999999999;
+    int nextVal = aReallyBigNumber;
 
     for (i = 0; i < gpCrAPDB->nAssets; i++) {
         if (mode == gpCrAPDB->pAssets[i].gameModeLock_Id) {
@@ -1824,30 +1820,27 @@ s32 FE_CrAP_GetNextUnlockVal(s32 mode, s32 val) {
             }
         }
     }
-    if (nextVal == 999999999) {
+    if (nextVal == aReallyBigNumber) {
         return -1;
     }
     return nextVal;
 }
 
-// Fill the sponsorship records (gpCrAPSponsorshipItems, their count in gNumCrAPSponsorshipItems): for
-// each of the profile's 11 sponsorship slots (aSponsor) that is signed, one record per worn asset of
-// its sponsor, holding the sponsor, GameModeDriverPGATour_GetSponsorshipBonusCash of the slot and the
-// asset's name. Returns how many records there are.
+// Lists the worn assets of the sponsors the profile has signed with (gpCrAPSponsorshipItems), each with the
+// bonus it earns. How many there are.
 s32 FE_CrAP_CollectSponsorshipItems(void) {
-    s32 aAssets[64];
-    s16 nSlot;
+    s32 aAssets[CRAP_MAX_SPONSORSHIP_ITEMS];
+    s16 iSlot;
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s32* pBase = aAssets;
     int assetID;
     int i;
     int j;
     int nAssets = 0;
 
-    for (nSlot = 0; nSlot < CRAP_NUM_ITEM_SLOTS; nSlot++) {
-        assetID = FE_CrAP_GetEquippedAsset(nSlot);
-        if (assetID >= 0 && nAssets < 64) {
-            pBase[nAssets] = assetID;
+    for (iSlot = 0; iSlot < CRAP_NUM_ITEM_SLOTS; iSlot++) {
+        assetID = FE_CrAP_GetEquippedAsset(iSlot);
+        if (assetID >= 0 && nAssets < CRAP_MAX_SPONSORSHIP_ITEMS) {
+            aAssets[nAssets] = assetID;
             nAssets++;
         }
     }
@@ -1855,13 +1848,13 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
     for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (pProfile->aSponsor[i].bSigned) {
             for (j = 0; j < nAssets; j++) {
-                if (pProfile->aSponsor[i].nSponsor == gpCrAPDB->pAssets[pBase[j]].sponsorID) {
+                if (pProfile->aSponsor[i].nSponsor == gpCrAPDB->pAssets[aAssets[j]].sponsorID) {
                     gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].nSponsor
                             = pProfile->aSponsor[i].nSponsor;
                     gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].nBonusCash
                             = GameModeDriverPGATour_GetSponsorshipBonusCash(i);
                     strcpy(gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].szItemName,
-                           gpCrAPDB->pAssets[pBase[j]].szName);
+                           gpCrAPDB->pAssets[aAssets[j]].szName);
                     gNumCrAPSponsorshipItems++;
                 }
             }
@@ -1870,8 +1863,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
     return gNumCrAPSponsorshipItems;
 }
 
-// Copies sponsorship record itemID (FE_CrAP_CollectSponsorshipItems): its sponsor, its bonus and the
-// asset's name.
+// Copies item itemID of FE_CrAP_CollectSponsorshipItems' list: its sponsor, its bonus and its name.
 void FE_CrAP_GetSponsorshipItemInfo(int itemID, s16* sponsorID, s32* cashBonus, char* itemName) {
     *sponsorID = gpCrAPSponsorshipItems[itemID].nSponsor;
     *cashBonus = gpCrAPSponsorshipItems[itemID].nBonusCash;
@@ -1883,8 +1875,8 @@ void FE_CrAP_GetSponsorName(s16 sponsorID, char* name) {
     strcpy(name, gCrAPSponsorNames[sponsorID]);
 }
 
-// Counts a category's assets offered for the current gender: the locked ones (FE_CrAP_IsItemLocked), the
-// owned ones (aAssetOwned), those with their aAssetNew bit set and all of them.
+// Counts a category's assets offered for the current gender: the locked ones, those the profile owns, those
+// marked new and all of them.
 void FE_CrAP_GetCategoryInfo(s16 category, s32* numLocked, s32* numOwned, s32* numNew, s32* numTotal) {
     int i;
     SaveProfile* pProfile = FE_GetCurrentProfile();
@@ -1927,8 +1919,6 @@ s16 FE_CrAP_GetCategoryFromAssetID(int assetID) {
     return gpCrAPDB->pAssets[assetID].category;
 }
 
-// An asset's level, as FE_CrAP_GetPartLevelFromAssetIndex returns it; level 0 assets are owned from the
-// start. No range check on assetID.
 int FE_CrAP_GetLevelFromAssetID(int assetID) {
     return gpCrAPDB->pAssets[assetID].level;
 }
@@ -1943,8 +1933,8 @@ void FE_CrAP_GetAssetNameFromAssetID(int assetID, char* assetName) {
     strcpy(assetName, gpCrAPDB->pAssets[assetID].szName);
 }
 
-// Whether picking the equipped asset again takes it off (FE_CrAPMessages): yes for animations and the
-// assets of slots 2 and 4..14, no for the other slots.
+// Whether picking the asset in the menus while it is worn takes it off: animations, headwear, eyewear,
+// jewelry and the other slots below. Hair, faces and equipment, for example, can only be changed for others.
 u8 FE_CrAP_IsAssetRemovable(int assetID) {
     s16 itemSlot = FE_CrAP_GetAssetFromAssetIndex(assetID)->itemSlot;
 
@@ -1952,7 +1942,7 @@ u8 FE_CrAP_IsAssetRemovable(int assetID) {
         return 1;
     }
     switch (itemSlot) {
-    case 2:
+    case CRAP_SLOT_HEADWEAR:
     case 4:
     case 5:
     case 6:
@@ -1962,110 +1952,9 @@ u8 FE_CrAP_IsAssetRemovable(int assetID) {
     case 10:
     case 11:
     case 12:
-    case 13:
+    case CRAP_SLOT_EYEWEAR:
     case 14:
         return 1;
     }
     return 0;
-}
-
-// Send message nMsg with the value nA to the front end's handler (gpFrontEnd), when there is a
-// front end. The EA Sports Bio screens (EASportsBio.c) use this file's FE_SendHint senders; a
-// string value goes as a MsgString (FE_SetHintString).
-void FE_SendHintInt(int nMsg, s32 nA) {
-    MsgArg arg;
-
-    if (gpFrontEnd != NULL) {
-        arg.i = nA;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, (s32*)&arg);
-    }
-}
-
-// Send message nMsg with the value nA and the string szB to the front end's handler (gpFrontEnd),
-// when there is a front end.
-void FE_SendHintIntString(int nMsg, s32 nA, char* szB) {
-    MsgString str;
-    MsgArg args[2];
-
-    if (gpFrontEnd != NULL) {
-        args[0].i = nA;
-        args[1].p = &str;
-        FE_SetHintString(&args[1], szB);
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 2, (s32*)args);
-    }
-}
-
-// Send message nMsg with the value nA, the string szB and the value nC to the front end's handler
-// (gpFrontEnd), when there is a front end.
-void FE_SendHintIntStringInt(int nMsg, s32 nA, char* szB, s32 nC) {
-    MsgArg args[3];
-    MsgString str;
-
-    if (gpFrontEnd != NULL) {
-        args[0].i = nA;
-        args[1].p = &str;
-        FE_SetHintString(&args[1], szB);
-        args[2].i = nC;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 3, (s32*)args);
-    }
-}
-
-// Point the string value pArg holds at sz.
-static int FE_SetHintString(MsgArg* pArg, char* sz) {
-    ((MsgString*)pArg->p)->pStr = sz;
-    ((MsgString*)pArg->p)->nLen = strlen(sz);
-    return 0;
-}
-
-// Send message nMsg with the string sz to the front end's handler (note the string comes first); -1
-// when there is no front end, else 0.
-int FE_SendHintString(char* sz, int nMsg) {
-    MsgArg arg;
-    MsgString str;
-
-    if (gpFrontEnd == NULL) {
-        return -1;
-    }
-    arg.p = &str;
-    FE_SetHintString(&arg, sz);
-    UISProcessHint(gpFrontEnd->pHandler, nMsg, 1, (s32*)&arg);
-    return 0;
-}
-
-// Send message nMsg with the six values nA..nF and the float fG to the front end's handler
-// (gpFrontEnd), when there is a front end.
-void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, f32 fG) {
-    MsgArg args[7];
-
-    if (gpFrontEnd != NULL) {
-        args[0].i = nA;
-        args[1].i = nB;
-        args[2].i = nC;
-        args[3].i = nD;
-        args[4].i = nE;
-        args[5].i = nF;
-        args[6].f = fG;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 7, (s32*)args);
-    }
-}
-
-// Send message nMsg with the ten values nA..nJ to the front end's handler (gpFrontEnd), when
-// there is a front end.
-void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, s32 nG, s32 nH, s32 nI,
-                 s32 nJ) {
-    MsgArg args[10];
-
-    if (gpFrontEnd != NULL) {
-        args[0].i = nA;
-        args[1].i = nB;
-        args[2].i = nC;
-        args[3].i = nD;
-        args[4].i = nE;
-        args[5].i = nF;
-        args[6].i = nG;
-        args[7].i = nH;
-        args[8].i = nI;
-        args[9].i = nJ;
-        UISProcessHint(gpFrontEnd->pHandler, nMsg, 10, (s32*)args);
-    }
 }
