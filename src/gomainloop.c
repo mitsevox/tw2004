@@ -657,7 +657,8 @@ static void GO_vRenderInGame(void) {
                     && playerNum != CameraController_GetClippedShadow()
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
-                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pCharacterAnim, 0, 0);
+                    Shadow_DrawCharacterIntoTexture(gPlayers[playerNum].pCharacterAnim,
+                                                    SHADOW_MESH_GOLFERS, 0);
                 }
             }
         }
@@ -673,7 +674,7 @@ static void GO_vRenderInGame(void) {
                     && playerNum != CameraController_GetClippedShadow()
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
                     && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
-                    Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, 0, 0);
+                    Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, SHADOW_MESH_GOLFERS, 0);
                 }
             }
             if (!gSession.nSplitScreen) {
