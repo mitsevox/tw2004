@@ -1,11 +1,17 @@
 // UIStudio.c: the core of EA's UI Studio library, the menu screens' runtime. It sets the studio up in
-// one block of memory, loads, activates, draws and unloads screens, steps their animations and sends
-// the game's events to them.
+// one block of memory, loads, activates, draws and unloads screens, steps their rate functions and
+// sends events to them.
 
 #include "frontend/uistudio.h"
 
-// Runs the screen file's start entries that have not run yet, then every handler under node
-// idxControl; a handler run with UISPLUGIN_INITIALIZE is marked as run.
+// As a load's nParams: the number of arguments is itself the argument UISLOAD_COUNT_PARAM.
+#define UISLOAD_COUNT_IN_PARAMS 0xFF
+#define UISLOAD_COUNT_PARAM 10
+
+// Sends FncID (UISPLUGIN_INITIALIZE or UISPLUGIN_SHUTDOWN) to the handlers of the objects of node idxControl
+// and of every node below it, and notes for each whether it is set up now. First it goes through the screen
+// file's static objects: each gets one UISPLUGIN_INITIALIZE, when its screen is first loaded, and never
+// UISPLUGIN_SHUTDOWN.
 static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
     UISControlT* pControl;
     u32 idxLayer;
@@ -42,7 +48,7 @@ static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxContro
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
                     if (pfnHandler != NULL) {
                         pfnHandler((u8*)pScreen->pScrData + *pObj->pData, FncID, 0, NULL, NULL);
-                        pObj->bInitialized = bInitCopy | bInit;  // fake match: an OR with its own copy
+                        pObj->bInitialized = bInitCopy | bInit;  // fake match: bInit ORed with its copy
                     }
                 }
             }
@@ -50,61 +56,60 @@ static void _ParseInitialize(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxContro
     }
 }
 
-// Looks under a node (contextType 8) or a group (contextType 7) for the one pTarget belongs to and records it
-// as pTarget's owner. Returns -1 when it is not found.
-static s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s32 contextType,
-                                void* pContext) {
+// Meant to find the node or layer whose info is *pTarget, in the node (contextType UISVISIBILITY_CONTROL) or
+// layer (UISVISIBILITY_LAYER) pContext and what is shown below it, to put it in *pTarget and to return
+// whether it is shown. But each info is compared with pTarget itself, so nothing is found: it returns -1.
+static s32 _DetermineVisibility(UISScreenT* pScreen, void** pTarget, s32 contextType, void* pContext) {
     UISControlT* pControl;
     UISLayerT* pLayer;
     UISObjT* pObj;
     u32 uIdxItems;
     u32 uNumItems;
     s32 iResult;
-    UISControlT* pLoop8;
-    UISControlT* pPrev8;
-    UISLayerT* pLoop7;
+    UISControlT* pLoopControl;
+    UISControlT* pThisControl;
+    UISLayerT* pLoopLayer;
 
     if (pTarget == NULL || pContext == NULL || pScreen == NULL) return -1;
     switch (contextType) {
-    case 8:
+    case UISVISIBILITY_CONTROL:
         pControl = pContext;
-        if (pControl->pControlInfo == pTarget) {
-            pTarget->IsVisible = pControl;
-            return pControl->pControlInfo->IsVisible != NULL;
+        if (pControl->pControlInfo == (void*)pTarget) {
+            *pTarget = pControl;
+            return pControl->pControlInfo->IsVisible != 0;
         }
-        if (pControl->pControlInfo != NULL && pControl->pControlInfo->IsVisible != NULL) {
+        if (pControl->pControlInfo != NULL && pControl->pControlInfo->IsVisible != 0) {
             uNumItems = pControl->NumLayers;
-            // fake match: redundant copies of pControl carried round the loop
-            pLoop8 = pControl;
+            // fake match: copies of pControl carried round the loop
+            pLoopControl = pControl;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
-                pPrev8 = pLoop8;
-                pLoop8 = pControl;
-                iResult = _DetermineVisibility(pScreen, pTarget, 7, pPrev8->Layers[uIdxItems]);
-                // fake match: a shift up and back down in 64 bits, which changes nothing
-                iResult = (s32)((s64)((u64)(u32)iResult << 32) >> 32);
+                pThisControl = pLoopControl;
+                pLoopControl = pControl;
+                iResult = _DetermineVisibility(pScreen, pTarget, UISVISIBILITY_LAYER,
+                                               pThisControl->Layers[uIdxItems]);
+                iResult = (s64)((u64)(u32)iResult << 32) >> 32;  // fake match: iResult unchanged
                 if (iResult != -1) return iResult;
             }
         }
         break;
-    case 7:
+    case UISVISIBILITY_LAYER:
         pLayer = pContext;
-        if (pLayer->pLayerInfo == pTarget) {
-            pTarget->IsVisible = pLayer;
-            return pLayer->pLayerInfo->IsVisible != NULL;
+        if (pLayer->pLayerInfo == (void*)pTarget) {
+            *pTarget = pLayer;
+            return pLayer->pLayerInfo->IsVisible != 0;
         }
-        if (pLayer->pLayerInfo != NULL && pLayer->pLayerInfo->IsVisible != NULL) {
+        if (pLayer->pLayerInfo != NULL && pLayer->pLayerInfo->IsVisible != 0) {
             uNumItems = pLayer->NumObjs;
-            // fake match: a redundant copy of pLayer carried round the loop
-            pLoop7 = pLayer;
+            // fake match: a copy of pLayer carried round the loop
+            pLoopLayer = pLayer;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
-                pObj = &pLoop7->Objs[uIdxItems];
-                pLoop7 = pLayer;
+                pObj = &pLoopLayer->Objs[uIdxItems];
+                pLoopLayer = pLayer;
                 if (pObj->PluginIndex == UISOBJ_LINK) {
-                    iResult = _DetermineVisibility(pScreen, pTarget, 8,
+                    iResult = _DetermineVisibility(pScreen, pTarget, UISVISIBILITY_CONTROL,
                                                    &pScreen->pScrData->Controls[pObj->nNode]);
-                    // fake match: the same shift and a 64-bit round trip, which change nothing
-                    iResult = (s32)((s64)((u64)(u32)iResult << 32) >> 32);
-                    iResult = (s32)(u64)(u32)iResult;
+                    iResult = (s64)((u64)(u32)iResult << 32) >> 32;  // fake match: iResult unchanged
+                    iResult = (u32)iResult;
                     if (iResult != -1) return iResult;
                 }
             }
@@ -114,8 +119,10 @@ static s32 _DetermineVisibility(UISScreenT* pScreen, UISControlInfoT* pTarget, s
     return -1;
 }
 
-// Runs every handler under a node (uChangeType 8) or a group (uChangeType 7) with UISPLUGIN_SET_VISIBILITY
-// and a pointer to uNewVisibility. Without bFirstPass, nodes and groups whose info has no owner are skipped.
+// Sends UISPLUGIN_SET_VISIBILITY, with uNewVisibility as its argument, to the handlers of the objects in the
+// node (uChangeType UISVISIBILITY_CONTROL) or layer (UISVISIBILITY_LAYER) pChange and below it. Hidden nodes
+// and layers are left out, but for pChange itself with bFirstPass. Nothing gets here, as
+// UISUpdateVisibility never finds its target.
 static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisibility, s32 uChangeType,
                              void* pChange, u8 bFirstPass) {
     UISControlT* pControl;
@@ -123,37 +130,38 @@ static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisib
     UISObjT* pObj;
     u32 uIdxItems;
     u32 uNumItems;
-    UISControlT* pLoop8;
-    UISControlT* pPrev8;
-    UISLayerT* pLoop7;
+    UISControlT* pLoopControl;
+    UISControlT* pThisControl;
+    UISLayerT* pLoopLayer;
 
     if (pInfo == NULL) return;
     if (pScreen == NULL || pChange == NULL) return;
     switch (uChangeType) {
-    case 8:
+    case UISVISIBILITY_CONTROL:
         pControl = pChange;
-        if (pControl->pControlInfo != NULL && (bFirstPass || pControl->pControlInfo->IsVisible != NULL)) {
+        if (pControl->pControlInfo != NULL && (bFirstPass || pControl->pControlInfo->IsVisible != 0)) {
             uNumItems = pControl->NumLayers;
-            // fake match: redundant copies of pControl carried round the loop
-            pLoop8 = pControl;
+            // fake match: copies of pControl carried round the loop
+            pLoopControl = pControl;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
-                pPrev8 = pLoop8;
-                pLoop8 = pControl;
-                _ParseVisibility(pInfo, pScreen, uNewVisibility, 7, pPrev8->Layers[uIdxItems], 0);
+                pThisControl = pLoopControl;
+                pLoopControl = pControl;
+                _ParseVisibility(pInfo, pScreen, uNewVisibility, UISVISIBILITY_LAYER,
+                                 pThisControl->Layers[uIdxItems], 0);
             }
         }
         break;
-    case 7:
+    case UISVISIBILITY_LAYER:
         pLayer = pChange;
-        if (pLayer->pLayerInfo != NULL && (bFirstPass || pLayer->pLayerInfo->IsVisible != NULL)) {
+        if (pLayer->pLayerInfo != NULL && (bFirstPass || pLayer->pLayerInfo->IsVisible != 0)) {
             uNumItems = pLayer->NumObjs;
-            // fake match: a redundant copy of pLayer carried round the loop
-            pLoop7 = pLayer;
+            // fake match: a copy of pLayer carried round the loop
+            pLoopLayer = pLayer;
             for (uIdxItems = 0; uIdxItems < uNumItems; uIdxItems++) {
-                pObj = &pLoop7->Objs[uIdxItems];
-                pLoop7 = pLayer;
+                pObj = &pLoopLayer->Objs[uIdxItems];
+                pLoopLayer = pLayer;
                 if (pObj->PluginIndex == UISOBJ_LINK) {
-                    _ParseVisibility(pInfo, pScreen, uNewVisibility, 8,
+                    _ParseVisibility(pInfo, pScreen, uNewVisibility, UISVISIBILITY_CONTROL,
                                      &pScreen->pScrData->Controls[pObj->nNode], 0);
                 } else if (pObj->PluginIndex < pInfo->NumPlugins) {
                     UISPluginFncT* pfnHandler = pInfo->Plugins[pObj->PluginIndex].pFnc;
@@ -168,9 +176,10 @@ static void _ParseVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 uNewVisib
     }
 }
 
-// Hands node idxControl and every node it links to to the transform callback with operation action.
-// Operations 0 and 3 also reach groups whose info has no owner.
-static void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u32 idxControl) {
+// Calls the transform callback with action (UISTransformInit or UISTransformShutdown) for node idxControl and
+// every node below it, hidden ones included.
+static void _ParseTransforms(UISInfoT* pInfo, UISTransformAction action, UISScreenT* pScreen,
+                             u32 idxControl) {
     UISControlT* pControl;
     u32 idxLayer;
 
@@ -179,7 +188,7 @@ static void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u
         pInfo->pTransformFnc(action, &pControl->pControlInfo->Transform);
         for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
             UISLayerT* pLayer = pControl->Layers[idxLayer];
-            if (pLayer->pLayerInfo->IsVisible != NULL || action == UISTransformInit
+            if (pLayer->pLayerInfo->IsVisible != 0 || action == UISTransformInit
                 || action == UISTransformShutdown) {
                 u32 idxObj;
                 for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
@@ -193,8 +202,10 @@ static void _ParseTransforms(UISInfoT* pInfo, int action, UISScreenT* pScreen, u
     }
 }
 
-// Draws node idxControl and the nodes it links to: runs the screen file's start entries, then, if the
-// node is shown, draws its children with its own values folded into the studio's.
+// Sends FncID (UISPLUGIN_DRAW) to the handlers of the screen file's static objects and then, if node
+// idxControl is shown, to those of the objects in its shown layers and, through this function again, to every
+// node they link to. The node's transform is in force and its colors are combined with the studio's
+// meanwhile.
 static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, s32 FncID) {
     UISControlT* pControl;
     u32 idxLayer;
@@ -206,7 +217,7 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
     UISColorVectorT* pCurMultiplerVector;
     UISColorVectorT* pCurAdditiveVector;
 
-    // fake match: pScreen through a 64-bit round trip
+    // fake match: pScreen through s64 and back
     if (((UISScreenT*)(s64)(s32)pScreen)->pScrData != NULL) {
         pControl = &pScreen->pScrData->Controls[idxControl];
         for (idxObj = 0; idxObj < pScreen->pScrData->NumStaticObjects; idxObj++) {
@@ -220,9 +231,9 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
                 }
             }
         }
-        if (pControl->pControlInfo->IsVisible != NULL) {
+        if (pControl->pControlInfo->IsVisible != 0) {
             oldMultiplerVector = *UISGetColorMultipler();
-            // fake match: the pointer through a 64-bit round trip
+            // fake match: the pointer through s64 and back
             oldAdditiveVector = *(UISColorVectorT*)(s64)(s32)UISGetColorAdditive();
             pCurMultiplerVector = &pControl->pControlInfo->Transform.MultiplerFactor;
             pCurAdditiveVector = &pControl->pControlInfo->Transform.AdditiveFactor;
@@ -237,7 +248,7 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
             pInfo->pTransformFnc(UISTransformPush, &pControl->pControlInfo->Transform);
             for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
                 pLayer = pControl->Layers[idxLayer];
-                if (pLayer->pLayerInfo->IsVisible != NULL) {
+                if (pLayer->pLayerInfo->IsVisible != 0) {
                     for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
                         pObj = &pLayer->Objs[idxObj];
                         if (pObj->PluginIndex == UISOBJ_LINK) {
@@ -260,15 +271,16 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
     }
 }
 
-// Sends controller Channel's event EventID to node idxControl and, first, to the nodes it links to. A
-// node takes events only while its info has IsEnabled and CanHandleMessages set, except the studio's
-// own events (EventID -2 to -5 and -8 to -11). A linked node that answers with 1 gets the handler this
-// node has for it. Returns 2 as soon as a handler returns 2.
-s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
-               u32 EventID, u32 nParam, s32* pParam, u8* bIsControlActive) {
-    s32 uEventLoop;
-    u32 uEventPost;
-    s32 uEventPre;
+// Sends controller Channel's event EventID, with its arguments, to every node below node idxControl and then
+// to the node itself. A node that is switched off or takes no messages gets only some of the studio's own
+// events, and so do the nodes below it. When a linked node is switched on, this node's script for that
+// node's event runs too. *bIsControlActive gets whether this node is switched on. No script returns
+// UISPROCESS_HARDABORT, which would end the function at once.
+static s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl,
+                      u32 Channel, u32 EventID, u32 nParam, s32* pParam, s8* bIsControlActive) {
+    u32 nChannelLoop;
+    u32 nChannelPost;
+    u32 nChannelPre;
     UISControlT* pControl;
     s32 rVal;
     u32 idxMap;
@@ -279,30 +291,32 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
 
     rVal = 0;
     if (pScreen->pScrData == NULL || idxControl >= pScreen->pScrData->NumControls) return 0;
-    uEventPost = Channel;
+    nChannelPost = Channel;
     pControl = &pScreen->pScrData->Controls[idxControl];
     if ((pControl->pControlInfo->IsEnabled != 0 && pControl->pControlInfo->CanHandleMessages != 0) ||
-        EventID - (u32)-10 <= 2 || EventID - (u32)-5 <= 3 || EventID == (u32)-11) {
-        // fake match: uEventPre is Channel; the 64-bit OR only fills a dropped high word
-        uEventPre = (s32)((u64)(u32)Channel | ((u64)(u32)Channel << 32));
+        EventID == UISEVENT_IDLE || EventID == UISEVENT_SCREEN_PATCHED || EventID == UISEVENT_UPDATE ||
+        EventID == UISEVENT_SCREEN_DEACTIVATE || EventID == UISEVENT_SCREEN_ACTIVATE ||
+        EventID == UISEVENT_SCREEN_UNLOAD || EventID == UISEVENT_SCREEN_LOAD || EventID == UISEVENT_UNSENT) {
+        // fake match: nChannelPre is Channel; the OR only fills a high word that is dropped
+        nChannelPre = Channel | ((u64)Channel << 32);
         for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
             pMap = &pControl->Maps[idxMap];
-            uEventPost = Channel;  // fake match: set again to the same value
-            // fake match: uEventLoop is Channel too, through two more such ORs
-            uEventLoop = (s32)((u64)(u32)uEventPre | ((u64)(u32)idxMap << 32));
-            uEventLoop = (s32)((u64)(u32)uEventLoop | ((u64)(u32)idxMap << 32));
+            nChannelPost = Channel;  // fake match: set again to the same value
+            // fake match: nChannelLoop is Channel too, through two more such ORs
+            nChannelLoop = nChannelPre | ((u64)idxMap << 32);
+            nChannelLoop = nChannelLoop | ((u64)idxMap << 32);
             if (pMap->EventID == UISMAP_LINK) {
                 bLocalProcess = 0;
                 rVal = _ParseMaps(pInfo, pScreen, pStackInfo, pMap->nNode, Channel, EventID, nParam, pParam,
-                                  (u8*)&bLocalProcess);
+                                  &bLocalProcess);
                 if (bLocalProcess == 1) {
                     pcEvent = UISFindSubControlEventPC(pControl, (u16)pMap->nNode, EventID);
                     if (pcEvent != NULL) {
                         nRet = UISExecuteFnc(pInfo, pScreen, pControl->pControlInfo, pStackInfo, pcEvent,
-                                             nParam, pParam, 0, NULL, 1, uEventLoop, NULL);
-                        // fake match: nRet through a 64-bit shift up and back down and a round trip
-                        nRet = (s32)((s64)((u64)(u32)nRet << 32) >> 32);
-                        nRet = (u32)(s32)nRet;
+                                             nParam, pParam, 0, NULL, 1, nChannelLoop, NULL);
+                        // fake match: nRet unchanged, through u64 and u32
+                        nRet = (s64)((u64)(u32)nRet << 32) >> 32;
+                        nRet = (u32)nRet;
                         if (nRet == UISPROCESS_HARDABORT) return nRet;
                     }
                 }
@@ -310,16 +324,17 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
         }
         UISProcessThreadAction(pInfo, 1);
         pcEvent = UISFindEventPC(pControl, EventID);
-        // Events -6 and -7 go only to the node their third word names.
-        if ((EventID == (u32)-6 || EventID == (u32)-7)
+        // Only a script sends these two this way; they go only to the node whose info is their third
+        // argument.
+        if ((EventID == UISEVENT_CONTROL_ACTIVATE || EventID == UISEVENT_CONTROL_DEACTIVATE)
             && pControl->pControlInfo != (UISControlInfoT*)pParam[2]) {
             pcEvent = NULL;
         }
-        // fake match: rVal unchanged; the 64-bit OR only keeps Channel in use up to here
-        rVal = (s32)((u64)(s64)rVal | ((u64)(u32)Channel << 32));
+        // fake match: rVal unchanged; the OR only keeps Channel in use up to here
+        rVal = rVal | ((u64)Channel << 32);
         if (pcEvent != NULL) {
             rVal = UISExecuteFnc(pInfo, pScreen, pControl->pControlInfo, pStackInfo, pcEvent, nParam, pParam,
-                                 0, NULL, 1, uEventPost, NULL);
+                                 0, NULL, 1, nChannelPost, NULL);
         }
         if (rVal == UISPROCESS_HARDABORT) return rVal;
     }
@@ -327,12 +342,12 @@ s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, 
     return rVal;
 }
 
-// Runs the rate functions for MSElapsed milliseconds. Each running one steps once per MSRate ms: its
-// step script (if any) gives the step's scale, the variable moves by fStepValue times it, and once it
-// reaches fEndValue the function finishes and its done script (or the first node's event -14
-// handler) runs.
+// Runs the rate functions for MSElapsed ms, a step every MSRate ms. A step runs the function's script, if it
+// has one, and, if it drives a float, adds fStepValue to the float, times what the script returned (1 when
+// that is negative). At fEndValue the function is finished: its end script runs or, without one, the script
+// the screen's first node has for UISEVENT_RATEFNC_DONE.
 static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
-    u32 uMsCopy;
+    u32 nMSCopy;
     u32 numRateFncs;
     s32* pArg1;
     s32* pArg2;
@@ -350,10 +365,10 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
     UISParamT ReturnParam;
     s32 RateParams[3];
 
-    // fake match: uMsCopy is MSElapsed; the three 64-bit ORs only fill a dropped high word
-    uMsCopy = (u32)((u64)MSElapsed | ((u64)MSElapsed << 32));
-    uMsCopy = (u32)((u64)uMsCopy | ((u64)uMsCopy << 32));
-    uMsCopy = (u32)((u64)uMsCopy | ((u64)uMsCopy << 32));
+    // fake match: nMSCopy is MSElapsed; the three ORs only fill a high word that is dropped
+    nMSCopy = MSElapsed | ((u64)MSElapsed << 32);
+    nMSCopy = nMSCopy | ((u64)nMSCopy << 32);
+    nMSCopy = nMSCopy | ((u64)nMSCopy << 32);
     UISRemoveUnNessaryRateFncs(pInfo);
     pStackInfo = &pInfo->RateStack;
     pInfo->CriticalRegions |= UISINFO_RUNNING_RATEFNCS;
@@ -371,7 +386,7 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
             pArg1 = &RateParams[1];
             pArg2 = &RateParams[2];
         }
-        pRateFnc->MSCount += uMsCopy;
+        pRateFnc->MSCount += nMSCopy;
         iElapse = pRateFnc->MSCount - pRateFnc->MSLastCount;
         while (iElapse >= (s32)pRateFnc->MSRate) {
             iElapse -= pRateFnc->MSRate;
@@ -396,8 +411,8 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
             if (pRateFnc->AnimationData.iType != UIS_ACTION_NONE) {
                 pfModVal = UISGetActionPtrValue(pRateFnc->AnimationData.iType,
                                                 pRateFnc->AnimationData.pSubControlInfo);
-                // fake match: pfModVal through a 64-bit shift up and back down, which changes nothing
-                pfModVal = (f32*)(u32)((s64)((u64)(u32)pfModVal << 32) >> 32);
+                // fake match: pfModVal unchanged, through s64
+                pfModVal = (f32*)(u32)(((s64)(u32)pfModVal << 32) >> 32);
                 toTarg = pRateFnc->AnimationData.fStepValue;
                 if (fAcel < 0.0f) {
                     fAcel = 1.0f;
@@ -414,7 +429,7 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
                         UISExecuteFnc(pInfo, pScreen, pRateFnc->pControlInfo, pStackInfo,
                                       pRateFnc->AnimationData.pEndFnc, 1, RateParams, 0, NULL, 0, -1, NULL);
                     } else {
-                        pEndRateFncPC = UISFindEventPC(pScreen->pScrData->Controls, -14);
+                        pEndRateFncPC = UISFindEventPC(pScreen->pScrData->Controls, UISEVENT_RATEFNC_DONE);
                         if (pEndRateFncPC != NULL) {
                             RateParams[0] = pRateFnc->RateFncID;
                             UISExecuteFnc(pInfo, pScreen, pRateFnc->pControlInfo, pStackInfo, pEndRateFncPC,
@@ -429,22 +444,22 @@ static void _ParseRateFncs(UISInfoT* pInfo, u32 MSElapsed) {
     UISRemoveUnNessaryRateFncs(pInfo);
 }
 
-// Turns a file offset stored in a pointer field into the pointer.
-static inline void* UISFile_Fix(UISScrDataT* pFile, void* p) {
-    return (void*)((int)pFile + (int)p);
+// The pointer for a screen file's pointer field that still holds an offset from the file's start.
+static inline void* UISScrData_GetPointer(UISScrDataT* pScrData, void* pOffset) {
+    return (u8*)pScrData + (u32)pOffset;
 }
 
-// Fixes up a UI file the first time it is seen: every offset in it becomes a pointer, and each
-// link word names its Strings entry by pointer (0 when out of range). Returns 1, or -1 when the
-// file was already fixed up (its node table then lies after its start).
-// fake match: the file's address is copied through nBase1 to nBase6 by ORs with itself and 64-bit casts.
+// Turns the offsets in a screen file into pointers, once: afterwards Controls is a pointer past the file's
+// start. A word that StringPatchTable names gets the address of the Strings entry whose index it holds, or 0
+// when there is no such entry. Returns 1, or -1 when the file had been patched before.
+// fake match: nBase1 to nBase6 are all the file's address, through ORs with itself and 64-bit casts.
 static s32 PatchScrData(UISScrDataT* pNewBase) {
     u32 nOff;
     u32 nBase1;
     u32 idxControl;
     UISControlT* pControl;
     u32 idxLayer;
-    UISLayerT* pGroup;
+    UISLayerT* pLayer;
     u32 idxObj;
     UISObjT* pObj;
     u32 idxMap;
@@ -458,7 +473,7 @@ static s32 PatchScrData(UISScrDataT* pNewBase) {
     int nBase3;
 
     if ((u8*)pNewBase->Controls < (u8*)pNewBase) {
-        pNewBase->Controls = (UISControlT*)UISFile_Fix(pNewBase, pNewBase->Controls);
+        pNewBase->Controls = (UISControlT*)UISScrData_GetPointer(pNewBase, pNewBase->Controls);
         nBase1 = (u32)pNewBase;
         for (idxControl = 0, nOff = 0; idxControl < pNewBase->NumControls;
              nOff += sizeof(UISControlT), idxControl++) {
@@ -470,12 +485,12 @@ static s32 PatchScrData(UISScrDataT* pNewBase) {
             idxLayer = pControl->NumLayers;
             while (idxLayer-- != 0) {
                 pControl->Layers[idxLayer] = (UISLayerT*)(nBase1 + (u32)pControl->Layers[idxLayer]);
-                pGroup = pControl->Layers[idxLayer];
-                pGroup->pLayerInfo = (UISControlInfoT*)(nBase1 + (u32)pGroup->pLayerInfo);
-                pGroup->Objs = (UISObjT*)(nBase1 + (u32)pGroup->Objs);
-                idxObj = pGroup->NumObjs;
+                pLayer = pControl->Layers[idxLayer];
+                pLayer->pLayerInfo = (UISLayerInfoT*)(nBase1 + (u32)pLayer->pLayerInfo);
+                pLayer->Objs = (UISObjT*)(nBase1 + (u32)pLayer->Objs);
+                idxObj = pLayer->NumObjs;
                 while (idxObj-- != 0) {
-                    pObj = &pGroup->Objs[idxObj];
+                    pObj = &pLayer->Objs[idxObj];
                     if (pObj->PluginIndex != UISOBJ_LINK) {
                         pObj->bInitialized = 0;
                         pObj->pData = (u32*)(nBase2 + (u32)pObj->pData);
@@ -492,25 +507,26 @@ static s32 PatchScrData(UISScrDataT* pNewBase) {
             }
         }
         nBase4 = (u32)pNewBase;
-        pNewBase->Strings = (UISStringT*)UISFile_Fix(pNewBase, pNewBase->Strings);
+        pNewBase->Strings = (UISStringT*)UISScrData_GetPointer(pNewBase, pNewBase->Strings);
         idxStr = pNewBase->NumStrings;
         while (idxStr-- != 0) {
             pNewBase->Strings[idxStr].ptr =
                 (void*)((nBase4 | (u32)pNewBase) + (u32)pNewBase->Strings[idxStr].ptr);
         }
         nBase5 = (long)pNewBase;
-        pNewBase->StringPatchTable = (u32*)UISFile_Fix(pNewBase, pNewBase->StringPatchTable);
+        pNewBase->StringPatchTable = (u32*)UISScrData_GetPointer(pNewBase, pNewBase->StringPatchTable);
         idxPatch = pNewBase->NumPatchStrings;
         while (idxPatch-- != 0) {
-            u32* patchAddr = (u32*)((u8*)(nBase5 | (long)pNewBase) + pNewBase->StringPatchTable[idxPatch]);
-            if (*patchAddr < pNewBase->NumStrings) {
-                *patchAddr = (uptr)&pNewBase->Strings[*patchAddr];
+            UISStringT** patchAddr = (UISStringT**)((u8*)(nBase5 | (long)pNewBase)
+                                                     + pNewBase->StringPatchTable[idxPatch]);
+            if ((u32)*patchAddr < pNewBase->NumStrings) {
+                *patchAddr = &pNewBase->Strings[(u32)*patchAddr];
             } else {
-                *patchAddr = 0;
+                *patchAddr = NULL;
             }
         }
         nBase6 = (int)pNewBase;
-        pNewBase->StaticObjects = (UISObjT*)UISFile_Fix(pNewBase, pNewBase->StaticObjects);
+        pNewBase->StaticObjects = (UISObjT*)UISScrData_GetPointer(pNewBase, pNewBase->StaticObjects);
         idxControl = pNewBase->NumStaticObjects;
         while (idxControl-- != 0) {
             if (pNewBase->StaticObjects[idxControl].pData != NULL) {
@@ -523,27 +539,27 @@ static s32 PatchScrData(UISScrDataT* pNewBase) {
     return -1;
 }
 
-// The size of the block UISInit builds, for the given table sizes. The screen table has one
-// more entry's worth of room: the global script's record (pGlobalScript, a UISScreenT).
+// The size of the block UISInit sets up, for the given table sizes. The one screen more is the global
+// script's.
 // fake match: a 64-bit product for the screen table's size.
 u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
                   u32 RateStackSize) {
-    return sizeof(UISInfoT) + (u32)((s32)(MaxScreens + 1) * (s64)sizeof(UISScreenT)) +
+    return sizeof(UISInfoT) + (u32)((MaxScreens + 1) * (s64)sizeof(UISScreenT)) +
            MaxPlugins * sizeof(UISPluginT) + MaxRateFncs * sizeof(UISRateFncT) +
            MaxModals * sizeof(UISModalStackT) + (RateStackSize + StackSize) * sizeof(s32);
 }
 
-// Sets the studio up in the block at pInfo (UISGetMemSize bytes): the header, then each table in
-// turn, the global script's record and the two word stacks.
+// Sets the studio up in the block at pInfo (UISGetMemSize bytes): the UISInfoT, then the tables, the global
+// script's screen and the two stacks. The registered functions start as NULL, the error callback too.
 // fake match: optimization level 2 for this function only, copies of four parameters, three 64-bit products.
 #pragma optimization_level 2
 void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals, u32 StackSize,
              u32 RateStackSize, u32 MSPerTick) {
     u32 Offset;
     u32 nScreens = MaxScreens;
-    u32 nHandlers = MaxPlugins;
-    u32 nRateFns = MaxRateFncs;
-    u32 n60 = MaxModals;
+    u32 nPlugins = MaxPlugins;
+    u32 nRateFncs = MaxRateFncs;
+    u32 nModalRecords = MaxModals;
 
     Offset = sizeof(UISInfoT) + (u32)(nScreens * (u64)sizeof(UISScreenT));
     pInfo->InfoID = UIS_MAGIC;
@@ -552,26 +568,26 @@ void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u
     pInfo->MaxScreens = nScreens;
     pInfo->NumScreens = 0;
     pInfo->Screens = (UISScreenT*)(pInfo + 1);
-    pInfo->MaxPlugins = nHandlers;
+    pInfo->MaxPlugins = nPlugins;
     pInfo->NumPlugins = 0;
     pInfo->Plugins = (UISPluginT*)((u8*)pInfo + Offset);
-    Offset += nHandlers * sizeof(UISPluginT);
-    pInfo->MaxRateFncs = nRateFns;
+    Offset += nPlugins * sizeof(UISPluginT);
+    pInfo->MaxRateFncs = nRateFncs;
     pInfo->NumRateFncs = 0;
     pInfo->RateFncs = (UISRateFncT*)((u8*)pInfo + Offset);
-    Offset += (u32)(nRateFns * (u64)sizeof(UISRateFncT));
-    pInfo->MaxModals = n60;
+    Offset += (u32)(nRateFncs * (u64)sizeof(UISRateFncT));
+    pInfo->MaxModals = nModalRecords;
     pInfo->NumModals = 0;
     pInfo->ModalStack = (UISModalStackT*)((u8*)pInfo + Offset);
-    Offset += (u32)(n60 * (u64)sizeof(UISModalStackT));
+    Offset += (u32)(nModalRecords * (u64)sizeof(UISModalStackT));
     pInfo->pGlobalScript = (UISScreenT*)((u8*)pInfo + Offset);
     Offset += sizeof(UISScreenT);
     pInfo->pGlobalScript->bWaitingToBeUnloaded = 0;
     pInfo->pGlobalScript->ControllerDisable = -1;
-    pInfo->pGlobalScript->GroupID = 0xFFFF;
-    pInfo->pGlobalScript->ScreenID = 0xFFFF;
-    pInfo->pGlobalScript->ParentGroupID = 0xFFFF;
-    pInfo->pGlobalScript->ParentScreenID = 0xFFFF;
+    pInfo->pGlobalScript->GroupID = UISSCREEN_NONE;
+    pInfo->pGlobalScript->ScreenID = UISSCREEN_NONE;
+    pInfo->pGlobalScript->ParentGroupID = UISSCREEN_NONE;
+    pInfo->pGlobalScript->ParentScreenID = UISSCREEN_NONE;
     pInfo->pGlobalScript->pScrData = NULL;
     pInfo->EventStack.pStackStart = pInfo->EventStack.pStackCurrent = pInfo->EventStack.pStack =
         (s32*)((u8*)pInfo + Offset);
@@ -586,9 +602,9 @@ void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u
     pInfo->MSPerTick = MSPerTick;
     pInfo->ActiveScreenIdx = -1;
     pInfo->pMessageFnc = NULL;
-    pInfo->pShutdownScreenFnc = 0;
+    pInfo->pShutdownScreenFnc = NULL;
     pInfo->pTransformFnc = NULL;
-    pInfo->pLocalizeFnc = 0;
+    pInfo->pLocalizeFnc = NULL;
     pInfo->pLoadFnc = NULL;
     pInfo->pUnloadFnc = NULL;
     pInfo->pScreenActivatedFnc = NULL;
@@ -597,25 +613,25 @@ void UISInit(UISInfoT* pInfo, u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u
 }
 #pragma optimization_level reset
 
-// Unloads every screen, the last one first (event 1 with one argument, 0), then marks the
-// studio as no longer set up.
+// Unloads every screen, the last one in the table first, and marks the studio as no longer set up. Meanwhile
+// no screen is activated.
 void UISShutdown(UISInfoT* pInfo) {
     s32 idxScreen;
     UISScreenT* pScreen;
-    s32 nArg;
-    UISThreadGroupInfoT data;
-    u16 uGroup;
-    u16 uScreen;
+    s32 iValue;
+    UISThreadGroupInfoT ThreadInfo;
+    u16 nGroup;
+    u16 nScreen;
 
     pInfo->bShuttingDown = 1;
     for (idxScreen = pInfo->NumScreens - 1; idxScreen >= 0; idxScreen--) {
         pScreen = &pInfo->Screens[idxScreen];
-        uScreen = pScreen->ScreenID;
-        uGroup = pScreen->GroupID;
-        nArg = 0;
-        data.ScreenInfo.GroupID = uGroup;
-        data.ScreenInfo.ScreenID = uScreen;
-        UISAddThreadAction(uGroup, uScreen, pInfo, UISThreadAction_Unload, &data, 1, &nArg);
+        nScreen = pScreen->ScreenID;
+        nGroup = pScreen->GroupID;
+        iValue = 0;
+        ThreadInfo.ScreenInfo.GroupID = nGroup;
+        ThreadInfo.ScreenInfo.ScreenID = nScreen;
+        UISAddThreadAction(nGroup, nScreen, pInfo, UISThreadAction_Unload, &ThreadInfo, 1, &iValue);
         UISProcessThreadAction(pInfo, 0);
     }
     pInfo->InfoID = 0;
@@ -639,65 +655,68 @@ void UISRegisterTransformFncs(UISInfoT* pInfo, UISTransformFncT* pTransformFnc) 
     pInfo->pTransformFnc = pTransformFnc;
 }
 
-void UISRegisterPluginFnc(UISInfoT* pInfo, s32 PluginIndex, UISPluginFncT* pPluginFnc) {
-    pInfo->Plugins[PluginIndex].pFnc = pPluginFnc;
+void UISRegisterPluginFnc(UISInfoT* pInfo, u32 PluginIndex, UISPluginFncT* pPluginFnc) {
+    UISPluginT* pPlugin;
+
+    pPlugin = &pInfo->Plugins[PluginIndex];
+    pPlugin->pFnc = pPluginFnc;
     pInfo->NumPlugins++;
 }
 
-// Brings back a screen that is already loaded: its rate functions are finished, its first node
-// is marked active again and it gets event -2 with the arguments (nParams 0xFF: the count is in
-// pParams[10]). Returns 0: nothing new was loaded.
+// Starts a screen that is already loaded again: ends its rate functions, switches its first node on and sends
+// it UISEVENT_SCREEN_LOAD with the arguments. Returns 0: nothing was loaded.
 static inline s32 _UISInternalReInitScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams,
                                            s32* pParams) {
     UISScreenT* pScreen;
-    u32 i;
-    u32 n;
-    u8 bProcess;
+    u32 idx;
+    u32 numRateFncs;
+    s8 bProcess;
 
-    i = UISFindScreen(pInfo, GroupID, ScreenID);
-    pScreen = &pInfo->Screens[i];
+    idx = UISFindScreen(pInfo, GroupID, ScreenID);
+    pScreen = &pInfo->Screens[idx];
     UISRemoveUnNessaryRateFncs(pInfo);
     pInfo->CriticalRegions |= UISINFO_RUNNING_RATEFNCS;
-    n = pInfo->NumRateFncs;
-    for (i = 0; i < n; i++) {
-        if (pInfo->RateFncs[i].pScreen == pScreen) {
-            pInfo->RateFncs[i].State = UISRATE_UNLOAD;
+    numRateFncs = pInfo->NumRateFncs;
+    for (idx = 0; idx < numRateFncs; idx++) {
+        if (pInfo->RateFncs[idx].pScreen == pScreen) {
+            pInfo->RateFncs[idx].State = UISRATE_UNLOAD;
         }
     }
     pInfo->CriticalRegions &= ~UISINFO_RUNNING_RATEFNCS;
     UISRemoveUnNessaryRateFncs(pInfo);
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
     bProcess = 0;
-    if (nParams == 0xFF) {
-        nParams = pParams[10];
+    if (nParams == UISLOAD_COUNT_IN_PARAMS) {
+        nParams = pParams[UISLOAD_COUNT_PARAM];
     }
     pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-    _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -2, nParams, pParams, &bProcess);
+    _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, UISEVENT_SCREEN_LOAD, nParams, pParams, &bProcess);
     pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     return 0;
 }
 
-// Loads a screen and makes it the newest in the table, with ParentGroupID and ParentScreenID as the
-// screen to go back to. Its UI file is fixed up (event -9 when that was its first time), its
-// nodes are set up and it gets event -2 with the arguments. A loaded screen is brought back
-// instead. Returns 0 when the load callback gave nothing or the screen was already loaded.
+// Loads a screen at the end of the table, with ParentGroupID and ParentScreenID as the screen to go back to
+// when it is unloaded. The load callback gives its file, which is patched on its first load; then the objects
+// are set up, the first node is switched on and gets UISEVENT_SCREEN_PATCHED, and after the transforms
+// UISEVENT_SCREEN_LOAD with the arguments. A loaded screen is started again instead. Returns whether a screen
+// was loaded.
 s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 ParentGroupID, u16 ParentScreenID,
                           u8 nParams, s32* pParams) {
     u32 idxScreen;
-    void* pLoadScreen;
+    UISScrDataT* pLoadScreen;
     UISScreenT* pScreen;
     s32 bNotLoaded;
-    u8 bProcess;
+    s8 bProcess;
 
-    // fake match: NumScreens and idxScreen go through s64 and back, here and below.
+    // fake match: NumScreens and idxScreen go through s64 and back, here and below
     idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
     if (idxScreen < (u32)(s64)(s32)pInfo->NumScreens) {
         return _UISInternalReInitScreen(pInfo, GroupID, ScreenID, nParams, pParams);
     }
     pLoadScreen = pInfo->pLoadFnc(GroupID, ScreenID);
     if (pLoadScreen == NULL) return 0;
-    pInfo->NumScreens = (u32)(s64)(s32)(pInfo->NumScreens + 1);
-    pScreen = &pInfo->Screens[(u32)(s64)(s32)idxScreen];
+    pInfo->NumScreens = (s64)(s32)(pInfo->NumScreens + 1);
+    pScreen = &pInfo->Screens[(s64)(s32)idxScreen];
     pScreen->GroupID = GroupID;
     pScreen->ScreenID = ScreenID;
     pScreen->ParentGroupID = ParentGroupID;
@@ -706,30 +725,29 @@ s32 UISInternalLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u16 Parent
     pScreen->bWaitingToBeUnloaded = 0;
     pScreen->pScrData = pLoadScreen;
     bNotLoaded = PatchScrData(pScreen->pScrData);
-    // fake match: bNotLoaded goes through a 64-bit shift up and back down.
-    bNotLoaded = (s32)((s64)((u64)bNotLoaded << 32) >> 32);
+    bNotLoaded = ((s64)bNotLoaded << 32) >> 32;  // fake match: bNotLoaded unchanged
     _ParseInitialize(pInfo, pScreen, 0, UISPLUGIN_INITIALIZE);
     pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
     if (bNotLoaded) {
         bProcess = 0;
         pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-        _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -9, 0, NULL, &bProcess);
+        _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, UISEVENT_SCREEN_PATCHED, 0, NULL, &bProcess);
         pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
     _ParseTransforms(pInfo, UISTransformInit, pScreen, 0);
     bProcess = 0;
-    if (nParams == 0xFF) {
-        nParams = pParams[10];
+    if (nParams == UISLOAD_COUNT_IN_PARAMS) {
+        nParams = pParams[UISLOAD_COUNT_PARAM];
     }
     pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-    _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -2, nParams, pParams, &bProcess);
+    _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, UISEVENT_SCREEN_LOAD, nParams, pParams, &bProcess);
     pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     return 1;
 }
 
-// Goes to a screen. A loaded one is brought back; otherwise it is loaded, and with bModal (forced
-// while ModalStack holds records) a ModalStack record is pushed for it that remembers the screen that was
-// current and the new screen's first node. Returns what UISInternalLoadScreen returned.
+// Loads a screen. In this game that is only the UI's first screen, with no other screen loaded and bModal 0:
+// the parts for a current screen, a loaded one and a modal one never run. Returns whether a screen was
+// loaded.
 static s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModal, u8 nParams, s32* pParams) {
     s16 iActiveGroup;
     UISModalStackT* pModal;
@@ -741,12 +759,12 @@ static s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModa
     u16 idxScreen;
     s32* pArgs;
 
-    // fake match: pArgs is pParams through a 64-bit shift up and back down.
+    // fake match: pArgs is pParams, through u64
     pArgs = (s32*)(u32)((u64)((u64)(u32)pParams << 32) >> 32);
     idxModal = 0;
     if (pInfo->NumScreens == 0 || pInfo->ActiveScreenIdx == -1) {
-        iActiveGroup = -1;
-        iActiveScreen = -1;
+        iActiveGroup = UISSCREEN_NONE;
+        iActiveScreen = UISSCREEN_NONE;
     } else {
         iActiveGroup = pInfo->Screens[pInfo->ActiveScreenIdx].GroupID;
         iActiveScreen = pInfo->Screens[pInfo->ActiveScreenIdx].ScreenID;
@@ -784,8 +802,8 @@ static s32 _UISInternalLoad(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 bModa
     return rVal;
 }
 
-// Makes pGlobalScriptData the studio's UI file (pGlobalScript->pScrData), fixing up its offsets unless it
-// already is that file. Returns whether the file can be used; a file that cannot is dropped.
+// Sets the file of the global script, whose scripts every screen's scripts can call, and patches it. Returns
+// whether there is one.
 u8 UISSetGlobalScript(UISInfoT* pInfo, UISScrDataT* pGlobalScriptData) {
     u8 bLoaded;
 
@@ -804,36 +822,36 @@ u8 UISSetGlobalScript(UISInfoT* pInfo, UISScrDataT* pGlobalScriptData) {
     return bLoaded;
 }
 
-// Goes to a screen: queued as event 0 while an event is being sent, at once otherwise.
+// Loads a screen. The game calls it only for the UI's first screen, as the UI opens, when no event is being
+// sent: the load is never queued. Returns whether a screen was loaded.
 // fake match: optimization level 2 for this function only, and copies of GroupID and ScreenID.
 #pragma optimization_level 2
 s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* pParams) {
     UISThreadGroupInfoT ThreadInfo;
-    u16 uGroup;
-    u16 uScreen;
+    u16 nGroup;
+    u16 nScreen;
 
-    uGroup = GroupID;
-    uScreen = ScreenID;
+    nGroup = GroupID;
+    nScreen = ScreenID;
     if (pInfo->CriticalRegions & UISINFO_SENDING_EVENT) {
-        ThreadInfo.ScreenInfo.GroupID = uGroup;
-        ThreadInfo.ScreenInfo.ScreenID = uScreen;
-        ThreadInfo.ScreenInfo.ParentGroupID = 0xFFFF;
-        ThreadInfo.ScreenInfo.ParentScreenID = 0xFFFF;
-        UISAddThreadAction(uGroup, uScreen, pInfo, UISThreadAction_Load, &ThreadInfo, nParams, pParams);
+        ThreadInfo.ScreenInfo.GroupID = nGroup;
+        ThreadInfo.ScreenInfo.ScreenID = nScreen;
+        ThreadInfo.ScreenInfo.ParentGroupID = UISSCREEN_NONE;
+        ThreadInfo.ScreenInfo.ParentScreenID = UISSCREEN_NONE;
+        UISAddThreadAction(nGroup, nScreen, pInfo, UISThreadAction_Load, &ThreadInfo, nParams, pParams);
     } else {
-        return _UISInternalLoad(pInfo, uGroup, uScreen, 0, nParams, pParams);
+        return _UISInternalLoad(pInfo, nGroup, nScreen, 0, nParams, pParams);
     }
     return 1;
 }
 #pragma optimization_level reset
 
-// Called before a screen is unloaded. If the last ModalStack record names the screen, it is dropped:
-// the screen it holds becomes current, and its paused script runs on with iRetVal on the top of its
-// stack. Returns 0 when an older record names the screen, or holds it: it cannot go yet.
+// Called before a screen is unloaded. If the last ModalStack record is the screen's, it is dropped: the
+// screen it holds is current again, and the script that waited there runs on with iRetVal as the answer.
+// Returns 0 when an older record names the screen or any record holds it: it must stay loaded for now.
 static u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal) {
     s32 nModals;
     UISModalStackT* pModalStack;
-    UISScreenT* pScreen;
     UISStackInfoT* pStackInfo;
     s32* pStackBase;
 
@@ -841,7 +859,7 @@ static u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32
     if (nModals > 0) {
         pModalStack = &pInfo->ModalStack[nModals - 1];
         if (pModalStack->ScreenID == ScreenID && pModalStack->GroupID == GroupID) {
-            // fake match: nModals - 1 goes through s64 and back.
+            // fake match: nModals - 1 goes through s64
             pInfo->NumModals = (s64)(nModals - 1);
             if (pModalStack->pScreen != NULL) {
                 pInfo->ActiveScreenIdx = UISFindScreen(pInfo, pModalStack->pScreen->GroupID,
@@ -866,29 +884,31 @@ static u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32
             while (nModals-- != 0) {
                 pModalStack = &pInfo->ModalStack[nModals];
                 if (pModalStack->ScreenID == ScreenID && pModalStack->GroupID == GroupID) return 0;
-                pScreen = pModalStack->pScreen;
-                if (pScreen != NULL && pScreen->ScreenID == ScreenID && pScreen->GroupID == GroupID) return 0;
+                if (pModalStack->pScreen != NULL && pModalStack->pScreen->ScreenID == ScreenID
+                    && pModalStack->pScreen->GroupID == GroupID) {
+                    return 0;
+                }
             }
         }
     }
     return 1;
 }
 
-// Unloads a screen. Screens that named it as their previous screen take its previous screen
-// instead; it gets event -1 and the type 9 events queued for it (UISThreadProcessHints), its nodes and rate
-// functions are dropped, the unload callback frees its data and the table closes up. With no
-// current screen left, its previous screen (or the last one) becomes current through event 3.
-// Returns 0 when UISInternalUnloadModal says the screen cannot go yet.
+// Unloads a screen, unless UISInternalUnloadModal says it must stay (the result is then 0). Screens that
+// would go back to it now go back to its own parent. It gets UISEVENT_SCREEN_UNLOAD, the hints queued under
+// it are sent, its objects, transforms and rate functions are closed down, the unload callback gets its file
+// and the table closes up. With no current screen left, its parent, or else the last screen, is the next one.
 u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal) {
     UISScreenT* pScreen;
-    UISScreenT* pSrc;
+    UISScreenT* pBeforeScreen;
+    UISScreenT* pAfterScreen;
     UISScreenT* pOther;
     u32 idxScreen;
     u16 idxParentScreenID;
     u16 idxParentGroupID;
     u32 idx;
     UISThreadGroupInfoT ThreadInfo;
-    u8 bProcess;
+    s8 bProcess;
     u32 nRateFnc;
 
     idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
@@ -909,7 +929,7 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
         }
         bProcess = 0;
         pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-        _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, -3, 0, NULL, &bProcess);
+        _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, -1, UISEVENT_SCREEN_UNLOAD, 0, NULL, &bProcess);
         pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
         UISThreadProcessHints(pInfo, GroupID, ScreenID);
         _ParseInitialize(pInfo, pScreen, 0, UISPLUGIN_SHUTDOWN);
@@ -925,19 +945,19 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
         pScreen->pScrData = NULL;
         pInfo->NumScreens--;
         for (; idxScreen < pInfo->NumScreens; idxScreen++) {
-            pScreen = &pInfo->Screens[idxScreen];
-            pSrc = &pInfo->Screens[idxScreen + 1];
-            memmove(pScreen, pSrc, sizeof(UISScreenT));
+            pBeforeScreen = &pInfo->Screens[idxScreen];
+            pAfterScreen = &pInfo->Screens[idxScreen + 1];
+            memmove(pBeforeScreen, pAfterScreen, sizeof(UISScreenT));
             idx = pInfo->NumModals;
             while (idx-- != 0) {
-                if (pInfo->ModalStack[idx].pScreen == pSrc) {
-                    pInfo->ModalStack[idx].pScreen = pScreen;
+                if (pInfo->ModalStack[idx].pScreen == pAfterScreen) {
+                    pInfo->ModalStack[idx].pScreen = pBeforeScreen;
                 }
             }
             idx = pInfo->MaxRateFncs;
             while (idx-- != 0) {
-                if (pInfo->RateFncs[idx].pScreen == pSrc) {
-                    pInfo->RateFncs[idx].pScreen = pScreen;
+                if (pInfo->RateFncs[idx].pScreen == pAfterScreen) {
+                    pInfo->RateFncs[idx].pScreen = pBeforeScreen;
                 }
             }
             if (idxScreen + 1 == pInfo->ActiveScreenIdx) {
@@ -967,7 +987,8 @@ u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetV
     return 1;
 }
 
-// Queues event 3 for a screen and runs the queue, unless an event is being sent right now.
+// Queues a screen to become the current one and runs the queue. The game calls it only for the UI's first
+// screen, as the UI opens, when no event is being sent.
 // fake match: optimization level 1 for this function only.
 #pragma optimization_level 1
 void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
@@ -982,32 +1003,32 @@ void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
 }
 #pragma optimization_level reset
 
-// Returns the current screen's group and screen IDs, 0xFFFF when there is no current screen.
+// Gives the current screen's group and screen IDs, UISSCREEN_NONE when there is no current screen.
 void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID) {
     if (pGroupID != NULL) {
-        *pGroupID = 0xFFFF;
+        *pGroupID = UISSCREEN_NONE;
         if (pInfo->ActiveScreenIdx != -1) {
             *pGroupID = pInfo->Screens[pInfo->ActiveScreenIdx].GroupID;
         }
     }
     if (pScreenID != NULL) {
-        *pScreenID = 0xFFFF;
+        *pScreenID = UISSCREEN_NONE;
         if (pInfo->ActiveScreenIdx != -1) {
             *pScreenID = pInfo->Screens[pInfo->ActiveScreenIdx].ScreenID;
         }
     }
 }
 
-// Runs the queued events, makes the screen named by the last ModalStack record current, then sends
-// controller Channel's Message to it, or to every screen when AllScreens is set. A screen that ignores
-// the controller (ControllerDisable) is skipped, except for controller 0's negative messages.
+// Runs the queued actions, makes the last modal screen, if there is one, the current screen, then sends the
+// current screen controller Channel's event Message, unless it ignores the controller (ControllerDisable).
+// The game sends only button events, which are not negative, and never to all screens.
 void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, u32 nParam, void* pParam, u8 AllScreens) {
     s32 idxModals;
     u32 idxScreen;
     u32 numScreens;
     UISScreenT* pScreen;
     s32 bDontProcessEvent;
-    u8 bProcess;
+    s8 bProcess;
 
     UISProcessThreadAction(pInfo, 0);
     idxModals = pInfo->NumModals - 1;
@@ -1035,16 +1056,16 @@ void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, u32 nParam, void
     }
 }
 
-// Sends Message to the current screen, or to every screen when AllScreens is set. UISEVENT_UPDATE
-// skips a screen that waits to be unloaded.
+// Sends Message to the current screen, or to every screen with AllScreens, whether or not it ignores the
+// controller. UISEVENT_UPDATE leaves out a screen that waits to be unloaded.
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
                               u32 nParam, void* pParam, u8 AllScreens) {
     u32 idxScreen;
     u32 numScreens;
     UISScreenT* pScreen;
-    u8 bProcess;
+    s8 bProcess;
 
-    // fake match: AllScreens goes through s8 and back.
+    // fake match: AllScreens goes through s8 and back
     if ((u8)(s32)(s8)AllScreens) {
         numScreens = pInfo->NumScreens;
         idxScreen = 0;
@@ -1062,8 +1083,8 @@ void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Ch
     }
 }
 
-// Runs the studio for NumTicks ticks, then updates every screen.
-void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks) {
+// Runs the rate functions for NumTicks ticks, then draws every screen in the table's order.
+void UISDrawObjects(UISInfoT* pInfo, u32 NumTicks) {
     u32 ticks;
     u32 idxScreen;
     u32 numScreens;
@@ -1074,16 +1095,17 @@ void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks) {
     _ParseRateFncs(pInfo, ticks);
     numScreens = pInfo->NumScreens;
     for (idxScreen = 0; idxScreen < numScreens; idxScreen++) {
-        _ParseObjects(pInfo, &pInfo->Screens[idxScreen], NULL, UISPLUGIN_DRAW);
+        _ParseObjects(pInfo, &pInfo->Screens[idxScreen], 0, UISPLUGIN_DRAW);
     }
 }
 
-// Runs the queued events, then sends event -10 to every screen, with uEvent as its Channel.
-void UISIdleProcess(UISInfoT* pInfo, u32 uEvent) {
+// Runs the queued actions, then sends UISEVENT_IDLE to every screen, with NumTicks where other events have
+// their controller.
+void UISIdleProcess(UISInfoT* pInfo, u32 NumTicks) {
     s32 idxScreen;
     s32 numScreens;
     UISScreenT* pScreen;
-    u8 bProcess;
+    s8 bProcess;
 
     UISProcessThreadAction(pInfo, 0);
     numScreens = pInfo->NumScreens;
@@ -1091,63 +1113,66 @@ void UISIdleProcess(UISInfoT* pInfo, u32 uEvent) {
         pScreen = &pInfo->Screens[idxScreen];
         bProcess = 0;
         pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-        _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, uEvent, -10, 0, NULL, &bProcess);
+        _ParseMaps(pInfo, pScreen, &pInfo->EventStack, 0, NumTicks, UISEVENT_IDLE, 0, NULL, &bProcess);
         pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
 }
 
-// Switches (bActivate) the node with info pControlInfo in a screen on or off and runs its scripts
-// for event -6 (on) or -7 (off), and those of the node that links to it by index. Switching one on
-// first switches off the one UISFindSiblingEnableControl finds set. The scripts get iDir and
-// pControlInfo's place in the list pTableEntry (-1 when not there).
+// Switches the node with info pControlInfo on (bActivate 1) or off and runs its script for that, and the
+// script of the node that has handlers for it. Before one is switched on, the first of its siblings that is
+// on, itself included, is switched off. The scripts get iDir and the node's place in the list pTableEntry (-1
+// without a list).
 void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISControlInfoT* pControlInfo,
-                                UISControlListT* pTableEntry, u16 uScreen, u16 uGroup) {
+                                UISControlListT* pTableEntry, u16 ScreenID, u16 GroupID) {
     u32 idxControl;
     UISScreenT* pScreen;
     UISControlT* pParentControls;
     UISControlT* pTarget;
     s32 nSlot;
-    void* pInfoAlias;
-    UISControlInfoT* pFind;
+    u32 uInfo;
     u32 idxEvent;
     s32 nEvent;
     u32 idxScreen;
     UISControlInfoT* pOldEnabled;
-    UISControlT* pCheck;
+    UISControlT* pControls;
     UISMapT* pMap;
     s32 idxMap;
-    s32 nNode16;
+    s32 nControl;
     void* pcEvent;
     u32 nControls;
     s32 aArgs[2];
 
     nSlot = -1;
-    idxScreen = UISFindScreen(pInfo, uGroup, uScreen);
+    idxScreen = UISFindScreen(pInfo, GroupID, ScreenID);
     pTarget = NULL;
     if (idxScreen >= pInfo->NumScreens) {
         return;
     }
     pScreen = &pInfo->Screens[idxScreen];
-    nEvent = bActivate == 1 ? -6 : -7;
+    if (bActivate == 1) {
+        nEvent = UISEVENT_CONTROL_ACTIVATE;
+    } else {
+        nEvent = UISEVENT_CONTROL_DEACTIVATE;
+    }
     idxControl = pScreen->pScrData->NumControls;
     while (idxControl-- != 0) {
-        pCheck = &pScreen->pScrData->Controls[idxControl];
-        if (pCheck->pControlInfo == pControlInfo) {
-            pTarget = pCheck;
+        pControls = &pScreen->pScrData->Controls[idxControl];
+        if (pControls->pControlInfo == pControlInfo) {
+            pTarget = pControls;
             break;
         }
     }
     pParentControls = NULL;
     nControls = pScreen->pScrData->NumControls;
-    // fake match: nNode16 is (s16)idxControl, set through s64 here and again by the inner loop's step.
-    nNode16 = (s16)(s64)idxControl;
+    // fake match: nControl is idxControl, set through s64 here and again in the inner loop's step
+    nControl = (s16)(s64)idxControl;
     while (nControls-- != 0) {
-        pCheck = &pScreen->pScrData->Controls[nControls];
-        for (idxMap = 0; idxMap < (s32)pCheck->NumMaps; idxMap++, nNode16 = (s16)idxControl) {
-            pMap = &pCheck->Maps[idxMap];
+        pControls = &pScreen->pScrData->Controls[nControls];
+        for (idxMap = 0; idxMap < (s32)pControls->NumMaps; idxMap++, nControl = (s16)idxControl) {
+            pMap = &pControls->Maps[idxMap];
             if (!(pMap->ControlIndex & (UISMAP_EVENT | UISMAP_HINT))
-                && (pMap->ControlIndex & UISMAP_CONTROL_MASK) == nNode16) {
-                pParentControls = pCheck;
+                && (pMap->ControlIndex & UISMAP_CONTROL_MASK) == nControl) {
+                pParentControls = pControls;
                 break;
             }
         }
@@ -1155,19 +1180,18 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
     if (bActivate == 1) {
         pOldEnabled = UISFindSiblingEnableControl(pScreen, pControlInfo);
         if (pOldEnabled != NULL) {
-            UISInternalActivateControl(pInfo, 0, 0, pOldEnabled, NULL, uScreen, uGroup);
+            UISInternalActivateControl(pInfo, 0, 0, pOldEnabled, NULL, ScreenID, GroupID);
         }
     }
     idxEvent = nEvent;
     pcEvent = UISFindEventPC(pTarget, idxEvent);
     pTarget->pControlInfo->IsEnabled = bActivate;
-    // fake match: pFind is pControlInfo, ORed with a copy of itself.
-    pInfoAlias = pControlInfo;
+    uInfo = (u32)pControlInfo;
     if (pTableEntry != NULL) {
-        pFind = (UISControlInfoT*)((uptr)pInfoAlias | (uptr)pControlInfo);
+        uInfo |= (u32)pControlInfo;  // fake match: uInfo is unchanged
         nSlot = pTableEntry->nList;
         while (nSlot-- != 0) {
-            if (pFind == (UISControlInfoT*)(pTableEntry->Offsets[nSlot] + (uptr)pScreen->pScrData)) {
+            if (uInfo == pTableEntry->Offsets[nSlot] + (u32)pScreen->pScrData) {
                 break;
             }
         }
@@ -1187,10 +1211,10 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
     }
 }
 
-// Activates (bActivate) a screen. With no ModalStack record open the current screen first gets event -5;
-// then, unless every screen is being unloaded, the screen becomes current, its first node is
-// switched on, the game hears of it (pScreenActivatedFnc) and it gets event -4. A screen waiting to be
-// unloaded is refused with a warning.
+// Makes a screen the current one. First, unless a modal screen is open, the screen that is current gets
+// UISEVENT_SCREEN_DEACTIVATE; while the studio shuts down, that is all. The new one's first node is shown and
+// switched on, and it gets UISEVENT_SCREEN_ACTIVATE. A screen that waits to be unloaded is refused with a
+// warning. bActivate is always 1, as nothing queues UISThreadAction_ScreenDeactivate.
 void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 ScreenID) {
     char strBuffer[512];
     UISScreenT* pScreen;
@@ -1198,7 +1222,7 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
 
     if (pInfo->NumModals == 0) {
         pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-        UIStudio_Send(pInfo, &pInfo->EventStack, 0, -5, 0, NULL, 0);
+        UISProcessInternalEvents(pInfo, &pInfo->EventStack, 0, UISEVENT_SCREEN_DEACTIVATE, 0, NULL, 0);
         pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
     }
     if (bActivate && !(u8)pInfo->bShuttingDown) {
@@ -1207,13 +1231,13 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
             pScreen = &pInfo->Screens[idxActiveScreen];
             if (pScreen->bWaitingToBeUnloaded == 0) {
                 pScreen->pScrData->Controls[0].pControlInfo->IsEnabled = 1;
-                pScreen->pScrData->Controls[0].pControlInfo->IsVisible = (void*)1;
+                pScreen->pScrData->Controls[0].pControlInfo->IsVisible = 1;
                 pInfo->ActiveScreenIdx = idxActiveScreen;
                 if (pInfo->pScreenActivatedFnc != NULL) {
                     pInfo->pScreenActivatedFnc(pScreen->GroupID, pScreen->ScreenID);
                 }
                 pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
-                UIStudio_Send(pInfo, &pInfo->EventStack, 0, -4, 0, NULL, 0);
+                UISProcessInternalEvents(pInfo, &pInfo->EventStack, 0, UISEVENT_SCREEN_ACTIVATE, 0, NULL, 0);
                 pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
             } else {
                 sprintf(strBuffer,
@@ -1227,20 +1251,20 @@ void UISInternalActivateScreen(UISInfoT* pInfo, u8 bActivate, u16 GroupID, u16 S
     }
 }
 
-// Meant to run _ParseVisibility on pTarget in pScreen when its switch is not yet as uNewVisibility
-// asks; _DetermineVisibility never finds the target, so nothing changes.
+// Meant to tell the objects in a control or layer (targType, a UISVISIBILITY_ value; pTarget, its info) that
+// it is shown or hidden when that changes. _DetermineVisibility never finds pTarget, so this does nothing.
 void UISUpdateVisibility(UISInfoT* pInfo, UISScreenT* pScreen, s32 targType, void* pTarget,
                          s32 uNewVisibility) {
     s32 iOldVisiblity;
-    s32 nOn;
+    s32 bShow;
 
     if (pScreen == NULL || pScreen->pScrData == NULL || pTarget == NULL) {
         return;
     }
-    // the address of pTarget itself is passed, which no node's info matches: the answer is always -1
-    iOldVisiblity = _DetermineVisibility(pScreen, (UISControlInfoT*)&pTarget, 8, pScreen->pScrData->Controls);
-    nOn = uNewVisibility != 0;
-    if (iOldVisiblity != -1 && iOldVisiblity != nOn) {
-        _ParseVisibility(pInfo, pScreen, nOn, targType, pTarget, 1);
+    iOldVisiblity = _DetermineVisibility(pScreen, &pTarget, UISVISIBILITY_CONTROL,
+                                         pScreen->pScrData->Controls);
+    bShow = uNewVisibility != 0;
+    if (iOldVisiblity != -1 && iOldVisiblity != bShow) {
+        _ParseVisibility(pInfo, pScreen, bShow, targType, pTarget, 1);
     }
 }
