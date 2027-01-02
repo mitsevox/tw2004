@@ -300,28 +300,28 @@ order	area	file	task	scope	state
 292	Rendering	GoFrameBuf.c	pass	the whole file	done
 293	Rendering	GoRenderSurface.c	pass	the whole file	done
 294	Rendering	GoFog.c	pass	the whole file	done
-295	Rendering	LLFont.c	pass	the whole file	open
+295	Rendering	LLFont.c	pass	the whole file	done
 296	Rendering	RenderAccessors.c	pass	the whole file	done
 297	Rendering	LLTexGrp.c	pass	the whole file	done
 298	Rendering	SunFlr_Gc.c	pass	the whole file	done
 299	Rendering	LLDisp_Gc.c	pass	the whole file	done
-300	Rendering	LLTex.c	pass	the whole file	open
+300	Rendering	LLTex.c	pass	the whole file	done
 301	Rendering	SFXGlow.c	pass	the whole file	done
 302	Rendering	GoCamera.c	pass	the whole file	done
-303	Rendering	LLObj_Gc.c	pass	the whole file	open
+303	Rendering	LLObj_Gc.c	pass	the whole file	done
 304	Rendering	UFont.c	pass	the whole file	done
-305	Rendering	GoLighting.c	pass	the whole file	open
+305	Rendering	GoLighting.c	pass	the whole file	done
 306	Rendering	UObject3D.c	pass	the whole file	done
 307	Rendering	GxUtil.c	pass	the whole file	done
-308	Rendering	GoRenderCtx_Gc.c	pass	the whole file	open
-309	Rendering	LLDynTex.c	pass	the whole file	open
+308	Rendering	GoRenderCtx_Gc.c	pass	the whole file	done
+309	Rendering	LLDynTex.c	pass	the whole file	done
 310	Rendering	GlowMgr.c	pass	the whole file	done
 311	Rendering	BallGlow.c	pass	the whole file	done
 312	Rendering	GoLightFogEnv.c	pass	the whole file	done
 313	Rendering	LLDisSt_Gc.c	pass	the whole file	done
 314	Rendering	GoBallShadow.c	pass	the whole file	done
 315	Rendering	goballfx.c	pass	the whole file	done
-316	Rendering	SunFlr.c	pass	the whole file	open
+316	Rendering	SunFlr.c	pass	the whole file	done
 317	Rendering	LLPrims_Gc.c	pass	the whole file	done
 318	Rendering	GoGreenGrid.c	pass	the whole file	open
 319	Rendering	DepthField.c	pass	the whole file	done
@@ -396,6 +396,6 @@ order	area	file	task	scope	state
 388	Unplaced	unsorted/sweep_800957B0.c	fold	prove its file and fold it in	done
 389	Unplaced	unsorted/sweep_80095744.c	fold	prove its file and fold it in	done
 390	Unplaced	unsorted/sweep_800957D8.c	fold	prove its file and fold it in	done
-391	Core services	LLInput.c	pass	the whole file	open
-392	Core services	ObjCounter.c	pass	the whole file	open
-393	Core services	RPN.c	pass	the whole file	open
+391	Core services	LLInput.c	pass	the whole file	done
+392	Core services	ObjCounter.c	pass	the whole file	done
+393	Core services	RPN.c	pass	the whole file	done
