@@ -170,14 +170,14 @@ static int  Lessons_PlayLine(int nGroup, int nCount);
 static void Lessons_ResetShot(int nPlayer);
 static void Lessons_Update(void);
 static void Lessons_JudgeShot(void);
-static u8   Lessons_HoleFinished(int nPlayer, u8 bCheck);
-static u8   Lessons_GameFinished(u8 bCheck);
+static u8   Lessons_HoleFinished(int PlayerID, u8 predict);
+static u8   Lessons_GameFinished(u8 predict);
 static void Lessons_EndGame(void);
 static void Lessons_SetHintPhase(int nPhase);
 static void Lessons_ShowSwingHint(u8 bShow, int nHint);
 static void Lessons_AskContinue(void);
 static void Lessons_HighlightHudItem(int nItem, int bOn);
-static void Lessons_StartLine(int nLine, int a);
+static void Lessons_StartLine(int nLine, TCommentPlayMode mode);
 
 // The mode's rules. They leave out what would disturb a lesson, and the ball's rolls are not random. The
 // options the lessons need are set until the mode ends.
@@ -918,7 +918,7 @@ static void Lessons_Update(void) {
 }
 
 // Whether the ball's flight gets its camera (CAMMODE_BALL_FLIGHT, STATEFUNC_SimulateInit): not in the
-// demonstrations from the tee, which are cut short at event 28 (Lessons_OnEvent).
+// demonstrations from the tee, which are cut short at kEventID_TopOfArc (Lessons_OnEvent).
 u8 Lessons_AllowFlightCamera(void) {
     if (GM_GetModeType() == GM_Lessons_mode && gLessonStep == LESSONSTEP_DEMO &&
         (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_POWER_BOOST ||
@@ -929,9 +929,8 @@ u8 Lessons_AllowFlightCamera(void) {
 }
 
 // The shot is over. The demonstration's only gets its closing line. A try is judged by what its lesson asks
-// for, the chip's by nothing, so it always passes: a length of 260 (else short), the right lie, curve,
-// power boost or spin (else missed, or a fault). With more than one of the three it is
-// LESSONSTEP_TRY_SEVERAL.
+// for, the chip's by nothing, so it always passes: 260 yards (else short), the right lie, curve, power boost
+// or spin (else missed, or a fault). With more than one of the three it is LESSONSTEP_TRY_SEVERAL.
 static void Lessons_JudgeShot(void) {
     u8 bShort = 0;
     u8 bMissed = 0;
@@ -953,7 +952,7 @@ static void Lessons_JudgeShot(void) {
         if (fLength < 260.0f) {
             bShort = 1;
         }
-        if (nLie != 1) {
+        if (nLie != LIE_FAIRWAY_e) {
             bFault = 1;
         }
         break;
@@ -968,32 +967,32 @@ static void Lessons_JudgeShot(void) {
         }
         break;
     case LESSON_PITCH:
-        if (nLie != LIE_GREEN_e && nLie != 12) {
+        if (nLie != LIE_GREEN_e && nLie != LIE_INCUP_e) {
             bMissed = 1;
         }
         break;
     case LESSON_SHORT_SWING:
-        if (nLie != LIE_GREEN_e && nLie != 12) {
+        if (nLie != LIE_GREEN_e && nLie != LIE_INCUP_e) {
             bMissed = 1;
         }
         break;
     case 80:            // no lesson has this number
-        if (nLie != LIE_GREEN_e && nLie != 12) {
+        if (nLie != LIE_GREEN_e && nLie != LIE_INCUP_e) {
             bMissed = 1;
         }
         break;
     case LESSON_FLOP:
-        if (nLie != LIE_GREEN_e && nLie != 12) {
+        if (nLie != LIE_GREEN_e && nLie != LIE_INCUP_e) {
             bMissed = 1;
         }
         break;
     case LESSON_PUNCH:
-        if (nLie != LIE_GREEN_e && nLie != 12) {
+        if (nLie != LIE_GREEN_e && nLie != LIE_INCUP_e) {
             bMissed = 1;
         }
         break;
     case LESSON_PUTT:
-        if (nLie != 12) {
+        if (nLie != LIE_INCUP_e) {
             bMissed = 1;
         }
         break;
@@ -1010,7 +1009,7 @@ static void Lessons_JudgeShot(void) {
         if (!gbLessonSpinUsed) {
             bMissed = 1;
         }
-        if (nLie != LIE_GREEN_e && nLie != 12) {
+        if (nLie != LIE_GREEN_e && nLie != LIE_INCUP_e) {
             bFault = 1;
         }
         break;
@@ -1041,16 +1040,16 @@ static void Lessons_JudgeShot(void) {
     }
 }
 
-// Asked first by event.c's handlers with their event number; nonzero blocks the event's usual work
-// (0 in other modes). Event 10 picks the crowd reaction sound (2 for a try from the tee, else 0); 29, the
-// first bounce, ends the spin hints; 28, the top of the arc, ends a demonstration from the tee; 32 and 34
-// end the shot, which is judged (Lessons_JudgeShot); 46 (spin) and 45 (a power boost tap) are noted for the
-// lessons about them. Events 20 and 21 are blocked except in the chip and putting lessons.
+// Told of an event by event.c's handlers; nonzero has most of them leave out their work, or part of it. 0 in
+// other modes. The hit picks the crowd's sound (one of its own for a try from the tee), the first bounce ends
+// the spin hints and the top of the arc ends a demonstration from the tee. The shot's end judges it, and spin
+// and power boost taps are noted for the lessons about them. The club, shot type and trajectory buttons are
+// held back, and so is moving the target nearer or farther, but for the chip and putting lessons.
 u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     if (!Lessons_IsRunning()) {
         return 0;
     }
-    if (nEvent == 10) {
+    if (nEvent == kEventID_HitBall) {
         if (gLessonStep == LESSONSTEP_DEMO) {
             Gaud_InitCrowdReactionSound(0, 0);
         } else if (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_HOOK ||
@@ -1061,60 +1060,65 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
         }
         return 0;
     }
-    if (nEvent == 29) {
+    if (nEvent == kEventID_FirstBounce) {
         gbLessonShowSpinHint = 0;
         return 0;
     }
-    if (nEvent == 28 && gLessonStep == LESSONSTEP_DEMO &&
+    if (nEvent == kEventID_TopOfArc && gLessonStep == LESSONSTEP_DEMO &&
         (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_POWER_BOOST ||
          gCurrentLesson == LESSON_HOOK || gCurrentLesson == LESSON_SLICE)) {
         Lessons_PlayLine(LESSONLINES_AFTER_DEMO, 1);
         gLessonStep = LESSONSTEP_DEMO_DONE;
         return 1;
     }
-    if (nEvent == 4) {
+    if (nEvent == kEventID_EndTurn) {
         return 1;
     }
-    if (nEvent == 32 || nEvent == 34) {
+    if (nEvent == kEventID_BallStop || nEvent == kEventID_OutOfBounds) {
         Lessons_JudgeShot();
         return 1;
     }
-    if (nEvent == 46) {
+    if (nEvent == kEventID_SpinnaSpinnaSpinna) {
         gbLessonSpinUsed = 1;
         return 1;
     }
-    if (nEvent == 45) {
+    if (nEvent == kEventID_TappaTappaTappa) {
         gbLessonBoostUsed = 1;
         return 1;
     }
-    if (gCurrentLesson == LESSON_PUTT && (nEvent == 20 || nEvent == 21)) {
+    if (gCurrentLesson == LESSON_PUTT &&
+        (nEvent == kEventID_MoveTargetForward || nEvent == kEventID_MoveTargetBack)) {
         return 0;
     }
-    if (gCurrentLesson == LESSON_CHIP && (nEvent == 20 || nEvent == 21)) {
+    if (gCurrentLesson == LESSON_CHIP &&
+        (nEvent == kEventID_MoveTargetForward || nEvent == kEventID_MoveTargetBack)) {
         return 0;
     }
-    if (nEvent == 13 || nEvent == 14 || nEvent == 15 || nEvent == 16 || nEvent == 17 || nEvent == 20 ||
-        nEvent == 21 || nEvent == 0 || nEvent == 1 || nEvent == 3 || nEvent == 6 || nEvent == 7) {
+    if (nEvent == kEventID_NextClub || nEvent == kEventID_PrevClub || nEvent == kEventID_NextShotType ||
+        nEvent == kEventID_PrevStance || nEvent == kEventID_NextStance ||
+        nEvent == kEventID_MoveTargetForward || nEvent == kEventID_MoveTargetBack ||
+        nEvent == kEventID_BeginHole || nEvent == kEventID_EndHole || nEvent == kEventID_BeginTurn ||
+        nEvent == kEventID_ShotSetup || nEvent == kEventID_PreSwing) {
         return 1;
     }
     return 0;
 }
 
-// The hole is over (pfnHoleFinished) once the lessons are done and LESSONSTEP_BREAK is past. nPlayer and
-// bCheck are unused.
-static u8 Lessons_HoleFinished(int nPlayer, u8 bCheck) {
+// The hole is over (pfnHoleFinished) once the lessons are done and LESSONSTEP_BREAK is past. The last try's
+// turn ends during that step, so it does not end the hole: LESSONSTEP_QUIT ends the round.
+static u8 Lessons_HoleFinished(int PlayerID, u8 predict) {
     if (gCurrentLesson == LESSON_ALL_DONE && gLessonStep != LESSONSTEP_BREAK) {
         return 1;
     }
     return 0;
 }
 
-// The game is over (pfnGameFinished) once the lessons are done. bCheck is unused.
-static u8 Lessons_GameFinished(u8 bCheck) {
+// The game is over (pfnGameFinished) once the lessons are done.
+static u8 Lessons_GameFinished(u8 predict) {
     return gCurrentLesson == LESSON_ALL_DONE;
 }
 
-// Game finished (pfnEndGame): one more game won in the EA Sports Bio.
+// Game finished (pfnEndGame): one more game won in the EA Sports Bio. LESSONSTEP_QUIT does not call it.
 static void Lessons_EndGame(void) {
     EASBio_IncrementGamesWon(1);
 }
@@ -1145,8 +1149,8 @@ u8 Lessons_IsLucky(int nPlayer) {
     return 0;
 }
 
-// Whether a CPU's shot may get spin from its aim error (AIBrain_ScrewItUp): in the lessons only in the spin
-// lesson; always in other modes.
+// Whether a CPU's shot may get spin from its distance and aim errors (AIBrain_ScrewItUp): in the lessons only
+// in the spin lesson; always in other modes.
 u8 Lessons_AllowCPUSpin(void) {
     if (GM_GetModeType() == GM_Lessons_mode && gCurrentLesson != LESSON_SPIN) {
         return 0;
@@ -1154,10 +1158,10 @@ u8 Lessons_AllowCPUSpin(void) {
     return 1;
 }
 
-// Is this one of the lessons' animations?
+// Whether the clip is a lesson's pre-shot clip, the try's or the demonstration's.
 u8 Lessons_IsLessonAnim(char* szName) {
     int i;
-    if (szName == 0) {
+    if (szName == NULL) {
         return 0;
     }
     for (i = 0; i < LESSON_ALL_DONE; i++) {
@@ -1175,8 +1179,8 @@ void Lessons_PauseMenuClosed(void) {
 }
 
 // The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup
-// (Lessons_StartGamePreData, which also puts golfer 1 in place of the golfer the front end just chose)
-// with player 0 on the first controller.
+// (Lessons_StartGamePreData, which also puts GOLFER_SUPERTIGER_e in place of the golfer just chosen) with
+// player 0 on the first controller.
 void Lessons_StartFromMenu(void) {
     Lessons_StartGamePreData();
     gPlayers[0].Controller = PLR_CONTROLLER_1a_e;
@@ -1203,7 +1207,7 @@ static void Lessons_HighlightHudItem(int nItem, int bOn) {
     GameMsg_Send2Ints(GAMEMSG_LESSON_HIGHLIGHT, nItem, bOn);
 }
 
-// Plays the coach's line nLine (commentary playlist 9); a is its play mode (TCommentPlayMode).
-static void Lessons_StartLine(int nLine, int a) {
-    Gaud_StartComment(9, nLine, a);
+// Plays the coach's line nLine, from the lessons' commentary playlist.
+static void Lessons_StartLine(int nLine, TCommentPlayMode mode) {
+    Gaud_StartComment(9, nLine, mode);
 }

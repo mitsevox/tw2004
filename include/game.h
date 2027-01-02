@@ -1234,7 +1234,7 @@ u8   Lessons_IsShortBackswingLesson(void);
 void Lessons_RestartLesson(void);
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);
-u8   Lessons_OnEvent(int nPlayer, int nEvent);  // nonzero: the event's usual work is blocked
+u8   Lessons_OnEvent(int nPlayer, int nEvent);  // nonzero: the handler leaves work out (event.c)
 void Lessons_ChooseQuit(void);
 void Lessons_ChooseContinue(void);
 u8   Lessons_IsLucky(int nPlayer);

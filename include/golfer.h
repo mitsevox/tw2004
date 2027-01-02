@@ -941,8 +941,8 @@ typedef struct GameState {
     void (*pfnRestartHole)(void);   // 0x224  the hole restarts (GM_RestartHole)
     void (*pfnSwingUpdate)(int nPlayer);    // 0x228  every frame of the swing state
                                 //        (STATEFUNC_SwingUpdate)
-    void (*pfnResetShot)(int nPlayer);  // 0x22C  after a re-plan (STATEFUNC_SwingUpdate,
-                                //        STATEFUNC_GreenMorphUpdate)
+    void (*pfnResetShot)(int nPlayer);  // 0x22C  INPUT_RESET_SHOT, after any re-plan
+                                //        (STATEFUNC_SwingUpdate, STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
                                 //        the place-ball state (GM_RenderBallTarget)
     u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be
