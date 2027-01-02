@@ -14,7 +14,7 @@
 #define POSTFX_COPY_WIDTH  256
 #define POSTFX_COPY_HEIGHT 224
 // The size gPostFxFocusTexture reads the shared screen copy at, and of the corner of the frame
-// PostFx_DrawFocusScreenCopy draws in. Only a focus with bBlur draws either, and no caller sets it.
+// PostFx_DrawFocusScreenCopy draws in, which only a focus with bBlur does, and no caller sets it.
 #define POSTFX_FOCUS_WIDTH  256
 #define POSTFX_FOCUS_HEIGHT 128
 
@@ -418,7 +418,8 @@ static void PostFx_RestoreViewForBlurring(int nField, Camera* pCamera) {
 
 // Draws a color over a view as a fan from (fCenterX, fCenterY), given as fractions of the view, to
 // its edges: clear at the center and thicker with the distance from it, up to the color's own alpha at
-// the corner of the screen farthest away. No caller sets bBlur, so the textured path never runs.
+// the corner of the screen farthest away. No caller sets bBlur, so the screen copy
+// under the fan is never drawn.
 static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, int nView, int nField) {
     f32 aVerts[POSTFX_FAN_NUM_VERTS][4];
     f32 aUVs[POSTFX_FAN_NUM_VERTS][4];
