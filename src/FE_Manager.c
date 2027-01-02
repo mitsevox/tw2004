@@ -225,7 +225,7 @@ void FE_PlayRTEMovie(void) {
 void FE_PlayLadderMovie(void) {
 }
 
-// Plays the intro movie before the menus open, except in the demo set-up.
+// Plays the intro movie before the menus open for the first time.
 void FE_PlayIntroMovies(void) {
     char tempMoviePath[64];
     if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
@@ -523,7 +523,7 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
 }
 
 // Whether a Create-A-Player asset is still locked for the profile: its lock mode says what unlocks it.
-// Nothing is locked in the demo set-up or once the code for PASSWORD_ALL_FREE was entered.
+// Nothing is locked once the code for PASSWORD_ALL_FREE was entered.
 u8 FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile) {
     int aItemPasswords[NUM_ITEM_PASSWORDS] = {PASSWORD_A, PASSWORD_B, PASSWORD_C, PASSWORD_D, PASSWORD_E};
     int totalNum = 0;
@@ -1135,8 +1135,8 @@ int FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 cat
 }
 
 // Puts on a random owned and unlocked choice from a subcategory (the first when none is) and returns it.
-// defaultPercent percent of the time it changes nothing and returns -1. In the demo set-up every choice can
-// be drawn, and the first one is put on instead of changing nothing.
+// defaultPercent percent of the time it changes nothing and returns -1. The demo set-up's branches never
+// run, as no code turns it on.
 int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
                                                     int defaultPercent) {
     int availableAssets[CRAP_MAX_AVAILABLE_ASSETS];
