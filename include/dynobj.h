@@ -208,8 +208,8 @@ typedef struct UObjMeshInfo {
 // The next three are a course object's (GoTerrain.c).
 #define UOBJMESH_F2_NOT_IN_SPLIT_SCREEN 0x08
 #define UOBJMESH_F2_ONE_LOD    0x40 // it has one level of detail
-#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view (Ter_DrawPostDrawObjects), and
-                                    // only up to Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
+#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view, and only up to
+                                    // Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
 // UObjMeshInfo.aFlags[3] of a course object's mesh: the three kinds of crowd. Kinds 1 and 2 have one
 // level of detail, fade as UOBJMESH_F0_CROWD and are drawn with the rest of the view even with
 // UOBJMESH_F2_POST_DRAW.

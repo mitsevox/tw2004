@@ -1179,7 +1179,7 @@ static void Ter_DrawObjects(void) {
 
 // Draws the post-draw terrain patches, each in every pass (bits 0..2 of uGroundFlags2) it takes part
 // in.
-void Ter_DrawPostDrawPatches(void) {
+void Ter_AddPostDrawTerrainToDisplayList(void) {
     u8 bFirst = 1;
     int i;
     int nPass;
@@ -1218,7 +1218,7 @@ void Ter_DrawPostDrawPatches(void) {
 
 // Draws the post-draw objects, then the nearby ones (fading in as the camera nears) without z
 // writes. gomainloop calls it after a view's scene, for views 0 and 1.
-void Ter_DrawPostDrawObjects(void) {
+void Ter_AddNearbyObjectsToDisplayList(void) {
     Ter_SetDrawState();
     Ter_DrawObjectList(gTerRenderer.pPostDrawItemsList, gTerRenderer.iPostDrawItems,
                        gTerRenderer.eObjectFilterMin,
@@ -2224,8 +2224,8 @@ void Ter_RenderGrass(void) {
 // Draws the grass list's patches of render pass nRenderPass that take part in the first pass (bit 0 of
 // uGroundFlags2), from the end of the list, one clip method at a time (clip mode 0 for method 0, 1 for
 // 1 and 2); then alpha test back on and z writes on. Ter_RenderGrass calls it with 0.
-// fake match: the one-pass loop over the passes (as in Ter_DrawPostDrawPatches) keeps the pass bit in
-// a register for the `and.` test of bit 0.
+// fake match: the one-pass loop over the passes (as in Ter_AddPostDrawTerrainToDisplayList) keeps
+// the pass bit in a register for the `and.` test of bit 0.
 static void Ter_DrawGrassPatches(int nRenderPass) {
     u8 bFirst = 1;
     int i;
