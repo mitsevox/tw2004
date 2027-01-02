@@ -1017,7 +1017,7 @@ static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnuse
         if (GM_IsSpeedGolfMode()) return;
     }
     if (pDraw->pObject->pParts != NULL) {
-        pDraw->eShaderObjectType = pDraw->pObject->pParts->eType;
+        pDraw->eShaderObjectType = pDraw->pObject->pParts->nType;
     }
     (*pCount)++;
 }

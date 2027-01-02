@@ -51,7 +51,7 @@ void SD_vShaderObject_Particle_Type_EndFrame(void) {
 
 // The create callback, called twice: first to allocate the system and give it the next run of
 // particles in the buffers, then to fill it in from its settings (the vectors kept / 256).
-void SD_vShaderObject_Particle_Dynamic_Init(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate) {
+void SD_vShaderObject_Particle_Dynamic_Init(ParticleObject* pObject, ParticleCreate* pCreate) {
     ParticleSystem* pSys;
 
     if (pCreate->bAlloc) {
@@ -107,7 +107,7 @@ void SD_vShaderObject_Particle_Dynamic_Init(SD_SShaderObject_Static* pObject, Pa
 
 // The close callback: the buffers' cursor goes back to the start of the system's run (also over
 // any runs given out after it, even while those are in use).
-void SD_vShaderObject_Particle_Dynamic_Close(SD_SShaderObject_Static* pObject) {
+void SD_vShaderObject_Particle_Dynamic_Close(ParticleObject* pObject) {
     ParticleSystem* pSys = pObject->pData;
 
     if (gpParticleBuffers->nNextParticle > pSys->nFirst) {
@@ -230,7 +230,7 @@ static void fn_80094534(f32 (*pMtx)[4], ParticleShape* pShape, ParticleVertex* p
 
 // The draw callback: the live particles of the buffer in use, in two runs when they wrap past the
 // end of the system's run.
-void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject) {
+void SD_vShaderObject_Particle_Dynamic_Render(ParticleObject* pObject) {
     int nBuf;
     u32 nLive;
     u32 nStart;
@@ -285,7 +285,7 @@ void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject) 
 // The buffer not being drawn is rebuilt from the one drawn last: its own live particles age by
 // fStep and those past the lifetime are dropped; then the particles the other buffer has beyond
 // them are carried over, aged by fCarried.
-static void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+static void fn_80094B84(ParticleObject* pObject, ParticleMsg* pMsg) {
     f32* pAge;
     u32 nStart;
     u32 i;
@@ -353,7 +353,7 @@ static void fn_80094B84(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 // Emits pMsg's particles after the live ones of the buffer not being drawn (at most as many as
 // fit, less one). Their ages run from fAgeSpread down; unless the settings' flag 0x1000 keeps a
 // slot whose fInitialAngle is not 1024, each gets a new position and velocity through the matrix.
-static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+static void fn_80094E34(ParticleObject* pObject, ParticleMsg* pMsg) {
     u32 i;
     u32 nTotal;
     ParticleSystem* pSys;
@@ -414,7 +414,7 @@ static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
 }
 
 // The message callback: pMsg->nWhat 0 ages the particles, 1 emits new ones.
-void SD_vShaderObject_Particle_Dynamic_Refresh(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
+void SD_vShaderObject_Particle_Dynamic_Refresh(ParticleObject* pObject, ParticleMsg* pMsg) {
     switch (pMsg->nWhat) {
     case 0:
         fn_80094B84(pObject, pMsg);

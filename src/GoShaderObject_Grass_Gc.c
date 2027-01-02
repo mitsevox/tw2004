@@ -111,7 +111,7 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
     GrassWord* pFirst;
     GrassWord* pLast;
 
-    pObject->pData = pRender;
+    pObject->data.pGrass = pRender;
     SD_gpGrassTypeData->fUnreadBladeHeight = pDesc->fBladeHeight;
     GrassPacket_vSetBuffer(pDesc->pVerts, pDesc->nVerts);
     for (nSet = 0; nSet < 2; nSet++) {
@@ -418,7 +418,7 @@ static void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts) {
 
 // A grass object goes: its render record back to the pool.
 void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject) {
-    ReturnPoolMem(SD_gpGrassTypeData->pPool, pObject->pData);
+    ReturnPoolMem(SD_gpGrassTypeData->pPool, pObject->data.pGrass);
 }
 
 // GrassRender_vBuildAndUploadOneTimeData hands over the grass shader's parameters each time the
@@ -450,7 +450,7 @@ void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8,
 // (at the ground, then raised and blown by one of the 16 wind offsets). The grass fades with the
 // distance from the camera.
 void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
-    GrassRenderData* pData = pObject->pData;
+    GrassRenderData* pData = pObject->data.pGrass;
     GrassParams* pParams = SD_gpGrassTypeData->pParams;
     s32 nSet = pParams->nSet;
     s32 nRun = pParams->aSetRuns[nSet];

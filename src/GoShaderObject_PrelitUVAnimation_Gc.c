@@ -19,22 +19,25 @@ static SD_SGlobalParameters* gpSDGlobalParameters = &gSDGlobalParameters;
 static u8 gSDShaderObjectTypeAlwaysInit[SD_NUM_TYPES];
 
 static void SD_vShaderObject_PrelitUVAnimation_Type_SetParameters(u32* pnFrame);
-static void SD_vShaderObject_PrelitUVAnimation_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds);
-static void SD_vShaderObject_PrelitUVAnimation_Static_Close(StaticShaderObject* pObj);
-static void SD_vShaderObject_PrelitUVAnimation_Static_Render(StaticShaderObject* pObj);
+static void SD_vShaderObject_PrelitUVAnimation_Static_Init(SD_SShaderObject_Static* pObj,
+                                                           SD_SCommonInitShaderObjectData_Static* pInit);
+static void SD_vShaderObject_PrelitUVAnimation_Static_Close(SD_SShaderObject_Static* pObj);
+static void SD_vShaderObject_PrelitUVAnimation_Static_Render(SD_SShaderObject_Static* pObj);
 static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Init(PrelitUVObject* pObj, const DynRenderSize* pSize);
 static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Close(PrelitUVObject* pObj);
 static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Render(PrelitUVObject* pObj);
 static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Refresh(PrelitUVObject* pObj, PrelitUVFill* pFill,
                                                                u8 bRestart);
 static void SD_vShaderObject_ShadowMask_Type_SetParameters(void* pParams);
-static void SD_vShaderObject_ShadowMask_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds);
-static void SD_vShaderObject_ShadowMask_Static_Close(StaticShaderObject* pObj);
-static void SD_vShaderObject_ShadowMask_Static_Render(StaticShaderObject* pObj);
+static void SD_vShaderObject_ShadowMask_Static_Init(SD_SShaderObject_Static* pObj,
+                                                    SD_SCommonInitShaderObjectData_Static* pInit);
+static void SD_vShaderObject_ShadowMask_Static_Close(SD_SShaderObject_Static* pObj);
+static void SD_vShaderObject_ShadowMask_Static_Render(SD_SShaderObject_Static* pObj);
 static void SD_vShaderObject_SpecularMapping_Type_SetParameters(void* pParams);
-static void SD_vShaderObject_SpecularMapping_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds);
-static void SD_vShaderObject_SpecularMapping_Static_Close(StaticShaderObject* pObj);
-static void SD_vShaderObject_SpecularMapping_Static_Render(StaticShaderObject* pObj);
+static void SD_vShaderObject_SpecularMapping_Static_Init(SD_SShaderObject_Static* pObj,
+                                                         SD_SCommonInitShaderObjectData_Static* pInit);
+static void SD_vShaderObject_SpecularMapping_Static_Close(SD_SShaderObject_Static* pObj);
+static void SD_vShaderObject_SpecularMapping_Static_Render(SD_SShaderObject_Static* pObj);
 static void SD_InitCommon(void);
 static void SD_ShutdownCommon(void);
 static void SD_InitContainerTypes(void);
@@ -61,23 +64,24 @@ static void SD_vShaderObject_PrelitUVAnimation_Type_SetParameters(u32* pnFrame) 
     TexAnim_Update(*pnFrame);
 }
 
-// Build the object's display list from pCmds.
-static void SD_vShaderObject_PrelitUVAnimation_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+// Build the object's display list from pInit's commands.
+static void SD_vShaderObject_PrelitUVAnimation_Static_Init(SD_SShaderObject_Static* pObj,
+                                                           SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
 // Free the object's display list and forget every texture animation.
-static void SD_vShaderObject_PrelitUVAnimation_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+static void SD_vShaderObject_PrelitUVAnimation_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
     TexAnim_RemoveAll();
 }
 
 // Draw the object's display list, with its positions when the list sets none.
-static void SD_vShaderObject_PrelitUVAnimation_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+static void SD_vShaderObject_PrelitUVAnimation_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }
 
 // Make the object's buffer (at the given sizes, or 50 vertices and one draw) and its texture
@@ -174,38 +178,40 @@ static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Refresh(PrelitUVObject* p
 static void SD_vShaderObject_ShadowMask_Type_SetParameters(void* pParams) {
 }
 
-static void SD_vShaderObject_ShadowMask_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+static void SD_vShaderObject_ShadowMask_Static_Init(SD_SShaderObject_Static* pObj,
+                                                    SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-static void SD_vShaderObject_ShadowMask_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+static void SD_vShaderObject_ShadowMask_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
-static void SD_vShaderObject_ShadowMask_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+static void SD_vShaderObject_ShadowMask_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }
 
 // The specular mapping parameters are not used.
 static void SD_vShaderObject_SpecularMapping_Type_SetParameters(void* pParams) {
 }
 
-static void SD_vShaderObject_SpecularMapping_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+static void SD_vShaderObject_SpecularMapping_Static_Init(SD_SShaderObject_Static* pObj,
+                                                         SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-static void SD_vShaderObject_SpecularMapping_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+static void SD_vShaderObject_SpecularMapping_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
-static void SD_vShaderObject_SpecularMapping_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+static void SD_vShaderObject_SpecularMapping_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }
 
 // Start and stop what the types share: a vertex format, and the texture and morph animation managers.
@@ -360,8 +366,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_PrelitTextured_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_PrelitTextured_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_PrelitTextured_Static_Render,
+            SD_vShaderObject_PrelitTextured_Static_Close,
+            SD_vShaderObject_PrelitTextured_Static_Render,
         },
         { 0 },
         {
@@ -375,8 +381,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_PrelitNonTextured_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_PrelitNonTextured_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_PrelitNonTextured_Static_Render,
+            SD_vShaderObject_PrelitNonTextured_Static_Close,
+            SD_vShaderObject_PrelitNonTextured_Static_Render,
         },
     },
     {   // SD_TYPE_PRELIT_TEXTURED_MORPH
@@ -385,8 +391,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_PrelitTexturedMorph_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_PrelitTexturedMorph_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_PrelitTexturedMorph_Static_Render,
+            SD_vShaderObject_PrelitTexturedMorph_Static_Close,
+            SD_vShaderObject_PrelitTexturedMorph_Static_Render,
         },
     },
     {   // SD_TYPE_PRELIT_NON_TEXTURED_MORPH
@@ -395,8 +401,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_PrelitNonTexturedMorph_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_PrelitNonTexturedMorph_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_PrelitNonTexturedMorph_Static_Render,
+            SD_vShaderObject_PrelitNonTexturedMorph_Static_Close,
+            SD_vShaderObject_PrelitNonTexturedMorph_Static_Render,
         },
     },
     {   // SD_TYPE_PRELIT_RGBA_UV_ANIMATION
@@ -405,8 +411,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_PrelitRGBAUVAnimation_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_PrelitRGBAUVAnimation_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_PrelitRGBAUVAnimation_Static_Render,
+            SD_vShaderObject_PrelitRGBAUVAnimation_Static_Close,
+            SD_vShaderObject_PrelitRGBAUVAnimation_Static_Render,
         },
     },
     {   // SD_TYPE_PRELIT_UV_ANIMATION
@@ -415,8 +421,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_PrelitUVAnimation_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_PrelitUVAnimation_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_PrelitUVAnimation_Static_Render,
+            SD_vShaderObject_PrelitUVAnimation_Static_Close,
+            SD_vShaderObject_PrelitUVAnimation_Static_Render,
         },
         { 0 },
         {
@@ -432,8 +438,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_SpecularMapping_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_SpecularMapping_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_SpecularMapping_Static_Render,
+            SD_vShaderObject_SpecularMapping_Static_Close,
+            SD_vShaderObject_SpecularMapping_Static_Render,
         },
     },
     {   // SD_TYPE_BUMP_MAPPING
@@ -442,16 +448,16 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_BumpMapping_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_BumpMapping_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_BumpMapping_Static_Render,
+            SD_vShaderObject_BumpMapping_Static_Close,
+            SD_vShaderObject_BumpMapping_Static_Render,
         },
     },
     {   // SD_TYPE_LAMBERT_TEXTURED
         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_LambertTextured_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_LambertTextured_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_LambertTextured_Static_Render,
+            SD_vShaderObject_LambertTextured_Static_Close,
+            SD_vShaderObject_LambertTextured_Static_Render,
         },
     },
     {   // SD_TYPE_PARTICLE
@@ -473,8 +479,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_ShadowMask_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_ShadowMask_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_ShadowMask_Static_Render,
+            SD_vShaderObject_ShadowMask_Static_Close,
+            SD_vShaderObject_ShadowMask_Static_Render,
         },
     },
     {   // SD_TYPE_GLOWS
@@ -511,8 +517,8 @@ SD_SShaderObjectInterface gSDShaderObjectInterfaces[SD_NUM_TYPES] = {
         SD_vShaderObject_Grass_Type_SetParameters, NULL, NULL, NULL, NULL, NULL, NULL,
         {
             (StaticInitFn)SD_vShaderObject_Grass_Static_Init,
-            (StaticCloseFn)SD_vShaderObject_Grass_Static_Close,
-            (StaticRenderFn)SD_vShaderObject_Grass_Static_Render,
+            SD_vShaderObject_Grass_Static_Close,
+            SD_vShaderObject_Grass_Static_Render,
         },
     },
     { NULL },          // 18

@@ -346,7 +346,7 @@ typedef struct TexSection {
 } TexSection;
 
 // A row of a bank's pGXObjs (0x40 bytes): a texture's GX texture object, loaded with GXLoadTexObj
-// (ShaderObjectsData fn_800740F4); a TEXENTRY_PAIRED texture uses the next row too.
+// (ShaderObjectsData ShaderData_SetTwoTextures); a TEXENTRY_PAIRED texture uses the next row too.
 typedef struct TexGXObj {
     GXTexObj tex;               // 0x00
     u8   unk20[0x40 - 0x20];
@@ -894,11 +894,11 @@ void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);
 
 // ---- shader objects ----------------------------------------------------------------------------
 
-// A shader object as the shader object table's callbacks get it.
-typedef struct SD_SShaderObject_Static {
-    u32   unk0;
-    void* pData;                // 0x4  the object's render data (for the grass, a node of the pool)
-} SD_SShaderObject_Static;
+// The particle shader object as its type's hooks see it.
+typedef struct ParticleObject {
+    s32   nType;                // 0x0
+    void* pData;                // 0x4  its particle system
+} ParticleObject;
 
 // A particle system's settings, as SD_vShaderObject_Particle_Dynamic_Init reads them.
 // 0x120 bytes: UFstPart.c's emitters (PsEmitter.params, psmgr.h) are started from these, and
@@ -1026,10 +1026,10 @@ void SD_vShaderObject_Particle_Type_Init(void);
 void SD_vShaderObject_Particle_Type_Close(void);
 void SD_vShaderObject_Particle_Type_BeginFrame(void);
 void SD_vShaderObject_Particle_Type_EndFrame(void);
-void SD_vShaderObject_Particle_Dynamic_Init(SD_SShaderObject_Static* pObject, ParticleCreate* pCreate);
-void SD_vShaderObject_Particle_Dynamic_Close(SD_SShaderObject_Static* pObject);
-void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject);
-void SD_vShaderObject_Particle_Dynamic_Refresh(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg);
+void SD_vShaderObject_Particle_Dynamic_Init(ParticleObject* pObject, ParticleCreate* pCreate);
+void SD_vShaderObject_Particle_Dynamic_Close(ParticleObject* pObject);
+void SD_vShaderObject_Particle_Dynamic_Render(ParticleObject* pObject);
+void SD_vShaderObject_Particle_Dynamic_Refresh(ParticleObject* pObject, ParticleMsg* pMsg);
 
 // UFstPart.c: a new particle's position, velocity and the three values after them.
 void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p1C, f32* p20);
@@ -1077,19 +1077,20 @@ void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n);     // d
 void SD_DrawShaderObject(ShaderObject* pObj);
 void SD_FreeShaderObject(ShaderObject* pObj);
 
-struct UObjMeshPart;
+struct SD_SShaderObject_Static;
 struct UObjArraySet;
 
 // A shader type's model-part functions (SD_SShaderObjectInterface.part; LLObj_Gc.c calls them for a
-// dynobj.h UObjMeshPart of that type).
+// shaderdata.h SD_SShaderObject_Static of that type).
 typedef struct UObjPartFuncs {
-    void (*pfnInit)(struct UObjMeshPart* pPart, void* pArg); // 0x0  sets the part up (ObjPart_Init)
-    void (*pfnShutdown)(struct UObjMeshPart* pPart);       // 0x4  ObjPart_Shutdown, when not NULL
-    void (*pfnDraw)(struct UObjMeshPart* pPart);           // 0x8  draws the part (ObjPart_Draw)
+    void (*pfnInit)(struct SD_SShaderObject_Static* pPart, void* pArg); // 0x0  sets the part up
+                                                            //      (ObjPart_Init)
+    void (*pfnShutdown)(struct SD_SShaderObject_Static* pPart); // 0x4  ObjPart_Shutdown, when not NULL
+    void (*pfnDraw)(struct SD_SShaderObject_Static* pPart); // 0x8  draws the part (ObjPart_Draw)
 } UObjPartFuncs;
 
 // A container type's array-set functions (SD_SContainerInterface.set; LLObj_Gc.c calls them for a
-// dynobj.h UObjArraySet of that type).
+// shaderdata.h UObjArraySet of that type).
 typedef struct UObjSetFuncs {
     void (*pfnInit)(struct UObjArraySet* pSet, void* pArg); // 0x0  sets the set up (ObjArraySet_Init)
     void (*pfnShutdown)(struct UObjArraySet* pSet);        // 0x4  ObjArraySet_Shutdown, when not NULL

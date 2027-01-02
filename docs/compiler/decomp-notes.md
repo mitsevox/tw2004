@@ -614,11 +614,11 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Copy a `u16` field to a `u32` local before shifting** it into a pointer offset: plain `slwi`
   instead of `clrlslwi` (SkinMorph SkinMorph_StoreChannel 95 -> 100).
 - **[verified] A 64-bit id packed from u16s**: `u <<= 16; u |= p[i];` gives `slwi; or`
-  (ShaderObjectsData fn_80074A24 67.7 -> 100).
+  (ShaderObjectsData ShaderData_ProcessTextureCmd 67.7 -> 100).
 - **[verified] `int` and `s32` allocate differently, in both directions**: an `s32` parameter where `int`
   fails (GoDynObj DynObj_DrawTargetModels 94 -> 100), `int` locals where `s32` fails (GM_vGetPar5EagleDate 92 -> 100).
 - **[verified] EA's abs is `(v + (v >> 31)) ^ (v >> 31)`** (`srawi; add; xor`); MWCC's `__abs` gives
-  `xor; subf` (ShaderObjectsData fn_80074628).
+  `xor; subf` (ShaderObjectsData ShaderData_ProcessPrimitiveCmd).
 - **[verified] A cast that changes nothing still changes the code:** `(u8)` on a u8 field read reorders
   CodeWarrior's instructions and registers (hlaudtrackseq OnKeyOn, OnPitchRamp: 2 diffs -> 0
   each; the permuter found `& 0xFFu` and `(unsigned int)`, which also work).
@@ -880,7 +880,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A `u8` function returning an `int` local** gives the `li; li; clrlwi` join; a `u8` local lets
   CW use `bnelr` (LLDynTex DynTex_IsAsyncLoadingDone 80 -> 100).
 - **[verified] A command reader returning the advanced pointer** wants the advance in its own local or as a
-  post-increment in the `switch` (ShaderObjectsData fn_80074BE0, fn_80074CF4).
+  post-increment in the `switch` (ShaderObjectsData ShaderData_ProcessTexAnimCmd, ShaderData_ProcessBlendModeCmd).
 - **[verified] Early exits:** `if (A || B) return;` compiles B as `bcond; b exit` while separate ifs
   branch straight out (GoCamCont CameraController_CameraCollision); a `blt` to a return block placed after the fall-through
   code is a `goto` to a label after that code (char GetTerrainHeightAndNormal); a duplicated tail is
@@ -947,7 +947,7 @@ The fixes that come up most often. Each points to its full entry below.
   inline that returns the address** (`static inline Player* F(int n) { return &gPlayers[fn(n)]; }`):
   BreakLine_Reset 19 diffs -> 0, gbacable Gba_ReadPads 22 -> 11 (then a declaration swap -> 0), Skin
   SKN_SwapDesc 16 -> 7. The same for a value: `eLayout` read through `static inline u16 ReadU16(u16* p,
-  int i)` moved r27 -> r31 (ShaderObjectsData fn_80074628 exact).
+  int i)` moved r27 -> r31 (ShaderObjectsData ShaderData_ProcessPrimitiveCmd exact).
 
 ### Floating point
 

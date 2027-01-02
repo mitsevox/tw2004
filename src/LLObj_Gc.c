@@ -118,29 +118,29 @@ void LLObj_DestroyModel(UObjModelRoot* pRoot) {
 // copies of it that draw from array sets of their own.
 static void LLObj_CreateMeshParts(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pCmds, int nCmdHalfwords,
                                   int nUnused) {
-    UObjPartDesc desc;
+    SD_SCommonInitShaderObjectData_Static desc;
     int i;
 
     if (nCmdHalfwords == 0) {
         return;
     }
-    pMesh->pParts = Circular_MemAllocFunc(pMesh->pInfo->nParts * sizeof(UObjMeshPart), MEMTYPE_LOW, 32,
-                                          "LLObj_Gc.c", 398);
-    Mem_set(pMesh->pParts, 0, pMesh->pInfo->nParts * sizeof(UObjMeshPart));
+    pMesh->pParts = Circular_MemAllocFunc(pMesh->pInfo->nParts * sizeof(SD_SShaderObject_Static),
+                                          MEMTYPE_LOW, 32, "LLObj_Gc.c", 398);
+    Mem_set(pMesh->pParts, 0, pMesh->pInfo->nParts * sizeof(SD_SShaderObject_Static));
     Mem_set(pMesh->abPartUsed, 0, sizeof(pMesh->abPartUsed));
     desc.nParts = pMesh->pInfo->nParts;
     desc.nCmdHalfwords = nCmdHalfwords;
     desc.uFlags = 0;
-    desc.pCmds = pCmds;
+    desc.pCmds = (u16*)pCmds;
     desc.nFrame = pMesh->pInfo->nFrame;
     if (pMesh->pInfo->uDrawFlags & UOBJMESH_DRAW_CONSTANT_ALPHA) {
         desc.uFlags |= UOBJMESH_DRAW_CONSTANT_ALPHA;
     }
     ObjPart_Init(pMesh->pParts, &pRoot->aSets[0], pMesh->pInfo->nPartType, &desc);
-    if (pMesh->pParts->pList != NULL) {
+    if (pMesh->pParts->data.anim.pList != NULL) {
         pMesh->abPartUsed[0] = 1;
-        pMesh->pList = pMesh->pParts->pList;
-        pMesh->nListSize = pMesh->pParts->nListSize;
+        pMesh->pList = pMesh->pParts->data.anim.pList;
+        pMesh->nListSize = pMesh->pParts->data.anim.nListSize;
     }
     if (pMesh->abPartUsed[0]) {
         for (i = 1; i < desc.nParts; i++) {
@@ -421,20 +421,20 @@ static void ObjArraySet_Shutdown(UObjArraySet* pSet) {
     }
 }
 
-void ObjPart_Shutdown(UObjMeshPart* pPart) {
+void ObjPart_Shutdown(SD_SShaderObject_Static* pPart) {
     if (pPart->pFuncs->pfnShutdown != NULL) {
         pPart->pFuncs->pfnShutdown(pPart);
     }
 }
 
-void ObjPart_Init(UObjMeshPart* pPart, UObjArraySet* pSet, int eType, void* pDesc) {
-    pPart->eType = eType;
+void ObjPart_Init(SD_SShaderObject_Static* pPart, UObjArraySet* pSet, int eType, void* pDesc) {
+    pPart->nType = eType;
     pPart->pSet = pSet;
     pPart->pFuncs = &gSDShaderObjectInterfaces[eType].part;
     pPart->pFuncs->pfnInit(pPart, pDesc);
 }
 
-void ObjPart_Draw(UObjMeshPart* pPart) {
+void ObjPart_Draw(SD_SShaderObject_Static* pPart) {
     pPart->pFuncs->pfnDraw(pPart);
 }
 

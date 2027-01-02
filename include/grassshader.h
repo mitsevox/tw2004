@@ -105,8 +105,8 @@ typedef struct GrassBuffer {
     s32   nPlacedKind;          // 0x0C  always 1 (Grass_PlaceCell)
     u8    bPlaced;              // 0x10  in this frame's list; one left at 0 is queued for release
     u8    unk11[0x14 - 0x11];
-    u8    aMeshPart[0x40 - 0x14]; // 0x14  a render object: ObjPart_Init sets it up (SD_TYPE_GRASS),
-                                //       ObjPart_Shutdown when the buffer is put back
+    SD_SShaderObject_Static object; // 0x14  its shader object (SD_TYPE_GRASS): ObjPart_Init sets it up,
+                                //       ObjPart_Shutdown closes it when the buffer is put back
     void* pVerts;               // 0x40  nVerts 16-byte vertices (Grass_AllocBuffers); freed with the buffers
     s32   nVerts;               // 0x44  its vertex count: Grass_TakeFreeBuffer picks the smallest big enough
     struct GrassTile* pTile;    // 0x48  the file record it was built from

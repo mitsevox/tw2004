@@ -585,7 +585,7 @@ static void Grass_DrawBuffers(void) {
             gpGrassMgr->fDrawZ = pBuffer->fZ;
             gpGrassMgr->nDrawSet = nPass;
             SD_SetShaderTypeParameters(SD_TYPE_GRASS, &gpGrassMgr->fUnreadDrawParam);
-            ObjPart_Draw((UObjMeshPart*)pBuffer->aMeshPart);
+            ObjPart_Draw(&pBuffer->object);
         }
     }
 }
@@ -632,7 +632,7 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
         desc.fX = pBuffer->fX;
         desc.fZ = pBuffer->fZ;
         desc.fBladeHeight = gpGrassMgr->fBladeHeight;
-        ObjPart_Init((UObjMeshPart*)pBuffer->aMeshPart, NULL, SD_TYPE_GRASS, &desc);
+        ObjPart_Init(&pBuffer->object, NULL, SD_TYPE_GRASS, &desc);
     }
     pBuffer->bPlaced = 1;
     pBuffer->fDistanceSquared = f;
@@ -820,8 +820,7 @@ static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize) {
 // goes back to the free slots.
 static void Grass_ReleaseQueued(void) {
     while (gpGrassMgr->nReleaseQueued != 0) {
-        ObjPart_Shutdown(
-            (UObjMeshPart*)gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]->aMeshPart);
+        ObjPart_Shutdown(&gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]->object);
         Grass_AddFreeBuffer(gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]);
         gpGrassMgr->nReleaseQueued = gpGrassMgr->nReleaseQueued - 1;
     }
