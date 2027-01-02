@@ -13,6 +13,7 @@
 #include "core/gameaudio.h"
 #include "game/modes/challenge.h"
 #include "game/modes/ladder.h"
+#include "game/modes/pgatour.h"
 
 #define CRAP_MAX_AVAILABLE_ASSETS 250    // the choices a random pick from a category keeps
 

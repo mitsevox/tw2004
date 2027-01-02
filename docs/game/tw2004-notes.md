@@ -153,7 +153,7 @@ SFIO + 100, cipher + 200, checksum + 300.
 | 0x338 | `aLadderAward[25]` | the ladder events' awards; the earnings rating counts the won ones |
 | 0x39C | `aAward[39]` | the other awards |
 | 0x438 | `aReplay[5]` | saved replays (0xF28 bytes each) |
-| 0x5000 | `nTourCardLevel` | 0..6: level 1 from the lessons, the rest from `GM_Earnings_PayRoundGoals`; scales payouts |
+| 0x5000 | `nTourCardLevel` | 0..6: level 1 from the lessons, the rest from `EarningsManager_CheckEndOfGameAwards`; scales payouts |
 | 0x5004, 0x504C | `bPar5Eagled[71]`, `nPar5EagleDate[71]` | per marked hole (`UserInfo_GetPar5EagleStat`), continued at 0x10578 / 0x1057C for holes 71..74 |
 | 0x516C | `aMedal[29]` | the best challenge medal per group (0 gold, 1 silver, 2 bronze, 3 none), and the day at 0x51E4 |
 | 0x5230 | `aSavedRound[3]` | three saved custom rounds, 0x70 bytes each |

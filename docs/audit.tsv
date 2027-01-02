@@ -33,7 +33,7 @@ DynObjBallHit.c	done	8ca3bdd2	claude-review
 EASB.c	done	540a4041	claude-review
 EASBStorage.c	done	e4823f76	claude-review
 EASportsBio.c	done	75e5d9b3	claude-review
-Earnings.c	open		
+Earnings.c	done	b2380585	claude-review
 Expert.c	done	3e22b808	claude-review
 FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
@@ -51,7 +51,7 @@ GameAudio.c	open
 GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	done	38653f9f	claude-review
-GameMode.c	open		
+GameMode.c	done	67975195	claude-review
 GameMode11.c	done	80e3c3cb	claude-review
 GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	done	3f3b0512	claude-review
@@ -59,9 +59,9 @@ GameMode26.c	done	f864457b	claude-review
 GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
-GameMode8.c	open		
+GameMode8.c	done	916e55ac	claude-review
 GameModeCore.c	done	e19cf60b	claude-review
-GameModeDriverPGATour.c	open		
+GameModeDriver_PGATour.c	done	72ffd02b	claude-review
 GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
 GameMode_AlternateShot.c	done	984487ba	claude-review
 GameMode_Battle.c	done	396f100b	claude-review
@@ -162,7 +162,7 @@ NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
 Physics.c	open		
-PlayNowMode.c	open		
+PlayNowMode.c	done	9c17de1a	claude-review
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
 RPN.c	done	067c9ca7	claude-review

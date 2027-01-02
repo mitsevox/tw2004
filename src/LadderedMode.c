@@ -236,7 +236,7 @@ u8 GameMode4_IsEventRunning(void) {
 }
 
 // Ends a match. If player 0 won it and has an active profile, the event's prize is paid, plus an amount
-// for each hole won by (at most 5).
+// for each hole won by (at most EARNINGS_MAX_MARGIN).
 static void GameMode4_EndGame(void) {
     int nMargin;
     int nMoney;
@@ -245,8 +245,8 @@ static void GameMode4_EndGame(void) {
     s32 nPrize;
     if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
         nMargin = gPlayers[0].matchwins - gPlayers[1].matchwins;
-        if (nMargin > 5) {
-            nMargin = 5;
+        if (nMargin > EARNINGS_MAX_MARGIN) {
+            nMargin = EARNINGS_MAX_MARGIN;
         }
         nMoney = GM_Earnings_GetLadderWinnings(0, 1, nMargin, &nPrize);
         nProfile = gPlayers[0].PlayerID;
@@ -318,7 +318,7 @@ void GameMode4_WinEvent(void) {
         }
         if (gLadderReward != 0) {
             UserInfo_UnlockReward(nProfile, gLadderReward - 1);
-            GUI_QueUIMessageMessage(GUI_QUEUE_UNLOCK, 0x16, gLadderReward, nProfile);
+            GUI_QueUIMessageMessage(GUI_QUEUE_UNLOCK, GUI_UNLOCK_LADDER_REWARD, gLadderReward, nProfile);
         }
         if (gLadderEventBonus != 0) {
             GM_Earnings_AwardDoubleMoney(0, gLadderEventBonus);
@@ -330,10 +330,12 @@ void GameMode4_WinEvent(void) {
             }
             if (bWorldFinal == 1) {
                 GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 0x1A, 0, nProfile);
-                if (GM_Earnings_AwardTrophyBall(0, 15)) {
-                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, 15, gEarningsTable.nLadderDone, nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.nLadderDone, NULL);
-                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nLadderDone;
+                if (GM_Earnings_AwardTrophyBall(0, AWARD_WORLD_FINAL)) {
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, AWARD_WORLD_FINAL,
+                                            gEarningsTable.aAwardPrizes[AWARD_WORLD_FINAL], nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.aAwardPrizes[AWARD_WORLD_FINAL], NULL);
+                    gPlayers[0].money.trophyBallMoneyThisCourse +=
+                            gEarningsTable.aAwardPrizes[AWARD_WORLD_FINAL];
                 }
             } else if ((nEvent + 1) % LADDER_EVENTS_PER_REGION == 0) {
                 GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, nEvent / LADDER_EVENTS_PER_REGION + 20, 0, nProfile);

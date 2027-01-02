@@ -965,7 +965,7 @@ static void PlaceBall_RenderBallTarget(int PlayerID) {
         return;
     }
     if (gpGame->pfnRenderBallTarget(PlayerID)) {
-        if (!(gPlayers[PlayerID].nSGFlags & PLAYER_SG_RUNNING) || gSession.nPaused != 0) {
+        if (!(gPlayers[PlayerID].uSGFlags & PLAYER_SG_RUNNING) || gSession.nPaused != 0) {
             return;
         }
         renderBall = 1;

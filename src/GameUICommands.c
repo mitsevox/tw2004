@@ -1231,7 +1231,7 @@ static void GM_vGetPlayNowMedalMark(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 68: how the player stands in the Play Now challenge, as the number shown against its target.
 static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = PlayNow_GetScoreToTarget();
+    pResult->i = PlayNow_GetScore();
 }
 
 // Message 69: show a statistic on the HUD, if one is worth showing.
@@ -1797,7 +1797,7 @@ static void GM_vGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strlen(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Message 124: who holds place pArgs[2] (0 to 4) for record pArgs[1] (a HighScoreRecord), into the string
+// Message 124: who holds place pArgs[2] (0 to 4) for record pArgs[1] (a HSR_RecordTypes_t), into the string
 // pArgs[3]: in table pArgs[0], an IG_RECORDS_*, or else in the course's. The target, target-to-target and
 // timed target games and the long-drive contest have the hole's own table instead of the course's.
 static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
@@ -1893,13 +1893,13 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].money.nBase;
+        pResult->i = gPlayers[pArgs[0].i].money.baseMoneyThisCourse;
         return;
     case 2:
-        pResult->i = gPlayers[pArgs[0].i].money.nCourse;
+        pResult->i = gPlayers[pArgs[0].i].money.courseModMoneyThisCourse;
         return;
     case 4:
-        pResult->i = gPlayers[pArgs[0].i].money.nTee;
+        pResult->i = gPlayers[pArgs[0].i].money.teeModMoneyThisCourse;
         return;
     case 3:
         pResult->i = gPlayers[pArgs[0].i].money.pinModMoneyThisCourse;
@@ -1908,7 +1908,7 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gPlayers[pArgs[0].i].money.sideGamesMoneyThisCourse;
         return;
     case 5:
-        pResult->i = gPlayers[pArgs[0].i].money.nTourCard;
+        pResult->i = gPlayers[pArgs[0].i].money.tourCardMoneyThisCourse;
         return;
     case 1:
         pResult->i = gPlayers[pArgs[0].i].money.totalMoneyThisCourse;
@@ -2596,7 +2596,7 @@ static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 189: whether the player won money in the PGA TOUR event just finished.
 static void IG_v_PGATourWin(MsgArg* pArgs, MsgArg* pResult) {
-    if (GameModeDriverPGATour_GetWinInfo()->bPlaced != 0) {
+    if (GameModeDriverPGATour_GetWinInfo()->placed != 0) {
         pResult->i = 1;
         return;
     }
@@ -2611,25 +2611,25 @@ static void IG_v_PGATour_GetCheckInfo(MsgArg* pArgs, MsgArg* pResult) {
 
     strcpy(((MsgString*)pArgs[0].p)->pStr, gpSaveData->szName);
     ((MsgString*)pArgs[1].p)->pStr[0] = '$';
-    UI_GetMoneyString(wininfo->nWinnings, ((MsgString*)pArgs[1].p)->pStr + 1);
+    UI_GetMoneyString(wininfo->winnings, ((MsgString*)pArgs[1].p)->pStr + 1);
     strcpy(((MsgString*)pArgs[2].p)->pStr, GameModeDriverPGATour_GetName(gpSaveData->tour.nEvent));
     CalDate_ToString(GameModeDriverPGATour_GetEndDate(gpSaveData->tour.nEvent),
                      ((MsgString*)pArgs[3].p)->pStr);
-    ordinalNumber = wininfo->nPosition;
+    ordinalNumber = wininfo->position;
     if (ordinalNumber > 100) {
-        ordinalNumber = wininfo->nPosition % 100;
+        ordinalNumber = wininfo->position % 100;
     }
     if (ordinalNumber > 20) {
         ordinalNumber %= 10;
     }
     if (ordinalNumber == 1) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dst", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dst", wininfo->position);
     } else if (ordinalNumber == 2) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dnd", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dnd", wininfo->position);
     } else if (ordinalNumber == 3) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%drd", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%drd", wininfo->position);
     } else {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dth", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dth", wininfo->position);
     }
     strcat(((MsgString*)pArgs[4].p)->pStr, " place");
 }

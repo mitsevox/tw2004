@@ -149,7 +149,7 @@ typedef struct GM_Pga_StatCounts {
                                 //       (GM_PgaTourSim_CheckEndOfTournamentAward)
     u16  nSeasonWins;           // 0x48
     u8   playerOfYearPoints;    // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
-                                //       bIsAMajor is set
+                                //       isAMajor is set
     u8   nCareerStatStart;      // 0x4B  the counts from here on are kept from season to season
     u16  nConsecutiveCuts;      // 0x4C
     u8   unk4E[2];
@@ -191,10 +191,10 @@ typedef struct SeasonInfo {
     u16  nWinStreak;            // 0x4E96  tournaments won in a row: +1 for a win, 0 when the
                                 //         player plays one and does not win
                                 //         (GM_PgaTourSim_CheckEndOfTournamentAward)
-    u16  nParRoundStreak;       // 0x4E98  rounds in a row at or under the course's par, counted
-                                //         on each 18th hole (GameModeDriverPGATour_EndHole); 0
-                                //         after a round over par
-    u16  nMajorWins;            // 0x4E9A  majors won (Tournament.bIsAMajor;
+    u16  nParRoundStreak;       // 0x4E98  rounds in a row whose first 17 holes took no more strokes
+                                //         than the par of all 18, counted on the 18th
+                                //         (GameModeDriverPGATour_EndHole)
+    u16  nMajorWins;            // 0x4E9A  majors won (GM_PgaTour_EventSlot_t.isAMajor;
                                 //         GM_PgaTourSim_CheckEndOfTournamentAward)
 } SeasonInfo;
 LAYOUT_ASSERT(SeasonInfo, 0x4E9C);
@@ -219,14 +219,15 @@ typedef struct TourWin {
     Award award;                // 0x0  won, and the day (GM_Earnings_GiveAwardToUser)
     u16  nScore;                // 0x4  the player's score (GM_PgaTourSim_GetTotalScoreFromEntrantID,
                                 //      as PGATourSeason_EventData.nUserScore)
-    u16  nPrizeThousands;       // 0x6  the tournament's aPrize[bracket][1] (thousands of dollars:
-                                //      PGATourWins_GetDetails reads it unsigned)
+    u16  nPrizeThousands;       // 0x6  the tournament's first prize in thousands of dollars
+                                //      (GM_PgaTour_Winnings_t.firstWinnings; PGATourWins_GetDetails
+                                //      reads it unsigned)
 } TourWin;
 
 #define PGA_NUM_SPONSORSHIPS 11 // the sponsorship slots in a save profile
 #define CRAP_NUM_SPONSORS 16    // the brands a Create-A-Player asset can have (gCrAPSponsorNames)
 
-// A sponsorship slot in a save profile (the slots' terms are the tour table's PgaSponsorship). Slot
+// A sponsorship slot in a save profile (the slots' terms are the tour's GM_PgaTour_SponsorshipSlot_t). Slot
 // i is signed once the game progress reaches its level (FE_PGATourMessages.c PGASponsor_SignNext),
 // with a sponsor picked at random; each worn Create-A-Player asset of that sponsor then pays the
 // slot's bonus cash (FE_CrAP_CollectSponsorshipItems). gStartingSponsor is one more, outside the
@@ -365,13 +366,35 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
-#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
-#define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
 #define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
 #define SAVE_START_CASH 25000   // the money a new profile starts with
+
+// The trophy balls the code knows by number. From AWARD_HOLES_IN_ONE on they are the PGA TOUR and career
+// awards (EarningsManager_CheckTrackingTigerStats); "season" ones count only tournaments played.
+typedef enum TrophyBall_t {
+    AWARD_ALL_MEDALS = 12,          // a medal in every Play Now challenge group and a TOUR card
+    AWARD_WORLD_FINAL = 15,         // the ladder's last event won
+    AWARD_FULL_PROGRESS = 22,       // given only with the game 100% complete (GM_GetGameProgress)
+    AWARD_HOLES_IN_ONE = 23,        // more than 18 holes in one
+    AWARD_SEASON_TOP_25 = 24,       // in the top 25 of every tournament of the season
+    AWARD_STAT_LEADER = 25,         // leads the tour in at least 15 statistics at the season's end
+    AWARD_BIRDIE_LEADER = 26,       // leads it in birdies on par 3s, on par 4s and on par 5s
+    AWARD_BIRDIE_AVERAGE = 27,      // more than 4.25 birdies a round over the season
+    AWARD_SPECIAL_CHALLENGE = 28,   // gold in the special Play Now challenge (PlayNow_IsSpecialChallenge)
+    AWARD_CAREER_MONEY_LEADER = 29,
+    AWARD_SEASON_UNDER_PAR = 30,    // under par in every tournament of the season
+    AWARD_WIN_STREAK = 31,          // more than 11 tournaments won in a row
+    AWARD_LOW_ROUND = 32,           // a round in fewer than 59 strokes
+    AWARD_SCORING_AVERAGE = 33,     // under 68.17 strokes a round over the season
+    AWARD_WIN_RATE = 34,            // more than 28% of the tournaments won, after more than 100
+    AWARD_PAR_ROUND_STREAK = 35,    // more than 66 rounds in a row not over par
+    AWARD_MAJOR_WINS = 36,          // more than 18 majors won
+    AWARD_SEASON_WINS = 37,         // at least 10 tournaments won in a season
+    AWARD_SEASON_WINNINGS = 38      // more than $9,188,321 won in a season
+} TrophyBall_t;
 
 // The caddie's tips (CaddieTips.c), one for each thing about a shot that brings a tip up.
 typedef enum CaddieTip {
@@ -405,8 +428,9 @@ typedef struct SaveProfile {
     u8   aRewardUnlocked[SAVE_NUM_REWARDS];     // 0x00051  per reward (UserInfo_UnlockReward sets)
     u8   unk63;
     s32  nTotalCash;            // 0x00064  all the money ever won: every payout is added
-                                //          (GM_Earnings_AwardMoney), nothing taken off; a course
-                                //          unlocks when it reaches the course's price
+                                //          (GM_Earnings_AwardMoney), and what a target game takes
+                                //          back comes off, but nothing spent does; a course unlocks
+                                //          when it reaches the course's price
                                 //          (GM_Earnings_CheckUnlockCourses)
     s32  nUnread;               // 0x00068  cleared by the profile setup (UserInfo_ResetUserInfo)
     s32  nCurrentCash;          // 0x0006C  the money to spend: every payout and a sponsorship's
@@ -420,7 +444,8 @@ typedef struct SaveProfile {
     s32  nStrokeRounds;         // 0x00074  stroke-play rounds counted
     s32  nStrokeRoundStrokes;   // 0x00078  their strokes
     s32  nRounds;               // 0x0007C  full rounds counted
-    s32  nPuttHoles;            // 0x00080  holes whose putts are counted (fewer than 10)
+    s32  nPuttHoles;            // 0x00080  holes whose putts are counted (fewer than
+                                //          HOLE_PUTTS_NOT_COUNTED)
     s32  nPutts;                // 0x00084  their putts
     s32  nDrives;               // 0x00088  drives counted (the tee shot of a par 4 or 5 off the tee
                                 //          box)
@@ -447,13 +472,13 @@ typedef struct SaveProfile {
                                 //          (GM_PgaTourSim_CheckEndOfTournamentAward)
     Award aRTEAward[SAVE_NUM_RTE_AWARDS];  // 0x0020C  per real-time event award id
     Award aLadderAward[LADDER_NUM_EVENTS];  // 0x00338  per ladder event
-    Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
-                                //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
-                                //          career awards) in GM_GetBonusProgress
+    Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): the
+                                //          first SAVE_NUM_GAME_AWARDS count in GM_GetGameProgress, the
+                                //          PGA TOUR and career awards in GM_GetBonusProgress
     REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
-                                //          0, 6, 9, 3 and 13
+                                //          0, 6, 9, 3 and 13 (GM_Earnings_AwardTrophyBall)
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
-                                //          from GM_Earnings_PayRoundGoals; it scales payouts
+                                //          from EarningsManager_CheckEndOfGameAwards; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
     u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
@@ -574,12 +599,9 @@ void UserInfo_CreateDummyUserInfo(void);
 void UserInfo_ResetUserInfo(SaveProfile* pProfile);
 void UserInfo_SetUserName(SaveProfile* pProfile, const char* szName);
 
-// GameMode.c: the profile's completion score (GM_Earnings_PayRoundGoals raises the TOUR card level with it)
+// GameMode.c: the profile's completion score (EarningsManager_CheckEndOfGameAwards raises the TOUR
+// card level with it)
 f32  GM_GetGameProgress(SaveProfile* pProfile);
-
-// Earnings.c: the awards
-// Mark an award won today; 1 if it was not won before.
-u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t nPlayer, Award* pAward);
 
 // fe_craputils.c
 void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile);
