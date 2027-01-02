@@ -619,7 +619,8 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
         }
     }
     if (!bFound) {
-        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * 32 + 0x580) / 16);
+        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * GRASS_NUM_RUNS * GRASSVERT_SIZE + 0x580) /
+                                        GRASSVERT_SIZE);
         if (pBuffer == NULL) {
             return;
         }
@@ -856,7 +857,7 @@ static s32 Grass_AllocBuffers(void) {
         } else {
             nVerts = 450;
         }
-        nSize = nVerts * 16;
+        nSize = nVerts * GRASSVERT_SIZE;
         gpGrassMgr->pBuffers[i].pVerts = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 16, "GoGrass.c", 3729);
         nBytes += nSize;
         gpGrassMgr->pBuffers[i].nVerts = nVerts;

@@ -634,7 +634,7 @@ The fixes that come up most often. Each points to its full entry below.
   `(int)x` into loop-invariant copies** (spilled): `int nSet` gave EA's single register
   (GoShaderObject_Grass_Gc SD_vShaderObject_Grass_Static_Init 265 -> 231). Its last miss was a
   temp's live range: sched750's first-pass model ranked 7628 statement orders by that range, a
-  climb from the best reached 0 (labelled statement-order fake).
+  climb from the best reached 0 (plain C, in an order found by search).
 
 ### Function calls and parameters
 

@@ -69,7 +69,8 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject,
     u16* pAddedEnd;
     u8* pStep;
     u8* pPrevStep;
-    u8 bInGrass;    // while 0, each vertex starts a strip of its own, which is not drawn
+    u8 bInGrass;    // while 0, each vertex starts a new strip: only the last of them, where the grass
+                    // starts again, gets more vertices and is drawn
     u32 nEdges;
     s32 nAddedBit;
     u8 uAddedStep;
@@ -414,7 +415,7 @@ static void GrassPacket_vBeginPacket(GrassWord** ppStart) {
 static void GrassPacket_vSetBuffer(GrassWord* pBuffer, int nVerts) {
     gpSDGrassTypeData->pCur = pBuffer;
     gpSDGrassTypeData->pBase = pBuffer;
-    gpSDGrassTypeData->pEnd = gpSDGrassTypeData->pBase + nVerts * GRASSVERT_NUM_WORDS;
+    gpSDGrassTypeData->pUnreadEnd = gpSDGrassTypeData->pBase + nVerts * GRASSVERT_NUM_WORDS;
 }
 
 // Closes a cell's grass: its render data goes back to the pool.

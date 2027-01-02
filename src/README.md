@@ -194,7 +194,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
 | PsBallFx.c | EA | the ball's particle effects and sand trail |
 | GoShaderObject_Rain_Gc.c | EA | rain streaks and splashes |
-| GoShaderObject_Grass_Gc.c | ours (after TW06) | the grass shader object: grass shells over the terrain |
+| GoShaderObject_Grass_Gc.c | EA | the grass shader object: rows of upright grass over the terrain |
 | GoShaderObject_PrelitTexturedLine_Gc.c | ours (after TW06) | its hooks: PrelitTextured's, but a fill with no draw list is a line strip (the green's grid) |
 
 ### Cameras

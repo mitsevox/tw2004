@@ -45,7 +45,7 @@ typedef struct Grass_SRowInPacketInfo {
 
 // Which cell to draw and how (SD_vShaderObject_Grass_Type_SetParameters).
 typedef struct SD_SShaderTypeParameters_Grass {
-    u32 uUnreadDrawParam;       // 0x00
+    f32 fUnreadDrawParam;       // 0x00
     f32 aOriginAndTexWidth[3];  // 0x04  the cell's x and z, then the width of one repeat of the blade texture
     f32 aSetAlphas[GRASS_NUM_SETS]; // 0x10  each set's opacity
     s32 aSetRuns[GRASS_NUM_SETS];   // 0x18  which of its two runs each set draws
@@ -68,7 +68,7 @@ typedef struct SD_SShaderTypeData_Grass_Static {
     Grass_SRowInPacketInfo aRows[GRASS_NUM_ROWS];  // 0x300
     GrassWord* pBase;           // 0x350  the start of the packet being built
     GrassWord* pCur;            // 0x354  the next free vertex
-    GrassWord* pEnd;            // 0x358  the end of the buffer (never read)
+    GrassWord* pUnreadEnd;      // 0x358  the end of the buffer
     GrassWord* pUnreadRowStart; // 0x35C
     GrassWord* pStrip;          // 0x360  the first vertex of the current strip
     u32        unk364;
