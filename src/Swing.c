@@ -14,6 +14,11 @@
 #define SWING_MAX_TRAIL_VERTS (SWING_MAX_TRAIL_POINTS + 1)   // the grip, then the club head at each point
 #define SWING_SHOULDER_FRAMES 4    // the frames each swing update keeps the extra shoulder rotation on
 #define SWING_NUM_TRAIL_STEPS 5    // the points added at once when the club head moves far
+#define SWING_MAX_VIBRATE_COUNT 30  // the most a miss's rumble is counted down from
+#define SWING_FIGIT_SWAY     0.0076f    // animation time: how far the fidget sways to either side, and how
+                                        // far inside the backswing's ends the stick's range stays
+#define SWING_BOOST_DIE_TIME (1.0f / 12.0f) // seconds from the club turning back to losing the boost
+#define SWING_SHORT_PUTT     2.0f       // yards: a putt from nearer is made easier
 
 // Where a stick's dead zone ends, for the swing.
 #define SWING_STICK_DEAD_MIN  96
@@ -94,7 +99,7 @@ typedef enum SW_eAttributeType {
     SW_ATTRIB_PUTT_WINDOW = 20,
     SW_ATTRIB_PUTT_SCALE,
     SW_ATTRIB_BOOST_FACTOR = 24,            // the power a step of the power boost adds
-    SW_ATTRIB_VIBRATION_FACTOR,             // the frames of rumble for a miss of a radian
+    SW_ATTRIB_VIBRATION_FACTOR,             // the rumble's count (iVibrateCount) for a miss of a radian
     SW_ATTRIB_SPIN_FACTOR,                  // the share of full spin
     SW_NUM_ATTRIBS
 } SW_eAttributeType;
@@ -122,44 +127,6 @@ typedef enum SW_eAttributeType {
         fScale = gSwingAttributeTable[1][scaleAttrib] +                                                    \
                  fShare * (gSwingAttributeTable[2][scaleAttrib] - gSwingAttributeTable[1][scaleAttrib]);   \
     }
-
-static void  Character_SetUnread1(Character* pChar, f32 fUnread);
-static f32   Character_GetBackswing(Character* pChar);
-static void  Character_SetUnread2(Character* pChar, f32 fUnread);
-static void  Character_SetUnread3(Character* pChar, f32 fUnread);
-static void  SW_vGetClubDirection(int PlayerID, f32* vec);
-static f32   SW_vCalculateMishitAngle(int PlayerID);
-static void  SW_vGetStrokeDirection(int PlayerID, f32* vec);
-static f32   Math_Atan(f32 fTan);
-static void  SW_vImpactForOnline(int PlayerID);
-static void  LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
-static void  LLMath_Add(const f32* src1, const f32* src2, f32* dest);
-static void  SW_vUIInit(int PlayerID);
-static Controller_StickInfo* SW_vGetStickInfo(int PlayerID, int joyPad);
-static int   SW_vGetStickX(int PlayerID, Controller_StickInfo* info);
-static int   SW_vGetStickY(int PlayerID, Controller_StickInfo* info);
-static f32   SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo);
-static f32   SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo);
-static void  SW_vSetSwingStrength(int PlayerID);
-static void  SW_vCheckForSwingBoost(int PlayerID);
-static void  SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, int offsetX);
-static int   GM_GetCurrentLesson(void);
-static void  SW_vStateInitBackSwingFigit(int PlayerID);
-static f32   SW_vCalculateShotPower(int PlayerID);
-static f32   SW_fCalculateSliceAmount(s32* pClub, f32 fAngle);
-static f32   SW_fPowerAdjustForDraw(int PlayerID, f32 power);
-static f32   SW_fPowerBoostAdjustment(int PlayerID, f32 power);
-static void  SW_vUpdateSpinControl(int PlayerID);
-static void  SW_vCalculateSpinFactor(int PlayerID);
-static void  SW_vAdjustMishitFromAttribute(int PlayerID);
-static void  SW_vAdjustVibrationFromAttribute(int PlayerID);
-static u8    SW_vStateIdleSwing(int PlayerID);
-static u8    SW_vStateBackSwing(int PlayerID);
-static u8    SW_vStateBackSwingFigit(int PlayerID);
-static u8    SW_vStateDownSwing(int PlayerID);
-static u8    SW_vStateThroughSwing(int PlayerID);
-static u8    SW_vStatePostSwing(int PlayerID);
-static u8    SW_vStateCancelSwing(int PlayerID);
 
 // The swing module's data; always reached through gpSwing.
 SW_sSwingMgr gSwingMgr;
@@ -210,6 +177,44 @@ f32 gBoostLevelColors[SWING_MAX_POWER_BOOST][4] = {
     {0.5f, 0.0f, 0.0f, 0.5f},
     {0.5f, 0.0f, 0.0f, 0.5f},
 };
+
+static void  Character_SetUnread1(Character* pChar, f32 fUnread);
+static f32   Character_GetBackswing(Character* pChar);
+static void  Character_SetUnread2(Character* pChar, f32 fUnread);
+static void  Character_SetUnread3(Character* pChar, f32 fUnread);
+static void  SW_vGetClubDirection(int PlayerID, f32* vec);
+static f32   SW_vCalculateMishitAngle(int PlayerID);
+static void  SW_vGetStrokeDirection(int PlayerID, f32* vec);
+static f32   Math_Atan(f32 fTan);
+static void  SW_vImpactForOnline_Empty(int PlayerID);
+static void  LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
+static void  LLMath_Add(const f32* src1, const f32* src2, f32* dest);
+static void  SW_vUIInit(int PlayerID);
+static Controller_StickInfo* SW_vGetStickInfo(int PlayerID, int joyPad);
+static int   SW_vGetStickX(int PlayerID, Controller_StickInfo* info);
+static int   SW_vGetStickY(int PlayerID, Controller_StickInfo* info);
+static f32   SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo);
+static f32   SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo);
+static void  SW_vSetSwingStrength(int PlayerID);
+static void  SW_vCheckForSwingBoost(int PlayerID);
+static void  SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, int offsetX);
+static int   GM_GetCurrentLesson(void);
+static void  SW_vStateInitBackSwingFigit(int PlayerID);
+static f32   SW_vCalculateShotPower(int PlayerID);
+static f32   SW_fCalculateSliceAmount(s32* pClub, f32 fAngle);
+static f32   SW_fPowerAdjustForDraw(int PlayerID, f32 power);
+static f32   SW_fPowerBoostAdjustment(int PlayerID, f32 power);
+static void  SW_vUpdateSpinControl(int PlayerID);
+static void  SW_vCalculateSpinFactor(int PlayerID);
+static void  SW_vAdjustMishitFromAttribute(int PlayerID);
+static void  SW_vAdjustVibrationFromAttribute(int PlayerID);
+static u8    SW_vStateIdleSwing(int PlayerID);
+static u8    SW_vStateBackSwing(int PlayerID);
+static u8    SW_vStateBackSwingFigit(int PlayerID);
+static u8    SW_vStateDownSwing(int PlayerID);
+static u8    SW_vStateThroughSwing(int PlayerID);
+static u8    SW_vStatePostSwing(int PlayerID);
+static u8    SW_vStateCancelSwing(int PlayerID);
 
 // The swing's states, by SW_eSwingState: each runs a frame, and answers 1 when the ball is struck.
 u8 (*gSwingStateFns[SW_NUM_STATES])(int PlayerID) = {
@@ -300,12 +305,12 @@ void SW_vDeInitForHole(void) {
 // The animation time that the stick pulled fully back stands for: just short of the top of the
 // backswing.
 static f32 SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo) {
-    return pSwingInfo->time_swingTop - 0.0076f;
+    return pSwingInfo->time_swingTop - SWING_FIGIT_SWAY;
 }
 
 // The animation time that the centered stick stands for: just after the start of the backswing.
 static f32 SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo) {
-    return 0.0076f + pSwingInfo->time_swingStart;
+    return SWING_FIGIT_SWAY + pSwingInfo->time_swingStart;
 }
 
 // Both sticks centered. Never used: SW_vGetStickInfo always has a pad's sticks to give.
@@ -556,7 +561,7 @@ static u8 SW_vStateBackSwing(int PlayerID) {
             pCharacter->anim.uFlags &= ~SKATIME_BACKWARD;
         } else if (!(pCharacter->anim.uFlags & SKATIME_BACKWARD) && fDiff < 0.0f) {
             pCharacter->anim.uFlags |= SKATIME_BACKWARD;
-            pSwingInfo->fPowerBoostDieTime = 1.0f / 12.0f;
+            pSwingInfo->fPowerBoostDieTime = SWING_BOOST_DIE_TIME;
         }
         pSwingInfo->xCtrlListX[pSwingInfo->iCurrentCtrlListIndex] = iStickX;
         pSwingInfo->xCtrlListY[pSwingInfo->iCurrentCtrlListIndex] = iStickY;
@@ -653,15 +658,15 @@ static u8 SW_vStateBackSwingFigit(int PlayerID) {
         } else {
             pCharacter->anim.uFlags &= ~SKATIME_BACKWARD;
         }
-        pSwingInfo->fPowerBoostDieTime = 1.0f / 12.0f;
+        pSwingInfo->fPowerBoostDieTime = SWING_BOOST_DIE_TIME;
         pSwingInfo->state = SW_BACK_SWING;
     } else if (((pCharacter->anim.uFlags & SKATIME_BACKWARD) && fTime < pSwingInfo->fFigitTargetTime)
                || fTime < fStart) {
-        pSwingInfo->fFigitTargetTime = 0.0076f + pSwingInfo->fFigitPauseTime;
+        pSwingInfo->fFigitTargetTime = SWING_FIGIT_SWAY + pSwingInfo->fFigitPauseTime;
         pCharacter->anim.uFlags &= ~SKATIME_BACKWARD;
     } else if ((!(pCharacter->anim.uFlags & SKATIME_BACKWARD) && fTime > pSwingInfo->fFigitTargetTime)
                || fTime > fTop) {
-        pSwingInfo->fFigitTargetTime = pSwingInfo->fFigitPauseTime - 0.0076f;
+        pSwingInfo->fFigitTargetTime = pSwingInfo->fFigitPauseTime - SWING_FIGIT_SWAY;
         pCharacter->anim.uFlags |= SKATIME_BACKWARD;
     } else if (pSwingInfo->iFigitControllerPauseVal <= SWING_STICK_DEAD_MAX
                && iStickX <= SWING_STICK_LET_GO_MAX && iStickX >= SWING_STICK_LET_GO_MIN) {
@@ -744,7 +749,7 @@ void SW_KillVibration(int PlayerID) {
     }
 }
 
-// Each frame: counts the rumble down, and stops it when it has run out.
+// Counts the rumble down by one, and stops it when it has run out.
 void SW_UpdateVibration(int PlayerID) {
     if (PLR_IsLocalHumanPlayer(PlayerID)) {
         if (gPlayers[PlayerID].swing.bVibrating) {
@@ -1142,7 +1147,7 @@ void SW_vImpact(int PlayerID) {
     }
     gPlayers[PlayerID].swing.fShotPower = SW_vCalculateShotPower(PlayerID);
     SW_vAdjustMishitFromAttribute(PlayerID);
-    if (gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e && gPlayers[PlayerID].targetDistance < 2.0f) {
+    if (gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e && gPlayers[PlayerID].targetDistance < SWING_SHORT_PUTT) {
         gPlayers[PlayerID].clubDirection[0] = 0.0f;
         gPlayers[PlayerID].clubDirection[1] = 0.0f;
         gPlayers[PlayerID].clubDirection[2] = 1.0f;
@@ -1151,7 +1156,7 @@ void SW_vImpact(int PlayerID) {
     SW_vGetStrokeDirection(PlayerID, gPlayers[PlayerID].strokeDirection);
     gPlayers[PlayerID].swing.fHookSlice = gPlayers[PlayerID].clubDirection[0];
     if (PLR_IsOnlinePlayer(PlayerID)) {
-        SW_vImpactForOnline(PlayerID);
+        SW_vImpactForOnline_Empty(PlayerID);
         stanceID   = pPlayer->stance;
         clubID     = pPlayer->club;
         shotTypeID = pPlayer->type;
@@ -1666,7 +1671,7 @@ static void SW_vAdjustMishitFromAttribute(int PlayerID) {
             eScaleAttribute  = SW_ATTRIB_PUTT_SCALE;
             eWindowAttribute = SW_ATTRIB_PUTT_WINDOW;
             iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_PUTTING, ATTR_TOTAL);
-            if (gPlayers[PlayerID].targetDistance < 2.0f) {
+            if (gPlayers[PlayerID].targetDistance < SWING_SHORT_PUTT) {
                 gPlayers[PlayerID].swing.fMishitAngle = 0.0f;
                 return;
             }
@@ -1747,8 +1752,9 @@ static void SW_vAdjustMishitFromAttribute(int PlayerID) {
     gPlayers[PlayerID].swing.fMishitAngle = fMishitAngle;
 }
 
-// Rumbles the pad for a miss, longer for a bigger one and for a golfer who is worse at the shot, up to half a
-// second.
+// Rumbles the pad for a miss, longer for a bigger one and for a golfer who is worse at the shot, up to
+// SWING_MAX_VIBRATE_COUNT. While the ball flies the count goes down twice a frame: in SW_vStatePostSwing and
+// in STATEFUNC_SimulateUpdate.
 static void SW_vAdjustVibrationFromAttribute(int PlayerID) {
     int controllerNumber = gPlayers[PlayerID].Controller;
     int iStat;
@@ -1774,8 +1780,8 @@ static void SW_vAdjustVibrationFromAttribute(int PlayerID) {
     fVibrationFactor = SW_ATTRIB_VALUE(SW_ATTRIB_VIBRATION_FACTOR, iStat);
     gPlayers[PlayerID].swing.iVibrateCount =
         (int)(fVibrationFactor * fabs(gPlayers[PlayerID].swing.fMishitAngle));
-    if (gPlayers[PlayerID].swing.iVibrateCount > 30) {
-        gPlayers[PlayerID].swing.iVibrateCount = 30;
+    if (gPlayers[PlayerID].swing.iVibrateCount > SWING_MAX_VIBRATE_COUNT) {
+        gPlayers[PlayerID].swing.iVibrateCount = SWING_MAX_VIBRATE_COUNT;
     }
     if (gPlayers[PlayerID].swing.iVibrateCount > 0) {
         gPlayers[PlayerID].swing.bVibrating = 1;
@@ -1876,6 +1882,6 @@ static f32 Math_Atan(f32 fTan) {
     return atan(fTan);
 }
 
-// Empty. Called as an online player's shot is struck.
-static void SW_vImpactForOnline(int PlayerID) {
+// Called as an online player's shot is struck.
+static void SW_vImpactForOnline_Empty(int PlayerID) {
 }

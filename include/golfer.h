@@ -253,7 +253,7 @@ typedef struct SW_sSwingData {
     s32  xCtrlListX[SWING_NUM_STICK_SAMPLES];   // 0x394  } the stick over the backswing's last frames, a
     s32  xCtrlListY[SWING_NUM_STICK_SAMPLES];   // 0x3F8  }   ring
     s32  iCurrentCtrlListIndex; // 0x45C  where the next sample goes
-    s32  iVibrateCount;         // 0x460  rumble frames left
+    s32  iVibrateCount;         // 0x460  what is left of the rumble; SW_UpdateVibration counts it down
     u8   bVibrating;            // 0x464
     u8   unk465[0x470 - 0x465]; // 0x465
     f32  fFigitPauseTime;       // 0x470  } the animation's time and the stick's Y as the fidget began
