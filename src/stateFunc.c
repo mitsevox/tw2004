@@ -1783,7 +1783,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
                     fSpeed = fSpeed / 2.0f;
                     Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP);
                     gPlayers[nPlayer].estimatedBall.bHoled = 0;
-                    Physics_ThrowBall(&p->estimatedBall, vDir, fSpeed, pB->vPos);
+                    Physics_ThrowBall(&p->estimatedBall, fSpeed, vDir, pB->vPos);
                 }
             }
         }

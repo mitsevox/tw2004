@@ -2473,7 +2473,7 @@ static void LF_SetFogSettings(FG_SFogEnvironment* pSettings) {
     Mem_cpy(gpFogEnvironment, pSettings, sizeof(FG_SFogEnvironment));
 }
 
-// a - b into out, three floats; the same helper as Physics.c's Ball_Vec3Sub.
+// a - b into out, three floats; the same helper as Physics.c's.
 static asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0

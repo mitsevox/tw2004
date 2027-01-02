@@ -296,8 +296,8 @@ void BreakLine_Reset(int viewport) {
         }
         Physics_SetSimulating(1);
         gpBreakLine->ball[viewport].nState = PHYSICS_BALLSTATE_BallDead_e;
-        Physics_ShotImpact(&gpBreakLine->ball[viewport], pPlayer->club, pPlayer->type, fPower,
-                    pPlayer->direction, STANCE_NORMAL, pPlayer->clubDirection, pPlayer->strokeDirection);
+        Physics_ShotImpact(&gpBreakLine->ball[viewport], pPlayer->club, pPlayer->type, STANCE_NORMAL,
+                           fPower, pPlayer->direction, pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
     }
 }

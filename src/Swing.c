@@ -1201,7 +1201,7 @@ void SW_vImpact(int nPlayer) {
     while (fAim > PI) {
         fAim -= 2 * PI;
     }
-    Physics_ShotImpact(pBall, nClub, nKind, gPlayers[nPlayer].swing.fShotPower, fAim, nStance,
+    Physics_ShotImpact(pBall, nClub, nKind, nStance, gPlayers[nPlayer].swing.fShotPower, fAim,
                 gPlayers[nPlayer].clubDirection, gPlayers[nPlayer].strokeDirection);
 }
 
@@ -1290,7 +1290,7 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     case SHOT_TYPE_PITCH_e: {
         f32 f;
         if (nKind == SHOT_TYPE_CHIP_e) {
-            f = *pPower * Physics_EstimateShotPower(gPlayers[nPlayer].targetDistance, &gPlayers[nPlayer].ball,
+            f = *pPower * Physics_EstimateShotPower(&gPlayers[nPlayer].ball, gPlayers[nPlayer].targetDistance,
                                                     SHOT_TYPE_CHIP_e, gPlayers[nPlayer].club);
         } else {
             f = *pPower;

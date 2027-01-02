@@ -414,12 +414,12 @@ void Physics_SetSimulating(u8 bOn);             // the balls moved from now on a
 void Physics_SetSimFullCup(u8 bOn);             // rehearsals feel the cup as a real ball does, or not
 f32  Physics_EstimatePuttPower(f32 targetDistance);             // the power for a putt of so many yards
 f32  Physics_EstimateShotDistance100(int whichShot, int whichClub);     // yards at full power, roll included
-f32  Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub);
+f32  Physics_EstimateShotPower(Ball* pBall, f32 targetDistance, int whichShot, int whichClub);
 f32  Physics_GetLiePowerPercentage(Ball* pBall);    // the share of a shot's speed the lie leaves
-void Physics_ThrowBall(Ball* pBall, f32* direction, f32 speed, f32* initialLocation);    // speed: mph
+void Physics_ThrowBall(Ball* pBall, f32 speed, f32* direction, f32* initialLocation);    // speed: mph
 // strike the ball: clubID is a Club_t, shotTypeID a ShotType_t, stanceID a ShotStance_t
-void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
-                        int stanceID, f32* clubFaceDirection, f32* strokeDirection);
+void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, int stanceID, f32 shotPowerPercent,
+                        f32 shotAngle, f32* clubFaceDirection, f32* strokeDirection);
 void Physics_InitShotData(Ball* pBall);
 // Physics_Simulate's time is in simulation ticks: so many of them are one step of the ball, 1/60 s.
 #define BALL_STEP_SIMU_TICKS 20
@@ -427,12 +427,12 @@ int  Physics_Simulate(Ball* pBall, int simuTicksElapsed);
 u8   Physics_DropBall(Ball* pBall, f32* where);         // put the ball on the ground at a point
 void Physics_TimedSimulation(Ball* pBall, f32 totalTime, f32 timeInterval);   // seconds; ticks a step
 u8   Physics_SetBallPosition(Ball* pBall, f32* where);  // let it fall from a point
-u8   Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer);  // a fresh ball for a player at a point
-void Physics_SetNoRandomRolls(u8 b);
-void Physics_SetWetScaleByType(int n);                  // how wet the turf is (TURF_*)
-void Physics_SetGreenSpeedByType(int n);
-void Physics_SetFairwaySpeedByType(int n);
-void Physics_SetRoughLengthByType(int n);
+u8   Physics_InitBall(Ball* pBall, f32* initialPosition, int playerID);   // a fresh ball on a tee
+void Physics_SetNoRandomRolls(u8 bOn);
+void Physics_SetWetScaleByType(int whatValue);          // how wet the turf is (TURF_*)
+void Physics_SetGreenSpeedByType(int whatValue);
+void Physics_SetFairwaySpeedByType(int whatValue);
+void Physics_SetRoughLengthByType(int whatValue);
 void Wind_SetPhysicsWind(f32 velocity, int direction);    // velocity: the speed, mph
 f32  Wind_GetPhysicsWindVelocity(f32* windVector);         // the wind's speed; its velocity (four floats)
                                                            // into windVector unless that is NULL
@@ -442,7 +442,7 @@ void Wind_vCloseModule(void);
 int  Wind_GetPhysicsDirection(void);                       // 0..7
 f32  Wind_GetPhysicsSpeed(void);
 void Wind_GetDirection(f32* dir);                          // a unit vector, four floats
-void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos);   // turns the pair (*pA, *pB) by an angle
+void RotateXY(f32* x, f32* y, f32 sinAngle, f32 cosAngle);    // turns the pair (*x, *y) by an angle
 void Physics_SetSpin(Ball* pBall, f32 sideSpin, f32 forwardSpin);   // for the first bounce, each -1..1
 int  Physics_GetGreenSpeedType(void);
 int  Physics_GetFairwaySpeedType(void);

@@ -266,7 +266,7 @@ u8 AIBrain_Think(int nPlayer, f32* pOutDist2, u8 bHalfSpeed, f32 fToleranceSq) {
         }
         Physics_SetSimulating(1);
         // Always with the normal stance, whatever the shot's is.
-        Physics_ShotImpact(&gSimBall, pPlayer->club, pPlayer->type, fPower, pPlayer->direction, STANCE_NORMAL,
+        Physics_ShotImpact(&gSimBall, pPlayer->club, pPlayer->type, STANCE_NORMAL, fPower, pPlayer->direction,
                            pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
         pPlayer->nRehearseState = REHEARSE_FLIGHT;

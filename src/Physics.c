@@ -16,6 +16,7 @@
 #define MPH_TO_INCHES_A_TICK(x) ((x) / (60.0f * 60.0f) * 1760.0f * 3.0f * 12.0f / 60.0f)
 
 #define BALL_RADIUS INCHES(0.924f)    // 1.1 x a real ball's (gRealBallRadiusInches)
+#define TEE_HEIGHT  INCHES(1.0f)
 #define REAL_BALL_RADIUS 0.84f        // a real ball's, in inches: the one that turns spin into speed
 #define REAL_BALL_RADIUS_SQUARED 0.7056f
 #define BALL_MASS        1.62f        // in ounces
@@ -388,8 +389,8 @@ static u8   Physics_GetShotTableAndSurfaceID(int whichShot, int whichClub, u8 ge
                                              const f32** shotEstimateTablePtr, s32* surfaceID);
 static f32  Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 shotAngle, f32* surfaceNormal);
 static f32  Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 shotAngle, f32* surfaceNormal);
-static u8   Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
-                                int stanceID, f32* clubFaceDirection, f32* strokeDirection,
+static u8   Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, int stanceID, f32 shotPowerPercent,
+                                f32 shotAngle, f32* clubFaceDirection, f32* strokeDirection,
                                 f32* linearVelocity, f32* angularVelocity);
 static void Physics_BallFlying(Ball* pBall, f32 deltaTime);
 static void Physics_BallRollingandSlipping(Ball* pBall, f32 deltaTime);
@@ -410,13 +411,13 @@ static void Physics_BallRolling(Ball* pBall, f32 deltaTime);
 static f32  Physics_GetBallAltitude(Ball* pBall);
 static void Physics_QuickSimulate(Ball* pBall, f32 deltaTime);
 static void Physics_TimedSimulation_local(Ball* pBall, f32 totalTime, f32 timeInterval);
-static f32  Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos);
-static f32  Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos);
-static void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos);
-static void Ball_Vec3Add(f32* pA, f32* pB, f32* pOut);
-static void Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-static void Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut);
-static void Ball_Vec3Negate(f32* pA, f32* pOut);
+static f32  Rotate2(f32 x, f32 y, f32 sinAngle, f32 cosAngle);
+static f32  Rotate1(f32 x, f32 y, f32 sinAngle, f32 cosAngle);
+static void mySinCos(f32 angle, f32* theSin, f32* theCos);
+static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_DotMul3(const f32* A, const f32* B, f32* dest);
+static void LLMath_Negate3(const f32* src, f32* dest);
 
 // Whether a height from the ground lookups means there is no ground (TER_NO_GROUND).
 static inline u8 Physics_IsNoGround(f32 fHeight) {
@@ -585,7 +586,7 @@ f32 Physics_EstimateShotDistance100(int whichShot, int whichClub) {
 // what the surface under the ball takes from the speed beyond what the table's own surface does (the
 // fairway counts where there is no ground). 1.1 for a distance beyond the table, 1 for a putt or the
 // putter, 0 without a ball.
-f32 Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub) {
+f32 Physics_EstimateShotPower(Ball* pBall, f32 targetDistance, int whichShot, int whichClub) {
     s32          surfaceID;
     const TGD_MaterialInfo* pSurfaceInfo;
     const f32*   shotEstimateTable;
@@ -635,8 +636,8 @@ static f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 shotAngle, f32* surfa
     f32 feetAngle;
     f32 epsilon;
     vec4flt_Copy3(surfaceNormal, tempNormal);
-    Ball_SinCos(shotAngle, &tempSin, &tempCos);
-    Ball_RotatePair(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
+    mySinCos(shotAngle, &tempSin, &tempCos);
+    RotateXY(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
     epsilon = 0.000001f;
     if (tempNormal[1] < epsilon && tempNormal[1] > -epsilon) {
         if (tempNormal[0] < 0.0f) {
@@ -660,8 +661,8 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 shotAngle, f32*
     f32 feetAngle;
     f32 epsilon;
     vec4flt_Copy3(surfaceNormal, tempNormal);
-    Ball_SinCos(shotAngle, &tempSin, &tempCos);
-    Ball_RotatePair(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
+    mySinCos(shotAngle, &tempSin, &tempCos);
+    RotateXY(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
     epsilon = 0.000001f;
     if (tempNormal[1] < epsilon && tempNormal[1] > -epsilon) {
         if (tempNormal[0] < 0.0f) {
@@ -738,8 +739,8 @@ static inline void Physics_CalcClubImpact(int clubID, int shotTypeID, f32* clubI
 //   spin off line, but not for the phantom or a shot marked perfect.
 // - The lie sets how much of the speed and spin is left. Clubs further down the bag lose less speed to
 //   it, and a chip from rough a tenth more.
-static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
-                              int stanceID, f32* clubFaceDirection, f32* strokeDirection,
+static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, int stanceID, f32 shotPowerPercent,
+                              f32 shotAngle, f32* clubFaceDirection, f32* strokeDirection,
                               f32* linearVelocity, f32* angularVelocity) {
     f32          surfaceNormal[4];
     f32          ClubStroke[4];
@@ -766,11 +767,11 @@ static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotP
     Physics_CalcClubImpact(clubID, shotTypeID, &shotVelocity);
     shotVelocity *= gShotTypeSpeedScale[shotTypeID];
     shotVelocity = shotPowerPercent * (8.333333f * shotVelocity);
-    Ball_SinCos(shotAngle, &sinHeading, &cosHeading);
+    mySinCos(shotAngle, &sinHeading, &cosHeading);
     if (shotTypeID == SHOT_TYPE_PUTT_e || clubID == CLUB_PUTTER_e) {
         shotVelocity *= 7.2f;
         Vec3_Scale(shotVelocity, strokeDirection, ClubStroke);
-        Ball_RotatePair(&ClubStroke[0], &ClubStroke[2], sinHeading, cosHeading);
+        RotateXY(&ClubStroke[0], &ClubStroke[2], sinHeading, cosHeading);
         LLMath_Normalize3(surfaceNormal, surfaceNormal);
         LLMath_AddScale3(ClubStroke, surfaceNormal, -LLMath_DotProduct3(ClubStroke, surfaceNormal),
                          linearVelocity);
@@ -791,13 +792,13 @@ static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotP
             }
             fMaxAngle = DEG(1.0f) * fMaxAngle;
             shotVelocity *= (1.0f / fMaxAngle) * (fMaxAngle - fUphillAngle);
-            Ball_SinCos(fUphillAngle, &fSinUphill, &fCosUphill);
-            Ball_RotatePair(&ClubStroke[2], &ClubStroke[1], fSinUphill, fCosUphill);
+            mySinCos(fUphillAngle, &fSinUphill, &fCosUphill);
+            RotateXY(&ClubStroke[2], &ClubStroke[1], fSinUphill, fCosUphill);
         }
         Vec3_Scale(shotVelocity, ClubStroke, ClubStroke);
         if (shotTypeID == SHOT_TYPE_FLOP_e) {
-            Ball_SinCos(DEG(42.0f), &fSinLoft, &fCosLoft);
-            Ball_RotatePair(&ClubStroke[2], &ClubStroke[1], fSinLoft, fCosLoft);
+            mySinCos(DEG(42.0f), &fSinLoft, &fCosLoft);
+            RotateXY(&ClubStroke[2], &ClubStroke[1], fSinLoft, fCosLoft);
         }
         if (shotTypeID == SHOT_TYPE_CHIP_e) {
             fLoft = gChipLoft[clubID];
@@ -809,10 +810,10 @@ static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotP
             fLoft -= DEG(0.8f) * gClubStep[clubID];
         }
         fLoft += gStanceLoft[stanceID];
-        Ball_SinCos(Physics_Clamp(fLoft, 0.0f, DEG(80.0f)), &fSinLoft, &fCosLoft);
+        mySinCos(Physics_Clamp(fLoft, 0.0f, DEG(80.0f)), &fSinLoft, &fCosLoft);
         vec4flt_Copy3(clubFaceDirection, ClubFace);
         ClubFace[3] = 0.0f;
-        Ball_RotatePair(&ClubFace[2], &ClubFace[1], fSinLoft, fCosLoft);
+        RotateXY(&ClubFace[2], &ClubFace[1], fSinLoft, fCosLoft);
         if (pBall->nPlayer == PHANTOM_SLOT
             || (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
             sideHillAngle = 0.0f;
@@ -824,12 +825,12 @@ static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotP
                 } else if (sideHillAngle > DEG(45.0f)) {
                     sideHillAngle = DEG(45.0f);
                 }
-                Ball_SinCos(0.2f * sideHillAngle, &sideHillSin, &sideHillCos);
-                Ball_RotatePair(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
+                mySinCos(0.2f * sideHillAngle, &sideHillSin, &sideHillCos);
+                RotateXY(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
             }
         }
-        Ball_Vec3DotMul(ClubStroke, ClubFace, Vn);
-        Ball_Vec3Sub(ClubStroke, Vn, Vt);
+        LLMath_DotMul3(ClubStroke, ClubFace, Vn);
+        LLMath_Subtract3(ClubStroke, Vn, Vt);
         Vec3_Scale(1.0f - 0.9f, Vt, Vf);
         nLie = pBall->nLie;
         switch (nLie) {
@@ -865,27 +866,27 @@ static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotP
             && (nLie == LIE_ROUGH_HIGH_e || nLie == LIE_ROUGH_e || nLie == LIE_THICK_ROUGH_e)) {
             adjustedImpactScale -= 0.1f;
         }
-        Ball_Vec3Add(Vn, Vf, Vn);
+        LLMath_Add3(Vn, Vf, Vn);
         Vec3_Scale(adjustedImpactScale, Vn, linearVelocity);
         adjustedImpactScale = gClubSpin[clubID] * gShotTypeSpinScale[shotTypeID];
         adjustedImpactScale *= 0.85f;
         adjustedImpactSpinScale = 1.1904762f * (adjustedImpactScale * adjustedImpactSpinScale);
-        Ball_Vec3Sub(Vt, Vf, Vt);
+        LLMath_Subtract3(Vt, Vf, Vt);
         if (sideHillAngle) {
-            Ball_SinCos(0.9f * sideHillAngle, &sideHillSin, &sideHillCos);
-            Ball_RotatePair(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
+            mySinCos(0.9f * sideHillAngle, &sideHillSin, &sideHillCos);
+            RotateXY(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
         }
         vec4flt_CrossProduct(Vt, ClubFace, angularVelocity);
         Vec3_Scale(adjustedImpactSpinScale, angularVelocity, angularVelocity);
-        Ball_RotatePair(&linearVelocity[0], &linearVelocity[2], sinHeading, cosHeading);
-        Ball_RotatePair(&angularVelocity[0], &angularVelocity[2], sinHeading, cosHeading);
+        RotateXY(&linearVelocity[0], &linearVelocity[2], sinHeading, cosHeading);
+        RotateXY(&angularVelocity[0], &angularVelocity[2], sinHeading, cosHeading);
     }
     return 1;
 }
 
 // Throws the ball from a point along a direction at a speed given in miles per hour: it is in the air,
 // with no spin, and counts as having landed already.
-void Physics_ThrowBall(Ball* pBall, f32* direction, f32 speed, f32* initialLocation) {
+void Physics_ThrowBall(Ball* pBall, f32 speed, f32* direction, f32* initialLocation) {
     pBall->nState = PHYSICS_BALLSTATE_BallFlying_e;
     LLMath_CopyVec(initialLocation, pBall->vStart);
     LLMath_CopyVec(initialLocation, pBall->vPos);
@@ -912,8 +913,8 @@ void Physics_ThrowBall(Ball* pBall, f32* direction, f32 speed, f32* initialLocat
 // and the two directions of the swing into its velocity and spin (when it cannot, the ball is out of
 // bounds). A putt, or any shot with the putter, starts on the ground, skidding; the others start in the
 // air. Players 0 to 3 get the spot as the last one where their ball could be dropped.
-void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
-                        int stanceID, f32* clubFaceDirection, f32* strokeDirection) {
+void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, int stanceID, f32 shotPowerPercent,
+                        f32 shotAngle, f32* clubFaceDirection, f32* strokeDirection) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
     pBall->fTicksWithoutGround = 0.0f;
     pBall->lastDistFromInitShotPos = 0.0f;
@@ -923,7 +924,7 @@ void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPe
     pBall->solidCollideCount = 0;
     pBall->nCollideCount = 0;
     pBall->bGotFirstSandPos = 0;
-    if (!Physics_GetShotData(pBall, clubID, shotTypeID, shotPowerPercent, shotAngle, stanceID,
+    if (!Physics_GetShotData(pBall, clubID, shotTypeID, stanceID, shotPowerPercent, shotAngle,
                              clubFaceDirection, strokeDirection, pBall->vVel, pBall->vSpin)) {
         Physics_OutOfBounds(pBall, 1);
         return;
@@ -1011,7 +1012,7 @@ static void Physics_BallFlying(Ball* pBall, f32 deltaTime) {
     vec4flt_CrossProduct(pBall->vSpin, Ve, Ld);
     fLen = Math_Sqrt(LLMath_LengthSquared3(Ld));
     Vec3_Scale(fLen != 0.0f ? lift / fLen : 0.0f, Ld, Al);
-    Ball_Vec3Add(Ad, Al, Al);
+    LLMath_Add3(Ad, Al, Al);
     Al[1] -= BALL_GRAVITY;
     if (!gbSimulating || gbSimFullCup) {
         LLMath_CopyVec(PIN(pBall), cupPosition);
@@ -1162,8 +1163,8 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 deltaTime) {
 static inline void Physics_TurnBack(f32* pVelA, f32* pVelB, f32* pSpinA, f32* pSpinB, f32 fAngle) {
     f32 fSin = sinf(-fAngle);
     f32 fCos = cosf(-fAngle);
-    Ball_RotatePair(pVelA, pVelB, fSin, fCos);
-    Ball_RotatePair(pSpinA, pSpinB, fSin, fCos);
+    RotateXY(pVelA, pVelB, fSin, fCos);
+    RotateXY(pSpinA, pSpinB, fSin, fCos);
 }
 
 // The ball hits a surface: gives it its velocity and spin after the bounce, and sets it rolling when
@@ -1234,9 +1235,9 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
     // A surface facing down: everything is turned over, and back at the end.
     upsideDownCollison = 0;
     if (surfaceNormal[1] < 0.0f) {
-        Ball_Vec3Negate(surfaceNormal, surfaceNormal);
-        Ball_Vec3Negate(pBall->vVel, pBall->vVel);
-        Ball_Vec3Negate(pBall->vSpin, pBall->vSpin);
+        LLMath_Negate3(surfaceNormal, surfaceNormal);
+        LLMath_Negate3(pBall->vVel, pBall->vVel);
+        LLMath_Negate3(pBall->vSpin, pBall->vSpin);
         upsideDownCollison = 1;
     }
 
@@ -1248,7 +1249,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
                  + (surfaceNormal[1] * NvMag) * (surfaceNormal[1] * NvMag)
                  + (surfaceNormal[2] * NvMag) * (surfaceNormal[2] * NvMag);
     LLMath_AddScale3(surfaceNormal, pBall->vVel, 1.0f / VMag, bTemp);
-    Ball_Vec3Negate(bTemp, bTemp);
+    LLMath_Negate3(bTemp, bTemp);
     soilFactor = fabsf(NvMag) / pSurfaceInfo->terminalVy;
     if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e) {
         soilFactor *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
@@ -1273,7 +1274,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
     soilFactor += surfaceFriction;
     fBent = Math_Sqrt(LLMath_LengthSquared3(bTemp));
     if (fBent < soilFactor) {
-        Ball_Vec3Negate(pBall->vVel, surfaceNormal);
+        LLMath_Negate3(pBall->vVel, surfaceNormal);
     } else if (fBent != 0.0f) {
         LLMath_AddScale3(surfaceNormal, bTemp, soilFactor / fBent, surfaceNormal);
     }
@@ -1282,7 +1283,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
     // The slide at the point of contact.
     Vec3_Scale(-REAL_BALL_RADIUS, surfaceNormal, R);
     vec4flt_CrossProduct(pBall->vSpin, R, Vc);
-    Ball_Vec3Add(Vc, pBall->vVel, Vc);
+    LLMath_Add3(Vc, pBall->vVel, Vc);
     LLMath_AddScale3(Vc, surfaceNormal, -LLMath_DotProduct3(Vc, surfaceNormal), Vt);
     if (LLMath_LengthSquared3(Vt) != 0.0f) {
         LLMath_Normalize3(Vt, Nt);
@@ -1295,26 +1296,26 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
     bankAngle    = atan2f(surfaceNormal[0], surfaceNormal[1]);
     sinBankAngle = sinf(bankAngle);
     cosBankAngle = cosf(bankAngle);
-    bTemp[0] = Ball_RotatePairFirst(surfaceNormal[0], surfaceNormal[1], sinBankAngle, cosBankAngle);
-    bTemp[1] = Ball_RotatePairSecond(surfaceNormal[1], surfaceNormal[0], sinBankAngle, cosBankAngle);
+    bTemp[0] = Rotate1(surfaceNormal[0], surfaceNormal[1], sinBankAngle, cosBankAngle);
+    bTemp[1] = Rotate2(surfaceNormal[1], surfaceNormal[0], sinBankAngle, cosBankAngle);
     bTemp[2] = surfaceNormal[2];
-    NvMag           = Ball_RotatePairFirst(Nt[0], Nt[1], sinBankAngle, cosBankAngle);
-    surfaceFriction = Ball_RotatePairSecond(Nt[1], Nt[0], sinBankAngle, cosBankAngle);
+    NvMag           = Rotate1(Nt[0], Nt[1], sinBankAngle, cosBankAngle);
+    surfaceFriction = Rotate2(Nt[1], Nt[0], sinBankAngle, cosBankAngle);
     fSlideZ         = Nt[2];
-    Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], sinBankAngle, cosBankAngle);
-    Ball_RotatePair(&pBall->vSpin[0], &pBall->vSpin[1], sinBankAngle, cosBankAngle);
+    RotateXY(&pBall->vVel[0], &pBall->vVel[1], sinBankAngle, cosBankAngle);
+    RotateXY(&pBall->vSpin[0], &pBall->vSpin[1], sinBankAngle, cosBankAngle);
     pitchAngle = -atan2f(bTemp[2], bTemp[1]);
     sinPitch = sinf(pitchAngle);
     cosPitch = cosf(pitchAngle);
-    surfaceFriction = Ball_RotatePairFirst(surfaceFriction, fSlideZ, sinPitch, cosPitch);
-    fSlideZ         = Ball_RotatePairSecond(fSlideZ, surfaceFriction, sinPitch, cosPitch);
-    Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], sinPitch, cosPitch);
-    Ball_RotatePair(&pBall->vSpin[1], &pBall->vSpin[2], sinPitch, cosPitch);
+    surfaceFriction = Rotate1(surfaceFriction, fSlideZ, sinPitch, cosPitch);
+    fSlideZ         = Rotate2(fSlideZ, surfaceFriction, sinPitch, cosPitch);
+    RotateXY(&pBall->vVel[1], &pBall->vVel[2], sinPitch, cosPitch);
+    RotateXY(&pBall->vSpin[1], &pBall->vSpin[2], sinPitch, cosPitch);
     headingAngle = atan2f(NvMag, fSlideZ);
     sinHeading = sinf(headingAngle);
     cosHeading = cosf(headingAngle);
-    Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[2], sinHeading, cosHeading);
-    Ball_RotatePair(&pBall->vSpin[0], &pBall->vSpin[2], sinHeading, cosHeading);
+    RotateXY(&pBall->vVel[0], &pBall->vVel[2], sinHeading, cosHeading);
+    RotateXY(&pBall->vSpin[0], &pBall->vSpin[2], sinHeading, cosHeading);
 
     // How much of the speed into the surface comes back. In a tree (not in a rehearsal or for a perfect
     // shot) a random part moves the restitution by up to 0.75 of what it has above -1, where the ball would
@@ -1445,9 +1446,9 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
         pBall->vVel[1] *= 1.0f - 0.35f * ((pSurfaceInfo->terminalVy - VMag) / pSurfaceInfo->terminalVy);
     }
     if (upsideDownCollison) {
-        Ball_Vec3Negate(surfaceNormal, surfaceNormal);
-        Ball_Vec3Negate(pBall->vVel, pBall->vVel);
-        Ball_Vec3Negate(pBall->vSpin, pBall->vSpin);
+        LLMath_Negate3(surfaceNormal, surfaceNormal);
+        LLMath_Negate3(pBall->vVel, pBall->vVel);
+        LLMath_Negate3(pBall->vSpin, pBall->vSpin);
     }
     return fImpactSqr;
 }
@@ -1704,10 +1705,10 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32 deltaTime, f32* collisionLoc
             rand2 = -rand2;
         }
         LLMath_Normalize3(surfaceNormal, surfaceNormal);
-        Ball_SinCos(DEG(1.0f) * rand1, &sinAngle, &cosAngle);
-        Ball_RotatePair(&surfaceNormal[0], &surfaceNormal[1], sinAngle, cosAngle);
-        Ball_SinCos(DEG(1.0f) * rand2, &sinAngle, &cosAngle);
-        Ball_RotatePair(&surfaceNormal[2], &surfaceNormal[1], sinAngle, cosAngle);
+        mySinCos(DEG(1.0f) * rand1, &sinAngle, &cosAngle);
+        RotateXY(&surfaceNormal[0], &surfaceNormal[1], sinAngle, cosAngle);
+        mySinCos(DEG(1.0f) * rand2, &sinAngle, &cosAngle);
+        RotateXY(&surfaceNormal[2], &surfaceNormal[1], sinAngle, cosAngle);
     }
     LLMath_Normalize3(surfaceNormal, surfaceNormal);
     collisionLocation[1] += BALL_RADIUS;
@@ -1767,7 +1768,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32 deltaTime, f32* collisionLoc
             shotAngle = -atan2f(pBall->vVel[0], pBall->vVel[2]);
             shotSin = sinf(shotAngle);
             shotCos = cosf(shotAngle);
-            Ball_RotatePair(&newW[0], &newW[2], shotSin, shotCos);
+            RotateXY(&newW[0], &newW[2], shotSin, shotCos);
             vec4flt_Copy3(newW, pBall->vSpin);
         }
         pBall->bSpinApplied = 1;
@@ -2161,7 +2162,7 @@ static void Physics_BallRolling(Ball* pBall, f32 deltaTime) {
         precession[2] = -(pBall->vSpin[1] * torqueX);
         precession[3] = 1.0f;
         if (precession[1] < 0.0f) {
-            Ball_Vec3Negate(precession, precession);
+            LLMath_Negate3(precession, precession);
             precessionNegFlag = 1;
         } else {
             precessionNegFlag = 0;
@@ -2169,24 +2170,24 @@ static void Physics_BallRolling(Ball* pBall, f32 deltaTime) {
 
         // Turn the axis upright (bank, then pitch), turn the velocity about it, and turn back.
         bankAngle = atan2f(precession[0], precession[1]);
-        Ball_SinCos(bankAngle, &sinAngle, &cosAngle);
+        mySinCos(bankAngle, &sinAngle, &cosAngle);
         x = precession[0];
         z = precession[2];
         y = precession[1];
-        Ball_RotatePair(&x, &y, sinAngle, cosAngle);
-        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], sinAngle, cosAngle);
+        RotateXY(&x, &y, sinAngle, cosAngle);
+        RotateXY(&pBall->vVel[0], &pBall->vVel[1], sinAngle, cosAngle);
         pitchAngle = -atan2f(z, y);
-        Ball_SinCos(pitchAngle, &sinAngle, &cosAngle);
-        Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], sinAngle, cosAngle);
+        mySinCos(pitchAngle, &sinAngle, &cosAngle);
+        RotateXY(&pBall->vVel[1], &pBall->vVel[2], sinAngle, cosAngle);
         if (!precessionNegFlag) {
             precessionMag = -precessionMag;
         }
-        Ball_SinCos(precessionMag, &sinAngle, &cosAngle);
-        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[2], sinAngle, cosAngle);
-        Ball_SinCos(-pitchAngle, &sinAngle, &cosAngle);
-        Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], sinAngle, cosAngle);
-        Ball_SinCos(-bankAngle, &sinAngle, &cosAngle);
-        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], sinAngle, cosAngle);
+        mySinCos(precessionMag, &sinAngle, &cosAngle);
+        RotateXY(&pBall->vVel[0], &pBall->vVel[2], sinAngle, cosAngle);
+        mySinCos(-pitchAngle, &sinAngle, &cosAngle);
+        RotateXY(&pBall->vVel[1], &pBall->vVel[2], sinAngle, cosAngle);
+        mySinCos(-bankAngle, &sinAngle, &cosAngle);
+        RotateXY(&pBall->vVel[0], &pBall->vVel[1], sinAngle, cosAngle);
     }
 
     // Gravity along the path: 5/7 of it moves a ball that rolls, the rest spins it.
@@ -2465,122 +2466,122 @@ u8 Physics_SetBallPosition(Ball* pBall, f32* where) {
     return 1;
 }
 
-// A fresh ball for a player at a point: everything cleared (SURFACE_TEE), the course looked up,
-// and the ball set on the ground there (radius + 1 in; the point itself if there is no
-// ground). Returns 1 when there is no course.
-u8 Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer) {
-    f32 fGround;
-    LLMath_CopyVec(pPos, pBall->vPos);
-    pBall->nState        = PHYSICS_BALLSTATE_BallDead_e;
-    pBall->nLie          = LIE_TEE_e;
-    pBall->nLieAngle     = 0;
-    pBall->fHeight       = 0.0f;
-    pBall->fLieModifier  = 0.0f;
+// A fresh ball for a player, on a tee (1 in up) at a point: nothing of an earlier shot's flight is left, and
+// it lies on SURFACE_TEE. vPrev and the spots where players 0 to 3 may drop their ball are the point itself.
+// Returns 1 with no hole loaded, the ball left at the point; otherwise 0.
+u8 Physics_InitBall(Ball* pBall, f32* initialPosition, int playerID) {
+    f32 groundHeight;
+    LLMath_CopyVec(initialPosition, pBall->vPos);
+    pBall->nState = PHYSICS_BALLSTATE_BallDead_e;
+    pBall->nLie = LIE_TEE_e;
+    pBall->nLieAngle = 0;
+    pBall->fHeight = 0.0f;
+    pBall->fLieModifier = 0.0f;
     pBall->nStartSurface = SURFACE_TEE;
-    pBall->nSurface      = SURFACE_TEE;
-    pBall->nPlayer       = nPlayer;
-    pBall->solidCollideCount           = 0;
-    pBall->nCollideCount           = 0;
-    pBall->bHoled        = 0;
-    pBall->bLanded       = 0;
-    pBall->bSpinApplied  = 0;
-    pBall->bHitTopArc           = 0;
-    pBall->fSpeed        = 0.0f;
-    pBall->vSpin[0]      = 0.0f;
-    pBall->vSpin[1]      = 0.0f;
-    pBall->vSpin[2]      = 0.0f;
-    pBall->vSpin[3]           = 0.0f;
-    pBall->vVel[0]       = 0.0f;
-    pBall->vVel[1]       = 0.0f;
-    pBall->vVel[2]       = 0.0f;
-    pBall->vVel[3]           = 0.0f;
+    pBall->nSurface = SURFACE_TEE;
+    pBall->nPlayer = playerID;
+    pBall->solidCollideCount = 0;
+    pBall->nCollideCount = 0;
+    pBall->bHoled = 0;
+    pBall->bLanded = 0;
+    pBall->bSpinApplied = 0;
+    pBall->bHitTopArc = 0;
+    pBall->fSpeed = 0.0f;
+    pBall->vSpin[0] = 0.0f;
+    pBall->vSpin[1] = 0.0f;
+    pBall->vSpin[2] = 0.0f;
+    pBall->vSpin[3] = 0.0f;
+    pBall->vVel[0] = 0.0f;
+    pBall->vVel[1] = 0.0f;
+    pBall->vVel[2] = 0.0f;
+    pBall->vVel[3] = 0.0f;
     pBall->pCourse = Ter_GetTGD();
     if (pBall->pCourse == NULL) return 1;
-    pBall->vPos[1] += 0.053444445f;
-    fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, pBall->vPos);
-    if (fGround < -60000.0f) {
-        fGround = Ter_GetHighestGroundHeight(pBall->pCourse, pBall->vPos);
-        if (fGround < -60000.0f) {
-            fGround = pBall->vPos[1];
+    pBall->vPos[1] += BALL_RADIUS + TEE_HEIGHT;
+    groundHeight = Ter_GetSupportingGroundHeight(pBall->pCourse, pBall->vPos);
+    if (Physics_IsNoGround(groundHeight)) {
+        groundHeight = Ter_GetHighestGroundHeight(pBall->pCourse, pBall->vPos);
+        if (Physics_IsNoGround(groundHeight)) {
+            groundHeight = pBall->vPos[1];
         }
     }
-    pBall->vPos[1] = 0.027777778f + (BALL_RADIUS + fGround);
-    LLMath_CopyVec(pPos, pBall->vPrev);
-    if (nPlayer >= 0 && nPlayer <= 3) {
-        LLMath_CopyVec(pPos, gBallPreferredLieSpot[nPlayer]);
-        LLMath_CopyVec(pPos, gBallDropSpot[nPlayer]);
+    pBall->vPos[1] = TEE_HEIGHT + (BALL_RADIUS + groundHeight);
+    LLMath_CopyVec(initialPosition, pBall->vPrev);
+    if (playerID >= 0 && playerID <= 3) {
+        LLMath_CopyVec(initialPosition, gBallPreferredLieSpot[playerID]);
+        LLMath_CopyVec(initialPosition, gBallDropSpot[playerID]);
     }
     return 0;
 }
 
 // Turns the ball's random rolls off (gbNoRandomRolls: lies and bounces come out as in a simulation);
 // the lessons (GameMode11.c) set it for their length.
-void Physics_SetNoRandomRolls(u8 b) {
-    gbNoRandomRolls = b;
+void Physics_SetNoRandomRolls(u8 bOn) {
+    gbNoRandomRolls = bOn;
 }
 
 // The turf's wetness setting (gTurfSetting; dry for a value that is no TURF_*): the weather code
 // (weather.c) sets it for rain, and back to dry when the hole closes.
-void Physics_SetWetScaleByType(int n) {
-    if (n < TURF_SOAKED || n >= TURF_NUM_SETTINGS) {
-        n = TURF_DRY;
+void Physics_SetWetScaleByType(int whatValue) {
+    if (whatValue < TURF_SOAKED || whatValue >= TURF_NUM_SETTINGS) {
+        whatValue = TURF_DRY;
     }
-    gTurfSetting = n;
+    gTurfSetting = whatValue;
 }
 
 // The green speed setting (options.nGreenSpeed; slow for a value that is no GREEN_SPEEDS_e). Royal
 // Birkdale and St Andrews play fast greens as medium.
-void Physics_SetGreenSpeedByType(int n) {
-    if (n < GREEN_SPEED_SLOW || n >= GREEN_SPEED_NUM) {
-        n = GREEN_SPEED_SLOW;
+void Physics_SetGreenSpeedByType(int whatValue) {
+    if (whatValue < GREEN_SPEED_SLOW || whatValue >= GREEN_SPEED_NUM) {
+        whatValue = GREEN_SPEED_SLOW;
     }
     switch (Game_GetCourse()) {
     case COURSE_ROYAL_BIRKDALE:
     case COURSE_SAINTANDREWS:
-        if (n > GREEN_SPEED_MEDIUM) {
-            n--;
+        if (whatValue > GREEN_SPEED_MEDIUM) {
+            whatValue--;
         }
         break;
     }
-    gGreenSpeedSetting = n;
+    gGreenSpeedSetting = whatValue;
 }
 
-// The green speed setting (0..2); a replay saves it (Replay.c).
+// The green speed setting (a GREEN_SPEEDS_e); a replay saves it (Replay.c).
 int Physics_GetGreenSpeedType(void) {
     return gGreenSpeedSetting;
 }
 
 // The fairway speed setting (options.nFairwaySpeed; slow for a value that is no FAIRWAY_SPEEDS_e).
-void Physics_SetFairwaySpeedByType(int n) {
-    if (n < FAIRWAY_SPEED_SLOW || n >= FAIRWAY_SPEED_NUM) {
-        n = FAIRWAY_SPEED_SLOW;
+void Physics_SetFairwaySpeedByType(int whatValue) {
+    if (whatValue < FAIRWAY_SPEED_SLOW || whatValue >= FAIRWAY_SPEED_NUM) {
+        whatValue = FAIRWAY_SPEED_SLOW;
     }
-    gFairwaySetting = n;
+    gFairwaySetting = whatValue;
 }
 
-// The fairway speed setting (0..2); a replay saves it (Replay.c).
+// The fairway speed setting (a FAIRWAY_SPEEDS_e); a replay saves it (Replay.c).
 int Physics_GetFairwaySpeedType(void) {
     return gFairwaySetting;
 }
 
 // The rough setting (options.nRough; medium for a value that is no ROUGH_LENGTHS_e). Royal Birkdale and
 // St Andrews play it one longer, up to long.
-void Physics_SetRoughLengthByType(int n) {
-    if (n < ROUGH_LENGTH_SHORT || n >= ROUGH_LENGTH_NUM) {
-        n = ROUGH_LENGTH_MEDIUM;
+void Physics_SetRoughLengthByType(int whatValue) {
+    if (whatValue < ROUGH_LENGTH_SHORT || whatValue >= ROUGH_LENGTH_NUM) {
+        whatValue = ROUGH_LENGTH_MEDIUM;
     }
     switch (Game_GetCourse()) {
     case COURSE_ROYAL_BIRKDALE:
     case COURSE_SAINTANDREWS:
-        if (n < ROUGH_LENGTH_LONG) {
-            n++;
+        if (whatValue < ROUGH_LENGTH_LONG) {
+            whatValue++;
         }
         break;
     }
-    gRoughSetting = n;
+    gRoughSetting = whatValue;
 }
 
-// The rough setting (0..2); a replay saves it (Replay.c).
+// The rough setting (a ROUGH_LENGTHS_e); a replay saves it (Replay.c).
 int Physics_GetRoughLengthType(void) {
     return gRoughSetting;
 }
@@ -2604,83 +2605,83 @@ void Physics_InitModule(void) {
 void Physics_CloseModule(void) {
 }
 
-// Rotate the pair (*pA, *pB) by the angle whose sine and cosine are given.
-void Ball_RotatePair(f32* pA, f32* pB, f32 fSin, f32 fCos) {
-    f32 fA = Ball_RotatePairFirst(*pA, *pB, fSin, fCos);
-    *pB = Ball_RotatePairSecond(*pB, *pA, fSin, fCos);
-    *pA = fA;
+// Turns the pair (*x, *y) by the angle whose sine and cosine are given, from x toward y.
+void RotateXY(f32* x, f32* y, f32 sinAngle, f32 cosAngle) {
+    f32 tempx = Rotate1(*x, *y, sinAngle, cosAngle);
+    *y = Rotate2(*y, *x, sinAngle, cosAngle);
+    *x = tempx;
 }
 
-// a x cos + b x sin: Ball_RotatePair's new second component (called with the pair swapped).
-static f32 Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos) {
-    return a * fCos + b * fSin;
+// The turned pair's second number, from the pair given the other way round.
+static f32 Rotate2(f32 x, f32 y, f32 sinAngle, f32 cosAngle) {
+    return x * cosAngle + y * sinAngle;
 }
 
-// a x cos - b x sin: Ball_RotatePair's new first component.
-static f32 Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos) {
-    return a * fCos - b * fSin;
+// The turned pair's first number.
+static f32 Rotate1(f32 x, f32 y, f32 sinAngle, f32 cosAngle) {
+    return x * cosAngle - y * sinAngle;
 }
 
 // The sine and cosine of an angle in radians.
-static void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos) {
-    *pSin = sinf(fAngle);
-    *pCos = cosf(fAngle);
+static void mySinCos(f32 angle, f32* theSin, f32* theCos) {
+    *theSin = sinf(angle);
+    *theCos = cosf(angle);
 }
 
-// b + a into out (three floats)
-static asm void Ball_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+// Adds src1 and src2 into dest: x, y and z (dest's w is left as it was).
+static asm void LLMath_Add3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// a - b into out (three floats)
-static asm void Ball_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// Subtracts src2 from src1 into dest: x, y and z (dest's w is left as it was).
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// b scaled by a . b into out (b's fourth float included)
-static asm void Ball_Vec3DotMul(register f32* pA, register f32* pB, register f32* pOut) {
+// Scales B by A . B (of x, y and z) into dest, w included: for a B of length 1, the part of A along it.
+static asm void LLMath_DotMul3(register const f32* A, register const f32* B, register f32* dest) {
     nofralloc
-    psq_l    f0, 0(pA), 0, 0
-    psq_l    f1, 8(pA), 1, 0
-    psq_l    f2, 0(pB), 0, 0
-    psq_l    f3, 8(pB), 0, 0
+    psq_l    f0, 0(A), 0, 0
+    psq_l    f1, 8(A), 1, 0
+    psq_l    f2, 0(B), 0, 0
+    psq_l    f3, 8(B), 0, 0
     ps_mul   f0, f0, f2
     ps_mul   f1, f1, f3
     ps_sum1  f1, f0, f1, f0
     ps_sum0  f1, f1, f1, f1
     ps_muls0 f2, f2, f1
     ps_muls0 f3, f3, f1
-    psq_st   f2, 0(pOut), 0, 0
-    psq_st   f3, 8(pOut), 0, 0
+    psq_st   f2, 0(dest), 0, 0
+    psq_st   f3, 8(dest), 0, 0
     blr
 }
 
-// -a into out (three floats)
-static asm void Ball_Vec3Negate(register f32* pA, register f32* pOut) {
+// Negates the first three floats of src into dest; dest's fourth float is left as it is.
+static asm void LLMath_Negate3(register const f32* src, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
+    psq_l  f0, 0(src), 0, 0
+    psq_l  f1, 8(src), 1, 0
     ps_neg f0, f0
     ps_neg f1, f1
-    psq_st f0, 0(pOut), 0, 0
-    psq_st f1, 8(pOut), 1, 0
+    psq_st f0, 0(dest), 0, 0
+    psq_st f1, 8(dest), 1, 0
     blr
 }

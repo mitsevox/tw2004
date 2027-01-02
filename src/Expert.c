@@ -341,7 +341,7 @@ f32 EXPERT_ChooseStrength(int nPlayer) {
         return Physics_EstimatePuttPower(pPlayer->targetDistance);
     }
     if (pPlayer->type == SHOT_TYPE_CHIP_e) {
-        return Physics_EstimateShotPower(pPlayer->targetDistance, &pPlayer->ball, SHOT_TYPE_CHIP_e,
+        return Physics_EstimateShotPower(&pPlayer->ball, pPlayer->targetDistance, SHOT_TYPE_CHIP_e,
                                          pPlayer->club);
     }
     return pPlayer->targetDistance / EXPERT_PlrClubDistance(nPlayer, pPlayer->type, pPlayer->club);
