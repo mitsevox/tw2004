@@ -1314,8 +1314,8 @@ static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
 int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     int n = 0;
     int j, i, k, b;
-    for (i = 0; i < 8; i++) {
-        for (j = 0; j < 5; j++) {
+    for (i = 0; i < RECORD_NUM_COURSE_KINDS; i++) {
+        for (j = 0; j < RECORD_NUM_PLACES; j++) {
             if (strcmp(gSession.aAllTimeRecords[i][j].szName, pProfile->szName) == 0 &&
                 gSession.aAllTimeRecords[i][j].nValue == gSession.aAllTimeRecords[i][0].nValue) {
                 n++;
@@ -1323,11 +1323,11 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
             }
         }
     }
-    for (i = 0; i < 3; i++) {
-        for (k = 0; k < 3; k++) {
-            for (j = 0; j < 5; j++) {
+    for (i = 0; i < RECORD_NUM_SKILLZONE_TYPES; i++) {
+        for (k = 0; k < RECORD_NUM_SKILLZONE_HOLES; k++) {
+            for (j = 0; j < RECORD_NUM_PLACES; j++) {
                 if (strcmp(gSession.aSkillZoneRecords[k][i][j].szName, pProfile->szName) == 0) {
-                    for (b = 0; b < 3; b++) {
+                    for (b = 0; b < RECORD_NUM_SKILLZONE_HOLES; b++) {
                         if (RECORD_AT_LEAST(gSession.aSkillZoneRecords[k][i][j].nValue,
                                             gSession.aSkillZoneRecords[b][i][0].nValue)) {
                             n++;
@@ -1340,11 +1340,11 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
         }
     nextB:;
     }
-    for (i = 0; i < 2; i++) {
-        for (k = 0; k < 5; k++) {
-            for (j = 0; j < 5; j++) {
+    for (i = 0; i < RECORD_NUM_LONG_DRIVE_TYPES; i++) {
+        for (k = 0; k < RECORD_NUM_LONG_DRIVE_HOLES; k++) {
+            for (j = 0; j < RECORD_NUM_PLACES; j++) {
                 if (strcmp(gSession.aLongDriveRecords[k][i][j].szName, pProfile->szName) == 0) {
-                    for (b = 0; b < 3; b++) {
+                    for (b = 0; b < RECORD_NUM_SKILLZONE_HOLES; b++) {
                         if (RECORD_AT_LEAST(gSession.aLongDriveRecords[k][i][j].nValue,
                                             gSession.aLongDriveRecords[b][i][0].nValue)) {
                             n++;

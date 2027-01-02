@@ -161,9 +161,9 @@ static void GM_vStartupPlaySound(MsgArg* pArgs, MsgArg* pResult) {
 // Message 18: whether the card at port pArgs[0], slot pArgs[1] is marked as having failed a format with an
 // I/O error.
 static void GM_vStartupFormatHadIOError(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState state;
+    GolfMemCard_t state;
 
-    MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
+    state = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = state.bFormatIOError;
 }
 

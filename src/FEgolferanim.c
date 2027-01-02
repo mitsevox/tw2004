@@ -199,21 +199,21 @@ void FE_CharMgrClose(void) {
 
 // Show golfer nGolfer (the menus' message GM_vCharStream): the loader is interrupted and sent back to
 // idle; if the shown slot's pNext or pPrev holds him, that becomes the shown slot, else the shown slot
-// gets his id to load. Golfers 7 and 29 (as nGolfer, nOtherA or nOtherB) set bFreeAllBeforeLoad: every
-// slot's character is freed before the next load (FE_StreamManageCRaPMemory). On screen kind 3 his
-// animation starts again (FE_vLoadNextCrAPAnim).
+// gets his id to load. The created golfers' models (as nGolfer, nOtherA or nOtherB) set
+// bFreeAllBeforeLoad: every slot's character is freed before the next load (FE_StreamManageCRaPMemory).
+// On screen kind 3 his animation starts again (FE_vLoadNextCrAPAnim).
 void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     FE_StreamInterruptState();
     FE_StreamSetNextState(1);
-    if (nGolfer == 7 || nGolfer == 29) {
+    if (nGolfer == CREATED_GOLFER_MODEL_MALE || nGolfer == CREATED_GOLFER_MODEL_FEMALE) {
         nOtherA = -1;
         nOtherB = -1;
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
-    if (nOtherB == 7 || nOtherB == 29) {
+    if (nOtherB == CREATED_GOLFER_MODEL_MALE || nOtherB == CREATED_GOLFER_MODEL_FEMALE) {
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
-    if (nOtherA == 7 || nOtherA == 29) {
+    if (nOtherA == CREATED_GOLFER_MODEL_MALE || nOtherA == CREATED_GOLFER_MODEL_FEMALE) {
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
     if (gpCrAPState->pShown->nGolferId != nGolfer) {
@@ -236,9 +236,9 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     }
 }
 
-// Before golfer 7 or 29 loads (bFreeAllBeforeLoad): flag every slot that still holds a character to be
-// freed (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1 when loading
-// may go on.
+// Before a created golfer's model loads (bFreeAllBeforeLoad): flag every slot that still holds a
+// character to be freed (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1
+// when loading may go on.
 static u8 FE_StreamManageCRaPMemory(void) {
     u8 bAllFree;
     int i;
@@ -358,15 +358,16 @@ static void FE_StreamFunc_SkinInterrupt(void) {
 }
 
 // The texture state's start, for the golfer just streamed in (pLoadingGolfer): profiles set up, his clubs and
-// clothes set for the current profile's slot (golfers 7 and 29 first get FE_CrAP_EquipDefaults's parts), his
-// dynamic textures emptied and a texture load requested (the front end's load callbacks).
+// clothes set for the current profile's slot (the created golfers' models first get
+// FE_CrAP_EquipDefaults's parts), his dynamic textures emptied and a texture load requested (the front
+// end's load callbacks).
 static void FE_StreamFunc_TexturesInit(void) {
     int nGolfer;
 
     Session_SetCharacterStyle();
     SkinPart_SetChangeAllCopies(1);
     nGolfer = gpCrAPState->pLoadingGolfer->pChar->nGolferId;
-    if (nGolfer == 7 || nGolfer == 29) {
+    if (nGolfer == CREATED_GOLFER_MODEL_MALE || nGolfer == CREATED_GOLFER_MODEL_FEMALE) {
         FE_CrAP_EquipDefaults();
     }
     Character_SetClubsAndClothes(gpCrAPState->pLoadingGolfer->pChar, gpFEProfile->nSlot);
@@ -832,7 +833,8 @@ void FE_vUpdateGolferAll(void) {
             gSession.nGolfer[0] = gpCrAPState->pShown->nGolferId;
         }
         DL_vWaitForEndOfDrawing();
-        if (gpCrAPState->pShown->nGolferId == 7 || gpCrAPState->pShown->nGolferId == 29) {
+        if (gpCrAPState->pShown->nGolferId == CREATED_GOLFER_MODEL_MALE
+            || gpCrAPState->pShown->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
             if (FE_GetCurrentProfile()->nGolferBallLogo >= 0) {
                 FEObj_UploadBallLogoTexture(
                         DynObj_GetGolfBallLogoTextureName(FE_GetCurrentProfile()->nGolferBallLogo));
@@ -1580,8 +1582,8 @@ int FE_IsGolferReady(void) {
 
 // Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended in
 // when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot kind 3
-// or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female created
-// golfer, falls back to the 'f' version of an animation he lacks. A clip with pSwingProfile set plays
+// or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). The female created
+// golfer falls back to the 'f' version of an animation he lacks. A clip with pSwingProfile set plays
 // with the profile's handedness (choices.bLeftHanded; a right-hander is turned round to PI for a
 // left-handed profile), any other right-handed. Returns 1 when the animation started (its name is kept
 // in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not switch
@@ -1606,7 +1608,8 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
         strncpy(szName, szAnim, sizeof(szName));
         szName[sizeof(szName) - 1] = '\0';
         pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
-        if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == 29 && szName != NULL && szName[0]
+        if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE
+            && szName != NULL && szName[0]
             != '\0') {
             szName[0] = 'f';
             pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
@@ -1796,13 +1799,13 @@ void FE_SetNewTexturesFlag(u8 bNew) {
 }
 
 // Make the golfer shown left-handed (bLefty) or right-handed and rebuild his skeleton to match;
-// only the created golfers (7 and 29) change hands.
+// only the created golfers change hands.
 static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL) {
-        if (gpCrAPState->pShown->pChar->nGolferId != 7) {
+        if (gpCrAPState->pShown->pChar->nGolferId != CREATED_GOLFER_MODEL_MALE) {
             // fake match: a one-case switch keeps the original's branch over a branch
             switch (gpCrAPState->pShown->pChar->nGolferId) {
-            case 29:
+            case CREATED_GOLFER_MODEL_FEMALE:
                 break;
             default:
                 return;
