@@ -396,7 +396,7 @@ void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n) {
 
 // Loads the group's lights: the directional light becomes the ambient color, the
 // point lights fill the point slots.
-void LI_LoadLightGroup(LightGroup* pGroup) {
+void LI_LoadLightGroup(LI_SLightingEnvironment* pGroup) {
     fn_8006E7A4(pGroup);
 }
 

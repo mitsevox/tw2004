@@ -16,7 +16,7 @@ f32        gUIObjLookAtTarget[4] = {0.0f, 0.0f, 0.0f, 0.0f};   // where the disp
 
 UIObjSettings gUIObjSettings[2];        // per view: the display's place, tilt, scale and roll
 f32        gUIObjBoostRingSize[8];      // per boost level: its ring's size now
-LightGroup gUIObjLights;                // the spin model's one ambient light
+LI_SLightingEnvironment gUIObjLights;   // the spin model's one ambient light
 
 TObject*   gpUIObjModel;                // the spin model (TEO_SPIN_BALL)
 CA_SCamera*   gpUIObjLens;              // the display's own camera

@@ -1,4 +1,4 @@
-// GoLighting.c: the scene's lights. A pool of 25 lights (lighting.h, GoLighting) that light groups
+// GoLighting.c: the scene's lights. A pool of 25 lights (lighting.h, LI_SLightingMgr) that light groups
 // take their lights from, and the loading of a group into the graphics chip: up to four
 // directional lights and an ambient color.
 
@@ -9,12 +9,12 @@
 #include "unsorted/cull.h"
 #include "character.h"
 
-GoLighting gLighting;
-GoLighting* gpLighting = &gLighting;
+LI_SLightingMgr gLighting;
+LI_SLightingMgr* gpLighting = &gLighting;
 
-static void    fn_8006E460(LightGroup* pGroup);
-static GoLight* fn_8006EFB8(void);
-static void    fn_8006F080(GoLight* pLight);
+static void    fn_8006E460(LI_SLightingEnvironment* pGroup);
+static LI_SLight* fn_8006EFB8(void);
+static void    fn_8006F080(LI_SLight* pLight);
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f, before the white below and the 128.0f and 0.0f LI_vInitModule uses first; its
@@ -30,11 +30,11 @@ const GXColor lbl_80283904 = {0xFF, 0xFF, 0xFF, 0xFF};    // white
 void LI_vInitModule(void) {
     GXColor amb;
     GXColor mat;
-    GoLight* pLight;
+    LI_SLight* pLight;
     s32 i;
 
     gpLighting->nPool = NUM_POOL_LIGHTS;
-    gpLighting->pPool = Circular_MemAllocFunc(NUM_POOL_LIGHTS * sizeof(GoLight), MEMTYPE_LOW, 0x10,
+    gpLighting->pPool = Circular_MemAllocFunc(NUM_POOL_LIGHTS * sizeof(LI_SLight), MEMTYPE_LOW, 0x10,
                                                 "GoLighting.c", 0xF8);
     gpLighting->pFirstLight = gpLighting->pPool;
     gpLighting->pUsed = NULL;
@@ -83,7 +83,7 @@ void LI_vCloseModule(void) {
 // Scales the loaded colours by the group's vBrightness[0] (white without a group) into
 // aScaledDirectionalColors and vScaledAmbient, directional light 0 by vKeyLightColor times
 // vBrightness[0] instead; the unused directional lights get vec4flt_Zero's vector.
-static void fn_8006E460(LightGroup* pGroup) {
+static void fn_8006E460(LI_SLightingEnvironment* pGroup) {
     f32 vScale[4];
     s32 n;
     f32* pColour = gpLighting->aDirectionalColors[0];
@@ -124,9 +124,9 @@ static void fn_8006E460(LightGroup* pGroup) {
 }
 
 // Takes nLights lights from the pool for the group.
-void LI_vInitGeneralLighting(LightGroup* pGroup, s32 nLights) {
+void LI_vInitGeneralLighting(LI_SLightingEnvironment* pGroup, s32 nLights) {
     s32 n = nLights;
-    GoLight** ppLight = pGroup->apLights;
+    LI_SLight** ppLight = pGroup->apLights;
 
     pGroup->nLights = nLights;
     for (; n > 0; n--) {
@@ -144,9 +144,9 @@ void LI_vInitGeneralLighting(LightGroup* pGroup, s32 nLights) {
 }
 
 // Gives the group's lights back to the pool.
-void LI_FreeGroupLights(LightGroup* pGroup) {
+void LI_FreeGroupLights(LI_SLightingEnvironment* pGroup) {
     s32 n;
-    GoLight** ppLight = pGroup->apLights;
+    LI_SLight** ppLight = pGroup->apLights;
 
     for (n = pGroup->nLights; n > 0; n--) {
         fn_8006F080(*ppLight);
@@ -181,9 +181,9 @@ static void LI_vEulerAnglesRYP(f32 (*pMtx)[4], f32 fA, f32 fB, f32 fC) {
 
 // Loads a group (or none): the ambient light becomes the ambient color (63.75 gray without
 // one), the directional lights fill the directional slots in order; the slots left over are cleared.
-void fn_8006E7A4(LightGroup* pGroup) {
-    GoLight** ppLight;
-    GoLight* pLight;
+void fn_8006E7A4(LI_SLightingEnvironment* pGroup) {
+    LI_SLight** ppLight;
+    LI_SLight* pLight;
     s32 n;
     s32 i;
     u8 bAmbient = 0;
@@ -311,7 +311,7 @@ void fn_8006ED70(void) {
 
 // The default lights of a group: a dim ambient light and four directional lights aimed by turning
 // (0, 0, 1) through LI_vEulerAnglesRYP's rotations.
-void fn_8006EDC0(LightGroup* pGroup) {
+void fn_8006EDC0(LI_SLightingEnvironment* pGroup) {
     f32 m0[4][4];
     f32 m1[4][4];
     f32 m2[4][4];
@@ -320,7 +320,7 @@ void fn_8006EDC0(LightGroup* pGroup) {
     f32 v1[4];
     f32 v2[4];
     f32 v3[4];
-    GoLight* pLight;
+    LI_SLight* pLight;
 
     pGroup->vKeyLightColor[0] = 1.0f;
     pGroup->vKeyLightColor[1] = 1.0f;
@@ -397,8 +397,8 @@ void fn_8006EDC0(LightGroup* pGroup) {
 }
 
 // Takes a light from the pool (LI_TYPE_NONE).
-static GoLight* fn_8006EFB8(void) {
-    GoLight* pLight = gpLighting->pFree;
+static LI_SLight* fn_8006EFB8(void) {
+    LI_SLight* pLight = gpLighting->pFree;
 
     if (pLight == pLight->pNext) {
         gpLighting->pFree = NULL;
@@ -427,7 +427,7 @@ static GoLight* fn_8006EFB8(void) {
 }
 
 // Gives a light back to the pool.
-static void fn_8006F080(GoLight* pLight) {
+static void fn_8006F080(LI_SLight* pLight) {
     if (pLight == pLight->pNext) {
         gpLighting->pUsed = NULL;
     } else {

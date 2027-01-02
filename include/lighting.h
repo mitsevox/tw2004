@@ -17,8 +17,8 @@
 #define LF_ENV_DEFAULT      3   // the default lights and fog: characters drawn with SKIN_DRAW_LIGHT_SET_3
 #define LF_NUM_ENVIRONMENTS 4
 
-// A light-fog environment's lights (LightGroup.apLights): four directional lights, then the ambient
-// light.
+// A light-fog environment's lights (LI_SLightingEnvironment.apLights): four directional lights, then
+// the ambient light.
 typedef enum LI_ELightIndex {
     LI_LIGHT_KEY = 0,
     LI_LIGHT_FILL_LEFT = 1,
@@ -28,7 +28,7 @@ typedef enum LI_ELightIndex {
     LI_NUM_LIGHTS = 5
 } LI_ELightIndex;
 
-// The kinds of light: GoLight.nType, and TGD_LightDesc.nType in the course data.
+// The kinds of light: LI_SLight.nType, and TGD_LightDesc.nType in the course data.
 typedef enum LI_ELightType {
     LI_TYPE_NONE = 0,           // just taken from the pool
     LI_TYPE_AMBIENT = 1,
@@ -38,11 +38,11 @@ typedef enum LI_ELightType {
 struct TGD_LightingData;
 struct TGD_FoggingData;
 
-// A light (GoLighting.c's object, 0x3C bytes; a pool of 25 in GoLighting). What follows nType
+// A light (GoLighting.c's object, 0x3C bytes; a pool of 25 in LI_SLightingMgr). What follows nType
 // depends on it.
-typedef struct GoLight {
-    struct GoLight* pNext;      // 0x00  } a ring: the pool's free or used lights
-    struct GoLight* pPrev;      // 0x04  }
+typedef struct LI_SLight {
+    struct LI_SLight* pNext;    // 0x00  } a ring: the pool's free or used lights
+    struct LI_SLight* pPrev;    // 0x04  }
     s32  nType;                 // 0x08  LI_TYPE_*
     union {
         struct {
@@ -59,23 +59,23 @@ typedef struct GoLight {
             f32  vDirection[4]; // 0x2C  toward the light
         } directional;
     } u;
-} GoLight;
+} LI_SLight;
 
 // A group of lights lit together (GoLighting.c, 0x38 bytes): LI_vInitGeneralLighting takes its
 // lights from the pool, fn_8006E7A4 loads them.
-typedef struct LightGroup {
-    GoLight* apLights[LI_NUM_LIGHTS];   // 0x00  LI_LIGHT_* in a light-fog environment
+typedef struct LI_SLightingEnvironment {
+    LI_SLight* apLights[LI_NUM_LIGHTS]; // 0x00  LI_LIGHT_* in a light-fog environment
     s32  nLights;               // 0x14
     f32  vBrightness[4];        // 0x18  [0] scales every light's color (fn_8006E460); the rest are not read
     f32  vKeyLightColor[4];     // 0x28  the first directional light's color is multiplied by it
                                 //       (LightParams.vKeyLightColor)
-} LightGroup;
-LAYOUT_ASSERT(LightGroup, 0x38);
+} LI_SLightingEnvironment;
+LAYOUT_ASSERT(LI_SLightingEnvironment, 0x38);
 
 // A light-fog environment: a fog and the lights lit with it.
 typedef struct LF_SLightFogEnvironment {
     FG_SFogEnvironment fog;     // 0x00  copied to the renderer's fog when the environment is used
-    LightGroup group;           // 0x54
+    LI_SLightingEnvironment group; // 0x54
 } LF_SLightFogEnvironment;
 LAYOUT_ASSERT(LF_SLightFogEnvironment, 0x8C);
 
@@ -90,7 +90,7 @@ LAYOUT_ASSERT(LF_SLightFogEnvMgr, 0x238);
 // How a character is lit on one course: an entry of Character.pCourseLights, read from the CHR
 // object by Character_CreateFromMem. LF_vSetLightModifiers hands it to the current environment.
 typedef struct LightParams {
-    f32  vKeyLightColor[3];     // 0x00  -> LightGroup.vKeyLightColor
+    f32  vKeyLightColor[3];     // 0x00  -> LI_SLightingEnvironment.vKeyLightColor
     f32  fUnread;               // 0x0C  1 when loaded
     f32  fAmbientIntensity;     // 0x10  -> the ambient light's fIntensity
     f32  fBounceIntensity;      // 0x14  -> directional light 3's fIntensity
@@ -110,11 +110,11 @@ extern LF_SLightFogEnvMgr gLightFogEnvMgr;
 // and an ambient color.
 #define NUM_POOL_LIGHTS  25
 #define NUM_DIRECTIONAL_LIGHTS 4
-typedef struct GoLighting {
-    GoLight* pFirstLight;       // 0x000  where the free ring is built from
-    GoLight* pUsed;             // 0x004  } the rings of taken and free lights
-    GoLight* pFree;             // 0x008  }
-    GoLight* pPool;             // 0x00C  the pool (NUM_POOL_LIGHTS lights)
+typedef struct LI_SLightingMgr {
+    LI_SLight* pFirstLight;     // 0x000  where the free ring is built from
+    LI_SLight* pUsed;           // 0x004  } the rings of taken and free lights
+    LI_SLight* pFree;           // 0x008  }
+    LI_SLight* pPool;           // 0x00C  the pool (NUM_POOL_LIGHTS lights)
     s32  nPool;                 // 0x010
     s32  nUsed;                 // 0x014
     s32  nFree;                 // 0x018
@@ -131,17 +131,17 @@ typedef struct GoLighting {
     f32  vUnread2[4];           // 0x0FC  set by vec4flt_Zero
     f32  aDirections[NUM_DIRECTIONAL_LIGHTS][4]; // 0x10C  toward each light
     s32  nDirectionals;         // 0x14C  how many directional lights are loaded
-} GoLighting;
-LAYOUT_ASSERT(GoLighting, 0x150);
-extern GoLighting* gpLighting;
+} LI_SLightingMgr;
+LAYOUT_ASSERT(LI_SLightingMgr, 0x150);
+extern LI_SLightingMgr* gpLighting;
 
 struct TObjectS;
 
 // GoLighting.c
-void LI_vInitGeneralLighting(LightGroup* pGroup, s32 nLights); // take the group's lights from the pool
-void LI_FreeGroupLights(LightGroup* pGroup);        // and give them back
-void fn_8006EDC0(LightGroup* pGroup);               // the default lights
-void fn_8006E7A4(LightGroup* pGroup);               // load the group's lights
+void LI_vInitGeneralLighting(LI_SLightingEnvironment* pGroup, s32 nLights); // take its lights from the pool
+void LI_FreeGroupLights(LI_SLightingEnvironment* pGroup); // and give them back
+void fn_8006EDC0(LI_SLightingEnvironment* pGroup);  // the default lights
+void fn_8006E7A4(LI_SLightingEnvironment* pGroup);  // load the group's lights
 void fn_8006EADC(struct TObjectS* pObj);            // give GX the loaded lights, in the object's space
 void fn_8006ED70(void);                             // lighting off
 void LI_InitLightFogEnvironment_Empty(struct LF_SLightFogEnvironment* pEnv);

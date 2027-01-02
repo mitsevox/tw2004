@@ -735,7 +735,7 @@ void  SKN_DrawBoneTris(int nView);
 
 // Skin.c's render wrappers: the viewport and lights.
 void  RC_ApplyCurrentViewport(void);                    // draw to the current render context's viewport
-void  LI_LoadLightGroup(struct LightGroup* pGroup);     // the group's lights become the ones drawn with
+void  LI_LoadLightGroup(struct LI_SLightingEnvironment* pGroup); // its lights become the ones drawn with
 
 // SKN_DrawCharacter's uFlags.
 #define SKIN_DRAW_SHADOW       2        // only the "shadow" parts
