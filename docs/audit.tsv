@@ -37,11 +37,11 @@ FE_CalendarPopups.c	done	b2c600edd674	claude-review
 FE_CrAPDB.c	done	cd68114e	claude-review
 FE_CrAPMessages.c	done	20fb7d4b	claude-review
 FE_LogoDesign.c	done	a8979918	claude-review
-FE_Manager.c	open		
-FE_MessageTable.c	open		
+FE_Manager.c	done	2ea33baf3	claude-review
+FE_MessageTable.c	done	fc5e53a87	claude-review
 FE_PGATourMessages.c	done	8eea52bd6	claude-review
 FE_TrophyRoom.c	done	66dfd6ca	claude-review
-FEgolferanim.c	open		
+FEgolferanim.c	done	2675f3cb7	claude-review
 GameAudio.c	open		
 GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
@@ -76,7 +76,7 @@ GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
 GamePlayer.c	done	42793fba	claude-review
 GameUI.c	done	6b0c98c7	claude-review
-GameUICommands.c	open		
+GameUICommands.c	done	fc5e53a87	claude-review
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	done	d9298a1c	claude-review

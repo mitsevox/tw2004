@@ -14,7 +14,7 @@
 #include "game/modes/challenge.h"
 #include "game/modes/ladder.h"
 
-#define CRAP_MAX_AVAILABLE_ASSETS 250    // the choices a random pick from a part keeps
+#define CRAP_MAX_AVAILABLE_ASSETS 250    // the choices a random pick from a category keeps
 
 FEState gFEState;               // the front end's state: player slots, backup rows, the movie queue
 FEProfile* gpFEProfile;         // the profile the menus work on, while the front end runs
@@ -45,7 +45,7 @@ static void FE_PostMovieSetup(void);
 static void FE_InitManager(void);
 static void FE_CloseManager(void);
 static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender);
-static u8   FE_CrAP_IsAssetUndesirable(s16 nPart, FE_CrAP_Asset_t* pAsset);
+static u8   FE_CrAP_IsAssetUndesirable(s16 category, FE_CrAP_Asset_t* asset);
 static u8   FE_CrAP_IsCrazyHairColor(FE_CrAP_Asset_t* pAsset);
 static u8   FE_CrAP_IsCrazyHat(FE_CrAP_Asset_t* pAsset);
 static u8   FE_CrAP_IsCrazyFaceHairColor(FE_CrAP_Asset_t* pAsset);
@@ -58,9 +58,9 @@ static u8   FE_IsHiddenAttribute(int nAttr);
 void FE_vOpenONCE(void) {
     int i;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        gFEState.aLoaded[i] = 0;
-        gFEState.aCPU[i] = 0;
-        gFEState.aBackup[i] = -1;
+        gFEState.bLoaded[i] = 0;
+        gFEState.bCPU[i] = 0;
+        gFEState.nBackupRow[i] = -1;
     }
     gFEState.bFirstTime = 1;
     gFEState.bMenuScriptFlag = 1;
@@ -225,7 +225,7 @@ void FE_PlayRTEMovie(void) {
 void FE_PlayLadderMovie(void) {
 }
 
-// Plays the intro movie before the menus open, except in the demo set-up.
+// Plays the intro movie before the menus open for the first time.
 void FE_PlayIntroMovies(void) {
     char tempMoviePath[64];
     if (!(gSession.uFlags & SESSION_DEMO_SETUP)) {
@@ -328,7 +328,7 @@ void FE_BackupAllProfiles(void) {
 void FE_BackupProfileClaimRow(int nSlot) {
     int nFreeRow = -1;
     int i;
-    if (gFEState.aBackup[nSlot] == -1) {
+    if (gFEState.nBackupRow[nSlot] == -1) {
         for (i = 0; i < FE_NUM_BACKUP_ROWS; i++) {
             if (!gFEState.pProfileBackups[i].bActive) {
                 nFreeRow = i;
@@ -337,23 +337,24 @@ void FE_BackupProfileClaimRow(int nSlot) {
         }
         if (nFreeRow == -1) {
             Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
-            gFEState.aBackup[nSlot] = nSlot;
+            gFEState.nBackupRow[nSlot] = nSlot;
         } else if (nSlot == nFreeRow) {
             Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
-            gFEState.aBackup[nSlot] = nSlot;
+            gFEState.nBackupRow[nSlot] = nSlot;
         } else {
             FE_SwapBackupRows(nFreeRow, nSlot);
             Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
-            gFEState.aBackup[nSlot] = nSlot;
+            gFEState.nBackupRow[nSlot] = nSlot;
         }
     } else {
-        Mem_cpy(&gFEState.pProfileBackups[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
+        Mem_cpy(&gFEState.pProfileBackups[gFEState.nBackupRow[nSlot]],
+                &gpSaveData[nSlot], sizeof(SaveProfile));
     }
 }
 
 // Backs up player slot nSlot's profile into the backup row it already has.
 void FE_BackupProfile(int nSlot) {
-    Mem_cpy(&gFEState.pProfileBackups[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
+    Mem_cpy(&gFEState.pProfileBackups[gFEState.nBackupRow[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
 }
 
 void FE_SwapBackupRows(int nRowA, int nRowB) {
@@ -422,8 +423,8 @@ int FE_GetSaleIDFromSaleCategory(int saleCategory) {
     }
 }
 
-// Picks the day's sale for a sale category and a gender: one of its asset categories, then up to five of that
-// category's assets that the current profile has unlocked, none of level 0 (owned from the start). Today's
+// Picks the day's sale for a sale category and a gender: one of its asset categories, then up to five of
+// that one's assets that the current profile has unlocked, none of level 0 (owned from the start). Today's
 // date is the random seed, so the sale stays the same all day while the unlocked assets do.
 static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
     int possibleAssetIDs[CRAP_MAX_ASSETS];
@@ -479,20 +480,20 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
     tempDate = FE_DateToInt(month, day, year);
     for (j = 0; j < CRAP_NUM_SALE_ITEMS; j++) {
         gpFEProfile->aSaleSubcategories[gender][saleID][j] = -1;
-        gpFEProfile->aSaleEntries[gender][saleID][j] = -1;
+        gpFEProfile->aSaleEntryNums[gender][saleID][j] = -1;
     }
     gpFEProfile->nDateSeed = tempDate;
     if (gpFEProfile->nDateSeed == 0) {
         gpFEProfile->nDateSeed = 3081979;          // 3 August 1979, as FE_DateToInt packs it
     }
     Misc_SetSeedFunc(RANDOM_GAME, gpFEProfile->nDateSeed);
-    gpFEProfile->aSaleCategories[gender][saleID]
-            = possibleCategories[Misc_RandFunc(RANDOM_GAME) % numCategories];
+    gpFEProfile->aSaleAssetCategories[gender][saleID] =
+            possibleCategories[Misc_RandFunc(RANDOM_GAME) % numCategories];
     nGender = gender;
     for (i = 0; i < numDBEntries; i++) {
         FE_CrAP_SetCurrentGender(FE_CrAP_GetAssetGender(i));
         tempCategory = FE_CrAP_GetCategoryFromAssetID(i);
-        if (tempCategory == gpFEProfile->aSaleCategories[gender][saleID] &&
+        if (tempCategory == gpFEProfile->aSaleAssetCategories[gender][saleID] &&
             (FE_CrAP_GetAssetGender(i) == nGender || FE_CrAP_GetAssetGender(i) == CRAP_GENDER_EITHER) &&
             !FE_CrAP_IsItemLocked(i, pProfile) && FE_CrAP_GetLevelFromAssetID(i) > 0) {
             possibleAssetIDs[numAssets] = i;
@@ -507,12 +508,12 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
                 possibleAssetIDs[Misc_RandFunc(RANDOM_GAME) % numAssets],
                 &tempCategory, &tempSubcategory, &tempItemID);
         gpFEProfile->aSaleSubcategories[gender][saleID][j] = tempSubcategory;
-        gpFEProfile->aSaleEntries[gender][saleID][j] = tempItemID;
+        gpFEProfile->aSaleEntryNums[gender][saleID][j] = tempItemID;
         for (i = 0; i < j; i++) {
-            if (gpFEProfile->aSaleSubcategories[gender][saleID][j]
-                        == gpFEProfile->aSaleSubcategories[gender][saleID][i]
-                && gpFEProfile->aSaleEntries[gender][saleID][j]
-                        == gpFEProfile->aSaleEntries[gender][saleID][i]) {
+            if (gpFEProfile->aSaleSubcategories[gender][saleID][j] ==
+                        gpFEProfile->aSaleSubcategories[gender][saleID][i] &&
+                gpFEProfile->aSaleEntryNums[gender][saleID][j] ==
+                        gpFEProfile->aSaleEntryNums[gender][saleID][i]) {
                 goto retry;
             }
         }
@@ -522,7 +523,7 @@ static void FE_CrAP_UpdateSaleInfo(int saleCategory, int gender) {
 }
 
 // Whether a Create-A-Player asset is still locked for the profile: its lock mode says what unlocks it.
-// Nothing is locked in the demo set-up or once the code for PASSWORD_ALL_FREE was entered.
+// Nothing is locked once the code for PASSWORD_ALL_FREE was entered.
 u8 FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile) {
     int aItemPasswords[NUM_ITEM_PASSWORDS] = {PASSWORD_A, PASSWORD_B, PASSWORD_C, PASSWORD_D, PASSWORD_E};
     int totalNum = 0;
@@ -832,8 +833,8 @@ static u8 FE_CrAP_IsAssetUndesirable(s16 category, FE_CrAP_Asset_t* asset) {
     return 0;
 }
 
-// Puts a random owned and unlocked choice on a part: percentDesirable percent of the time one that is not
-// undesirable (FE_CrAP_IsAssetUndesirable), else one that is. The part stays as it is when there is none.
+// Puts on a random owned and unlocked choice from a category: percentDesirable percent of the time one that
+// is not undesirable (FE_CrAP_IsAssetUndesirable), else one that is. Nothing changes when there is none.
 void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesirable) {
     int availableAssets[CRAP_MAX_AVAILABLE_ASSETS];
     u32 useDesirable = (int)(Misc_RandFunc(RANDOM_GAME) % 100) < percentDesirable;
@@ -905,7 +906,7 @@ static u8 FE_CrAP_IsCrazyHat(FE_CrAP_Asset_t* pAsset) {
     return 1;
 }
 
-// The same test for the color of facial hair.
+// Whether a facial hair color is one few people have.
 static u8 FE_CrAP_IsCrazyFaceHairColor(FE_CrAP_Asset_t* pAsset) {
     if (pAsset == NULL) {
         return 0;
@@ -1120,7 +1121,7 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_RandomizeFace(pProfile);
 }
 
-// Puts a random choice from a random subcategory on a part and returns it, as
+// Puts on a random choice from a random subcategory of a category and returns it, as
 // FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem does.
 int FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 category, int defaultPercent) {
     int numSubcats = FE_CrAP_GetNumberOfSubcategoryIndicesForCategory(category);
@@ -1133,9 +1134,9 @@ int FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 cat
     return FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(pProfile, category, randSubcat, defaultPercent);
 }
 
-// Puts a random owned and unlocked choice from a part's subcategory on it (the first when none is) and
-// returns it. defaultPercent percent of the time it leaves the part as it is and returns -1. In the demo
-// set-up every choice can be drawn, and the first stands in for leaving the part.
+// Puts on a random owned and unlocked choice from a subcategory (the first when none is) and returns it.
+// defaultPercent percent of the time it changes nothing and returns -1. The demo set-up's branches never
+// run, as no code turns it on.
 int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
                                                     int defaultPercent) {
     int availableAssets[CRAP_MAX_AVAILABLE_ASSETS];
@@ -1217,7 +1218,7 @@ void FE_vExitUI(void) {
     int i;
     if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
         if (gpSaveData[0].bActive) {
-            gFEState.aBackup[0] = 0;
+            gFEState.nBackupRow[0] = 0;
             if (!gpFEProfile->bGolferPicked) {
                 Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
             }
@@ -1226,18 +1227,18 @@ void FE_vExitUI(void) {
         }
     }
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
-        if (gFEState.aCPU[i]) {
+        if (gFEState.bCPU[i]) {
             gSession.nController[i] = PLR_CONTROLLER_AI_e;
             gSession.uBag[i] = 0;
             gpSaveData[i].bActive = 0;
-        } else if (gFEState.aLoaded[i]) {
+        } else if (gFEState.bLoaded[i]) {
             gpSaveData[i].bActive = 1;
             if (gSession.nGolfer[i] >= FIRST_CREATED_GOLFER) {
                 gSession.uBag[i] = gpSaveData[i].createdGolfer.clubAvailable;
             }
         } else if (gSession.nController[i] == PLR_CONTROLLER_AI_e) {
             gpSaveData[i].bActive = 0;
-        } else if (!gFEState.aLoaded[i]) {
+        } else if (!gFEState.bLoaded[i]) {
             gpSaveData[i].bActive = 1;
             gSession.uBag[i] = gGolferTable[gSession.nGolfer[i]].clubAvailable;
         }

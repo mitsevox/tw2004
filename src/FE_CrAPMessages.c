@@ -479,12 +479,12 @@ void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult) {
     int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
     s8 gender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSaleCategories[gender][saleID];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntries[gender][saleID][0];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntries[gender][saleID][1];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntries[gender][saleID][2];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntries[gender][saleID][3];
-    *(s32*)pArgs[6].p = gpFEProfile->aSaleEntries[gender][saleID][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSaleAssetCategories[gender][saleID];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntryNums[gender][saleID][0];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntryNums[gender][saleID][1];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntryNums[gender][saleID][2];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntryNums[gender][saleID][3];
+    *(s32*)pArgs[6].p = gpFEProfile->aSaleEntryNums[gender][saleID][4];
 }
 
 // Menu message 476: the subcategories of the five sale items that GM_vGetCrAPSaleItems gives for sale
@@ -533,16 +533,16 @@ void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     saleID = FE_GetSaleIDFromSaleCategory(saleCategory);
-    if (gpFEProfile->aSaleCategories[gender][saleID] != category) {
+    if (gpFEProfile->aSaleAssetCategories[gender][saleID] != category) {
         pResult->i = 0;
         return;
     }
     for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
         if (assetID
             == FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                    gpFEProfile->aSaleCategories[gender][saleID],
+                    gpFEProfile->aSaleAssetCategories[gender][saleID],
                     gpFEProfile->aSaleSubcategories[gender][saleID][i],
-                    gpFEProfile->aSaleEntries[gender][saleID][i])) {
+                    gpFEProfile->aSaleEntryNums[gender][saleID][i])) {
             pResult->i = 1;
             return;
         }
@@ -1196,9 +1196,9 @@ void GM_vGetNumCrAPSaleItemsOwned(MsgArg* pArgs, MsgArg* pResult) {
     *pNumOwned = 0;
     for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
         assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                gpFEProfile->aSaleCategories[gender][saleID],
+                gpFEProfile->aSaleAssetCategories[gender][saleID],
                 gpFEProfile->aSaleSubcategories[gender][saleID][i],
-                gpFEProfile->aSaleEntries[gender][saleID][i]);
+                gpFEProfile->aSaleEntryNums[gender][saleID][i]);
         if (BitArray_TestBit(pProfile->aAssetOwned, assetID)) {
             (*pNumOwned)++;
         }
