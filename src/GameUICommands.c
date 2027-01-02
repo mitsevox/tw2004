@@ -23,12 +23,11 @@
 #define IG_ROUND_TWO_PLAYER_SPEED_GOLF 2
 #define IG_ROUND_SPEED_GOLF            3
 
-// Message 4's answers for a round that is not on one course.
+// Message 4's answers for a round that is not a course's own 18 holes.
 #define IG_COURSE_COMPILATION (-1)  // Random 18, Dream 18 or a region's holes
-#define IG_COURSE_CUSTOM      (-2)  // the player's own round
+#define IG_COURSE_CUSTOM      (-2)  // a custom round
 
-// The scorecard's totals: the messages that take a hole (0 to 17) for a score, a par or a length take these
-// as well.
+// The scorecard's totals, which messages 3, 28, 36, 182 and 210 take in place of a hole (0 to 17).
 #define IG_HOLE_FRONT_NINE 18
 #define IG_HOLE_BACK_NINE  19
 #define IG_HOLE_ROUND      20
@@ -611,7 +610,7 @@ static void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 4: the round's course, or an IG_COURSE_* for a round over several.
+// Message 4: the round's course, or an IG_COURSE_* for a compilation or a custom round.
 static void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
     if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nRegionalRound != 0) {
         pResult->i = IG_COURSE_COMPILATION;
