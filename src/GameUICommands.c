@@ -1847,18 +1847,18 @@ static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET][pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET_TO_TARGET]
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET_TO_TARGET]
                         [pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TIMED][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TIMED][pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
@@ -1889,17 +1889,17 @@ static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET]
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET]
                 [pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET_TO_TARGET]
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET_TO_TARGET]
                 [pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TIMED]
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TIMED]
                 [pArgs[2].i].nValue;
         return;
     }

@@ -3300,19 +3300,19 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aLoaded[nSlot] = 1;
     FE_BackupProfileClaimRow(nSlot);
 
-    for (k = 0; k < SAVE_NUM_AWARD_REPLAYS; k++) {
+    for (k = 0; k < SAVE_NUM_TROPHY_REPLAYS; k++) {
         strcpy(gpSaveData[pArgs[0].i].aReplay[k].player.data.lname, gpSaveData[nSlot].szName);
     }
-    for (j = 0; j < NUM_RECORD_KINDS; j++) {
-        for (k = 0; k < NUM_RECORD_PLACES; k++) {
+    for (j = 0; j < RECORD_NUM_COURSE_KINDS; j++) {
+        for (k = 0; k < RECORD_NUM_PLACES; k++) {
             if (strcmp(gSession.aAllTimeRecords[j][k].szName, szOld) == 0) {
                 strcpy(gSession.aAllTimeRecords[j][k].szName, gpSaveData[nSlot].szName);
             }
         }
     }
-    // k is still NUM_RECORD_PLACES here: each check reads the entry after a kind's last place
+    // k is still RECORD_NUM_PLACES here: each check reads the entry after a kind's last place
     for (i = 0; i < NUM_COURSE_RECORDS; i++) {
-        for (j = 0; j < NUM_RECORD_KINDS; j++) {
+        for (j = 0; j < RECORD_NUM_COURSE_KINDS; j++) {
             if (strcmp(gSession.aCourseRecord[i].aRecord[j][k].szName, szOld) == 0) {
                 strcpy(gSession.aCourseRecord[i].aRecord[j][k].szName, gpSaveData[nSlot].szName);
             }
@@ -4776,20 +4776,20 @@ static void GM_vMCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 13:
-        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SKILLZONE_RECORD_TIMED][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TIMED][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr,
-               gSession.aSkillZoneRecords[pArgs[0].i][SKILLZONE_RECORD_TIMED][pArgs[2].i].szName);
+               gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TIMED][pArgs[2].i].szName);
         break;
     case 16:
-        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SKILLZONE_RECORD_TARGET][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr,
-               gSession.aSkillZoneRecords[pArgs[0].i][SKILLZONE_RECORD_TARGET][pArgs[2].i].szName);
+               gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET][pArgs[2].i].szName);
         break;
     case 17:
-        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SKILLZONE_RECORD_TARGET_TO_TARGET]
+        pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET_TO_TARGET]
                 [pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr,
-               gSession.aSkillZoneRecords[pArgs[0].i][SKILLZONE_RECORD_TARGET_TO_TARGET][pArgs[2].i].szName);
+               gSession.aSkillZoneRecords[pArgs[0].i][SZ_RECORDS_TARGET_TO_TARGET][pArgs[2].i].szName);
         break;
     case LONGDRIVE_VARIANT_TOTAL:
         pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;

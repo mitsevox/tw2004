@@ -1614,7 +1614,7 @@ u8 GM_Earnings_AwardTrophyBall(int winner, int ball) {
         if (gpSaveData[userID].bActive != 1) return 0;
         GM_Earnings_GiveAwardToUser(winner, &gpSaveData[userID].aAward[ball]);
         gpSaveData[userID].bChanged = 1;
-        saveReplayIndex = SAVE_NUM_AWARD_REPLAYS;
+        saveReplayIndex = SAVE_NUM_TROPHY_REPLAYS;
         if (ball == 0) {
             saveReplayIndex = 0;
         } else if (ball == 6) {
@@ -1626,7 +1626,7 @@ u8 GM_Earnings_AwardTrophyBall(int winner, int ball) {
         } else if (ball == 13) {
             saveReplayIndex = 4;
         }
-        if (saveReplayIndex != SAVE_NUM_AWARD_REPLAYS && gReplayData.bShotSaved) {
+        if (saveReplayIndex != SAVE_NUM_TROPHY_REPLAYS && gReplayData.bShotSaved) {
             Mem_cpy(&gpSaveData[userID].aReplay[saveReplayIndex], &gReplayData,
                     sizeof(gpSaveData->aReplay[0]));
         }
@@ -1930,13 +1930,13 @@ u8 HighScoreRecords_RecordExist(int recordType, int recordData, const char* user
     int place;
 
     if (gpGame->bCustomRound) return 0;
-    for (place = 0; place < NUM_RECORD_PLACES; place++) {
+    for (place = 0; place < RECORD_NUM_PLACES; place++) {
         pRec = &gSession.aCourseRecord[courseID].aRecord[recordType][place];
         if (pRec->nValue == recordData && strcmp(pRec->szName, username) == 0) {
             return 1;
         }
     }
-    for (place = 0; place < NUM_RECORD_PLACES; place++) {
+    for (place = 0; place < RECORD_NUM_PLACES; place++) {
         pRec = &gSession.aCourseRecord[courseID].aRecord[recordType][place];
         if (pRec->nValue == recordData && strcmp(pRec->szName, username) == 0) {
             return 1;
@@ -1951,7 +1951,7 @@ u8 HighScoreRecords_SkillZoneRecordExist(int recordType, int recordData, const c
     GLOBAL_RECORD_t* pRec;
     int place;
 
-    for (place = 0; place < NUM_RECORD_PLACES; place++) {
+    for (place = 0; place < RECORD_NUM_PLACES; place++) {
         pRec = &gSession.aSkillZoneRecords[hole][recordType][place];
         if (pRec->nValue == recordData && strcmp(pRec->szName, username) == 0) {
             return 1;
@@ -1966,7 +1966,7 @@ u8 HighScoreRecords_LongDriveRecordExist(int recordType, int recordData, const c
     GLOBAL_RECORD_t* pRec;
     int place;
 
-    for (place = 0; place < NUM_RECORD_PLACES; place++) {
+    for (place = 0; place < RECORD_NUM_PLACES; place++) {
         pRec = &gSession.aLongDriveRecords[hole][recordType][place];
         if (pRec->nValue == recordData && strcmp(pRec->szName, username) == 0) {
             return 1;
@@ -1994,22 +1994,22 @@ static u8 HighScoreRecords_IsEqualOrBetter(int recordType, int newRecord, int ol
     return 0;
 }
 
-// Which of a target game hole's record tables are the game mode's, NUM_SKILLZONE_RECORDS if it has none.
+// Which of a target game hole's record tables are the game mode's, SZ_RECORDS_NONE if it has none.
 static HSR_SkillzoneRecord_t HighScoreRecords_GetSkillZoneRecordType(s32 mode) {
     switch (mode) {
     case GM_SkillZoneTarget_mode:
-        return SKILLZONE_RECORD_TARGET;
+        return SZ_RECORDS_TARGET;
     case GM_SkillZoneTargetToTarget_mode:
-        return SKILLZONE_RECORD_TARGET_TO_TARGET;
+        return SZ_RECORDS_TARGET_TO_TARGET;
     case GM_SkillZoneTimed_mode:
-        return SKILLZONE_RECORD_TIMED;
+        return SZ_RECORDS_TIMED;
     default:
-        return NUM_SKILLZONE_RECORDS;
+        return SZ_RECORDS_NONE;
     }
 }
 
 // The long-drive record table (aLongDriveRecords's second index) of the long-drive contest's setting n
-// (GameMode22_GetVariant): the variants as they are, anything else NUM_LONGDRIVE_RECORDS (none).
+// (GameMode22_GetVariant): the variants as they are, anything else RECORD_NUM_LONG_DRIVE_TYPES (none).
 static s32 Earnings_GetLongDriveRecordType(s32 n) {
     switch (n) {
     case LONGDRIVE_VARIANT_TOTAL:
@@ -2017,7 +2017,7 @@ static s32 Earnings_GetLongDriveRecordType(s32 n) {
     case LONGDRIVE_VARIANT_BEST:
         return LONGDRIVE_VARIANT_BEST;
     default:
-        return NUM_LONGDRIVE_RECORDS;
+        return RECORD_NUM_LONG_DRIVE_TYPES;
     }
 }
 
@@ -2039,11 +2039,11 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
     nResult = RECORD_PLACE_NONE;
     if (gpGame->bCustomRound) return RECORD_PLACE_NONE;
     if (nKind < RECORD_SKILLZONE) {
-        pLast = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][NUM_RECORD_PLACES - 1];
+        pLast = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][RECORD_NUM_PLACES - 1];
         if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
             nResult = RECORD_PLACE_COURSE_TOP_5;
-            nPos = NUM_RECORD_PLACES - 1;
-            for (j = NUM_RECORD_PLACES - 2; j >= 0; j--) {
+            nPos = RECORD_NUM_PLACES - 1;
+            for (j = RECORD_NUM_PLACES - 2; j >= 0; j--) {
                 pRec = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][j];
                 if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pRec->nValue)) {
                     nPos = j;
@@ -2053,7 +2053,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
                 nResult = RECORD_PLACE_COURSE_BEST;
             }
             if ((u8)bSave) {
-                for (j = NUM_RECORD_PLACES - 1; j > nPos; j--) {
+                for (j = RECORD_NUM_PLACES - 1; j > nPos; j--) {
                     pFrom = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][j - 1];
                     pTo = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][j];
                     pTo->nValue = pFrom->nValue;
@@ -2064,11 +2064,11 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
                 sprintf(pTo->szName, szName);
             }
         }
-        pLast = &gSession.aAllTimeRecords[nKind][NUM_RECORD_PLACES - 1];
+        pLast = &gSession.aAllTimeRecords[nKind][RECORD_NUM_PLACES - 1];
         if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
             nResult = RECORD_PLACE_ALL_TIME_TOP_5;
-            nPos = NUM_RECORD_PLACES - 1;
-            for (j = NUM_RECORD_PLACES - 2; j >= 0; j--) {
+            nPos = RECORD_NUM_PLACES - 1;
+            for (j = RECORD_NUM_PLACES - 2; j >= 0; j--) {
                 pRec = &gSession.aAllTimeRecords[nKind][j];
                 if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pRec->nValue)) {
                     nPos = j;
@@ -2078,7 +2078,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
                 nResult = RECORD_PLACE_ALL_TIME_BEST;
             }
             if ((u8)bSave) {
-                for (j = NUM_RECORD_PLACES - 1; j > nPos; j--) {
+                for (j = RECORD_NUM_PLACES - 1; j > nPos; j--) {
                     pFrom = &gSession.aAllTimeRecords[nKind][j - 1];
                     pTo = &gSession.aAllTimeRecords[nKind][j];
                     pTo->nValue = pFrom->nValue;
@@ -2091,12 +2091,12 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
         }
     } else if (nKind == RECORD_SKILLZONE) {
         n = HighScoreRecords_GetSkillZoneRecordType(GM_GetModeType());
-        if (n != NUM_SKILLZONE_RECORDS) {
-            pLast = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][NUM_RECORD_PLACES - 1];
+        if (n != SZ_RECORDS_NONE) {
+            pLast = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][RECORD_NUM_PLACES - 1];
             if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
                 nResult = RECORD_PLACE_COURSE_TOP_5;
-                nPos = NUM_RECORD_PLACES - 1;
-                for (j = NUM_RECORD_PLACES - 2; j >= 0; j--) {
+                nPos = RECORD_NUM_PLACES - 1;
+                for (j = RECORD_NUM_PLACES - 2; j >= 0; j--) {
                     pRec = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][j];
                     if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pRec->nValue)) {
                         nPos = j;
@@ -2106,7 +2106,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
                     nResult = RECORD_PLACE_COURSE_BEST;
                 }
                 if ((u8)bSave) {
-                    for (j = NUM_RECORD_PLACES - 1; j > nPos; j--) {
+                    for (j = RECORD_NUM_PLACES - 1; j > nPos; j--) {
                         pFrom = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][j - 1];
                         pTo = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][j];
                         pTo->nValue = pFrom->nValue;
@@ -2120,13 +2120,13 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
         }
     } else {
         n = Earnings_GetLongDriveRecordType(GameMode22_GetVariant());
-        if (n != NUM_LONGDRIVE_RECORDS) {
+        if (n != RECORD_NUM_LONG_DRIVE_TYPES) {
             pLast = &gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                    Game_GetCurHoleNum())][n][NUM_RECORD_PLACES - 1];
+                    Game_GetCurHoleNum())][n][RECORD_NUM_PLACES - 1];
             if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
                 nResult = RECORD_PLACE_COURSE_TOP_5;
-                nPos = NUM_RECORD_PLACES - 1;
-                for (j = NUM_RECORD_PLACES - 2; j >= 0; j--) {
+                nPos = RECORD_NUM_PLACES - 1;
+                for (j = RECORD_NUM_PLACES - 2; j >= 0; j--) {
                     pRec = &gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
                             Game_GetCurHoleNum())][n][j];
                     if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pRec->nValue)) {
@@ -2137,7 +2137,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
                     nResult = RECORD_PLACE_COURSE_BEST;
                 }
                 if ((u8)bSave) {
-                    for (j = NUM_RECORD_PLACES - 1; j > nPos; j--) {
+                    for (j = RECORD_NUM_PLACES - 1; j > nPos; j--) {
                         pFrom = &gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
                                 Game_GetCurHoleNum())][n][j - 1];
                         pTo = &gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(

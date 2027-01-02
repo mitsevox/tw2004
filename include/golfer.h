@@ -651,7 +651,7 @@ typedef struct TCharacterStyle {
 } TCharacterStyle;
 LAYOUT_ASSERT(TCharacterStyle, 0x40);
 
-// The kinds of record (HighScoreRecords_CheckRecord). The first NUM_RECORD_KINDS are kept per course and for
+// The kinds of record (HighScoreRecords_CheckRecord). The first RECORD_NUM_COURSE_KINDS are kept per course and for
 // all time.
 typedef enum HSR_RecordTypes_t {
     RECORD_LOW_ROUND = 0,       // strokes
@@ -665,21 +665,21 @@ typedef enum HSR_RecordTypes_t {
     RECORD_SKILLZONE = 8,       // a target game's money
     RECORD_LONG_DRIVE = 9       // a long-drive contest's score
 } HSR_RecordTypes_t;
-#define NUM_RECORD_KINDS 8
-#define NUM_RECORD_PLACES 5     // the results kept of each record, the best first
+#define RECORD_NUM_COURSE_KINDS 8
+#define RECORD_NUM_PLACES 5     // the results kept of each record, the best first
 
 // The target games that keep records, on each of the holes they are played on.
 typedef enum HSR_SkillzoneRecord_t {
-    SKILLZONE_RECORD_TARGET = 0,            // GM_SkillZoneTarget_mode
-    SKILLZONE_RECORD_TARGET_TO_TARGET = 1,  // GM_SkillZoneTargetToTarget_mode
-    SKILLZONE_RECORD_TIMED = 2,             // GM_SkillZoneTimed_mode
-    NUM_SKILLZONE_RECORDS = 3
+    SZ_RECORDS_TARGET = 0,            // GM_SkillZoneTarget_mode
+    SZ_RECORDS_TARGET_TO_TARGET = 1,  // GM_SkillZoneTargetToTarget_mode
+    SZ_RECORDS_TIMED = 2,             // GM_SkillZoneTimed_mode
+    RECORD_NUM_SKILLZONE_TYPES = 3
 } HSR_SkillzoneRecord_t;
-#define NUM_SKILLZONE_RECORD_HOLES 3
+#define RECORD_NUM_SKILLZONE_HOLES 3
 
 // The long-drive contest's records: a hole's (GameMode22_GetHoleRecordIndex) for each LongDriveVariant.
-#define NUM_LONGDRIVE_RECORDS 2
-#define NUM_LONGDRIVE_RECORD_HOLES 5
+#define RECORD_NUM_LONG_DRIVE_TYPES 2
+#define RECORD_NUM_LONG_DRIVE_HOLES 5
 
 // The place a result takes in the record tables (HighScoreRecords_CheckRecord). A target game's or a
 // long-drive contest's own table counts as the course's.
@@ -694,7 +694,7 @@ typedef enum HSR_RecordSetTypes_t {
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the best of each kind, as in the
 // all-time records (aAllTimeRecords).
 typedef struct CourseRecord {
-    GLOBAL_RECORD_t aRecord[NUM_RECORD_KINDS][NUM_RECORD_PLACES];  // 0x000
+    GLOBAL_RECORD_t aRecord[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];  // 0x000
 } CourseRecord;
 LAYOUT_ASSERT(CourseRecord, 0x320);
 
@@ -783,11 +783,11 @@ typedef struct GAME_GLOBALS_t {
     TCharacterStyle aCharacterStyles[NUM_PLAYER_SLOTS];  // 0x0D38
     GAME_OPTIONS_t options;     // 0x0E78
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0F00  per course
-    GLOBAL_RECORD_t aAllTimeRecords[NUM_RECORD_KINDS][NUM_RECORD_PLACES];   // 0x50A0
+    GLOBAL_RECORD_t aAllTimeRecords[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];   // 0x50A0
     // 0x53C0  the target games' records, per hole
-    GLOBAL_RECORD_t aSkillZoneRecords[NUM_SKILLZONE_RECORD_HOLES][NUM_SKILLZONE_RECORDS][NUM_RECORD_PLACES];
+    GLOBAL_RECORD_t aSkillZoneRecords[RECORD_NUM_SKILLZONE_HOLES][RECORD_NUM_SKILLZONE_TYPES][RECORD_NUM_PLACES];
     // 0x5744  the long-drive contests', per hole
-    GLOBAL_RECORD_t aLongDriveRecords[NUM_LONGDRIVE_RECORD_HOLES][NUM_LONGDRIVE_RECORDS][NUM_RECORD_PLACES];
+    GLOBAL_RECORD_t aLongDriveRecords[RECORD_NUM_LONG_DRIVE_HOLES][RECORD_NUM_LONG_DRIVE_TYPES][RECORD_NUM_PLACES];
     u32  nSeed;                 // 0x5B2C
     char* szHoleFileOverride;   // 0x5B30  while bHoleFileOverride is set: the file
                                 //         StreamManagerHole_StreamFiles streams for every hole instead
