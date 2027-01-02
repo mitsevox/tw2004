@@ -393,6 +393,8 @@ LAYOUT_ASSERT(Curve, 0x2E0);
 // The moments a static camera can be picked for (StaticCam_ChooseScript; a bit each in
 // CameraChainLink.pick.uEvents). The ball's ones are asked for only for a CPU player or in a replay.
 typedef enum StaticCam_EventType_e {
+    STATICCAM_EVENT_IN_HOLE = 0x01,         // the ball is in the hole; only GolfCamera_ChooseReactionCam gets
+                                            // it, and does not read it
     STATICCAM_EVENT_BALL_IN_AIR = 0x02,     // the ball is flying and has hit nothing yet
     STATICCAM_EVENT_BALL_BOUNCED = 0x04,    // the ball is flying after hitting something
     STATICCAM_EVENT_BALL_ON_GROUND = 0x08,  // the ball is no longer flying
@@ -1399,16 +1401,16 @@ void   GolfCamera_InitSpeedGolfRunCamera(CameraController_t* pCameraController, 
 void   GolfCamera_InitFlyByCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitPreShotCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitSwingCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_InitReplaySwingCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitBallFlightCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitPostShotCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitInHoleCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_InitReplaySwingCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitBallFlightCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitPostShotCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitInHoleCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitScoreCardCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitTutorialWaitCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_Init3ScreenCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitHeartBeatCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitShutterCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_Init3ScreenCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitHeartBeatCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitShutterCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitFECamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitGolferBoneCamera(CameraController_t* pView, int nPlayer);
 
@@ -1425,17 +1427,17 @@ void   GolfCamera_ProcessPlaceBallCamera(CameraController_t* pCameraController, 
 void   GolfCamera_ProcessSpeedGolfRunCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessFlyByCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessPreShotCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_ProcessSwingCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessReplaySwingCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessBallFlightCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessPostShotCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessInHoleCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_ProcessSwingCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessReplaySwingCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessBallFlightCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessPostShotCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessInHoleCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessScoreCardCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessTutorialWaitCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID);
-void   GolfCamera_Process3ScreenCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessHeartBeatCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessShutterCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_Process3ScreenCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessHeartBeatCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessShutterCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessFECamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessGolferBoneCamera(CameraController_t* pView, int nPlayer);
 
@@ -1476,7 +1478,7 @@ void   CameraController_CheckForEvents(CameraController_t* pCameraController, in
 
 void   GolfCamera_Init(void);
 void   GolfCamera_DeInit(void);
-void   GolfCamera_TurnOffComicCam(CameraController_t* pView, int nPlayer);
+void   GolfCamera_TurnOffComicCam(CameraController_t* pCameraController, int ePlayerID);
 u8     GolfCamera_Choose3ShotCam(CameraController_t* pView, int nPlayer);
 u8     GolfCamera_Choose3ScreenCam(CameraController_t* pView, int nPlayer);
 u8     GolfCamera_ChooseHeartBeatCam(CameraController_t* pView, int nPlayer);
