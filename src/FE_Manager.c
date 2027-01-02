@@ -725,7 +725,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 22:
         bLocked = 1;
-        for (i = 0; i < 23; i++) {
+        for (i = 0; i < SAVE_NUM_GAME_AWARDS; i++) {
             if (pProfile->aAward[i].bWon) {
                 nCount++;
             }
@@ -735,13 +735,13 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         }
         break;
     case 23:
-        n += 23;
+        n += SAVE_NUM_GAME_AWARDS;
         bLocked = !pProfile->aAward[n].bWon;
         break;
     case 24:
         bLocked = 1;
         // never runs: i starts past its end
-        for (i = 23; i < 16; i++) {
+        for (i = SAVE_NUM_GAME_AWARDS; i < 16; i++) {
             if (pProfile->aAward[i].bWon) {
                 nCount++;
             }

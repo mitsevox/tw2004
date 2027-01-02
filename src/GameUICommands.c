@@ -2982,7 +2982,7 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The round's scoring kind, gpGame->nScoringType: 0 strokes, 1 holes won, 2 skins (the kinds
-// HoleScore.c's leads count by).
+// AnalysisUtilities.c's leads count by).
 s32 GM_GetScoringType(void) {
     return gpGame->nScoringType;
 }
