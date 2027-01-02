@@ -461,7 +461,7 @@ The fixes that come up most often. Each points to its full entry below.
   time; copying it into a local hoists it, which the original did not do.
 - **[verified] Extra spilled address temps mean array indexing, not a pointer.** Four more stack
   words holding `&table[n].field` addresses went away only when `pStats->x` was written
-  `lbl_801C6008[nSlot].x` (`SKALIB_PlanBank`, frame 0x140 -> 0x150 like the original).
+  `gUnreadClipBankStats[nSlot].x` (`SKALIB_PlanBank`, frame 0x140 -> 0x150 like the original).
 - **[verified] Struct array through a typed local.** `ShotObj* pObj = (ShotObj*)h; pObj->events[i].f`
   gives `add; lfs off(r)`; the same through raw pointer arithmetic gives `addi; lfsx`.
 - **[verified] Check struct sizes against the multiply.** Array indexing shows the element size:

@@ -1015,7 +1015,7 @@ LAYOUT_ASSERT(TCharacter, 0x17BC);
 #define CHARACTER_NOT_DRAWN             0x40    // not drawn: a golfer asleep (Character_Sleep) or without its
                                                 // textures, and the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
-#define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
+#define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast; nothing sets it
 #define CHARACTER_UNREAD_400            0x400   // a flag of its CHR object; not read
 #define CHARACTER_SKIP_POSING           0x1000  // Character_PreRenderAll clears it, then poses only the
                                                 // characters without it; nothing sets it

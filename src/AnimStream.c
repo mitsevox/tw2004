@@ -79,7 +79,7 @@ void AnimStream_Init(void) {
     if (gSession.nSplitScreen == 1) {
         gpAnimStream->bOn = 0;
     }
-    if (gSession.nNumPlayers > 2) {
+    if (gSession.nNumPlayers > ANIMSTREAM_NUM_SLOTS) {
         gpAnimStream->bOn = 0;
     }
     if (gSession.nNumPlayers > 1) {
