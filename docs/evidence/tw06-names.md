@@ -212,7 +212,7 @@ Functions still unnamed or named from TW06:
 | `800DDFB4` | `fn_800DDFB4` | `GM_DoPreshotAnimation` | medium | PS2 nbr(r1,2) |
 | `800DEA44` | `GM_ReplaceOOBBall` | `GM_ReplaceOOBBall` | medium | PS2 nbr(r4,2) |
 | `800E53B8` | `GUI_IsAwardUIAnimating` | `GUI_IsAwardUIAnimating` | medium | PS2 calls(r0,2) |
-| `80114540` | `DynChain_UpdateBust` | `DynChain_DoBoobSimulation` | medium | Xbox anchor(1)+graph |
+| `80114540` | `DynChain_DoBoobSimulation` | `DynChain_DoBoobSimulation` | medium | Xbox anchor(1)+graph |
 | `8011E020` | `RTClock_GetCurrentTime` | `GetLocalTime` | medium | Xbox calls(r1,1) |
 | `8007706C` | `FE_MakeMoviePathWithSubDir` | - | conflict | Xbox: sfsnprintf calls(r0,1) / PS2: FE_MakeMoviePathWithSubDir anchor(1) |
 | `800C4AB0` | `GolfCamera_ClampLookAngle` | - | conflict | Xbox: GolfCamera_ClampLookAngle nbr(r9,3) / PS2: CameraController_BallIsOnScreen nbr2(r8,2) |

@@ -114,7 +114,7 @@ order	area	file	task	scope	state
 112	Characters	mtalib.c	pass	the whole file	done
 113	Characters	char_skin.c	pass	the whole file	done
 114	Characters	ska_shared.c	pass	the whole file	done
-115	Characters	DynChain.c	pass	the whole file	open
+115	Characters	DynChain.c	pass	the whole file	done
 116	Characters	hwsRender_Gc.c	pass	the whole file	done
 117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	open
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open

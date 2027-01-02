@@ -40,7 +40,7 @@ LAYOUT_ASSERT(DynTexLoadRequestT, 0x14);
 
 // A texture on the loader's list (0x10 bytes).
 typedef struct DynTexLoadTextureT {
-    TX_STextureGroupTexture* pTexture;         // 0x0  its description in the load info's bank
+    TX_STextureGroupTexture* pTexture; // 0x0  its description in the load info's bank
     f32   (*pRecolor)[3];       // 0x4  the color matrix to put its colors through, NULL: none
     s32   nRecolorMode;         // 0x8  how (DynTexRecolorMode)
     s32   nDynTexture;          // 0xC  its index in the group it was added to, -1 before

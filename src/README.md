@@ -295,7 +295,7 @@ choice, and the golfer's streamed textures and clothes.
 | hwsMaterial_Gc.c | EA | a skin's materials and their textures |
 | hwsOverride_Gc.c | EA | per-channel overrides of a skin's channels |
 | hwsRender_Gc.c | EA | the GameCube skin renderer |
-| DynChain.c | EA | bone chains that swing on their own (hair, cloth) |
+| DynChain.c | EA | bone chains that swing on their own (ponytail, chest, trouser legs, sleeves) |
 | SkinMorph.c | EA | morph targets applied in a 16.16 fixed-point work area |
 | SkinBurn.c | EA | "burns" a skin down to its chosen look: drops the matrices it no longer uses, packs its model |
 
