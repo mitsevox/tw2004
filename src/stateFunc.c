@@ -733,8 +733,8 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
                                GolfCamera_ReplaySwingSpeed(
                                        ViewController_GetCameraControl(
                                                gPlayers[nPlayer].viewControllerID[0])));
-    if (!Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 2) ||
-        Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 2)
+    if (!Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT) ||
+        Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT)
                 < gPlayers[nPlayer].pCharacterAnim->fAnimTime) {
         if (gSession.bReplay) {
             SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pSkel);
@@ -1611,8 +1611,8 @@ static void STATEFUNC_TapInInit(int nPlayer) {
 }
 
 // State 16: a shot the game plays for the player. With CHARANIM_TAP_IN running and camera 12 set
-// (not on script cameras 1, 3, 4), at the ball-hit event (2; at once if there is none) the launch
-// is made with the controller set to the CPU for the call (so no error), then it is state 12.
+// (not on script cameras 1, 3, 4), at the ball hit (SKATAG_BALL_HIT; at once if there is none) the
+// launch is made with the controller set to the CPU for the call (so no error), then it is state 12.
 static void STATEFUNC_TapInUpdate(int nPlayer) {
     int        nController;
     Vec4       vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -1627,9 +1627,9 @@ static void STATEFUNC_TapInUpdate(int nPlayer) {
     if (pV->script.nFade == CAMFADE_OUT) return;
     if (pV->script.nFade == CAMFADE_OUT_DONE) return;
     if (pV->script.nFade == CAMFADE_HOLD) return;
-    if (Character_IsTagSet(pChar, 2)) {
-        if (!fn_80062BB0(pChar, 2)) return;
-        fn_80062B98(pChar, 2);
+    if (Character_IsTagSet(pChar, SKATAG_BALL_HIT)) {
+        if (!fn_80062BB0(pChar, SKATAG_BALL_HIT)) return;
+        fn_80062B98(pChar, SKATAG_BALL_HIT);
         nController  = gPlayers[nPlayer].Controller;
         gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
         SW_vImpact(nPlayer);

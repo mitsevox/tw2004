@@ -1,95 +1,88 @@
-// UKernel.c: the kernel of the course's dynamic objects (actors, dynobj.h). It turns each 'Cact'
-// actor chunk into a dynamic object or hands it to its own system, keeps the objects in a list
-// chained through DynObj.pNext (gKernelFirstObject to gKernelLastObject) with ids and two node
-// pools, sends them messages, frees the released ones, and stores the (a, b) pairs the actor
-// byte-code posts to them (four per object, then gKernelOverflowSlots).
+// UKernel.c: the kernel of the course's dynamic objects (dynobj.h). It makes an object of each 'Cact'
+// actor that streams in, hands it to its own system (a tee, a sound, a camera...) or drops it, and
+// keeps the list of objects: their ids and memory, messages to all of them, and freeing them.
 
 #include "dynobj.h"
 #include "terrain.h"
 #include "psmgr.h"
 #include "camera.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "game/modes/challenge.h"
 
-DynObjSlot gKernelOverflowSlots[32];      // pairs that did not fit on their object (16 used)
+DynObjSlot gKernelOverflowSlots[KERNEL_NUM_OVERFLOW_SLOTS]; // pairs that did not fit on their object
 
 DynObj* gKernelFirstObject;               // the object list's head
 DynObj* gKernelLastObject;                // and its tail
 s32 gKernelLastObjectId;                  // the last id given out (DynObj.nId)
 u32 gKernelOverflowSlotMask;              // bit n: gKernelOverflowSlots[n] is taken
-MemPoolPtr gKernelSmallObjectPool;         // 400-byte nodes
-MemPoolPtr gKernelLargeObjectPool;         // 528-byte nodes
+MemPoolPtr gKernelSmallObjectPool;        // nodes of KERNEL_SMALL_OBJECT_SIZE bytes
+MemPoolPtr gKernelLargeObjectPool;        // nodes of KERNEL_LARGE_OBJECT_SIZE bytes
 
-static DynObj* Kernel_CreateObject(DynObjSetup* pSetup);
-
-static void Kernel_FreeObjectMem(void* p);
-static void Kernel_DownloadActors(TStreamData* pObject);
-
-// Memory for an object of nSize bytes: a node of the small or the large pool while one is free,
-// else from the heap.
+// Memory for an object of nSize bytes: a node of the small pool, or of the large one, if the object
+// is smaller than the pool's nodes and one is free; else from the heap.
 static void* Kernel_AllocObjectMem(int nSize) {
-    if (nSize < 400 && gKernelSmallObjectPool->nFree != 0) {
+    if (nSize < KERNEL_SMALL_OBJECT_SIZE && gKernelSmallObjectPool->nFree != 0) {
         return AllocPoolMem(gKernelSmallObjectPool);
     }
-    if (nSize < 528 && gKernelLargeObjectPool->nFree != 0) {
+    if (nSize < KERNEL_LARGE_OBJECT_SIZE && gKernelLargeObjectPool->nFree != 0) {
         return AllocPoolMem(gKernelLargeObjectPool);
     }
     return Circular_MemAllocFunc(nSize, MEMTYPE_HIGH, 16, "UKernel.c", 201);
 }
 
 // Gives an object's memory back to the pool it came from, or to the heap.
-static void Kernel_FreeObjectMem(void* p) {
-    if ((u8*)p > (u8*)gKernelSmallObjectPool && (u8*)p < gKernelSmallObjectPool->pEnd) {
-        ReturnPoolMem(gKernelSmallObjectPool, p);
-    } else if ((u8*)p > (u8*)gKernelLargeObjectPool && (u8*)p < gKernelLargeObjectPool->pEnd) {
-        ReturnPoolMem(gKernelLargeObjectPool, p);
+static void Kernel_FreeObjectMem(void* pMem) {
+    if ((u8*)pMem > (u8*)gKernelSmallObjectPool && (u8*)pMem < gKernelSmallObjectPool->pEnd) {
+        ReturnPoolMem(gKernelSmallObjectPool, pMem);
+    } else if ((u8*)pMem > (u8*)gKernelLargeObjectPool && (u8*)pMem < gKernelLargeObjectPool->pEnd) {
+        ReturnPoolMem(gKernelLargeObjectPool, pMem);
     } else {
-        Circular_MemFreeFunc(p);
+        Circular_MemFreeFunc(pMem);
     }
 }
 
-// The 'Cact' stream handler: one actor (dynamic object) of the hole arrived. By its type (the
-// 'tACT' data's nType): 200 and 201 are fly-by and static cameras (StaticCam), 5 and 6 go to
-// Ter_TeeLoadCallback / Ter_PinLoadCallback (6 continues when that answers nonzero), 7 is a particle emitter
-// (fn_8009943C), 8 is dropped, 9 is a sound (Gaud_ActorDownloadCallback), 10 the Play Now ball
-// spot. Any other type becomes a dynamic object: its 'aRSL' resource list is resolved into model
-// references, its handler found by type (DynObj_GetTypeHandler), and the stream object is freed.
-static void Kernel_DownloadActors(TStreamData* pObject) {
+// The 'Cact' stream handler: one actor of the course arrived. A type with a system of its own
+// (DynObjType) is handed to it, which takes what it needs, and DYNOBJ_TYPE_IGNORED is dropped; any
+// other becomes a dynamic object, set up from the actor's 'tACT' chunk (its definition) and its 'aRSL'
+// chunk, whose resource ids are turned into the stream objects themselves. In every case the actor's
+// stream object is freed.
+static void Kernel_DownloadActors(TStreamData* pData) {
     DynObjSetup setup;
     TChunkR* pChunk;
     int i;
 
-    setup.pDef = (DynObjDef*)((u8*)Resources_GetDataInBuffer(pObject->pData, pObject->uSize, 'tACT',
-                                                             pObject->uId) - sizeof(u32));
+    setup.pDef = (DynObjDef*)((u8*)Resources_GetDataInBuffer(pData->pData, pData->uSize, 'tACT',
+                                                             pData->uId) - sizeof(u32));
     switch (setup.pDef->nType) {
-    case 200:
-        StaticCam_ParseFlybyCameraActor(pObject);
+    case DYNOBJ_TYPE_FLYBY_CAMERA:
+        StaticCam_ParseFlybyCameraActor(pData);
         return;
-    case 201:
-        StaticCam_ParseStaticCameraActor(pObject);
+    case DYNOBJ_TYPE_STATIC_CAMERA:
+        StaticCam_ParseStaticCameraActor(pData);
         return;
-    case 5:
-        Ter_TeeLoadCallback(pObject);
+    case DYNOBJ_TYPE_TEE:
+        Ter_TeeLoadCallback(pData);
         return;
     case DYNOBJ_TYPE_PIN:
-        if (!Ter_PinLoadCallback(pObject)) return;
+        if (!Ter_PinLoadCallback(pData)) return;
         break;
-    case 7:
-        fn_8009943C((PsEmitterRecord*)pObject->pData, pObject->uSize);
-        Circular_MemFreeFunc(pObject);
+    case DYNOBJ_TYPE_EMITTER:
+        FstPart_StartActorEmitter((PsEmitterRecord*)pData->pData, pData->uSize);
+        Circular_MemFreeFunc(pData);
         return;
-    case 8:
-        Circular_MemFreeFunc(pObject);
+    case DYNOBJ_TYPE_IGNORED:
+        Circular_MemFreeFunc(pData);
         return;
-    case 10:
-        PlayNow_LoadBallSpot(pObject);
+    case DYNOBJ_TYPE_BALL_SPOT:
+        PlayNow_LoadBallSpot(pData);
         return;
     case DYNOBJ_TYPE_SOUND:
-        Gaud_ActorDownloadCallback(pObject, 1);
-        Circular_MemFreeFunc(pObject);
+        Gaud_ActorDownloadCallback(pData, AUD_POSTYPE_EVERY_FRAME);
+        Circular_MemFreeFunc(pData);
         return;
     }
-    pChunk = Resources_GetChunkInBuffer(pObject->pData, pObject->uSize, 'aRSL', pObject->uId);
+    pChunk = Resources_GetChunkInBuffer(pData->pData, pData->uSize, 'aRSL', pData->uId);
     if (pChunk != NULL) {
         setup.pModel = (DynObjModel*)&pChunk->uId;
         setup.pModel->nEntries = (pChunk->uSize - sizeof(TChunkR)) / sizeof(DynObjModelEntry);
@@ -103,19 +96,19 @@ static void Kernel_DownloadActors(TStreamData* pObject) {
         setup.pModel = NULL;
     }
     setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
-    setup.pScripts = (DynObjScripts*)pObject;
-    pObject->pData = (u8*)setup.pModel;
-    pObject->pfnFree = NULL;
-    pObject->uHandlerData = Kernel_CreateObjectId(&setup);
-    Circular_MemFreeFunc(pObject);
+    setup.pScripts = (DynObjScripts*)pData;
+    pData->pData = (u8*)setup.pModel;
+    pData->pfnFree = NULL;
+    pData->uHandlerData = Kernel_CreateObjectId(&setup);
+    Circular_MemFreeFunc(pData);
 }
 
-// Sets the kernel up when a round starts (GO_vInitIG): the 'Cact' handler (Kernel_DownloadActors),
-// the two node pools (256 nodes each of 400 and 528 bytes) and an empty object list.
+// Sets the kernel up when a round starts: the 'Cact' handler, the two node pools and an empty object
+// list.
 void Kernel_InitModule(void) {
     Stream_RegisterLoadChunkCallback('Cact', Kernel_DownloadActors);
-    gKernelSmallObjectPool = CreateMemPool(256, 400, MEMTYPE_LOW, 16);
-    gKernelLargeObjectPool = CreateMemPool(256, 528, MEMTYPE_LOW, 16);
+    gKernelSmallObjectPool = CreateMemPool(KERNEL_NUM_POOL_NODES, KERNEL_SMALL_OBJECT_SIZE, MEMTYPE_LOW, 16);
+    gKernelLargeObjectPool = CreateMemPool(KERNEL_NUM_POOL_NODES, KERNEL_LARGE_OBJECT_SIZE, MEMTYPE_LOW, 16);
     gKernelFirstObject = NULL;
     gKernelLastObject = NULL;
     gKernelLastObjectId = 0;
@@ -126,7 +119,7 @@ DynObj* Kernel_GetFirstObject(void) {
     return gKernelFirstObject;
 }
 
-// The dynamic object whose id (nId, given by Kernel_CreateObject) is nId; NULL when none has it.
+// The object with this id (one Kernel_CreateObjectId gave out); NULL when none has it.
 DynObj* Kernel_FindObjectById(int nId) {
     DynObj* pObj;
 
@@ -138,15 +131,14 @@ DynObj* Kernel_FindObjectById(int nId) {
     return NULL;
 }
 
-// Shuts the kernel down at a round's end: every object with an id gives it up (flag 0x10000000 set
-// first, Kernel_ReleaseObject), the list is swept twice (Kernel_SweepDeadObjects: marked, then
-// freed) and the two pools are deleted.
+// Shuts the kernel down when a round ends: every object is released, two sweeps free them
+// (Kernel_SweepDeadObjects marks an object on one and frees it on the next), and the two pools go.
 void Kernel_CloseModule(void) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nId != 0) {
-            pObj->uFlags |= 0x10000000;
+        if (pObj->nId != DYNOBJ_ID_RELEASED) {
+            pObj->uFlags |= DYNOBJ_REMOVED_WITH_ALL;
             Kernel_ReleaseObject(pObj);
         }
     }
@@ -157,14 +149,14 @@ void Kernel_CloseModule(void) {
     DeleteMemPool(gKernelLargeObjectPool);
 }
 
-// Removes every dynamic object as Kernel_CloseModule does, but keeps the pools and starts the list,
-// the ids and the overflow slots over; called by HoleLoader_CloseCurrentHole.
+// When a hole closes, removes every object the way Kernel_CloseModule does, but keeps the pools and
+// starts the list, the ids and the overflow slots over.
 void Kernel_RemoveAllObjects(void) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nId != 0) {
-            pObj->uFlags |= 0x10000000;
+        if (pObj->nId != DYNOBJ_ID_RELEASED) {
+            pObj->uFlags |= DYNOBJ_REMOVED_WITH_ALL;
             Kernel_ReleaseObject(pObj);
         }
     }
@@ -176,7 +168,8 @@ void Kernel_RemoveAllObjects(void) {
     gKernelOverflowSlotMask = 0;
 }
 
-// Sends message nMsg with pArg and pArg2 to the handler of every live object (id above 0).
+// Sends a message (DynObjMessage) and its two arguments to every object not released yet (its id is
+// above 0).
 void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2) {
     DynObj* pObj;
 
@@ -187,8 +180,7 @@ void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2) {
     }
 }
 
-// Links the new object in at the end of the kernel's list (its pNext cleared); Kernel_CreateObject
-// calls it.
+// Puts a new object at the end of the list.
 static void Kernel_AppendObject(DynObj* pObj) {
     if (gKernelLastObject != NULL) {
         gKernelLastObject->pNext = pObj;
@@ -200,8 +192,8 @@ static void Kernel_AppendObject(DynObj* pObj) {
     pObj->pNext = NULL;
 }
 
-// A new object: its handler gives its size (DYNOBJ_MSG_SIZE), then sets it up (DYNOBJ_MSG_INIT),
-// and it gets the next id and goes at the end of the list. NULL when there was no memory.
+// A new object: its handler gives its size (DYNOBJ_MSG_SIZE), it gets the next id, its handler sets it
+// up (DYNOBJ_MSG_INIT), and it goes at the end of the list. NULL when there was no memory.
 static DynObj* Kernel_CreateObject(DynObjSetup* pSetup) {
     DynObj* pObj = Kernel_AllocObjectMem(pSetup->pfnHandler(DYNOBJ_MSG_SIZE, NULL, NULL, NULL));
 
@@ -215,18 +207,18 @@ static DynObj* Kernel_CreateObject(DynObjSetup* pSetup) {
     return pObj;
 }
 
-// The id of a new object (Kernel_CreateObject), or -2 when none could be made.
+// Makes an object and gives its id, or KERNEL_NO_OBJECT when there was no memory for it.
 s32 Kernel_CreateObjectId(DynObjSetup* pSetup) {
     DynObj* pObj = Kernel_CreateObject(pSetup);
 
     if (pObj != NULL) {
         return pObj->nId;
     }
-    return -2;
+    return KERNEL_NO_OBJECT;
 }
 
-// Sweeps the list: an object that gave up its id (0) is marked -1, and one already marked is shut
-// down (DYNOBJ_MSG_DESTROY), taken out of the list and freed.
+// Sweeps the list: an object that was released is marked dead, and one an earlier sweep marked is told
+// it goes (DYNOBJ_MSG_DESTROY), taken out of the list and freed.
 void Kernel_SweepDeadObjects(void) {
     DynObj* pNext;
     DynObj* pPrev = NULL;
@@ -238,9 +230,9 @@ void Kernel_SweepDeadObjects(void) {
         pObj = pNext;
         pNext = pNext->pNext;
         if (pObj->nId <= 0) {
-            if (pObj->nId == -1) {
-                if (pObj->uFlags & 0x40000000) {
-                    fn_8000E830(pObj);
+            if (pObj->nId == DYNOBJ_ID_DEAD) {
+                if (pObj->uFlags & DYNOBJ_COUNTED) {
+                    ObjCounter_UncountObject(pObj);
                 }
                 pObj->pfnHandler(DYNOBJ_MSG_DESTROY, pObj, NULL, NULL);
                 if (pPrev != NULL) {
@@ -253,7 +245,7 @@ void Kernel_SweepDeadObjects(void) {
                 }
                 Kernel_FreeObjectMem(pObj);
             } else {
-                pObj->nId = -1;
+                pObj->nId = DYNOBJ_ID_DEAD;
             }
         } else {
             pPrev = pObj;
@@ -261,23 +253,25 @@ void Kernel_SweepDeadObjects(void) {
     }
 }
 
-// Marks the object for removal: its id nId becomes 0 (Kernel_SweepDeadObjects frees it later),
-// first running its pReleaseScript (RPN_RunScript) unless that is NULL or flag 0x20000000 is set.
+// Gives the object up: runs its release script, if it has one and DYNOBJ_NO_RELEASE_SCRIPT is not set,
+// and takes its id away, for Kernel_SweepDeadObjects to free it later. The script's argument is 0 when
+// all the objects are being removed, else 1.
 void Kernel_ReleaseObject(DynObj* pObj) {
-    if (pObj->nId != 0) {
-        if (!(pObj->uFlags & 0x20000000) && pObj->pReleaseScript != NULL) {
-            RPN_RunScript(pObj->pReleaseScript, !(pObj->uFlags & 0x10000000), -1, pObj);
+    if (pObj->nId != DYNOBJ_ID_RELEASED) {
+        if (!(pObj->uFlags & DYNOBJ_NO_RELEASE_SCRIPT) && pObj->pReleaseScript != NULL) {
+            RPN_RunScript(pObj->pReleaseScript, !(pObj->uFlags & DYNOBJ_REMOVED_WITH_ALL), -1, pObj);
         }
-        pObj->nId = 0;
+        pObj->nId = DYNOBJ_ID_RELEASED;
     }
 }
 
-// Takes a free entry of gKernelOverflowSlots for the object and the pair (a, b). 0 when all 16 are taken.
-static int Kernel_PostPairToOverflowSlot(DynObj* pObj, int a, int b) {
+// Records a pair for the object in a free entry of gKernelOverflowSlots. 0 when all the entries the
+// kernel uses are taken: each stays taken until Kernel_RemoveAllObjects or Kernel_InitModule.
+static int Kernel_PostPairToOverflowSlot(DynObj* pObj, int nFirst, int nSecond) {
     DynObjSlot* pSlot;
     u32 uBit;
 
-    if (gKernelOverflowSlotMask == 0xFFFF) {
+    if (gKernelOverflowSlotMask == KERNEL_OVERFLOW_SLOTS_FULL) {
         return 0;
     }
     uBit = 1;
@@ -287,101 +281,102 @@ static int Kernel_PostPairToOverflowSlot(DynObj* pObj, int a, int b) {
         pSlot++;
     }
     pSlot->pObj = pObj;
-    pSlot->pair.nFirst = a;
+    pSlot->pair.nFirst = nFirst;
     gKernelOverflowSlotMask |= uBit;
-    pSlot->pair.nSecond = b;
+    pSlot->pair.nSecond = nSecond;
     pSlot->nId = pObj->nId;
     pSlot->nUnread = 600;
     return 1;
 }
 
-// Records the pair (a, b) on the object, in its first free pair; when all four are taken and
-// bOverflow is set, in gKernelOverflowSlots instead. 0 when it could not be recorded.
-static int Kernel_PostPairToObject(DynObj* pObj, int a, int b, int bOverflow) {
+// Records a pair on the object, in its first free one; when none is free and bOverflow is set, in
+// gKernelOverflowSlots instead. 0 when it could not be recorded.
+static int Kernel_PostPairToObject(DynObj* pObj, int nFirst, int nSecond, int bOverflow) {
     int i = 0;
 
     do {
         if (pObj->aPairs[i].nFirst == 0) {
-            pObj->aPairs[i].nFirst = a;
-            pObj->aPairs[i].nSecond = b;
+            pObj->aPairs[i].nFirst = nFirst;
+            pObj->aPairs[i].nSecond = nSecond;
             return 1;
         }
-    } while (++i < 4);
+    } while (++i < DYNOBJ_NUM_PAIRS);
     if (bOverflow) {
-        return Kernel_PostPairToOverflowSlot(pObj, a, b);
+        return Kernel_PostPairToOverflowSlot(pObj, nFirst, nSecond);
     }
     return 0;
 }
 
-// Stores (a, b) on every object with an id (nId not 0) whose nActorId (the actor chunk's id) is
-// nActorId; nothing when a is 126. The actor byte-code's opcode 56 (RPN_RunScript).
-void Kernel_PostPairByActorId(int nActorId, int a, int b) {
+// Records a pair on every object made from the actor with this id, except the released ones not swept
+// yet; nothing when nFirst is DYNOBJPAIR_NOT_POSTED. The byte-code scripts call it (RPN_RunScript), and
+// the two below.
+void Kernel_PostPairByActorId(int nActorId, int nFirst, int nSecond) {
     DynObj* pObj;
 
-    switch (a) {
-    case 126:
+    switch (nFirst) {
+    case DYNOBJPAIR_NOT_POSTED:
         return;
     default:
         for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-            if (pObj->nActorId == nActorId && pObj->nId != 0) {
-                Kernel_PostPairToObject(pObj, a, b, 1);
+            if (pObj->nActorId == nActorId && pObj->nId != DYNOBJ_ID_RELEASED) {
+                Kernel_PostPairToObject(pObj, nFirst, nSecond, 1);
             }
         }
     }
 }
 
-// Stores (a, b) on every object with an id (nId not 0) whose nGroup (set from its definition's
-// nGroup) is nGroup; no 126 test. The actor byte-code's opcode 57.
-void Kernel_PostPairByGroup(int nGroup, int a, int b) {
+// Records any pair on every object of a group, except the released ones not swept yet.
+void Kernel_PostPairByGroup(int nGroup, int nFirst, int nSecond) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nGroup == nGroup && pObj->nId != 0) {
-            Kernel_PostPairToObject(pObj, a, b, 1);
+        if (pObj->nGroup == nGroup && pObj->nId != DYNOBJ_ID_RELEASED) {
+            Kernel_PostPairToObject(pObj, nFirst, nSecond, 1);
         }
     }
 }
 
-// Stores (a, b) on every object with an id (nId not 0) whose DynObj.nKey is nKey (every object's
-// is 0). The actor byte-code's opcode 58.
-void Kernel_PostPairByKey(int nKey, int a, int b) {
+// Records any pair on every object with this key, except the released ones not swept yet. Every
+// object's key is 0.
+void Kernel_PostPairByKey(int nKey, int nFirst, int nSecond) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nKey == nKey && pObj->nId != 0) {
-            Kernel_PostPairToObject(pObj, a, b, 1);
+        if (pObj->nKey == nKey && pObj->nId != DYNOBJ_ID_RELEASED) {
+            Kernel_PostPairToObject(pObj, nFirst, nSecond, 1);
         }
     }
 }
 
-// Asks the first object whose nActorId is nKey for its value nWhat (DynObjValue); 0 when there
-// is none.
-int Kernel_QueryActorById(int nKey, uptr nWhat) {
+// Asks the first object made from the actor with this id for one of its values (DynObjValue); 0 when
+// there is no such object.
+int Kernel_QueryActorById(int nActorId, uptr nWhat) {
     DynObj* pObj;
 
     for (pObj = gKernelFirstObject; pObj != NULL; pObj = pObj->pNext) {
-        if (pObj->nActorId == nKey) {
+        if (pObj->nActorId == nActorId) {
             return pObj->pfnHandler(DYNOBJ_MSG_GET_VALUE, pObj, (void*)nWhat, NULL);
         }
     }
     return 0;
 }
 
-// The kernel's one-time init at startup (GO_vInitModules): empty.
-void Kernel_InitOnStartup(void) {
+// Called with the other modules' set-up (GO_vInitModules).
+void Kernel_InitModules_Empty(void) {
 }
 
-// The kernel's one-time close at shutdown (GO_vCloseModules): empty.
-void Kernel_CloseOnShutdown(void) {
+// Called as those modules close (GO_vCloseModules).
+void Kernel_CloseModules_Empty(void) {
 }
 
-// Type 0's DYNOBJ_MSG_INIT: sets the object up from its definition (its flags, nGroup and nUnread2
-// too); a model's size is taken from its first level of detail.
+// The base type's DYNOBJ_MSG_INIT, which the turning objects and the animals start with too: sets the
+// object up from its definition, with the setup's first stream object as its model (or none). The
+// model's radius and center are copied from its first level of detail.
 void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup) {
-    int nFlags = 0;
+    int nObjFlags = 0;
     DynObjScripts* pScripts;
     DynObjDef* pDef;
-    DynObjModelRef* pModel;
+    DynObjModelRef* pRef;
 
     pObj->nUnread4 = 0;
     pObj->aPairs[0].nFirst = 0;
@@ -417,22 +412,22 @@ void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup) {
         pObj->uFlags |= DYNOBJ_UNREAD_2000000;
     }
     if (pSetup->pModel != NULL) {
-        pModel = pSetup->pModel->aEntries[0].u.pRef;
+        pRef = pSetup->pModel->aEntries[0].u.pRef;
     } else {
-        pModel = NULL;
+        pRef = NULL;
     }
     if (pObj->uFlags & DYNOBJ_TOBJECT_FLAGS) {
-        nFlags |= TOBJECT_UNREAD_1 | TOBJECT_UNREAD_10;
+        nObjFlags |= TOBJECT_UNREAD_1 | TOBJECT_UNREAD_10;
     }
     if (pObj->uFlags & DYNOBJ_HIDE_WITH_FLAG_OUT) {
-        nFlags |= TOBJECT_UNREAD_40;
+        nObjFlags |= TOBJECT_UNREAD_40;
     }
-    if (pModel != NULL) {
-        pModel->pModel->fRadius = pModel->pModel->apLod[0]->pInfo->fRadius;
-        Object_Init(&pObj->obj, pModel->pModel, nFlags);
+    if (pRef != NULL) {
+        pRef->pModel->fRadius = pRef->pModel->apLod[0]->pInfo->fRadius;
+        Object_Init(&pObj->obj, pRef->pModel, nObjFlags);
         Vec3Copy(pObj->obj.pModel->apLod[0]->pInfo->vCenter, pObj->obj.pModel->vUnreadCenter);
     } else {
-        Object_Init(&pObj->obj, NULL, nFlags);
+        Object_Init(&pObj->obj, NULL, nObjFlags);
     }
     LLMath_IdentifyMat(pObj->obj.mRotation);
     LLMath_IdentifyMat(pObj->obj.mScale);

@@ -42,16 +42,23 @@ typedef enum DynObjValue {
     DYNOBJ_VALUE_KEY = 8
 } DynObjValue;
 
-// Object types (DynObjDef.nType).
+// The types of the course's actors (DynObjDef.nType). Kernel_DownloadActors makes no object of one that
+// it hands to a system of its own, or of DYNOBJ_TYPE_IGNORED.
 typedef enum DynObjType {
     DYNOBJ_TYPE_BASE = 0,       // the base type, with no behavior of its own (GoDynObjBase.c)
     DYNOBJ_TYPE_TURNING = 2,    // it turns at a steady speed (GoDynObjBase.c)
+    DYNOBJ_TYPE_TEE = 5,        // a tee's position, for Ter_TeeLoadCallback
     DYNOBJ_TYPE_PIN = 6,        // a pin position: Kernel_DownloadActors hands the actor to
                                 // Ter_PinLoadCallback, which always answers 0, so no object of
                                 // this type is made
+    DYNOBJ_TYPE_EMITTER = 7,    // a particle emitter, for FstPart_StartActorEmitter
+    DYNOBJ_TYPE_IGNORED = 8,    // freed as it arrives, with nothing read but its type
     DYNOBJ_TYPE_SOUND = 9,      // a sound: Kernel_DownloadActors hands the actor to
                                 // Gaud_ActorDownloadCallback, so no object of this type is made
-    DYNOBJ_TYPE_ANIMAL = 11     // an animal (GoAnimalActors.c)
+    DYNOBJ_TYPE_BALL_SPOT = 10, // where a Play Now challenge places the ball, for PlayNow_LoadBallSpot
+    DYNOBJ_TYPE_ANIMAL = 11,    // an animal (GoAnimalActors.c)
+    DYNOBJ_TYPE_FLYBY_CAMERA = 200,     // } the course's cameras, for StaticCam_ParseFlybyCameraActor
+    DYNOBJ_TYPE_STATIC_CAMERA = 201     // }   and StaticCam_ParseStaticCameraActor
 } DynObjType;
 
 // An object's definition in the course data: its 'tACT' chunk from the chunk's id on
@@ -78,18 +85,26 @@ typedef struct DynObjTurningDef {
 // animal's settings.
 typedef struct DynObjAnimalDef {
     DynObjDef base;             // 0x00
-    f32  fMaxSpeed;             // 0x1C  -> DynObjAnimal.fMaxSpeed (and twice it fAcceleration)
-    f32  aMotionSettings[5];    // 0x20  -> DynObjAnimal.aMotionSettings
+    f32  fMaxSpeed;             // 0x1C  yards a second -> DynObjAnimal.fMaxSpeed (and twice it
+                                //       fAcceleration)
+    f32  fStandingPoseRate;     // 0x20  } -> DynObjAnimal's fields of these names
+    f32  fMovingPoseRate;       // 0x24  }
+    f32  fMinMoveInterval;      // 0x28  }
+    f32  fMoveIntervalRange;    // 0x2C  }
+    f32  fMoveDuration;         // 0x30  }
     f32  fRouteStart;           // 0x34  -> DynObjAnimal.fRoutePosition
-    f32  fHeightOffset;         // 0x38  -> DynObjAnimal.fHeightOffset
-    f32  aAngles[3];            // 0x3C  its rotation, in degrees (given to mat44flt_EulerAngles as 0x40,
-                                //       0x3C, 0x44)
+    f32  fHeightOffset;         // 0x38  -> DynObjAnimal.fHeightOffset, or ANIMAL_NO_HEIGHT_OFFSET
+    f32  aAngles[3];            // 0x3C  its pitch, yaw and roll, in degrees
 } DynObjAnimalDef;
+
+// DynObjAnimalDef.fHeightOffset: the animal stands at the height of its position or route and never
+// follows the ground.
+#define ANIMAL_NO_HEIGHT_OFFSET -999.0f
 
 // The stream object an object's model comes from (a view of TStreamData: its +4 is the model).
 typedef struct DynObjModelRef {
-    u8*  pData;                 // 0x00  TStreamData.pData; an animal's route follows a 12-byte
-                                //       header in it (ActAnimal_Init)
+    u8*  pData;                 // 0x00  TStreamData.pData; an animal's route (a TNetwork) follows
+                                //       a 12-byte header in it (ActAnimal_Init)
     struct UObjModel* pModel;   // 0x04  TStreamData.uHandlerData: goes to Object_Init
 } DynObjModelRef;
 
@@ -127,13 +142,16 @@ typedef struct DynObjSetup {
     DynObjScripts* pScripts;    // 0x0C  NULL: no scripts
 } DynObjSetup;
 
-// The two values (a, b) of UKernel.c's Kernel_PostPairToObject, recorded on an object
-// (DynObj.aPairs) or in gKernelOverflowSlots when the object's four are taken. Nothing reads them
-// back but the test for a free pair.
+// Two values the byte-code scripts post to objects (Kernel_PostPairByActorId, Kernel_PostPairByGroup,
+// Kernel_PostPairByKey), recorded on the object (DynObj.aPairs) or in gKernelOverflowSlots when the
+// object's are taken. Nothing reads them back but the test for a free pair.
 typedef struct DynObjPair {
-    u8   nFirst;                // 0x0  a; 0: the pair is free
-    u8   nSecond;               // 0x1  b
+    u8   nFirst;                // 0x0  0: the pair is free
+    u8   nSecond;               // 0x1
 } DynObjPair;
+
+#define DYNOBJ_NUM_PAIRS 4          // the pairs recorded on an object
+#define DYNOBJPAIR_NOT_POSTED 126   // an nFirst Kernel_PostPairByActorId does not post
 
 // The header of a mesh's data (UObjMesh.pInfo).
 typedef struct UObjMeshInfo {
@@ -166,12 +184,13 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F0_ANIMATED   0x01 // it animates: a value goes to its shader each draw (a tree's
                                     // sway, a crowd's or an animal's pose blend)
 #define UOBJMESH_F0_POSES      0x02 // with UOBJMESH_F0_ANIMATED, by poses: a child mesh is drawn in
-                                    // its place (the crowd)
+                                    // its place (the crowd, an animal's ANIMAL_POSES_STAND_MOVE)
 #define UOBJMESH_F0_NO_FADE    0x40 // a course object that stays solid near the camera instead of
                                     // fading (GoTerrain.c Ter_BuildObjectDrawLists)
 // UObjMeshInfo.aFlags[2] of an object's mesh (a terrain patch's ground uses the byte otherwise).
-#define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses
-#define UOBJMESH_F2_POSE_KIND1 0x02 // }   (an animal's kinds 0 and 1): a child mesh is drawn too
+#define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses:
+#define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
+                                    // }   A child mesh is drawn too
 #define UOBJMESH_F2_LIT        0x04 // lit by the light set (Object_Render)
 
 // A part of a mesh: a shader object drawn from a display list (ObjPart_Draw), with its own array set.
@@ -330,10 +349,9 @@ typedef struct DynObj {
     struct DynObj* pNext;       // 0x128  the next object in UKernel.c's list
     u8   unk12C[0x130 - 0x12C];
     DynObjHandler pfnHandler;   // 0x130  its type's message handler
-    s32  nId;                   // 0x134  its id (Kernel_FindObjectById finds it by this); 0 once
-                                //        Kernel_ReleaseObject ran, then Kernel_SweepDeadObjects's sweeps set
-                                //        -1 and free it
-    DynObjPair aPairs[4];       // 0x138  pairs Kernel_PostPairToObject records (nFirst == 0: free)
+    s32  nId;                   // 0x134  its id (Kernel_FindObjectById finds it by this), from 1 up;
+                                //        DYNOBJ_ID_RELEASED, then DYNOBJ_ID_DEAD once it is given up
+    DynObjPair aPairs[DYNOBJ_NUM_PAIRS];    // 0x138  pairs the byte-code scripts posted to it
     u16  nActorId;              // 0x140  its actor chunk's id (DynObjDef.nActorId): the byte-code
                                 //        addresses objects by it (Kernel_PostPairByActorId,
                                 //        Kernel_QueryActorById), and a ball that hits it passes it
@@ -345,9 +363,9 @@ typedef struct DynObj {
                                 //        DYNOBJ_VALUE_POINTS
     u8   nType;                 // 0x146  its type (DynObjDef.nType); DYNOBJ_VALUE_TYPE
     u8   nGroup;                // 0x147  from its definition (Kernel_InitObjectFromDef; 0 for pins
-                                //        and sounds): opcode 57 posts a pair to every object of a
+                                //        and sounds): a script posts a pair to every object of a
                                 //        group (Kernel_PostPairByGroup); DYNOBJ_VALUE_GROUP
-    u8   nKey;                  // 0x148  0 at setup, and nothing changes it: opcode 58 posts a pair
+    u8   nKey;                  // 0x148  0 at setup, and nothing changes it: a script posts a pair
                                 //        to every object with a key (Kernel_PostPairByKey);
                                 //        DYNOBJ_VALUE_KEY
     u8   unk149[3];
@@ -366,7 +384,11 @@ typedef struct DynObj {
 } DynObj;
 LAYOUT_ASSERT(DynObj, 0x16C);
 
-// DynObj.uFlags. The low bits come from the object's definition, the high bits are its state.
+// DynObj.nId of an object that was given up.
+#define DYNOBJ_ID_RELEASED 0    // released (Kernel_ReleaseObject)
+#define DYNOBJ_ID_DEAD     -1   // the next Kernel_SweepDeadObjects frees it
+
+// DynObj.uFlags. They start as the definition's; the high bits are mostly the object's state.
 #define DYNOBJ_INACTIVE           0x00000004 // set up with DYNOBJ_REMOVED
 #define DYNOBJ_BALL_CAN_HIT       0x00000008 // the ball can hit it (DynObj_FindBallHit)
 #define DYNOBJ_TOBJECT_FLAGS      0x00000080 // its TObject gets TOBJECT_UNREAD_1 | TOBJECT_UNREAD_10
@@ -381,6 +403,11 @@ LAYOUT_ASSERT(DynObj, 0x16C);
 #define DYNOBJ_REMOVED            0x04000000 // set at setup with DYNOBJ_INACTIVE
                                              // (DYNOBJ_MSG_REMOVE would set it too)
 #define DYNOBJ_UNREAD_8000000     0x08000000 // set when a hit takes points off; nothing reads it
+#define DYNOBJ_REMOVED_WITH_ALL   0x10000000 // set as all the objects are removed: its release script's
+                                             // argument is 0, not 1 (Kernel_ReleaseObject)
+// No code sets the next two: only a definition could.
+#define DYNOBJ_NO_RELEASE_SCRIPT  0x20000000 // its release script is not run
+#define DYNOBJ_COUNTED            0x40000000 // ObjCounter_UncountObject is told when it is freed
 
 // A turning object (DYNOBJ_TYPE_TURNING, GoDynObjBase.c).
 typedef struct DynObjTurning {
@@ -390,63 +417,65 @@ typedef struct DynObjTurning {
 } DynObjTurning;
 LAYOUT_ASSERT(DynObjTurning, 0x194);
 
-// A point of an animal's route (0x30 bytes).
-typedef struct AnimalNode {
-    f32  vPos[4];               // 0x00
-    s16  nNext;                 // 0x10  the point after it
-    u8   unk12[0x30 - 0x12];
-} AnimalNode;
-LAYOUT_ASSERT(AnimalNode, 0x30);
+// How an animal's pose is animated (DynObjAnimal.nPoseKind), from the UOBJMESH_F0_* and UOBJMESH_F2_*
+// flags of its model. A pose is a child mesh, drawn with a blend value (fPoseBlend).
+typedef enum AnimalPoseKind {
+    ANIMAL_POSES_SWING = 0,         // swings through poses 0 and 1 and back, moving or not
+    ANIMAL_POSES_MOVE_CYCLE = 1,    // as ANIMAL_POSES_STAND_MOVE, but a moving animal runs through poses
+                                    // ANIMAL_POSE_MOVING to ANIMAL_POSE_LAST_MOVING over and over
+    ANIMAL_POSES_STAND_MOVE = 2,    // one pose standing and one moving, each with its blend swinging
+    ANIMAL_POSES_BLEND_ONLY = 3,    // no child meshes: only the blend swings
+    ANIMAL_POSES_NONE = 4           // not animated, or no model
+} AnimalPoseKind;
 
-// An animal's route: points chained through nNext.
-typedef struct AnimalRoute {
-    u8   unk0[2];
-    s16  nNodes;                // 0x02
-    AnimalNode aNodes[1];       // 0x04  nNodes of them (as many as the data holds)
-} AnimalRoute;
+// DynObjAnimal.nPose and nTargetPose for ANIMAL_POSES_MOVE_CYCLE and ANIMAL_POSES_STAND_MOVE. Poses 1
+// and 2 lead from the standing one to the moving one and back.
+enum {
+    ANIMAL_POSE_STANDING = 0,
+    ANIMAL_POSE_MOVING = 3,
+    ANIMAL_POSE_LAST_MOVING = 7
+};
+
+struct TNetwork;
 
 // An animal (DYNOBJ_TYPE_ANIMAL, GoAnimalActors.c).
 typedef struct DynObjAnimal {
     DynObj base;                // 0x000
-    f32  fMaxSpeed;             // 0x16C  } its definition's, divided by the route's length
-                                //          (ActAnimal_ScaleSpeedsByRouteLength): routes a second
-    f32  fSpeed;                // 0x170
-    f32  fAcceleration;         // 0x174  } twice fMaxSpeed
-    f32  aMotionSettings[5];    // 0x178  [0] standing and [1] moving, how fast its pose changes; [2] plus up
-                                //        to [3], the seconds between moves; [4] the seconds a move lasts
+    f32  fMaxSpeed;             // 0x16C  } its definition's, divided by the route's length when it
+                                //        }   has one: routes a second
+    f32  fSpeed;                // 0x170  }
+    f32  fAcceleration;         // 0x174  } twice fMaxSpeed, a second
+    f32  fStandingPoseRate;     // 0x178  how many times a second its blend swings in the standing
+                                //        pose (ANIMAL_POSES_SWING and ANIMAL_POSES_BLEND_ONLY: always)
+    f32  fMovingPoseRate;       // 0x17C  and in the moving one, or for ANIMAL_POSES_MOVE_CYCLE how many
+                                //        times a second it runs through the moving poses
+    f32  fMinMoveInterval;      // 0x180  } the seconds from the start of one move to the next: the first
+    f32  fMoveIntervalRange;    // 0x184  }   plus a random share of the second
+    f32  fMoveDuration;         // 0x188  the seconds a move lasts
     f32  fNextMoveTime;         // 0x18C  seconds to the next move
     f32  fMoveTimeLeft;         // 0x190  seconds left of this move
     f32  fRoutePosition;        // 0x194  how far round its route it is, 0..1
-    f32  fHeightOffset;         // 0x198  a height it stands above its position or route (-999: 0)
-    f32  fSpinSpeed;            // 0x19C  radians a second; slows to 72 degrees a second
-    f32  fSpinAngle;            // 0x1A0  its yaw from the spin
-    s32  nPoseKind;             // 0x1A4  0..4, from its model's mesh bits (4: no model)
-    AnimalRoute* pRoute;        // 0x1A8  NULL: it stands at its definition's position
-    u32  nPose;                 // 0x1AC  } its pose, copied to its TObject's nMeshChild and fShaderParam
-    u32  nTargetPose;           // 0x1B0  }   before it is drawn; nTargetPose the pose it is heading for
-                                //          (ActAnimal_Update)
-    f32  fPoseBlend;            // 0x1B4  }
+    f32  fHeightOffset;         // 0x198  how high it stands above its position, route or the ground
+    f32  fSpinSpeed;            // 0x19C  radians a second, 0 when it isn't spinning: a ball that hits it
+                                //        sets it (Ball.c Physics_CheckAnimalHit)
+    f32  fSpinAngle;            // 0x1A0  which way it faces while it spins
+    s32  nPoseKind;             // 0x1A4  an AnimalPoseKind
+    struct TNetwork* pRoute;    // 0x1A8  its nodes in a ring, each one's first link the next; NULL: it
+                                //        stays at its definition's position
+    u32  nPose;                 // 0x1AC  the pose it is drawn in (-> TObject.nMeshChild)
+    u32  nTargetPose;           // 0x1B0  the pose it is heading for
+    f32  fPoseBlend;            // 0x1B4  0..1 (-> TObject.fShaderParam)
     u32  nPoseFrames;           // 0x1B8  frames counted for the pose's movement; back to 0 when the pose
                                 //        changes
     u8   bMoving;               // 0x1BC  set: it speeds up to fMaxSpeed; else it slows to a stop
-    u8   bFollowGround;         // 0x1BD  set when its route's first point with ground under it is
-                                //        less than 0.5 above the ground (and fHeightOffset was given)
+    u8   bFollowGround;         // 0x1BD  set when its route's first node with ground under it is
+                                //        less than half a yard above the ground (unless its definition
+                                //        has ANIMAL_NO_HEIGHT_OFFSET)
     u8   unk1BE[2];
 } DynObjAnimal;
 LAYOUT_ASSERT(DynObjAnimal, 0x1C0);
 
-// A change of an animal's pose (GoAnimalActors.c's gAnimalPoseSteps, 6 of them): in pose nFrom
-// heading for nTo, fPoseBlend moves to fTarget, then the animal takes pose nNext at fStart.
-typedef struct AnimalStep {
-    u32  nFrom;                 // 0x00
-    u32  nTo;                   // 0x04
-    u32  nNext;                 // 0x08
-    f32  fTarget;               // 0x0C
-    f32  fStart;                // 0x10
-} AnimalStep;
-extern AnimalStep gAnimalPoseSteps[6];
-
-// One entry of UKernel.c's gKernelOverflowSlots (12 bytes), taken by Kernel_PostPairToOverflowSlot.
+// A pair that did not fit on its object (gKernelOverflowSlots).
 typedef struct DynObjSlot {
     DynObjPair pair;            // 0x00
     s16  nUnread;               // 0x02  600 when taken; not read
@@ -455,7 +484,10 @@ typedef struct DynObjSlot {
 } DynObjSlot;
 LAYOUT_ASSERT(DynObjSlot, 0xC);
 
-extern DynObjSlot gKernelOverflowSlots[32];
+#define KERNEL_NUM_OVERFLOW_SLOTS  32
+#define KERNEL_OVERFLOW_SLOTS_FULL 0xFFFF   // gKernelOverflowSlotMask when no more are taken: only the
+                                            // first 16 slots are used
+extern DynObjSlot gKernelOverflowSlots[KERNEL_NUM_OVERFLOW_SLOTS];
 
 // The ids of the 'TEO ' model objects the course and the front end stream.
 enum {
@@ -545,9 +577,15 @@ extern char gGolfBallLogoTextureNames[27][13];      // the ball logos' textures
 extern char gGolfBallLogoSlotNames[4][13];          // the texture each player's ball logo is drawn with
 extern f32  gGolfBallScale;                         // the drawn ball's size (1: its model's own)
 
+// UKernel.c's two node pools the objects are made in: an object smaller than a pool's nodes fits it.
+#define KERNEL_NUM_POOL_NODES    256    // in each pool
+#define KERNEL_SMALL_OBJECT_SIZE 400    // the base type's objects fit
+#define KERNEL_LARGE_OBJECT_SIZE 528    // and the turning objects and the animals
+
+#define KERNEL_NO_OBJECT -2             // Kernel_CreateObjectId's answer when it made no object
+
 // UKernel.c's list of the objects, first and last, the last id given out (DynObj.nId), a bit
-// mask of the used entries of gKernelOverflowSlots (Kernel_PostPairToOverflowSlot; 16 at most), and two
-// node pools (400- and 528-byte nodes).
+// mask of the used entries of gKernelOverflowSlots, and the two node pools.
 extern DynObj* gKernelFirstObject;
 extern DynObj* gKernelLastObject;
 extern s32 gKernelLastObjectId;
@@ -583,22 +621,24 @@ void DynObj_CloseModule_Empty(void);
 
 // UKernel.c
 DynObj* Kernel_GetFirstObject(void);                                 // the first object
-DynObj* Kernel_FindObjectById(int nId);                               // the object with this id, or NULL
-s32  Kernel_CreateObjectId(DynObjSetup* pSetup);                      // a new object's id, -2 when none
-void Kernel_SweepDeadObjects(void);                                     // sweeps out the objects given up
-void Kernel_ReleaseObject(DynObj* pObj);
+DynObj* Kernel_FindObjectById(int nId);                              // the object with this id, or NULL
+s32  Kernel_CreateObjectId(DynObjSetup* pSetup);                     // a new object's id
+void Kernel_SweepDeadObjects(void);                                  // sweeps out the objects given up
+void Kernel_ReleaseObject(DynObj* pObj);                             // gives an object up
+void Kernel_RemoveAllObjects(void);                                  // frees them all, as a hole closes
 void Kernel_InitObjectFromDef(DynObj* pObj, DynObjSetup* pSetup);    // the base type's DYNOBJ_MSG_INIT
-void Kernel_PostPairByActorId(int nActorId, int a, int b);   // records (a, b) on every object with
-                                                             // this nActorId
-void Kernel_PostPairByGroup(int nGroup, int a, int b);  // ... with this nGroup
-void Kernel_PostPairByKey(int nKey, int a, int b);      // ... with this nKey
-int  Kernel_QueryActorById(int nKey, uptr nWhat);     // asks the first object whose nActorId is nKey
-                                                      // (DYNOBJ_MSG_GET_VALUE)
-void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2);     // sends nMsg to every object with id > 0
+// Record a pair (DynObjPair) on every object with this nActorId, nGroup or nKey.
+void Kernel_PostPairByActorId(int nActorId, int nFirst, int nSecond);
+void Kernel_PostPairByGroup(int nGroup, int nFirst, int nSecond);
+void Kernel_PostPairByKey(int nKey, int nFirst, int nSecond);
+// Asks the first object with this nActorId for a value (DYNOBJ_MSG_GET_VALUE).
+int  Kernel_QueryActorById(int nActorId, uptr nWhat);
+// Sends nMsg to every object that is not released.
+void Kernel_BroadcastMessage(int nMsg, void* pArg, void* pArg2);
 void Kernel_InitModule(void);
 void Kernel_CloseModule(void);
-void Kernel_InitOnStartup(void);
-void Kernel_CloseOnShutdown(void);
+void Kernel_InitModules_Empty(void);
+void Kernel_CloseModules_Empty(void);
 
 // UObject.c. A dynamic object passes its object part (&DynObj.obj).
 void Object_Init(TObject* pObject, UObjModel* pModel, u32 Flags);

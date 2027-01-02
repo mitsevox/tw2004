@@ -106,14 +106,14 @@ void CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime) {
     pTime->fTransitionTime = fTime;
 }
 
-// Work out a clip's blend window aBlend: [0] and [1] its start and end in the clip, [2] its event 2
-// (ball hit) time (fFrom ANIMTIME_SWING_TOP only, else [1]), [3] and [4] the start and end on the
+// Work out a clip's blend window aBlend: [0] and [1] its start and end in the clip, [2] its ball-hit
+// time (fFrom ANIMTIME_SWING_TOP only, else [1]), [3] and [4] the start and end on the
 // player's clock, [5] fOffset. fFrom and fTo may be markers: ANIMTIME_LAST_KEY and
 // ANIMTIME_FIRST_KEY take the clip's pBlendClip last and first key times, ANIMTIME_HALFWAY_TO_HIT (fFrom)
 // CharacterState_GetLastSKAStateID, ANIMTIME_SWING_TOP (fFrom) afSwingTop[1], first cutting the
 // body's tree off at its time (SKABlender_ClampT1); other negatives take 0 and the clip's
 // length. fStart ANIMTIME_END starts the window at the tree's end. With aPrev, the window starts
-// with the previous one and is scaled so its span up to event 2 matches the previous one's. The
+// with the previous one and is scaled so its span up to the ball hit matches the previous one's. The
 // result is the window's length on the clock.
 static f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip, f32* aBlend, f32 fFrom,
                                        f32 fTo, f32 fStart, f32 fOffset) {
@@ -127,7 +127,7 @@ static f32 SKABlend_CalculateBlendInfo(Character* pChar, f32* aPrev, Clip* pClip
             aBlend[0] = CharacterState_GetLastSKAStateID(pChar);
         } else if (ANIMTIME_SWING_TOP == fFrom) {
             aBlend[0] = pChar->afSwingTop[1];
-            aBlend[2] = SKA_GetTagTime(pClip, 2);
+            aBlend[2] = SKA_GetTagTime(pClip, SKATAG_BALL_HIT);
             SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime);
         } else if (fFrom < 0.0f) {
             aBlend[0] = 0.0f;
@@ -820,10 +820,10 @@ skip:
     pChar->uMorphFlags &= ~CHARSTATE_CHANGE_WAITING;
 }
 
-// A time, not a state id: halfway between pBlend's last key time (pBlendClip's fEndTime) and its event 2 (the
-// ball hit). SKABlend_CalculateBlendInfo starts a window there for fFrom ANIMTIME_HALFWAY_TO_HIT.
+// A time, not a state id: halfway between pBlend's last key time (pBlendClip's fEndTime) and its ball hit.
+// SKABlend_CalculateBlendInfo starts a window there for fFrom ANIMTIME_HALFWAY_TO_HIT.
 static f32 CharacterState_GetLastSKAStateID(Character* pChar) {
-    f32 fTime  = SKA_GetTagTime(pChar->pBlend, 2);
+    f32 fTime  = SKA_GetTagTime(pChar->pBlend, SKATAG_BALL_HIT);
     f32 fStart = pChar->pBlend->pBlendClip->fEndTime;
     fTime = (fTime - fStart) / 2.0f + fStart;
     return fTime;

@@ -61,7 +61,7 @@ static void StaticCam_LoadCAMCfromStream(TStreamData* pStreamData) {
     Circular_MemFreeFunc(pStreamData);
 }
 
-// Takes a fly-by camera (a 'Cact' object of type 200, from UKernel.c) as the next of aFlyBy, named
+// Takes a fly-by camera (a DYNOBJ_TYPE_FLYBY_CAMERA actor, from UKernel.c) as the next of aFlyBy, named
 // "FlyBy Cam: <its nId>": its route, position, field of view, look angles (degrees to radians, into
 // vLook), fInterpTime and fLength (clamped to 0..1), moved along a spline (CAMINTERP_SPLINE) and
 // looking by its angles. Until StaticCam_GetFlyByCam links the cameras, pNext and pPrev hold the
@@ -114,7 +114,7 @@ void StaticCam_ParseFlybyCameraActor(TStreamData* pCameraActor) {
     Circular_MemFreeFunc(pCameraActor);
 }
 
-// Takes a static camera (a 'Cact' object of type 201, from UKernel.c) as the next of aStatic, named
+// Takes a static camera (a DYNOBJ_TYPE_STATIC_CAMERA actor, from UKernel.c) as the next of aStatic, named
 // "Static Cam: <its index>": its position, fields of view (degrees to radians), area (u.aArea), the
 // events it serves and the rest of its StaticCamFromTess_t; a cut (CAMINTERP_CUT) to it, heights 0
 // to 10000. The point it looks at, vLook, is one unit from its position along its three angles

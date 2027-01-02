@@ -293,6 +293,10 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
+// Player.roundEventFlag.
+#define ROUNDEVENT_DROVE_GREEN 0x1  // drove the green of a par 4 or longer
+#define ROUNDEVENT_HIT_WATER   0x2
+
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
     s32  PlayerID;              // 0x000
@@ -321,9 +325,8 @@ typedef struct Player {
                                 //        the green, or the hole)
     u8   gir[18];               // 0x2F6  per hole: a green in regulation (on it in par - 2 strokes
                                 //        or fewer)
-    s32  roundEventFlag;        // 0x308  this round: 0x1 drove the green of a par 4 or longer, 0x2 hit water
-                                //        (GM_RecordBonusShotStats)
-    u8   hitObstacle;           // 0x30C  the shot hit a course object (event 36, Collision)
+    s32  roundEventFlag;        // 0x308  ROUNDEVENT_*, this round (GM_RecordBonusShotStats)
+    u8   hitObstacle;            // 0x30C  the shot hit a course object (event 36, Collision)
     u8   hitFlag;               // 0x30D  the shot hit the flagstick (event 38, Collision)
     u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   hitSandThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
@@ -749,6 +752,14 @@ typedef enum GM_ScoringType_t {
     GM_SCORING_STABLEFORD = 3
 } GM_ScoringType_t;
 
+// How a hole ends for a player if the ball drops now (gpGame->pfnGetPotentialHoleResult).
+typedef enum GM_HoleResult_t {
+    kGolferLosesHole = 0,
+    kGolferTiesHole = 1,
+    kGolferWinsHole = 2,
+    kGolferHoleResultUnknown = 3    // playing alone, the hole goes on, or the PGA TOUR, which never says
+} GM_HoleResult_t;
+
 // GameState.nMulligans: the mode's mulligan rule (Game_GetMulliganRule; GM_PlayerTakeMulligan,
 // GM_CanPlayerTakeMulligan).
 typedef enum GM_MulliganType_t {
@@ -867,10 +878,11 @@ typedef struct GameState {
                                 //        (GM_IsPuttForLead)
     u8   (*pfnIsPuttForWin)(int nPlayer);   // 0x1FC  holing this ball wins; asked before the
                                 //        special ball pick-up
-    s32  (*pfnGetCurrentLead)(int nPlayer); // 0x200  strokes behind the leader
+    s32  (*pfnGetCurrentLead)(int nPlayer); // 0x200  strokes, holes or skins ahead of the
+                                //        best of the others, negative when behind
     s32  (*pfnGetPotentialLead)(int nPlayer);   // 0x204  the same if this putt drops
     s32  (*pfnGetPotentialHoleResult)(int nPlayer); // 0x208  how the hole ends if this ball
-                                //        drops
+                                //        drops: a GM_HoleResult_t
     void (*pfnPreShotInit)(int nPlayer);    // 0x20C  the pre-shot state starts
                                 //        (STATEFUNC_PreShotInit)
     void (*pfnEndTurnEndHoleNotGame)(int nPlayer);  // 0x210  the hole is over, the game is not

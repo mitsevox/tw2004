@@ -1733,13 +1733,13 @@ void GolfCamera_ProcessReplaySwingCamera(View* pView, int nPlayer) {
     }
 }
 
-// Camera 20, the 3-screen comic-book swing camera: start the comic camera (GoComicCam; layout 1 for
-// special swing kind 9, else 0) and mark it on (bComicCam).
+// Camera 20, the 3-screen comic-book swing camera: start the comic camera (GoComicCam.c; the 3x3
+// grid for special swing kind 9, else the three panels side by side) and mark it on (bComicCam).
 void GolfCamera_Init3ScreenCamera(View* pView, int nPlayer) {
     if (pView->nSpecialSwingType == 9) {
-        ComicCam_StartComicCam(1, pView, nPlayer);
+        ComicCam_StartComicCam(COMICCAM_9SCREEN_RAPID, pView, nPlayer);
     } else {
-        ComicCam_StartComicCam(0, pView, nPlayer);
+        ComicCam_StartComicCam(COMICCAM_3SCREEN, pView, nPlayer);
     }
     gGolfCamState->bComicCam = 1;
 }
@@ -1785,7 +1785,7 @@ void GolfCamera_TurnOffComicCam(View* pView, int nPlayer) {
 
 // Camera 21, the heartbeat camera: a cut to a random shot of kind 0x2E (13 without one) other than
 // the current one, unless it would hide the golfer; a fade in, and super slow motion slowed so the
-// swing up to event 2 lasts the tuning's beats.
+// swing up to the ball hit lasts the tuning's beats.
 void GolfCamera_InitHeartBeatCamera(View* pView, int nPlayer) {
     f32* pCam = CameraController_GetCameraOrigin(pView);
     f32* pSub = CameraController_GetCameraLookPoint(pView);
@@ -1805,7 +1805,8 @@ void GolfCamera_InitHeartBeatCamera(View* pView, int nPlayer) {
     pView->script.fModeProgress = 0.0f;
     gGolfCamState->bHeartBeatCam = 1;
     CameraController_FadeIn(pView, gpCamTuning->fBeatFadeInTime, v);
-    fRate = (FRAME_RATE * (GolfCam_GetBlendTagTime(gPlayers[nPlayer].pCharacterAnim, 2) - fStart))
+    fRate = (FRAME_RATE *
+             (GolfCam_GetBlendTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT) - fStart))
           / (FRAME_RATE
              * (gpCamTuning->fBeatFadeInTime * (gpCamTuning->nBeatFrames * (gpCamTuning->nBeats + 1))
                        + (gpCamTuning->nBeats * gpCamTuning->fBeatFadeOutTime
@@ -1887,7 +1888,7 @@ void GolfCamera_InitShutterCamera(View* pView, int nPlayer) {
 
 // Camera 22, the shutter camera: around script.fModeProgress 0 the shutter (black overlays,
 // PostFx_SetFocus and PostFx_SetFade, on view 0) closes and reopens over 0.15 s either side; the script
-// steps one fixed frame (FRAME_TIME). At a third and at two thirds of the swing up to event 2 the
+// steps one fixed frame (FRAME_TIME). At a third and at two thirds of the swing up to the hit the
 // shutter fires (script.fModeProgress back to -0.15), and when it reaches 0 the camera cuts to a
 // random shot of kind 0x3E + script.nModeStep other than the current one.
 void GolfCamera_ProcessShutterCamera(View* pView, int nPlayer) {
@@ -1918,7 +1919,7 @@ void GolfCamera_ProcessShutterCamera(View* pView, int nPlayer) {
         CamScript_RunScript(nPlayer, pCam, pSub, &pView->script, &pView->customShot, 0, FRAME_TIME);
         pView->script.fModeProgress += gSession.fFrameTime;
         pView->script.fModeMeasure += gSession.fFrameTime;
-        fSwing = GolfCam_GetBlendTagTime(gPlayers[nPlayer].pCharacterAnim, 2) - fStart;
+        fSwing = GolfCam_GetBlendTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT) - fStart;
         if (pView->script.nModeStep == 0 && pView->script.fModeMeasure > fSwing / 3.0f) {
             pView->script.fModeProgress = -0.15f;
             pView->script.nModeStep++;
@@ -3547,17 +3548,17 @@ static void GolfCamera_CreateReplayCamera(View* pView, f32* pViewCam, f32* pView
 }
 
 // The replay swing camera's clock follows the swing (GolfCamera_ProcessReplaySwingCamera): fCamTime
-// is the share 0..1 from the swing's start (animation tag 0) to the top of the backswing (tag 1),
-// with script.fModeMeasure 0, then from the top to the ball hit (tag 2), with fModeMeasure 1.
+// is the share 0..1 from the swing's start (SKATAG_SWING_START) to its top (SKATAG_SWING_TOP),
+// with script.fModeMeasure 0, then from the top to SKATAG_BALL_HIT, with fModeMeasure 1.
 static void GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub, int nPlayer) {
     f32 fEnd;
     f32 fStart;
     f32 fTop;
     f32 fTime;
     f32 t;
-    fEnd = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 2);
-    fStart = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 0);
-    fTop = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 1);
+    fEnd = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT);
+    fStart = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_SWING_START);
+    fTop = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_SWING_TOP);
     fTime = gPlayers[nPlayer].pCharacterAnim->fAnimTime;
     if (fTime < fTop) {
         t = (fTime - fStart) / (fTop - fStart);

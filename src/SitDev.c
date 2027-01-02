@@ -126,9 +126,9 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
             delta[1] = 0.0f;
             nInches = 36.0f * (f32)Math_Sqrt(LLMath_LengthSquared3(delta));
             _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_1, nInches,
-                                     gpSitDevData->aSetBits);
+                                     gpSitDevData->aUnreadSetBits);
             _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_2, nInches,
-                                     gpSitDevData->aSetBits);
+                                     gpSitDevData->aUnreadSetBits);
         }
     }
 }
@@ -169,9 +169,8 @@ void SitDev_ProcessEventQueue(void) {
         }
         if (bSituationMatches) {
             if (s->source.s.nFileIndex != 22) {
-                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE, GM_GetCurrentHoleIndex()
-                                         + 1,
-                                         pData->aSetBits);
+                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE,
+                                         GM_GetCurrentHoleIndex() + 1, pData->aUnreadSetBits);
             }
             if (SitDev_ConditionsMatch(s, gpSitDevData, e->nPlayer) &&
                 (s->nGroup == 0 || !gpSitDevData->pGroupFlags[s->nGroup])) {

@@ -540,10 +540,18 @@ typedef struct BlendClip {
 } BlendClip;
 LAYOUT_ASSERT(BlendClip, 0x1F0);
 
-// One of a clip's timed events (Clip.pEvents; SKA_GetTagTime finds one by its id). Event 2's time is
-// the ball-hit time the swing measures (Character_SetupForShot starts the skeleton's clip at it).
+// What happens at a timed event of a clip, its tag (ClipEvent.uId, the index of Character.aTags).
+// SKATAG_BALL_HIT also serves as a position in Clip.pEvents (Swing.c, Character_SetupForShot), which
+// takes a swing clip to list these three first and in this order.
+typedef enum SKATag {
+    SKATAG_SWING_START = 0,     // the backswing starts
+    SKATAG_SWING_TOP = 1,       // the top of the backswing
+    SKATAG_BALL_HIT = 2         // the club meets the ball
+} SKATag;
+
+// One of a clip's timed events (Clip.pEvents; SKA_GetTagTime finds one by its id).
 typedef struct ClipEvent {
-    u32  uId;                   // 0x0
+    u32  uId;                   // 0x0  its tag (SKATag)
     f32  fTime;                 // 0x4
     u8   unk8[8];
 } ClipEvent;
@@ -798,7 +806,7 @@ typedef struct Character {
     f32   fAnimStart;           // 0x180  TSKATime.fStart: the tree's start
                                 //        (CharacterState_AddSKABlendData);
                                 //        Character_AlignCharacterForShotImpact sets fAnimTime to it
-                                //        plus the blend's event 2 time less afSwingTop[1]
+                                //        plus the blend's ball-hit time less afSwingTop[1]
     f32   fAnimEnd;             // 0x184  the animation's end time
     u8    unk188[0x198 - 0x188];
     f32   fIdleClock;           // 0x198  } TSKATime.fIdleClock and fIdleCentre: 0 and the
@@ -813,10 +821,11 @@ typedef struct Character {
     SKABlendNode blend;         // 0x40C  the root of its blend tree
     s32   nGroup;               // 0x438  the clip group CharacterState_AddSKABlendData last added
     CharBuffer buffers[4];      // 0x43C
-    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's timed events, by id
-                                //         (whether set, and the time it comes)
-    s32   nClampEvent;          // 0x5CC  SKA_Update holds the clip at this event's time once
-                                //        (the swing sets 2, the ball hit), then sets it to -1
+    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's timed events, by tag
+                                //         (SKATag; whether set, and the time it comes)
+    s32   nClampEvent;          // 0x5CC  SKA_Update holds the clip at the time of this one of
+                                //        its pEvents once (the swing sets SKATAG_BALL_HIT), then
+                                //        sets it to -1
     u8    unk5D0[0x1614 - 0x5D0];
     char  szLastClip[16];       // 0x1614  the name of the clip CharacterState_AddSKABlendData played
                                 //         last; the situation scripts test it (SitDev_ConditionsMatch)
