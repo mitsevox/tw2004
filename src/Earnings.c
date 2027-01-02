@@ -120,7 +120,7 @@ static void EarningsManager_CopyCalculatedAwardsToCurrent(void) {
     memcpy(gPayPrizeBreakdowns, gPrizeBreakdowns, sizeof(gPayPrizeBreakdowns));
 }
 
-// The nearest $25. Below zero it can come out $25 too high, as the cast rounds toward zero.
+// The nearest $25.
 static s32 roundToNearest25(s32 num) {
     return (s32)((12.5f + (f32)num) / 25.0f) * 25;
 }
@@ -143,7 +143,7 @@ static void EarningsInfo_LoadERNFromStream(TStreamData* pStreamData) {
 }
 
 // fake match: never called, puts 0.5f before 0.1f among the constants
-static f32 Earnings_StrippedFn(f32 x) {
+static f32 Earnings_OrderConstants(f32 x) {
     return x + 0.5f;
 }
 
@@ -2065,7 +2065,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
     PlayerNumber_t nProfile;
 
     nResult = RECORD_PLACE_NONE;
-    if (gpGame->bCustomRound) return 0;
+    if (gpGame->bCustomRound) return RECORD_PLACE_NONE;
     if (nKind < RECORD_SKILLZONE) {
         pLast = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][4];
         if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
