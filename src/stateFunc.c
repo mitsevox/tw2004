@@ -279,7 +279,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
             PsBallFx_MoveGrassSprinkle(vHand, nPlayer);
         }
     }
-    if (gPlayers[nPlayer].ball.nLie == 0
+    if (gPlayers[nPlayer].ball.nLie == LIE_TEE_e
         && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
         if (Character_CheckTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED)) {
             Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED);
@@ -292,7 +292,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
                                                  pTeeMgr->vAngles);
             bInHand = 1;
         }
-    } else if (gPlayers[nPlayer].ball.nLie == 0) {
+    } else if (gPlayers[nPlayer].ball.nLie == LIE_TEE_e) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
     }
     if (gPlayers[nPlayer].ball.nState != 0 && gPlayers[nPlayer].ball.nCollideCount == 0) {

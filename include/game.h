@@ -1055,9 +1055,10 @@ typedef enum SZ_BullsEyeColors_t {
 
 // How a target stands for a player (GameManager_t.pfnGreenType), which picks the models it is drawn with.
 typedef enum TargetType {
-    TARGETTYPE_OPEN = 0,        // it can still score
-    TARGETTYPE_CLOSED = 1,      // it can't. Modes 13 and 16: hit SKILLZONE_MAX_TARGET_HITS times; mode 14:
-                                // locked by a bullseye; mode 15: not the leader's; mode 17: not the next one
+    TARGETTYPE_OPEN = 0,        // none of the others
+    TARGETTYPE_CLOSED = 1,      // drawn without an overlay. Modes 13 and 16: it scores no more; mode 14:
+                                // locked by a bullseye; mode 15: not the leader's target (it still pays, but
+                                // costs a letter); mode 17: not the player's next one
     TARGETTYPE_PLAYER_0 = 2,    // } mode 14: the player who holds it
     TARGETTYPE_PLAYER_1 = 3     // }
 } TargetType;

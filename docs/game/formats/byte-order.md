@@ -56,8 +56,8 @@ Objects delivered by UStream
 | `CAMS` | DynamicCam_LoadCAMSfromStream | GoDynamicCam.c | swapped: BYTESWAP_SWAPDATA | little-endian on disc |
 | `CAMV` (2) | DynamicCam_LoadCAMVfromStream, DynamicCam_LoadCAMVfromStreamFE | GoDynamicCam.c | swapped: DynamicCam_CopyScriptData > ByteSwap_Records | little-endian on disc |
 | `CAMA` | DynamicCam_LoadCAMAfromStream | GoDynamicCam.c | swapped: DynamicCam_CopyAnimPairData > ByteSwap_Records | little-endian on disc |
-| `TEO ` | DynObj_LoadPropModelfromStream | sweep | none seen | asm |
-| `BALL` | DynObj_LoadBallLogos | asm | none seen | asm |
+| `TEO ` | DynObj_LoadPropModelfromStream | GoDynObj.c | none seen | yes: `LLObj_CreateModel` (LLObj_Gc.c) reads the model's chunks in place (`UObjChunk`, `UObjModelHead`, `UObjMeshInfo`) |
+| `BALL` | DynObj_LoadBallLogos | GoDynObj.c | none seen | yes: a texture bank, parsed in place by `TX_spDownloadData` (LLTex.c) |
 | `Cact` | Kernel_DownloadActors | UKernel.c | none seen | asm; its DYNOBJ_TYPE_BALL_SPOT objects go to PlayNow_LoadBallSpot (PlayNowMode.c), which reads a challenge's ball spot in place through `ChallengeSpotRecord` |
 | `CAMC` | StaticCam_LoadCAMCfromStream | GoStaticCam.c | swapped: ByteSwap_Records | little-endian on disc |
 | `sscr` | SitDev_LoadScripts | SitDevFile.c | swapped: SitDev_SwapTables > ByteSwap_Records | little-endian on disc |

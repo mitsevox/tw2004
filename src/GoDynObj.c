@@ -388,7 +388,7 @@ static u8 DynObj_bDrawMarker(int PlayerID) {
 }
 
 // Draws the players' balls and, outside split screen, the ball markers and the balls' shadows. The
-// GS_GREEN_MORPH test always passes: gomainloop.c doesn't call this while the view's player is in it.
+// GS_GREEN_MORPH test always passes: nothing starts that state.
 void DynObj_RenderBalls(int iViewportID) {
     u8 boBallShadowDraw[DYNOBJ_NUM_BALLS];
 
@@ -582,10 +582,10 @@ static void DynObj_DrawBallMarkers(void) {
 }
 
 // Draws the players' balls, each with its two logo models when the player has a logo. A moving ball is
-// turned by its spin. The level of detail drops past 10 and past 50 from the camera. A view stretched
-// upwards (View.vViewScale, the green camera's) has the ball flattened by as much. A ball that is not
-// flying sinks into the ground: the more speed its lie takes off a shot, the deeper. One that would be
-// under 1.5 pixels high is drawn larger. boBallShadowDraw is set for each ball drawn that has a shadow.
+// turned by its spin. The level of detail drops past 10 and past 50 from the camera. A ball that
+// is not flying sinks into the ground: the more speed its lie takes off a shot, the deeper. One that would
+// be under 1.5 pixels high is drawn larger. vViewScale[1] is always 1 here: only the green camera raises
+// it, and nothing starts that. boBallShadowDraw is set for each ball drawn that has a shadow.
 static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
     f32 rotationAxis[4];
     f32 rotQuat[4];
