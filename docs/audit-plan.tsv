@@ -149,7 +149,7 @@ order	area	file	task	scope	state
 146	The round	SpudUI.c	pass	the whole file	done
 147	The round	AnalysisUtilities.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	done
 148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	done
-149	The round	AnalysisUtilities.c	whole-file review	the whole file	open
+149	The round	AnalysisUtilities.c	whole-file review	the whole file	done
 150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	done
 152	The round	GameRound.c	chunk 1/2	GM_Vec4Sub .. GM_UserHasEagledHole	open
