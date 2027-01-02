@@ -215,7 +215,7 @@ void SpeedGolf_SetGolferStates(void) {
 
 // The pfnSetupNextGolfer of modes 6, 7 and 8 (GM_SetupGolfer_IfAllWaiting, once every golfer
 // waits): each golfer in no state (0) or past state 12 whose post-shot UI is not animating goes to
-// the pre-shot state (1), or waits (19) once holed; everyone's run flag (nSGFlags bit 0) is
+// the pre-shot state (1), or waits (19) once holed; everyone's PLAYER_SG_RUNNING is
 // cleared.
 void SpeedGolf_SetupNextGolfer(void) {
     int i;
@@ -530,7 +530,7 @@ void SpeedGolf_StartHole(void) {
 // is moved to the ball with the shot planned, both of the player's views follow the player, the
 // golfer is aimed and shown (animation 5) and CAMMODE_SWING goes on. A 74-frame countdown starts
 // (nSGTimer, nSGFlags bit 1) with "ready" shown (SpeedGolf_ShowReady), the clock reset (message 17, 3),
-// the player's panel and HUD messages sent, the run and deferred-switch flags (bits 0 and 20) off
+// the player's panel and HUD messages sent, PLAYER_SG_RUNNING and the deferred-switch flag (bit 20) off
 // and the points shown; the event log starts again (gSpeedGolfEventLogCount 0).
 static void SpeedGolf_CountdownInit(int nPlayer) {
     int i;
@@ -1086,7 +1086,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
 // and the replay's green (28), and a ball in sand event 6 (32 on the replay; nSGFlags bit 10).
 // While the ball flies the swing still updates (SW_vUpdateSwing). Then the run: when
 // SpeedGolf_TickRunDelay's wait ends the runner (the placement point) starts at the shot's spot
-// (nSGFlags bit 0, CAMMODE_SPEED_GOLF_RUN, swing HUD off, pace gSpeedGolfPaceMin, heading at the ball);
+// (PLAYER_SG_RUNNING, CAMMODE_SPEED_GOLF_RUN, swing HUD off, pace gSpeedGolfPaceMin, heading at the ball);
 // every frame after, the controls (SpeedGolf_UpdateHumanRun or SpeedGolf_UpdateCpuRun), the pace kept
 // within gSpeedGolfPaceMin..gSpeedGolfPaceMax and scaled by the speed attribute moves the runner
 // (PlaceBall_UpdateMomentums), the arrow to the ball is updated (SpeedGolf_ShowBallDirection), and
@@ -1682,7 +1682,7 @@ static void SpeedGolf_HoleOverUpdate(int nPlayer) {
 static void SpeedGolf_HoleOverExit(int nPlayer) {
 }
 
-// Whether the golfer is running to the ball (nSGFlags bit 0), in modes 7 and 8 only (0 in mode 6
+// Whether the golfer is running to the ball (PLAYER_SG_RUNNING), in modes 7 and 8 only (0 in mode 6
 // and every other mode). The main loop asks it.
 s32 SpeedGolf_IsRunning(int nPlayer) {
     if (GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode) {

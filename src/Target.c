@@ -5,8 +5,8 @@
 #include "camera.h"
 
 // The hole's placement outline (PlaceBall_NetworkLoadCallback) is gpPlaceBallNetwork, NULL when the
-// hole has none; its nodes are listed in gPlaceBallNodes.
-TPlaceNode gPlaceBallNodes[85];
+// hole has none. Its nodes are listed in gPlaceBallNodes and counted, but nothing reads either.
+TPlaceNode gPlaceBallNodes[PLACEBALL_MAX_NODES];
 TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS];
 s32 gNumPlaceBallNodes;
 TX_STextureGroupTexture* gpTargetBallTex;
@@ -17,7 +17,7 @@ TNetwork* gpPlaceBallNetwork;
 
 static void TARGET_RenderBallTarget(int PlayerID);
 static void Target_DrawCenteredText(char* sz, f32 fX, f32 fY);
-static void PlaceBall_RenderBallTarget(int nPlayer);
+static void PlaceBall_RenderBallTarget(int PlayerID);
 static void PlaceBall_NetworkLoadCallback(TNetwork* netPtr);
 static f32  FO_fGetLineHeight(FO_SFont* pFont);
 static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
@@ -815,187 +815,190 @@ u8 PlaceBall_UpdateMomentums(int PlayerID, f32 tappaScale) {
 }
 
 // The D-pad is held up: the placement point's forward push (BPZdistanceTargetMomentum) builds up towards 1.
-// This and the next three do nothing while nRunDelay is -1.
-void PlaceBall_MoveForward(int nPlayer) {
-    if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPZdistanceTargetMomentum) return;
-    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPZdistanceTargetMomentum) {
-        gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
+// This and the next three do nothing while nRunDelay is -1, as it is during speed golf's run: the D-pad does
+// not move the runner. They test for a push at its limit as the aim point's do, but the placement point's
+// pushes never are.
+void PlaceBall_MoveForward(int PlayerID) {
+    if (gPlayers[PlayerID].nRunDelay == -1) return;
+    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPZdistanceTargetMomentum) return;
+    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPZdistanceTargetMomentum) {
+        gPlayers[PlayerID].BPZdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].BPZdistanceTargetMomentum += 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].BPZdistanceTargetMomentum > 1.0f) {
-        gPlayers[nPlayer].BPZdistanceTargetMomentum = 1.0f;
+    gPlayers[PlayerID].BPZdistanceTargetMomentum += 4.5f * gSession.fFrameTime;
+    if (gPlayers[PlayerID].BPZdistanceTargetMomentum > 1.0f) {
+        gPlayers[PlayerID].BPZdistanceTargetMomentum = 1.0f;
     }
 }
 
 // The D-pad is held down: the placement point's forward push builds up towards -1.
-void PlaceBall_MoveBack(int nPlayer) {
-    if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPZdistanceTargetMomentum) return;
-    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPZdistanceTargetMomentum) {
-        gPlayers[nPlayer].BPZdistanceTargetMomentum = 0.0f;
+void PlaceBall_MoveBack(int PlayerID) {
+    if (gPlayers[PlayerID].nRunDelay == -1) return;
+    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPZdistanceTargetMomentum) return;
+    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPZdistanceTargetMomentum) {
+        gPlayers[PlayerID].BPZdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].BPZdistanceTargetMomentum -= 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].BPZdistanceTargetMomentum < -1.0f) {
-        gPlayers[nPlayer].BPZdistanceTargetMomentum = -1.0f;
+    gPlayers[PlayerID].BPZdistanceTargetMomentum -= 4.5f * gSession.fFrameTime;
+    if (gPlayers[PlayerID].BPZdistanceTargetMomentum < -1.0f) {
+        gPlayers[PlayerID].BPZdistanceTargetMomentum = -1.0f;
     }
 }
 
 // The D-pad is held left: the placement point's sideways push (BPXdistanceTargetMomentum) builds up
 // towards 1.
-void PlaceBall_MoveLeft(int nPlayer) {
-    if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPXdistanceTargetMomentum) return;
-    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPXdistanceTargetMomentum) {
-        gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
+void PlaceBall_MoveLeft(int PlayerID) {
+    if (gPlayers[PlayerID].nRunDelay == -1) return;
+    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPXdistanceTargetMomentum) return;
+    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPXdistanceTargetMomentum) {
+        gPlayers[PlayerID].BPXdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].BPXdistanceTargetMomentum += 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].BPXdistanceTargetMomentum > 1.0f) {
-        gPlayers[nPlayer].BPXdistanceTargetMomentum = 1.0f;
+    gPlayers[PlayerID].BPXdistanceTargetMomentum += 4.5f * gSession.fFrameTime;
+    if (gPlayers[PlayerID].BPXdistanceTargetMomentum > 1.0f) {
+        gPlayers[PlayerID].BPXdistanceTargetMomentum = 1.0f;
     }
 }
 
 // The D-pad is held right: the placement point's sideways push builds up towards -1.
-void PlaceBall_MoveRight(int nPlayer) {
-    if (gPlayers[nPlayer].nRunDelay == -1) return;
-    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPXdistanceTargetMomentum) return;
-    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[nPlayer].BPXdistanceTargetMomentum) {
-        gPlayers[nPlayer].BPXdistanceTargetMomentum = 0.0f;
+void PlaceBall_MoveRight(int PlayerID) {
+    if (gPlayers[PlayerID].nRunDelay == -1) return;
+    if (-TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPXdistanceTargetMomentum) return;
+    if (TARGET_MOMENTUM_AT_LIMIT == gPlayers[PlayerID].BPXdistanceTargetMomentum) {
+        gPlayers[PlayerID].BPXdistanceTargetMomentum = 0.0f;
     }
-    gPlayers[nPlayer].BPXdistanceTargetMomentum -= 4.5f * gSession.fFrameTime;
-    if (gPlayers[nPlayer].BPXdistanceTargetMomentum < -1.0f) {
-        gPlayers[nPlayer].BPXdistanceTargetMomentum = -1.0f;
+    gPlayers[PlayerID].BPXdistanceTargetMomentum -= 4.5f * gSession.fFrameTime;
+    if (gPlayers[PlayerID].BPXdistanceTargetMomentum < -1.0f) {
+        gPlayers[PlayerID].BPXdistanceTargetMomentum = -1.0f;
     }
 }
 
-// Draws sz centered on (fX, fY).
+// Draws sz centered on (fX, fY), in fractions of the screen.
 static void Target_DrawCenteredText(char* sz, f32 fX, f32 fY) {
     fX -= FO_fGetStringSize(sz) / 2.0f;
     fY -= FO_fGetFontHeight() / 2.0f;
     FO_vAddStringToDisplayList(fX, fY, sz);
 }
 
-// The placement marker's colors (RGBA): the distances under it where the ball can go and where it
+// The placement marker's colors (RGBA): the distances beside it where the ball can go and where it
 // can't, and the marker itself.
 f32 gPlaceBallTextColor[4] = { 0.5f, 0.5f, 0.5f, 0.5f };
 f32 gPlaceBallBadTextColor[4] = { 0.5f, 0.15f, 0.15f, 0.5f };
 f32 gPlaceBallMarkerColor[4] = { 0.4f, 0.4f, 0.4f, 0.5f };
 
-// Draws the placement marker, each frame while the ball is being placed (not while paused): the
-// bobbing marker and its shadow at the placement point, the marker kept inside the camera's view, and
-// below it the distances to the tee and the hole, in another color when the spot is out of bounds or
-// not a valid drop. When the mode's pfnRenderBallTarget says so, only the marker is drawn, and only
-// while the golfer runs to the ball (PLAYER_SG_RUNNING).
-static void PlaceBall_RenderBallTarget(int nPlayer) {
+// Draws the placement marker, each frame while the ball is being placed (not while paused): the bobbing
+// marker and its shadow at the placement point, the marker kept inside the camera's view, and the distances
+// to the tee and the hole, in another color when the spot is out of bounds or the ball can't be placed there.
+// It also has a marker without distances for a mode whose pfnRenderBallTarget answers yes, but none does.
+static void PlaceBall_RenderBallTarget(int PlayerID) {
     char  szText[128];
-    f32   aMarker[4][4];
-    f32   aShadow[4][4];
-    f32   aMarkerQuad[4][3];
-    f32   aUV[16] = {0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, 1.0f,
-                     0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-    f32   aShadowQuad[4][3];
-    f32   vDir[4];
-    f32   vRel[4];
-    f32   vUp[4] = {0.0f, 0.0f, 1.0f, 0.0f};
-    f32   vCross[4];
-    f32   vPos[4];
-    f32   vTeeDir[4];
-    f32   vHoleDir[4];
-    f32   vBallDir[4];
-    f32   fX;
-    f32   fY;
-    f32   fHeight;
-    f32   fHalfFov;
-    f32   fLow;
-    f32   fHigh;
-    f32   fDotX;
-    f32   fDotZ;
-    f32   fCos2;
-    f32   fA;
-    f32   fB;
-    f32   fC;
-    f32   fDenom;
-    f32   fOld;
-    f32   fDisc;
-    f32   fSin;
-    f32   fCos;
-    f32   fTeeDist;
-    f32   fHoleDist;
-    f32   fBallDist;
-    f32   fDot;
-    View* pView;
-    f32*  pCamPos;
-    f32*  pLook;
-    struct RC_SRenderCtx* pCamera;
+    f32   ballVerts[4][4];
+    f32   shadowVerts[4][4];
+    f32   ballVertexData[4][3];
+    f32   ballUVs[4][4] = {{0.0f, 0.0f, 1.0f, 1.0f}, {1.0f, 0.0f, 1.0f, 1.0f},
+                           {0.0f, 1.0f, 1.0f, 1.0f}, {1.0f, 1.0f, 1.0f, 1.0f}};
+    f32   shadowVertData[4][3];
+    f32   camToLook[4];
+    f32   camToTarget[4];
+    f32   straightVec[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+    f32   crossP[4];
+    f32   targetPos[4];
+    f32   teePos[4];
+    f32   holePos[4];
+    f32   ballPos[4];
+    f32   textX;
+    f32   textY;
+    f32   adjustedTargetHeight;
+    f32   vertFieldOfView;
+    f32   horizFieldOfView;
+    f32   minViewableY;
+    f32   maxViewableY;
+    f32   lXpX;
+    f32   lZpZ;
+    f32   cosFov;
+    f32   a;
+    f32   b;
+    f32   c;
+    f32   a2;
+    f32   x1;
+    f32   x2;
+    f32   sqrtb24ac;
+    f32   sinp;
+    f32   cosp;
+    f32   teeDistance;
+    f32   holeDistance;
+    f32   ballDistance;
+    f32   dotP;
+    View* currCamera;
+    f32*  camPos;
+    f32*  camLook;
+    struct RC_SRenderCtx* spRenderCtx;
     int   i;
-    u8    bInBounds;
-    u8    bBall;
+    u8    ballInBounds;
+    u8    renderBall;
 
-    bBall = 0;
-    pCamera = ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]);
-    aMarkerQuad[0][0] = 0.0f;
-    aMarkerQuad[0][1] = gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[0][2] = -gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[1][0] = 0.0f;
-    aMarkerQuad[1][1] = gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[1][2] = gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[2][0] = 0.0f;
-    aMarkerQuad[2][1] = -gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[2][2] = -gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[3][0] = 0.0f;
-    aMarkerQuad[3][1] = -gTargetMarkers[nPlayer].fSize;
-    aMarkerQuad[3][2] = gTargetMarkers[nPlayer].fSize;
-    aShadowQuad[0][0] = gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[0][1] = 0.0f;
-    aShadowQuad[0][2] = -gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[1][0] = gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[1][1] = 0.0f;
-    aShadowQuad[1][2] = gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[2][0] = -gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[2][1] = 0.0f;
-    aShadowQuad[2][2] = -gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[3][0] = -gTargetMarkers[nPlayer].fShadowSize;
-    aShadowQuad[3][1] = 0.0f;
-    aShadowQuad[3][2] = gTargetMarkers[nPlayer].fShadowSize;
+    renderBall = 0;
+    spRenderCtx = ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0]);
+    ballVertexData[0][0] = 0.0f;
+    ballVertexData[0][1] = gTargetMarkers[PlayerID].fSize;
+    ballVertexData[0][2] = -gTargetMarkers[PlayerID].fSize;
+    ballVertexData[1][0] = 0.0f;
+    ballVertexData[1][1] = gTargetMarkers[PlayerID].fSize;
+    ballVertexData[1][2] = gTargetMarkers[PlayerID].fSize;
+    ballVertexData[2][0] = 0.0f;
+    ballVertexData[2][1] = -gTargetMarkers[PlayerID].fSize;
+    ballVertexData[2][2] = -gTargetMarkers[PlayerID].fSize;
+    ballVertexData[3][0] = 0.0f;
+    ballVertexData[3][1] = -gTargetMarkers[PlayerID].fSize;
+    ballVertexData[3][2] = gTargetMarkers[PlayerID].fSize;
+    shadowVertData[0][0] = gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[0][1] = 0.0f;
+    shadowVertData[0][2] = -gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[1][0] = gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[1][1] = 0.0f;
+    shadowVertData[1][2] = gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[2][0] = -gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[2][1] = 0.0f;
+    shadowVertData[2][2] = -gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[3][0] = -gTargetMarkers[PlayerID].fShadowSize;
+    shadowVertData[3][1] = 0.0f;
+    shadowVertData[3][2] = gTargetMarkers[PlayerID].fShadowSize;
     if (gSession.nPaused != 0) {
         return;
     }
-    if (gpGame->pfnRenderBallTarget(nPlayer)) {
-        if (!(gPlayers[nPlayer].nSGFlags & PLAYER_SG_RUNNING) || gSession.nPaused != 0) {
+    if (gpGame->pfnRenderBallTarget(PlayerID)) {
+        if (!(gPlayers[PlayerID].nSGFlags & PLAYER_SG_RUNNING) || gSession.nPaused != 0) {
             return;
         }
-        bBall = 1;
+        renderBall = 1;
     }
 
-    LLMath_CopyVec(gPlayers[nPlayer].BPtargetPos, vPos);
-    if (bBall) {
-        LLMath_Subtract(vPos, gPlayers[nPlayer].ball.vPos, vBallDir);
-        fBallDist = Math_Sqrt(vBallDir[0] * vBallDir[0] + vBallDir[2] * vBallDir[2]);
+    LLMath_CopyVec(gPlayers[PlayerID].BPtargetPos, targetPos);
+    if (renderBall) {
+        LLMath_Subtract(targetPos, gPlayers[PlayerID].ball.vPos, ballPos);
+        ballDistance = Math_Sqrt(ballPos[0] * ballPos[0] + ballPos[2] * ballPos[2]);
     } else {
-        LLMath_Subtract(vPos, gPlayers[nPlayer].TeePosn, vTeeDir);
-        fTeeDist = Math_Sqrt(vTeeDir[0] * vTeeDir[0] + vTeeDir[2] * vTeeDir[2]);
+        LLMath_Subtract(targetPos, gPlayers[PlayerID].TeePosn, teePos);
+        teeDistance = Math_Sqrt(teePos[0] * teePos[0] + teePos[2] * teePos[2]);
     }
-    LLMath_Subtract(vPos, gpGame->pPinPos, vHoleDir);
-    fHoleDist = Math_Sqrt(vHoleDir[0] * vHoleDir[0] + vHoleDir[2] * vHoleDir[2]);
-    bInBounds = Ter_PointInOOBNetwork(vPos);
+    LLMath_Subtract(targetPos, gpGame->pPinPos, holePos);
+    holeDistance = Math_Sqrt(holePos[0] * holePos[0] + holePos[2] * holePos[2]);
+    ballInBounds = Ter_PointInOOBNetwork(targetPos);
 
     // the marker faces the camera: turned about y by the camera's heading
-    pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
-    pCamPos = CameraController_GetCameraOrigin(pView);
-    pLook = CameraController_GetCameraLookPoint(pView);
-    LLMath_DistanceBetween3(pCamPos, vPos);
-    LLMath_Subtract3(pLook, pCamPos, vDir);
-    vDir[1] = 0.0f;
-    if (0.0f == vDir[0] && 0.0f == vDir[2]) {
+    currCamera = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
+    camPos = CameraController_GetCameraOrigin(currCamera);
+    camLook = CameraController_GetCameraLookPoint(currCamera);
+    LLMath_DistanceBetween3(camPos, targetPos);
+    LLMath_Subtract3(camLook, camPos, camToLook);
+    camToLook[1] = 0.0f;
+    if (0.0f == camToLook[0] && 0.0f == camToLook[2]) {
         return;
     }
-    LLMath_Normalize3(vDir, vDir);
-    fDot = LLMath_DotProduct3(vUp, vDir);
-    vec4flt_CrossProduct(vDir, vUp, vCross);
-    fCos = (fDot < -1.0f) ? -1.0f : ((fDot > 1.0f) ? 1.0f : fDot);
-    fSin = Math_Sqrt(1.0f - fCos * fCos);
-    if (vCross[1] < 0.0f) {
-        fSin = -fSin;
+    LLMath_Normalize3(camToLook, camToLook);
+    dotP = LLMath_DotProduct3(straightVec, camToLook);
+    vec4flt_CrossProduct(camToLook, straightVec, crossP);
+    cosp = (dotP < -1.0f) ? -1.0f : ((dotP > 1.0f) ? 1.0f : dotP);
+    sinp = Math_Sqrt(1.0f - cosp * cosp);
+    if (crossP[1] < 0.0f) {
+        sinp = -sinp;
     }
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x7F);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -1006,137 +1009,141 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     RenderState_Flush();
     PR_vSetCurrentUsage(PR_USAGE_3D);
     for (i = 0; i < 4; i++) {
-        aMarker[i][2] = fCos * aMarkerQuad[i][0] + fSin * aMarkerQuad[i][2];
-        aMarker[i][0] = -fSin * aMarkerQuad[i][0] + fCos * aMarkerQuad[i][2];
-        aMarker[i][1] = aMarkerQuad[i][1];
+        ballVerts[i][2] = cosp * ballVertexData[i][0] + sinp * ballVertexData[i][2];
+        ballVerts[i][0] = -sinp * ballVertexData[i][0] + cosp * ballVertexData[i][2];
+        ballVerts[i][1] = ballVertexData[i][1];
     }
 
-    // the marker's height: kept where the camera can see it (within 3/4 of its field of view)
-    fHalfFov = CA_fGetCameraFieldOfView(Camera_GetCurrentLens());
-    fHalfFov = 0.75f * fHalfFov * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport());
-    LLMath_Subtract3(pView->vLookPoint, pView->vOrigin, vDir);
-    if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
-        LLMath_Normalize3(vDir, vDir);
+    // the marker's height: kept where the camera can see it, a degree inside the top and bottom of its view
+    horizFieldOfView = CA_fGetCameraFieldOfView(Camera_GetCurrentLens());
+    vertFieldOfView = 0.75f * horizFieldOfView
+                      * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport());
+    LLMath_Subtract3(currCamera->vLookPoint, currCamera->vOrigin, camToLook);
+    if (0.0f != camToLook[0] || 0.0f != camToLook[1] || 0.0f != camToLook[2]) {
+        LLMath_Normalize3(camToLook, camToLook);
     }
-    LLMath_Subtract3(vPos, pView->vOrigin, vRel);
-    fDotX = vDir[0] * vRel[0];
-    fDotZ = vDir[2] * vRel[2];
-    fCos2 = cosf(fHalfFov / 2.0f - PI / 180.0f);
-    fA = fCos2 * fCos2 - vDir[1] * vDir[1];
-    fB = -(2.0f * fDotX * vDir[1]) - 2.0f * fDotZ * vDir[1];
-    fC = vRel[0] * (vRel[0] * (fCos2 * fCos2)) + vRel[2] * (vRel[2] * (fCos2 * fCos2))
-       - fDotX * fDotX - fDotZ * fDotZ - 2.0f * fDotX * fDotZ;
-    fDisc = fB * fB - 4.0f * fA * fC;
-    if (fDisc < 0.0f) {
-        fDenom = 0.0f;
+    LLMath_Subtract3(targetPos, currCamera->vOrigin, camToTarget);
+    lXpX = camToLook[0] * camToTarget[0];
+    lZpZ = camToLook[2] * camToTarget[2];
+    cosFov = cosf(vertFieldOfView / 2.0f - PI / 180.0f);
+    a = cosFov * cosFov - camToLook[1] * camToLook[1];
+    b = -(2.0f * lXpX * camToLook[1]) - 2.0f * lZpZ * camToLook[1];
+    c = camToTarget[0] * (camToTarget[0] * (cosFov * cosFov))
+        + camToTarget[2] * (camToTarget[2] * (cosFov * cosFov))
+        - lXpX * lXpX - lZpZ * lZpZ - 2.0f * lXpX * lZpZ;
+    sqrtb24ac = b * b - 4.0f * a * c;
+    if (sqrtb24ac < 0.0f) {
+        a2 = 0.0f;
     } else {
-        fDisc = Math_Sqrt(fDisc);
-        fDenom = 2.0f * fA;
+        sqrtb24ac = Math_Sqrt(sqrtb24ac);
+        a2 = 2.0f * a;
     }
-    if (0.0f != fDenom) {
-        fHigh = (-fB + fDisc) / fDenom;
-        fOld = (-fB - fDisc) / fDenom;
-        if (fHigh < fOld) {
-            fLow = fHigh;
-            fHigh = fOld;
+    if (0.0f != a2) {
+        x1 = (-b + sqrtb24ac) / a2;
+        x2 = (-b - sqrtb24ac) / a2;
+        if (x1 < x2) {
+            minViewableY = x1;
+            maxViewableY = x2;
         } else {
-            fLow = fOld;
+            minViewableY = x2;
+            maxViewableY = x1;
         }
     } else {
-        fLow = -1000000.0f;
-        fHigh = 1000000.0f;
+        minViewableY = -1000000.0f;
+        maxViewableY = 1000000.0f;
     }
-    fLow += pCamPos[1];
-    fHigh += pCamPos[1];
-    if (vPos[1] < fLow) {
-        fHeight = fLow;
-    } else if (vPos[1] > fHigh - gTargetMarkers[nPlayer].fBobRange) {
-        fHeight = fHigh - gTargetMarkers[nPlayer].fBobRange;
+    minViewableY += camPos[1];
+    maxViewableY += camPos[1];
+    if (targetPos[1] < minViewableY) {
+        adjustedTargetHeight = minViewableY;
+    } else if (targetPos[1] > maxViewableY - gTargetMarkers[PlayerID].fBobRange) {
+        adjustedTargetHeight = maxViewableY - gTargetMarkers[PlayerID].fBobRange;
     } else {
-        fHeight = vPos[1];
+        adjustedTargetHeight = targetPos[1];
     }
     for (i = 0; i < 4; i++) {
-        aMarker[i][0] = vPos[0] + aMarker[i][0];
-        aMarker[i][1] = fHeight + aMarker[i][1] - gTargetMarkers[nPlayer].fDrop;
-        aMarker[i][2] = vPos[2] + aMarker[i][2];
-        aMarker[i][3] = 1.0f;
-        aShadow[i][0] = vPos[0] + aShadowQuad[i][0];
-        aShadow[i][1] = vPos[1] + aShadowQuad[i][1] + gTargetMarkers[nPlayer].fShadowRaise;
-        aShadow[i][2] = vPos[2] + aShadowQuad[i][2];
-        aShadow[i][3] = 1.0f;
+        ballVerts[i][0] = targetPos[0] + ballVerts[i][0];
+        ballVerts[i][1] = adjustedTargetHeight + ballVerts[i][1] - gTargetMarkers[PlayerID].fDrop;
+        ballVerts[i][2] = targetPos[2] + ballVerts[i][2];
+        ballVerts[i][3] = 1.0f;
+        shadowVerts[i][0] = targetPos[0] + shadowVertData[i][0];
+        shadowVerts[i][1] = targetPos[1] + shadowVertData[i][1] + gTargetMarkers[PlayerID].fShadowRaise;
+        shadowVerts[i][2] = targetPos[2] + shadowVertData[i][2];
+        shadowVerts[i][3] = 1.0f;
     }
 
     // the bob: the marker sinks and rises again; its shadow shrinks as it sinks
-    if (0.0f != gTargetMarkers[nPlayer].fBobSpeed) {
+    if (0.0f != gTargetMarkers[PlayerID].fBobSpeed) {
         for (i = 0; i < 4; i++) {
-            aMarker[i][1] -= gTargetMarkers[nPlayer].fBob;
+            ballVerts[i][1] -= gTargetMarkers[PlayerID].fBob;
         }
-        gTargetMarkers[nPlayer].fBob += gTargetMarkers[nPlayer].fBobSpeed;
-        if (gTargetMarkers[nPlayer].fBob > gTargetMarkers[nPlayer].fBobRange
-            || gTargetMarkers[nPlayer].fBob < 0.0f) {
-            gTargetMarkers[nPlayer].fBobSpeed = -gTargetMarkers[nPlayer].fBobSpeed;
+        gTargetMarkers[PlayerID].fBob += gTargetMarkers[PlayerID].fBobSpeed;
+        if (gTargetMarkers[PlayerID].fBob > gTargetMarkers[PlayerID].fBobRange
+            || gTargetMarkers[PlayerID].fBob < 0.0f) {
+            gTargetMarkers[PlayerID].fBobSpeed = -gTargetMarkers[PlayerID].fBobSpeed;
         }
-        gTargetMarkers[nPlayer].fShadowSize = 0.07f * -gTargetMarkers[nPlayer].fBobSpeed
-                                              + gTargetMarkers[nPlayer].fShadowSize;
+        gTargetMarkers[PlayerID].fShadowSize = 0.07f * -gTargetMarkers[PlayerID].fBobSpeed
+                                              + gTargetMarkers[PlayerID].fShadowSize;
     }
     PR_vSetCurrentColor(gPlaceBallMarkerColor);
-    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
+    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, ballVerts[0], NULL, ballUVs[0], 4);
     RenderState_SetBankTexture(gpTargetShadowTexBank, gpTargetShadowTex);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aShadow[0], NULL, aUV, 4);
+    PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, shadowVerts[0], NULL, ballUVs[0], 4);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     PR_vSetCurrentColor(gPlaceBallTextColor);
     RenderState_Flush();
 
-    if (!bBall) {
-        // the distances, under the marker and kept on screen
+    if (!renderBall) {
+        // the distances: two lines, the first three lines above the placement point, kept off the
+        // screen's top and bottom edges
         FO_vSetCurrentTextMode(0);
-        if (bInBounds && (gPlayers[nPlayer].BPtargetFlags & BPTARGET_CAN_PLACE)) {
+        if (ballInBounds && (gPlayers[PlayerID].BPtargetFlags & BPTARGET_CAN_PLACE)) {
             FO_vSetCurrentColorRGB(gPlaceBallTextColor);
         } else {
             FO_vSetCurrentColorRGB(gPlaceBallBadTextColor);
         }
-        RC_vComputeRenderCtxWorldToPrimitiveCoordinate(pCamera, vPos, &fX, &fY, NULL);
-        RC_vCoordPrimitiveToFrame(pCamera, &fX, &fY);
-        fY -= 3.0f * FO_fGetFontHeight();
-        if (fY < 3.0f * FO_fGetFontHeight()) {
-            fY = 3.0f * FO_fGetFontHeight();
-        } else if (fY > 1.0f - 3.0f * FO_fGetFontHeight()) {
-            fY = 1.0f - 3.0f * FO_fGetFontHeight();
+        RC_vComputeRenderCtxWorldToPrimitiveCoordinate(spRenderCtx, targetPos, &textX, &textY, NULL);
+        RC_vCoordPrimitiveToFrame(spRenderCtx, &textX, &textY);
+        textY -= 3.0f * FO_fGetFontHeight();
+        if (textY < 3.0f * FO_fGetFontHeight()) {
+            textY = 3.0f * FO_fGetFontHeight();
+        } else if (textY > 1.0f - 3.0f * FO_fGetFontHeight()) {
+            textY = 1.0f - 3.0f * FO_fGetFontHeight();
         }
-        if (bBall) {
-            sprintf(szText, "Ball %0.0fyds", fBallDist);
+        if (renderBall) {   // never true inside the test above
+            sprintf(szText, "Ball %0.0fyds", ballDistance);
         } else {
-            sprintf(szText, "Tee %0.0fyds", fTeeDist);
+            sprintf(szText, "Tee %0.0fyds", teeDistance);
         }
-        Target_DrawCenteredText(szText, fX, fY);
-        fY += FO_fGetFontHeight();
-        sprintf(szText, "Hole %0.0fyds", fHoleDist);
-        Target_DrawCenteredText(szText, fX, fY);
+        Target_DrawCenteredText(szText, textX, textY);
+        textY += FO_fGetFontHeight();
+        sprintf(szText, "Hole %0.0fyds", holeDistance);
+        Target_DrawCenteredText(szText, textX, textY);
     }
 }
 
-// Sets up placing the ball: BProtation, the heading from the pin to the placement point less a
-// quarter turn, and the marker's usual settings.
-void PlaceBall_SetupTarget(int nPlayer) {
-    f32 vDir[4];
+// Sets up placing the ball, and speed golf's run: the placement point's heading (BProtation) faces the pin
+// (speed golf then turns it to the ball), and the marker gets its usual settings.
+void PlaceBall_SetupTarget(int PlayerID) {
+    f32 viewVec[4];
 
-    LLMath_Subtract(gPlayers[nPlayer].BPtargetPos, gpGame->pPinPos, vDir);
-    vDir[1] = 0.0f;
-    LLMath_Normalize(vDir, vDir);
-    gPlayers[nPlayer].BProtation = atan2f(vDir[2], vDir[0]) - PI / 2.0f;
-    gTargetMarkers[nPlayer].fBobSpeed = 0.01f;
-    gTargetMarkers[nPlayer].fBob = 0.0f;
-    gTargetMarkers[nPlayer].fPulseStep = 0.04f;
-    gTargetMarkers[nPlayer].fPulse = 0.5f;
-    gTargetMarkers[nPlayer].nPulsePhase = 0;
-    gTargetMarkers[nPlayer].fDrop = -0.6f;
-    gTargetMarkers[nPlayer].fBobRange = 0.3f;
-    gTargetMarkers[nPlayer].fShadowSize = 0.5f;
-    gTargetMarkers[nPlayer].fShadowRaise = 0.2f;
-    gTargetMarkers[nPlayer].fSize = 0.2f;
+    LLMath_Subtract(gPlayers[PlayerID].BPtargetPos, gpGame->pPinPos, viewVec);
+    viewVec[1] = 0.0f;
+    LLMath_Normalize(viewVec, viewVec);
+    gPlayers[PlayerID].BProtation = atan2f(viewVec[2], viewVec[0]) - PI / 2.0f;
+    gTargetMarkers[PlayerID].fBobSpeed = 0.01f;
+    gTargetMarkers[PlayerID].fBob = 0.0f;
+    gTargetMarkers[PlayerID].fPulseStep = 0.04f;
+    gTargetMarkers[PlayerID].fPulse = 0.5f;
+    gTargetMarkers[PlayerID].nPulsePhase = 0;
+    gTargetMarkers[PlayerID].fDrop = -0.6f;
+    gTargetMarkers[PlayerID].fBobRange = 0.3f;
+    gTargetMarkers[PlayerID].fShadowSize = 0.5f;
+    gTargetMarkers[PlayerID].fShadowRaise = 0.2f;
+    gTargetMarkers[PlayerID].fSize = 0.2f;
 }
 
 // The loader of the hole's placement outline (NETWORK_TYPE_PLACE_BALL). Each node is listed in
@@ -1144,20 +1151,20 @@ void PlaceBall_SetupTarget(int nPlayer) {
 static void PlaceBall_NetworkLoadCallback(TNetwork* netPtr) {
     int i;
     int j;
-    TNode* pNode;
+    TNode* nodePtr;
 
     gpPlaceBallNetwork = netPtr;
-    pNode = netPtr->aNodes;
+    nodePtr = netPtr->aNodes;
     gNumPlaceBallNodes = 0;
     for (i = 0; i < netPtr->nNumNodes; i++) {
-        gPlaceBallNodes[i].pNode = pNode;
+        gPlaceBallNodes[i].pUnreadNode = nodePtr;
         for (j = 0; j < NUM_NODE_LINKS; j++) {
-            if (pNode->aLinks[j] == i) {
-                pNode->aLinks[j] = -1;
+            if (nodePtr->aLinks[j] == i) {
+                nodePtr->aLinks[j] = -1;
             }
         }
         gNumPlaceBallNodes++;
-        pNode++;
+        nodePtr++;
     }
 }
 
@@ -1166,21 +1173,22 @@ void PlaceBall_ResetPBNetwork(void) {
     gpPlaceBallNetwork = NULL;
 }
 
+// A font's line height, as a fraction of the screen's.
 static f32 FO_fGetLineHeight(FO_SFont* pFont) {
     return pFont->fLineHeight;
 }
 
-// Tells the HUD to read the wind again (game message 32).
+// Tells the HUD that the wind it shows needs updating.
 void GUI_UpdateWindUIData(void) {
     GameMsg_Send(GAMEMSG_UPDATE_WIND);
 }
 
-// A point given as fractions of the camera's view (0..1) into the view's screen rectangle.
-void RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* pCamera, f32* pX, f32* pY) {
-    VM_SViewport* pRect = RC_spGetRenderCtxViewport(pCamera);
+// Turns a point given as fractions of the render context's view (0..1) into fractions of the whole frame.
+void RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* spRenderCtx_p, f32* x, f32* y) {
+    VM_SViewport* pViewport = RC_spGetRenderCtxViewport(spRenderCtx_p);
 
-    *pX = VM_fGetViewportLeft(pRect) + *pX * VM_fGetViewportWidth(pRect);
-    *pY = VM_fGetViewportTop(pRect) + *pY * VM_fGetViewportHeight(pRect);
+    *x = VM_fGetViewportLeft(pViewport) + *x * VM_fGetViewportWidth(pViewport);
+    *y = VM_fGetViewportTop(pViewport) + *y * VM_fGetViewportHeight(pViewport);
 }
 
 // dest = src1 - src2 (x, y and z; dest's w as it was).
@@ -1211,10 +1219,10 @@ static asm void LLMath_Subtract(register const f32* src1, register const f32* sr
     blr
 }
 
-// Text is drawn in one color from now on (pColor: RGBA).
-void FO_vSetCurrentColorRGB(f32* pColor) {
+// The next strings are drawn in this color (RGBA).
+void FO_vSetCurrentColorRGB(const f32* xColorVector_p) {
     FO_spGetCurrentPacket()->nColor = FO_COLOR_CUSTOM;
-    FO_PackColor(pColor, (u8*)&FO_spGetCurrentPacket()->color);
+    FO_PackColor(xColorVector_p, (u8*)&FO_spGetCurrentPacket()->color);
 }
 
 // The current font's line height, scaled as the text is drawn.

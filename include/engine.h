@@ -1775,7 +1775,7 @@ f32  FO_fGetStringSize(char* chpString_p);      // a string's width in the font 
 void FO_vAddStringToDisplayList(f32 fPositionX_p, f32 fPositionY_p, char* chpString_p);
 void FO_vAddAllToDisplayList(void);             // draws the queued strings
 void FO_PackColor(const f32* vColor, u8* pOut); // packs an RGBA color into four bytes
-void FO_vSetCurrentColorRGB(f32* pColor);                  // Target.c: draw text in this colour
+void FO_vSetCurrentColorRGB(const f32* xColorVector_p);    // Target.c: draw text in this color
 
 // The header of an 'sfn ' font stream object. A stream whose uFlags reads above 100 is stored
 // little-endian; FO_spLoadFontFromStream swaps it in place.
@@ -2038,7 +2038,7 @@ typedef enum InputButton {
     INPUT_HALF_TIME = 23,       // }
     INPUT_REPLAY = 24,          // watch the shot again
     INPUT_MULLIGAN = 25,        // take the shot back
-    INPUT_PLACE_BALL_LEFT = 26, // } move the spot the ball is placed at, and the runner in speed golf
+    INPUT_PLACE_BALL_LEFT = 26, // } move the spot the ball is placed at (nothing in speed golf's run)
     INPUT_PLACE_BALL_RIGHT = 27,    // }
     INPUT_PLACE_BALL_FORWARD = 28,  // }
     INPUT_PLACE_BALL_BACK = 29, // }

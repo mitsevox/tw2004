@@ -1190,7 +1190,7 @@ void   RC_ApplyViewport(struct RC_SRenderCtx* pRenderCtx);      // Skin.c
 // 1 when the point is in front of the camera (clip w below 0), else 0.
 u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(struct RC_SRenderCtx* spRenderCtx_p, f32* worldVec,
                                                       f32* x, f32* y, f32* z);
-void   RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* pCamera, f32* pX, f32* pY);
+void   RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* spRenderCtx_p, f32* x, f32* y);
 
 // ---- the dynamic cameras' shots and sequences (GoDynamicCam.c; its tables are in dyncam.h) ----
 
