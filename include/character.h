@@ -271,7 +271,7 @@ typedef struct DynChain {
     s32  nSwayTicks;            // 0x18  the time its sway has run, in ticks of 1 / (60 * FRAME_RATE)
                                 //       second at full speed
     u8   bReset;                // 0x1C  set up the links again on the next update
-    u8   pad1D[3];
+    u8   unk1D[3];
 } DynChain;
 LAYOUT_ASSERT(DynChain, 0x20);
 
@@ -288,10 +288,21 @@ LAYOUT_ASSERT(DynChainSway, 0x30);
 
 #define DYNCHAIN_MAX_WIND_SPEED  35.0f  // the wind, in mph, that the fStorm settings are for
 
+// The wind direction the trouser chains sway by (DynChainVars_t.nFixedWindDirection): the wind's own, or
+// one in the model's root space. Any other value is toward -z.
+typedef enum DynChainWindDirection {
+    DYNCHAIN_WIND_ACTUAL = 0,
+    DYNCHAIN_WIND_POSITIVE_X = 2,
+    DYNCHAIN_WIND_POSITIVE_Z = 3,
+    DYNCHAIN_WIND_NEGATIVE_X = 4
+} DynChainWindDirection;
+
 // The chains' settings (gpDynChainVars), as DynChain_Init sets them: nothing changes them. The size and
 // speed settings are shares of a sway's full size and speed.
 typedef struct DynChainVars_t {
-    DynChainSway aPantAxisSways[2];     // 0x00
+    DynChainSway aPantAxisSways[2];     // 0x00  the turns about two axes of the parent bone: [0] about x for
+                                //       the back and front chains and z for the outside ones, [1] about
+                                //       the other of the two
     f32  fSleeveSwaySize;       // 0x60  in degrees
     f32  fSleeveSwayPeriod;     // 0x64  in seconds
     f32  fSleeveMaxBend;        // 0x68  how far down a sleeve bends at most, in degrees
@@ -310,7 +321,7 @@ typedef struct DynChainVars_t {
     f32  fCalmGustBase;         // 0x94  } what the gusts' waves are added to, in no wind and at
     f32  fStormGustBase;        // 0x98  }   DYNCHAIN_MAX_WIND_SPEED
     s32  aPantSways[DYNCHAIN_NUM_PANTS];    // 0x9C  whether each trouser chain sways
-    s32  nFixedWindDirection;   // 0xB4  always 0: the wind's
+    s32  nFixedWindDirection;   // 0xB4  a DynChainWindDirection, always DYNCHAIN_WIND_ACTUAL
     s32  nFixedWindSpeed;       // 0xB8  always -1: the wind's
     s32  nMidWindSpeed;         // 0xBC  the wind, in mph, a sway has its full size and speed in
 } DynChainVars_t;

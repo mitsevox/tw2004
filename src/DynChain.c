@@ -28,8 +28,8 @@ f32 gDynChainPantDirections[DYNCHAIN_NUM_PANTS][4] = {
     { 1.0f, 0.0f, 0.0f, 0.0f },     // DYNCHAIN_PANT_LEFT_OUTSIDE
 };
 
-// The pitch of its parent bone each sleeve chain bends down the most at, in degrees
-// (DynChain_UpdateSleeve).
+// What each sleeve chain's parent bone's pitch is compared with, in degrees: the nearer it is, the
+// more the sleeve bends down (DynChain_UpdateSleeve).
 f32 gDynChainSleeveAngles[DYNCHAIN_NUM_SLEEVES] = { 0.0f, 260.0f, 130.0f, 0.0f, 260.0f, 130.0f };
 
 DynChainVars_t* gpDynChainVars;
@@ -61,13 +61,13 @@ void DynChain_Init(void) {
     gpDynChainVars->aPantAxisSways[0].aOffsets[0] = -2.0f;
     gpDynChainVars->aPantAxisSways[0].aOffsets[1] = 0.0f;
     gpDynChainVars->aPantAxisSways[0].aOffsets[2] = 3.0f;
-    gpDynChainVars->aPantSways[0] = 1;
-    gpDynChainVars->aPantSways[1] = 1;
-    gpDynChainVars->aPantSways[2] = 1;
-    gpDynChainVars->aPantSways[3] = 1;
-    gpDynChainVars->aPantSways[4] = 1;
-    gpDynChainVars->aPantSways[5] = 1;
-    gpDynChainVars->nFixedWindDirection = 0;
+    gpDynChainVars->aPantSways[DYNCHAIN_PANT_RIGHT_BACK] = 1;
+    gpDynChainVars->aPantSways[DYNCHAIN_PANT_RIGHT_FRONT] = 1;
+    gpDynChainVars->aPantSways[DYNCHAIN_PANT_RIGHT_OUTSIDE] = 1;
+    gpDynChainVars->aPantSways[DYNCHAIN_PANT_LEFT_BACK] = 1;
+    gpDynChainVars->aPantSways[DYNCHAIN_PANT_LEFT_FRONT] = 1;
+    gpDynChainVars->aPantSways[DYNCHAIN_PANT_LEFT_OUTSIDE] = 1;
+    gpDynChainVars->nFixedWindDirection = DYNCHAIN_WIND_ACTUAL;
     gpDynChainVars->nFixedWindSpeed = -1;
     gpDynChainVars->nMidWindSpeed = 10;
     gpDynChainVars->fGustDrop = 0.9f;
@@ -360,7 +360,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
     f32 vUnitZ[4];
     f32 vZ[4];
     f32 vLimit[4];
-    f32 vOff[4];
+    f32 vLimitOffset[4];
     f32 vPoint[4];
     f32 vBonePos[4];
     f32 fSteadyStep;
@@ -368,7 +368,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
     f32 fPullStep;
     f32 fStiffness;
     f32 fDownChain;
-    f32 fDist;
+    f32 fDistance;
     f32 fShare;
     f32 fStep;
     f32 fDot;
@@ -382,8 +382,8 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
     DynChain_RotateVector(pModel->pMatrices[pChain->nBone], vUnitZ, vZ);
     LLMath_Normalize3(vZ, vZ);
     Vec3Copy(pModel->pMatrices[pChain->nBone][3], vLimit);
-    Vec3_Scale(0.025f, vZ, vOff);
-    LLMath_Add3(vLimit, vOff, vLimit);
+    Vec3_Scale(0.025f, vZ, vLimitOffset);
+    LLMath_Add3(vLimit, vLimitOffset, vLimit);
 
     // Each link's offset to the next bone as the model stands now.
     for (i = 0; i < pChain->nLinks - 1; i++) {
@@ -409,15 +409,15 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
         vDiff[1] = vLinkPos[1] - pChain->pLinks[i].vBonePosition[1];
         vDiff[2] = vLinkPos[2] - pChain->pLinks[i].vBonePosition[2];
         vDiff[3] = 0.0f;
-        fDist = LLMath_NormalizeReturnLength(vDiff, vDiff);
-        if (fDist < 0.4f) {
+        fDistance = LLMath_NormalizeReturnLength(vDiff, vDiff);
+        if (fDistance < 0.4f) {
             // Close to where it was: go only a step toward the pose.
             fShare = 1.0f - fDownChain;
             fStep = fShare * fSteadyStep;
             fStep *= fLoose;
-            fStep = fDist / 0.4f * (fShare * fPullStep) + fStep;
-            if (fStep > fDist) {
-                fStep = fDist;
+            fStep = fDistance / 0.4f * (fShare * fPullStep) + fStep;
+            if (fStep > fDistance) {
+                fStep = fDistance;
             }
             vLinkPos[0] = vDiff[0] * fStep + pChain->pLinks[i].vBonePosition[0];
             vLinkPos[1] = vDiff[1] * fStep + pChain->pLinks[i].vBonePosition[1];
@@ -426,8 +426,8 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
         vPoint[0] = vLinkPos[0];
         vPoint[1] = vLinkPos[1];
         vPoint[2] = vLinkPos[2];
-        LLMath_Subtract3(vLimit, vPoint, vOff);
-        fDot = LLMath_DotProduct3(vOff, vZ);
+        LLMath_Subtract3(vLimit, vPoint, vLimitOffset);
+        fDot = LLMath_DotProduct3(vLimitOffset, vZ);
         if (fDot < 0.0f) {
             vLinkPos[0] += vZ[0] * fDot;
             vLinkPos[1] += vZ[1] * fDot;
@@ -561,21 +561,21 @@ static void DynChain_UpdatePant(CharModel* pModel, DynChain* pChain, f32 fDelta)
     pChain->nSwayTicks += nTicks;
 
     // The way the wind blows.
-    if (gpDynChainVars->nFixedWindDirection == 0) {
+    if (gpDynChainVars->nFixedWindDirection == DYNCHAIN_WIND_ACTUAL) {
         Wind_GetDirection(vWind);
     } else {
-        // Never used, as nFixedWindDirection is always 0: a direction in the model's root space.
-        if (gpDynChainVars->nFixedWindDirection == 2) {
+        // Never used, as nFixedWindDirection is always DYNCHAIN_WIND_ACTUAL.
+        if (gpDynChainVars->nFixedWindDirection == DYNCHAIN_WIND_POSITIVE_X) {
             vFixedWind[0] = 1.0f;
             vFixedWind[1] = 0.0f;
             vFixedWind[2] = 0.0f;
             vFixedWind[3] = 0.0f;
-        } else if (gpDynChainVars->nFixedWindDirection == 3) {
+        } else if (gpDynChainVars->nFixedWindDirection == DYNCHAIN_WIND_POSITIVE_Z) {
             vFixedWind[0] = 0.0f;
             vFixedWind[1] = 0.0f;
             vFixedWind[2] = 1.0f;
             vFixedWind[3] = 0.0f;
-        } else if (gpDynChainVars->nFixedWindDirection == 4) {
+        } else if (gpDynChainVars->nFixedWindDirection == DYNCHAIN_WIND_NEGATIVE_X) {
             vFixedWind[0] = -1.0f;
             vFixedWind[1] = 0.0f;
             vFixedWind[2] = 0.0f;
@@ -734,7 +734,7 @@ static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelt
     f32 fGustSpeed;
     f32 fBendShare;
     f32 fModelBend;
-    f32 fPitchOff;
+    f32 fPitchDifference;
     f32 fT;
     f32 fStrengthSpeed;
     f32 fStrengthSize;
@@ -765,14 +765,14 @@ static void DynChain_UpdateSleeve(CharModel* pModel, DynChain* pChain, f32 fDelt
         LLMath_Normalize3(vSleeve, vSleeveDir);
         fBendShare = 1.0f - fabsf(vSleeveDir[1]);
         Quat_ExtractEulerAngles(pModel->pPoses[pChain->pLinks->nParent].qRot, &fYaw, &fPitch, &fRoll);
-        fPitchOff = fabsf(180.0f / PI * fPitch - gDynChainSleeveAngles[pChain->nIndex]);
-        if (fPitchOff > 360.0f) {
-            fPitchOff = (s32)fPitchOff % 360;
+        fPitchDifference = fabsf(180.0f / PI * fPitch - gDynChainSleeveAngles[pChain->nIndex]);
+        if (fPitchDifference > 360.0f) {
+            fPitchDifference = (s32)fPitchDifference % 360;
         }
-        if (fPitchOff > gpDynChainVars->fSleeveBendRange || 0.0f == gpDynChainVars->fSleeveBendRange) {
+        if (fPitchDifference > gpDynChainVars->fSleeveBendRange || 0.0f == gpDynChainVars->fSleeveBendRange) {
             fBendShare = 0.0f;
         } else {
-            fBendShare *= 1.0f - fPitchOff / gpDynChainVars->fSleeveBendRange;
+            fBendShare *= 1.0f - fPitchDifference / gpDynChainVars->fSleeveBendRange;
         }
         fBendShare *= fModelBend;
         LLMath_CopyVec(vSleeve, vDown);
