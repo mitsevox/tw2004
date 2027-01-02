@@ -4,6 +4,7 @@
 
 #include "golfer.h"
 #include "game.h"
+#include "game/earnings.h"
 #include "breakline.h"
 #include "sitdev.h"
 
@@ -245,22 +246,22 @@ u8 GameAnalysis_IsPredictedBallRecord(int playerID) {
 }
 
 // Whether the look-ahead ball (Player.estimatedBall) would earn a trophy ball, for the shot or, if it
-// ends in the cup, for the putt. 0 for a CPU player.
+// ends in the cup, for the hole. 0 for a CPU player.
 u8 GameAnalysis_IsPredictedBallTrophy(int playerID) {
     if (PLR_IsAIPlayer(playerID)) {
         return 0;
     }
-    if (Earnings_CheckShotAwards(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
+    if (EarningsManager_GetEndOfShotTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
     if (gPlayers[playerID].estimatedBall.nLie == LIE_INCUP_e &&
-        Earnings_CheckPuttAwards(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
+        EarningsManager_GetEndOfHoleTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
     return 0;
 }
 
-// The course records this shot could break, a bit for each HighScoreRecord that counts now
+// The course records this shot could break, a bit for each HSR_RecordTypes_t that counts now
 // (HighScoreRecords_CheckRecordGameSetting). The round's strokes and putts are judged on the 18th
 // hole only, as if this ball dropped; the longest drive's bit is set on every tee, par 3s too; the
 // greens, fairways, eagles and birdies count one more where this shot can still make one. In a
@@ -338,30 +339,30 @@ u32 GameAnalysis_IsShotForRecord(int playerID) {
 }
 
 // The trophy balls this shot could earn, a bit for each of the first SAVE_NUM_GAME_AWARDS of them.
-// The hole's goals are left out in a playoff.
+// The game rules are left out in a playoff.
 u32 GameAnalysis_IsShotForTrophyBall(int playerID) {
     u32 result = 0;
     u32 trophyIndex;
     int i;
 
-    GM_Earnings_CheckShotGoals(playerID, NULL, 1);
-    for (i = 0; i < Earnings_GetNumAwards(); i++) {
-        trophyIndex = Earnings_GetShotAwardId(i);
+    EarningsManager_GetEndOfShotBonus(playerID, NULL, 1);
+    for (i = 0; i < EarningsManager_GetNumTrophies(); i++) {
+        trophyIndex = EarningsManager_GetShotTrophyIndex(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
             result |= 1 << trophyIndex;
         }
     }
-    GM_Earnings_CheckPuttGoals(playerID, 1);
-    for (i = 0; i < Earnings_GetNumAwards(); i++) {
-        trophyIndex = Earnings_GetPuttAwardId(i);
+    EarningsManager_GetEndOfHoleBonus(playerID, 1);
+    for (i = 0; i < EarningsManager_GetNumTrophies(); i++) {
+        trophyIndex = EarningsManager_GetHoleTrophyIndex(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
             result |= 1 << trophyIndex;
         }
     }
     if (!gpGame->bInPlayoff) {
-        GM_Earnings_CheckHoleGoals(playerID, 1, 0);
-        for (i = 0; i < Earnings_GetNumAwards(); i++) {
-            trophyIndex = Earnings_GetHoleAwardId(i);
+        EarningsManager_GetEndOfGameBonus(playerID, 1, 0);
+        for (i = 0; i < EarningsManager_GetNumTrophies(); i++) {
+            trophyIndex = EarningsManager_GetGameTrophyIndex(i);
             if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
                 result |= 1 << trophyIndex;
             }
@@ -752,7 +753,7 @@ f32 GameAnalysis_GetPuttBreakAngle(int PlayerID) {
     return angle;
 }
 
-// The player's score against par for this hole if this ball drops: -1 for a birdie putt, 0 for par.
+// The player's score against par for this hole if this ball drops: RELATIVESCORE_BIRDIE for a birdie putt.
 int GameAnalysis_IsPuttFor(int playerID) {
     return gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
 }
@@ -846,7 +847,7 @@ int GameAnalysis_CountTotalHoleScores(int PlayerID, int relativeScore) {
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) <= relativeScore ||
-                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < -3)) {
+                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < RELATIVESCORE_ALBATROSS)) {
                 scorecount++;
             }
         }
@@ -860,7 +861,7 @@ int GameAnalysis_CountBogeysOrWorse(int PlayerID) {
     int i;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) >= 1) {
+            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) >= RELATIVESCORE_BOGEY) {
                 scorecount++;
             }
         }
@@ -879,7 +880,7 @@ int GameAnalysis_CountStreakHoleScores(int PlayerID, int relativeScore) {
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) <= relativeScore ||
-                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < -3)) {
+                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < RELATIVESCORE_ALBATROSS)) {
                 streak++;
             } else {
                 if (streak > bestStreak) {

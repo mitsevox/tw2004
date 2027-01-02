@@ -108,7 +108,7 @@ void PGASchedule_GetRow(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEvent = gPgaScheduleEvents[pArgs[0].i];
     CalendarDate nStart = GameModeDriverPGATour_GetStartDate(nEvent);
     CalendarDate nEnd = GameModeDriverPGATour_GetEndDate(nEvent);
-    Tournament* pTournament;
+    GM_PgaTour_EventSlot_t* pTournament;
     s32 nCourses;
     u8 bOneCourse;
     int i;
@@ -246,7 +246,7 @@ void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult) {
         pEvent = gpSaveData[nPlayer].tour.aEvents;
         for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED && pEvent[i].nUserRank == 1
-                && GameModeDriverPGATour_GetEventInfo(i)->bIsAMajor != 0) {
+                && GameModeDriverPGATour_GetEventInfo(i)->isAMajor != 0) {
                 nCount++;
             }
         }
@@ -326,9 +326,9 @@ void PGASponsor_SignNext(MsgArg* pArgs, MsgArg* pResult) {
     bFound = 0;
 
     do {
-        nProgress = GameModeDriverPGATour_GetSponsorshipProgress(i);
-        nStartCash = GameModeDriverPGATour_GetSponsorshipStartCash(i);
-        nBonusCash = GameModeDriverPGATour_GetSponsorshipBonusCash(i);
+        nProgress = GameModeDriverPGATour_GetSponsorshipGameCompletion(i);
+        nStartCash = GameModeDriverPGATour_GetSponsorshipStartCashBonus(i);
+        nBonusCash = GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(i);
         if (!pProfile->aSponsor[i].bSigned && nProgress <= (s32)GM_GetGameProgress(pProfile)) {
         retry:
             nSponsor = gPgaSponsorChoices[Misc_RandFunc(RANDOM_GAME) % PGA_NUM_SPONSOR_CHOICES];
@@ -364,7 +364,7 @@ void PGASponsor_GetItemBonus(MsgArg* pArgs, MsgArg* pResult) {
     s32* pTotalCash = (s32*)pArgs[1].p;
     s32* pSponsor = (s32*)pArgs[2].p;
     int nItems = 0;
-    s32 nBonusCash = GameModeDriverPGATour_GetSponsorshipBonusCash(nSlot);
+    s32 nBonusCash = GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(nSlot);
 
     if (pProfile->aSponsor[nSlot].bSigned) {
         nItems = FE_CrAP_GetNumEquippedItemsWithSponsor(pProfile->aSponsor[nSlot].nSponsor);
@@ -387,8 +387,8 @@ void PGASponsor_PickStartingSponsor(MsgArg* pArgs, MsgArg* pResult) {
 
     FE_SetStartingSponsor(gPgaSponsorChoices[Misc_RandFunc(RANDOM_GAME) % PGA_NUM_SPONSOR_CHOICES]);
     *pSponsor = FE_GetStartingSponsor();
-    *pStartCash = GameModeDriverPGATour_GetSponsorshipStartCash(0);
-    *pBonusCash = GameModeDriverPGATour_GetSponsorshipBonusCash(0);
+    *pStartCash = GameModeDriverPGATour_GetSponsorshipStartCashBonus(0);
+    *pBonusCash = GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(0);
 }
 
 // FE message 698: lists the worn items of signed sponsors and answers how many there are.
@@ -508,7 +508,7 @@ void PGASponsor_GetSlot(MsgArg* pArgs, MsgArg* pResult) {
 
     if (pProfile->aSponsor[nSlot].bSigned) {
         *pSponsor = pProfile->aSponsor[nSlot].nSponsor;
-        *pBonusCash = GameModeDriverPGATour_GetSponsorshipBonusCash(nSlot);
+        *pBonusCash = GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(nSlot);
         *pZero = 0;
         return;
     }

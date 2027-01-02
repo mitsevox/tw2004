@@ -6,6 +6,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
 #include "game/modes/rte.h"
 
 // The player's weather and wind options, put back after the event.

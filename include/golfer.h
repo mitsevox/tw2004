@@ -184,7 +184,7 @@ typedef enum GolferState {
     GS_CONCEDED            = 23,
     // Speed golf's own states: their rows are empty until SpeedGolf_SetGolferStates fills them
     // (it also gives GS_SIMULATE the run), and SpeedGolf_Shutdown empties them again.
-    GS_SPEED_GOLF_RUN      = 24,    // running to the ball (SpeedGolf_Run*)
+    GS_SPEED_GOLF_RUN      = 24,    // as speed golf's GS_SIMULATE; no golfer is ever put in it
     GS_SPEED_GOLF_COUNTDOWN = 25,   // the countdown before a hole (SpeedGolf_Countdown*)
     GS_SPEED_GOLF_HOLE_OVER = 26,   // the player's hole is over (SpeedGolf_HoleOver*)
     GS_NUM                 = 27     // table rows
@@ -295,7 +295,7 @@ LAYOUT_ASSERT(SW_sSwingData, 0x630);
 // totals (Player.money), which GM_Earnings_AwardMoney adds it to field by field.
 typedef struct CourseMoneyTracking {
     s32  totalBonusMoneyThisCourse; // 0x00  the payouts that came with a breakdown
-    s32  tournMoneyThisCourse;  // 0x04  a PGA TOUR tournament's prize money (GameModeDriverPGATour)
+    s32  tournMoneyThisCourse;  // 0x04  a PGA TOUR tournament's prize money (GameModeDriver_PGATour.c)
     s32  trophyBallMoneyThisCourse; // 0x08  money paid with trophy balls
     s32  worldTourPurseMoneyThisCourse; // 0x0C  a ladder event's prize (LadderedMode.c)
     s32  marginBonusMoneyThisCourse; // 0x10  a ladder event's bonus per hole won by; a match win sets
@@ -303,12 +303,12 @@ typedef struct CourseMoneyTracking {
     s32  matchPlayMoneyThisCourse; // 0x14  the match modes add their prize (or money) to it
     s32  skinsMoneyThisCourse;  // 0x18  the money of the skins won (GameMode_Skins.c)
     s32  specialsMoneyThisCourse; // 0x1C  speed golf money won (GameMode8.c)
-    s32  nBase;                 // 0x20  the points, rounded to $25
+    s32  baseMoneyThisCourse;   // 0x20  the payouts before the multipliers, rounded to $25
     s32  totalMoneyThisCourse;  // 0x24  every payout (GM_Earnings_AwardMoney)
-    s32  nCourse;               // 0x28  what the course multiplier added
+    s32  courseModMoneyThisCourse; // 0x28  what the course multiplier added
     s32  pinModMoneyThisCourse; // 0x2C  what the multiplier for the hole's pin set added
-    s32  nTee;                  // 0x30  what the tee multiplier added
-    s32  nTourCard;             // 0x34  what the TOUR card level added
+    s32  teeModMoneyThisCourse; // 0x30  what the tee multiplier added
+    s32  tourCardMoneyThisCourse; // 0x34  what the TOUR card level added
     s32  sideGamesMoneyThisCourse; // 0x38  the hole contests' prizes (GameHoleContests.c)
     s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
@@ -316,10 +316,37 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
-// Bits of Player.nSGFlags.
+// Bits of Player.uSGFlags. FINISHED to WAS_IN_WATER, and GAME_OVER to ENDED_LOSSES, are speed golf for
+// points (mode 7); its replay is the hole played again from the tee by a player who has holed out first.
 #define PLAYER_SG_RUNNING   0x1         // the golfer is running to the ball, in first person
+#define PLAYER_SG_COUNTDOWN 0x2         // the countdown before the hole is on
+#define PLAYER_SG_GO        0x4         // the countdown is over; nothing reads it but to clear it
+#define PLAYER_SG_FINISHED  0x8         // holed out, or the hole ended without that
+#define PLAYER_SG_REPLAY_HOLED  0x10
+#define PLAYER_SG_DRIVE_MEASURED 0x20   // Player.fDriveLength is set
+#define PLAYER_SG_REACHED_GREEN 0x40
+#define PLAYER_SG_REPLAY_REACHED_GREEN 0x80
+#define PLAYER_SG_TAKING_POINTS 0x100   // points pass to this player until the other has finished too
+#define PLAYER_SG_HOLE_IN_ONE   0x200
+#define PLAYER_SG_WAS_IN_SAND   0x400   // } cleared when the ball is holed
+#define PLAYER_SG_WAS_IN_WATER  0x800   // }
+#define PLAYER_SG_READY_SENT    0x1000  // kEventID_SpeedgolfReady is out
+#define PLAYER_SG_GAME_OVER     0x2000
+#define PLAYER_SG_GAME_ENDING   0x4000  // somebody's points ran out; GAME_OVER once that has been shown
+#define PLAYER_SG_LOST          0x8000  // } who by that, until the event for it is given
+#define PLAYER_SG_WON           0x10000 // }
+#define PLAYER_SG_THREE_WINS    0x20000 // } the run of holes that the one just over made or ended, until its
+#define PLAYER_SG_MORE_WINS     0x40000 // } event is given
+#define PLAYER_SG_ENDED_LOSSES  0x80000 // }
+#define PLAYER_SG_SHOT_PUT_OFF  0x100000    // the golfer could not go back to the shot state, as the other
+                                            // player did in the same frame; looked at after the next shot
+#define PLAYER_SG_RUN_TIP1      0x200000    // } the run's tips still to show: for standing still and for
+#define PLAYER_SG_RUN_TIP2      0x400000    // } moving on the first hole, and for moving on the second
+#define PLAYER_SG_RUN_TIP3      0x800000    // }
+#define PLAYER_SG_RUN_TIP_TIMED 0x1000000   // a tip for moving is up, for Player.nSGTimer frames
 #define PLAYER_SG_HOLE_OVER 0x2000000   // the hole is over for the player (mode 7 only)
 #define PLAYER_SG_TIME_OUT  0x4000000   // the hole's time ran out before the shot; mode 13 sets it too
+#define PLAYER_SG_GAME_DECIDED  (PLAYER_SG_GAME_ENDING | PLAYER_SG_GAME_OVER)
 
 #define PLAYER_SG_START_POINTS 3000     // Player.nSGPoints as a round starts
 
@@ -332,6 +359,8 @@ typedef struct CourseMoneyTracking {
 
 #define GM_STROKE_LIMIT   10            // the strokes after which a player picks the ball up
 #define HOLE_NOT_FINISHED 999           // the strokes or putts of a hole conceded or not played to the end
+#define HOLE_PUTTS_NOT_COUNTED 10       // a hole with this many putts or more (HOLE_NOT_FINISHED) is left out
+                                        // of the putting statistics
 
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
@@ -457,19 +486,18 @@ typedef struct Player {
     u8   unkC34[4];
     s32  nRunDelay;             // 0xC38  speed golf: frames left before the player may run, -1 when over
                                 //        (SpeedGolf_TickRunDelay)
-    s32  nSGFlags;              // 0xC3C  speed golf's state bits (GameMode8.c: PLAYER_SG_*, the
-                                //        countdown, drive measured, tips, out / won)
-    s32  nRunStartLie;          // 0xC40  the ball's lie as the run starts (SpeedGolf_RunInit);
-                                //        never read
+    s32  uSGFlags;              // 0xC3C  speed golf: PLAYER_SG_*
+    s32  nUnreadRunStartLie;    // 0xC40  speed golf: the ball's lie as the shot's GS_SIMULATE starts
     s32  nSGPoints;             // 0xC44  speed golf mode 7: PLAYER_SG_START_POINTS at first; 0 loses
-                                //        (the winner gets 6000)
-    u64  uSGEventFlags;         // 0xC48  speed golf: the events' flags (SGEvent), 64 bits
+                                //        (the winner gets the points of both)
+    u64  uSGEventFlags;         // 0xC48  speed golf: the events given on the hole (SGEVENT_FLAG), less
+                                //        the bests since beaten by the other's replay
     f32  fDriveLength;          // 0xC50  speed golf: the tee shot's length from the tee (TeePosn),
                                 //        then the replay's longer drive
     s32  nSGTimer;              // 0xC54  speed golf: a frame countdown (the start, the run to the ball, the
                                 //        end of a hole)
-    s32  nUISlot;               // 0xC58  the player's slot in the front end's in-round messages;
-                                //        speed golf sets 2 for player 0, 3 for player 1
+    s32  nUISlot;               // 0xC58  the HUD view in the messages a round sends its UI; speed golf sets
+                                //        GUI_VIEW_PLAYER1 or GUI_VIEW_PLAYER2
     s32  nSGPointsTimer;        // 0xC5C  speed golf: frames until the next 5 points pass to this player, who
                                 //        has holed out, from the other, who has not
     s32  nSGHoleOutStrokes;     // 0xC60  speed golf: strokes when the player holed out
@@ -477,7 +505,8 @@ typedef struct Player {
     f32  fSGPinDistance;        // 0xC68  speed golf: the ball's distance from gpGame->pPinPos then
     s32  nSGHoleScore[18];      // 0xC6C  speed golf, per hole: mode 7 the points after it, modes 6
                                 //        and 8 seconds plus 3 a stroke (SpeedGolf_SetHoleTime)
-    f32  fRunPace;              // 0xCB4  speed golf: raised by a button, falls every frame
+    f32  fRunPace;              // 0xCB4  speed golf: the run's pace; a human's goes up with each press of
+                                //        INPUT_RUN_PACE and falls on the other frames
     s32  nRunPaceIdleFrames;    // 0xCB8  speed golf: frames since that button was last pressed
     f32  vMoveStep[3];          // 0xCBC  the placement point's or the runner's last push in yards: [0]
                                 //        sideways, [2] forward (PlaceBall_UpdateMomentums); the first-person
@@ -681,8 +710,9 @@ typedef struct TCharacterStyle {
 } TCharacterStyle;
 LAYOUT_ASSERT(TCharacterStyle, 0x40);
 
-// The kinds of record (HighScoreRecords_CheckRecord). The first eight are kept per course and for all time.
-typedef enum HighScoreRecord {
+// The kinds of record (HighScoreRecords_CheckRecord). The first RECORD_NUM_COURSE_KINDS are kept per
+// course and for all time.
+typedef enum HSR_RecordTypes_t {
     RECORD_LOW_ROUND = 0,       // strokes
     RECORD_LONGEST_DRIVE = 1,   // yards
     RECORD_LONGEST_PUTT = 2,    // feet
@@ -693,23 +723,33 @@ typedef enum HighScoreRecord {
     RECORD_BIRDIES = 7,
     RECORD_SKILLZONE = 8,       // a target game's money
     RECORD_LONG_DRIVE = 9       // a long-drive contest's score
-} HighScoreRecord;
+} HSR_RecordTypes_t;
 
 // The sizes of the record tables (GAME_RECORDS_t in game/save.h and the session's).
 #define RECORD_NUM_COURSE_KINDS     8   // the kinds kept per course and for all time
 #define RECORD_NUM_PLACES           5   // the places kept of each record, the best first
 #define RECORD_NUM_SKILLZONE_HOLES  3
-#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (SkillZoneRecords)
+#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (HSR_SkillzoneRecord_t)
 #define RECORD_NUM_LONG_DRIVE_HOLES 5
 #define RECORD_NUM_LONG_DRIVE_TYPES 2   // one per LONGDRIVE_VARIANT_*
 
 // Which target game a hole's RECORD_SKILLZONE table is for (gSession.aSkillZoneRecords's second index).
-typedef enum SkillZoneRecords {
+typedef enum HSR_SkillzoneRecord_t {
     SZ_RECORDS_TARGET = 0,              // GM_SkillZoneTarget_mode
     SZ_RECORDS_TARGET_TO_TARGET = 1,    // GM_SkillZoneTargetToTarget_mode
     SZ_RECORDS_TIMED = 2,               // GM_SkillZoneTimed_mode
     SZ_RECORDS_NONE = 3                 // any other mode
-} SkillZoneRecords;
+} HSR_SkillzoneRecord_t;
+
+// The place a result takes in the record tables (HighScoreRecords_CheckRecord). A target game's or a
+// long-drive contest's own table counts as the course's.
+typedef enum HSR_RecordSetTypes_t {
+    RECORD_PLACE_NONE = 0,
+    RECORD_PLACE_COURSE_TOP_5 = 1,
+    RECORD_PLACE_COURSE_BEST = 2,
+    RECORD_PLACE_ALL_TIME_TOP_5 = 3,
+    RECORD_PLACE_ALL_TIME_BEST = 4
+} HSR_RecordSetTypes_t;
 
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
 // all-time records (aAllTimeRecords).
@@ -925,7 +965,7 @@ typedef struct GameState {
                                 //        (GM_FullRoundOfGolf answers it during the playoff)
     u8   unkD6[2];
     s32  nPlayoffHoles;         // 0x0D8  playoff holes started
-    s32  nCurrentRound;         // 0x0DC  the tour event's current round, from 0 (GameModeDriverPGATour)
+    s32  nCurrentRound;         // 0x0DC  the tour event's current round, from 0 (GameModeDriver_PGATour.c)
     s32  nNumRoundsToPlay;      // 0x0E0  the event's round count (1 outside a tour event)
     s32  nPinSet[18];           // 0x0E4  per hole: which of its four pin positions (TGD_TerrainInfo.pin)
                                 //        is used
@@ -1005,7 +1045,7 @@ typedef struct GameState {
     s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns an
                                 //        effect to play too (CollisionEffect_t)
     void (*pfnCheckShotAwards)(int nPlayer);    // 0x244  a shot is over, in bounds
-                                //        (GM_Earnings_PayShotGoals)
+                                //        (EarningsManager_CheckShotAwards)
     void (*pfnEndGolferTurn)(int nPlayer); // 0x248  end of a golfer's turn
     void (*pfnInitialFlyByDone)(int nPlayer);   // 0x24C  the hole's opening flyover ended
                                 //        (STATEFUNC_InitialFlyByExit)
@@ -1013,7 +1053,7 @@ typedef struct GameState {
     void (*pfnMulligan)(int nPlayer);   // 0x254  a mulligan was taken
     u8   (*pfnPickTarget)(int nPlayer); // 0x258  the re-plan button: the target modes pick the next
                                 //        target; nonzero lets the re-plan run
-    void (*pfnSetTimer)(int nPlayer, int nTime);    // 0x25C  set the time left
+    void (*pfnSetTimer)(int nPlayer, int nTime);    // 0x25C  the HUD hands back its clock's time, in frames
     void (*pfnHitBall)(int nPlayer);    // 0x260  the ball was hit (EVENT_HitBall)
     u8   (*pfnPickPrevTarget)(int nPlayer); // 0x264  "aim at the pin?" for a re-plan; the target
                                 //        modes pick the previous target
@@ -1024,7 +1064,8 @@ typedef struct GameState {
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at GM_STROKE_LIMIT strokes
-    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
+    u8   bPayGameBonus;         // 0x273  the end of the game pays the game rules (Earnings.c)
+                                //        (EarningsManager_CheckEndOfGameAwards)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)
     u8   bAIPreshotSetup;       // 0x276  the game plans each shot (STATEFUNC_PreShotInit) and sets

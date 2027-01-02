@@ -629,7 +629,7 @@ static void STATEFUNC_SwingUpdate(int PlayerID) {
             TARGET_SetupTarget(PlayerID);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                GUI_SendMessage20(gPlayers[PlayerID].nUISlot, 1);
+                GUI_UpdateSplitScreenShot(gPlayers[PlayerID].nUISlot, 1);
             }
             TARGET_ResetMomentums(PlayerID);
             CameraController_ResetAimMarkerInSwingCamera(
@@ -1149,7 +1149,7 @@ static void STATEFUNC_GreenMorphUpdate(int PlayerID) {
             CharacterState_SetSKAState(gPlayers[PlayerID].pCharacterAnim, CHARANIM_ADDRESS);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                GUI_SendMessage20(gPlayers[PlayerID].nUISlot, 1);
+                GUI_UpdateSplitScreenShot(gPlayers[PlayerID].nUISlot, 1);
             }
         }
         gpGame->pfnResetShot(PlayerID);
@@ -1471,9 +1471,9 @@ static void STATEFUNC_ShowYardageUpdate(int PlayerID) {
                     return;
                 }
             }
-            STATEFUNC_PostShotOver1_Empty(PlayerID);
-            STATEFUNC_PostShotOver2_Empty(PlayerID);
-            STATEFUNC_PostShotOver3_Empty();
+            STATEFUNC_OnPostShotUIDone_Empty(PlayerID);
+            STATEFUNC_OnPostShotUIDone2_Empty(PlayerID);
+            STATEFUNC_OnPostShotUIDone3_Empty();
             if (GM_CanPlayerTapIn(PlayerID)) {
                 GOLFERSTATE_Switch(GS_FADE_TO_TAP_IN, PlayerID);
             } else {
@@ -2056,13 +2056,13 @@ static void STATEFUNC_SwingStarted_Empty(int PlayerID) {
 static void STATEFUNC_BallHit_Empty(int PlayerID) {
 }
 
-void STATEFUNC_PostShotOver3_Empty(void) {
+void STATEFUNC_OnPostShotUIDone3_Empty(void) {
 }
 
-void STATEFUNC_PostShotOver2_Empty(int PlayerID) {
+void STATEFUNC_OnPostShotUIDone2_Empty(int PlayerID) {
 }
 
-void STATEFUNC_PostShotOver1_Empty(int PlayerID) {
+void STATEFUNC_OnPostShotUIDone_Empty(int PlayerID) {
 }
 
 // Whether the press of a player who may not skip the hole's flyover is passed on. Never asked, as every
@@ -2139,8 +2139,10 @@ void GUI_ToggleTargetInfo(int screen, u8 show) {
     GameMsg_Send2Ints(GAMEMSG_TOGGLE_TARGET_INFO, screen, show);
 }
 
-void GUI_SendMessage20(int screen, u8 on) {
-    GameMsg_Send2Ints(20, screen, on);
+// Tells a player's HUD (Player.nUISlot) that the shot was set up, or its club or kind changed; sent in split
+// screen and by speed golf's countdown, always with 1.
+void GUI_UpdateSplitScreenShot(int nSlot, u8 bUpdate) {
+    GameMsg_Send2Ints(GAMEMSG_SPLIT_SCREEN_SHOT, nSlot, bUpdate);
 }
 
 void GUI_ShowReplayLogo(u8 show) {

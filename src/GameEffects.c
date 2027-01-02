@@ -318,11 +318,11 @@ u8 GameEffects_IsScriptedGameBreaker(int playerID) {
         isGameBreaker = 1;
     } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e
                && GameAnalysis_NumBirdiesSoFarThisRound(playerID, 0, 0) == 11
-               && GameAnalysis_IsPuttFor(playerID) < 0) {
+               && GameAnalysis_IsPuttFor(playerID) < RELATIVESCORE_PAR) {
         isGameBreaker = 1;
     } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e
                && GameAnalysis_CurrentEagleStreak(playerID, 0) == 1
-               && GameAnalysis_IsPuttFor(playerID) < -1) {
+               && GameAnalysis_IsPuttFor(playerID) < RELATIVESCORE_BIRDIE) {
         isGameBreaker = 1;
     }
     return isGameBreaker;
@@ -704,7 +704,7 @@ u8 GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted) {
     } else {
         par5in2 = 1;
     }
-    trophyBall = Earnings_CheckShotAwards(ePlayerID, ball, predicted);
+    trophyBall = EarningsManager_GetEndOfShotTrophyBall(ePlayerID, ball, predicted);
     recordBall = HighScoreRecords_GetEndOfShotRecord(ePlayerID, ball, 0, predicted, 1);
     if (!predicted) {
         if (recordBall == 0 && trophyBall == 0) {

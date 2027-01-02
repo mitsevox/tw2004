@@ -6,6 +6,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
 
 // The clubs that can never be taken.
 #define REQUIRED_CLUBS ((1 << CLUB_5IRON_e) | (1 << CLUB_SANDWEDGE_e) | (1 << CLUB_PUTTER_e))

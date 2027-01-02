@@ -214,8 +214,8 @@ static void GameModeStroke_EndGame(void) {
                     }
                 }
                 if (highest > -1) {
-                    if (strokesAhead > 5) {
-                        strokesAhead = 5;
+                    if (strokesAhead > EARNINGS_MAX_MARGIN) {
+                        strokesAhead = EARNINGS_MAX_MARGIN;
                     }
                     baseearned = gEarningsTable.aStrokePrize[highest].nBase;
                     totalearned = baseearned + gEarningsTable.aStrokePrize[highest].nPerStroke * strokesAhead;

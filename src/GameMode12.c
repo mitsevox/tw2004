@@ -197,25 +197,25 @@ static void GameMode12_EndHole(void) {
             fScoreScale = 32.0f;
         } else {
             switch (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] - GM_GetCurrentHolePar()) {
-            case -3:
+            case RELATIVESCORE_ALBATROSS:
                 fScoreScale = 16.0f;
                 break;
-            case -2:
+            case RELATIVESCORE_EAGLE:
                 fScoreScale = 8.0f;
                 break;
-            case -1:
+            case RELATIVESCORE_BIRDIE:
                 fScoreScale = 4.0f;
                 break;
-            case 0:
+            case RELATIVESCORE_PAR:
                 fScoreScale = 2.0f;
                 break;
-            case 1:
+            case RELATIVESCORE_BOGEY:
                 fScoreScale = 0.66f;
                 break;
-            case 2:
+            case RELATIVESCORE_DOUBLE_BOGEY:
                 fScoreScale = 0.5f;
                 break;
-            case 3:
+            case RELATIVESCORE_TRIPLE_BOGEY:
                 fScoreScale = 0.33f;
                 break;
             default:
@@ -300,7 +300,7 @@ s32 GameMode12_GetRoundPoints(int nPlayer) {
 }
 
 // A shot that stayed in bounds is over: its points go to the hole. Not reached when the round allows
-// mulligans (GM_Earnings_PayShotGoals).
+// mulligans (EarningsManager_CheckShotAwards).
 static void GameMode12_AddShotPoints(int nPlayer) {
     gPlayers[nPlayer].nHolePoints[GM_GetCurrentHoleIndex()] += gPlayers[nPlayer].currentshotcash;
 }

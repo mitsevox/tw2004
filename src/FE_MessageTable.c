@@ -2307,7 +2307,7 @@ static void GM_vIsBonusTrophyBallWon(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = pProfile->aAward[pArgs[0].i + SAVE_NUM_GAME_AWARDS].bWon;
 }
 
-// FE message 122: the prize money of trophy ball pArgs[0] (0..11).
+// FE message 122: the prize money of trophy ball pArgs[0].
 static void GM_vGetAwardPrize(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gEarningsTable.aAwardPrizes[pArgs[0].i];
 }

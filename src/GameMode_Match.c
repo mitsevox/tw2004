@@ -7,6 +7,7 @@
 #include "game.h"
 #include "engine.h"
 #include "game/save.h"
+#include "game/earnings.h"
 
 s32 gMatchPlayoffHonors = PLAYER_NONE;  // who has the honor on the playoff's tees
 

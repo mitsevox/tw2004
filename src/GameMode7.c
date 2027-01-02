@@ -8,7 +8,7 @@
 // Game mode 7 starts (GM_SetModeType): speed golf's shared callbacks with mode 7's own hole and game
 // end (SpeedGolfPoints_*). No stroke limit, gimmes, mulligans, hole restart, flyovers, caddie tips,
 // GameBreakers, slow-motion replays of the swing, flight speed buttons, course sounds or golfer
-// animations before or after the shot, and no round goals paid at the end. The HUD is not hidden for
+// animations before or after the shot, and no prizes of the game rules at the end. The HUD is not hidden for
 // the swing or the shot, and the next turn does not start by itself. Two players; when the menus start
 // the mode they turn split screen on (GM_SetSplitScreenForMode). The event log starts again.
 void SpeedGolfPoints_Init(void) {
@@ -30,7 +30,7 @@ void SpeedGolfPoints_Init(void) {
     gpGame->pfnSetTimer = SpeedGolf_SetHoleTime;
     gpGame->bBallHitToggleUI = 0;
     gpGame->bStrokeLimit = 0;
-    gpGame->bPayRoundGoals = 0;
+    gpGame->bPayGameBonus = 0;
     gpGame->bCharacterPreshotReset = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bAllowHoleRestart = 0;
@@ -64,6 +64,6 @@ void SpeedGolf_LoadHole(void) {
 // A round starts in modes 7 and 8 (pfnStartGamePreData): its first hole will show the run tips that
 // open a round, and speed golf's golfer states go in.
 void SpeedGolf_StartGamePreData(void) {
-    gSpeedGolfFirstHoleTips = 1;
+    gbSpeedGolfFirstHoleTips = 1;
     SpeedGolf_SetGolferStates();
 }

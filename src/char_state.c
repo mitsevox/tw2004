@@ -451,11 +451,11 @@ void CharacterState_SetTapInState(TCharacter* pCharacter) {
     int score;
     if (pCharacter == NULL) return;
     score = GameAnalysis_IsPuttFor(pCharacter->nPlayer);
-    if (score < 0) {
+    if (score < RELATIVESCORE_PAR) {
         Character_SetEmotion(pCharacter, SKAEMOTION_VERY_GOOD);
-    } else if (score == 0) {
+    } else if (score == RELATIVESCORE_PAR) {
         Character_SetEmotion(pCharacter, SKAEMOTION_GOOD);
-    } else if (score == 0) {
+    } else if (score == RELATIVESCORE_PAR) {
         Character_SetEmotion(pCharacter, SKAEMOTION_NEUTRAL);
     } else {
         Character_SetEmotion(pCharacter, SKAEMOTION_BAD);

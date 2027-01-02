@@ -134,7 +134,7 @@ void PGATourPopup_GetRow_EventUpcoming(int nRow, char* szTitle, char* szText) {
     s32 aCourses[PGA_MAX_ROUNDS];
     s32 nEvent;
     s32 nRound;
-    Tournament* pTournament;
+    GM_PgaTour_EventSlot_t* pTournament;
     s32 nRounds;
 
     GameModeDriverPGATour_GetEventByDate(CalendarState.nSelected, &nEvent, &nRound);
