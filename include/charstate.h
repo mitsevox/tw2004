@@ -910,16 +910,16 @@ SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 // SkinBurn.c: shrinks a skin to the look chosen for it.
 void  SkinBurn_BurnSkin(Skin* pSkin, s32* aAllVariantParts, s32* aKeptMorphs);
 
-// Bit n of a bit array of 32-bit words: test, set, clear.
-void  BitArray_FillArray(u32* aBits, u32 nBits);  // sets every bit of a bit array
-void  BitArray_ClearArray(u32* aBits, u32 nBits);  // clears a bit array
-u8    BitArray_TestBit(u32* aBits, u32 n);
-void  BitArray_SetBit(u32* aBits, u32 n);
-void  BitArray_MergeArrayWithAnd(u32* aA, u32* aB, u32* aOut, u32 nBits);  // the bits set in both
-void  BitArray_ClearBit(u32* aBits, u32 n);
-u8    BitArray_Intersects(u32* aA, u32* aB, u32 nBits);  // two bit arrays share a set bit
+// char.c: bit arrays, 32 bits to a word.
+void  BitArray_FillArray(u32* bitArray, u32 numBits);   // sets every bit
+void  BitArray_ClearArray(u32* bitArray, u32 numBits);
+u8    BitArray_TestBit(u32* bitArray, u32 bit);
+void  BitArray_SetBit(u32* bitArray, u32 bit);
+void  BitArray_MergeArrayWithAnd(u32* sourceArray1, u32* sourceArray2, u32* destArray, u32 numBits);
+void  BitArray_ClearBit(u32* bitArray, u32 bit);
+u8    BitArray_Intersects(u32* sourceArray1, u32* sourceArray2, u32 numBits);   // a bit is set in both
 
 // 4-vectors (the quaternion copy, Quat_Copy, is in character.h).
-void  Vec4_CopyPoint(f32* pSrc, f32* pDst);  // a point to a 4-vector with w = 1
+void  Vec4_CopyPoint(f32* src, f32* dest);   // a point to a 4-vector with w = 1
 
 #endif

@@ -236,9 +236,10 @@ The fixes that come up most often. Each points to its full entry below.
   the unroll to the backend (srwi scheme instead of cmpwi 8). A `PlayerNumber_t` counter does the same
   without a pragma: GameMode22_DecideWinner.
 - **[verified, fake-match class] A copy in the loop condition extends a parameter's life without a
-  copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++)`, statements before the loop
-  on pArg: pArg and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
-  (char MtaLib_SwapAndLink 2 -> 0).
+  copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pData)->nRecords; i++)`, statements before the
+  loop on pData: pData and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
+  (char MtaLib_SwapAndLink 2 -> 0). Without it the nearest is a `void*` parameter with `MtaLib* pLib =
+  pData;` as the first local: only that `li` and the `addi` after it trade places.
 
 ### Registers, declaration order and the stack
 

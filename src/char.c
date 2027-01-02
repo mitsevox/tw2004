@@ -75,8 +75,8 @@ char gClubGripVariantNames[CLUBCLASS_NUM][13] = {
 
 #include "../src/char_tex_manager.c"
 
-static void Character_SetClubStatesForCharacter(TCharacter* pChar, int nSlot, SkinChoices* pChoices);
-static f32 LLMath_DotProduct(f32* pA, f32* pB);
+static void Character_SetClubStatesForCharacter(TCharacter* pCharacter, int nSlot, SkinChoices* pChoices);
+static f32 LLMath_DotProduct(f32* A, f32* B);
 static void  CharacterTex_Init(void);
 static void  CharacterTex_Close(void);
 static void  CharacterTex_ReleasePoolEntries(TCharacter* pChar);
@@ -92,7 +92,7 @@ static TCharacter* Character_Create(void);
 static void  Character_SetSkin(TCharacter* pCharacter, Skin* pSkin);
 static void  Character_SetPreferedPos(TCharacter* pCharacter);
 static void  Character_FreeClubSkinSets(CharSkinSet* pSet);
-f32 (*Character_GetRootMatrix(TCharacter* pChar))[4];                       // bone 1's matrix
+f32 (*Character_GetRootMatrix(TCharacter* pCharacter))[4];
 static TCharacter* Character_Add(TCharacter* pChar);
 static void  Character_UpdateTestPoints(TCharacter* pCharacter);
 static f32   Character_GetTerrainHeightAndNormal(TCharacter* pCharacter, f32* testPoint, f32** pNormal);
@@ -101,27 +101,27 @@ static void  Character_ClubStreamCallbackFE(TStreamData* pObject);
 static void  Character_GolferStreamCallbackIG(TStreamData* pObject);
 static void  Character_GolferStreamCallbackFE(TStreamData* pObject);
 static void  SkeletalObject_StreamCallback(TStreamData* pObject);
-static void  Character_ResetBlenders(TCharacter* pChar);
-static void  Character_GetBonePos_FromIndex(TCharacter* pChar, int nBone, f32* pPos);
-static f32   Character_ComputeMaxVisableDistance(TCharacter* pChar, int bSplitScreen);
-static f32   Character_ComputeMaxVisableShadowDistance(TCharacter* pChar, int bSplitScreen);
+static void  Character_ResetBlenders(TCharacter* pCharacter);
+static void  Character_GetBonePos_FromIndex(TCharacter* pCharacter, int boneIndex, f32* pos);
+static f32   Character_ComputeMaxVisableDistance(TCharacter* pCharacter, int bSplitScreen);
+static f32   Character_ComputeMaxVisableShadowDistance(TCharacter* pCharacter, int bSplitScreen);
 static void  Character_KeepClubOutOfGround(TCharacter* pCharacter);
 static void  Character_IKLegsToGround(TCharacter* pCharacter, u8 bRightLeg, u8 bLeftLeg);
 static void  Character_IKLegToGround(TCharacter* pCharacter, TGD_TerrainInfo* pTID, int nLeg, int nHip,
                                      int nKnee, int nAnkle, int nToe, int nAnklePoint, int nToePoint);
 static void  Character_CalculateClipPoints(TCharacter* pChar);
 static void  Character_SetupForShot(TCharacter* pChar);
-static void  LLMath_Subtract(f32* pA, f32* pB, f32* pOut);
+static void  LLMath_Subtract(f32* src1, f32* src2, f32* dest);
 static void  Character_BeginLoadTexturesCallbackIG(void* pArg);
-static void  Character_RequestClothesUpdateIG(int n);
-static void  Character_GetBonePosSwapIfLefty(TCharacter* pChar, int nBone, f32* pPos);
-static void  LLMath_Add3(f32* pA, f32* pB, f32* pOut);
-static void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
+static void  Character_RequestClothesUpdateIG(int nPlayer);
+static void  Character_GetBonePosSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID, f32* pos);
+static void  LLMath_Add3(f32* src1, f32* src2, f32* dest);
+static void  LLMath_Subtract3(f32* src1, f32* src2, f32* dest);
 static void  Character_SwapTexEntries(u8* pData, int nBytes);
 static void  Character_SwapTexPalettes(u8* pData, int nBytes);
-static void  LLMath_Add(f32* pA, f32* pB, f32* pOut);
-f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pChar, int nBone))[4];
-f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pChar, int nBone))[4];
+static void  LLMath_Add(f32* src1, f32* src2, f32* dest);
+f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID))[4];
+f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pCharacter, int boneIndex))[4];
 static void  CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 n);
 static void  CharSkinRef_Free(void* p);
 static void  Character_SelectShotType(TCharacter* pChar, int nShotType);
@@ -2890,50 +2890,47 @@ void SkeletalObject_UnregisterStreamClient(void) {
     Stream_UnregisterLoadChunkCallback('SKLO');
 }
 
-// Dresses the character of player slot nSlot: its club skins (in game type 3 the created golfers' models get
-// the profile's created golfer's look; otherwise its own look when Character_IsCrAPGolfer says
-// so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and the "glove" set, as
-// "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0 or less).
-void Character_SetClubsAndClothes(TCharacter* pChar, int nSlot) {
+// Dresses player slot nSlot's golfer: the clubs, the shirt and the glove. A created golfer's clubs come from
+// his skin choices, and his shirt is left as those have it; the others wear the slot's shirt ("shirt2"). A
+// number of 0 is the plain "shirt" or "glove".
+void Character_SetClubsAndClothes(TCharacter* pCharacter, int nSlot) {
     char szName[32];
 
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        if (pChar->nGolferId == CREATED_GOLFER_MODEL_MALE
-            || pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
-            Character_SetClubStatesForCharacter(pChar, nSlot, &FE_GetCurrentProfile()->choices);
+        if (pCharacter->nGolferId == CREATED_GOLFER_MODEL_MALE
+            || pCharacter->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
+            Character_SetClubStatesForCharacter(pCharacter, nSlot, &FE_GetCurrentProfile()->choices);
         } else {
-            Character_SetClubStatesForCharacter(pChar, nSlot, NULL);
+            Character_SetClubStatesForCharacter(pCharacter, nSlot, NULL);
         }
     } else if (Character_IsCrAPGolfer(nSlot)) {
-        Character_SetClubStatesForCharacter(pChar, nSlot, pChar->pChoices);
+        Character_SetClubStatesForCharacter(pCharacter, nSlot, pCharacter->pChoices);
     } else {
-        Character_SetClubStatesForCharacter(pChar, nSlot, NULL);
+        Character_SetClubStatesForCharacter(pCharacter, nSlot, NULL);
     }
     if (!Character_IsCrAPGolfer(nSlot)) {
         sprintf(szName, "%s", "shirt");
         if (gSession.aCharacterStyles[nSlot].nShirt > 0) {
             sprintf(szName, "%s%d", szName, gSession.aCharacterStyles[nSlot].nShirt);
         }
-        SkinPart_ChooseBodySetByName(pChar, "shirt", szName, NULL);
+        SkinPart_ChooseBodySetByName(pCharacter, "shirt", szName, NULL);
     }
     sprintf(szName, "%s", "glove");
     if (gSession.aCharacterStyles[nSlot].nGlove > 0) {
         sprintf(szName, "%s%d", szName, gSession.aCharacterStyles[nSlot].nGlove);
     }
-    SkinPart_ChooseBodySetByName(pChar, "glove", szName, NULL);
+    SkinPart_ChooseBodySetByName(pCharacter, "glove", szName, NULL);
 }
 
-// Asks for the create-a-player menu's golfer to be dressed again (gSession.bClothesUpdateFE[n];
-// Character_UpdateClothesFE does it). FE_CrAPDB calls it when an asset or logo is turned on or off.
-void Character_RequestClothesUpdateFE(int n) {
-    gSession.bClothesUpdateFE[n] = 1;
+// Asks for the golfer on the menus to be dressed again. nIndex is his place among the menus' golfers
+// (CrAPGolfer.nIndex).
+void Character_RequestClothesUpdateFE(int nIndex) {
+    gSession.bClothesUpdateFE[nIndex] = 1;
 }
 
-// Each frame in the create-a-player mode (game type 3): for every flag
-// Character_RequestClothesUpdateFE set, once the shown golfer (gpCrAPState->pShown) is ready
-// (bLoaded), the menu golfer's state machine is not in its texture-swap state and no swap is under way
-// (FE_IsTextureSwapDone), the flag is cleared and the running state interrupted for that state, which
-// dresses the shown golfer again and swaps its textures (FE_StreamFunc_SwapTexturesInit).
+// On the menus, every frame: if a golfer is to be dressed again, sends the golfer loader to the state that
+// dresses the golfer shown and loads his new textures. A request waits until the golfer shown has loaded and
+// no swap of textures is under way.
 void Character_UpdateClothesFE(void) {
     int i;
 
@@ -2947,386 +2944,357 @@ void Character_UpdateClothesFE(void) {
     }
 }
 
-// Asks for player n's golfer to be dressed again (gSession.bClothesUpdateIG[n];
-// Character_UpdateClothesIG does it).
-static void Character_RequestClothesUpdateIG(int n) {
-    gSession.bClothesUpdateIG[n] = 1;
+// Asks for the player's golfer to be dressed again, at the end of the frame.
+static void Character_RequestClothesUpdateIG(int nPlayer) {
+    gSession.bClothesUpdateIG[nPlayer] = 1;
 }
 
-// Each frame in game (gomainloop, outside game types 1 and 3): every player
-// Character_RequestClothesUpdateIG flagged has its golfer dressed again once the GPU is idle
-// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from
-// SKINCHOICE_LOADED to SKINCHOICE_DRAWN (Character_CopySkinChoices1To0) and its skins' materials set up
-// again for its current dynamic texture (SkinPart_SetupMaterials); the flag is cleared.
+// In a round, at the end of every frame: dresses again the golfers that are to be, now that nothing is being
+// drawn, and sets their skins' materials up for the textures they have.
 void Character_UpdateClothesIG(void) {
     int j;
-    TCharacter* pChar;
+    TCharacter* pCharacter;
     int i;
 
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateIG[i]) {
             DL_vWaitForEndOfDrawing();
-            pChar = gPlayers[i].pCharacterAnim;
-            Character_SetClubsAndClothes(pChar, i);
-            Character_CopySkinChoices1To0(pChar);
-            for (j = 0; j < pChar->nSkins; j++) {
-                SkinPart_SetupMaterials(pChar->apSkins[j], pChar->apDynTex[pChar->nCurDynTex]);
+            pCharacter = gPlayers[i].pCharacterAnim;
+            Character_SetClubsAndClothes(pCharacter, i);
+            Character_CopySkinChoices1To0(pCharacter);
+            for (j = 0; j < pCharacter->nSkins; j++) {
+                SkinPart_SetupMaterials(pCharacter->apSkins[j], pCharacter->apDynTex[pCharacter->nCurDynTex]);
             }
             gSession.bClothesUpdateIG[i] = 0;
         }
     }
 }
 
-// Puts a golfer to sleep at the end of its turn (GM_EndOfGolferTurn): its animation blending reset
-// (Character_ResetBlenders), the shot set-up flags dropped (CHARACTER_POSE_AT_HIT stays), and
-// CHARACTER_NOT_DRAWN set, so neither it nor its shadow is drawn until Character_PrepareForRendering
-// wakes it.
-void Character_Sleep(TCharacter* pChar) {
-    Character_ResetBlenders(pChar);
-    pChar->uCharFlags = pChar->uCharFlags & ~(CHARACTER_RESET_POS | CHARACTER_INIT_IK |
-                                              CHARACTER_SETUP_FOR_SHOT);
-    pChar->uCharFlags = pChar->uCharFlags | CHARACTER_NOT_DRAWN;
+// Puts a golfer whose turn is over to sleep: it plays nothing, and neither it nor its shadow is drawn until
+// Character_PrepareForRendering wakes it.
+void Character_Sleep(TCharacter* pCharacter) {
+    Character_ResetBlenders(pCharacter);
+    pCharacter->uCharFlags &= ~(CHARACTER_RESET_POS | CHARACTER_INIT_IK | CHARACTER_SETUP_FOR_SHOT);
+    pCharacter->uCharFlags |= CHARACTER_NOT_DRAWN;
 }
 
-// Resets the character's animation blending: each of its two blend trees (blend, morphBlend) is
-// given back and rebuilt as one empty node mixing its children with SKABlender_BlendLinear at
-// weight 0.5 (SKABLENDFORMAT_SKELETON for the first, SKABLENDFORMAT_MORPHS for the second), both
-// animation players are set back to animation 0 at time 0, and the animation state
-// (nMorphTargetState, nMorphCurState, nTargetState, nCurState, uSKAFlags, uMorphFlags) is cleared.
-static void Character_ResetBlenders(TCharacter* pChar) {
+// Stops everything the character plays: its body's and its face's blend trees become one empty blender
+// each, and both animation players and states go back to none.
+static void Character_ResetBlenders(TCharacter* pCharacter) {
     TSKABlendData* pNode;
 
-    pNode = &pChar->blend;
+    pNode = &pCharacter->blend;
     SKABlendData_Shutdown(&pNode, 0);
     SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 0);
     SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
-    pNode = &pChar->morphBlend;
+    pNode = &pCharacter->morphBlend;
     SKABlendData_Shutdown(&pNode, 0);
     SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_MORPHS, SKABlender_BlendLinear, 1);
     SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
-    CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
-    pChar->nMorphTargetState = CHARMORPH_NONE;
-    pChar->nMorphCurState = CHARMORPH_NONE;
-    CharacterState_SetTransition(&pChar->anim, CHARANIM_NONE, 0.0f);
-    pChar->nTargetState = CHARANIM_NONE;
-    pChar->nCurState = CHARANIM_NONE;
-    pChar->uSKAFlags = 0;
-    pChar->uMorphFlags = 0;
+    CharacterState_SetTransition(&pCharacter->morphAnim, CHARMORPH_NONE, 0.0f);
+    pCharacter->nMorphTargetState = CHARMORPH_NONE;
+    pCharacter->nMorphCurState = CHARMORPH_NONE;
+    CharacterState_SetTransition(&pCharacter->anim, CHARANIM_NONE, 0.0f);
+    pCharacter->nTargetState = CHARANIM_NONE;
+    pCharacter->nCurState = CHARANIM_NONE;
+    pCharacter->uSKAFlags = 0;
+    pCharacter->uMorphFlags = 0;
 }
 
-// Wakes the player's golfer for its turn (stateFunc's PreShot, InitialFlyBy and PlaceBall):
-// CHARACTER_NOT_DRAWN cleared so it is drawn again (Character_Sleep set it), its body skin made the
-// only one with render data in single view (CharacterSkin_LoadOnlyPlayer) and its textures streamed
-// (CharacterTex_StartStreamingPlayers). In single view, when it is not the golfer last prepared
-// (gCharTexStreamedPlayer), it is also flagged to be dressed again
-// (Character_RequestClothesUpdateIG).
-void Character_PrepareForRendering(int nPlayer) {
-    gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~CHARACTER_NOT_DRAWN;
-    CharacterSkin_LoadOnlyPlayer(nPlayer);
-    CharacterTex_StartStreamingPlayers(nPlayer);
-    if (!gSession.nSplitScreen && gCharTexStreamedPlayer != nPlayer) {
-        Character_RequestClothesUpdateIG(nPlayer);
-        gCharTexStreamedPlayer = nPlayer;
+// Wakes the player's golfer for its turn: it is drawn again, and its skin and textures are loaded if they
+// are not. In a single view a golfer other than the last one prepared is also dressed again.
+void Character_PrepareForRendering(int whichPlayer) {
+    gPlayers[whichPlayer].pCharacterAnim->uCharFlags &= ~CHARACTER_NOT_DRAWN;
+    CharacterSkin_LoadOnlyPlayer(whichPlayer);
+    CharacterTex_StartStreamingPlayers(whichPlayer);
+    if (!gSession.nSplitScreen && gCharTexStreamedPlayer != whichPlayer) {
+        Character_RequestClothesUpdateIG(whichPlayer);
+        gCharTexStreamedPlayer = whichPlayer;
     }
 }
 
-// Where the ball sits in the golfer's fingers (pPos): the index finger bone's position
-// (SKEL_BONE_RI2; the left hand's for a left-hander, Character_GetBoneMatrixSwapIfLefty) moved 0.05 against
-// the bone's x axis (along it for a left-hander).
-void Character_GetBallOnFingerPosition(TCharacter* pChar, f32* pPos) {
-    f32 (*pMtx)[4] = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RI2);
-    f32 vAxis[3];
+// Where the center of a ball held in the golfer's fingers is: beside the index finger's middle bone.
+void Character_GetBallOnFingerPosition(TCharacter* pCharacter, f32* pos) {
+    f32 (*pMat)[4] = Character_GetBoneMatrixSwapIfLefty(pCharacter, SKEL_BONE_RI2);
+    f32 xAxis[3];
 
-    LLMath_CopyVec(pMtx[3], pPos);
-    vec4flt_Copy3(pMtx[0], vAxis);
-    LLMath_Normalize3(vAxis, vAxis);
-    if (Character_IsLeftHanded(pChar)) {
-        LLMath_AddScale3(pPos, vAxis, 0.05f, pPos);
+    LLMath_CopyVec(pMat[3], pos);
+    vec4flt_Copy3(pMat[0], xAxis);
+    LLMath_Normalize3(xAxis, xAxis);
+    if (Character_IsLeftHanded(pCharacter)) {
+        LLMath_AddScale3(pos, xAxis, 0.05f, pos);
     } else {
-        LLMath_AddScale3(pPos, vAxis, -0.05f, pPos);
+        LLMath_AddScale3(pos, xAxis, -0.05f, pos);
     }
 }
 
-// Where the tee held in the golfer's hand goes (pPos) and its rotation (pAngles, three Euler angles
-// in radians; stateFunc's PreShot update places the tee with them): the index finger bone's
-// position (the left hand's for a left-hander) moved 0.000625 along the bone's x axis
-// (against it for a left-hander), and the wrist bone's pose (SKEL_GetBoneIDSwapIfLefty) as
-// angles (Quat_ExtractEulerAngles), the second turned 30 degrees more. Nothing without a character
-// or model.
-void Character_GetTeeInHandPositionAndRot(TCharacter* pChar, f32* pPos, f32* pAngles) {
-    f32 (*pMtx)[4];
-    f32 vAxis[3];
+// Where the tee held in the golfer's fingers is, and its angles, which follow the wrist.
+void Character_GetTeeInHandPositionAndRot(TCharacter* pCharacter, f32* pos, f32* rot) {
+    f32 (*pMat)[4];
+    f32 xAxis[3];
 
-    if (pChar != NULL && pChar->pSkeleton != NULL) {
-        pMtx = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RI2);
-        LLMath_CopyVec(pMtx[3], pPos);
-        vec4flt_Copy3(pMtx[0], vAxis);
-        LLMath_Normalize3(vAxis, vAxis);
-        if (Character_IsLeftHanded(pChar)) {
-            LLMath_AddScale3(pPos, vAxis, -0.000625f, pPos);
+    if (pCharacter != NULL && pCharacter->pSkeleton != NULL) {
+        pMat = Character_GetBoneMatrixSwapIfLefty(pCharacter, SKEL_BONE_RI2);
+        LLMath_CopyVec(pMat[3], pos);
+        vec4flt_Copy3(pMat[0], xAxis);
+        LLMath_Normalize3(xAxis, xAxis);
+        if (Character_IsLeftHanded(pCharacter)) {
+            LLMath_AddScale3(pos, xAxis, -0.000625f, pos);
         } else {
-            LLMath_AddScale3(pPos, vAxis, 0.000625f, pPos);
+            LLMath_AddScale3(pos, xAxis, 0.000625f, pos);
         }
-        Quat_ExtractEulerAngles(pChar->pSkeleton->pPoses[SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton,
-                                                                                   SKEL_BONE_RWRST)].qRot,
-                                &pAngles[0], &pAngles[1], &pAngles[2]);
-        pAngles[1] += 30.0f / 180.0f * PI;
+        Quat_ExtractEulerAngles(
+            pCharacter->pSkeleton->pPoses[SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton,
+                                                                    SKEL_BONE_RWRST)].qRot,
+            &rot[0], &rot[1], &rot[2]);
+        rot[1] += 30.0f / 180.0f * PI;
     }
 }
 
-// Where the golfer will stand when its current clip ends (pOut): the clip's end offset (vEndOffset)
-// through bone id 0's matrix; without a clip, bone id 0's position. GM_ShowPostShotAnimation checks
-// the ground there.
-void Character_GetEndOfAnimationPosition(TCharacter* pChar, f32* pOut) {
-    Vec4 vPos;
-    f32 (*pMtx)[4];
+// Where the golfer will stand when its clip ends, or where it stands now without one.
+void Character_GetEndOfAnimationPosition(TCharacter* pCharacter, f32* pos) {
+    Vec4 vEndOffset;
+    f32 (*pMat)[4];
 
-    if (pChar->pCurClip != NULL) {
-        SKEL_GetBoneIDIndex(pChar->pSkeleton, SKEL_BONE_ROOT);  // the result is not used
-        pMtx = Character_GetBoneMatrix(pChar, SKEL_BONE_ORIGIN);
-        vec4flt_Copy3(pChar->pCurClip->vEndOffset, &vPos.x);
-        vPos.w = 1.0f;
-        LLMath_mat44fltMultiply(pMtx, &vPos, (Vec4*)pOut);
-        return;
+    if (pCharacter->pCurClip != NULL) {
+        SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_ROOT);  // the answer is not used
+        pMat = Character_GetBoneMatrix(pCharacter, SKEL_BONE_ORIGIN);
+        vec4flt_Copy3(pCharacter->pCurClip->vEndOffset, &vEndOffset.x);
+        vEndOffset.w = 1.0f;
+        LLMath_mat44fltMultiply(pMat, &vEndOffset, (Vec4*)pos);
+    } else {
+        Character_GetBonePos(pCharacter, SKEL_BONE_ORIGIN, pos);
     }
-    Character_GetBonePos(pChar, SKEL_BONE_ORIGIN, pOut);
 }
 
-// Forgets the frames the character has decoded from its clips (aExpandedFrames), so the next pose
-// decodes its frames again; AnimStream calls it when it hands out the player's streamed clip data.
-// The buffers' memory is kept.
-void Character_ClearKeyFrameBuffers(TCharacter* pChar) {
+// Forgets the frames the character has decoded from its clips, so that its next pose decodes them again.
+// Only the animation stream, which is off, calls it: its buffers hold one clip after another.
+void Character_ClearKeyFrameBuffers(TCharacter* pCharacter) {
     int i;
+
     for (i = 0; i < CHARACTER_NUM_EXPANDED_FRAMES; i++) {
-        pChar->aExpandedFrames[i].nFrame = -1;
-        pChar->aExpandedFrames[i].pClip = NULL;
-        pChar->aExpandedFrames[i].pFixedRots = NULL;
-        pChar->aExpandedFrames[i].p8BitRots = NULL;
-        pChar->aExpandedFrames[i].p16BitRots = NULL;
+        pCharacter->aExpandedFrames[i].nFrame = -1;
+        pCharacter->aExpandedFrames[i].pClip = NULL;
+        pCharacter->aExpandedFrames[i].pFixedRots = NULL;
+        pCharacter->aExpandedFrames[i].p8BitRots = NULL;
+        pCharacter->aExpandedFrames[i].p16BitRots = NULL;
     }
 }
 
-// 1 when the golfer's current clip animates the ball bone (SKEL_BONE_GBALL1): the model has that bone
-// and the clip's track count (nTracks) reaches past its index. Its callers then put the ball at that
-// bone (stateFunc's ball removal, the create-a-player golfer's ball in hand).
-u8 Character_IsHoldingBall(TCharacter* pChar) {
-    if (pChar->pCurClip != NULL && SKEL_GetBoneIDIndex(pChar->pSkeleton, SKEL_BONE_GBALL1) != SKEL_NO_BONE &&
-        pChar->pCurClip->nTracks > SKEL_GetBoneIDIndex(pChar->pSkeleton, SKEL_BONE_GBALL1)) {
+// Whether the golfer's clip moves the ball too: the model has a bone for the ball, and the clip has a track
+// for that bone.
+u8 Character_IsHoldingBall(TCharacter* pCharacter) {
+    if (pCharacter->pCurClip != NULL &&
+        SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_GBALL1) != SKEL_NO_BONE &&
+        pCharacter->pCurClip->nTracks > SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_GBALL1)) {
         return 1;
     }
     return 0;
 }
 
-// Gives the character a created golfer's look from pChoices: its skins' choices
-// (SkinPart_ApplyBodyChoices), its 26 body sliders (aSliders) and its handedness (bLeftHanded non-zero:
-// left-handed, the model's bLeftHanded), the handedness except in the create-a-player mode (game
-// type 3) off CRAP_SCREEN_DIMMABLE and CRAP_SCREEN_NO_RELOAD; then the skeleton is set up again
-// from the model (Character_SetSkeleton).
-void Character_ApplyCrAPSettings(TCharacter* pChar, SkinChoices* pChoices) {
-    SkinPart_ApplyBodyChoices(pChar, pChoices);
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pSkeleton, pChar->pSkin,
-                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
-                                                  &pChar->morphBlend);
+// Gives the character a created golfer's look: what he wears, the shape of his body and face, and the hand
+// he plays with. On the menus only two of the screens set the hand.
+void Character_ApplyCrAPSettings(TCharacter* pCharacter, SkinChoices* pChoices) {
+    SkinPart_ApplyBodyChoices(pCharacter, pChoices);
+    CharSlider_UpdateCharacterBasedOnSliderValues(pCharacter->pSliderDefs, pCharacter->pSkeleton,
+                                                  pCharacter->pSkin, CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  &pCharacter->morphBlend);
     if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == CRAP_SCREEN_DIMMABLE
         || gpCrAPState->nScreenKind == CRAP_SCREEN_NO_RELOAD) {
         if (pChoices->bLeftHanded == 0) {
-            Character_SetLeftHanded(pChar, 0);
+            Character_SetLeftHanded(pCharacter, 0);
         } else {
-            Character_SetLeftHanded(pChar, 1);
+            Character_SetLeftHanded(pCharacter, 1);
         }
     }
-    Character_SetSkeleton(pChar, pChar->pSkeleton);
+    Character_SetSkeleton(pCharacter, pCharacter->pSkeleton);
 }
 
-// Byte-swaps the character file's texture table in place (nBytes of 0x50-byte TX_STextureGroupTexture
-// rows), once: TX_TEXTURE_SWAPPED on the first row marks it done. In each row the 8-byte name stays; the
-// four level records (a 4-byte field, four 2-byte ones), nWidth, nHeight, nPalette and nGXObj are swapped,
-// the nine single bytes after them stay and the last seven bytes are reversed as one field. A GX_TF_I4
-// row with the same name as the row before, a TX_TEXTURE_PAIRED one, is marked as paired too.
+// Turns the texture descriptions of a character's file, which are little-endian, to the GameCube's byte
+// order, once. A GX_TF_I4 texture with the name of the one before it is paired if that one is.
 static void Character_SwapTexEntries(u8* pData, int nBytes) {
-    SwapField aRecord[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
-    SwapField aTail[14] = { { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 1, 1 }, { 1, 1 }, { 1, 1 },
-                            { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 7, 7 } };
+    SwapField aMipFields[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
+    SwapField aTextureFields[14] = { { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 1, 1 }, { 1, 1 }, { 1, 1 },
+                                     { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 1, 1 }, { 7, 7 } };
     char szName[64];
     void* pSrc;
     void* pDst;
-    TX_STextureGroupTexture* pEntry;
-    int nEntries;
+    TX_STextureGroupTexture* pTexture;
+    int nTextures;
     int i;
     int j;
 
     if (!(((TX_STextureGroupTexture*)pData)->uFlags & TX_TEXTURE_SWAPPED)) {
-        pEntry = (TX_STextureGroupTexture*)pData;
-        nEntries = nBytes / (int)sizeof(TX_STextureGroupTexture);
-        for (i = 0; i < nEntries; i++) {
-            pDst = pEntry;
-            pSrc = pEntry;
-            pData = (u8*)pEntry->aMips;
-            for (j = 0; j < 4; j++) {
+        pTexture = (TX_STextureGroupTexture*)pData;
+        nTextures = nBytes / (int)sizeof(TX_STextureGroupTexture);
+        for (i = 0; i < nTextures; i++) {
+            pDst = pTexture;
+            pSrc = pTexture;
+            pData = (u8*)pTexture->aMips;
+            for (j = 0; j < TX_TEXTURE_MAX_MIPS; j++) {
                 pDst = pData;
                 pSrc = pData;
-                ByteSwap_Records(&pSrc, &pDst, aRecord, 5, 1);
-                pData += 12;
+                ByteSwap_Records(&pSrc, &pDst, aMipFields, sizeof(aMipFields) / sizeof(aMipFields[0]), 1);
+                pData += sizeof(TX_STextureGroupMipmap);
             }
             pDst = pData;
             pSrc = pData;
-            ByteSwap_Records(&pSrc, &pDst, aTail, 14, 1);
-            if (pEntry->nFormat == 0) {
-                SKA_UnpackName(&pEntry->uName, szName);
-                if (i != 0 && pEntry->uName == pEntry[-1].uName && (pEntry[-1].uFlags & TX_TEXTURE_PAIRED)) {
-                    pEntry->uFlags |= TX_TEXTURE_PAIRED;
+            ByteSwap_Records(&pSrc, &pDst, aTextureFields, sizeof(aTextureFields) / sizeof(aTextureFields[0]),
+                             1);
+            if (pTexture->nFormat == GX_TF_I4) {
+                SKA_UnpackName(&pTexture->uName, szName);  // the answer is not used
+                if (i != 0 && pTexture->uName == pTexture[-1].uName
+                    && (pTexture[-1].uFlags & TX_TEXTURE_PAIRED)) {
+                    pTexture->uFlags |= TX_TEXTURE_PAIRED;
                 }
             }
-            pEntry->uFlags |= TX_TEXTURE_SWAPPED;
-            pEntry++;
+            pTexture->uFlags |= TX_TEXTURE_SWAPPED;
+            pTexture++;
         }
     }
 }
 
-// Byte-swaps the character file's palette table in place (nBytes of 12-byte TX_STextureGroupCLUT rows): a
-// 4-byte field, then four 2-byte ones.
+// The same for the file's palettes.
 static void Character_SwapTexPalettes(u8* pData, int nBytes) {
-    SwapField aFormat[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
+    SwapField aPaletteFields[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     void* pSrc;
     void* pDst;
     int i;
 
-    for (i = 0; i < nBytes / 12; i++) {
+    for (i = 0; i < nBytes / (int)sizeof(TX_STextureGroupCLUT); i++) {
         pDst = pData;
         pSrc = pData;
-        ByteSwap_Records(&pSrc, &pDst, aFormat, 5, 1);
-        pData += 12;
+        ByteSwap_Records(&pSrc, &pDst, aPaletteFields, sizeof(aPaletteFields) / sizeof(aPaletteFields[0]), 1);
+        pData += sizeof(TX_STextureGroupCLUT);
     }
 }
 
-// Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
-// gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
-// golfer's gGolferTable row found by its id nGolferId (row 7 itself for
-// CREATED_GOLFER_MODEL_MALE in the demo set-up, SESSION_DEMO_SETUP), each class's part variant and its
-// head, shaft and grip sets; then
-// the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
-// menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
-// not used; nothing without a character or its club set.
-static void Character_SetClubStatesForCharacter(TCharacter* pChar, int nSlot, SkinChoices* pChoices) {
+// Dresses the golfer's six clubs: from pChoices, a created golfer's, or else as his record in gGolferTable
+// has them (golfer 7's for the created man in the demo set-up). Then the clubs are turned for a left-hander.
+// On the menus it may be told to leave the clubs alone once (FE_SetClubStatesAllowed). nSlot is not read.
+static void Character_SetClubStatesForCharacter(TCharacter* pCharacter, int nSlot, SkinChoices* pChoices) {
     int nGolfer;
     u64 uName;
     u64 uVariant;
 
-    if (pChar == NULL || pChar->pClubSet == NULL) return;
+    if (pCharacter == NULL || pCharacter->pClubSet == NULL) return;
     if (gSession.nGameType == GAMESTATE_FE_RUN && !FE_GetClubStatesAllowed()) {
         FE_SetClubStatesAllowed(1);
         return;
     }
     if (pChoices == NULL) {
-        nGolfer = GolferStats_GetStatIndexFromModelID(pChar->nGolferId);
-        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == CREATED_GOLFER_MODEL_MALE) {
+        nGolfer = GolferStats_GetStatIndexFromModelID(pCharacter->nGolferId);
+        if ((gSession.uFlags & SESSION_DEMO_SETUP) && pCharacter->nGolferId == CREATED_GOLFER_MODEL_MALE) {
             nGolfer = 7;
         }
         if (nGolfer >= 0) {
             SKA_PackName(&uName, gClubPartNames[CLUBCLASS_DRIVER]);
-            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_DRIVER, uName,
+            SkinPart_ChooseClubPartVariant(pCharacter, CLUBCLASS_DRIVER, uName,
                                            gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uPart);
             SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_DRIVER]);
             SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_DRIVER]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_DRIVER, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_DRIVER, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uModel);
             SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_DRIVER]);
             SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_DRIVER]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_DRIVER, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_DRIVER, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uShaft);
             SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_DRIVER]);
             SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_DRIVER]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_DRIVER, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_DRIVER, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uGrip);
 
             SKA_PackName(&uName, gClubPartNames[CLUBCLASS_FAIRWAY_WOOD]);
-            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_FAIRWAY_WOOD, uName,
+            SkinPart_ChooseClubPartVariant(pCharacter, CLUBCLASS_FAIRWAY_WOOD, uName,
                                            gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uPart);
             SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_FAIRWAY_WOOD]);
             SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_FAIRWAY_WOOD]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uModel);
             SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_FAIRWAY_WOOD]);
             SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_FAIRWAY_WOOD]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uShaft);
             SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_FAIRWAY_WOOD]);
             SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_FAIRWAY_WOOD]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uGrip);
 
             SKA_PackName(&uName, gClubPartNames[CLUBCLASS_IRON_3]);
-            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_IRON_3, uName,
+            SkinPart_ChooseClubPartVariant(pCharacter, CLUBCLASS_IRON_3, uName,
                                            gGolferTable[nGolfer].aIronPart[0]);
             SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_IRON_3]);
             SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_IRON_3]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_3, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_IRON_3, uName, uVariant,
                                    gGolferTable[nGolfer].uIronModel);
             SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_IRON_3]);
             SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_IRON_3]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_3, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_IRON_3, uName, uVariant,
                                    gGolferTable[nGolfer].uIronShaft);
             SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_IRON_3]);
             SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_IRON_3]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_3, uName, uVariant, gGolferTable[nGolfer].uIronGrip);
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_IRON_3, uName, uVariant,
+                                   gGolferTable[nGolfer].uIronGrip);
 
             SKA_PackName(&uName, gClubPartNames[CLUBCLASS_IRON_7]);
-            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_IRON_7, uName,
+            SkinPart_ChooseClubPartVariant(pCharacter, CLUBCLASS_IRON_7, uName,
                                            gGolferTable[nGolfer].aIronPart[1]);
             SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_IRON_7]);
             SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_IRON_7]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_7, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_IRON_7, uName, uVariant,
                                    gGolferTable[nGolfer].uIronModel);
             SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_IRON_7]);
             SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_IRON_7]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_7, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_IRON_7, uName, uVariant,
                                    gGolferTable[nGolfer].uIronShaft);
             SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_IRON_7]);
             SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_IRON_7]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_7, uName, uVariant, gGolferTable[nGolfer].uIronGrip);
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_IRON_7, uName, uVariant,
+                                   gGolferTable[nGolfer].uIronGrip);
 
             SKA_PackName(&uName, gClubPartNames[CLUBCLASS_WEDGE]);
-            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_WEDGE, uName, gGolferTable[nGolfer].wedges.uPart);
+            SkinPart_ChooseClubPartVariant(pCharacter, CLUBCLASS_WEDGE, uName,
+                                           gGolferTable[nGolfer].wedges.uPart);
             SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_WEDGE]);
             SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_WEDGE]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_WEDGE, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_WEDGE, uName, uVariant,
                                    gGolferTable[nGolfer].wedges.uModel);
             SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_WEDGE]);
             SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_WEDGE]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_WEDGE, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_WEDGE, uName, uVariant,
                                    gGolferTable[nGolfer].wedges.uShaft);
             SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_WEDGE]);
             SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_WEDGE]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_WEDGE, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_WEDGE, uName, uVariant,
                                    gGolferTable[nGolfer].wedges.uGrip);
 
             SKA_PackName(&uName, gClubPartNames[CLUBCLASS_PUTTER]);
-            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_PUTTER, uName,
+            SkinPart_ChooseClubPartVariant(pCharacter, CLUBCLASS_PUTTER, uName,
                                            gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uPart);
             SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_PUTTER]);
             SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_PUTTER]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_PUTTER, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_PUTTER, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uModel);
             SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_PUTTER]);
             SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_PUTTER]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_PUTTER, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_PUTTER, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uShaft);
             SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_PUTTER]);
             SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_PUTTER]);
-            SkinPart_ChooseClubSet(pChar, CLUBCLASS_PUTTER, uName, uVariant,
+            SkinPart_ChooseClubSet(pCharacter, CLUBCLASS_PUTTER, uName, uVariant,
                                    gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uGrip);
         }
     } else {
-        SkinPart_ApplyClubChoices(pChar, pChoices);
+        SkinPart_ApplyClubChoices(pCharacter, pChoices);
     }
-    SkinPart_SetClubsLeftHanded(pChar, Character_IsLeftHanded(pChar));
+    SkinPart_SetClubsLeftHanded(pCharacter, Character_IsLeftHanded(pCharacter));
 }
 
-// Every frame in game type 6 (the main loop): each player whose pad holds Start, X and Y together
-// (SpeedGolf_IsStartXYHeld) gets its golfer's animation back to normal speed (time scale 1), undoing a slowed
-// or held animation such as the swing's hold at the top (0.008).
+// In a round, every frame: a player who holds Start, X and Y together gets his golfer's animation back to
+// its normal speed.
 void Character_ResetTimeScalesOnCombo(void) {
     int i;
+
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (SpeedGolf_IsStartXYHeld(i)) {
             SKATime_SetTimeScale(&gPlayers[i].pCharacterAnim->anim, 1.0f);
@@ -3334,245 +3302,230 @@ void Character_ResetTimeScalesOnCombo(void) {
     }
 }
 
-// Copies a quaternion (four floats; w is copied first).
-void Quat_Copy(f32* pSrc, f32* pDst) {
-    pDst[3] = pSrc[3];
-    pDst[0] = pSrc[0];
-    pDst[1] = pSrc[1];
-    pDst[2] = pSrc[2];
+void Quat_Copy(f32* src, f32* dest) {
+    dest[3] = src[3];
+    dest[0] = src[0];
+    dest[1] = src[1];
+    dest[2] = src[2];
 }
 
-// Copies the point pSrc (x, y, z) into the four-float pDst, with w = 1.
-void Vec4_CopyPoint(f32* pSrc, f32* pDst) {
-    pDst[0] = pSrc[0];
-    pDst[1] = pSrc[1];
-    pDst[2] = pSrc[2];
-    pDst[3] = 1.0f;
+// Copies a point (x, y, z) to a 4-vector, with w = 1 so that a matrix moves it.
+void Vec4_CopyPoint(f32* src, f32* dest) {
+    dest[0] = src[0];
+    dest[1] = src[1];
+    dest[2] = src[2];
+    dest[3] = 1.0f;
 }
 
-// Sets every bit of a bit array of nBits bits.
-void BitArray_FillArray(u32* aBits, u32 nBits) {
+// Sets every bit.
+void BitArray_FillArray(u32* bitArray, u32 numBits) {
     u32 i;
 
-    for (i = 0; i < (nBits + 31) >> 5; i++) {
-        aBits[i] = 0xFFFFFFFF;
+    for (i = 0; i < (numBits + 31) >> 5; i++) {
+        bitArray[i] = 0xFFFFFFFF;
     }
 }
 
-// Clears every bit of a bit array of nBits bits.
-void BitArray_ClearArray(u32* aBits, u32 nBits) {
+// Clears every bit.
+void BitArray_ClearArray(u32* bitArray, u32 numBits) {
     u32 i;
 
-    for (i = 0; i < (nBits + 31) >> 5; i++) {
-        aBits[i] = 0;
+    for (i = 0; i < (numBits + 31) >> 5; i++) {
+        bitArray[i] = 0;
     }
 }
 
-u8 BitArray_TestBit(u32* aBits, u32 n) {
-    return (aBits[n >> 5] & (1 << (n & 31))) != 0;
+u8 BitArray_TestBit(u32* bitArray, u32 bit) {
+    return (bitArray[bit >> 5] & (1 << (bit & 31))) != 0;
 }
 
-// True when the two bit arrays of nBits bits have any bit set in both.
-u8 BitArray_Intersects(u32* aA, u32* aB, u32 nBits) {
+// Whether any bit is set in both arrays.
+u8 BitArray_Intersects(u32* sourceArray1, u32* sourceArray2, u32 numBits) {
     u32 i;
-    for (i = 0; i < (nBits + 31) >> 5; i++) {
-        if (aA[i] & aB[i]) {
+
+    for (i = 0; i < (numBits + 31) >> 5; i++) {
+        if (sourceArray1[i] & sourceArray2[i]) {
             return 1;
         }
     }
     return 0;
 }
 
-void BitArray_SetBit(u32* aBits, u32 n) {
-    aBits[n >> 5] |= 1 << (n & 31);
+void BitArray_SetBit(u32* bitArray, u32 bit) {
+    bitArray[bit >> 5] |= 1 << (bit & 31);
 }
 
-// Each bit of aOut is set where both aA and aB have it (bit arrays of nBits bits).
-void BitArray_MergeArrayWithAnd(u32* aA, u32* aB, u32* aOut, u32 nBits) {
+// Keeps in destArray the bits that are set in both source arrays.
+void BitArray_MergeArrayWithAnd(u32* sourceArray1, u32* sourceArray2, u32* destArray, u32 numBits) {
     u32 i;
 
-    for (i = 0; i < (nBits + 31) >> 5; i++) {
-        aOut[i] = aA[i] & aB[i];
+    for (i = 0; i < (numBits + 31) >> 5; i++) {
+        destArray[i] = sourceArray1[i] & sourceArray2[i];
     }
 }
 
-void BitArray_ClearBit(u32* aBits, u32 n) {
-    aBits[n >> 5] &= ~(1 << (n & 31));
+void BitArray_ClearBit(u32* bitArray, u32 bit) {
+    bitArray[bit >> 5] &= ~(1 << (bit & 31));
 }
 
-// A bone's position, by bone id.
-void Character_GetBonePos(TCharacter* pChar, int nBone, f32* pPos) {
-    Character_GetBonePos_FromIndex(pChar, SKEL_GetBoneIDIndex(pChar->pSkeleton, nBone), pPos);
+void Character_GetBonePos(TCharacter* pCharacter, ReferencedBoneID boneID, f32* pos) {
+    Character_GetBonePos_FromIndex(pCharacter, SKEL_GetBoneIDIndex(pCharacter->pSkeleton, boneID), pos);
 }
 
-// The position of the bone at index nBone of the model (row 3 of its matrix) into pPos; a character
-// that is not a golfer (Character_IsHuman) gives index 1's instead. Nothing without a character.
-static void Character_GetBonePos_FromIndex(TCharacter* pChar, int nBone, f32* pPos) {
-    if (pChar != NULL) {
-        if (Character_IsHuman(pChar) == 0) {
-            nBone = 1;
+// The position of one of the model's bones. Anything but a golfer gives its bone 1 whichever is asked for.
+static void Character_GetBonePos_FromIndex(TCharacter* pCharacter, int boneIndex, f32* pos) {
+    if (pCharacter != NULL) {
+        if (!Character_IsHuman(pCharacter)) {
+            boneIndex = 1;
         }
-        LLMath_CopyVec(pChar->pSkeleton->pMatrices[nBone][3], pPos);
+        LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[boneIndex][3], pos);
     }
 }
 
-// True for a golfer: a character playing from animation slot 0 or 1 (skalib's clip banks). For the
-// other characters (the flagstick and the like) the bone getters give bone index 1's matrix
-// whatever bone is asked for (Character_GetBoneMatrix_FromIndex).
-u8 Character_IsHuman(TCharacter* pChar) {
-    if (pChar->nSlot >= 0 && pChar->nSlot < ANIM_SLOT_OTHER) {
+// Whether the character is a golfer, by the library its clips come from, and not the flag or another object.
+u8 Character_IsHuman(TCharacter* pCharacter) {
+    if (pCharacter->nSlot >= 0 && pCharacter->nSlot < ANIM_SLOT_OTHER) {
         return 1;
     }
     return 0;
 }
 
-// A bone's matrix by bone id; for a left-handed golfer the bone of the other side
-// (SKEL_GetBoneIDSwapIfLefty).
-f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pChar, int nBone))[4] {
-    return Character_GetBoneMatrix_FromIndex(pChar, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, nBone));
+// The matrix of a bone, or for a left-hander of the same bone on the body's other side.
+f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID))[4] {
+    return Character_GetBoneMatrix_FromIndex(pCharacter,
+                                             SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, boneID));
 }
 
-// The matrix of the bone at index nBone of the model; a character that is not a golfer
-// (Character_IsHuman) gives index 1's instead. NULL without a character.
-f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pChar, int nBone))[4] {
-    int n = nBone;
-    if (pChar == NULL) {
+// The matrix of one of the model's bones. Anything but a golfer gives its bone 1 whichever is asked for.
+f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pCharacter, int boneIndex))[4] {
+    if (pCharacter == NULL) {
         return NULL;
     }
-    if (Character_IsHuman(pChar) == 0) {
-        n = 1;
+    if (!Character_IsHuman(pCharacter)) {
+        boneIndex = 1;
     }
-    return pChar->pSkeleton->pMatrices[n];
+    return pCharacter->pSkeleton->pMatrices[boneIndex];
 }
 
-// A bone's matrix, by bone id.
-f32 (*Character_GetBoneMatrix(TCharacter* pChar, int nBone))[4] {
-    return Character_GetBoneMatrix_FromIndex(pChar, SKEL_GetBoneIDIndex(pChar->pSkeleton, nBone));
+f32 (*Character_GetBoneMatrix(TCharacter* pCharacter, ReferencedBoneID boneID))[4] {
+    return Character_GetBoneMatrix_FromIndex(pCharacter, SKEL_GetBoneIDIndex(pCharacter->pSkeleton, boneID));
 }
 
-// How far along the camera's view the character is still drawn: fMaxVisibleDist (200, or 100 for a
-// non-golfer) over the lens's field-of-view scale, so farther when zoomed in, and half that when
-// bSplitScreen. Past it Character_ClipTest marks the body out of view, and
-// Character_UpdateAnimation stops animating a character that is not a golfer.
-static f32 Character_ComputeMaxVisableDistance(TCharacter* pChar, int bSplitScreen) {
-    if (bSplitScreen != 0) {
-        return pChar->fMaxVisibleDist *
+// How far along the camera's view the character is drawn: farther when zoomed in, half as far in split
+// screen.
+static f32 Character_ComputeMaxVisableDistance(TCharacter* pCharacter, int bSplitScreen) {
+    if (bSplitScreen) {
+        return pCharacter->fMaxVisibleDist *
                (0.5f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
     }
-    return pChar->fMaxVisibleDist * (1.0f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
+    return pCharacter->fMaxVisibleDist *
+           (1.0f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
 }
 
-// A bone's position by bone id; for a left-handed golfer the bone of the other side
-// (SKEL_GetBoneIDSwapIfLefty).
-static void Character_GetBonePosSwapIfLefty(TCharacter* pChar, int nBone, f32* pPos) {
-    Character_GetBonePos_FromIndex(pChar, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, nBone), pPos);
+// The position of a bone, or for a left-hander of the same bone on the body's other side.
+static void Character_GetBonePosSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID, f32* pos) {
+    Character_GetBonePos_FromIndex(pCharacter, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, boneID), pos);
 }
 
-// True for a left-handed golfer: its model is mirrored, and bone ids looked up through
-// SKEL_GetBoneIDSwapIfLefty go through its second bone table.
-u8 Character_IsLeftHanded(TCharacter* pChar) {
-    return pChar->pSkeleton->bLeftHanded;
+u8 Character_IsLeftHanded(TCharacter* pCharacter) {
+    return pCharacter->pSkeleton->bLeftHanded;
 }
 
-// How far along the camera's view the character's shadow is still drawn: fMaxShadowDist (100, or 50
-// for a non-golfer) over the lens's field-of-view scale, and half that when bSplitScreen. Past it
-// Character_ClipTest marks the shadow out of view.
-static f32 Character_ComputeMaxVisableShadowDistance(TCharacter* pChar, int bSplitScreen) {
-    if (bSplitScreen != 0) {
-        return pChar->fMaxShadowDist *
+// How far along the camera's view the character's shadow is drawn, scaled as the character's distance is.
+static f32 Character_ComputeMaxVisableShadowDistance(TCharacter* pCharacter, int bSplitScreen) {
+    if (bSplitScreen) {
+        return pCharacter->fMaxShadowDist *
                (0.5f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
     }
-    return pChar->fMaxShadowDist * (1.0f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
+    return pCharacter->fMaxShadowDist *
+           (1.0f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
 }
 
-f32 (*Character_GetRootMatrix(TCharacter* pChar))[4] {
-    return Character_GetBoneMatrix(pChar, SKEL_BONE_ROOT);
+f32 (*Character_GetRootMatrix(TCharacter* pCharacter))[4] {
+    return Character_GetBoneMatrix(pCharacter, SKEL_BONE_ROOT);
 }
 
-// Character_ClipTest's answer for the character's shadow (a 3-unit sphere): 2 = out of view.
-int Character_GetShadowClipResult(TCharacter* pChar) {
-    return pChar->nShadowClipResult;
+// Where its shadow is in the camera's view, a CLIP_* value (Character_ClipTest).
+int Character_GetShadowClipResult(TCharacter* pCharacter) {
+    return pCharacter->nShadowClipResult;
 }
 
-// Character_ClipTest's answer for the character's body (its bounding sphere): 2 = out of view.
-int Character_GetClipResult(TCharacter* pChar) {
-    return pChar->nClipResult;
+// Where it is in the camera's view, a CLIP_* value (Character_ClipTest).
+int Character_GetClipResult(TCharacter* pCharacter) {
+    return pCharacter->nClipResult;
 }
 
-// Makes the golfer left-handed (bLeftHanded 1) or right-handed; the callers set the skeleton again
-// after it (Character_SetSkeleton).
-void Character_SetLeftHanded(TCharacter* pChar, u8 bLeftHanded) {
-    pChar->pSkeleton->bLeftHanded = bLeftHanded;
+// Makes the golfer left- or right-handed. The caller sets its skeleton up again after it
+// (Character_SetSkeleton).
+void Character_SetLeftHanded(TCharacter* pCharacter, u8 bLeftHanded) {
+    pCharacter->pSkeleton->bLeftHanded = bLeftHanded;
 }
 
-// The dot product of two 4-vectors.
-static f32 LLMath_DotProduct(f32* pA, f32* pB) {
-    return pA[0] * pB[0] + pA[1] * pB[1] + pA[2] * pB[2] + pA[3] * pB[3];
+static f32 LLMath_DotProduct(f32* A, f32* B) {
+    return A[0] * B[0] + A[1] * B[1] + A[2] * B[2] + A[3] * B[3];
 }
 
-// A bone id's index in the model's skeleton (SKEL_NO_BONE: the model has no such bone).
-// SKEL_GetBoneIDSwapIfLefty is the form that swaps sides for a left-hander.
-int SKEL_GetBoneIDIndex(TSkeleton* pModel, int nBone) {
-    return pModel->aBoneIndex[nBone];
+// A bone's place in the model, or SKEL_NO_BONE if the model lacks it.
+int SKEL_GetBoneIDIndex(TSkeleton* pSkeleton, ReferencedBoneID refID) {
+    return pSkeleton->aBoneIndex[refID];
 }
 
-// A bone id's index in the model's skeleton; while the model is left-handed (bLeftHanded) it goes
-// through aSwapIndex to the bone of the other side, so right-hand bone ids find the left hand's bones.
-int SKEL_GetBoneIDSwapIfLefty(TSkeleton* pModel, int nBone) {
-    if (pModel->bLeftHanded) {
-        return pModel->aSwapIndex[pModel->aBoneIndex[nBone]];
+// The same, but for a left-hander the same bone on the body's other side.
+int SKEL_GetBoneIDSwapIfLefty(TSkeleton* pSkeleton, ReferencedBoneID refID) {
+    if (pSkeleton->bLeftHanded) {
+        return pSkeleton->aSwapIndex[pSkeleton->aBoneIndex[refID]];
     }
-    return pModel->aBoneIndex[nBone];
+    return pSkeleton->aBoneIndex[refID];
 }
 
-// a - b into out (three floats)
-static asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
+// Takes src2 from src1 (x, y, z).
+static asm void LLMath_Subtract3(register f32* src1, register f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// in scaled by f into out (three floats)
-asm void LLMath_Scale3(register f32 f, register f32* pIn, register f32* pOut) {
+// Scales A by Amul (x, y, z).
+asm void LLMath_Scale3(register f32 Amul, register f32* A, register f32* dest) {
     nofralloc
-    fmr      f2, f
-    psq_l    f0, 0(pIn), 0, 0
-    psq_l    f1, 8(pIn), 1, 0
+    fmr      f2, Amul
+    psq_l    f0, 0(A), 0, 0
+    psq_l    f1, 8(A), 1, 0
     ps_muls0 f0, f0, f2
     ps_muls0 f1, f1, f2
-    psq_st   f0, 0(pOut), 0, 0
-    psq_st   f1, 8(pOut), 1, 0
+    psq_st   f0, 0(dest), 0, 0
+    psq_st   f1, 8(dest), 1, 0
     blr
 }
 
-// b + a into out (three floats)
-static asm void LLMath_Add3(register f32* pA, register f32* pB, register f32* pOut) {
+// Adds two vectors (x, y, z).
+static asm void LLMath_Add3(register f32* src1, register f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// a x b into out; out's fourth float is set to 0.
-asm void LLMath_CrossProduct3W0(register f32* pA, register f32* pB, register f32* pOut) {
+// The cross product of A and B; the result's w is set to 0.
+asm void LLMath_CrossProduct3W0(register f32* A, register f32* B, register f32* dest) {
     nofralloc
-    psq_l      f0, 0(pA), 0, 0
-    psq_l      f1, 4(pA), 0, 0
-    psq_l      f3, 0(pB), 0, 0
-    psq_l      f5, 4(pB), 0, 0
+    psq_l      f0, 0(A), 0, 0
+    psq_l      f1, 4(A), 0, 0
+    psq_l      f3, 0(B), 0, 0
+    psq_l      f5, 4(B), 0, 0
     ps_merge10 f2, f1, f0
     ps_merge10 f4, f3, f3
     ps_merge10 f3, f5, f3
@@ -3581,70 +3534,67 @@ asm void LLMath_CrossProduct3W0(register f32* pA, register f32* pB, register f32
     ps_merge11 f2, f4, f4
     ps_msub    f0, f1, f3, f0
     ps_sub     f4, f4, f2
-    psq_st     f0, 0(pOut), 0, 0
-    psq_st     f4, 8(pOut), 0, 0
+    psq_st     f0, 0(dest), 0, 0
+    psq_st     f4, 8(dest), 0, 0
     blr
 }
 
-// a - b into out (four floats)
-static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut) {
+// Takes src2 from src1 (all four floats).
+static asm void LLMath_Subtract(register f32* src1, register f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// b + a into out (four floats)
-static asm void LLMath_Add(register f32* pA, register f32* pB, register f32* pOut) {
+// Adds two vectors (all four floats).
+static asm void LLMath_Add(register f32* src1, register f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// The lens's field-of-view scale, tan(fov / 2) / tan(30 degrees) (GoCamera.c): 1 for a 60-degree
-// lens, smaller when zoomed in. Visibility and camera distances are scaled by it.
-f32 CA_fGetCameraFieldOfViewRatio(CA_SCamera* pLens) {
-    return pLens->fFovScale;
+// How wide the lens sees next to one of 60 degrees: 1 for that one, less when zoomed in.
+f32 CA_fGetCameraFieldOfViewRatio(CA_SCamera* spCamera_p) {
+    return spCamera_p->fFovScale;
 }
 
-// The current render camera's lens.
 CA_SCamera* RC_spGetCurrentRenderCtxCamera(void) {
     return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 
-// The time into the clip of the given tag, 0 when the clip has none.
-f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 tag) {
+// When in the clip a tag comes, or 0 if the clip lacks it.
+f32 SKA_GetTagTime(TSkeletonAnimation* pSKA, u64 tag) {
     int i;
 
-    for (i = 0; i < pBlend->nTags; i++) {
-        if (pBlend->pTags[i].uId == tag) {
-            return pBlend->pTags[i].fTime;
+    for (i = 0; i < pSKA->nTags; i++) {
+        if (pSKA->pTags[i].uId == tag) {
+            return pSKA->pTags[i].fTime;
         }
     }
     return 0.0f;
 }
 
-// Sets an animation player's time scale (TSKATime.fTimeScale): 1 plays at normal speed, the
-// swing's hold at the top uses 0.008.
-void SKATime_SetTimeScale(TSKATime* pTime, f32 fTimeScale) {
-    pTime->fTimeScale = fTimeScale;
+// 1 is normal speed.
+void SKATime_SetTimeScale(TSKATime* pTime, f32 scale) {
+    pTime->fTimeScale = scale;
 }
 
-// Byte-swaps nCount records laid out as pFormat's nFields fields from *ppSrc to *ppDst; both
-// pointers are left after the last record.
+// Copies nCount records from *ppSrc to *ppDst, reversing the bytes of each of their values, and moves both
+// past them. pFormat has the nFields fields of a record.
 void ByteSwap_Records(void** ppSrc, void** ppDst, SwapField* pFormat, int nFields, int nCount) {
     SwapField* pField;
     int i;
@@ -3661,19 +3611,18 @@ void ByteSwap_Records(void** ppSrc, void** ppDst, SwapField* pFormat, int nField
     }
 }
 
-// Byte-swaps an animation library in place and links it: the header, the records after it, each
-// record's entries after those, then each entry's data (each start rounded up to 4 bytes).
-// *pnSize gets the library's size.
-MtaLib* MtaLib_SwapAndLink(MtaLib* pArg, s32* pnSize) {
+// Turns a little-endian morph library to the GameCube's byte order, in place, and sets the pointers inside
+// it (MtaLib_Link, in mtalib.c, sets those of one that is already in that order). *pnSize gets its size.
+MtaLib* MtaLib_SwapAndLink(MtaLib* pData, s32* pnSize) {
     MtaLib* pLib;
-    SwapField aHeader[10] = {
+    SwapField aLibFields[10] = {
         { 16, 1 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 2, 2 }, { 6, 1 },
         { 4, 4 },
     };
-    SwapField aRecord[5] = {
+    SwapField aRecordFields[5] = {
         { 16, 1 }, { 16, 1 }, { 4, 4 }, { 4, 4 }, { 4, 4 },
     };
-    SwapField aEntry[11] = {
+    SwapField aEntryFields[11] = {
         { 16, 1 }, { 16, 1 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 }, { 4, 4 },
         { 4, 4 }, { 8, 4 },
     };
@@ -3686,27 +3635,29 @@ MtaLib* MtaLib_SwapAndLink(MtaLib* pArg, s32* pnSize) {
     int j;
     MtaEntry* pEntry;
     int nPad;
-    MtaRecord* pRecord2;
+    MtaRecord* pLinkedRecord;
 
-    pSrc = pDst = pArg;
-    ByteSwap_Records(&pSrc, &pDst, aHeader, 10, 1);
-    pRecords = (MtaRecord*)(pArg + 1);
+    pSrc = pDst = pData;
+    ByteSwap_Records(&pSrc, &pDst, aLibFields, sizeof(aLibFields) / sizeof(aLibFields[0]), 1);
+    pRecords = (MtaRecord*)(pData + 1);
     pSrc = pDst = pRecords;
-    ByteSwap_Records(&pSrc, &pDst, aRecord, 5, pArg->nRecords);
-    pArg->pRecords = pRecords;
-    nOffset = sizeof(MtaLib) + pArg->nRecords * sizeof(MtaRecord);
+    ByteSwap_Records(&pSrc, &pDst, aRecordFields, sizeof(aRecordFields) / sizeof(aRecordFields[0]),
+                     pData->nRecords);
+    pData->pRecords = pRecords;
+    nOffset = sizeof(MtaLib) + pData->nRecords * sizeof(MtaRecord);
     // fake match: pLib is set in the loop's condition, to the same value every time
-    for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++) {
+    for (i = 0; i < (pLib = (MtaLib*)(void*)pData)->nRecords; i++) {
         pRecord = &pLib->pRecords[i];
         pSrc = pDst = (u8*)pLib + nOffset;
-        ByteSwap_Records(&pSrc, &pDst, aEntry, 11, pRecord->nEntries);
+        ByteSwap_Records(&pSrc, &pDst, aEntryFields, sizeof(aEntryFields) / sizeof(aEntryFields[0]),
+                         pRecord->nEntries);
         pRecord->pEntries = (MtaEntry*)((u8*)pLib + nOffset);
         nOffset += pRecord->nEntries * sizeof(MtaEntry);
     }
     for (i = 0; i < pLib->nRecords; i++) {
-        pRecord2 = &pLib->pRecords[i];
-        for (j = 0; j < pRecord2->nEntries; j++) {
-            pEntry = &pRecord2->pEntries[j];
+        pLinkedRecord = &pLib->pRecords[i];
+        for (j = 0; j < pLinkedRecord->nEntries; j++) {
+            pEntry = &pLinkedRecord->pEntries[j];
             pEntry->pData = (u8*)pLib + nOffset;
             nOffset += pEntry->nBytes;
             nPad = nOffset % 4;
