@@ -734,7 +734,8 @@ void  LI_vApplyLightingEnvironment(struct LI_SLightingEnvironment* spLightingEnv
 
 // SKN_DrawCharacter's uFlags.
 #define SKIN_DRAW_SHADOW       2        // only the "shadow" parts
-#define SKIN_DRAW_LIGHT_SET_3  4        // lit by LF_ENV_DEFAULT, not by the course's lighting
+#define SKIN_DRAW_LIGHT_SET_3  4        // lit by LF_ENV_DEFAULT, not by the course's lighting;
+                                        // Character_RenderAll then draws golfers only
 
 // SKN_DrawBoneTri's triangles: per view a mesh object and three vertices' positions, texture
 // coordinates, colors and indices.

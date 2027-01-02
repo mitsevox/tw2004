@@ -514,11 +514,12 @@ void GO_vCloseStartup(void) {
     GO_vCloseModules();
 }
 
-// Whether the main loop ends now, so that the next game type can start. gSession.nExitMode is
-// EXITMODE_RESET once the console is to be reset. A round ends when its end was asked for or another
-// hole is queued. In the demo set-up (SESSION_DEMO_SETUP) it also ends when the demo's two minutes are
-// up, and a button starts them over; a demo (bDemo) ends at any button instead. The menus end when
-// the interface has closed.
+// Whether the main loop ends now, so that the next game type can start. Every game type's loop ends once
+// the console is to be reset (EXITMODE_RESET). A round also ends when its end was asked for (bEndLoop) or
+// another hole is queued, and the demo round (bDemo) at any button. The menus also end when the interface
+// has closed. The start-up screens also end when that was asked for, and the screen is darkened first.
+// Nothing turns on the E3 demo set-up (SESSION_DEMO_SETUP), in which a round would end after two minutes
+// as well, started over by any button in a player's round.
 static u8 GO_vSwitchGameMode(void) {
     u8 return_value = 0;
 
@@ -560,7 +561,9 @@ static u8 GO_vSwitchGameMode(void) {
 }
 
 // Whether the golfer a view follows is drawn in it: in practice, unless the ball is being placed; in
-// the other modes, not while paused, nor in speed golf while nSGFlags has PLAYER_SG_RUNNING or 0x02000000.
+// the other modes, not while the game is paused, nor in two of the speed golf modes while the golfer runs
+// to the ball (the view is first person), nor, in the one played for points, once the hole is over for
+// that player.
 static u8 GO_drawCharacterInViewPortTest(int viewport) {
     int PlayerID = ViewController_GetActivePlayerNumber(viewport);
 
@@ -572,17 +575,18 @@ static u8 GO_drawCharacterInViewPortTest(int viewport) {
     }
     if ((GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode)
         && ((gPlayers[PlayerID].nSGFlags & PLAYER_SG_RUNNING)
-            || (gPlayers[PlayerID].nSGFlags & 0x02000000))) {
+            || (gPlayers[PlayerID].nSGFlags & PLAYER_SG_HOLE_OVER))) {
         return 0;
     }
     return 1;
 }
 
 // A round's frame: everything that moves is updated, then each open view is drawn, then what covers
-// the whole screen. Views 0 and 1 are the players' and show the course; the other views are extra
-// ones that show only golfers.
+// the whole screen. Views 0 and 1 are the players' and show the course. Views 2 and 3 would show the
+// golfers without it, but they are never drawn: GM_InitForHole turns them off before each hole, and
+// nothing turns them back on.
 static void GO_vRenderInGame(void) {
-    int i;
+    int j;
     s32 viewport;
     int currentState;
     int playerNum;
@@ -601,8 +605,8 @@ static void GO_vRenderInGame(void) {
     DynObj_UpdateDynamicObjects();
     FstPart_UpdateAll(gSession.fFrameTime);
     Shadow_StartFrame();
-    for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
-        viewport = gGOViewDrawOrder[i];
+    for (j = 0; j < VIEWCONTROLLER_NUM_VIEWS; j++) {
+        viewport = gGOViewDrawOrder[j];
         if (!ViewController_IsActive(viewport)) continue;
         currentState = GOLFERSTATE_GetCurrentState(ViewController_GetActivePlayerNumber(viewport));
         GO_RunViewStartHooks();
@@ -637,9 +641,11 @@ static void GO_vRenderInGame(void) {
                 }
             }
         }
-        // hide this view's golfer while the view is drawn
+        // a view that does not draw its golfer hides the golfer until the characters and their shadows are
+        // drawn
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags |= 1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags |=
+                CHARACTER_HIDDEN;
         }
         for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
             Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
@@ -651,21 +657,23 @@ static void GO_vRenderInGame(void) {
         GO_RunViewResumeHooks();
         Character_PreRenderAll();
         SKN_DrawBoneTris(viewport);
-        // the shadow of each golfer whose shadow is in view and who is neither asleep (0x40) nor hidden (1)
+        // The shadow of the golfer the view follows is drawn into the shadow texture here, and laid on the
+        // ground once the characters are drawn, when it is in view, unless the golfer is hidden or not drawn
+        // or the view's camera leaves the golfer out. Character_ClipTest puts every other golfer out of view.
         if (!gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
                 if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_HIDDEN)) {
                     Shadow_DrawCharacterIntoTexture(gPlayers[playerNum].pCharacterAnim,
                                                     SHADOW_MESH_GOLFERS, 0);
                 }
             }
         }
         if (viewport >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {
-            Character_RenderAll(4);     // golfers only
+            Character_RenderAll(SKIN_DRAW_LIGHT_SET_3);
         } else {
             Character_RenderAll(0);
         }
@@ -674,8 +682,8 @@ static void GO_vRenderInGame(void) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
                 if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_HIDDEN)) {
                     Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, SHADOW_MESH_GOLFERS, 0);
                 }
             }
@@ -691,24 +699,26 @@ static void GO_vRenderInGame(void) {
             SW_vUIRender3D(ViewController_GetActivePlayerNumber(viewport));
         }
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &= ~1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &=
+                ~CHARACTER_HIDDEN;
         }
         if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Grass_Draw();
         }
         PostFx_DrawScreenDimming(viewport);
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
-            Ter_DrawPostDrawPatches();
+            Ter_AddPostDrawTerrainToDisplayList();
         }
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
-            Ter_DrawPostDrawObjects();
+            Ter_AddNearbyObjectsToDisplayList();
         }
         GO_RunViewSuspendHooks();
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             TARGET_RenderMarker(ViewController_GetActivePlayerNumber(viewport));
         }
         GO_RunViewResumeHooks();
-        // the sun glows when it is dry, and through the last of the rain
+        // The glows are updated and drawn when it is dry, and in the rain on the last hole of its spell. None
+        // shows: nothing draws the sun's flare, and nothing adds to the other glows.
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS
             && (!Weather_IsRaining() || (Weather_IsRaining() && Weather_IsLastHoleOfSpell()))) {
             GLW_vUpdateGlows(viewport);
@@ -755,8 +765,9 @@ static void GO_vRenderStartup(void) {
     PostFx_DrawPostFx();
 }
 
-// The front end's frame: the menu golfers' two drawing phases go behind and in front of the
-// interface.
+// The front end's frame. The menu golfer ends up over the interface. On the screens that show the golfers in
+// turn, the golfer is first drawn before the interface, copied into a texture and cleared off the screen
+// again, and the copy is laid over the interface; on the others the golfer is drawn straight over it.
 static void GO_vRenderFE(void) {
     u8 bRenderGolfer;
 
@@ -790,14 +801,16 @@ static void GO_vRenderFE(void) {
     Gba_UpdateLinkState();
 }
 
-// The main loop, until GO_vSwitchGameMode says to stop or the game is being left (GAMESTATE_QUIT).
-// A frame's time is how far the game's counter moved since the last frame, at most four frames (a
-// negative reading counts as four). The counter stands still while the game is paused, and only
-// runs in a round: in the front end and the start-up screens the time is 0.
+// The main loop, until GO_vSwitchGameMode says to stop. It would also stop if the game were being left,
+// but no code sets GAMESTATE_QUIT.
+// A frame's time starts as how far the game's counter moved since the last frame, at most four frames (a
+// negative reading counts as four). GameEffects_AdjustTimeRate rounds that to whole frames (past
+// three and a half, to one) and speeds it up or slows it down, and a camera that freezes time makes it 0.
+// The counter stands still while the game is paused, and only runs in a round: in the front end and the
+// start-up screens the time is 0.
 void GO_vRunMainLoop(void) {
     u64 uLast = TI_sReadCounter(TI_COUNTER_GAME);
     u64 uNow;
-    f32 fTime;
 
     TI_sReadCounter(TI_COUNTER_REALTIME);
     while (!GO_vSwitchGameMode()) {
@@ -809,9 +822,8 @@ void GO_vRunMainLoop(void) {
         GO_vSwapAllBuffers();
         Displ_FrameStart();
         uNow = TI_sReadCounter(TI_COUNTER_GAME);
-        // fake match: the (f64) only adds a rounding back to float before the comparisons
-        fTime = (f64)(gSession.fFrameTime = TI_fConvertTimeDifToSeconds(uNow, uLast));
-        if (fTime > 4.0f * FRAME_TIME || fTime < 0.0f) {
+        gSession.fFrameTime = TI_fConvertTimeDifToSeconds(uNow, uLast);
+        if (gSession.fFrameTime > 4.0f * FRAME_TIME || gSession.fFrameTime < 0.0f) {
             gSession.fFrameTime = 4.0f * FRAME_TIME;
         }
         TI_sReadCounter(TI_COUNTER_REALTIME);
@@ -829,8 +841,8 @@ void GO_vRunMainLoop(void) {
             uLast = uNow;
             gSession.nFrameCount = (u32)gSession.nFrameCount16ths >> 4;
             gSession.fSecondTimer += gSession.fFrameTime;
-            if (gSession.fSecondTimer >= 1.0f) {     // event 0x1A goes out once a second
-                EVENT_Trigger(0xFF, 0x1A, NULL, -1);
+            if (gSession.fSecondTimer >= 1.0f) {
+                EVENT_Trigger(EVENT_NO_PLAYER, kEventID_Idle, NULL, -1);
                 gSession.fSecondTimer = 0.0f;
             }
         }
@@ -903,7 +915,8 @@ void GO_vRunMainLoop(void) {
     }
 }
 
-// Draws one frame of the current game type, for a loop that waits outside the main loop.
+// Draws one frame of the current game type, for the loop that waits while the disc is changed. The menus
+// do not wait there, so the front end's frame is never drawn from here.
 void GO_DrawGameTypeFrame(void) {
     if (gSession.nGameType == GAMESTATE_STARTUP) {
         GO_vRenderStartup();
@@ -916,7 +929,7 @@ void GO_DrawGameTypeFrame(void) {
     GO_vRenderFE();
 }
 
-// Sets the depth the menu UI is drawn at, when there is one.
+// Sets the depth the interface's polygons and arcs are drawn at, when there is an interface.
 static void GO_SetUIDrawDepth(f32 fDepth) {
     if (gpFrontEnd != NULL) {
         gpFrontEnd->fDrawDepth = fDepth;
@@ -1089,8 +1102,8 @@ static void GO_RunViewStartHooks_Empty(void) {
 static void GO_RunFrameStartHooks_Empty(void) {
 }
 
-// Whether this is the last hole of a spell of weather. With the weather option at 2 the weather
-// changes during a round: each spell lasts nSpellLength holes, and nSpellHole counts them.
+// Whether this is the last hole of a spell of weather. With WEATHER_OPTION_CHANGING the weather changes
+// during a round: each spell lasts nSpellLength holes, and nSpellHole counts them.
 static u8 Weather_IsLastHoleOfSpell(void) {
     int bLast = 0;
 
@@ -1106,7 +1119,8 @@ static void GO_UpdateSunFlareAfterFrame(void) {
     SF_vDownloadZBufferData();
 }
 
-// Seconds between two time-base readings (40.5 million ticks a second).
-f32 TI_fConvertTimeDifToSeconds(u64 uNow, u64 uLast) {
-    return (1.0f / 40500000.0f) * (s32)(uNow - uLast);
+// Seconds from the second time-base reading to the first (40.5 million ticks a second). Only 32 bits of
+// the difference are used, so one of more than 53 seconds comes out wrong.
+f32 TI_fConvertTimeDifToSeconds(u64 sTimeValue1_p, u64 sTimeValue2_p) {
+    return (1.0f / 40500000.0f) * (s32)(sTimeValue1_p - sTimeValue2_p);
 }
