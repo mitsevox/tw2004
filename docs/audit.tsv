@@ -11,7 +11,6 @@ AudLock.c	done	4ed54ddb	claude-review
 AudMic.c	done	53562671	claude-review
 AudReverb.c	done	3f00e6af	claude-review
 AudSession.c	done	6797a139	claude-review
-Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
 CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
@@ -162,6 +161,7 @@ NGC/EASB/llEASB.c	done	bb89cd68	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
+Physics.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review

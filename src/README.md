@@ -15,7 +15,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 | The entry point | `main()` in `Main.c`: the boot list, `GoEntry.c`'s loop, the shutdown list |
 | The game's state machine | `GoEntry.c` `MA_vMain`: a switch on `gSession.nGameType` (table below) |
 | One frame | `gomainloop.c`: `GO_vRunMainLoop` is the frame loop, `GO_DrawGameTypeFrame` picks the game type's frame, `GO_vRenderInGame` draws a round's frame, the `GO_Run*Hooks` functions run the shader types' hooks at each point of a frame |
-| A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Ball.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
+| A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Physics.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
 | A round's rules | `GameModeCore.c` `GM_SetModeType` fills `gpGame`'s callbacks (`GameState`, `include/golfer.h`) with defaults, then calls the game mode's own setup (`GameMode*.c`) |
 | The menus | `uiProcessInterface.c` runs the UI; the screens run on EA's UI Studio library (`UIStudio.c` is the core, `UISStack.c` `UISStackProcess` the script interpreter); menu messages land in `FE_MessageTable.c`, a round's in `GameUICommands.c` |
 | Loading anything from disc | `UStream.c` (the chunked `.hog`/`.gcb` streamer; `docs/game/formats/ctrl-container.md`), handlers registered per chunk type, file lists in `StreamManager.c` |
@@ -240,14 +240,14 @@ Also here by subject: `GoTerrain.c` (drawing it), `GoGrass.c`, `GoHoleLoader.c` 
 
 ### Ball physics
 
-The ball's flight, bounce and roll, in yards and seconds, against the surface table.
+The ball's flight, bounce and roll, in yards and ticks of 1/60 s, against the surface table.
 
 | File | Name | What it is |
 |---|---|---|
 | MaterialTypes.c | T6/T7 | the surface table `gSurfaceTypes` and a surface's row in it (`MaterialTypes_getMaterialID`) |
-| Ball.c | ours | flight, roll, collision, the cup, simulation (`Physics_*`, `Ball_*`) |
+| Physics.c | T6/T7 | the strike, flight, roll, collision, the cup, simulation (`Physics_*`, `Ball_*`) |
 | Wind.c | T7 | the wind |
-| DynObjBallHit.c | ours | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Ball.c) |
+| DynObjBallHit.c | ours | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Physics.c) |
 
 ### Golfers
 

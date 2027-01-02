@@ -295,14 +295,15 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
     } else if (gPlayers[nPlayer].ball.nLie == LIE_TEE_e) {
         DynObj_TeeAdd(gPlayers[nPlayer].ball.vPos, nPlayer, 0);
     }
-    if (gPlayers[nPlayer].ball.nState != 0 && gPlayers[nPlayer].ball.nCollideCount == 0) {
+    if (gPlayers[nPlayer].ball.nState != PHYSICS_BALLSTATE_BallDead_e
+        && gPlayers[nPlayer].ball.nCollideCount == 0) {
         nSteps = GameEffects_BallUpdatesThisFrame(nPlayer);
         Physics_SetSimulating(1);
         for (i = 0; i < nSteps; i++) {
-            Physics_Simulate(&gPlayers[nPlayer].ball, 20);
+            Physics_Simulate(&gPlayers[nPlayer].ball, BALL_STEP_SIMU_TICKS);
         }
         Physics_SetSimulating(0);
-    } else if (gPlayers[nPlayer].ball.nState != 0) {
+    } else if (gPlayers[nPlayer].ball.nState != PHYSICS_BALLSTATE_BallDead_e) {
         Physics_DropBall(&gPlayers[nPlayer].ball, gPlayers[nPlayer].ball.vPos);
     }
     if (!PLR_IsAIPlayer(nPlayer)) {
@@ -315,7 +316,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
             }
         }
     } else {
-        if (gPlayers[nPlayer].ball.nState == 0 && !bInHand) {
+        if (gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallDead_e && !bInHand) {
             AIBrain_Think(nPlayer, NULL, 0, CPU_TOLERANCE);
         }
         if (!Lessons_IsRunning() && Input_AnyPadPressed(Input_uiMap(INPUT_ANY, 0))) {
@@ -397,8 +398,8 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
     GUI_UpdateShotUIData();
     pBall = &gPlayers[nPlayer].ball;
     Mem_cpy(&gPlayers[nPlayer].estimatedBall, pBall, sizeof(Ball));
-    gPlayers[nPlayer].estimatedBall.nState = 1;
-    gPlayers[nPlayer].ball.nState       = 0;
+    gPlayers[nPlayer].estimatedBall.nState = PHYSICS_BALLSTATE_BallWaiting_e;
+    gPlayers[nPlayer].ball.nState       = PHYSICS_BALLSTATE_BallDead_e;
     GameEffects_ResetGameEffectSettings();
     SW_vInitSwing(nPlayer);
     gPlayers[nPlayer].tcsInitialized = 1;
@@ -726,7 +727,7 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
         GameEffects_ResetGameEffectTimeSettings();
     }
     GameEffects_SetSuperSlowMo(1, GolfCamera_ReplaySwingSpeed(pV), nPlayer);
-    gPlayers[nPlayer].ball.nState = 0;
+    gPlayers[nPlayer].ball.nState = PHYSICS_BALLSTATE_BallDead_e;
     if (gSession.bReplay != 0) {
         GUI_ShowReplayLogo(1);
     }
@@ -1016,7 +1017,8 @@ static void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
         }
     }
     nSteps = GameEffects_BallUpdatesThisFrame(nPlayer);
-    if (gPlayers[nPlayer].estimatedBall.nState == 1 || gPlayers[nPlayer].estimatedBall.nState == 5) {
+    if (gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
+        || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
         if (CameraController_IsFadeDone(
                 ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]))) {
             GOLFERSTATE_Pop(nPlayer);
@@ -1029,9 +1031,10 @@ static void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
     }
     for (i = 0; i < nSteps; i++) {
         Physics_SetSimulating(1);
-        Physics_Simulate(&gPlayers[nPlayer].estimatedBall, 20);
+        Physics_Simulate(&gPlayers[nPlayer].estimatedBall, BALL_STEP_SIMU_TICKS);
         Physics_SetSimulating(0);
-        if (gPlayers[nPlayer].estimatedBall.nState == 1 || gPlayers[nPlayer].estimatedBall.nState == 5) {
+        if (gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
+            || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
             if (!CameraController_IsFadeOn(
                     ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]))) {
                 CameraController_FadeOut(
@@ -1060,7 +1063,7 @@ static void STATEFUNC_GreenWatchRollExit(int nPlayer) {
     int nView;
     Mem_cpy(&gPlayers[nPlayer].estimatedBall, &gPlayers[nPlayer].ball, sizeof(Ball));
     gPlayers[nPlayer].estimatedBall.nPlayer = -1;     // nobody's ball
-    gPlayers[nPlayer].estimatedBall.nState = 1;      // stopped
+    gPlayers[nPlayer].estimatedBall.nState = PHYSICS_BALLSTATE_BallWaiting_e;
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SWING, nPlayer, nView);
@@ -1228,7 +1231,7 @@ void STATEFUNC_SimulateInit(int nPlayer) {
 
     pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     p  = &gPlayers[nPlayer];
-    if (gSession.bReplay != 0 && p->estimatedBall.nState == 0) {
+    if (gSession.bReplay != 0 && p->estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e) {
         Emotion_PostShotUpdate(nPlayer, 1);
     } else {
         Mem_cpy(&p->estimatedBall, &p->ball, sizeof(Ball));
@@ -1279,9 +1282,10 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
     }
     if (!CameraController_bIsDelayCounterOn(pV)) {
         s32* pState = &gPlayers[nPlayer].ball.nState;
-        if (*pState == 1 || *pState == 5 || *pState == 0) {
-            if (*pState != 5) {
-                *pState = 0;
+        if (*pState == PHYSICS_BALLSTATE_BallWaiting_e || *pState == PHYSICS_BALLSTATE_BallOutOfBounds_e
+            || *pState == PHYSICS_BALLSTATE_BallDead_e) {
+            if (*pState != PHYSICS_BALLSTATE_BallOutOfBounds_e) {
+                *pState = PHYSICS_BALLSTATE_BallDead_e;
             }
             if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) {
                 gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
@@ -1324,8 +1328,8 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) &&
             (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED && !GUI_IsAwardUIAnimating() &&
             !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)) {
-            if (gPlayers[nPlayer].estimatedBall.nState != 0) {
-                gPlayers[nPlayer].estimatedBall.nState = 1;
+            if (gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e) {
+                gPlayers[nPlayer].estimatedBall.nState = PHYSICS_BALLSTATE_BallWaiting_e;
             }
             if (GolfCamera_IsMatrixCamActive()) {
                 GolfCamera_DisableMatrixCam();
@@ -1780,7 +1784,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
                     fSpeed = fSpeed / 2.0f;
                     Character_ResetTag(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP);
                     gPlayers[nPlayer].estimatedBall.bHoled = 0;
-                    Physics_ThrowBall(&p->estimatedBall, vDir, fSpeed, pB->vPos);
+                    Physics_ThrowBall(&p->estimatedBall, fSpeed, vDir, pB->vPos);
                 }
             }
         }
@@ -1789,13 +1793,15 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
             f32 fT4 = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_PICKED_UP);
             if (Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_RELEASED) > fT4) {
                 s32 nState = gPlayers[nPlayer].estimatedBall.nState;
-                if (nState != 1 && nState != 5 && nState != 0) {
+                if (nState != PHYSICS_BALLSTATE_BallWaiting_e
+                    && nState != PHYSICS_BALLSTATE_BallOutOfBounds_e
+                    && nState != PHYSICS_BALLSTATE_BallDead_e) {
                     Player* p;
                     Ball*   pKept;
                     Physics_SetSimulating(1);
                     p     = &gPlayers[nPlayer];
                     pKept = &p->estimatedBall;
-                    Physics_Simulate(pKept, 20);
+                    Physics_Simulate(pKept, BALL_STEP_SIMU_TICKS);
                     vec4flt_Copy3(pKept->vPos, p->ball.vPos);
                     Physics_SetSimulating(0);
                 }

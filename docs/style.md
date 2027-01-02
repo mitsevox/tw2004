@@ -321,7 +321,7 @@ Code that isn't EA's
 | **B1.** A plain-C copy of a function for a port (`#ifdef __MWERKS__ ... #else`) | Only the code EA shipped |
 | **B2.** An invented filler function | Removed if the match holds without it; otherwise tagged as a trick |
 | **B3.** `asm` or a `#pragma` that only pins the compiler | C, or tagged as a trick |
-| **B4.** Per-file copies of one helper (`Ball_Vec3Add`, `BreakLine_Vec3Add`) | One definition, in the header where EA kept it |
+| **B4.** Per-file copies of one helper (`LLMath_Add3`, `BreakLine_Vec3Add`) | One definition, in the header where EA kept it |
 | **B5.** A compiler trick with no tag, or a tag (and justification) on plain C | A trick gets a one-line `fake match:`; plain C loses the tag and the comment |
 
 Names

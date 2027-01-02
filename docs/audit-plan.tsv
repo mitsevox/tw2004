@@ -87,11 +87,11 @@ order	area	file	task	scope	state
 80	Ball physics	Wind.c	pass	the whole file	done
 81	Ball physics	DynObjBallHit.c	pass	the whole file	done
 82	Ball physics	MaterialTypes.c	pass	the whole file	done
-83	Ball physics	Ball.c	chunk 1/4	Ball_NoGround .. Physics_GetShotData	open
-84	Ball physics	Ball.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	open
-85	Ball physics	Ball.c	chunk 3/4	Ball_SpinKeep .. Physics_SetBallPosition	open
-86	Ball physics	Ball.c	chunk 4/4	Physics_InitBall .. Ball_Vec3Negate	open
-87	Ball physics	Ball.c	whole-file review	the whole file	open
+83	Ball physics	Physics.c	chunk 1/4	Physics_IsNoGround .. Physics_GetShotData	done
+84	Ball physics	Physics.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	done
+85	Ball physics	Physics.c	chunk 3/4	Physics_GetSpinShare .. Physics_SetBallPosition	done
+86	Ball physics	Physics.c	chunk 4/4	Physics_InitBall .. LLMath_Negate3	open
+87	Ball physics	Physics.c	whole-file review	the whole file	open
 88	Golfers	statemain.c	pass	the whole file	done
 89	Golfers	StateGolfer.c	pass	the whole file	done
 91	Golfers	AI_Core.c	pass	the whole file	done

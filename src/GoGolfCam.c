@@ -1956,7 +1956,7 @@ void GolfCamera_InitBallFlightCamera(View* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     pView->script.bFairwayFix = 0;
     nLie = gPlayers[nPlayer].ball.nLie;
-    if (gSession.bReplay && gPlayers[nPlayer].estimatedBall.nState == 0) {
+    if (gSession.bReplay && gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e) {
         // a replay whose look-ahead ball has stopped: the distance that ball went
         if (gPlayers[nPlayer].estimatedBall.nSurface >= 0) {
             nClass = gSurfaceTypes[gPlayers[nPlayer].estimatedBall.nSurface].lieID;
@@ -2103,7 +2103,7 @@ void GolfCamera_ProcessBallFlightCamera(View* pView, int nPlayer) {
         if (gSession.bReplay || PLR_IsAIPlayer(nPlayer)) {
             if (gPlayers[nPlayer].club == 25) {
                 pShot = StaticCam_ChooseScript(nPlayer, STATICCAM_EVENT_PUTT, 0, pView->script.pShot);
-            } else if (gPlayers[nPlayer].ball.nState == 2) {
+            } else if (gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallFlying_e) {
                 if (gPlayers[nPlayer].ball.nCollideCount > 0) {
                     pShot = StaticCam_ChooseScript(nPlayer, STATICCAM_EVENT_BALL_BOUNCED, 0,
                                                    pView->script.pShot);

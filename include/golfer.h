@@ -75,7 +75,7 @@ typedef enum ViewPlacement_t {
 
 // A CPU shot's shape, from the authored aim point. The rehearsal compensates each one when it
 // fails: the curves by turning the aim 1 or 2 degrees, the trajectories by 5 yards of distance.
-// High/low pick gTrajLoft's +5 / -5 degrees (EXPERT_ChooseStance).
+// High/low pick gStanceLoft's +5 / -5 degrees (EXPERT_ChooseStance).
 typedef enum ShotShape_t {
     AI_SHOT_SHAPE_NORMAL = 0,
     AI_SHOT_SHAPE_FADE = 1,     // swing path x +0.02
