@@ -933,7 +933,7 @@ The fixes that come up most often. Each points to its full entry below.
   whose cases store through a pointer and `return`, the inner switch has no default and falls into
   the outer one; a helper that returns the value put it in another float register.
 - **[verified] Repeated small expressions can be inline helpers.** `(f32)(1 - pBall->n84)`, used
-  twice, matched as a one-line `static inline` (`Ball_SpinKeep`, `fn_800539F8`); a value scaled
+  twice, matched as a one-line `static inline` (`Physics_GetSpinShare`, `fn_800539F8`); a value scaled
   in place (`x = pBall->sideSpinOverride; x *= k;`) matched where `pBall->sideSpinOverride * k` did not.
 - **[observed] `mr r0, r3; ...; mr rN, r0` around a call's result** (the value passing through r0
   before its home register) is the mark of an inlined helper's return value. Seen in SW_vUIUpdateIK with

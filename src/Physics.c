@@ -2054,11 +2054,11 @@ void Physics_InitShotData(Ball* pBall) {
     pBall->fClosest = Physics_GetDistanceToCup(pBall->vPos);
 }
 
-// The pull of the cup on a rolling ball within 5.5 in of the pin that has not gone past it, for a shot from
-// 6 in or more. A ball heading within 30 degrees of the cup, or within 3.5 in of it whatever its heading, is
-// drawn toward it, but not sped up along an axis on which it already moves faster than 1 mph. Over the cup
-// (within 2.25 in) there is no pull; there a ball faster than 0.75 mph and off line loses speed, up to 67%
-// at the edge: the lip.
+// The pull of the cup on a rolling ball within 5.5 in of the pin, for a shot from 6 in or more. It ends once
+// the ball has come as far from where it was hit as 1.5 in short of the cup. A ball heading within 30 degrees
+// of the cup, or within 3.5 in of it whatever its heading, is drawn toward it, but not sped up along an axis
+// on which it already moves faster than 1 mph. Within 2.25 in there is no pull; there a ball faster than
+// 0.75 mph and off line loses speed, up to 67% at the edge: the lip.
 static void Physics_ApplySuperSucka(Ball* pBall, f32 deltaTime) {
     f32 cupPosition[3];
     f32 distance;
@@ -2137,7 +2137,7 @@ static void Physics_BallRolling(Ball* pBall, f32 deltaTime) {
     Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), Nt, pBall->vVel);
 
     // The torque of the ball's weight about the point it rolls on, its part along the path, and how far
-    // that turns the spin, and the path with it, in a tick.
+    // that turns the spin, and the path with it, in a tick. The turn is made once, whatever deltaTime is.
     Vec3_Scale(-REAL_BALL_RADIUS, surfaceNormal, R);
     torqueX = -(BALL_MASS * BALL_GRAVITY) * R[2];
     torqueZ = (BALL_MASS * BALL_GRAVITY) * R[0];
