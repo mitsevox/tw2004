@@ -307,12 +307,12 @@ typedef struct CourseMoneyTracking {
     s32  matchPlayMoneyThisCourse; // 0x14  the match modes add their prize (or money) to it
     s32  skinsMoneyThisCourse;  // 0x18  the money of the skins won (GameMode_Skins.c)
     s32  specialsMoneyThisCourse; // 0x1C  speed golf money won (GameMode8.c)
-    s32  nBase;                 // 0x20  the points, rounded to $25
+    s32  baseMoneyThisCourse;   // 0x20  the payouts before the multipliers, rounded to $25
     s32  totalMoneyThisCourse;  // 0x24  every payout (GM_Earnings_AwardMoney)
-    s32  nCourse;               // 0x28  what the course multiplier added
+    s32  courseModMoneyThisCourse; // 0x28  what the course multiplier added
     s32  pinModMoneyThisCourse; // 0x2C  what the multiplier for the hole's pin set added
-    s32  nTee;                  // 0x30  what the tee multiplier added
-    s32  nTourCard;             // 0x34  what the TOUR card level added
+    s32  teeModMoneyThisCourse; // 0x30  what the tee multiplier added
+    s32  tourCardMoneyThisCourse; // 0x34  what the TOUR card level added
     s32  sideGamesMoneyThisCourse; // 0x38  the hole contests' prizes (GameHoleContests.c)
     s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
@@ -698,8 +698,9 @@ typedef struct TCharacterStyle {
 } TCharacterStyle;
 LAYOUT_ASSERT(TCharacterStyle, 0x40);
 
-// The kinds of record (HighScoreRecords_CheckRecord). The first eight are kept per course and for all time.
-typedef enum HighScoreRecord {
+// The kinds of record (HighScoreRecords_CheckRecord). The first RECORD_NUM_COURSE_KINDS are kept per
+// course and for all time.
+typedef enum HSR_RecordTypes_t {
     RECORD_LOW_ROUND = 0,       // strokes
     RECORD_LONGEST_DRIVE = 1,   // yards
     RECORD_LONGEST_PUTT = 2,    // feet
@@ -710,23 +711,33 @@ typedef enum HighScoreRecord {
     RECORD_BIRDIES = 7,
     RECORD_SKILLZONE = 8,       // a target game's money
     RECORD_LONG_DRIVE = 9       // a long-drive contest's score
-} HighScoreRecord;
+} HSR_RecordTypes_t;
 
 // The sizes of the record tables (GAME_RECORDS_t in game/save.h and the session's).
 #define RECORD_NUM_COURSE_KINDS     8   // the kinds kept per course and for all time
 #define RECORD_NUM_PLACES           5   // the places kept of each record, the best first
 #define RECORD_NUM_SKILLZONE_HOLES  3
-#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (SkillZoneRecords)
+#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (HSR_SkillzoneRecord_t)
 #define RECORD_NUM_LONG_DRIVE_HOLES 5
 #define RECORD_NUM_LONG_DRIVE_TYPES 2   // one per LONGDRIVE_VARIANT_*
 
 // Which target game a hole's RECORD_SKILLZONE table is for (gSession.aSkillZoneRecords's second index).
-typedef enum SkillZoneRecords {
+typedef enum HSR_SkillzoneRecord_t {
     SZ_RECORDS_TARGET = 0,              // GM_SkillZoneTarget_mode
     SZ_RECORDS_TARGET_TO_TARGET = 1,    // GM_SkillZoneTargetToTarget_mode
     SZ_RECORDS_TIMED = 2,               // GM_SkillZoneTimed_mode
     SZ_RECORDS_NONE = 3                 // any other mode
-} SkillZoneRecords;
+} HSR_SkillzoneRecord_t;
+
+// The place a result takes in the record tables (HighScoreRecords_CheckRecord). A target game's or a
+// long-drive contest's own table counts as the course's.
+typedef enum HSR_RecordSetTypes_t {
+    RECORD_PLACE_NONE = 0,
+    RECORD_PLACE_COURSE_TOP_5 = 1,
+    RECORD_PLACE_COURSE_BEST = 2,
+    RECORD_PLACE_ALL_TIME_TOP_5 = 3,
+    RECORD_PLACE_ALL_TIME_BEST = 4
+} HSR_RecordSetTypes_t;
 
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
 // all-time records (aAllTimeRecords).
@@ -1022,7 +1033,7 @@ typedef struct GameState {
     s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns an
                                 //        effect to play too (CollisionEffect_t)
     void (*pfnCheckShotAwards)(int nPlayer);    // 0x244  a shot is over, in bounds
-                                //        (GM_Earnings_PayShotGoals)
+                                //        (EarningsManager_CheckShotAwards)
     void (*pfnEndGolferTurn)(int nPlayer); // 0x248  end of a golfer's turn
     void (*pfnInitialFlyByDone)(int nPlayer);   // 0x24C  the hole's opening flyover ended
                                 //        (STATEFUNC_InitialFlyByExit)
@@ -1041,7 +1052,8 @@ typedef struct GameState {
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at GM_STROKE_LIMIT strokes
-    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
+    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals
+                                //        (EarningsManager_CheckEndOfGameAwards)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)
     u8   bAIPreshotSetup;       // 0x276  re-plan the shot as the swing begins

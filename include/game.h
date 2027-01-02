@@ -315,7 +315,7 @@ s32  GameAnalysis_GetPotentialHoleResult(int playerID);              // a GM_Hol
 
 u8   GameAnalysis_IsPredictedBallRecord(int playerID);
 u8   GameAnalysis_IsPredictedBallTrophy(int playerID);
-u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HighScoreRecord
+u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HSR_RecordTypes_t
 u32  GameAnalysis_IsShotForTrophyBall(int playerID);                 // a bit per trophy ball
 int  GameAnalysis_GetPotentailRoundParScore(int playerID);
 f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID);  // in yards
@@ -367,29 +367,6 @@ void CalDate_GetNextMonth(s32 curMonth, s32 curYear, s32* nextMonth, s32* nextYe
 void CalDate_ToString(CalendarDate date, char* s);       // a date as "month/day/year"
 void CalDate_ToStringMD(CalendarDate date, char* s);     // a date as "month/day"
 CalendarDate CalDate_GetToday(void);                     // today's date from the console clock
-s32  GM_Earnings_TournamentPayout(int nTotal, int n, int nRow);  // Earnings.c: the prize for a finishing row
-void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney);   // pMoney may be NULL
-int  GM_Earnings_GetStrokeWinnings(int nWinner, int nLoser, int nMargin, int* pPrize);
-int  GM_Earnings_GetStrokeWinningsTeam(int nWinner, int nLoser, int nMargin, int* pPrize);
-int  GM_Earnings_RateGolfer(int nPlayer);          // the player's earnings rating, 0..25
-s32  GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 bTee, u8 bHole,
-                                       CourseMoneyTracking* pMoney);
-int  GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTracking* pMoney);
-s32  Earnings_CheckShotAwards(int nPlayer, Ball* pBall, u8 b);   // one of GameEffects' GameBreaker checks
-s32  Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b);   // the same through
-                                                                 // GM_Earnings_CheckPuttGoals (pBall unused)
-u8   HighScoreRecords_CheckRecordGameSetting(int nKind);    // Earnings.c: whether records of a kind count now
-void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview);   // Earnings.c: the shot's check
-void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview);                // the putt's
-void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver); // the hole's
-void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver);               // the round's payout
-s32  Earnings_GetNumAwards(void);                 // gNumAwards: the entries in the three lists below
-s32  Earnings_GetShotAwardId(s32 i);                // gShotAwards[i]
-s32  Earnings_GetPuttAwardId(s32 i);                // gPuttAwards[i]
-s32  Earnings_GetHoleAwardId(s32 i);                // gHoleAwards[i]
-int  HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll);
-// The putt record check.
-int  HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll);
 s32  GM_GetScoringType(void);                 // GameUICommands.c
 s32  GM_GetNumHolesRemainingInRound(void);                 // GameUICommands.c: the round's holes left, the
                                                            // current one included
@@ -629,10 +606,10 @@ typedef enum GUI_PostShotMessage {
 // The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
 typedef enum GUI_MessageQue_t {
     GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
-    GUI_QUEUE_RECORD = 1,           // a record (2 the course's best, 4 the all-time best) or a hole
-                                    // contest's result
+    GUI_QUEUE_RECORD = 1,           // a record (its HSR_RecordTypes_t and HSR_RecordSetTypes_t)
+                                    // or a hole contest's result
     GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
-    GUI_QUEUE_UNLOCK = 3,           // a course or another reward
+    GUI_QUEUE_UNLOCK = 3,           // a course (its number, 0) or a GUI_UNLOCK_*
     GUI_QUEUE_GOLFER_UNLOCK = 4,    // the golfer
     GUI_QUEUE_MOVIE = 5,            // movies for a tour win or a region's final; never shown
     GUI_QUEUE_TOUR_AWARD = 6,       // a PGA TOUR award
@@ -656,6 +633,13 @@ typedef enum GUI_MessageQue_t {
 #define GUI_PRIZE_HOLE_IN_ONE    116
 #define GUI_PRIZE_STABLEFORD     117
 #define GUI_PRIZE_BEST_BALL      118
+
+// GUI_QUEUE_UNLOCK's messages besides the courses' own.
+#define GUI_UNLOCK_COURSE_SLOT   7      // with a GUI_COURSE_SLOT_*; with 0 it is the course of this number
+#define GUI_UNLOCK_LADDER_REWARD 22     // the reward's number, from 1
+
+#define GUI_COURSE_SLOT_TIGERS_DREAM_18 2
+#define GUI_COURSE_SLOT_21              3   // course slot 21 (COURSE_NA)
 
 // GUI_QUEUE_RECORD's messages from here up are the hole contests' results, below it records.
 #define GUI_RECORD_LONGEST_DRIVE_CONTEST  10

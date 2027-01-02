@@ -704,7 +704,7 @@ u8 GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted) {
     } else {
         par5in2 = 1;
     }
-    trophyBall = Earnings_CheckShotAwards(ePlayerID, ball, predicted);
+    trophyBall = EarningsManager_GetEndOfShotTrophyBall(ePlayerID, ball, predicted);
     recordBall = HighScoreRecords_GetEndOfShotRecord(ePlayerID, ball, 0, predicted, 1);
     if (!predicted) {
         if (recordBall == 0 && trophyBall == 0) {

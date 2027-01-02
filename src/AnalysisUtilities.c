@@ -4,6 +4,7 @@
 
 #include "golfer.h"
 #include "game.h"
+#include "game/earnings.h"
 #include "breakline.h"
 #include "sitdev.h"
 
@@ -250,17 +251,17 @@ u8 GameAnalysis_IsPredictedBallTrophy(int playerID) {
     if (PLR_IsAIPlayer(playerID)) {
         return 0;
     }
-    if (Earnings_CheckShotAwards(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
+    if (EarningsManager_GetEndOfShotTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
     if (gPlayers[playerID].estimatedBall.nLie == LIE_INCUP_e &&
-        Earnings_CheckPuttAwards(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
+        EarningsManager_GetEndOfHoleTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
     return 0;
 }
 
-// The course records this shot could break, a bit for each HighScoreRecord that counts now
+// The course records this shot could break, a bit for each HSR_RecordTypes_t that counts now
 // (HighScoreRecords_CheckRecordGameSetting). The round's strokes and putts are judged on the 18th
 // hole only, as if this ball dropped; the longest drive's bit is set on every tee, par 3s too; the
 // greens, fairways, eagles and birdies count one more where this shot can still make one. In a
@@ -344,14 +345,14 @@ u32 GameAnalysis_IsShotForTrophyBall(int playerID) {
     u32 trophyIndex;
     int i;
 
-    GM_Earnings_CheckShotGoals(playerID, NULL, 1);
+    EarningsManager_GetEndOfShotBonus(playerID, NULL, 1);
     for (i = 0; i < Earnings_GetNumAwards(); i++) {
         trophyIndex = Earnings_GetShotAwardId(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
             result |= 1 << trophyIndex;
         }
     }
-    GM_Earnings_CheckPuttGoals(playerID, 1);
+    EarningsManager_GetEndOfHoleBonus(playerID, 1);
     for (i = 0; i < Earnings_GetNumAwards(); i++) {
         trophyIndex = Earnings_GetPuttAwardId(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
@@ -359,7 +360,7 @@ u32 GameAnalysis_IsShotForTrophyBall(int playerID) {
         }
     }
     if (!gpGame->bInPlayoff) {
-        GM_Earnings_CheckHoleGoals(playerID, 1, 0);
+        EarningsManager_GetEndOfGameBonus(playerID, 1, 0);
         for (i = 0; i < Earnings_GetNumAwards(); i++) {
             trophyIndex = Earnings_GetHoleAwardId(i);
             if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {

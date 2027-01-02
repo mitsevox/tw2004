@@ -1796,7 +1796,7 @@ static void GM_vGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strlen(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Message 124: who holds place pArgs[2] (0 to 4) for record pArgs[1] (a HighScoreRecord), into the string
+// Message 124: who holds place pArgs[2] (0 to 4) for record pArgs[1] (a HSR_RecordTypes_t), into the string
 // pArgs[3]: in table pArgs[0], an IG_RECORDS_*, or else in the course's. The target, target-to-target and
 // timed target games and the long-drive contest have the hole's own table instead of the course's.
 static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
@@ -1892,13 +1892,13 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].money.nBase;
+        pResult->i = gPlayers[pArgs[0].i].money.baseMoneyThisCourse;
         return;
     case 2:
-        pResult->i = gPlayers[pArgs[0].i].money.nCourse;
+        pResult->i = gPlayers[pArgs[0].i].money.courseModMoneyThisCourse;
         return;
     case 4:
-        pResult->i = gPlayers[pArgs[0].i].money.nTee;
+        pResult->i = gPlayers[pArgs[0].i].money.teeModMoneyThisCourse;
         return;
     case 3:
         pResult->i = gPlayers[pArgs[0].i].money.pinModMoneyThisCourse;
@@ -1907,7 +1907,7 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gPlayers[pArgs[0].i].money.sideGamesMoneyThisCourse;
         return;
     case 5:
-        pResult->i = gPlayers[pArgs[0].i].money.nTourCard;
+        pResult->i = gPlayers[pArgs[0].i].money.tourCardMoneyThisCourse;
         return;
     case 1:
         pResult->i = gPlayers[pArgs[0].i].money.totalMoneyThisCourse;

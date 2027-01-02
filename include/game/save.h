@@ -366,8 +366,10 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
+#define SAVE_NUM_TROPHY_REPLAYS      5   // the awards that keep the shot's replay
 #define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
 #define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
+#define AWARD_FULL_PROGRESS         22  // given only with the game 100% complete (GM_GetGameProgress)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
 #define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
@@ -406,8 +408,9 @@ typedef struct SaveProfile {
     u8   aRewardUnlocked[SAVE_NUM_REWARDS];     // 0x00051  per reward (UserInfo_UnlockReward sets)
     u8   unk63;
     s32  nTotalCash;            // 0x00064  all the money ever won: every payout is added
-                                //          (GM_Earnings_AwardMoney), nothing taken off; a course
-                                //          unlocks when it reaches the course's price
+                                //          (GM_Earnings_AwardMoney), and what a target game takes
+                                //          back comes off, but nothing spent does; a course unlocks
+                                //          when it reaches the course's price
                                 //          (GM_Earnings_CheckUnlockCourses)
     s32  nUnread;               // 0x00068  cleared by the profile setup (UserInfo_ResetUserInfo)
     s32  nCurrentCash;          // 0x0006C  the money to spend: every payout and a sponsorship's
@@ -454,7 +457,7 @@ typedef struct SaveProfile {
     REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
                                 //          0, 6, 9, 3 and 13
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
-                                //          from GM_Earnings_PayRoundGoals; it scales payouts
+                                //          from EarningsManager_CheckEndOfGameAwards; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
     u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
@@ -575,12 +578,9 @@ void UserInfo_CreateDummyUserInfo(void);
 void UserInfo_ResetUserInfo(SaveProfile* pProfile);
 void UserInfo_SetUserName(SaveProfile* pProfile, const char* szName);
 
-// GameMode.c: the profile's completion score (GM_Earnings_PayRoundGoals raises the TOUR card level with it)
+// GameMode.c: the profile's completion score (EarningsManager_CheckEndOfGameAwards raises the TOUR
+// card level with it)
 f32  GM_GetGameProgress(SaveProfile* pProfile);
-
-// Earnings.c: the awards
-// Mark an award won today; 1 if it was not won before.
-u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t nPlayer, Award* pAward);
 
 // fe_craputils.c
 void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile);
