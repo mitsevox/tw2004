@@ -21,7 +21,7 @@ typedef struct {
 // A render context: a lens, a frame buffer and the part of it to draw into, with
 // what is worked out from them (RC_UpdateRenderCtxScreen) and from the model being drawn
 // (RC_vSetRenderCtxTransformationMatrix).
-typedef struct Camera {
+typedef struct RC_SRenderCtx {
     f32  vClearColor[4];            // 0x000  what RC_ClearRenderCtxScreen fills the screen with
     CA_SCamera* pLens;              // 0x010
     VM_SViewport* pRect;            // 0x014  the part of the frame buffer it draws into
@@ -57,13 +57,14 @@ typedef struct Camera {
     s32  nUnread;                   // 0x22C  0
     f32  fUnreadZoomLog2;           // 0x230  how many times wider than a 60-degree view 640 pixels wide, as
                                     //        a power of 2
-} Camera;
-LAYOUT_ASSERT(Camera, 0x234);
+} RC_SRenderCtx;
+LAYOUT_ASSERT(RC_SRenderCtx, 0x234);
 
 // GoRenderCtx_Gc.c
-void RC_vSetRenderCtxFrameBuffer(Camera* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p);
-FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(Camera* spRenderCtx_p);
-void RC_UpdateRenderCtxScreen(Camera* spRenderCtx_p);   // after its lens, viewport or frame buffer changed
+void RC_vSetRenderCtxFrameBuffer(RC_SRenderCtx* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p);
+FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(RC_SRenderCtx* spRenderCtx_p);
+// After its lens, viewport or frame buffer changed.
+void RC_UpdateRenderCtxScreen(RC_SRenderCtx* spRenderCtx_p);
 
 // LLMath_Gc.c: dest = A x M, all four floats (A a row vector; dest may be A).
 void LLMath_mat44fltMultiply(f32 (*M)[4], Vec4* A, Vec4* dest);
@@ -83,10 +84,10 @@ enum {
 };
 
 struct UObjMesh;
-int  LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView);     // pSphere in camera space
-int  LLObj_ClipObject(struct UObjMesh* pMesh, Camera* pCamera, int eClipView, f32 fScale);
-f32  RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p);
-f32  RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p);
+int  LLObj_ClipSphere(Sphere* pSphere, RC_SRenderCtx* pCamera, int eClipView);  // pSphere in camera space
+int  LLObj_ClipObject(struct UObjMesh* pMesh, RC_SRenderCtx* pCamera, int eClipView, f32 fScale);
+f32  RC_fGetRenderCtxNearZClip(RC_SRenderCtx* spRenderCtx_p);
+f32  RC_fGetRenderCtxFarZClip(RC_SRenderCtx* spRenderCtx_p);
 CA_EProjectionMode CA_GetCameraType(CA_SCamera* pLens);
 
 #endif

@@ -1080,7 +1080,7 @@ void          VM_vReleaseViewport(VM_SViewport* pViewport);      // free it
 // Points at the slot holding the current render camera (gpCurrentRenderCtx):
 // RC_spGetCurrentRenderCtx reads it, RC_vSetCurrentRenderCtx sets it.
 extern void** gppCurrentRenderCtx;
-struct Camera;                          // unsorted/cull.h
+struct RC_SRenderCtx;                   // unsorted/cull.h
 void   RC_vSetCurrentRenderCtx(void* pCamera);
 
 // GoTerrain.c: gives the current render camera the model matrix pMtx (NULL: the identity), through
@@ -1088,14 +1088,14 @@ void   RC_vSetCurrentRenderCtx(void* pCamera);
 void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
 // GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
-void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CA_SCamera* pLens); // GoRenderCtx_Gc.c
-CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* pCamera);             // LLObj_Gc.c
+void   RC_vSetRenderCtxCamera(struct RC_SRenderCtx* pCamera, CA_SCamera* pLens);  // GoRenderCtx_Gc.c
+CA_SCamera* RC_spGetRenderCtxCamera(struct RC_SRenderCtx* pCamera);      // LLObj_Gc.c
 // GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
-void   RC_ApplyRenderCtxToRenderState(struct Camera* pCamera);
+void   RC_ApplyRenderCtxToRenderState(struct RC_SRenderCtx* pCamera);
 // RC_ClearRenderCtxScreen's uFlags.
 #define RC_CLEAR_KEEP_DEPTH_WRITE 0x1   // the depth buffer is written as the renderer is set up to
 #define RC_CLEAR_WRITE_COLOR      0x2   // the color and alpha are written
-void   RC_ClearRenderCtxScreen(struct Camera* pCamera, u32 uFlags);      // GoRenderCtx_Gc.c
+void   RC_ClearRenderCtxScreen(struct RC_SRenderCtx* pCamera, u32 uFlags);  // GoRenderCtx_Gc.c
 VM_SViewport* RC_spGetCurrentRenderCtxViewport(void);   // GoTerrain.c: the current render camera's viewport
 
 // RenderAccessors.c: a viewport's rectangle and a render context's viewport (its render state
@@ -1104,10 +1104,10 @@ f32    VM_fGetViewportHeight(VM_SViewport* pViewport);
 f32    VM_fGetViewportWidth(VM_SViewport* pViewport);
 f32    VM_fGetViewportTop(VM_SViewport* pViewport);
 f32    VM_fGetViewportLeft(VM_SViewport* pViewport);
-VM_SViewport* RC_spGetRenderCtxViewport(struct Camera* pRenderCtx);
+VM_SViewport* RC_spGetRenderCtxViewport(struct RC_SRenderCtx* pRenderCtx);
 
 f32    VM_fGetViewportHeightOverWidth(VM_SViewport* pViewport);   // GoRenderCtx_Gc.c
-struct Camera* RC_spGetCurrentRenderCtx(void);       // LLDisSt_Gc.c: the current render camera
+struct RC_SRenderCtx* RC_spGetCurrentRenderCtx(void);  // LLDisSt_Gc.c: the current render camera
 void   RC_vUpdateRenderCtxTransformationMatrices(void* pCamera);
 void   RenderState_SetViewport(void* pCamera);
 void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c

@@ -1123,7 +1123,7 @@ static void Ter_DrawFarClipPatches(void) {
     }
     if (bAny) {
         Ter_SetZWrite(0);
-        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        pLens = ((RC_SRenderCtx*)*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
         CA_vSetCameraFarZ(pLens, 25.0f + fAC);
         RC_UpdateCurrentScreenMatrices();

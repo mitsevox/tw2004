@@ -726,7 +726,7 @@ u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32*
     u8 bInFront = 1;
 
     pPos[3] = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)pCamera)->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
+    LLMath_mat44fltMultiply(((RC_SRenderCtx*)pCamera)->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
     if (v[3] >= 0.0f) {
         bInFront = 0;
     }

@@ -87,7 +87,7 @@ void DS_vCloseModule(void) {
 // and the draw's own stages come after.
 void RenderState_Apply(void) {
     f32 mNormal[3][4];
-    Camera* pRenderCtx;
+    RC_SRenderCtx* pRenderCtx;
     int nStage;
     // the constants that turn a picture's YUV into RGB
     static const GXColorS10 yuvOffset = {-90, 0, -114, 135};
@@ -296,7 +296,7 @@ static void RenderState_SetTexCoordGen(int nCoord, int nFunc, int nSrc, int nMtx
     GXSetTexCoordGen2(nCoord, nFunc, nSrc, nMtx, 0, GX_PTIDENTITY);
 }
 
-Camera* RC_spGetCurrentRenderCtx(void) {
+RC_SRenderCtx* RC_spGetCurrentRenderCtx(void) {
     return *gppCurrentRenderCtx;
 }
 

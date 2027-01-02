@@ -26,13 +26,13 @@ static void PostFx_DrawFocusAllViews(void);
 static void PostFx_DrawBlurAllViews(void);
 static void PostFx_DrawFadeAllViews(void);
 static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake);
-static void PostFx_SetUpViewForBlurring(int nField, Camera* pCamera);
-static void PostFx_RestoreViewForBlurring(int nField, Camera* pCamera);
+static void PostFx_SetUpViewForBlurring(int nField, RC_SRenderCtx* pCamera);
+static void PostFx_RestoreViewForBlurring(int nField, RC_SRenderCtx* pCamera);
 static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, int nView, int nField);
 static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVerts, f32* pColor,
                                  f32 fCenterX, f32 fCenterY, f32 fStartX, f32 fStartY, f32 fEndX,
                                  f32 fEndY, f32 fMaxDistance);
-static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera);
+static void PostFx_DrawFocusScreenCopy(int nField, RC_SRenderCtx* pCamera);
 static u8   PostFx_IsDisabled(void);
 
 PostFxFade gPostFxFade[VIEWCONTROLLER_NUM_VIEWS];
@@ -334,7 +334,7 @@ static void PostFx_DrawBlur(int nField, int nView, f32 fBlur, f32 fShake) {
     f32 fOffsetX;
     f32 fOffsetY;
 
-    pRect = ((Camera*)ViewController_GetRenderContext(nView))->pRect;
+    pRect = ((RC_SRenderCtx*)ViewController_GetRenderContext(nView))->pRect;
     fLeft = pRect->fLeft;
     fTop = pRect->fTop;
     fRight = pRect->fLeft + pRect->fWidth;
@@ -402,14 +402,14 @@ void PostFx_RestoreViewsForBlurring(void) {
 }
 
 // Clears the screen's alpha inside the render context's viewport.
-static void PostFx_SetUpViewForBlurring(int nField, Camera* pCamera) {
+static void PostFx_SetUpViewForBlurring(int nField, RC_SRenderCtx* pCamera) {
     GxUtil_ClearAlphaRect(1, pCamera->pRect->fLeft, pCamera->pRect->fTop,
                           pCamera->pRect->fLeft + pCamera->pRect->fWidth,
                           pCamera->pRect->fTop + pCamera->pRect->fHeight);
 }
 
 // Copies the screen's alpha, and has the next draws go through it.
-static void PostFx_RestoreViewForBlurring(int nField, Camera* pCamera) {
+static void PostFx_RestoreViewForBlurring(int nField, RC_SRenderCtx* pCamera) {
     GxUtil_StartAlphaMask(1);
 }
 
@@ -420,7 +420,7 @@ static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, 
     f32 aVerts[POSTFX_FAN_NUM_VERTS][4];
     f32 aUVs[POSTFX_FAN_NUM_VERTS][4];
     f32 aColors[POSTFX_FAN_NUM_VERTS][4];
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     VM_SViewport* pRect;
     f32 fLeft;
     f32 fRight;
@@ -568,7 +568,7 @@ static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVert
 
 // Never runs, as no caller sets bBlur: draws the last frame's picture under a view at half size.
 // nField picks which of the two textures of the same picture is used.
-static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
+static void PostFx_DrawFocusScreenCopy(int nField, RC_SRenderCtx* pCamera) {
     f32 vColor[4];
     f32 aVerts[8];
     f32 aUVs[8];

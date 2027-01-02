@@ -281,7 +281,7 @@ void Aud_EmiSet3DPos(u8 instID, const f32* pos, f32* lastpos, u8 micID) {
         for (i = 0; i < EMITINST_NUM_MICS; i++) {
             if ((gSession.nGameType == GAMESTATE_FE_RUN || ViewController_IsActive(i))
                 && ViewController_GetRenderContext(i) != NULL) {
-                pcam = ((Camera*)ViewController_GetRenderContext(i))->pLens;
+                pcam = ((RC_SRenderCtx*)ViewController_GetRenderContext(i))->pLens;
                 if (pos == NULL) {
                     pos = pemit->vPos;
                 }

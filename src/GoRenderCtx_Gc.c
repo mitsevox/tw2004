@@ -1,7 +1,7 @@
-// GoRenderCtx_Gc.c: the render contexts. A render context (Camera) is a camera's lens, the frame buffer
-// and the part of it to draw into, with the matrices and clipping values worked out from them. Here
-// are making one, choosing the current one, clearing its screen and handing its viewport and clip
-// distances to the renderer; then the color and quad helpers of the 2D view, and the map from the
+// GoRenderCtx_Gc.c: the render contexts. A render context (RC_SRenderCtx) is a camera's lens, the
+// frame buffer and the part of it to draw into, with the matrices and clipping values worked out from
+// them. Here are making one, choosing the current one, clearing its screen and handing its viewport and
+// clip distances to the renderer; then the color and quad helpers of the 2D view, and the map from the
 // game's buttons to the pads' ones.
 
 #include "game_types.h"
@@ -9,12 +9,12 @@
 #include "pad.h"
 #include "unsorted/cull.h"
 
-static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p);
-static void RC_OnRenderCtxScreenUpdated_Empty(Camera* spRenderCtx_p);
-static void RC_StoreRenderCtxTransformationMatrix(Camera* spRenderCtx_p, f32 (*xTransMatrix_p)[4]);
-static void RC_vSetRenderCtxViewport(Camera* spRenderCtx_p, VM_SViewport* spViewport_p);
-static void RC_SetDefaultRenderCtx(Camera* spRenderCtx_p);
-static void RenderState_SetClipZFromRenderCtx(Camera* pCamera);
+static void RC_vUpdateRenderCtxScreenMatricesAndInfo(RC_SRenderCtx* spRenderCtx_p);
+static void RC_OnRenderCtxScreenUpdated_Empty(RC_SRenderCtx* spRenderCtx_p);
+static void RC_StoreRenderCtxTransformationMatrix(RC_SRenderCtx* spRenderCtx_p, f32 (*xTransMatrix_p)[4]);
+static void RC_vSetRenderCtxViewport(RC_SRenderCtx* spRenderCtx_p, VM_SViewport* spViewport_p);
+static void RC_SetDefaultRenderCtx(RC_SRenderCtx* spRenderCtx_p);
+static void RenderState_SetClipZFromRenderCtx(RC_SRenderCtx* pCamera);
 static f32  VM_GetViewportHeightRatio(VM_SViewport* spViewport_p);
 static f32  VM_GetViewportWidthRatio(VM_SViewport* spViewport_p);
 static f32  VM_fGetViewportOneOverHeightRatio(VM_SViewport* spViewport_p);
@@ -46,9 +46,9 @@ void RC_vCloseModule(void) {
 // out.
 void* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
                            VM_SViewport* spViewport_p) {
-    Camera* spRenderCtx;
+    RC_SRenderCtx* spRenderCtx;
 
-    spRenderCtx = Circular_MemAllocFunc(sizeof(Camera), MEMTYPE_LOW, 16, "GoRenderCtx_Gc.c", 96);
+    spRenderCtx = Circular_MemAllocFunc(sizeof(RC_SRenderCtx), MEMTYPE_LOW, 16, "GoRenderCtx_Gc.c", 96);
     RC_vSetRenderCtxCamera(spRenderCtx, spCamera_p);
     RC_vSetRenderCtxFrameBuffer(spRenderCtx, spFrameBuffer_p);
     RC_vSetRenderCtxViewport(spRenderCtx, spViewport_p);
@@ -77,7 +77,7 @@ void RC_vReleaseRenderCtx(void* spRenderCtx_p) {
 }
 
 // Hands the render context's viewport and clip distances to the renderer.
-void RC_ApplyRenderCtxToRenderState(Camera* pCamera) {
+void RC_ApplyRenderCtxToRenderState(RC_SRenderCtx* pCamera) {
     RenderState_SetViewport(pCamera);
     RenderState_Flush();
     RenderState_SetClipZFromRenderCtx(pCamera);
@@ -86,7 +86,7 @@ void RC_ApplyRenderCtxToRenderState(Camera* pCamera) {
 // Clears the whole screen by drawing a rectangle over it: the color and alpha to the render
 // context's clear color with RC_CLEAR_WRITE_COLOR, the depth with RC_CLEAR_KEEP_DEPTH_WRITE. Then
 // leaves the renderer writing color only, with the usual depth test.
-void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
+void RC_ClearRenderCtxScreen(RC_SRenderCtx* pCamera, u32 uFlags) {
     f32 aCorners[2][4];
 
     RenderView_SetUseCurrentMatrices(0);
@@ -119,7 +119,7 @@ void RC_ClearRenderCtxScreen(Camera* pCamera, u32 uFlags) {
 
 // Works out everything that depends on the lens, the viewport and the frame buffer: the focal length,
 // the clip distances, the slopes of the view's sides for culling, and the projection matrices.
-static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p) {
+static void RC_vUpdateRenderCtxScreenMatricesAndInfo(RC_SRenderCtx* spRenderCtx_p) {
     CA_SCamera* spCamera;
     VM_SViewport* spViewport;
     FB_SFrameBuffer* spFrameBuffer;
@@ -205,7 +205,7 @@ static void RC_vUpdateRenderCtxScreenMatricesAndInfo(Camera* spRenderCtx_p) {
 // Rebuilds the matrices from the model to the view and to the screen, after the model matrix or the
 // lens changed.
 void RC_vUpdateRenderCtxTransformationMatrices(void* spRenderCtx_p) {
-    Camera* spRenderCtx = spRenderCtx_p;
+    RC_SRenderCtx* spRenderCtx = spRenderCtx_p;
 
     if (spRenderCtx->bIdentityModel) {
         LLMath_CopyMat44(spRenderCtx->pLens->mWorldToView, spRenderCtx->mModelToView);
@@ -219,7 +219,7 @@ void RC_vUpdateRenderCtxTransformationMatrices(void* spRenderCtx_p) {
     LLMath_Transpose44(spRenderCtx->mModelToView, spRenderCtx->mModelToViewTransposed);
 }
 
-static void RC_OnRenderCtxScreenUpdated_Empty(Camera* spRenderCtx_p) {
+static void RC_OnRenderCtxScreenUpdated_Empty(RC_SRenderCtx* spRenderCtx_p) {
 }
 
 void RC_vSetCurrentRenderCtx(void* spCurrentRenderCtx_p) {
@@ -228,7 +228,7 @@ void RC_vSetCurrentRenderCtx(void* spCurrentRenderCtx_p) {
 
 // Rebuilds the render context's screen values and matrices after its lens, viewport or frame buffer
 // changed.
-void RC_UpdateRenderCtxScreen(Camera* spRenderCtx_p) {
+void RC_UpdateRenderCtxScreen(RC_SRenderCtx* spRenderCtx_p) {
     RC_vUpdateRenderCtxScreenMatricesAndInfo(spRenderCtx_p);
     RC_OnRenderCtxScreenUpdated_Empty(spRenderCtx_p);
 }
@@ -239,7 +239,7 @@ void RC_vSetRenderCtxTransformationMatrix(void* spRenderCtx_p, f32 (*xTransMatri
     RC_vUpdateRenderCtxTransformationMatrices(spRenderCtx_p);
 }
 
-static void RC_StoreRenderCtxTransformationMatrix(Camera* spRenderCtx_p, f32 (*xTransMatrix_p)[4]) {
+static void RC_StoreRenderCtxTransformationMatrix(RC_SRenderCtx* spRenderCtx_p, f32 (*xTransMatrix_p)[4]) {
     if (xTransMatrix_p == NULL) {
         LLMath_IdentifyMat(spRenderCtx_p->mModelToWorld);
         spRenderCtx_p->bIdentityModel = 1;
@@ -249,24 +249,24 @@ static void RC_StoreRenderCtxTransformationMatrix(Camera* spRenderCtx_p, f32 (*x
     spRenderCtx_p->bIdentityModel = 0;
 }
 
-static void RC_vSetRenderCtxViewport(Camera* spRenderCtx_p, VM_SViewport* spViewport_p) {
+static void RC_vSetRenderCtxViewport(RC_SRenderCtx* spRenderCtx_p, VM_SViewport* spViewport_p) {
     spRenderCtx_p->pRect = spViewport_p;
 }
 
-void RC_vSetRenderCtxFrameBuffer(Camera* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p) {
+void RC_vSetRenderCtxFrameBuffer(RC_SRenderCtx* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p) {
     spRenderCtx_p->pBuf = spFrameBuffer_p;
 }
 
-void RC_vSetRenderCtxCamera(Camera* spRenderCtx_p, CA_SCamera* spCamera_p) {
+void RC_vSetRenderCtxCamera(RC_SRenderCtx* spRenderCtx_p, CA_SCamera* spCamera_p) {
     spRenderCtx_p->pLens = spCamera_p;
 }
 
-FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(Camera* spRenderCtx_p) {
+FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->pBuf;
 }
 
 // No model matrix, and a dark blue clear color.
-static void RC_SetDefaultRenderCtx(Camera* spRenderCtx_p) {
+static void RC_SetDefaultRenderCtx(RC_SRenderCtx* spRenderCtx_p) {
     RC_vSetRenderCtxTransformationMatrix(spRenderCtx_p, NULL);
     spRenderCtx_p->vClearColor[0] = 0.0f;
     spRenderCtx_p->vClearColor[1] = 0.0f;
@@ -276,7 +276,7 @@ static void RC_SetDefaultRenderCtx(Camera* spRenderCtx_p) {
     spRenderCtx_p->fUnread2 = 16773216.0f;
 }
 
-static void RenderState_SetClipZFromRenderCtx(Camera* pCamera) {
+static void RenderState_SetClipZFromRenderCtx(RC_SRenderCtx* pCamera) {
     gRenderState.fNearZ = RC_fGetRenderCtxNearZClip(pCamera);
     gRenderState.fFarZ = RC_fGetRenderCtxFarZClip(pCamera);
 }

@@ -235,7 +235,7 @@ void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject) 
     u32 nLive;
     u32 nStart;
     ParticleSystem* pSys;
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     ParticleVertex* pVerts;
     f32* pAges;
     int n;
