@@ -259,15 +259,15 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 
 // This file's helpers.
 static u8   IG_IsControllerInPlay(int nController);
-static void OnlineGolf_OnEndOfGame(int nUnused1, int nUnused2);
+static void OnlineGolf_OnEndOfGame_Empty(int nUnused1, int nUnused2);
 static void OnlineGolf_SendChatData(PlayerNumber_t ePlayerID, char* msg);
 static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartLadderComment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartEventWonComment(int commentID, TCommentPlayMode mode);
 static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode);
 static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartScenariosComment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartTourAwardComment(int commentID, TCommentPlayMode mode);
 
 // Runs round message nMsg with the message's values (pArgs) and a place for its answer (pResult).
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult) {
@@ -655,7 +655,7 @@ static void GM_vExitGame(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (OnlineGolf_bIsOnlineGame()) {
         STATEFUNC_NotifySkipOrQuit_Empty(6);
-        OnlineGolf_OnEndOfGame(0, 1);
+        OnlineGolf_OnEndOfGame_Empty(0, 1);
     }
 }
 
@@ -1113,7 +1113,7 @@ static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
     int userID = gPlayers[pArgs[0].i].PlayerID;
     char szName[32];
 
-    if (gFEState.aLoaded[userID] == 0) {
+    if (gFEState.bLoaded[userID] == 0) {
         sprintf(szName, "User %d", userID + 1);
         strcpy(((MsgString*)pArgs[1].p)->pStr, szName);
         return;
@@ -1187,7 +1187,7 @@ static void GM_vGetSlotUserName(MsgArg* pArgs, MsgArg* pResult) {
     int nSlot = pArgs[0].i;
     char szName[32];
 
-    if (gFEState.aLoaded[nSlot] == 0) {
+    if (gFEState.bLoaded[nSlot] == 0) {
         sprintf(szName, "User %d", nSlot + 1);
         strcpy(((MsgString*)pArgs[1].p)->pStr, szName);
         return;
@@ -2745,10 +2745,10 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
         Gaud_StartPlaylist14Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_TOUR_AWARD:
-        Gaud_StartPlaylist18Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartTourAwardComment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_MEDAL:
-        Gaud_StartPlaylist20Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartScenariosComment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE8:
         Gaud_StartPlaylist15Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
@@ -2757,10 +2757,10 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
         Gaud_StartPlaylist16Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_EVENT_WON:
-        Gaud_StartPlaylist17Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartEventWonComment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_LADDER:
-        Gaud_StartPlaylist19Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartLadderComment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     }
 }
@@ -2922,7 +2922,7 @@ s32 GM_GetNumHolesRemainingInRound(void) {
 }
 
 // Called when the player leaves an online game. Empty: there is no online play.
-static void OnlineGolf_OnEndOfGame(int nUnused1, int nUnused2) {
+static void OnlineGolf_OnEndOfGame_Empty(int nUnused1, int nUnused2) {
 }
 
 // Whether this is an online game. There is no online play.
@@ -2939,11 +2939,11 @@ static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode) {
     Gaud_StartComment(14, commentID, mode);
 }
 
-static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartLadderComment(int commentID, TCommentPlayMode mode) {
     Gaud_StartComment(19, commentID, mode);
 }
 
-static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartEventWonComment(int commentID, TCommentPlayMode mode) {
     Gaud_StartComment(17, commentID, mode);
 }
 
@@ -2955,10 +2955,10 @@ static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode) {
     Gaud_StartComment(15, commentID, mode);
 }
 
-static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartScenariosComment(int commentID, TCommentPlayMode mode) {
     Gaud_StartComment(20, commentID, mode);
 }
 
-static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartTourAwardComment(int commentID, TCommentPlayMode mode) {
     Gaud_StartComment(18, commentID, mode);
 }

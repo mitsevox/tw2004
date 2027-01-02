@@ -1378,7 +1378,7 @@ static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = nError != 0 ? nError : 1;
     if (pResult->i != 0) {
         FE_BackupProfileClaimRow(pArgs[2].i);
-        gFEState.aLoaded[pArgs[2].i] = 1;
+        gFEState.bLoaded[pArgs[2].i] = 1;
     }
 }
 
@@ -2472,7 +2472,7 @@ static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
     args.nIndex = pArgs[2].i;
     pResult->i = MC_LoadReplay(&args) == 0;
     if (pResult->i != 0) {
-        if (gFEState.aLoaded[0] == 1) {
+        if (gFEState.bLoaded[0] == 1) {
             Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
         } else if (gReplayData.player.data.ID >= FIRST_CREATED_GOLFER) {
             Session_SetGolfer(GOLFER_WOODS_e, 0);
@@ -2552,7 +2552,7 @@ static void GM_vFEMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 148: 1 when player slot pArgs[0] has a profile loaded.
 static void GM_vIsProfileLoaded(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gFEState.aLoaded[pArgs[0].i];
+    pResult->i = gFEState.bLoaded[pArgs[0].i];
 }
 
 // FE message 149: 1 while the menus count as starting for the first time: they then open with the intro
@@ -2787,13 +2787,13 @@ static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
-    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.aLoaded[nSlot] == 0) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.bLoaded[nSlot] == 0) {
         Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
         gpSaveData[nSlot].bActive = 1;
         if (gpSaveData[nSlot].nTourCardLevel == 0 && gFEState.bTourCardWithheld == 0) {
             gpSaveData[nSlot].nTourCardLevel = 1;
         }
-        gFEState.aLoaded[nSlot] = 1;
+        gFEState.bLoaded[nSlot] = 1;
         FE_BackupProfileClaimRow(nSlot);
     }
 }
@@ -3094,7 +3094,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
 
     nMoney = 0;
     nSlot = pArgs[0].i;
-    if (!gFEState.aLoaded[nSlot]) {
+    if (!gFEState.bLoaded[nSlot]) {
         nMoney = gpSaveData[nSlot].nCurrentCash;
     }
     strcpy(szOldName, gpSaveData[nSlot].szName);
@@ -3104,7 +3104,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
            offsetof(SaveProfile, choices) - offsetof(SaveProfile, aUnread));
     memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices,
            offsetof(SaveProfile, tour) - offsetof(SaveProfile, choices));
-    if (!gFEState.aLoaded[nSlot]) {
+    if (!gFEState.bLoaded[nSlot]) {
         nMoney = gFEState.nMCRewardMoney + nMoney;
         gpSaveData[nSlot].nCurrentCash = nMoney + SAVE_START_CASH;
     }
@@ -3112,7 +3112,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[nSlot].nTourCardLevel == 0) {
         gpSaveData[nSlot].nTourCardLevel = 1;
     }
-    gFEState.aLoaded[nSlot] = 1;
+    gFEState.bLoaded[nSlot] = 1;
     FE_BackupProfileClaimRow(nSlot);
 
     for (k = 0; k < SAVE_NUM_TROPHY_REPLAYS; k++) {
@@ -3232,14 +3232,14 @@ static void GM_vSaveProfileWithDefaultName(MsgArg* pArgs, MsgArg* pResult) {
 
     sprintf(szName, "USER%d", nSlot + 1);
     UserInfo_SetUserName(&gpFEProfile->profile, szName);
-    if (gFEState.aLoaded[nSlot] == 0) {
+    if (gFEState.bLoaded[nSlot] == 0) {
         gpFEProfile->profile.nCurrentCash += gFEState.nMCRewardMoney + SAVE_START_CASH;
     }
     gpFEProfile->profile.bActive = 1;
     if (gpFEProfile->profile.nTourCardLevel == 0) {
         gpFEProfile->profile.nTourCardLevel = 1;
     }
-    gFEState.aLoaded[nSlot] = 1;
+    gFEState.bLoaded[nSlot] = 1;
     Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
     FE_BackupProfileClaimRow(nSlot);
 }
@@ -3608,12 +3608,12 @@ retry:
 
 // FE message 229: whether the computer plays player slot pArgs[0], pArgs[1].
 static void GM_vSetPlayerIsCPU(MsgArg* pArgs, MsgArg* pResult) {
-    gFEState.aCPU[pArgs[0].i] = pArgs[1].i;
+    gFEState.bCPU[pArgs[0].i] = pArgs[1].i;
 }
 
 // FE message 230: 1 when the computer plays player slot pArgs[0].
 static void GM_vGetPlayerIsCPU(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gFEState.aCPU[pArgs[0].i];
+    pResult->i = gFEState.bCPU[pArgs[0].i];
 }
 
 // FE message 231: an option with three choices, pArgs[0]: 1 to 3. The menus keep it, but nothing in the
@@ -4042,7 +4042,7 @@ static void GM_vIsBackupProfileUnused(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     for (i = 0; i < 4; i++) {
-        if (gFEState.aBackup[i] == pArgs[0].i) {
+        if (gFEState.nBackupRow[i] == pArgs[0].i) {
             bUsed = 1;
         }
     }
@@ -4064,12 +4064,12 @@ static void GM_vLoadBackupProfile(MsgArg* pArgs, MsgArg* pResult) {
     s32 nRow = pArgs[0].i;
     s32 nSlot = pArgs[1].i;
 
-    gFEState.aLoaded[nSlot] = 1;
+    gFEState.bLoaded[nSlot] = 1;
     if (nSlot != nRow) {
         FE_SwapBackupRows(nSlot, nRow);
     }
     Mem_cpy(&gpSaveData[nSlot], &gFEState.pProfileBackups[nSlot], sizeof(SaveProfile));
-    gFEState.aBackup[nSlot] = nSlot;
+    gFEState.nBackupRow[nSlot] = nSlot;
 }
 
 // FE message 259: backs up every loaded profile, each into the row with its player slot's number.
@@ -4494,7 +4494,7 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 306: takes the profile out of player slot pArgs[0].
 static void GM_vEmptyProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].bActive = 0;
-    gFEState.aLoaded[pArgs[0].i] = 0;
+    gFEState.bLoaded[pArgs[0].i] = 0;
 }
 
 // FE message 307: does nothing.
@@ -4515,13 +4515,13 @@ static void GM_vFEGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 310: whether EA Trax song pArgs[1] is played in music list pArgs[0], pArgs[2]. List 0 is for
 // the menus, 1 to 3 are for the rounds, by game mode.
 static void GM_vSetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i] = pArgs[2].i;
+    gSession.options.aTracksOn[pArgs[0].i][pArgs[1].i] = pArgs[2].i;
 }
 
 // FE message 311: whether EA Trax song pArgs[1] is played in music list pArgs[0]. The texts pArgs[2] and
 // pArgs[3] become its artist and title.
 static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i];
+    pResult->i = gSession.options.aTracksOn[pArgs[0].i][pArgs[1].i];
     ((MsgString*)pArgs[2].p)->pStr = gEATraxSongs[pArgs[1].i].szArtist;
     ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szTitle;
 }
@@ -4567,7 +4567,7 @@ static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     for (i = 0; i < NUM_MUSIC_ROWS; i++) {
-        switch (gSession.options.abRowOn[i]) {
+        switch (gSession.options.aRowsOn[i]) {
         case 1:
             *(s32*)pArgs[i].p = 1;
             break;
@@ -4588,10 +4588,10 @@ static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     for (i = 0; i < NUM_MUSIC_ROWS; i++) {
         switch (pArgs[i].i) {
         case 1:
-            gSession.options.abRowOn[i] = 1;
+            gSession.options.aRowsOn[i] = 1;
             break;
         case 2:
-            gSession.options.abRowOn[i] = 0;
+            gSession.options.aRowsOn[i] = 0;
             break;
         }
     }
@@ -4731,15 +4731,15 @@ static void GM_vSetPlayerCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 330: player slots 0 to 3 give up their rows in the backups.
 static void GM_vClearBackupRows(MsgArg* pArgs, MsgArg* pResult) {
-    gFEState.aBackup[0] = -1;
-    gFEState.aBackup[1] = -1;
-    gFEState.aBackup[2] = -1;
-    gFEState.aBackup[3] = -1;
+    gFEState.nBackupRow[0] = -1;
+    gFEState.nBackupRow[1] = -1;
+    gFEState.nBackupRow[2] = -1;
+    gFEState.nBackupRow[3] = -1;
 }
 
 // FE message 331: player slot pArgs[0] gives up its row in the backups.
 static void GM_vClearBackupRow(MsgArg* pArgs, MsgArg* pResult) {
-    gFEState.aBackup[pArgs[0].i] = -1;
+    gFEState.nBackupRow[pArgs[0].i] = -1;
 }
 
 // FE message 332: 1 when the controller in port pArgs[0] is a WaveBird, else 0.
@@ -5016,7 +5016,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_Lessons_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
             if (gpSaveData[0].bActive) {
-                gFEState.aBackup[0] = 0;
+                gFEState.nBackupRow[0] = 0;
                 if (gpFEProfile->bGolferPicked == 0) {
                     Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
                 }
@@ -5029,7 +5029,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     } else if (GM_GetModeType() == GM_PlayNow_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
             if (gpSaveData[0].bActive) {
-                gFEState.aBackup[0] = 0;
+                gFEState.nBackupRow[0] = 0;
                 if (gpFEProfile->bGolferPicked == 0) {
                     Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
                 }
@@ -5613,8 +5613,8 @@ static void GM_vFEMessage715_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        gSession.options.abRowOn[0] = 1;
-        gSession.options.abTrackOn[0][pArgs[1].i] = 1;
+        gSession.options.aRowsOn[0] = 1;
+        gSession.options.aTracksOn[0][pArgs[1].i] = 1;
         Gaud_StopMusic();
         Gaud_SetStreamingContext();
         Gaud_StartMusic(13, (u16)pArgs[1].i);

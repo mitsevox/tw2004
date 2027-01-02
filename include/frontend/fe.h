@@ -39,10 +39,10 @@ LAYOUT_ASSERT(FE_MovieInfoEntry, 0x108);
 
 // The front end's state (gFEState, 0x660 bytes).
 typedef struct FEState {
-    u8  aLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
-    u8  aCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
+    u8  bLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
+    u8  bCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
                                 //        PLR_CONTROLLER_AI_e and no profile)
-    s8  aBackup[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
+    s8  nBackupRow[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
                                 //        FE_vOpenONCE and front-end message 150

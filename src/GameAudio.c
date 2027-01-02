@@ -385,7 +385,7 @@ void Gaud_SetStreamingContext(void) {
         }
     }
     if (!bNoBreaker || (gSession.uFlags & SESSION_DEMO_SETUP)) {
-        bOn = bOn && gSession.options.abRowOn[nRow];
+        bOn = bOn && gSession.options.aRowsOn[nRow];
     }
     if (bOn) {
         if (gGameAudioStreamContext == 2) {
@@ -431,7 +431,7 @@ static void StartBackgroundMusic(void) {
     if (gGameAudioStreamContext == 1) {
         // fake match: counts the tracks switched on, which nothing reads
         for (i = 0; i < TRAX_NUM_TRACKS; i++) {
-            if (gSession.options.abTrackOn[lbl_8028142C][i]) {
+            if (gSession.options.aTracksOn[lbl_8028142C][i]) {
                 nCount++;
             }
         }
@@ -439,7 +439,7 @@ static void StartBackgroundMusic(void) {
             if (++lbl_8028142D >= TRAX_NUM_TRACKS) {
                 lbl_8028142D = 0;
             }
-            if (gSession.options.abTrackOn[lbl_8028142C][lbl_8028142D]) {
+            if (gSession.options.aTracksOn[lbl_8028142C][lbl_8028142D]) {
                 Gaud_StartMusic(13, lbl_8028142D);
                 return;
             }

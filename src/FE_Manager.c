@@ -58,9 +58,9 @@ static u8   FE_IsHiddenAttribute(int nAttr);
 void FE_vOpenONCE(void) {
     int i;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        gFEState.aLoaded[i] = 0;
-        gFEState.aCPU[i] = 0;
-        gFEState.aBackup[i] = -1;
+        gFEState.bLoaded[i] = 0;
+        gFEState.bCPU[i] = 0;
+        gFEState.nBackupRow[i] = -1;
     }
     gFEState.bFirstTime = 1;
     gFEState.bMenuScriptFlag = 1;
@@ -328,7 +328,7 @@ void FE_BackupAllProfiles(void) {
 void FE_BackupProfileClaimRow(int nSlot) {
     int nFreeRow = -1;
     int i;
-    if (gFEState.aBackup[nSlot] == -1) {
+    if (gFEState.nBackupRow[nSlot] == -1) {
         for (i = 0; i < FE_NUM_BACKUP_ROWS; i++) {
             if (!gFEState.pProfileBackups[i].bActive) {
                 nFreeRow = i;
@@ -337,23 +337,24 @@ void FE_BackupProfileClaimRow(int nSlot) {
         }
         if (nFreeRow == -1) {
             Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
-            gFEState.aBackup[nSlot] = nSlot;
+            gFEState.nBackupRow[nSlot] = nSlot;
         } else if (nSlot == nFreeRow) {
             Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
-            gFEState.aBackup[nSlot] = nSlot;
+            gFEState.nBackupRow[nSlot] = nSlot;
         } else {
             FE_SwapBackupRows(nFreeRow, nSlot);
             Mem_cpy(&gFEState.pProfileBackups[nSlot], &gpSaveData[nSlot], sizeof(SaveProfile));
-            gFEState.aBackup[nSlot] = nSlot;
+            gFEState.nBackupRow[nSlot] = nSlot;
         }
     } else {
-        Mem_cpy(&gFEState.pProfileBackups[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
+        Mem_cpy(&gFEState.pProfileBackups[gFEState.nBackupRow[nSlot]],
+                &gpSaveData[nSlot], sizeof(SaveProfile));
     }
 }
 
 // Backs up player slot nSlot's profile into the backup row it already has.
 void FE_BackupProfile(int nSlot) {
-    Mem_cpy(&gFEState.pProfileBackups[gFEState.aBackup[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
+    Mem_cpy(&gFEState.pProfileBackups[gFEState.nBackupRow[nSlot]], &gpSaveData[nSlot], sizeof(SaveProfile));
 }
 
 void FE_SwapBackupRows(int nRowA, int nRowB) {
@@ -1217,7 +1218,7 @@ void FE_vExitUI(void) {
     int i;
     if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
         if (gpSaveData[0].bActive) {
-            gFEState.aBackup[0] = 0;
+            gFEState.nBackupRow[0] = 0;
             if (!gpFEProfile->bGolferPicked) {
                 Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
             }
@@ -1226,18 +1227,18 @@ void FE_vExitUI(void) {
         }
     }
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
-        if (gFEState.aCPU[i]) {
+        if (gFEState.bCPU[i]) {
             gSession.nController[i] = PLR_CONTROLLER_AI_e;
             gSession.uBag[i] = 0;
             gpSaveData[i].bActive = 0;
-        } else if (gFEState.aLoaded[i]) {
+        } else if (gFEState.bLoaded[i]) {
             gpSaveData[i].bActive = 1;
             if (gSession.nGolfer[i] >= FIRST_CREATED_GOLFER) {
                 gSession.uBag[i] = gpSaveData[i].createdGolfer.clubAvailable;
             }
         } else if (gSession.nController[i] == PLR_CONTROLLER_AI_e) {
             gpSaveData[i].bActive = 0;
-        } else if (!gFEState.aLoaded[i]) {
+        } else if (!gFEState.bLoaded[i]) {
             gpSaveData[i].bActive = 1;
             gSession.uBag[i] = gGolferTable[gSession.nGolfer[i]].clubAvailable;
         }
