@@ -40,13 +40,17 @@
 #define SI_GC_CONTROLLER        0x09000000      // a standard pad
 #define SI_GC_RECEIVER          0x88000000      // a WaveBird receiver whose controller is off
 #define SI_GC_WAVEBIRD          0x8B100000      // a WaveBird
+#define SI_GBA                  0x00040000      // a Game Boy Advance on the link cable
+// What it reports instead when the port gave an error.
+#define SI_ERROR_NO_RESPONSE    0x0008
+#define SI_ERROR_UNKNOWN        0x0040
 
 int  PADInit(void);
 u32  PADRead(PADStatus* pStatus);       // all four pads; returns the pads that answered
 void PADClamp(PADStatus* pStatus);      // all four pads' sticks and triggers into range
 int  PADReset(u32 uMask);               // uMask: PAD_CHAN0_BIT >> n for pad n
 void PADControlMotor(int nChan, u32 uCommand);  // PAD_MOTOR_STOP or PAD_MOTOR_RUMBLE
-u32  SIProbe(int nChan);                // the device type on a port
+u32  SIProbe(int nChan);                // the device type on a port, or an SI_ERROR_
 int  PADRecalibrate(u32 uMask);         // the same mask
 
 #endif
