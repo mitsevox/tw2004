@@ -701,10 +701,10 @@ static void GO_vRenderInGame(void) {
         }
         PostFx_DrawScreenDimming(viewport);
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
-            Ter_DrawPostDrawPatches();
+            Ter_AddPostDrawTerrainToDisplayList();
         }
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
-            Ter_DrawPostDrawObjects();
+            Ter_AddNearbyObjectsToDisplayList();
         }
         GO_RunViewSuspendHooks();
         if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {

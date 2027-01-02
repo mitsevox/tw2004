@@ -177,14 +177,14 @@ typedef struct UObjMeshInfo {
     UObjMeshBounds bounds;      // 0x68  a course object's bounds
     s16  nPartType;             // 0x88  the shader object type of its parts
     u8   unk8A[0x8B - 0x8A];
-    u8   uDrawFlags;            // 0x8B  UOBJMESH_DRAW_CONSTANT_ALPHA; bit 1: a terrain object drawn
-                                //       without depth writes (GoTerrain.c Ter_SetObjectRenderState)
+    u8   uDrawFlags;            // 0x8B  UOBJMESH_DRAW_*
     s16  nParts;                // 0x8C  how many parts it has, each with an array set of its own
                                 //       (at most UOBJ_NUM_ARRAY_SETS)
     u16  nFrame;                // 0x8E  -> SD_SCommonInitShaderObjectData_Static.nFrame
 } UObjMeshInfo;
 
 #define UOBJMESH_DRAW_CONSTANT_ALPHA 1      // drawn with the renderer's constant alpha
+#define UOBJMESH_DRAW_NO_Z_WRITE 2          // in the terrain: blended and without depth writes while solid
 
 // UObjMeshInfo.aFlags[0] of an object's mesh.
 #define UOBJMESH_F0_ANIMATED   0x01 // it animates: a value goes to its shader each draw (a tree's
@@ -200,6 +200,8 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F1_TEE_SET_0  0x01
 #define UOBJMESH_F1_TEE_SET_1  0x02
 #define UOBJMESH_F1_TEE_SET_2  0x04
+#define UOBJMESH_F1_UNUSED_STATE 0x20   // no effect: where it changes between two course objects, the same
+                                        // draw flags are set again (GoTerrain.c Ter_DrawObjectList)
 // UObjMeshInfo.aFlags[2] of an object's mesh (a terrain patch's ground uses the byte otherwise).
 #define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses:
 #define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
@@ -208,8 +210,8 @@ typedef struct UObjMeshInfo {
 // The next three are a course object's (GoTerrain.c).
 #define UOBJMESH_F2_NOT_IN_SPLIT_SCREEN 0x08
 #define UOBJMESH_F2_ONE_LOD    0x40 // it has one level of detail
-#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view (Ter_DrawPostDrawObjects), and
-                                    // only up to Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
+#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view, and only up to
+                                    // Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
 // UObjMeshInfo.aFlags[3] of a course object's mesh: the three kinds of crowd. Kinds 1 and 2 have one
 // level of detail, fade as UOBJMESH_F0_CROWD and are drawn with the rest of the view even with
 // UOBJMESH_F2_POST_DRAW.
