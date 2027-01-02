@@ -994,7 +994,7 @@ typedef struct GolfCamState {
 typedef struct CrAPGolfer {
     struct CrAPGolfer* pPrev;   // 0x00  } the ring
     struct CrAPGolfer* pNext;   // 0x04  }
-    struct Character* pChar;    // 0x08  the golfer being edited (character.h)
+    struct TCharacter* pChar;   // 0x08  the golfer being edited (character.h)
     s32  nGolferId;             // 0x0C  the golfer's id (-1: none)
     s32  nIndex;                // 0x10  its slot number (FE_CharMgrInit); the
                                 //       gSession.bClothesUpdateFE entry
@@ -1112,7 +1112,7 @@ typedef struct CrAPState {
 LAYOUT_ASSERT(CrAPState, 0x1E0);
 
 extern CrAPState* gpCrAPState;
-extern struct Character* gFEGolferChars[CRAP_NUM_GOLFERS];   // per golfer slot: the character it starts
+extern struct TCharacter* gFEGolferChars[CRAP_NUM_GOLFERS];  // per golfer slot: the character it starts
                                         // with (none); char.c's Character_FreeFEGolfers frees them
 
 // ---- viewports (GoViewport.c) ---------------------------------------------------------------
@@ -1217,7 +1217,7 @@ CamShot* DynamicCam_ChooseScriptInSequence(CameraSequence_t* sequence, CameraEve
 CameraSequence_t* DynamicCam_ChooseSequence(int ePlayerID, int startLie, int endLie, int state,
                                             u8 allowGenericShotTypes, f32 shotDist);
 CameraSequence_t* DynamicCam_ChoosePreFlightSequence(int ePlayerID, int startLie, int state);
-// The sequence or shot paired with the golfer's clip (with checkReaction, Character.pReactionClip
+// The sequence or shot paired with the golfer's clip (with checkReaction, TCharacter.pReactionClip
 // first).
 u8       DynamicCam_ChoosePairedSequenceOrCamera(int ePlayerID, u8 checkReaction,
                                                  CameraSequence_t** pSequence, CamShot** pLink);
@@ -1519,7 +1519,7 @@ void     CA_vSetCameraFlatSize(CA_SCamera* spCamera_p, f32 fFlatWidth_p, f32 fFl
 void     CA_vSetCameraProjectionMode(CA_SCamera* spCamera_p, CA_EProjectionMode nProjectionMode);
 void     CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p);     // GoTerrain.c
 void     VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeightRatio); // shadow.c
-CA_SCamera* Camera_GetCurrentLens(void);                  // char.c
+CA_SCamera* RC_spGetCurrentRenderCtxCamera(void);         // char.c
 
 // GoRenderCtx_Gc.c: a render context made from a lens, a frame buffer and a viewport.
 struct RC_SRenderCtx* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,

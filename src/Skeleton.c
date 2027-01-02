@@ -8,7 +8,7 @@
 #include "unsorted/cull.h"
 
 f32 gSkelIdentityQuat[4];              // the identity rotation (quaternion), set by SKEL_InitModule
-struct Character* gSkelIKCharacter;     // the character SKEL_InitIKSkeleton last set the IK up for
+struct TCharacter* gSkelIKCharacter;    // the character SKEL_InitIKSkeleton last set the IK up for
 
 static void SKEL_TransformIKChain(TSkeleton* pSkeleton, TIKChain* pChain);
 static f32  SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTarget, int nLast, int nFirst);
@@ -173,7 +173,7 @@ static f32 SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTa
             if (fabsf(fAngle) > PI / 5000.0f) {
                 // the turn's axis in the bone's own frame, without its y and locked (nLockedAxis)
                 // components
-                vec4flt_CrossProduct(vToEnd, vToTarget, vAxis);
+                LLMath_CrossProduct3W0(vToEnd, vToTarget, vAxis);
                 Quat_Invert(pSkeleton->pPoses[nBone].qRot, qInverse);
                 Quat_RotateVector(qInverse, vAxis, vLocalTurn);
                 vLocalTurn[3] = 0.0f;
@@ -182,7 +182,7 @@ static f32 SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTa
                     vLocalTurn[pLink->nLockedAxis] = 0.0f;
                 }
                 LLMath_Normalize3(vLocalTurn, vLocalTurn);
-                Vec3_Scale(fAngle, vLocalTurn, vLocalTurn);
+                LLMath_Scale3(fAngle, vLocalTurn, vLocalTurn);
                 LLMath_Add3(vLocalTurn, pLink->vTurn, pLink->vTurn);
                 Quat_BuildFromVectorAndScale(vLocalTurn, qLocalTurn, fAngle);
                 Quat_RotateVector(pSkeleton->pPoses[nBone].qRot, qLocalTurn, qTurn);
@@ -426,7 +426,7 @@ void SKEL_SetIKSolutionWeight(TIKSkeleton* pIKSkeleton, f32 weight) {
         pIKSkeleton->pUsedRots = pIKSkeleton->pWeightedRots;
     }
     pIKSkeleton->fHipOffsetWeight = weight;
-    Vec3_Scale(weight, pIKSkeleton->vHipOffset, pIKSkeleton->vHipOffsetWeighted);
+    LLMath_Scale3(weight, pIKSkeleton->vHipOffset, pIKSkeleton->vHipOffsetWeighted);
 }
 
 // Sets the extra rotation (the quaternion rot) put on the right shoulder while the IK runs
@@ -497,14 +497,14 @@ void SKEL_TransitionIK(TIKSkeleton* pIKSkeleton, u8 relax, f32 relaxTime) {
 // 3. Solves the second chain (the left arm) so the left wrist reaches its place on the club
 //    (vLeftHandFromGrip), turns the wrist to its rotation on the club (qLeftHandFromGrip), rebuilds the
 //    bones from the left collarbone down and the club's test point, and resets the left arm's chain.
-void SKEL_PostTransformIKSkeleton(Character* pChar) {
+void SKEL_PostTransformIKSkeleton(TCharacter* pChar) {
     f32 vOldGrip[4];
     f32 qOldGrip[4];
     f32 vTarget[4];
     u32 aBits[4];
     f32 qRot[4];
     f32 qInverse[4];
-    TSkeleton* pSkeleton = pChar->pModel;
+    TSkeleton* pSkeleton = pChar->pSkeleton;
     TIKSkeleton* pIKSkeleton = pSkeleton->pIKSkeleton;
     TIKChain* pChain;
     BonePose* pGrip;
@@ -580,12 +580,12 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
 // SKEL_PostTransformIKSkeleton puts it back each frame. A left-hander's club matrix has its x axis
 // flipped (SKEL_TransformBones); it is flipped back first. Nothing without an IK skeleton or while the IK
 // is off.
-static void SKEL_SaveLeftHandGrip(Character* pChar) {
+static void SKEL_SaveLeftHandGrip(TCharacter* pChar) {
     f32 mInverse[4][4];
     f32 mFromGrip[4][4];
     f32 mGrip[4][4];
     f32 mFlip[4][4];
-    TSkeleton* pSkeleton = pChar->pModel;
+    TSkeleton* pSkeleton = pChar->pSkeleton;
     f32 (*pWristMatrix)[4];
     f32 (*pGripMatrix)[4];
 
@@ -677,8 +677,8 @@ static f32 SKEL_AdjustHipPosition(TSkeleton* pSkeleton, TIKChain* pChain, f32* p
 // miss) and the extra shoulder rotation, solves the chain with SKEL_AdjustHipHeight as its error
 // and applies it at full weight. Returns SKEL_AdjustHipPosition's move (0 or negative); 0 while the
 // IK is off.
-f32 SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bResetPos) {
-    TSkeleton* pSkeleton = pChar->pModel;
+f32 SKEL_InitIKSkeleton(TCharacter* pChar, f32* pTarget, int bResetPos) {
+    TSkeleton* pSkeleton = pChar->pSkeleton;
     TIKSkeleton* pIKSkeleton = pSkeleton->pIKSkeleton;
     TIKChain* pChain = pSkeleton->pIKSkeleton->pChains;
     f32 fMove;

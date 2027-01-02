@@ -250,7 +250,7 @@ void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 double pow(double x, double y);
 f32  powf(f32 x, f32 y);                // pow rounded to a float
-void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut);   // cross product
+void LLMath_CrossProduct3W0(f32* pA, f32* pB, f32* pOut); // cross product
 
 // MathQuat.c: quaternions, four floats x, y, z, w. A quaternion turns a vector as Quat_RotateVector
 // does, the same as the row vector times Quat_QuatToMatrix's matrix; Q1 x Q2 turns by Q1, then Q2.
@@ -2097,10 +2097,10 @@ void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitter
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
-// char.c: sets bits of the player's character's uCharFlags.
-void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);
+// char.c: has the player's golfer set up for its shot on its next update
+void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK);
 void Character_PrepareForRendering(int nPlayer);
-void Vec3_Scale(f32 f, f32* pIn, f32* pOut);   // scale a vector (paired singles)
+void LLMath_Scale3(f32 f, f32* pIn, f32* pOut); // scale a vector (paired singles)
 
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer);
 void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);

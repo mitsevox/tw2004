@@ -743,7 +743,7 @@ The fixes that come up most often. Each points to its full entry below.
   kept each load after the previous store, so EA's parameters were not const. UISScreen fn_8016C270
   aligned 191 -> 153 (non-const pArgs through the whole script-call chain).
 - **[verified] EA's late parameter copy (`mr r0,r3 ... mr rN,r0`): copy the parameter into a local
-  through `void*`**: `Character* pChar = (Character*)(void*)pArg;`. A plain copy or a same-type cast
+  through `void*`**: `TCharacter* pChar = (TCharacter*)(void*)pArg;`. A plain copy or a same-type cast
   is coalesced back into the parameter; the `void*` detour survives. Where the copy is declared
   matters. char Character_BeginLoadTexturesCallbackFE 22 -> 0, Character_BeginSwapTexturesCallbackFE 23 -> 0, Character_BeginLoadTexturesCallbackIG 21 -> 0 diffs.
 

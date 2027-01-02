@@ -491,7 +491,7 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
     GXSetVtxDesc(GX_VA_TEX1, GX_DIRECT);
 
     // How fast the camera distance changes along x and along z, by comparing the cell's corners.
-    LLMath_CopyVec(Camera_GetCurrentLens()->mViewToWorld[3], vEye);
+    LLMath_CopyVec(RC_spGetCurrentRenderCtxCamera()->mViewToWorld[3], vEye);
     vAt[0] = pParams->aOriginAndTexWidth[0];
     vAt[1] = pVert[1].f;
     vAt[2] = pParams->aOriginAndTexWidth[1];

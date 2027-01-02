@@ -254,7 +254,7 @@ void AnimStream_WaitForRead(void) {
 // fewer than two clips or the read could not start (the file is closed again; nState stays 1). The
 // caller has set the buffer and the clip set (pReadBuf, pReadClips); nSlot is not used.
 static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub) {
-    Character* pChar;
+    TCharacter* pChar;
     TSKALibrary* pLib;
     ClipRecord* pRec;
     u32 uOffset;
@@ -654,7 +654,7 @@ void AnimStream_RandomizeClips(void) {
     int nIndex;
     int nStyle;
     int nClub;
-    Character* pChar;
+    TCharacter* pChar;
     s32 nCount;
     u32 uFlags;
 
@@ -684,7 +684,7 @@ void AnimStream_RandomizeClips(void) {
 // the buffers of the player's slot and clears the mark, waiting for each read: first the clips from
 // the golfer's own stream file, then those from the shared file of the character's animation slot.
 static void AnimStream_ReadPlayerClips(int nPlayer) {
-    Character* pChar;
+    TCharacter* pChar;
     TSKALibrary* pLib;
     ClipRecord* pRecords;
     int nSlot;
@@ -768,7 +768,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
 // of their streamed clip sets from their golfer's own stream file (the clips not in the shared
 // files), then from the two shared files.
 void AnimStream_ReadFirstClips(void) {
-    Character* pChar;
+    TCharacter* pChar;
     int nPlayer;
     TSKALibrary* pLib;
     ClipRecord* pRecords;
@@ -824,7 +824,7 @@ void AnimStream_ReadFirstClips(void) {
 // With streaming on, reads the current clip of each streamed clip set that sits in shared stream
 // file nSlot, for the first two players whose character uses that animation slot.
 static void AnimStream_ReadSharedClips(int nSlot) {
-    Character* pChar;
+    TCharacter* pChar;
     int nPlayer;
     TSKALibrary* pLib;
     ClipRecord* pRecords;

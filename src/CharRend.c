@@ -15,7 +15,7 @@
 #include "unsorted/cull.h"
 
 static int  SKN_GetLightCourse(void);
-static void SKN_GetCharPosition(Character* pChar, f32* pOut);
+static void SKN_GetCharPosition(TCharacter* pChar, f32* pOut);
 
 s32 gCharRendCurrentBuffer;     // written by CharacterRender_SetCurrentBuffer, read nowhere else
 SkinTris gSkinBoneTris;         // SKN_DrawBoneTri's triangle and mesh object, per view
@@ -45,9 +45,9 @@ void CharacterRender_RenderSetup(u32 flags) {
     RenderState_Flush();
 }
 
-// Draws the "shadow" part of the character's skin, then that of its club's skin (Character.pClubSet,
+// Draws the "shadow" part of the character's skin, then that of its club's skin (TCharacter.pClubSet,
 // its current club class), with the skins' override table nView.
-static void SKN_DrawShadowParts(Character* pChar) {
+static void SKN_DrawShadowParts(TCharacter* pChar) {
     u64 uShadow;
     s32 nParts;
     int i;
@@ -74,7 +74,7 @@ static void SKN_DrawShadowParts(Character* pChar) {
 
 // Draws every part but "shadow" of the character's skin (override table nView), then its club's
 // (SKN_DrawClubParts).
-void SKN_DrawCharacterParts(Character* pChar) {
+void SKN_DrawCharacterParts(TCharacter* pChar) {
     u64 uShadow;
     s32 nParts;
     int i;
@@ -91,9 +91,9 @@ void SKN_DrawCharacterParts(Character* pChar) {
     SKN_DrawClubParts(pChar);
 }
 
-// Draws every part but "shadow" of the skin of the character's current club (Character.pClubSet, per
+// Draws every part but "shadow" of the skin of the character's current club (TCharacter.pClubSet, per
 // club class), with override table nView; nothing without one.
-void SKN_DrawClubParts(Character* pChar) {
+void SKN_DrawClubParts(TCharacter* pChar) {
     u64 uShadow;
     Skin* pSkin;
     s32 nShadow;
@@ -124,7 +124,7 @@ static f32 CharRend_OrderConstants(f32 x) {     // fake match: never called, put
 // by LF_ENV_CHARACTERS with the character's lighting entry for this course (SKN_GetLightCourse). The
 // lights' brightness is 0.5 plus half the ground's light under the character (Ter_GetAmbientLight).
 // Clipping is off either way.
-void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
+void SKN_DrawCharacter(TCharacter* pChar, u32 uFlags) {
     static f32 vShadowColor[4] = { 128.0f, 128.0f, 128.0f, 128.0f };
     f32 vPos[3];
     f32 vColor[4];
@@ -240,20 +240,20 @@ static int SKN_GetLightCourse(void) {
 // type 3 only), builds its matrices from the model's and points its drawn channels at them (override
 // table nView); then the same for its current club's skin, from the club bone (SKEL_BONE_IGDRIVER)
 // on. Sets bPosed, except for player 1000. nUnused: every caller passes 0.
-void SKN_PoseCharacter(Character* pChar, int nUnused) {
+void SKN_PoseCharacter(TCharacter* pChar, int nUnused) {
     Skin* pClub;
 
     if (gSession.nSplitScreen == 0 || gSession.nGameType == GAMESTATE_FE_RUN) {
         SkinMorph_Update(pChar->pSkin, pChar->nView);
     }
-    SKN_BuildMatrices(pChar->pSkin, pChar->pModel, 0, 0, pChar->nView);
+    SKN_BuildMatrices(pChar->pSkin, pChar->pSkeleton, 0, 0, pChar->nView);
     SKN_SetChannelMatrices(pChar->pSkin, pChar->nView);
     SkinPart_UpdateSkin_Empty(pChar->pSkin, pChar->nView);
     if (pChar->pClubSet != NULL) {
         pClub = pChar->pClubSet->apSkins[pChar->nClubClass];
         if (pClub != NULL) {
-            SKN_BuildMatrices(pClub, pChar->pModel,
-                              SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
+            SKN_BuildMatrices(pClub, pChar->pSkeleton,
+                              SKEL_GetBoneIDIndex(pChar->pSkeleton, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
                               SKEL_BONE_IGDRIVER, pChar->nView);
             SKN_SetChannelMatrices(pClub, pChar->nView);
         }
@@ -289,7 +289,7 @@ void SKN_ShutdownTris(void) {
 // Draws a gray triangle for view nView (0 or 1) through the positions of bones 1 and 7 of the
 // character's model, bone 7 twice (so it covers no area); nothing when the model has fewer than 8
 // bones.
-static void SKN_DrawBoneTri(Character* pChar, int nView) {
+static void SKN_DrawBoneTri(TCharacter* pChar, int nView) {
     f32* apPositions[3];
     DynRenderFill fill;
     TSkeleton* pModel;
@@ -298,7 +298,7 @@ static void SKN_DrawBoneTri(Character* pChar, int nView) {
     if (nView < 0 || nView >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {
         return;
     }
-    pModel = pChar->pModel;
+    pModel = pChar->pSkeleton;
     if (pModel->nBones <= 1 || pModel->nBones <= 7) {
         return;
     }
@@ -332,13 +332,13 @@ static void SKN_DrawBoneTri(Character* pChar, int nView) {
 }
 
 // SKN_DrawBoneTri for view nView on every character made so far that is not a golfer
-// (Character_IsGolfer) and is neither CHARACTER_NOT_DRAWN nor CHARACTER_HIDDEN.
+// (Character_IsHuman) and is neither CHARACTER_NOT_DRAWN nor CHARACTER_HIDDEN.
 void SKN_DrawBoneTris(int nView) {
     int i;
 
     for (i = 0; i < gNumCharacters; i++) {
-        if (!Character_IsGolfer(gCharacters[i]) && !(gCharacters[i]->uCharFlags
-                                                     & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
+        if (!Character_IsHuman(gCharacters[i]) && !(gCharacters[i]->uCharFlags
+                                                    & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
             SKN_DrawBoneTri(gCharacters[i], nView);
         }
     }
@@ -411,8 +411,8 @@ void LI_vApplyLightingEnvironment(LI_SLightingEnvironment* spLightingEnvironment
 }
 
 // Copies the character's position (its root bone's) to pOut; nothing without a character.
-static void SKN_GetCharPosition(Character* pChar, f32* pOut) {
+static void SKN_GetCharPosition(TCharacter* pChar, f32* pOut) {
     if (pChar != NULL) {
-        LLMath_CopyVec(pChar->pModel->pBones[0].vLocalPos, pOut);
+        LLMath_CopyVec(pChar->pSkeleton->pBones[0].vLocalPos, pOut);
     }
 }

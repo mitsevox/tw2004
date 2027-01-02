@@ -686,14 +686,14 @@ static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScrip
     f32 f90;
 
     Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
     CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
     CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
                              fTime);
     Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->aLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
@@ -759,14 +759,14 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
     }
     pScript->fBlendShare = fT;
     Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
     CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
     CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
                              fTime);
     Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->aLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
@@ -819,14 +819,14 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
     }
     pScript->fBlendShare = fT;
     Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
     CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
     CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
                              fTime);
     Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->aLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
@@ -882,7 +882,7 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     f32 f90;
 
     Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
     Vec3_Sub(pScript->vCamPos, pScript->aLookAt, vFromAim);
@@ -903,11 +903,11 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
          : (LLMath_DotProduct3(vDir0, vDir1) > 1.0f ? 1.0f : LLMath_DotProduct3(vDir0, vDir1));
     fAngle = acosf(fDot);
     fAngle *= fT;
-    vec4flt_CrossProduct(vDir0, vDir1, vAxis);
+    LLMath_CrossProduct3W0(vDir0, vDir1, vAxis);
     if (0.0f != vAxis[0] || 0.0f != vAxis[1] || 0.0f != vAxis[2]) {
         LLMath_Normalize3(vAxis, vAxis);
     }
-    Vec3_Scale(fAngle, vAxis, vAxis);
+    LLMath_Scale3(fAngle, vAxis, vAxis);
     Quat_BuildFromVector(vAxis, qTurn);
     vDir0[3] = 0.0f;
     Quat_RotateVector(qTurn, vDir0, pSub);
@@ -915,7 +915,7 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
         LLMath_Normalize3(pSub, pSub);
     }
     fDist = Math_Sqrt(LLMath_LengthSquared3(vFromAim));
-    Vec3_Scale(fT * ((f32)Math_Sqrt(LLMath_LengthSquared3(vToAim)) - fDist) + fDist, pSub, pSub);
+    LLMath_Scale3(fT * ((f32)Math_Sqrt(LLMath_LengthSquared3(vToAim)) - fDist) + fDist, pSub, pSub);
     Vec3_Add(pCam, pSub, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
@@ -964,7 +964,7 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     f32 f90;
 
     Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
     Vec3_Sub(pScript->vCamPos, pScript->aLookAt, vFromAim);
@@ -975,12 +975,12 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     }
     Vec3_Sub(gPlayers[nPlayer].ball.vPos, pScript->vCamPos, vBall);
     vBall[1] = 0.0f;
-    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(vBall)), vDir, vDir);
+    LLMath_Scale3(Math_Sqrt(LLMath_LengthSquared3(vBall)), vDir, vDir);
     Vec3_Add(vDir, pScript->vCamPos, vDir);
     CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
                              fTime);
     Vec3_Sub(&pScript->aLookAt[4], vDir, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->aLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
@@ -1110,7 +1110,7 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
     CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
                              fTime);
     Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
-    Vec3_Scale(fT, vMove, vPos);
+    LLMath_Scale3(fT, vMove, vPos);
     Vec3_Add(vPos, pScript->aLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     if (0.0f == pScript->fCamTime) {
@@ -1170,7 +1170,7 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
                              fTime);
     Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
-    Vec3_Scale(fShare, vMove, vPos);
+    LLMath_Scale3(fShare, vMove, vPos);
     Vec3_Add(vPos, pScript->aLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     if (fT < 1.0f) {
@@ -1245,7 +1245,7 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
         CamScript_GetLookAtPoint(pScript->pNextShot, nPlayer, vNextLook, pScript->vNextCamPos, pScript,
                                  pPrev, fTime);
         Vec3_Sub(vNextLook, vLook, vHalf);
-        Vec3_Scale(0.5f, vHalf, vPoint);
+        LLMath_Scale3(0.5f, vHalf, vPoint);
         Vec3_Add(vPoint, vLook, vPoint);
         vec4flt_Copy3(vPoint, vMid);
         pScript->nArcDir = CAMERA_ARC_ANGLE_DOWN;
@@ -1335,7 +1335,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
     case CAMPOINT_BALL_AHEAD:
         vec4flt_Copy3(gPlayers[nPlayer].ball.vVel, vVel);
         vVel[1] = 0.0f;
-        Vec3_Scale(pShot->fLookSideOffset, vVel, vVel);
+        LLMath_Scale3(pShot->fLookSideOffset, vVel, vVel);
         vVel[1] = pShot->fLookUpOffset * gPlayers[nPlayer].ball.vVel[1];
         Vec3_Add(gPlayers[nPlayer].ball.vPos, vVel, vAim);
         if (CameraScript_SnapToScript(pScript, pShot)) {
@@ -1379,7 +1379,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_RANKL, vBone39);
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_LANKL, vBone47);
         Vec3_Add(vBone39, vBone47, vMid);
-        Vec3_Scale(0.5f, vMid, vMid);
+        LLMath_Scale3(0.5f, vMid, vMid);
         vec4flt_Copy3(vMid, pOut);
         if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {
             CameraScript_OffsetLookVector(pOut, pCam, pShot->fLookUpOffset, -pShot->fLookSideOffset);
@@ -1391,7 +1391,7 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_RANKL, vBone39);
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_LANKL, vBone47);
         Vec3_Add(vBone39, vBone47, vMid);
-        Vec3_Scale(0.5f, vMid, vMid);
+        LLMath_Scale3(0.5f, vMid, vMid);
         if (CameraScript_SnapToScript(pScript, pShot)) {
             vec4flt_Copy3(vMid, pOut);
             if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {
@@ -1563,7 +1563,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot
         }
         Vec3_Sub(vGoal, pCam, vDir);
         fMin = gpCamTuning->fAimMarkerMinDist;
-        fB = 1.0f / Camera_GetLensFovScale(
+        fB = 1.0f / CA_fGetCameraFieldOfViewRatio(
                         RC_spGetRenderCtxCamera(
                                 ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])));
         fMin *= fB;
@@ -1574,7 +1574,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot
             if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
                 LLMath_Normalize3(vDir, vDir);
             }
-            Vec3_Scale(fMin, vDir, vDir);
+            LLMath_Scale3(fMin, vDir, vDir);
             fAimY = vAim[1];
             vDir[1] = (vGoal[1] - fAimY) * ((f32)Math_Sqrt(LLMath_LengthSquared3(vDir)) / fMin) + fAimY
                     - pCam[1];
@@ -1604,18 +1604,18 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CamShot* pShot
         fAngle = acosf(LLMath_DotProduct3(vCur, vDir) < -1.0f ? -1.0f
                        : (LLMath_DotProduct3(vCur, vDir) > 1.0f ? 1.0f : LLMath_DotProduct3(vCur, vDir)))
                  / fDiv;
-        vec4flt_CrossProduct(vCur, vDir, vAxis);
+        LLMath_CrossProduct3W0(vCur, vDir, vAxis);
         if (0.0f != vAxis[0] || 0.0f != vAxis[1] || 0.0f != vAxis[2]) {
             LLMath_Normalize3(vAxis, vAxis);
         }
-        Vec3_Scale(fAngle, vAxis, vAxis);
+        LLMath_Scale3(fAngle, vAxis, vAxis);
         Quat_BuildFromVector(vAxis, qTurn);
         vCur[3] = 0.0f;
         Quat_RotateVector(qTurn, vCur, vDir);
         if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
             LLMath_Normalize3(vDir, vDir);
         }
-        Vec3_Scale(fDist, vDir, vDir);
+        LLMath_Scale3(fDist, vDir, vDir);
         Vec3_Add(pCam, vDir, pSub);
         pSub[1] = fYShare * (vGoal[1] - fOldY) + fOldY;
     }
@@ -1654,7 +1654,7 @@ static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CamSho
     DynamicCam_GetSmoothBallLocation(pScript, pShot, nPlayer, vBall, 0);
     for (i = 0; i < nUpdates; i++) {
         Vec3_Sub(vBall, pScript->vLastBallPos, vStep);
-        Vec3_Scale((f32)(i + 1) / (f32)nUpdates, vStep, vStep);
+        LLMath_Scale3((f32)(i + 1) / (f32)nUpdates, vStep, vStep);
         Vec3_Add(pScript->vLastBallPos, vStep, vAim);
         vAim[1] = CameraScript_GetBallHeightWithMaxHeight(nPlayer, pScript, vAim, pCam, pShot);
         CameraScript_OffsetLookVector(vAim, pCam, pShot->fLookUpOffset, pShot->fLookSideOffset);
@@ -1707,7 +1707,7 @@ static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CamSho
                             + gpCamTuning->fBallLagLowShare;
             }
         }
-        Vec3_Scale(fRate, vMove, vMove);
+        LLMath_Scale3(fRate, vMove, vMove);
         Vec3_Add(vMove, pOut, pOut);
         vec4flt_Copy3(pOut, vLast);
     }
@@ -1760,7 +1760,7 @@ static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* 
             && 0.0f == pScript->fCamTime) {
             fRate = 1.0f;
         }
-        Vec3_Scale(fRate, vMove, vMove);
+        LLMath_Scale3(fRate, vMove, vMove);
         Vec3_Add(vMove, pOut, pOut);
         Vec3_Sub(vAim, pOut, vMove);
         fDy = vAim[1] - pOut[1];
@@ -1901,13 +1901,13 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
             if (vVel[1] >= 0.0f) {
                 fRise = pBall->vVel[1] / 0.10717f;
                 LLMath_Normalize3(vVel, vStep);
-                Vec3_Scale(fRise, vStep, vUp);
+                LLMath_Scale3(fRise, vStep, vUp);
                 Vec3_Add(vPos, vUp, vPos);
                 vVel[1] = 0.0f;
             }
             vVel[1] -= powf(pBall->fHeight, 0.7f) / 1.4f;
             LLMath_Normalize3(vVel, vVel);
-            Vec3_Scale(200.0f, vVel, vVel);
+            LLMath_Scale3(200.0f, vVel, vVel);
             Vec3_Add(vPos, vVel, vStep);
             pCourse = Ter_GetTGD();
             if (Ter_CheckForGroundCollision(pCourse, vPos, vStep, vHit, vNormal, &pSurface, &pObj)) {
@@ -1919,7 +1919,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
                 fReach *= SW_vGetShotPower(nPlayer);
                 if (fReach < fDist - 50.0f) {
                     LLMath_Normalize3(vLand, vLand);
-                    Vec3_Scale(fReach, vLand, vLand);
+                    LLMath_Scale3(fReach, vLand, vLand);
                     Vec3_Add(pBall->vStart, vLand, vLand);
                     fHeight = CamScript_GuessBestPlayableHeight(vLand, NULL);
                     if (!(fHeight < -60000.0f)) {
@@ -1935,7 +1935,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
         }
     } else {
         vec4flt_Copy3(pBall->vVel, vStep);
-        Vec3_Scale(5.0f * Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball), vStep, vStep);
+        LLMath_Scale3(5.0f * Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball), vStep, vStep);
         Vec3_Add(vPos, vStep, vStep);
         fHeight = CamScript_GuessBestPlayableHeight(vStep, NULL);
         if (!(fHeight < -60000.0f)) {
@@ -2199,7 +2199,7 @@ static f32 CameraScript_GetBallHeightWithMaxHeight(int nPlayer, CameraScriptSett
 
     if (fAbove > pShot->fMaxHeight) {
         fDrop = gpCamTuning->fAboveMaxHeightShare * (fAbove - pShot->fMaxHeight);
-        fDrop *= Camera_GetLensFovScale(Camera_GetCurrentLens());
+        fDrop *= CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera());
         fY -= fDrop;
     }
     return fY;
@@ -2227,7 +2227,7 @@ static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32*
     f32 fCos;
     f32 fSin;
 
-    fLag *= Camera_GetLensFovScale(Camera_GetCurrentLens());
+    fLag *= CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera());
     Vec3_Sub(pTarget, pCam, vToTarget);
     Vec3_Sub(pOut, pCam, vToOut);
     if ((0.0f == vToTarget[0] && 0.0f == vToTarget[1] && 0.0f == vToTarget[2]) ||
@@ -2245,7 +2245,7 @@ static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32*
     fAngle = acosf(fDot);
     if (fabsf(fAngle) > pScript->fLagAngle) {
         fAngle -= pScript->fLagAngle;
-        vec4flt_CrossProduct(vOutDir, vTargetDir, vAxis);
+        LLMath_CrossProduct3W0(vOutDir, vTargetDir, vAxis);
         if (0.0f == vAxis[0] && 0.0f == vAxis[1] && 0.0f == vAxis[2]) return;
         LLMath_Normalize3(vAxis, vAxis);
         fLen = Math_Sqrt(vAxis[1] * vAxis[1] + vAxis[2] * vAxis[2]);
@@ -2363,7 +2363,7 @@ static u8 CamScript_CheckObstructedCamera(f32* pCam, int nPlayer) {
         Vec3_Sub(pCam, &pCourse->pin[nPin].x, vDiff);
         vDiff[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-        fDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
+        fDist *= CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera());
         if (fDist < gpCamTuning->fFlagClearDist
             && pCam[1] - pCourse->pin[nPin].y < gpCamTuning->fFlagClearHeight) {
             bBlocked = 1;
@@ -2453,7 +2453,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     if (0.0f != vPastPin[0] || 0.0f != vPastPin[1] || 0.0f != vPastPin[2]) {
         LLMath_Normalize3(vPastPin, vPastPin);
     }
-    Vec3_Scale(3.0f, vPastPin, vPastPin);
+    LLMath_Scale3(3.0f, vPastPin, vPastPin);
     Vec3_Add(pPin, vPastPin, vPastPin);
 
     Vec3_Sub(gPlayers[nPlayer].ball.vPos, vNearBall, vDiff);
@@ -2528,7 +2528,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     }
     if (!bFound) {
         Vec3_Sub(pPin, &pCourse->tee[0].x, vHalf);
-        Vec3_Scale(0.5f, vHalf, vHalf);
+        LLMath_Scale3(0.5f, vHalf, vHalf);
         Vec3_Add(&pCourse->tee[0].x, vHalf, vHalf);
         CamScript_GetNearestAIPoint(vHalf, vSpot);
     }
@@ -2540,7 +2540,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
         if (0.0f != vNearBall[0] || 0.0f != vNearBall[1] || 0.0f != vNearBall[2]) {
             LLMath_Normalize3(vNearBall, vNearBall);
         }
-        Vec3_Scale(2.0f, vNearBall, vNearBall);
+        LLMath_Scale3(2.0f, vNearBall, vNearBall);
         Vec3_Add(pPin, vNearBall, vSpot);
     }
     fHeight = CamScript_GuessBestPlayableHeight(vSpot, NULL);
@@ -2570,7 +2570,7 @@ static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* p
     Vec3_Sub(pCam, &pCourse->pin[nPin].x, vDiff);
     vDiff[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-    fDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
+    fDist *= CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera());
     if (fDist < gpCamTuning->fFlagClearDist) {
         if (pCam[1] - pCourse->pin[nPin].y < gpCamTuning->fFlagClearHeight) {
             fAbove = pCam[1] - pCourse->pin[nPin].y;

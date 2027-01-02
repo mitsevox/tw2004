@@ -61,9 +61,9 @@ u8  gbSKALeftHanded;
 // Poses pPose from a clip at fTime, blending the frames before and after it. The bones it sets are
 // marked in the pose's bit arrays, and in aBits too when that is not NULL. The character keeps the last
 // few frames decoded, so a frame is only decoded when none of them is it. When fTime reaches the tag in
-// Character.nClampTag the pose is held at the tag's time, once: that shows the exact moment the club
+// TCharacter.nClampTag the pose is held at the tag's time, once: that shows the exact moment the club
 // meets the ball.
-void SKA_Update(Character* pChar, TSkeletonAnimation* pSKA, TSkeletonState* pPose, u32* aBits, f32 fTime) {
+void SKA_Update(TCharacter* pChar, TSkeletonAnimation* pSKA, TSkeletonState* pPose, u32* aBits, f32 fTime) {
     u16* pKeys;
     f32 (*pFixedRot)[4];
     ClipTrack* pTrack;

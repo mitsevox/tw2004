@@ -122,10 +122,10 @@ typedef enum SW_eAttributeType {
                  fShare * (gSwingAttributeTable[2][scaleAttrib] - gSwingAttributeTable[1][scaleAttrib]);   \
     }
 
-static void  Character_SetUnread1(Character* pChar, f32 fUnread);
-static f32   Character_GetBackswing(Character* pChar);
-static void  Character_SetUnread2(Character* pChar, f32 fUnread);
-static void  Character_SetUnread3(Character* pChar, f32 fUnread);
+static void  Character_SetUnread1(TCharacter* pChar, f32 fUnread);
+static f32   Character_GetBackswing(TCharacter* pChar);
+static void  Character_SetUnread2(TCharacter* pChar, f32 fUnread);
+static void  Character_SetUnread3(TCharacter* pChar, f32 fUnread);
 static void  SW_vGetClubDirection(int PlayerID, f32* vec);
 static f32   SW_vCalculateMishitAngle(int PlayerID);
 static void  SW_vGetStrokeDirection(int PlayerID, f32* vec);
@@ -141,7 +141,7 @@ static f32   SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo);
 static f32   SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo);
 static void  SW_vSetSwingStrength(int PlayerID);
 static void  SW_vCheckForSwingBoost(int PlayerID);
-static void  SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, int offsetX);
+static void  SW_vUIAdjustClub(TCharacter* pCharacter, SW_sSwingData* pSwingInfo, int offsetX);
 static int   GM_GetCurrentLesson(void);
 static void  SW_vStateInitBackSwingFigit(int PlayerID);
 static f32   SW_vCalculateShotPower(int PlayerID);
@@ -366,7 +366,7 @@ void SW_vInitSwing(int PlayerID) {
 // clean slate for the stick samples, the boosts and the spin.
 static void SW_vStateInitBackSwing(int PlayerID) {
     Player*        pPlayer    = &gPlayers[PlayerID];
-    Character*     pCharacter = pPlayer->pCharacterAnim;
+    TCharacter*     pCharacter = pPlayer->pCharacterAnim;
     SW_sSwingData* pSwingInfo = &pPlayer->swing;
     int            i;
 
@@ -399,7 +399,7 @@ static void SW_vStateInitBackSwing(int PlayerID) {
 static u8 SW_vStateIdleSwing(int PlayerID) {
     Player*    pPlayer = &gPlayers[PlayerID];
     int        controllerNumber = pPlayer->Controller;
-    Character* pCharacter = pPlayer->pCharacterAnim;
+    TCharacter* pCharacter = pPlayer->pCharacterAnim;
     Controller_StickInfo* info;
     u8         bSubStickBack;
     u8         bStickBack;
@@ -457,7 +457,7 @@ static inline int SW_ApplyStickDeadZone(int nValue) {
 // late counts as the top.
 static u8 SW_vStateBackSwing(int PlayerID) {
     Player*        pPlayer;
-    Character*     pCharacter;
+    TCharacter*     pCharacter;
     SW_sSwingData* pSwingInfo;
     int            controllerNumber;
     int            iStickX, iStickY;
@@ -470,8 +470,8 @@ static u8 SW_vStateBackSwing(int PlayerID) {
     pCharacter       = pPlayer->pCharacterAnim;
     pSwingInfo       = &pPlayer->swing;
     controllerNumber = pPlayer->Controller;
-    if (pCharacter->pModel->pIKSkeleton != NULL) {
-        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
+    if (pCharacter->pSkeleton->pIKSkeleton != NULL) {
+        pCharacter->pSkeleton->pIKSkeleton->nShoulderFrames = 4;
     }
     if (pCharacter->pBlend != NULL) {
         pCharacter->fBackswing = pCharacter->pBlend->fSwingArcFraction;
@@ -607,7 +607,7 @@ static u8 SW_vStateBackSwing(int PlayerID) {
 // from there.
 static void SW_vStateInitBackSwingFigit(int PlayerID) {
     Player*        pPlayer    = &gPlayers[PlayerID];
-    Character*     pCharacter = pPlayer->pCharacterAnim;
+    TCharacter*     pCharacter = pPlayer->pCharacterAnim;
     SW_sSwingData* pSwingInfo = &pPlayer->swing;
 
     pSwingInfo->fFigitTargetTime = pSwingInfo->fFigitPauseTime;
@@ -625,7 +625,7 @@ static void SW_vStateInitBackSwingFigit(int PlayerID) {
 // backswing costs power (SW_vSetSwingStrength).
 static u8 SW_vStateBackSwingFigit(int PlayerID) {
     Player*        pPlayer;
-    Character*     pCharacter;
+    TCharacter*     pCharacter;
     SW_sSwingData* pSwingInfo;
     int            controllerNumber;
     int            iStickX, iStickY;
@@ -636,8 +636,8 @@ static u8 SW_vStateBackSwingFigit(int PlayerID) {
     pCharacter       = pPlayer->pCharacterAnim;
     pSwingInfo       = &pPlayer->swing;
     controllerNumber = pPlayer->Controller;
-    if (pCharacter->pModel->pIKSkeleton != NULL) {
-        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
+    if (pCharacter->pSkeleton->pIKSkeleton != NULL) {
+        pCharacter->pSkeleton->pIKSkeleton->nShoulderFrames = 4;
     }
     info    = SW_vGetStickInfo(PlayerID, controllerNumber);
     iStickX = SW_vGetStickX(PlayerID, info);
@@ -682,7 +682,7 @@ static u8 SW_vStateBackSwingFigit(int PlayerID) {
 static u8 SW_vStateDownSwing(int PlayerID) {
     Player*        pPlayer;
     int            controllerNumber;
-    Character*     pCharacter;
+    TCharacter*     pCharacter;
     SW_sSwingData* pSwingInfo;
     s32            iStickX, iStickY;
     Controller_StickInfo* info;
@@ -691,8 +691,8 @@ static u8 SW_vStateDownSwing(int PlayerID) {
     pSwingInfo       = &pPlayer->swing;
     pCharacter       = pPlayer->pCharacterAnim;
     controllerNumber = pPlayer->Controller;
-    if (pCharacter->pModel->pIKSkeleton != NULL) {
-        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
+    if (pCharacter->pSkeleton->pIKSkeleton != NULL) {
+        pCharacter->pSkeleton->pIKSkeleton->nShoulderFrames = 4;
     }
     if (!PLR_IsAIController(controllerNumber) && GM_GetModeType() != GM_Replay_mode) {
         int nOffsetX, nOffsetY;
@@ -712,7 +712,7 @@ static u8 SW_vStateDownSwing(int PlayerID) {
         }
     }
     if (pCharacter->nClampTag < 0) {        // the animation has reached the ball
-        SKEL_RelaxIK(pCharacter->pModel->pIKSkeleton);
+        SKEL_RelaxIK(pCharacter->pSkeleton->pIKSkeleton);
         gPlayers[PlayerID].swing.state = SW_POST_SWING;
         SW_vImpact(PlayerID);
         if (!PLR_IsAIController(controllerNumber) && gSession.bReplay == 0) {
@@ -815,25 +815,25 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
     f32            handStep[4];
     f32            clubStep[4];
     f32            club[4];             // from the grip to the club head, then the club head
-    Character*     pCharacter = gPlayers[PlayerID].pCharacterAnim;
+    TCharacter*     pCharacter = gPlayers[PlayerID].pCharacterAnim;
     SW_sSwingData* pSwingInfo = &gPlayers[PlayerID].swing;
-    int            clubI = SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_CLUBHEAD);
-    int            handI = SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER);
+    int            clubI = SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_CLUBHEAD);
+    int            handI = SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_IGDRIVER);
     f32            curveStepFraction;
     f32            dist0;
     f32            fClubLength;
     int            j;
     int            i;
 
-    LLMath_CopyVec(pCharacter->pModel->pMatrices[clubI][3], vCurClub);
+    LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[clubI][3], vCurClub);
     LLMath_Subtract(vCurClub, pSwingInfo->xPrevClubInfo[0].xClubPos, vMoved);
     dist0 = Math_Sqrt(Vec4_LengthSqClamped(vMoved));
     LLMath_CopyVec(vCurClub, vNewClub);
     if (dist0 > 0.3f && pSwingInfo->iNumInBlurQueue != 0) {
         clubStep[3] = 0.0f;
         handStep[3] = 0.0f;
-        LLMath_CopyVec(pCharacter->pModel->pMatrices[clubI][3], club1);
-        LLMath_CopyVec(pCharacter->pModel->pMatrices[handI][3], hand1);
+        LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[clubI][3], club1);
+        LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[handI][3], hand1);
         LLMath_CopyVec(pSwingInfo->xPrevClubInfo[0].xClubPos, club0);
         LLMath_CopyVec(pSwingInfo->xPrevClubInfo[0].xHandPos, hand0);
         LLMath_Subtract(hand1, hand0, vHandMove);
@@ -842,8 +842,8 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
         fClubLength = Math_Sqrt(Vec4_LengthSqClamped(club));
         for (i = 1; i <= SWING_NUM_TRAIL_STEPS; i++) {
             curveStepFraction = (f32)i / (f32)SWING_NUM_TRAIL_STEPS;
-            Vec3_Scale(curveStepFraction, vClubMove, clubStep);
-            Vec3_Scale(curveStepFraction, vHandMove, handStep);
+            LLMath_Scale3(curveStepFraction, vClubMove, clubStep);
+            LLMath_Scale3(curveStepFraction, vHandMove, handStep);
             LLMath_Add(clubStep, club0, clubStep);
             LLMath_Add(handStep, hand0, handStep);
             LLMath_Subtract(clubStep, handStep, club);
@@ -851,7 +851,7 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
                 club[3] = 0.0f;
                 LLMath_Normalize(club, club);
             }
-            Vec3_Scale(fClubLength, club, club);
+            LLMath_Scale3(fClubLength, club, club);
             LLMath_Add(club, handStep, club);
             for (j = SWING_MAX_TRAIL_POINTS - 1; j > 0; j--) {
                 Mem_cpy(&pSwingInfo->xPrevClubInfo[j], &pSwingInfo->xPrevClubInfo[j - 1],
@@ -871,7 +871,7 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
         }
         LLMath_CopyVec(vNewClub, pSwingInfo->xPrevClubInfo[0].xClubPos);
         pSwingInfo->xPrevClubInfo[0].xClubPos[3] = 1.0f;
-        LLMath_CopyVec(pCharacter->pModel->pMatrices[handI][3], pSwingInfo->xPrevClubInfo[0].xHandPos);
+        LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[handI][3], pSwingInfo->xPrevClubInfo[0].xHandPos);
         if (pSwingInfo->iNumInBlurQueue < SWING_MAX_TRAIL_POINTS) {
             pSwingInfo->iNumInBlurQueue++;
         }
@@ -883,8 +883,8 @@ void SW_vUIUpdateBlurBuffer(int PlayerID) {
 // more opaque the further out. The downswing's trail has one color and fades away after the ball is hit.
 // Of the CPU's swings only the demonstrations of a hook and a slice have this, with the stick hard over.
 void SW_vUIUpdateIK(int PlayerID) {
-    Character*     pCharacter = gPlayers[PlayerID].pCharacterAnim;
-    int            aSW_SKEL_CLUBHEAD_INDEX = SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_CLUBHEAD);
+    TCharacter*     pCharacter = gPlayers[PlayerID].pCharacterAnim;
+    int            aSW_SKEL_CLUBHEAD_INDEX = SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_CLUBHEAD);
     SW_sSwingData* pSwingInfo;
     int            iStickX, iStickY;
     Controller_StickInfo* info;
@@ -920,7 +920,7 @@ void SW_vUIUpdateIK(int PlayerID) {
             iStickX = SW_vGetStickX(PlayerID, info);
             iStickY = SW_vGetStickY(PlayerID, info);
         }
-        LLMath_CopyVec(pCharacter->pModel->pMatrices[aSW_SKEL_CLUBHEAD_INDEX][3], xHeadPosOld);
+        LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[aSW_SKEL_CLUBHEAD_INDEX][3], xHeadPosOld);
         if (pCharacter->nTargetState == CHARANIM_BACKSWING) {
             if (iStickX < pSwingInfo->iCalibrateX) {
                 pSwingInfo->fRedColor = 0.0f;
@@ -977,7 +977,7 @@ void SW_vUIRender3D(int PlayerID) {
     DynRenderFill   mesh;
     f32             hand[4];
     DynRenderDrawIn draw;
-    Character*      pCharacter;
+    TCharacter*      pCharacter;
     u8              clubB;
     s8              clubR;
     u8              clubG;
@@ -989,7 +989,7 @@ void SW_vUIRender3D(int PlayerID) {
     pSwingInfo = &gPlayers[PlayerID].swing;
     pCharacter = gPlayers[PlayerID].pCharacterAnim;
     nView      = gPlayers[PlayerID].viewControllerID[0];
-    handI      = SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER);
+    handI      = SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_IGDRIVER);
     if (PLR_IsAIPlayer(PlayerID)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
         if (GM_GetCurrentLesson() != LESSON_HOOK) {
@@ -1004,7 +1004,7 @@ void SW_vUIRender3D(int PlayerID) {
     if ((pCharacter->nTargetState == CHARANIM_BACKSWING || pCharacter->nTargetState == CHARANIM_DOWNSWING) &&
         Character_GetClipResult(pCharacter) != CLIP_OUT_OF_VIEW &&
         pSwingInfo->iNumInBlurQueue >= 2 && gSession.options.aOptionFlags[OPTION_SWING_TRAIL] != 0) {
-        LLMath_CopyVec(pCharacter->pModel->pMatrices[handI][3], hand);
+        LLMath_CopyVec(pCharacter->pSkeleton->pMatrices[handI][3], hand);
         clubB = 255.0f * pSwingInfo->fBlueColor;
         clubR = 255.0f * pSwingInfo->fRedColor;
         clubG = 255.0f * pSwingInfo->fGreenColor;
@@ -1071,15 +1071,15 @@ static f32 Swing_StrippedFn2(f32 x) {   // fake match: never called, puts 2.0f a
 // Twists the club by the stick's sideways position, offsetX, through the right shoulder's extra rotation.
 // The twist comes in over the backswing and goes out again over the downswing, and it follows the stick
 // with a lag.
-static void SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, int offsetX) {
+static void SW_vUIAdjustClub(TCharacter* pCharacter, SW_sSwingData* pSwingInfo, int offsetX) {
     f32  fScale = 0.0f;
     f32  ds;
     f32  abs_ds;
     Quat qOff;
 
-    SKEL_GetBoneIDSwapIfLefty(pCharacter->pModel, SKEL_BONE_LSHLD);
-    SKEL_GetBoneIDSwapIfLefty(pCharacter->pModel, SKEL_BONE_RSHLD);
-    SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER);
+    SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LSHLD);
+    SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RSHLD);
+    SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_IGDRIVER);
     if (pCharacter->nTargetState == CHARANIM_BACKSWING) {
         fScale = (pCharacter->anim.fTime - pSwingInfo->time_swingStart) /
                  (pSwingInfo->time_swingTop - pSwingInfo->time_swingStart);
@@ -1106,7 +1106,7 @@ static void SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, i
         fScale = -fScale;
     }
     Quat_EulerAngles(0.0f, 0.0f, fScale, qOff);
-    SKEL_SetExtraRightShoulderRotation(pCharacter->pModel, qOff);
+    SKEL_SetExtraRightShoulderRotation(pCharacter->pSkeleton, qOff);
 }
 
 // The club meets the ball: the stick's path becomes the clubface's turn and the miss, the miss costs power,
@@ -1791,31 +1791,31 @@ int SW_fGetSpinMagnitude(int iPlayerID) {
 }
 
 // The time a tag (SKATagT) of the character's clip comes.
-f32 Character_GetTagTime(Character* pChar, u64 tag) {
+f32 Character_GetTagTime(TCharacter* pChar, u64 tag) {
     return pChar->aTags[(int)tag].fTime;
 }
 
-static void Character_SetUnread1(Character* pChar, f32 fUnread) {
+static void Character_SetUnread1(TCharacter* pChar, f32 fUnread) {
     if (pChar != NULL) {
         pChar->fUnread1 = fUnread;
     }
 }
 
 // How far along the backswing the character is, 0..1.
-static f32 Character_GetBackswing(Character* pChar) {
+static f32 Character_GetBackswing(TCharacter* pChar) {
     if (pChar == NULL) {
         return 0.0f;
     }
     return pChar->fBackswing;
 }
 
-static void Character_SetUnread2(Character* pChar, f32 fUnread) {
+static void Character_SetUnread2(TCharacter* pChar, f32 fUnread) {
     if (pChar != NULL) {
         pChar->fUnread2 = fUnread;
     }
 }
 
-static void Character_SetUnread3(Character* pChar, f32 fUnread) {
+static void Character_SetUnread3(TCharacter* pChar, f32 fUnread) {
     if (pChar != NULL) {
         pChar->fUnread3 = fUnread;
     }

@@ -2337,7 +2337,7 @@ static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
 
 // The working overlay library loaded for the character in slot 0 or 1, or NULL (AnimStream sets up
 // a player's streamed clips from it).
-TSKALibrary* AnimLib_GetCharOverlay(Character* pChar) {
+TSKALibrary* AnimLib_GetCharOverlay(TCharacter* pChar) {
     int i;
     int nSlot;
 
@@ -2353,6 +2353,6 @@ TSKALibrary* AnimLib_GetCharOverlay(Character* pChar) {
 
 // The own library (LibSlot.pLib, the one overlays merge over) of the character's animation slot;
 // NULL once the work copies are freed.
-TSKALibrary* AnimLib_GetCharSlotLib(Character* pChar) {
+TSKALibrary* AnimLib_GetCharSlotLib(TCharacter* pChar) {
     return gLibSlots[pChar->nSlot].pLib;
 }

@@ -24,8 +24,8 @@ u8            lbl_80281E12;
 u8            lbl_80281E11;
 u8            lbl_80281E10;
 
-static void STATEFUNC_ClearTapInClip(Character* pChar);
-static void STATEFUNC_ClearReactionClip(Character* pChar);
+static void STATEFUNC_ClearTapInClip(TCharacter* pChar);
+static void STATEFUNC_ClearReactionClip(TCharacter* pChar);
 static void  fn_80062B64(int nPlayer);
 static void  fn_80062B60(int nPlayer);
 static u8    fn_80062B90(void);
@@ -711,7 +711,7 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
                                            CHARANIM_HOLD_END, ANIMTIME_NOW,
                                            ANIMTIME_HALFWAY_TO_HIT, ANIMTIME_END, 0.0f, ANIMTIME_END);
         }
-        SKEL_SetIKSolutionWeight(gPlayers[nPlayer].pCharacterAnim->pModel->pIKSkeleton, 1.0f);
+        SKEL_SetIKSolutionWeight(gPlayers[nPlayer].pCharacterAnim->pSkeleton->pIKSkeleton, 1.0f);
     }
     SW_vUIBlurReset(nPlayer);
     if (gPlayers[nPlayer].ball.nLie == 0) {
@@ -748,13 +748,13 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
         Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT)
                 < gPlayers[nPlayer].pCharacterAnim->anim.fTime) {
         if (gSession.bReplay) {
-            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pIKSkeleton);
+            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pSkeleton->pIKSkeleton);
             SW_vImpact(nPlayer);
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else if (GolfCamera_NumCompletedReplayCams(pV) >= GolfCamera_HowManyReplaySwings(pV)) {
             EVENT_Trigger(nPlayer, kEventID_HitBall, &gPlayers[nPlayer].ball, 1);
             GolfCamera_Choose3ScreenCam(pV, nPlayer);
-            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pIKSkeleton);
+            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pSkeleton->pIKSkeleton);
             SW_vImpact(nPlayer);
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else {
@@ -1650,7 +1650,7 @@ static void STATEFUNC_TapInUpdate(int nPlayer) {
     int        nController;
     Vec4       vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     View*      pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
-    Character* pChar   = gPlayers[nPlayer].pCharacterAnim;
+    TCharacter* pChar   = gPlayers[nPlayer].pCharacterAnim;
 
     if (CharacterState_GetCurrentSKAState(pChar) != CHARANIM_TAP_IN) return;
     if (pV->nCurCamera != CAMMODE_SWING) {
@@ -1747,8 +1747,8 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     if (Character_IsHoldingBall(gPlayers[nPlayer].pCharacterAnim)) {
         pBall = &gPlayers[nPlayer].ball;
         vec4flt_Copy3(
-                gPlayers[nPlayer].pCharacterAnim->pModel->pMatrices[SKEL_GetBoneIDIndex(
-                             gPlayers[nPlayer].pCharacterAnim->pModel,
+                gPlayers[nPlayer].pCharacterAnim->pSkeleton->pMatrices[SKEL_GetBoneIDIndex(
+                             gPlayers[nPlayer].pCharacterAnim->pSkeleton,
                                                                               SKEL_BONE_GBALL1)][3],
                       gPlayers[nPlayer].ball.vPos);
         vec4flt_Copy3(pBall->vPos, vPos);
@@ -2140,13 +2140,13 @@ static u8 fn_80062B90(void) {
 }
 
 // Marks a tag of the character's clip as not set, so that Character_CheckTag no longer finds it.
-int Character_ResetTag(Character* pChar, u64 tag) {
+int Character_ResetTag(TCharacter* pChar, u64 tag) {
     pChar->aTags[(int)tag].bSet = 0;
     return 0;
 }
 
 // Whether the clip has reached a tag: the tag is set and the animation is at or past its time.
-int Character_CheckTag(Character* pChar, u64 tag) {
+int Character_CheckTag(TCharacter* pChar, u64 tag) {
     if (pChar->aTags[(int)tag].bSet != 0 && pChar->anim.fTime >= pChar->aTags[(int)tag].fTime) {
         return 1;
     }
@@ -2154,29 +2154,29 @@ int Character_CheckTag(Character* pChar, u64 tag) {
 }
 
 // Forgets the character's tap-in clip, so the next tap-in picks one again.
-static void STATEFUNC_ClearTapInClip(Character* pChar) {
+static void STATEFUNC_ClearTapInClip(TCharacter* pChar) {
     if (pChar != NULL) {
         pChar->pTapInClip = NULL;
     }
 }
 
 // Forgets the character's reaction clip, so the next reaction picks one again.
-static void STATEFUNC_ClearReactionClip(Character* pChar) {
+static void STATEFUNC_ClearReactionClip(TCharacter* pChar) {
     if (pChar != NULL) {
         pChar->pReactionClip = NULL;
     }
 }
 
-int fn_80062C10(Character* pChar) {
+int fn_80062C10(TCharacter* pChar) {
     return pChar->anim.uFlags & SKATIME_AT_END;
 }
 
-int fn_80062C1C(Character* pChar) {
+int fn_80062C1C(TCharacter* pChar) {
     return pChar->anim.uFlags & SKATIME_HELD;
 }
 
 // How far the animation still has to run.
-f32 fn_80062C28(Character* pChar) {
+f32 fn_80062C28(TCharacter* pChar) {
     return pChar->anim.fEnd - pChar->anim.fTime;
 }
 

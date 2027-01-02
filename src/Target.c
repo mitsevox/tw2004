@@ -171,7 +171,7 @@ static void TARGET_RenderBallTarget(int PlayerID) {
     }
     LLMath_Normalize3(camToLook, camToLook);
     dotP = LLMath_DotProduct3(straightVec, camToLook);
-    vec4flt_CrossProduct(camToLook, straightVec, crossP);
+    LLMath_CrossProduct3W0(camToLook, straightVec, crossP);
     cosp = (dotP < -1.0f) ? -1.0f : ((dotP > 1.0f) ? 1.0f : dotP);
     sinp = Math_Sqrt(1.0f - cosp * cosp);
     if (crossP[1] < 0.0f) {
@@ -390,7 +390,7 @@ u8 TARGET_UpdateMomentums(int PlayerID) {
     updateDistance = 0;
     changed = 0;
     vec4flt_Copy3(gPlayers[PlayerID].targetPos, origPos);
-    speedMultiplier = Camera_GetLensFovScale(
+    speedMultiplier = CA_fGetCameraFieldOfViewRatio(
             RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0])));
 
     // the turn eases off towards 0
@@ -995,7 +995,7 @@ static void PlaceBall_RenderBallTarget(int PlayerID) {
     }
     LLMath_Normalize3(camToLook, camToLook);
     dotP = LLMath_DotProduct3(straightVec, camToLook);
-    vec4flt_CrossProduct(camToLook, straightVec, crossP);
+    LLMath_CrossProduct3W0(camToLook, straightVec, crossP);
     cosp = (dotP < -1.0f) ? -1.0f : ((dotP > 1.0f) ? 1.0f : dotP);
     sinp = Math_Sqrt(1.0f - cosp * cosp);
     if (crossP[1] < 0.0f) {
@@ -1016,7 +1016,7 @@ static void PlaceBall_RenderBallTarget(int PlayerID) {
     }
 
     // the marker's height: kept where the camera can see it, a degree inside the top and bottom of its view
-    horizFieldOfView = CA_fGetCameraFieldOfView(Camera_GetCurrentLens());
+    horizFieldOfView = CA_fGetCameraFieldOfView(RC_spGetCurrentRenderCtxCamera());
     vertFieldOfView = 0.75f * horizFieldOfView
                       * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport());
     LLMath_Subtract3(currCamera->vLookPoint, currCamera->vOrigin, camToLook);

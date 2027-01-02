@@ -214,7 +214,7 @@ static f32 Shadow_OrderConstants2(f32 x) {  // fake match: never called, puts 0.
 // (gSession.vSunPos) onto the level of the ground under it, to find the rectangle the shadow covers
 // (vCenter, fHalfX, fHalfZ); then its "shadow" parts are drawn flattened the same way, as seen from
 // above with that rectangle filling the texture. No caller sets bFlat, which puts the ground at height 0.
-void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
+void Shadow_DrawCharacterIntoTexture(TCharacter* pChar, int nMesh, u8 bFlat) {
     f32         mToGround[4][4];
     f32         mFromAbove[4][4];
     f32         mWorldToView[4][4];
@@ -250,7 +250,7 @@ void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
     fMinZ = fMinX;
     fMaxZ = fMaxX;
     // where it stands: between a golfer's feet; an object's one position, whatever bone is asked for
-    if (Character_IsGolfer(pChar)) {
+    if (Character_IsHuman(pChar)) {
         Character_GetBonePos(pChar, SKEL_BONE_LANKL, vLeftAnkle);
         Character_GetBonePos(pChar, SKEL_BONE_RANKL, vRightAnkle);
         LLMath_Add(vLeftAnkle, vRightAnkle, vPos);
@@ -337,7 +337,7 @@ void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
     mFromAbove[3][1] = -vCenter[2] / fHalfZ;
     mFromAbove[3][2] = 1.0f / Math_Tan(0.5f * pShadow->pLens->fFov);
     LLMath_mat44fltMultiplyList(mFromAbove, mToGround, mWorldToView, 4);
-    CA_vSetCameraWorldToViewMatrix(Camera_GetCurrentLens(), mWorldToView);
+    CA_vSetCameraWorldToViewMatrix(RC_spGetCurrentRenderCtxCamera(), mWorldToView);
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, pShadow->nWidth, pShadow->nHeight, 0, DS_WRITE_ALPHA,
@@ -430,7 +430,7 @@ static void Shadow_DrawFlat(f32* pCenter, f32 (*pQuad)[4], f32 fHalfX, f32 fHalf
 // Shadow_DrawCharacterIntoTexture found; nothing when that is more than 20 long or wide. The ground strips
 // under the rectangle become mesh nMesh (SHADOW_MESH_*), each vertex lifted by gShadowMeshLift, with the
 // texture across the rectangle. With bFlat, which no caller sets, Shadow_DrawFlat draws it instead.
-void Shadow_DrawOnGround(Character* pChar, int nMesh, u8 bFlat) {
+void Shadow_DrawOnGround(TCharacter* pChar, int nMesh, u8 bFlat) {
     TGD_PolygonReference aGroundStrips[SHADOW_NUM_STRIPS];
     f32           aQuad[4][4];
     DynRenderFill fill;

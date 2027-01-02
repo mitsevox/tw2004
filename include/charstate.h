@@ -391,7 +391,7 @@ typedef struct Skin {
     TSkeletonState pose;              // 0x0004  (Character_SetPreferedPos hands it to SKEL_UpdateState)
     u8   bFootPoints;           // 0x1044  set once Character_SetSkin has filled aFootPoints
     u8   unk1045[3];
-    f32  aFootPoints[4][4];     // 0x1048  the four foot test points (Character.aTestPoints 0-3: right
+    f32  aFootPoints[4][4];     // 0x1048  the four foot test points (TCharacter.aTestPoints 0-3: right
                                 //         toe, left toe, right ankle, left ankle), each in its bone's
                                 //         frame: through mat44flt_Invert of the bone's matrix
                                 //         (Character_SetSkin: SKEL_BONE_RTOE, _LTOE, _RANKL
@@ -566,7 +566,7 @@ typedef struct CharSlider_GameSettings_t {
 } CharSlider_GameSettings_t;
 LAYOUT_ASSERT(CharSlider_GameSettings_t, 0x10);
 
-// A character's sliders (Character.pSliderDefs).
+// A character's sliders (TCharacter.pSliderDefs).
 typedef struct CharSlider_SliderDefinitions_t {
     s32  nSliders;              // 0x00
     CharSlider_SliderGroup_t* pGroups;          // 0x04  } one per slider
@@ -677,7 +677,7 @@ typedef struct CharSkinRef {
 } CharSkinRef;
 LAYOUT_ASSERT(CharSkinRef, 8);
 
-// What Character.pClubSet points at: the golfer's clubs, made from the 'CLB ' object
+// What TCharacter.pClubSet points at: the golfer's clubs, made from the 'CLB ' object
 // (Character_CreateClubSkinSet), one entry per club class: Drivers, Fairwaywoods, Putters, 3Irons, 7Irons,
 // Wedges (char.c gClubPartNames).
 typedef struct CharSkinSet {
@@ -704,7 +704,7 @@ typedef struct CharPoolEntry {
 
 typedef struct CharPool {
     CharPoolEntry aEntries[6];  // 0x00  the first nEntries are made (CharacterTex_Init)
-    Character* pLoadingChar;    // 0x30  the character queued for a texture load, NULL when none
+    TCharacter* pLoadingChar;   // 0x30  the character queued for a texture load, NULL when none
                                 //       (Character_AddTextureLoadRequest; cleared at its end)
     u8    unk34[4];
     s32   nEntries;             // 0x38  entries of aEntries in use (2)
@@ -715,14 +715,14 @@ extern f32        gCharCoveringNormal[4];      // } the two ground normals Chara
 extern f32        gCharSupportingNormal[4];      // } reads (the coveringNormal / supportingNormal of
                                                //   Ter_GetEnclosingGroundData)
 extern CharPool   gCharDynTexPool;
-extern Character* gCharacters[5];     // the characters made so far (Character_Add)
+extern TCharacter* gCharacters[5];    // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
 extern s32        gCharTexStreamedPlayer;         // the player Character_PrepareForRendering last marked (-1 at start)
 extern s32        gShotKindClipKeys[SHOT_TYPES_MAX_e]; // the clip key for each shot kind
                                             // (Character_SelectGameShotType)
 extern s32        gMaxBlendClips;         // set to 6 (4 in split screen) by Character_InitIG, 3 by Character_InitFE
 extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per
-                                        // view in split screen (Character.pClubSet;
+                                        // view in split screen (TCharacter.pClubSet;
                                         // Character_FreeClubSkinSets frees them)
 
 // ---- making a skin, posing it and freeing it (Skin.c) ----
@@ -742,10 +742,10 @@ void  SKN_Free(Skin* pSKN);
 void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
 void  CharacterRender_StartNewFrame(void);
 void  CharacterRender_RenderSetup(u32 flags);
-void  SKN_PoseCharacter(Character* pChar, int nUnused);
-void  SKN_DrawCharacter(Character* pChar, u32 uFlags);  // SKIN_DRAW_*
-void  SKN_DrawCharacterParts(Character* pChar);         // all but the shadow, with its club's
-void  SKN_DrawClubParts(Character* pChar);
+void  SKN_PoseCharacter(TCharacter* pChar, int nUnused);
+void  SKN_DrawCharacter(TCharacter* pChar, u32 uFlags);  // SKIN_DRAW_*
+void  SKN_DrawCharacterParts(TCharacter* pChar);        // all but the shadow, with its club's
+void  SKN_DrawClubParts(TCharacter* pChar);
 void  SKN_InitTris(void);                               // SKN_DrawBoneTri's meshes
 void  SKN_ShutdownTris(void);
 void  SKN_DrawBoneTris(int nView);
@@ -779,14 +779,14 @@ extern s32   gSkinFrameBufferSize;
 
 // ---- choosing a skin's parts and sets, and drawing them (SkinPart.c) ----
 // SkinPart_ChooseBodyPartVariantByName is in character.h.
-void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
-void  SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices);
-void  SkinPart_BurnBodySkin(Character* pChar);
-void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);
-void  SkinPart_ChooseClubPartVariant(Character* pChar, int nClubClass, u64 uPart, u64 uVariant);
-void  SkinPart_ChooseClubSet(Character* pChar, int nClubClass, u64 uSet, u64 uVariant, u64 uOption);
-void  SkinPart_SetClubsLeftHanded(Character* pChar, u8 bOn);
-void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption);
+void  SkinPart_ApplyBodyChoices(TCharacter* pChar, SkinChoices* pChoices);
+void  SkinPart_ApplyClubChoices(TCharacter* pChar, SkinChoices* pChoices);
+void  SkinPart_BurnBodySkin(TCharacter* pChar);
+void  SkinPart_ChooseBodySetByName(TCharacter* pChar, char* pSet, char* pVariant, char* pOption);
+void  SkinPart_ChooseClubPartVariant(TCharacter* pChar, int nClubClass, u64 uPart, u64 uVariant);
+void  SkinPart_ChooseClubSet(TCharacter* pChar, int nClubClass, u64 uSet, u64 uVariant, u64 uOption);
+void  SkinPart_SetClubsLeftHanded(TCharacter* pChar, u8 bOn);
+void  SkinPart_ChooseBodySet(TCharacter* pChar, int nSet, int nVariant, int nOption);
 void  SkinPart_Init(void);
 void  SkinPart_Shutdown_Empty(void);
 

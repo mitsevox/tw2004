@@ -192,7 +192,7 @@ void UI_Obj_RenderBoostUI(int viewport) {
     RenderState_Flush();
 
     // the display's own camera
-    temp_camera = Camera_GetCurrentLens();
+    temp_camera = RC_spGetCurrentRenderCtxCamera();
     CA_vSetDefaultCamera(gpUIObjCamera);
     Camera_SetCameraPositionAndTarget(gpUIObjCamera, ui_cameraPosition, gUIObjLookAtTarget);
     CA_vSetCameraFieldOfView(gpUIObjCamera, 0.00879646f);

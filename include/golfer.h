@@ -425,7 +425,7 @@ typedef struct Player {
     f32  ballRot[4];            // 0xB4C  a quaternion, identity at setup
     Ball estimatedBall;         // 0xB5C  a copy of the ball: as it lay before the shot, then the look-ahead
                                 //        copy launched with it (STATEFUNC_SimulateInit)
-    Character* pCharacterAnim;  // 0xC18  the golfer on screen
+    TCharacter* pCharacterAnim;  // 0xC18  the golfer on screen
     f32  timer;                 // 0xC1C  seconds a CPU has spent in state 2
     f32  delayTime;             // 0xC20  seconds in the swing state without a button or a swing; starts again
                                 //        at 10

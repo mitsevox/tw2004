@@ -51,7 +51,7 @@ static s16* sGetUserLogoPalettePtr(u64 TexID, SkinChoices* pCrapInfo) {
 // Puts the logos of pCrapInfo into pDynTex, the character's dynamic textures: each texture named
 // "_usrtextr<n>" gets logo n's pixels, then the logo palette. Nothing happens when either is NULL;
 // pCharacter is not read.
-static void sApplyUserLogos(Character* pCharacter, DynTexGroupT* pDynTex, SkinChoices* pCrapInfo) {
+static void sApplyUserLogos(TCharacter* pCharacter, DynTexGroupT* pDynTex, SkinChoices* pCrapInfo) {
     int nTextures;
     int iTexture;
     u64 TexID;

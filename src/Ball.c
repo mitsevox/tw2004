@@ -772,11 +772,11 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     Ball_SinCos(fAim, &fSinAim, &fCosAim);
     if (nKind == SHOT_TYPE_PUTT_e || nClub == CLUB_PUTTER_e) {
         fSpeed *= 7.2f;
-        Vec3_Scale(fSpeed, pB, vDir);
+        LLMath_Scale3(fSpeed, pB, vDir);
         Ball_RotatePair(&vDir[0], &vDir[2], fSinAim, fCosAim);
         LLMath_Normalize3(vNormal, vNormal);
         LLMath_AddScale3(vDir, vNormal, -LLMath_DotProduct3(vDir, vNormal), pVel);
-        Vec3_Scale(1.8f, pVel, pVel);
+        LLMath_Scale3(1.8f, pVel, pVel);
         pSpin[0] = 0.0f;
         pSpin[1] = 0.0f;
         pSpin[2] = 0.0f;
@@ -796,7 +796,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         Ball_SinCos(fSlope, &fSinF, &fCosF);
         Ball_RotatePair(&vDir[2], &vDir[1], fSinF, fCosF);
     }
-    Vec3_Scale(fSpeed, vDir, vDir);
+    LLMath_Scale3(fSpeed, vDir, vDir);
     if (nKind == SHOT_TYPE_FLOP_e) {
         Ball_SinCos(0.7330383f, &fSin, &fCos);
         Ball_RotatePair(&vDir[2], &vDir[1], fSin, fCos);
@@ -832,7 +832,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     }
     Ball_Vec3DotMul(vDir, vAxis, vAlong);
     Ball_Vec3Sub(vDir, vAlong, vOff);
-    Vec3_Scale(1.0f - 0.9f, vOff, vOffPart);   // 0x3DCCCCD0, one bit above 0.1f
+    LLMath_Scale3(1.0f - 0.9f, vOff, vOffPart); // 0x3DCCCCD0, one bit above 0.1f
     nLie = pBall->nLie;
     switch (nLie) {
     case LIE_SAND_HIGH_e:
@@ -867,7 +867,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         fKeep -= 0.1f;
     }
     Ball_Vec3Add(vAlong, vOffPart, vAlong);
-    Vec3_Scale(fKeep, vAlong, pVel);
+    LLMath_Scale3(fKeep, vAlong, pVel);
     fKeep = gClubSpin[nClub] * gKindSpin[nKind];
     fKeep *= 0.85f;
     fSpin = 1.1904762f * (fKeep * fSpin);
@@ -876,8 +876,8 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
         Ball_SinCos(0.9f * fSide, &fSinS, &fCosS);
         Ball_RotatePair(&vAxis[0], &vAxis[1], fSinS, fCosS);
     }
-    vec4flt_CrossProduct(vOff, vAxis, pSpin);
-    Vec3_Scale(fSpin, pSpin, pSpin);
+    LLMath_CrossProduct3W0(vOff, vAxis, pSpin);
+    LLMath_Scale3(fSpin, pSpin, pSpin);
     Ball_RotatePair(&pVel[0], &pVel[2], fSinAim, fCosAim);
     Ball_RotatePair(&pSpin[0], &pSpin[2], fSinAim, fCosAim);
 done:
@@ -891,7 +891,7 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
     LLMath_CopyVec(pFrom, pBall->vStart);
     LLMath_CopyVec(pFrom, pBall->vPos);
     LLMath_CopyVec(pFrom, pBall->vPrev);
-    Vec3_Scale(0.48888889f * fSpeed, pDir, pBall->vVel);
+    LLMath_Scale3(0.48888889f * fSpeed, pDir, pBall->vVel);
     pBall->vSpin[0] = 0.0f;
     pBall->vSpin[1] = 0.0f;
     pBall->vSpin[2] = 0.0f;
@@ -1005,7 +1005,7 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
         if (fHeight < 0.0f) {
             fHeight = 0.0f;
         }
-        Vec3_Scale(0.75f * (fHeight / 8.333333f) + 0.25f, vWind, vWind);
+        LLMath_Scale3(0.75f * (fHeight / 8.333333f) + 0.25f, vWind, vWind);
     }
     LLMath_AddScale3(pBall->vVel, vWind, -0.190666676f, vRel);
     fSpeed2 = LLMath_LengthSquared3(vRel);
@@ -1019,13 +1019,13 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     } else {
         fDrag = 0.0f;
     }
-    Vec3_Scale(fDrag, vRel, vDrag);
+    LLMath_Scale3(fDrag, vRel, vDrag);
     fLift = -0.000201047602f * fSpeed;
     fLift = fSpeed2 * (0.000474568689f
                        * (0.0847342834f + (fSpin * (-0.000628289126f * fSpeed + 0.0407094695f) + fLift)));
-    vec4flt_CrossProduct(pBall->vSpin, vRel, vLift);
+    LLMath_CrossProduct3W0(pBall->vSpin, vRel, vLift);
     fLen = Math_Sqrt(LLMath_LengthSquared3(vLift));
-    Vec3_Scale(fLen != 0.0f ? fLift / fLen : 0.0f, vLift, vAccel);
+    LLMath_Scale3(fLen != 0.0f ? fLift / fLen : 0.0f, vLift, vAccel);
     Ball_Vec3Add(vDrag, vAccel, vAccel);
     vAccel[1] -= 0.107170001f;
     if (!gSimulating || gSimFullCup) {
@@ -1050,7 +1050,7 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     } else {
         fExtra = 0.0f;
     }
-    Vec3_Scale(1.0f - fTicks * (0.003f * (1.0f + fExtra)), pBall->vSpin, pBall->vSpin);
+    LLMath_Scale3(1.0f - fTicks * (0.003f * (1.0f + fExtra)), pBall->vSpin, pBall->vSpin);
 }
 
 // The player a ball belongs to, 4 for a ball with none.
@@ -1146,7 +1146,7 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     vAccel[2] = -(fPull * (vNormal[2] * fDot));
     LLMath_AddScale3(pBall->vVel, vNormal, -LLMath_DotProduct3(pBall->vVel, vNormal), vTmp);
     LLMath_Normalize3(vTmp, vDir);
-    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
+    LLMath_Scale3(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
     fFric = 1.5f * (pSurface->transKinetic * (-0.107170001f * vNormal[1]));
     if (pSurface->lieID == SURFCLASS_GREEN_e) {
         fFric *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
@@ -1162,8 +1162,8 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
         fFric *= 2.0f - gTurfSpeedMul[gTurfSpeed];
     }
     fFric = 2.97619057f * fFric;
-    vec4flt_CrossProduct(vDir, vNormal, vSpinAdd);
-    Vec3_Scale(fFric, vSpinAdd, vSpinAdd);
+    LLMath_CrossProduct3W0(vDir, vNormal, vSpinAdd);
+    LLMath_Scale3(fFric, vSpinAdd, vSpinAdd);
     LLMath_AddScale3(pBall->vVel, vAccel, fTicks, pBall->vVel);
     LLMath_AddScale3(pBall->vSpin, vSpinAdd, fTicks, pBall->vSpin);
     fTicks = Math_Sqrt(LLMath_LengthSquared3(pBall->vVel));
@@ -1236,7 +1236,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
     // direction) and fBounce (the sines of the turns back) give EA's float registers.
     pBall->nCollideCount++;
     if (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e) {
-        Vec3_Scale(0.25f, pBall->vSpin, pBall->vSpin);
+        LLMath_Scale3(0.25f, pBall->vSpin, pBall->vSpin);
     } else {
         fT = 0.84f * pBall->vSpin[0];
         fA = 0.84f * pBall->vSpin[2];
@@ -1246,10 +1246,10 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         fT = Math_Sqrt(pBall->vVel[0] * pBall->vVel[0] + pBall->vVel[2] * pBall->vVel[2]);
         if (fT < 5.28000021f) {
             if (fSi > 2.9333334f) {
-                Vec3_Scale(2.9333334f / fSi, pBall->vSpin, pBall->vSpin);
+                LLMath_Scale3(2.9333334f / fSi, pBall->vSpin, pBall->vSpin);
             }
         } else if (fSi > fT) {
-            Vec3_Scale(fT / fSi, pBall->vSpin, pBall->vSpin);
+            LLMath_Scale3(fT / fSi, pBall->vSpin, pBall->vSpin);
         }
     }
     bFlip = 0;
@@ -1294,8 +1294,8 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         LLMath_AddScale3(pNormal, vBent, fA / fT, pNormal);
     }
     LLMath_Normalize3(pNormal, pNormal);
-    Vec3_Scale(-0.839999974f, pNormal, vDown);
-    vec4flt_CrossProduct(pBall->vSpin, vDown, vCon);
+    LLMath_Scale3(-0.839999974f, pNormal, vDown);
+    LLMath_CrossProduct3W0(pBall->vSpin, vDown, vCon);
     Ball_Vec3Add(vCon, pBall->vVel, vCon);
     LLMath_AddScale3(vCon, pNormal, -LLMath_DotProduct3(vCon, pNormal), vSlide);
     if (LLMath_LengthSquared3(vSlide) != 0.0f) {
@@ -1393,7 +1393,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         pBall->vSpin[0] = 1.83715463f * vSlip[2] + pBall->vSpin[0];
         pBall->vSpin[2] = 1.83715463f * vSlip[0] + pBall->vSpin[2];
     } else {
-        Vec3_Scale(1.0f + fRest, pBall->vSpin, pBall->vSpin);
+        LLMath_Scale3(1.0f + fRest, pBall->vSpin, pBall->vSpin);
     }
     if (pSurface->lieID == SURFCLASS_ROUGH_e || pSurface->lieID == SURFCLASS_THICK_ROUGH_e) {
         if (pSurface->lieID == SURFCLASS_ROUGH_e) {
@@ -1401,8 +1401,8 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         } else {
             fBite = 0.6f;
         }
-        Vec3_Scale(fBite, pBall->vVel, pBall->vVel);
-        Vec3_Scale(fBite, pBall->vSpin, pBall->vSpin);
+        LLMath_Scale3(fBite, pBall->vVel, pBall->vVel);
+        LLMath_Scale3(fBite, pBall->vSpin, pBall->vSpin);
     }
     if (pSurface != NULL && pSurface->restitution >= 0.0f && pBall->vVel[1] < 0.674666584f &&
         (f32)Math_Sqrt(pBall->vVel[0] * pBall->vVel[0] + pBall->vVel[2] * pBall->vVel[2]) < 1.90666652f) {
@@ -2138,8 +2138,8 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
     LLMath_Normalize3(vNormal, vNormal);
     LLMath_AddScale3(pBall->vVel, vNormal, -LLMath_DotProduct3(pBall->vVel, vNormal), vTmp);
     LLMath_Normalize3(vTmp, vDir);
-    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
-    Vec3_Scale(-0.839999974f, vNormal, vDown);
+    LLMath_Scale3(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
+    LLMath_Scale3(-0.839999974f, vNormal, vDown);
     fZ   = -0.173615396f * vDown[2];
     fX   = 0.173615396f * vDown[0];
     fLen = Math_Sqrt(fZ * fZ + fX * fX);
@@ -2151,8 +2151,8 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
         if (pSurface->lieID == SURFCLASS_GREEN_e) {
             fLen *= 0.6f;
         }
-        vec4flt_CrossProduct(pBall->vVel, vDown, pBall->vSpin);
-        Vec3_Scale(1.41723347f, pBall->vSpin, pBall->vSpin);
+        LLMath_CrossProduct3W0(pBall->vVel, vDown, pBall->vSpin);
+        LLMath_Scale3(1.41723347f, pBall->vSpin, pBall->vSpin);
         fAngle = 0.45722881f * (f32)Math_Sqrt(LLMath_LengthSquared3(pBall->vSpin));
         fTurn = 0.0f;
         if (fTurn != fAngle) {
@@ -2188,7 +2188,7 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
         Ball_SinCos(-fX, &fSin, &fCos);
         Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], fSin, fCos);
     }
-    Vec3_Scale(-(0.714285731f * (0.107170001f * vDir[1])), vDir, vAccel);
+    LLMath_Scale3(-(0.714285731f * (0.107170001f * vDir[1])), vDir, vAccel);
     LLMath_AddScale3(pBall->vVel, vAccel, fTicks, pBall->vVel);
     if (!gSimulating || gSimFullCup) {
         Physics_ApplySuperSucka(pBall, fTicks);
