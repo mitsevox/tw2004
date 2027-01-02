@@ -316,8 +316,8 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
-// Bits of Player.uSGFlags. FINISHED to TAKING_POINTS and the game's end are speed golf for points (mode 7);
-// its replay is the hole played again from the tee by a player who has holed out first.
+// Bits of Player.uSGFlags. FINISHED to WAS_IN_WATER, and GAME_OVER to ENDED_LOSSES, are speed golf for
+// points (mode 7); its replay is the hole played again from the tee by a player who has holed out first.
 #define PLAYER_SG_RUNNING   0x1         // the golfer is running to the ball, in first person
 #define PLAYER_SG_COUNTDOWN 0x2         // the countdown before the hole is on
 #define PLAYER_SG_GO        0x4         // the countdown is over; nothing reads it but to clear it
@@ -499,7 +499,8 @@ typedef struct Player {
     f32  fSGPinDistance;        // 0xC68  speed golf: the ball's distance from gpGame->pPinPos then
     s32  nSGHoleScore[18];      // 0xC6C  speed golf, per hole: mode 7 the points after it, modes 6
                                 //        and 8 seconds plus 3 a stroke (SpeedGolf_SetHoleTime)
-    f32  fRunPace;              // 0xCB4  speed golf: raised by a button, falls every frame
+    f32  fRunPace;              // 0xCB4  speed golf: the run's pace; a human's goes up with each press of
+                                //        INPUT_RUN_PACE and falls on the other frames
     s32  nRunPaceIdleFrames;    // 0xCB8  speed golf: frames since that button was last pressed
     f32  vMoveStep[3];          // 0xCBC  the placement point's or the runner's last push in yards: [0]
                                 //        sideways, [2] forward (PlaceBall_UpdateMomentums); the first-person
