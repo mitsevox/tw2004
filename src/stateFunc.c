@@ -1520,7 +1520,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
         fn_80062B78(nPlayer);
         fn_80062B74(nPlayer);
         fn_80062B70();
-        if (Gimme_Allowed(nPlayer)) {
+        if (GM_CanPlayerTapIn(nPlayer)) {
             GOLFERSTATE_Switch(GS_FADE_TO_TAP_IN, nPlayer);
         } else {
             CameraController_FadeOut(pV, gpCamTuning->fFadeTime, (f32*)&vOffset);
