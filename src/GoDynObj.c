@@ -57,11 +57,11 @@ static void DynObj_DrawTargetOverlays(s32 nView);
 static void DynObj_DrawBallShadows(u8* boBallShadowDraw);
 static void DynObj_DrawBallMarkers(void);
 static void DynObj_DrawGolfBalls(u8* boBallShadowDraw);
-static f32  DynObj_GetBallPixels(int nPlayer);
+static f32  DynObj_GetBallPixels(int player);
 static void DynObj_UpdateDivot(int nPlayer);
 static void DynObj_UpdateTee(int nPlayer);
 static void Object_SetLod(TObject* pObj, s8 nLod);
-static void DynObj_LaunchDirection(f32* pOut, f32 fTurn, f32 fTilt);
+static void DynObj_CalcLaunchDirection(f32* pOut, f32 fHeading, f32 fTilt);
 static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Add(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
@@ -761,60 +761,62 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
     }
 }
 
-// How big nPlayer's ball looks on screen, in pixels: the distance between the points its radius
-// above and below its centre land on, on a 512 x 448 screen.
-static f32 DynObj_GetBallPixels(int nPlayer) {
-    Vec4 vPos;
-    f32 vDiff[4];
-    Vec4 vAbove;
-    Vec4 vBelow;
-    Vec4 vTop;
-    Vec4 vBottom;
-    RC_SRenderCtx* pCamera;
-    CA_SCamera* pLens;
-    f32 fRadius;
+// How big the player's ball looks, in pixels: the distance on screen between the points its model's radius
+// above and below its center.
+static f32 DynObj_GetBallPixels(int player) {
+    Vec4 topOfBall;
+    f32 topToBottom[4];
+    Vec4 topOfBallInViewSpace;
+    Vec4 bottomOfBallInViewSpace;
+    Vec4 topOfBallInScreenSpace;
+    Vec4 bottomOfBallInScreenSpace;
+    f32 pixels;
+    f32 ballModelRadius;
+    RC_SRenderCtx* pRenderCtx;
+    CA_SCamera* spCamera_p;
 
-    pCamera = RC_spGetCurrentRenderCtx();
-    pLens = RC_spGetRenderCtxCamera(pCamera);
-    fRadius = gpDynObjState->pBallModel->pModel->apLod[0]->pInfo->fRadius * gGolfBallScale;
-    LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, &vPos.x);
-    vPos.w = 1.0f;
-    LLMath_mat44fltMultiply(pLens->mWorldToView, &vPos, &vAbove);
-    LLMath_CopyVec(&vAbove.x, &vBelow.x);
-    vAbove.y += fRadius;
-    vBelow.y -= fRadius;
-    LLMath_mat44fltMultiply(pCamera->mViewToScreen, &vAbove, &vTop);
-    LLMath_mat44fltMultiply(pCamera->mViewToScreen, &vBelow, &vBottom);
-    if (0.0f != vTop.w) {
-        LLMath_Scale(1.0f / vTop.w, &vTop.x, &vTop.x);
+    pRenderCtx = RC_spGetCurrentRenderCtx();
+    spCamera_p = RC_spGetRenderCtxCamera(pRenderCtx);
+    ballModelRadius = gpDynObjState->pBallModel->pModel->apLod[0]->pInfo->fRadius * gGolfBallScale;
+    LLMath_CopyVec(gPlayers[player].ball.vPos, &topOfBall.x);
+    topOfBall.w = 1.0f;
+    LLMath_mat44fltMultiply(spCamera_p->mWorldToView, &topOfBall, &topOfBallInViewSpace);
+    LLMath_CopyVec(&topOfBallInViewSpace.x, &bottomOfBallInViewSpace.x);
+    topOfBallInViewSpace.y += ballModelRadius;
+    bottomOfBallInViewSpace.y -= ballModelRadius;
+    LLMath_mat44fltMultiply(pRenderCtx->mViewToScreen, &topOfBallInViewSpace, &topOfBallInScreenSpace);
+    LLMath_mat44fltMultiply(pRenderCtx->mViewToScreen, &bottomOfBallInViewSpace, &bottomOfBallInScreenSpace);
+    if (0.0f != topOfBallInScreenSpace.w) {
+        LLMath_Scale(1.0f / topOfBallInScreenSpace.w, &topOfBallInScreenSpace.x, &topOfBallInScreenSpace.x);
     }
-    if (0.0f != vBottom.w) {
-        LLMath_Scale(1.0f / vBottom.w, &vBottom.x, &vBottom.x);
+    if (0.0f != bottomOfBallInScreenSpace.w) {
+        LLMath_Scale(1.0f / bottomOfBallInScreenSpace.w, &bottomOfBallInScreenSpace.x,
+                     &bottomOfBallInScreenSpace.x);
     }
-    vTop.z = 0.0f;
-    vTop.x = 256.0f * (1.0f + vTop.x);
-    vTop.y = 224.0f * (1.0f + vTop.y);
-    vBottom.z = 0.0f;
-    vBottom.x = 256.0f * (1.0f + vBottom.x);
-    vBottom.y = 224.0f * (1.0f + vBottom.y);
-    LLMath_Subtract3(&vTop.x, &vBottom.x, vDiff);
-    return (f32)Math_Sqrt(LLMath_LengthSquared3(vDiff));
+    topOfBallInScreenSpace.z = 0.0f;
+    topOfBallInScreenSpace.x = SCREEN_WIDTH / 2.0f * (1.0f + topOfBallInScreenSpace.x);
+    topOfBallInScreenSpace.y = SCREEN_HEIGHT / 2.0f * (1.0f + topOfBallInScreenSpace.y);
+    bottomOfBallInScreenSpace.z = 0.0f;
+    bottomOfBallInScreenSpace.x = SCREEN_WIDTH / 2.0f * (1.0f + bottomOfBallInScreenSpace.x);
+    bottomOfBallInScreenSpace.y = SCREEN_HEIGHT / 2.0f * (1.0f + bottomOfBallInScreenSpace.y);
+    LLMath_Subtract3(&topOfBallInScreenSpace.x, &bottomOfBallInScreenSpace.x, topToBottom);
+    pixels = Math_Sqrt(LLMath_LengthSquared3(topToBottom));
+    return pixels;
 }
 
-// Puts the player's divot at pPos for DynObj_UpdateDivot to throw, making it when the player has
-// none.
-void DynObj_DivotAdd(f32* pPos, int nPlayer) {
+// Puts the player's divot at location for DynObj_UpdateDivot to throw, making it when the player has none.
+void DynObj_DivotAdd(f32* location, int PlayerID) {
     DynObjDef def;
     DynObjSetup setup;
     DynObjModel model;
-    DynObj_sDivotMgr* pMgr = &gpDynObjState->aDivotMgr[nPlayer];
+    DynObj_sDivotMgr* pMgr = &gpDynObjState->aDivotMgr[PlayerID];
     s32 nId;
 
-    pMgr->vStart[0] = pPos[0];
-    pMgr->vStart[1] = pPos[1];
-    pMgr->vStart[2] = pPos[2];
+    pMgr->vStart[0] = location[0];
+    pMgr->vStart[1] = location[1];
+    pMgr->vStart[2] = location[2];
     pMgr->vStart[3] = 1.0f;
-    pMgr->fHeading = -gPlayers[nPlayer].direction;
+    pMgr->fHeading = -gPlayers[PlayerID].direction;
     pMgr->bLaunch = 1;
     pMgr->bActive = 1;
     if (!pMgr->bCreated) {
@@ -843,29 +845,30 @@ void DynObj_DivotAdd(f32* pPos, int nPlayer) {
     }
 }
 
-// Takes the player's divot hole away. pPos is not read.
-void DynObj_ShotDivotHoleHide(f32* pPos, int nPlayer) {
-    if (gpDynObjState->apDivotHole[nPlayer] != NULL) {
-        Kernel_ReleaseObject(gpDynObjState->apDivotHole[nPlayer]);
+// Takes the player's divot hole away. location is not read.
+void DynObj_ShotDivotHoleHide(f32* location, int PlayerID) {
+    if (gpDynObjState->apDivotHole[PlayerID] != NULL) {
+        Kernel_ReleaseObject(gpDynObjState->apDivotHole[PlayerID]);
         Kernel_SweepDeadObjects();
-        gpDynObjState->apDivotHole[nPlayer] = NULL;
+        gpDynObjState->apDivotHole[PlayerID] = NULL;
     }
 }
 
-// Takes the player's divot away. pPos is not read.
-void DynObj_DivotHide(f32* pPos, int nPlayer) {
-    if (gpDynObjState->aDivotMgr[nPlayer].bCreated) {
-        Kernel_ReleaseObject(gpDynObjState->aDivotMgr[nPlayer].pObj);
+// Takes the player's divot away. location is not read.
+void DynObj_DivotHide(f32* location, int PlayerID) {
+    if (gpDynObjState->aDivotMgr[PlayerID].bCreated) {
+        Kernel_ReleaseObject(gpDynObjState->aDivotMgr[PlayerID].pObj);
         Kernel_SweepDeadObjects();
-        gpDynObjState->aDivotMgr[nPlayer].pObj = NULL;
-        gpDynObjState->aDivotMgr[nPlayer].bCreated = 0;
+        gpDynObjState->aDivotMgr[PlayerID].pObj = NULL;
+        gpDynObjState->aDivotMgr[PlayerID].bCreated = 0;
     }
 }
 
-// Flies the player's divot (DynObj_DivotAdd) off its spot: launched once with a random speed and
-// spin, then carried by its velocity, the wind and gravity until it lands.
+// Flies the player's divot off the spot DynObj_DivotAdd put it at: launched along the player's aim at a
+// random speed and spin, then carried by its velocity, the wind and gravity until it is below the lowest
+// ground there. 0.48888 turns the wind's miles an hour into yards a second; a divot takes 0.3 of it.
 static void DynObj_UpdateDivot(int nPlayer) {
-    f32 mTmp[4][4];
+    f32 mObj[4][4];
     f32 vMove[4];
     f32 vWind[4];
     DynObj_sDivotMgr* pMgr = &gpDynObjState->aDivotMgr[nPlayer];
@@ -878,11 +881,11 @@ static void DynObj_UpdateDivot(int nPlayer) {
     if (pMgr->bLaunch) {
         LLMath_IdentifyMat(pMgr->mRotation);
         mat44flt_EulerAngles(pMgr->fHeading, 0.0f, 0.0f, pMgr->mRotation);
-        LLMath_mat44fltMultiplyList(pMgr->pObj->obj.mRotation, pMgr->mRotation, mTmp, 4);
-        LLMath_CopyMat44(mTmp, pMgr->pObj->obj.mRotation);
+        LLMath_mat44fltMultiplyList(pMgr->pObj->obj.mRotation, pMgr->mRotation, mObj, 4);
+        LLMath_CopyMat44(mObj, pMgr->pObj->obj.mRotation);
         Object_UpdateO2WComposed33(&pMgr->pObj->obj);
         LLMath_CopyVec(pMgr->vStart, pMgr->vPos);
-        DynObj_LaunchDirection(pMgr->vVel, pMgr->fHeading, gpDynObjState->fDivotTilt);
+        DynObj_CalcLaunchDirection(pMgr->vVel, pMgr->fHeading, gpDynObjState->fDivotTilt);
         LLMath_Scale(gpDynObjState->fDivotSpeed * (0.5f * Misc_RandFuncf(RANDOM_PRESENTATION) + 0.5f),
                      pMgr->vVel, pMgr->vVel);
         pMgr->vVel[3] = pMgr->vVel[1];
@@ -923,21 +926,21 @@ static void DynObj_UpdateDivot(int nPlayer) {
     pMgr->pObj->obj.mObjToWorld[3][3] = 1.0f;
 }
 
-// Puts the player's tee at pPos, lowered into the ground by fTeeRaise, making it when the
-// player has none.
-// A tee that was turned (in the golfer's hand, or knocked over) turns upright a little each frame,
-// or at once with bSnap.
-void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
+// Puts the player's tee under the ball at location, making it when the player has none. Each call turns a
+// tee that is not upright (the golfer's hand tilts it) towards upright at a quarter turn a second. An angle
+// over an eighth of a turn goes at once, and with bSnap they all do.
+void DynObj_TeeAdd(f32* location, int PlayerID, u8 bSnap) {
     DynObjDef def;
     DynObjSetup setup;
     DynObjModel model;
-    DynObj_sTeeMgr* pMgr = &gpDynObjState->aTeeMgr[nPlayer];
+    DynObj_sTeeMgr* pMgr = &gpDynObjState->aTeeMgr[PlayerID];
+    const f32 fRadPerSec = PI / 2.0f;
     s32 nId;
     int i;
 
-    pMgr->vStart[0] = pPos[0];
-    pMgr->vStart[1] = pPos[1] + gpDynObjState->fTeeRaise;
-    pMgr->vStart[2] = pPos[2];
+    pMgr->vStart[0] = location[0];
+    pMgr->vStart[1] = location[1] + gpDynObjState->fTeeRaise;
+    pMgr->vStart[2] = location[2];
     pMgr->vStart[3] = 1.0f;
     pMgr->bLaunch = 1;
     pMgr->bActive = 1;
@@ -977,13 +980,13 @@ void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
                 pMgr->vAngles[i] = 0.0f;
             }
             if (pMgr->vAngles[i] > 0.0f) {
-                pMgr->vAngles[i] -= PI / 2.0f * gSession.fFrameTime;
+                pMgr->vAngles[i] -= fRadPerSec * gSession.fFrameTime;
                 if (pMgr->vAngles[i] < 0.0f) {
                     pMgr->vAngles[i] = 0.0f;
                 }
             }
             if (pMgr->vAngles[i] < 0.0f) {
-                pMgr->vAngles[i] += PI / 2.0f * gSession.fFrameTime;
+                pMgr->vAngles[i] += fRadPerSec * gSession.fFrameTime;
                 if (pMgr->vAngles[i] > 0.0f) {
                     pMgr->vAngles[i] = 0.0f;
                 }
@@ -998,16 +1001,17 @@ void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
     Object_UpdateO2WComposed33(&pMgr->pObj->obj);
 }
 
-// The club hit the player's tee: DynObj_UpdateTee sends it flying.
-void DynObj_TeeStruck(int nPlayer) {
-    gpDynObjState->aTeeMgr[nPlayer].bStruck = 1;
+// The player has hit the ball off the tee: DynObj_UpdateTee sends the tee flying.
+void DynObj_TeeStruck(int PlayerID) {
+    gpDynObjState->aTeeMgr[PlayerID].bStruck = 1;
 }
 
-// Flies the player's tee (DynObj_TeeAdd) once DynObj_TeeStruck knocked it: a random heading, speed
-// and spin, then its velocity, the wind and gravity until it lands. Until then it stays where it
-// was put.
+// Once DynObj_TeeStruck has marked the player's tee, flies it: launched within 0.5 radians of the player's
+// aim at a random speed and spin, then carried by its velocity, the wind and gravity until it is below the
+// lowest ground there. Before and after, the tee stands at vPos turned by vAngles: where DynObj_TeeAdd put
+// it, in the golfer's hand (STATEFUNC_PreShotUpdate) or where it landed.
 static void DynObj_UpdateTee(int nPlayer) {
-    f32 mTmp[4][4];
+    f32 mObj[4][4];
     f32 vMove[4];
     f32 vWind[4];
     DynObj_sTeeMgr* pMgr = &gpDynObjState->aTeeMgr[nPlayer];
@@ -1022,11 +1026,11 @@ static void DynObj_UpdateTee(int nPlayer) {
             pMgr->fHeading = -gPlayers[nPlayer].direction + Misc_RandFuncf(RANDOM_PRESENTATION) - 0.5f;
             LLMath_IdentifyMat(pMgr->mRotation);
             mat44flt_EulerAngles(pMgr->fHeading, 0.0f, 0.0f, pMgr->mRotation);
-            LLMath_mat44fltMultiplyList(pMgr->pObj->obj.mRotation, pMgr->mRotation, mTmp, 4);
-            LLMath_CopyMat44(mTmp, pMgr->pObj->obj.mRotation);
+            LLMath_mat44fltMultiplyList(pMgr->pObj->obj.mRotation, pMgr->mRotation, mObj, 4);
+            LLMath_CopyMat44(mObj, pMgr->pObj->obj.mRotation);
             Object_UpdateO2WComposed33(&pMgr->pObj->obj);
             LLMath_CopyVec(pMgr->vStart, pMgr->vPos);
-            DynObj_LaunchDirection(pMgr->vVel, pMgr->fHeading, gpDynObjState->fTeeTilt);
+            DynObj_CalcLaunchDirection(pMgr->vVel, pMgr->fHeading, gpDynObjState->fTeeTilt);
             LLMath_Scale(gpDynObjState->fTeeSpeed * Misc_RandFuncf(RANDOM_PRESENTATION),
                          pMgr->vVel, pMgr->vVel);
             pMgr->vVel[3] = pMgr->vVel[1];
@@ -1075,29 +1079,29 @@ static void DynObj_UpdateTee(int nPlayer) {
     }
 }
 
-// The texture of ball logo i.
-char* DynObj_GetGolfBallLogoTextureName(int i) {
-    return gGolfBallLogoTextureNames[i];
+// The name of a ball logo's texture.
+const char* DynObj_GetGolfBallLogoTextureName(int index) {
+    return gGolfBallLogoTextureNames[index];
 }
 
-// The index of the name in gGolfBallLogoTextureNames (case ignored), or -1 (also for NULL).
-int DynObj_GetGolfBallLogoIndex(const char* szName) {
+// The index of name in gGolfBallLogoTextureNames (case ignored), or -1 (also for NULL).
+int DynObj_GetGolfBallLogoIndex(const char* name) {
     int i;
 
-    if (szName == NULL) {
+    if (name == NULL) {
         return -1;
     }
     for (i = 0; i < DYNOBJ_NUM_BALL_LOGOS; i++) {
-        if (stricmp(szName, gGolfBallLogoTextureNames[i]) == 0) {
+        if (stricmp(name, gGolfBallLogoTextureNames[i]) == 0) {
             return i;
         }
     }
     return -1;
 }
 
-// Whether the character's animation has the given tag set.
-int Character_IsTagValid(Character* pChar, u64 tag) {
-    return pChar->aTags[tag].bSet;
+// Whether the tag of the character's clip is set.
+int Character_IsTagValid(const Character* pCharacter, u64 tag) {
+    return pCharacter->aTags[tag].bSet;
 }
 
 // Sets the level of detail the object is drawn with.
@@ -1105,13 +1109,12 @@ static void Object_SetLod(TObject* pObj, s8 nLod) {
     pObj->nLod = nLod;
 }
 
-// A direction (x, y, z, 0): straight up tilted by fTilt, towards the heading fTurn. The launch
-// direction of DynObj_UpdateDivot and DynObj_UpdateTee.
-static void DynObj_LaunchDirection(f32* pOut, f32 fTurn, f32 fTilt) {
+// The direction a divot or a tee is launched in (x, y, z, 0): straight up, tilted by fTilt towards fHeading.
+static void DynObj_CalcLaunchDirection(f32* pOut, f32 fHeading, f32 fTilt) {
     f32 fSinTilt;
     f32 fCosTilt;
-    f32 fSinTurn;
-    f32 fCosTurn;
+    f32 fSinHeading;
+    f32 fCosHeading;
 
     if (0.0f == fTilt) {
         pOut[1] = 1.0f;
@@ -1120,16 +1123,16 @@ static void DynObj_LaunchDirection(f32* pOut, f32 fTurn, f32 fTilt) {
     } else {
         fSinTilt = sinf(fTilt);
         fCosTilt = cosf(fTilt);
-        if (0.0f == fTurn) {
+        if (0.0f == fHeading) {
             pOut[0] = 0.0f;
             pOut[1] = fCosTilt;
             pOut[2] = fSinTilt;
         } else {
-            fSinTurn = sinf(fTurn);
-            fCosTurn = cosf(fTurn);
+            fSinHeading = sinf(fHeading);
+            fCosHeading = cosf(fHeading);
             pOut[1] = fCosTilt;
-            pOut[0] = fSinTilt * fSinTurn;
-            pOut[2] = fSinTilt * fCosTurn;
+            pOut[0] = fSinTilt * fSinHeading;
+            pOut[2] = fSinTilt * fCosHeading;
         }
     }
     pOut[3] = 0.0f;
@@ -1177,10 +1180,10 @@ static asm void LLMath_Add3(register const f32* src1, register const f32* src2, 
     blr
 }
 
-// Does nothing; the game's start-up calls it.
+// Does nothing. GO_vInitModules calls it.
 void DynObj_InitModule_Empty(void) {
 }
 
-// Does nothing; the game's shut-down calls it.
+// Does nothing. GO_vCloseModules calls it.
 void DynObj_CloseModule_Empty(void) {
 }

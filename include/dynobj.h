@@ -482,13 +482,13 @@ typedef struct DynObj_sTeeMgr {
     f32  fHeading;              // 0x0C  which way it flies
     f32  fFlightTime;           // 0x10  seconds since the launch
     u8   unk14[0x20 - 0x14];
-    f32  vStart[4];             // 0x20  where DynObj_TeeAdd put it (x, y, z, 1)
+    f32  vStart[4];             // 0x20  where DynObj_TeeAdd put it, under the ball (x, y, z, 1)
     f32  vPos[4];               // 0x30  where it is now (in the golfer's hand, STATEFUNC_PreShotUpdate
                                 //       fills it)
-    f32  vVel[4];               // 0x40  its launch velocity
+    f32  vVel[4];               // 0x40  its launch velocity (x, y, z; [3] is y again, never read)
     f32  vAngles[4];            // 0x50  its turn angles (STATEFUNC_PreShotUpdate fills them too)
     f32  vSpin[4];              // 0x60  how far they turn each frame
-    u8   bStruck;               // 0x70  the club has hit it (DynObj_TeeStruck)
+    u8   bStruck;               // 0x70  the ball was hit off it (DynObj_TeeStruck)
     u8   unk71[0xB4 - 0x71];
     f32  mRotation[4][4];       // 0xB4
     DynObj* pObj;               // 0xF4  its object (TEO_TEE)
@@ -507,7 +507,7 @@ typedef struct DynObj_sDivotMgr {
     u8   unk14[0x20 - 0x14];
     f32  vStart[4];             // 0x20  where DynObj_DivotAdd put it (x, y, z, 1)
     f32  vPos[4];               // 0x30  where it is now
-    f32  vVel[4];               // 0x40  its launch velocity
+    f32  vVel[4];               // 0x40  its launch velocity (x, y, z; [3] is y again, never read)
     f32  vAngles[4];            // 0x50  its turn angles
     f32  vSpin[4];              // 0x60  how far they turn each frame
     u8   unk70[0xB0 - 0x70];
@@ -546,7 +546,8 @@ typedef struct DynObj_sDynObjMgr {
     f32  fDivotTilt;            // 0xAA0  and the divot
     f32  fTeeSpin;              // 0xAA4  the range of the tee's random spin, half of it either way
     f32  fDivotSpin;            // 0xAA8  and of the divot's
-    f32  fTeeRaise;             // 0xAAC  how far above its spot the tee is put (negative: into the ground)
+    f32  fTeeRaise;             // 0xAAC  added to the ball's height for the tee's (negative: down to about
+                                //        the ground under a teed ball)
 } DynObj_sDynObjMgr;
 LAYOUT_ASSERT(DynObj_sDynObjMgr, 0xAB0);
 
@@ -585,14 +586,14 @@ void DynObj_RenderBalls(int iViewportID);
 void DynObj_PitchMarkAdd(f32* pPos, int nPlayer);       // a fast ball that hits something over the
                                                         // green leaves a mark
 void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer);   // put the player's divot hole at pPos
-void DynObj_ShotDivotHoleHide(f32* pPos, int nPlayer);  // and take it away (pPos unused)
-void DynObj_DivotAdd(f32* pPos, int nPlayer);           // throw the player's divot from pPos
-void DynObj_DivotHide(f32* pPos, int nPlayer);          // and take it away (pPos unused)
-void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap);   // put the player's tee at pPos; bSnap: upright
-                                                        // at once
-void DynObj_TeeStruck(int nPlayer);                     // knock the player's tee flying
-char* DynObj_GetGolfBallLogoTextureName(int i);
-int  DynObj_GetGolfBallLogoIndex(const char* szName);   // -1: no such logo
+void DynObj_ShotDivotHoleHide(f32* location, int PlayerID); // and take it away (location unused)
+void DynObj_DivotAdd(f32* location, int PlayerID);      // throw the player's divot from location
+void DynObj_DivotHide(f32* location, int PlayerID);     // and take it away (location unused)
+void DynObj_TeeAdd(f32* location, int PlayerID, u8 bSnap);  // put the player's tee under the ball at
+                                                        // location; bSnap: upright at once
+void DynObj_TeeStruck(int PlayerID);                    // send the player's tee flying
+const char* DynObj_GetGolfBallLogoTextureName(int index);
+int  DynObj_GetGolfBallLogoIndex(const char* name);     // -1: no such logo
 void DynObj_InitModule_Empty(void);
 void DynObj_CloseModule_Empty(void);
 
