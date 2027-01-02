@@ -627,7 +627,7 @@ typedef struct GAME_OPTIONS_t {
     u8   unk7F;
     s32  nEATraxOption;         // 0x80  } (GM_vSetEATraxOptions)
     u8   bPuttingGrid;          // 0x84  the green grid shows with the putter (GoGreenGrid.c); the
-                                //       lessons turn it on for lessons 7..9
+                                //       lessons turn it on for LESSON_PUTT..LESSON_SLICE
 } GAME_OPTIONS_t;
 LAYOUT_ASSERT(GAME_OPTIONS_t, 0x88);
 
@@ -1175,10 +1175,7 @@ extern GameState*   gpGame;
 
 GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  GolferStats_GetStatIndexFromModelID(int modelID); // the gGolferTable row with that modelID, -1 none
-int  Lessons_GetShotKind(void);                 // shot kind override, SHOT_TYPES_MAX_e = none
-int  Lessons_GetClub(int nPlayer);          // club override, CLUB_MAX_e = none
 int  Game_GetCurHoleNum(void);
-u8   Lessons_AllowCPUSpin(void);
 f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
 f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // the swing's fNonPowerShotPower (Swing.c)
 void SW_KillVibration(int nPlayer);      // stops the pad rumble (Swing.c)

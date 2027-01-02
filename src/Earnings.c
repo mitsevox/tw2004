@@ -1223,8 +1223,8 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 // bPreview: whether the profile has eagled every one of items 0..70. With it (predicting the hole
 // now being finished): whether this hole is a par 5 played in eagle or better, the profile holds 70
 // of items 0..70 and this hole's item is one it does not hold. The strokes are read at
-// Game_GetCurHoleNum (the hole's number on its course), and Spyglass Hill (items 27..30) is
-// missing from the table below.
+// Game_GetCurHoleNum (the hole's number on its course), and COURSE_SPYGLASS_HILL (items 27..30) is missing
+// from the table below.
 static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     int nProfile;
     u8 bAll;
@@ -1310,7 +1310,8 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 26; break;
                 }
                 break;
-            // No case for Spyglass Hill, though GM_ConvertCourseAndHoleToPar5EagleIndex has its items 27..30.
+            // No case for COURSE_SPYGLASS_HILL, though GM_ConvertCourseAndHoleToPar5EagleIndex has its
+            // items 27..30.
             case COURSE_POPPY_HILLS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 31; break;
