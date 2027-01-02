@@ -436,8 +436,8 @@ typedef struct SaveProfile {
     u8   unk504B;
     s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
     s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
-    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group (0
-                                //          best, 3 none)
+    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group,
+                                                //          CHALLENGE_MEDAL_GOLD to _NONE
     u8   unk51E0[4];
     u16  aMedalDate[SAVE_NUM_CHALLENGE_GROUPS]; // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];
