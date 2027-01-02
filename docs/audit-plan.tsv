@@ -234,12 +234,12 @@ order	area	file	task	scope	state
 233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	done
 234	Save data	MC.c	whole-file review	the whole file	done
 235	Save data	MC_Gc.c	chunk 1/2	MC_RecordOperationStart .. MC_CardSetStatus	done
-236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open
-237	Save data	MC_Gc.c	whole-file review	the whole file	open
+236	Save data	MC_Gc.c	chunk 2/2	MC_SetIconAndBanner .. MC_CheckCardReady	done
+237	Save data	MC_Gc.c	whole-file review	the whole file	done
 238	Save data	EASportsBio.c	pass	the whole file	done
 239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	SFIOGetFirstDevice .. SFIOGetStorageMediaInfo	done
-240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetHeaderSize	open
-241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	open
+240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetReservedSize	done
+241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	done
 242	Save data	EASBStorage.c	chunk 1/3	EASB_CompareProducts .. EASB_GameLevelToBioLevel	done
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. EASB_RunWriteProductStep	done
 244	Save data	EASBStorage.c	chunk 3/3	EASB_RunCreateStep .. EASB_SetFileHandle	done
@@ -373,9 +373,9 @@ order	area	file	task	scope	state
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	done
 367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. LLMath_Subtract	done
 368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	done
-369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
-370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open
-371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	open
+369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	done
+370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	done
+371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	done
 372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	done
 373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	done
 374	Front end and UI	FE_Manager.c	whole-file review	the whole file	done

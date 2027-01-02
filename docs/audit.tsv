@@ -16,7 +16,7 @@ CharSliders.c	done	53d31e1d	claude-review
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
-Common/SharedFileIO/SharedFileIO.c	open		
+Common/SharedFileIO/SharedFileIO.c	done	03bf7d76	claude-review
 Common/TagFile/TagFile.c	done	714a159b	claude-review
 CourseInfo.c	done	1e497408	claude-review
 Demo.c	done	d45e541a	claude-review
@@ -35,7 +35,7 @@ FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	done	63a8b193a	claude-review
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
 FE_CrAPDB.c	done	cd68114e	claude-review
-FE_CrAPMessages.c	open		
+FE_CrAPMessages.c	done	20fb7d4b	claude-review
 FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	done	2ea33baf3	claude-review
 FE_MessageTable.c	done	fc5e53a87	claude-review
@@ -148,7 +148,7 @@ LLVideo.c	done	14ce4d80	claude-review
 LadderMap.c	done	8af28b75	claude-review
 LadderedMode.c	done	1a69726c	claude-review
 MC.c	done	2539f2b8	claude-review
-MC_Gc.c	open		
+MC_Gc.c	done	20c83767	claude-review
 Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review

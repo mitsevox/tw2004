@@ -64,7 +64,7 @@ Objects delivered by UStream
 | `BIO ` | FE_CharBios_LoadBIOfromStream | FE_Manager.c | none seen | asm |
 | `LITE` | FE_lite_vStreamCallback | FEgolferanim.c | swapped: ByteSwap_Records | little-endian on disc |
 | `DATS`, `TXFS`, `FONS`, `GRPS`, `MPCS` | UI_LoadFileCallback, UI_LoadTexturesCallback, UI_LoadFontsCallback, UI_LoadPicturesCallback (two tags) | uiLoadFile.c | none seen | asm |
-| `MCI `, `MCB ` | fn_8009EB30, fn_8009EB38 | MC_Gc.c | none seen | the handlers only keep the object |
+| `MCI `, `MCB ` | MC_LoadIconCallback, MC_LoadBannerCallback | MC_Gc.c | none seen | the handlers only keep the object |
 | `eagm` | fn_800A1D4C | MC.c | none seen | asm |
 | `sfxd` | PsMgr_LoadTextureNamesCallback | PsMgr.c | none | plain text: the particle textures' names |
 | `LEGL` | Startup_LoadLegalPicture | startUp.c | none seen | asm |
