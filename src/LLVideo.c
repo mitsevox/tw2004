@@ -39,9 +39,8 @@ static void LLVideo_RestoreRenderState(void);
 static int LLVideo_GetFrameNumber(Video* pVideo);
 static u8 LLVideo_HasEnded(Video* pVideo);
 
-// fake match: stands in for a function the original linker stripped. The file's constants start with 1.0f,
-// before the three LLVideo_DarkenScreen uses first; its body is unknown.
-static f32 LLVideo_StrippedFn(f32 x) {
+// fake match: never called, puts 1.0f first among the constants
+static f32 LLVideo_OrderConstants(f32 x) {
     return x + 1.0f;
 }
 

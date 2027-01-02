@@ -320,7 +320,7 @@ static u8 DynObj_bAltShotDrawBall(int PlayerID) {
 }
 
 // fake match: never called, orders the float constants
-static f32 GoDynObj_StrippedFn(f32 x) {
+static f32 DynObj_OrderConstants(f32 x) {
     x += 10.0f;
     x += 0.5f;
     x += 1.0f;

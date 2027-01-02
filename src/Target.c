@@ -25,7 +25,7 @@ static void LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
 static f32  FO_fGetFontHeight(void);
 static FO_SFont* FO_spGetCurrentFont(void);
 
-static f32 Target_StrippedFn(f32 x) {   // fake match: never called, puts 1.0f first among the constants
+static f32 TARGET_OrderConstants(f32 x) {   // fake match: never called, puts 1.0f first among the constants
     return x + 1.0f;
 }
 

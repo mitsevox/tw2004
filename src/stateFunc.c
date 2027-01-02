@@ -136,7 +136,7 @@ static f32  CameraController_fGetDelayCounter(CameraController_t* pCameraControl
 static u8   CameraController_bIsDelayCounterOn(CameraController_t* pCameraController);
 static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 
-static f32 stateFunc_StrippedFn(f32 x) {  // fake match: never called, puts 1.0f first among the constants
+static f32 STATEFUNC_OrderConstants(f32 x) {  // fake match: never called, puts 1.0f first among the constants
     return x + 1.0f;
 }
 

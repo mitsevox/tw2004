@@ -132,7 +132,7 @@ static void GameMode12_BallLanded(int nPlayer) {
 }
 
 // fake match: an unused function that keeps 0.0 and 0.5 in this file's constants, where the game has them
-static f32 GameMode12_StrippedFn(f32 fValue) {
+static f32 GameMode12_OrderConstants(f32 fValue) {
     if (fValue > 0.5f) {
         return 0.0f;
     }

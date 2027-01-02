@@ -13,7 +13,7 @@ static void vec4flt_Zero3(f32* vec);
 TAudEmitInst gAudInstances[EMI_NUM_INSTANCES];
 AudEmitters gAudEmitters;
 
-static f32 hlaudemitterpool_StrippedFn(f32 x) {   // fake match: never called, orders the float constants
+static f32 Aud_EmiOrderConstants(f32 x) {   // fake match: never called, orders the float constants
     return x + 1.0f;
 }
 

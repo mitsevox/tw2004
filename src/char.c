@@ -146,8 +146,8 @@ CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTe
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
 f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
 
-// fake match: never called; a function the linker stripped put these constants first.
-static void char_StrippedFn(void) {
+// fake match: never called, puts these constants right after FrontEnd_OrderConstants' 1.0f
+static void Character_OrderConstants(void) {
     sinf(1073741824.0f);
     sinf(0.0f);
     sinf(TER_MIN_GROUND_HEIGHT);

@@ -74,7 +74,7 @@ void Object_Draw(TObject* pObj) {
 }
 
 // fake match: never called; its 1.0 puts that constant before Object_Render's 0.75
-static f32 UObject_StrippedFn(f32 x) {
+static f32 Object_OrderConstants(f32 x) {
     return x + 1.0f;
 }
 

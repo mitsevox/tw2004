@@ -1139,7 +1139,7 @@ The fixes that come up most often. Each points to its full entry below.
   - lint reports `ub-no-prototype` when a trailing `// comment` sits on a function-definition line: put the
     comment on the line above (SkinBurn SkinBurn_RenumberChannelMatrices).
   - **A unit whose `.sdata2` constants come out in the wrong order** (every function exact, DOL fails) had a
-    function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
+    function EA's linker stripped. Put an unused `static <System>_OrderConstants` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`
     is folded away and emits nothing; `x + 1.0f` works. Linked this way: SFXGlow, ScreenClear,
     GoCamCont, GoCamera, GoLighting, char_state. Inlining the callee is not the cause.
