@@ -153,7 +153,7 @@ MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
-PGATourSimulation.c	open		
+PGATourSimulation.c	done	cc4f5819	claude-review
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
