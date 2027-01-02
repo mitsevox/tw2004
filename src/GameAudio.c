@@ -1782,7 +1782,7 @@ s32 Gaud_RewardCommentaryIsPlaying(void) {
 // names; only while music is what streams (gGameAudioStreamContext 1).
 void Gaud_StartMusic(int a, int b) {
     if (gGameAudioStreamContext == 1) {
-        Aud_EmiSetTrackStream(lbl_80281418, 0, a, b, 2);
+        Aud_EmiSetTrackStream(lbl_80281418, 0, a, b, COMMENT_PLAY_NOW);
         Aud_EmiSetTrackStatus(lbl_80281418, 0, 1);
         UI_EATraxShowSong(1, b);
     }
@@ -1900,8 +1900,8 @@ void Gaud_RestartMusic(void) {
     StartBackgroundMusic();
 }
 
-// Picks what a streamed track of instance nId plays: play list a, stream b, play mode c, packed
-// into the track's controller value (mode in the top byte, list in the next, stream in the low 16
+// Picks what a streamed track of instance nId plays: play list a, stream b, play mode c (EStmPlayMode),
+// packed into the track's controller value (mode in the top byte, list in the next, stream in the low 16
 // bits) for hlaudemitter.c to hand to the streamer.
 static void Aud_EmiSetTrackStream(u8 nId, u8 nTrack, int a, int b, s32 c) {
     Aud_EmiSetControllerInt(nId, nTrack, (c << 24) | ((u8)a << 16) | (u16)b);

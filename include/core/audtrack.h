@@ -100,9 +100,9 @@ typedef struct TVocMod {
     u8   nSPan;                 // 0x7    the surround pan: 64 + 64 times the source's fPanDepth for a placed
                                 //        track, 0x7F for any other and for a movie
     u8   aAdsr[2];              // 0x8    envelope values for the tone: [0] attack, [1] decay
-                                //        (event 10, OnModADSRVol)
+                                //        (TRACKCMD_MOD_ADSR_VOL)
     u8   unkA[0xC - 0xA];
-    u16  nUnreadStartOffset;    // 0xC    where the note starts (event 11, OnModStartOffset)
+    u16  nUnreadStartOffset;    // 0xC    where the note starts (TRACKCMD_MOD_START_OFFSET)
     union {
         struct {
             u8 bVolume : 1;     //        nVolume, nPan and nSPan are set
@@ -179,9 +179,13 @@ typedef struct TTone {
     u32  uMinRate;              // 0x4    } Voc_Start picks the voice's rate at random between the two
     u32  uMaxRate;              // 0x8    }
     VoiceEnvelope env;          // 0xC    its volume envelope
-    s32  uFlags;                // 0x10   bit 0: it loops
+    s32  uFlags;                // 0x10   TONE_ bits
 } TTone;
 LAYOUT_ASSERT(TTone, 0x14);
+
+// TTone.uFlags
+#define TONE_LOOPS          0x1     // it loops: harder to steal (VOC_STEAL_SECOND), and played again
+                                    // when its voice is stolen (CheckForStolenLoopers)
 
 // An instrument of a sound bank: the tones a sequenced track plays (Ses_GetInstrumentTone picks one).
 typedef struct TInstr {
@@ -191,7 +195,28 @@ typedef struct TInstr {
     TTone aTones[1];            // 0x4    nTones of them
 } TInstr;
 
-// A sequencer event (8 bytes). Its handler is gSeqCmdHandlers[nType].
+// What a sequencer event does (TTrackCmd.nType). gSeqCmdHandlers holds a handler for each.
+enum {
+    TRACKCMD_NO_OP = 0,
+    TRACKCMD_END = 1,                   // the end of a variation: a looping track goes on from event
+                                        // nIndex, any other is stopping
+    TRACKCMD_KEY_ON = 2,                // plays tone nIndex at volume nValue (0-127)
+    TRACKCMD_KEY_OFF = 3,               // lets tone nIndex fade out
+    TRACKCMD_PITCH_BEND = 4,            // does nothing
+    TRACKCMD_PITCH_RAMP = 5,            // has the pitch of track nIndex change steadily
+    TRACKCMD_TRACK_STATUS = 6,          // switches track nIndex on or off
+    TRACKCMD_TRACK_SET_PLAY_LIST = 7,   // gives track nIndex play list nValue
+    TRACKCMD_TRACK_SET_STREAM = 8,      // gives track nIndex stream nValue
+    TRACKCMD_MOD_PITCH = 9,             // } settings for the next note
+    TRACKCMD_MOD_ADSR_VOL = 10,         // }
+    TRACKCMD_MOD_START_OFFSET = 11,     // }
+    TRACKCMD_RVB_WET_ATTN = 12,         // does nothing
+    TRACKCMD_NUM = 13
+};
+
+#define SEQ_TRACK_SELF      0xFF    // TRACKCMD_PITCH_RAMP's nIndex: the track that runs the event
+
+// A sequencer event.
 typedef struct TTrackCmd {
     u16  nDelay;                // 0x0    ticks to wait before it runs (scaled by Seq_Check)
     u8   nType;                 // 0x2
@@ -200,10 +225,22 @@ typedef struct TTrackCmd {
 } TTrackCmd;
 LAYOUT_ASSERT(TTrackCmd, 0x8);
 
+// How a sequenced track's next variation is picked (TTrack.nVariationMode, AutoSelectVariation).
+enum {
+    VARIATION_FIXED = 0,                // it is not: it changes only when it is set (Trk_SelectVariation)
+    VARIATION_RANDOM = 1,
+    VARIATION_RANDOM_NEW = 2,           // at random, but not the one the track played last
+    VARIATION_RANDOM_NEW_SHARED = 3,    // at random, but not the one picked last by whichever track
+                                        // plays the template
+    VARIATION_IN_ORDER = 4              // the next one; higher values do the same
+};
+
+#define VARSET_NONE         0xFF    // TTrack.nVarSet: no set is forced
+
 // The template a track plays: one of a bank sound's tracks (TEmitter.aTracks, 0x1C bytes).
 typedef struct TTrack {
     u8   uFlags;                // 0x0    TRACK_ bits
-    u8   nVariationMode;        // 0x1    how the next variation is picked (AutoSelectVariation); 0: never
+    u8   nVariationMode;        // 0x1    VARIATION_*
     u8   nChannels;             // 0x2    its channel count (one voice each; for a streamed track,
                                 //        its play list's)
     u8   nEvents;               // 0x3    events per variation
@@ -211,8 +248,8 @@ typedef struct TTrack {
     u8   nTrack;                // 0x6    its number, passed to Emi_TrackCallback
     u8   nVariationsPerSet;     // 0x7
     u8   nVarSets;              // 0x8    the track's nVarSet picks one
-    u8   nLastVariation;        // 0x9    the one AutoSelectVariation picked last; a random pick avoids it
-    u8   nVarSet;               // 0xA    0xFF, or a set of variations forced on all its tracks:
+    u8   nLastVariation;        // 0x9    the last one picked (VARIATION_RANDOM_NEW_SHARED)
+    u8   nVarSet;               // 0xA    VARSET_NONE, or a set of variations forced on all its tracks:
                                 //        AutoSelectVariation switches a track to it (set by
                                 //        Emi_SetTrackVarRangeTmpl)
     u8   unkB;
@@ -346,12 +383,16 @@ typedef union AudTrackFlags {
 #define TRK_NUM_PERFS   32      // the tracks that can be in use at once
 #define PERF_NUM_VOICES 8       // a track's channels, one voice each, at most
 
+#define SEQ_EVENT_NONE  0xFF    // nStepEvent: no event is asked for; nNextEvent: a stepped track has run
+                                // none yet
+
 // A sequenced track's own fields (TPerf 0x64), reset by ResetSequencerPerf.
 typedef struct AudTrackSeq {
     u8   nVariation;            // 0x64   its variation
     u8   nNextChannel;          // 0x65   the channel the next note tries first
-    u8   nNextEvent;            // 0x66   the next event in the variation (the template's nEvents: done)
-    u8   nStepEvent;            // 0x67   0xFF, or the event to run next (TRACK_STEPPED templates)
+    u8   nNextEvent;            // 0x66   the next event in the variation (the template's nEvents: done);
+                                //        for a stepped track the one it ran last
+    u8   nStepEvent;            // 0x67   SEQ_EVENT_NONE, or the event to run next (TRACK_STEPPED templates)
     u8   nVarSet;               // 0x68   its set of variations
     u8   nUnread;               // 0x69   only ever cleared
     u8   unk6A[0x6C - 0x6A];
@@ -369,7 +410,7 @@ typedef struct TPerf {
     f32  fVolume;               // 0x44   its volume (Aud_EmiSetTrackAttenuation), 1 at the start
     f32  fDistAttn;             // 0x48   the volume its distance gives, 1 for a sound not placed
     f32  fPitch;                // 0x4C   its pitch factor, 1 at the start
-    f32  fPitchRamp;            // 0x50   added to fPitch every tick (event 5, OnPitchRamp)
+    f32  fPitchRamp;            // 0x50   added to fPitch every tick (TRACKCMD_PITCH_RAMP)
     u8   nUnreadIndex;          // 0x54   its slot in the pool
     u8   nTrack;                // 0x55   its slot in its source's apTracks
     u8   unk56[2];
@@ -393,7 +434,7 @@ LAYOUT_ASSERT(TPerf, 0x8C);
 // emitter instance queues for the next Aud_EmiCycle.
 typedef struct TEmitInst {
     u8   uTracksOn;             // 0x0    tracks to switch on, a bit each: set by the game through its
-                                //        emitter instance and by the sequencer's event 6
+                                //        emitter instance and by TRACKCMD_TRACK_STATUS
     u8   uTracksOff;            // 0x1    tracks to switch off, a bit each, set the same ways
     u16  uChanged;              // 0x2    what was queued: bits 0-7 that track's auParams, and the
                                 //        EMITINST_CHANGED_ bits
@@ -425,8 +466,8 @@ LAYOUT_ASSERT(TEmitInst, 0x7C);
 #define EMI_NUM_INSTANCES   256         // emitter instances, and sound sources: one each (gEmiSources)
 
 // The sequencer's event handlers, by event type (filled by Seq_InitModule).
-typedef void (*AudSeqHandler)(TTrackCmd* pEvent, TPerf* pTrack);
-extern AudSeqHandler gSeqCmdHandlers[13];
+typedef void (*AudSeqHandler)(TTrackCmd* pcmd, TPerf* pperf);
+extern AudSeqHandler gSeqCmdHandlers[TRACKCMD_NUM];
 
 #define EMI_NONE            0xFF        // no instance: Aud_EmiAdd found none free
 #define EMI_NUM_ALIASES     32          // names a group of instances can share
@@ -672,15 +713,15 @@ void Trk_VoiceEndCB(TVoice* pv, EVocEndReason reason);
 f32  Mas_GetSubmix(u8 chan);
 
 // hlaudtrackseq.c
-u8   Seq_InitModule(void);
-void Seq_Init(TPerf* pTrack);
-void Seq_Exit(TPerf* pTrack);
-void Seq_Start(TPerf* pTrack);
-void Seq_Stop(TPerf* pTrack);
-u8   Seq_Tick(TPerf* pTrack);
-void Seq_Step(TPerf* pTrack, u8 n, u8 bCheck);
-void Seq_SetVariationRange(TPerf* pTrack, u8 n);
-void Seq_Check(TTrack* pTmpl);
+u8   Seq_InitModule(void);                  // always 1
+void Seq_Init(TPerf* pperf);
+void Seq_Exit(TPerf* pperf);
+void Seq_Start(TPerf* pperf);
+void Seq_Stop(TPerf* pperf);
+u8   Seq_Tick(TPerf* pperf);
+void Seq_Step(TPerf* pperf, u8 step, u8 debounce);
+void Seq_SetVariationRange(TPerf* pperf, u8 rangeID);
+void Seq_Check(TTrack* ptrk);
 u32  Aud_RandomBelow(u32 nRange);           // a random number below nRange
 
 // hlaudtrackstm.c
@@ -691,7 +732,7 @@ void Stm_Start(TPerf* pTrack);
 void Stm_Stop(TPerf* pTrack);
 u8   Stm_Tick(TPerf* pTrack);
 void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList);
-void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode);
+void Stm_SetStream(TPerf* pTrack, u16 nStream, EStmPlayMode mode);
 
 // hlaudvoice.c
 u8   Voc_InitModule(void);

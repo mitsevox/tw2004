@@ -31,7 +31,7 @@ static u8 CheckQueue(TPerf* pTrack) {
     }
     if (pTrack->u.stm.nNextStream != 0xFFFF) {
         if (pTrack->pTmpl->data.pPlayList != NULL) {
-            Stm_SetStream(pTrack, pTrack->u.stm.nNextStream, 0);
+            Stm_SetStream(pTrack, pTrack->u.stm.nNextStream, COMMENT_PLAY_NEXT);
             bChanged = 1;
         }
         pTrack->u.stm.nNextStream = 0xFFFF;
@@ -506,17 +506,17 @@ void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList) {
 }
 
 // Picks the stream to play (0xFFFE: a random one, not the last one again) and its length. Once the track
-// has started, and until it has stopped, the stream waits for the next start: nMode 0 as is, 2 after
-// letting the voices end; nMode 1 instead cancels every waiting change.
-void Stm_SetStream(TPerf* pTrack, u16 nStream, int nMode) {
+// has started, and until it has stopped, the stream waits for the next start; COMMENT_PLAY_NOW lets the
+// voices fade out to bring that on, and COMMENT_PLAY_IF_IDLE cancels every waiting change instead.
+void Stm_SetStream(TPerf* pTrack, u16 nStream, EStmPlayMode mode) {
     TTrack* pTmpl;
     TStmPlayList* pList;
 
     pTmpl = pTrack->pTmpl;
     AudLock_Lock("Stm_SetStream");
     if (pTrack->nState > PERF_STATE_STOPPED) {
-        if (nMode != 1) {
-            if (nMode == 2) {
+        if (mode != COMMENT_PLAY_IF_IDLE) {
+            if (mode == COMMENT_PLAY_NOW) {
                 Trk_StopAllVoices(pTrack, TRK_STOP_RELEASE);
             }
             pTrack->u.stm.nNextStream = nStream;

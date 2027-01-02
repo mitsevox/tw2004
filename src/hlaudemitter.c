@@ -280,7 +280,7 @@ void Emi_SetTrackVarRange(u8 nEntry, u8 nTrack, u8 nVarSet) {
 }
 
 // Forces set nVarSet of its variations on track nTrack of sound nSound: on every source that plays
-// the sound, that track switches to the set when it next picks a variation (0xFF: no set forced).
+// the sound, that track switches to the set when it next picks a variation (VARSET_NONE: no set is forced).
 void Emi_SetTrackVarRangeTmpl(s16 nSound, u8 nTrack, u8 nVarSet) {
     Ses_GetEmitterTemplateFromID(nSound)->aTracks[nTrack].nVarSet = nVarSet;
 }
