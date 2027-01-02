@@ -20,12 +20,12 @@ typedef struct UObjArraySet {
 
 #define UOBJARRAYSET_NOT_MADE -1
 
-struct GrassRenderData;
+struct SD_SShaderObjectData_Grass_StaticRenderData;
 
 // What a static shader object keeps for its type.
 typedef union SD_UShaderObjectData_Static {
     MorphAnim anim;             // every type but the grass: its display list and morph animation
-    struct GrassRenderData* pGrass; // SD_TYPE_GRASS: its vertices (grassshader.h)
+    struct SD_SShaderObjectData_Grass_StaticRenderData* pGrass; // SD_TYPE_GRASS: its vertices (grassshader.h)
 } SD_UShaderObjectData_Static;
 
 // A static shader object: a part of a model's mesh, or one cell of the hole's grass. ObjPart_Init sets it

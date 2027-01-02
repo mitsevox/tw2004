@@ -264,7 +264,7 @@ void       Object_InitStateList(void);
 void       Object_ShutdownStateList(void);
 
 // LLObj_Gc.c: a mesh part, through its type's functions. pDesc is what the type makes it from: a
-// SD_SCommonInitShaderObjectData_Static, or a GrassBufferDesc for the grass.
+// SD_SCommonInitShaderObjectData_Static, or a SD_SInitShaderObjectData_Grass for the grass.
 void ObjPart_Shutdown(SD_SShaderObject_Static* pPart);
 void ObjPart_Init(SD_SShaderObject_Static* pPart, UObjArraySet* pSet, int eType, void* pDesc);
 void ObjPart_Draw(SD_SShaderObject_Static* pPart);

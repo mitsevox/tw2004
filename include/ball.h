@@ -138,6 +138,8 @@ typedef struct TGD_TerrainInfo {
 // TGD_TerrainInfo.pTriFlags, the byte of the triangle that ends at a vertex
 #define TER_TRI_KICK_MASK    0x07   // bits 0-2; 0: the height and collision lookups skip the triangle
                                     // (Ter_GetGroundPolyList's strip list does not test them)
+#define TER_TRI_GRASS_TO_NEXT   0x02 // } the grass shader stops or starts its grass where a row crosses the
+#define TER_TRI_GRASS_TO_SECOND 0x04 // } edge from this vertex to the next one, or to the one after that
 #define TER_TRI_DONE         0x08   // set while a walk over the strips has seen the triangle
 #define TER_TRI_HIGHEST_SHIFT 4     // bits 4-5: which corner (0..2) is highest
 #define TER_TRI_LOWEST_SHIFT  6     // bits 6-7: which corner is lowest
