@@ -75,9 +75,9 @@ typedef struct Challenge {
     s32 nMode;                  // 0x0C  the game mode it is played in (GM_ModeType_t)
     s32 nCourse;                // 0x10
     s32 nHoles;                 // 0x14  GM_HoleSelectType_t; GM_HOLES_NONE: only nHole
-    s32 nHole;                  // 0x18  the challenge's hole, from 1: none before it is played, and the round
-                                //       starts on it, or on the first one left for the sets from
-                                //       GM_HOLES_PAR5S on
+    s32 nHole;                  // 0x18  the challenge's hole, from 1: those before it are not selected. The
+                                //       round starts on it, but with the sets from GM_HOLES_PAR5S on it
+                                //       starts on the set's first hole, even one before this
     s32 nTeeSet;                // 0x1C  for every player
     s32 nPins;                  // 0x20  the pin set plus 1 (0: none chosen)
     s32 uClubs;                 // 0x24  CHALLENGECLUB_* (0: player 0's own bag)

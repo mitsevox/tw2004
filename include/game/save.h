@@ -354,8 +354,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
-#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group, and
-#define AWARD_SPECIAL_CHALLENGE     28  // } gold in the special one (PlayNow_IsSpecialChallenge)
+#define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
+#define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts

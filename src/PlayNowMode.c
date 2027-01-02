@@ -578,6 +578,7 @@ static void PlayNow_ApplyChallengeSetup(void) {
         PlayNow_ForceWeather(gpChallengeList[gCurrentChallenge].fRainStrength);
     }
 }
+
 // The medals' messages, by MedalType: one of three is picked.
 static s32 gPlayNowMedalMessages[CHALLENGE_NUM_MEDALS][3] = {
     {0, 1, 2},
@@ -999,7 +1000,7 @@ static int PlayNow_GetGroupTarget(int iUnused) {
 static int PlayNow_GetChallengeTarget(int i) {
     int nTarget = 0;
     int nHole = gpChallengeList[i].nHole - 1;
-    int k;               // a loop counter, and in case 7 the current hole once it is over
+    int k;               // a loop counter, and for CHALLENGESCORE_LEAD 1 once the current hole counts
     int h;
     h = GM_GetModeType();   // h is the mode here, a hole number below
     if (h == GM_Stroke_mode) {
