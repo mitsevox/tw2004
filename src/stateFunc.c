@@ -300,7 +300,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         nSteps = GameEffects_BallUpdatesThisFrame(nPlayer);
         Physics_SetSimulating(1);
         for (i = 0; i < nSteps; i++) {
-            Physics_Simulate(&gPlayers[nPlayer].ball, 20);
+            Physics_Simulate(&gPlayers[nPlayer].ball, BALL_STEP_SIMU_TICKS);
         }
         Physics_SetSimulating(0);
     } else if (gPlayers[nPlayer].ball.nState != PHYSICS_BALLSTATE_BallDead_e) {
@@ -1031,7 +1031,7 @@ static void STATEFUNC_GreenWatchRollUpdate(int nPlayer) {
     }
     for (i = 0; i < nSteps; i++) {
         Physics_SetSimulating(1);
-        Physics_Simulate(&gPlayers[nPlayer].estimatedBall, 20);
+        Physics_Simulate(&gPlayers[nPlayer].estimatedBall, BALL_STEP_SIMU_TICKS);
         Physics_SetSimulating(0);
         if (gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
             || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
@@ -1800,7 +1800,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
                     Physics_SetSimulating(1);
                     p     = &gPlayers[nPlayer];
                     pKept = &p->estimatedBall;
-                    Physics_Simulate(pKept, 20);
+                    Physics_Simulate(pKept, BALL_STEP_SIMU_TICKS);
                     vec4flt_Copy3(pKept->vPos, p->ball.vPos);
                     Physics_SetSimulating(0);
                 }

@@ -1126,7 +1126,7 @@ void GM_SimulateBallMovement(int nPlayer) {
         nUpdates = 0;
     }
     for (i = 0; i < nUpdates; i++) {
-        Physics_Simulate(&gPlayers[nPlayer].ball, 20);
+        Physics_Simulate(&gPlayers[nPlayer].ball, BALL_STEP_SIMU_TICKS);
     }
     fMs = 1000.0f * TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), t0);
     fBudget = 0.83f - fMs;
@@ -1140,7 +1140,7 @@ void GM_SimulateBallMovement(int nPlayer) {
             && gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallOutOfBounds_e
             && gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e && fBudget > 0.1f) {
             t0 = TI_sReadCounter(TI_COUNTER_REALTIME);
-            Physics_Simulate(&gPlayers[nPlayer].estimatedBall, 20);
+            Physics_Simulate(&gPlayers[nPlayer].estimatedBall, BALL_STEP_SIMU_TICKS);
             fMs = 1000.0f * TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), t0);
             nSteps++;
             fBudget -= fMs;

@@ -421,10 +421,12 @@ void Physics_ThrowBall(Ball* pBall, f32* direction, f32 speed, f32* initialLocat
 void Physics_ShotImpact(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
                         int stanceID, f32* clubFaceDirection, f32* strokeDirection);
 void Physics_InitShotData(Ball* pBall);
-int  Physics_Simulate(Ball* pBall, int nMs);
-u8   Physics_DropBall(Ball* pBall, f32* pPos);          // put the ball on the ground at a point
-void Physics_TimedSimulation(Ball* pBall, f32 fSeconds, f32 fTick);
-u8   Physics_SetBallPosition(Ball* pBall, f32* pPos);
+// Physics_Simulate's time is in simulation ticks: so many of them are one step of the ball, 1/60 s.
+#define BALL_STEP_SIMU_TICKS 20
+int  Physics_Simulate(Ball* pBall, int simuTicksElapsed);
+u8   Physics_DropBall(Ball* pBall, f32* where);         // put the ball on the ground at a point
+void Physics_TimedSimulation(Ball* pBall, f32 totalTime, f32 timeInterval);   // seconds; ticks a step
+u8   Physics_SetBallPosition(Ball* pBall, f32* where);  // let it fall from a point
 u8   Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer);  // a fresh ball for a player at a point
 void Physics_SetNoRandomRolls(u8 b);
 void Physics_SetWetScaleByType(int n);                  // how wet the turf is (TURF_*)

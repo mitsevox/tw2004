@@ -17,10 +17,12 @@
 
 #define BALL_RADIUS INCHES(0.924f)    // 1.1 x a real ball's (gRealBallRadiusInches)
 #define REAL_BALL_RADIUS 0.84f        // a real ball's, in inches: the one that turns spin into speed
+#define REAL_BALL_RADIUS_SQUARED 0.7056f
 #define BALL_MASS        1.62f        // in ounces
-#define BALL_INERTIA     (0.4f * BALL_MASS * REAL_BALL_RADIUS * REAL_BALL_RADIUS)   // a solid ball's
+#define BALL_INERTIA     (0.4f * BALL_MASS * REAL_BALL_RADIUS_SQUARED)   // a solid ball's
 #define SLIDE_STOP_MASS  (BALL_MASS * 2.0f / 7.0f)   // x a slide's speed: the blow that leaves it rolling
 #define AIR_FORCE_SCALE  0.000474568689f   // x a coefficient x speed squared: drag's or lift's acceleration
+#define BARELY_MOVING    (BALL_GRAVITY / 600.0f)   // keeps a velocity from reaching 0 or turning round
 
 #define SHOT_NUM_POWERS 11            // powers in a club's row of a distance table: 0.1 to 1.1
 #define PUTT_NUM_POWERS 23            // powers in the putt table: 0 to 1.1
@@ -394,19 +396,20 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 deltaTime);
 static f32  Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_MaterialInfo* pSurfaceInfo);
 static u8   Physics_CheckObjectCollisions(Ball* pBall, f32 deltaTime);
 static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurfaceInfo);
-static u8   Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
-                                     TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks);
+static u8   Physics_ProcessCollision(Ball* pBall, f32 deltaTime, f32* collisionLocation, f32* surfaceNormal,
+                                     const TGD_MaterialInfo* pSurfaceInfo,
+                                     TGD_ObjectInstanceInfo* pSurfaceObject, f32* percentBeforeBounce);
 static u8   Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal);
-static u8   Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
-static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
+static u8   Physics_CheckDynObjCollisions(Ball* pBall, f32 deltaTime);
+static void Physics_FixBallHeight(Ball* pBall, f32 deltaTime, u8 ballStopped);
 static void Physics_StopBall(Ball* pBall);
-static u8   Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks);
+static u8   Physics_CheckTerrainCollisions(Ball* pBall, f32 deltaTime);
 static f32  Physics_GetDistanceToCup(f32* pPos);
-static void Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
-static void Physics_BallRolling(Ball* pBall, f32 fTicks);
+static void Physics_ApplySuperSucka(Ball* pBall, f32 deltaTime);
+static void Physics_BallRolling(Ball* pBall, f32 deltaTime);
 static f32  Physics_GetBallAltitude(Ball* pBall);
-static void Physics_QuickSimulate(Ball* pBall, f32 fTicks);
-static void Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
+static void Physics_QuickSimulate(Ball* pBall, f32 deltaTime);
+static void Physics_TimedSimulation_local(Ball* pBall, f32 totalTime, f32 timeInterval);
 static f32  Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos);
 static f32  Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos);
 static void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos);
@@ -1385,8 +1388,8 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
     }
     LLMath_AddScale3(pBall->vVel, Pnt, -1.0f / BALL_MASS, pBall->vVel);
     if (restitution >= 0.0f) {
-        pBall->vSpin[0] = (REAL_BALL_RADIUS / BALL_INERTIA) * Pnt[2] + pBall->vSpin[0];
-        pBall->vSpin[2] = (REAL_BALL_RADIUS / BALL_INERTIA) * Pnt[0] + pBall->vSpin[2];
+        pBall->vSpin[0] = (2.5f / REAL_BALL_RADIUS / BALL_MASS) * Pnt[2] + pBall->vSpin[0];
+        pBall->vSpin[2] = (2.5f / REAL_BALL_RADIUS / BALL_MASS) * Pnt[0] + pBall->vSpin[2];
     } else {
         Vec3_Scale(1.0f + restitution, pBall->vSpin, pBall->vSpin);
     }
@@ -1664,106 +1667,108 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurfaceInfo) {
     }
 }
 
-// The stick spin's weight, 1 - solidCollideCount.
-static inline f32 Ball_SpinKeep(Ball* pBall) {
+// What share of the spin the player put in counts: all of it on the first solid bounce, the only one that
+// uses it (Physics_ProcessCollision).
+static inline f32 Physics_GetSpinShare(Ball* pBall) {
     return (f32)(1 - pBall->solidCollideCount);
 }
 
-// The ball has hit something (a surface, or an object as SURFACE_OBJECT). A tree (SURFCLASS_TREE_e)
-// tilts the hit normal by 12..19 degrees on two axes - negative unless the roll's low 5 bits are 0,
-// so almost always negative; a sim, gbNoRandomRolls, the phantom or a perfect shot rolls 0 (+12, +12).
-// The ball is put at the hit point (backed off along its velocity on a solid surface), a fraction
-// of the tick used is returned in *pFrac, a hit on SURFACE_OUT_OF_BOUNDS is a hazard, and gravity
-// is given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
-// and the spin stick's input becomes the ball's spin (backspin x (1.9 - green setting), side x
-// (1.95 - green setting)), turned to the direction of travel; event 0x1F.
-static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
-                                   TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks) {
-    f32 vSpin[4];
-    f32 fSin, fCos;
-    s32 r;
-    int nA, nB;
-    f32 fPrev, fNow, fBack, fAngle, fS, fC;
-    if (pSurface->lieID == SURFCLASS_TREE_e) {
+// The ball has hit a surface, or a dynamic object (SURFACE_OBJECT): puts it at the hit point and gets it
+// ready for the bounce (Physics_HandleCollision). percentBeforeBounce gets the share of the tick it took to
+// get there (0.97 at most), and a falling ball loses the gravity of the rest of the tick. The solid part of a
+// tree (SURFCLASS_TREE_e) tilts the normal by 12 to 19 degrees each way at random, which makes the bounce
+// unpredictable. For a player's ball, the first solid bounce also turns what spin the player put in into the
+// ball's spin. Returns 0 when the surface is SURFACE_OUT_OF_BOUNDS.
+static u8 Physics_ProcessCollision(Ball* pBall, f32 deltaTime, f32* collisionLocation, f32* surfaceNormal,
+                                   const TGD_MaterialInfo* pSurfaceInfo,
+                                   TGD_ObjectInstanceInfo* pSurfaceObject, f32* percentBeforeBounce) {
+    f32 newW[4];
+    f32 sinAngle, cosAngle;
+    s32 tempRand;
+    int rand1, rand2;
+    f32 totalDistance, distanceBeforeBounce, fForward, tempSpin, shotAngle, shotSin, shotCos;
+    if (pSurfaceInfo->lieID == SURFCLASS_TREE_e) {
         if (gbSimulating || gbNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
             (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
-            r = 0;
+            tempRand = 0;
         } else {
-            r = Misc_RandFunc(RANDOM_GAME);
+            tempRand = Misc_RandFunc(RANDOM_GAME);
         }
-        nA = (r & 7) + 12;
-        if (r & 31) {
-            nA = -nA;
+        rand1 = (tempRand & 7) + 12;
+        if (tempRand & 31) {
+            rand1 = -rand1;
         }
-        r >>= 8;
-        nB = (r & 7) + 12;
-        if (r & 31) {
-            nB = -nB;
+        tempRand >>= 8;
+        rand2 = (tempRand & 7) + 12;
+        if (tempRand & 31) {
+            rand2 = -rand2;
         }
-        LLMath_Normalize3(pNormal, pNormal);
-        Ball_SinCos(0.017453292f * nA, &fSin, &fCos);
-        Ball_RotatePair(&pNormal[0], &pNormal[1], fSin, fCos);
-        Ball_SinCos(0.017453292f * nB, &fSin, &fCos);
-        Ball_RotatePair(&pNormal[2], &pNormal[1], fSin, fCos);
+        LLMath_Normalize3(surfaceNormal, surfaceNormal);
+        Ball_SinCos(DEG(1.0f) * rand1, &sinAngle, &cosAngle);
+        Ball_RotatePair(&surfaceNormal[0], &surfaceNormal[1], sinAngle, cosAngle);
+        Ball_SinCos(DEG(1.0f) * rand2, &sinAngle, &cosAngle);
+        Ball_RotatePair(&surfaceNormal[2], &surfaceNormal[1], sinAngle, cosAngle);
     }
-    LLMath_Normalize3(pNormal, pNormal);
-    pHit[1] += BALL_RADIUS;
-    if (pNormal[1] > 0.0f) {
-        pHit[1] += 0.0013888889f;
+    LLMath_Normalize3(surfaceNormal, surfaceNormal);
+    collisionLocation[1] += BALL_RADIUS;
+    if (surfaceNormal[1] > 0.0f) {
+        collisionLocation[1] += INCHES(0.05f);
     }
-    fPrev = LLMath_DistanceBetween3(pBall->vPrev, pBall->vPos);
-    fNow  = LLMath_DistanceBetween3(pBall->vPrev, pHit);
-    if (fPrev <= 2.77777799e-05f) {
-        fPrev = 2.77777799e-05f;
+    totalDistance = LLMath_DistanceBetween3(pBall->vPrev, pBall->vPos);
+    distanceBeforeBounce = LLMath_DistanceBetween3(pBall->vPrev, collisionLocation);
+    if (totalDistance <= INCHES(0.001f)) {
+        totalDistance = INCHES(0.001f);
     }
-    if (fPrev < fNow) {
-        fPrev = 2.77777799e-05f + fNow;
+    if (totalDistance < distanceBeforeBounce) {
+        totalDistance = INCHES(0.001f) + distanceBeforeBounce;
     }
-    if (fPrev != 0.0f) {
-        *pFrac = fNow / fPrev;
-        if (*pFrac > 0.97f) {
-            *pFrac = 0.97f;
+    if (totalDistance != 0.0f) {
+        *percentBeforeBounce = distanceBeforeBounce / totalDistance;
+        if (*percentBeforeBounce > 0.97f) {
+            *percentBeforeBounce = 0.97f;
         }
     } else {
-        *pFrac = 0.97f;
+        *percentBeforeBounce = 0.97f;
     }
-    vec4flt_Copy3(pHit, pBall->vPos);
-    if (pSurface->restitution >= 0.0f) {
-        LLMath_AddScale3(pBall->vPos, pBall->vVel, -9.25925906e-06f, pBall->vPos);
+    vec4flt_Copy3(collisionLocation, pBall->vPos);
+    if (pSurfaceInfo->restitution >= 0.0f) {
+        LLMath_AddScale3(pBall->vPos, pBall->vVel, -INCHES(1.0f / 3000.0f), pBall->vPos);
     }
-    if (pSurface->lieID == SURFCLASS_NOT_PLAYABLE_e && pSurface == &gSurfaceTypes[SURFACE_OUT_OF_BOUNDS]) {
+    if (pSurfaceInfo->lieID == SURFCLASS_NOT_PLAYABLE_e
+        && pSurfaceInfo == &gSurfaceTypes[SURFACE_OUT_OF_BOUNDS]) {
         Physics_OutOfBounds(pBall, 1);
         return 0;
     }
-    if (pNormal[1] >= 0.0f && pBall->vVel[1] < 0.0f) {
-        pBall->vVel[1] += (1.05f - *pFrac) * (BALL_GRAVITY * fTicks);
+    if (surfaceNormal[1] >= 0.0f && pBall->vVel[1] < 0.0f) {
+        pBall->vVel[1] += (1.05f - *percentBeforeBounce) * (BALL_GRAVITY * deltaTime);
         if (pBall->vVel[1] >= 0.0f) {
-            pBall->vVel[1] = -0.000178616669f;
+            pBall->vVel[1] = -BARELY_MOVING;
         }
     }
-    pBall->pHitSurface = pSurface;
-    pBall->pHitObject  = pObj;
-    if (pSurface->restitution >= 0.0f && !pBall->bLanded && pBall->nPlayer >= 0
+    pBall->pHitSurface = pSurfaceInfo;
+    pBall->pHitObject  = pSurfaceObject;
+    if (pSurfaceInfo->restitution >= 0.0f && !pBall->bLanded && pBall->nPlayer >= 0
         && pBall->nState == PHYSICS_BALLSTATE_BallFlying_e) {
         if (!pBall->bLanded) {
             pBall->bLanded = 1;
             EVENT_Trigger(pBall->nPlayer, 0x1D, pBall, !gbSimulating);
         }
+        // Faster greens take more off backspin and sidespin.
         if (pBall->sideSpinOverride != 0.0f || pBall->forwardSpinOverride != 0.0f) {
-            fBack = pBall->forwardSpinOverride;
-            if (fBack < 0.0f) {
-                fBack *= 1.9f - gGreenSpeedScale[gGreenSpeedSetting];
+            fForward = pBall->forwardSpinOverride;
+            if (fForward < 0.0f) {
+                fForward *= 1.9f - gGreenSpeedScale[gGreenSpeedSetting];
             }
-            vSpin[0] = fBack * Ball_SpinKeep(pBall);
-            vSpin[1] = 0.0f;
-            fPrev = pBall->sideSpinOverride;
-            fPrev *= 1.95f - gGreenSpeedScale[gGreenSpeedSetting];
-            vSpin[2] = fPrev * Ball_SpinKeep(pBall);
-            fAngle = -atan2f(pBall->vVel[0], pBall->vVel[2]);
-            fS = sinf(fAngle);
-            fC = cosf(fAngle);
-            Ball_RotatePair(&vSpin[0], &vSpin[2], fS, fC);
-            vec4flt_Copy3(vSpin, pBall->vSpin);
+            newW[0] = fForward * Physics_GetSpinShare(pBall);
+            newW[1] = 0.0f;
+            tempSpin = pBall->sideSpinOverride;
+            tempSpin *= 1.95f - gGreenSpeedScale[gGreenSpeedSetting];
+            newW[2] = tempSpin * Physics_GetSpinShare(pBall);
+            shotAngle = -atan2f(pBall->vVel[0], pBall->vVel[2]);
+            shotSin = sinf(shotAngle);
+            shotCos = cosf(shotAngle);
+            Ball_RotatePair(&newW[0], &newW[2], shotSin, shotCos);
+            vec4flt_Copy3(newW, pBall->vSpin);
         }
         pBall->bSpinApplied = 1;
         EVENT_Trigger(pBall->nPlayer, 0x1F, pBall, !gbSimulating);
@@ -1778,117 +1783,122 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
 // For a hit animal it sets the hit point and normal (Physics_ProcessCollision moves the ball to that
 // point): the ball's own x and y, and along z 8 in from the center on the side away from the ball, the
 // normal pointing along z to the ball's side. A real ball also sets the animal spinning, faster the
-// further off center and the harder it hit.
+// further off center and the harder it hit: three turns a second at its edge at 60 mph.
 static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal) {
     DynObjAnimal* pAnimal = (DynObjAnimal*)pObj;
     f32 vCenter[4];
     f32 fRadius;
-    f32 fDZ, fDist2;
+    f32 fDZ, fDist2, fSpin;
     if (pAnimal->base.nType != DYNOBJ_TYPE_ANIMAL) return 1;
     if (0.0f != pAnimal->fSpinSpeed) return 0;
     fDist2 = (pHit[0] - pBall->vPos[0]) * (pHit[0] - pBall->vPos[0])
              + (pHit[2] - pBall->vPos[2]) * (pHit[2] - pBall->vPos[2]);
     DynObj_GetBoundingSphere(&pAnimal->base, vCenter, &fRadius);
-    if (fRadius < 0.027777778f || fDist2 >= fRadius * fRadius + 0.444444478f) return 0;
+    if (fRadius < INCHES(1.0f) || fDist2 >= fRadius * fRadius + FEET(2.0f) * FEET(2.0f)) return 0;
     fDZ = vCenter[2] - pBall->vPos[2];
-    if (fabsf(fDZ) > 0.222222224f) return 0;
+    if (fabsf(fDZ) > INCHES(8.0f)) return 0;
     pNormal[1] = 0.0f;
     pNormal[0] = 0.0f;
     if (fDZ <= 0.0f) {
         pNormal[2] = 1.0f;
-        pHit[2]    = vCenter[2] - 0.222222224f;
+        pHit[2]    = vCenter[2] - INCHES(8.0f);
     } else {
         pNormal[2] = -1.0f;
-        pHit[2]    = 0.222222224f + vCenter[2];
+        pHit[2]    = INCHES(8.0f) + vCenter[2];
     }
     pHit[0] = pBall->vPos[0];
     pHit[1] = pBall->vPos[1];
     if (!gbSimulating) {
-        fDZ = 18.849556f;
-        fDZ = fDZ * ((vCenter[0] - pBall->vPos[0]) / fRadius);
-        fDZ = fDZ * (pBall->fSpeed / 29.333334f);
-        pAnimal->fSpinSpeed = -fDZ;
+        fSpin = 3.0f * TWOPI;
+        fSpin = fSpin * ((vCenter[0] - pBall->vPos[0]) / fRadius);
+        fSpin = fSpin * (pBall->fSpeed / MPH(60.0f));
+        pAnimal->fSpinSpeed = -fSpin;
     }
     return 1;
 }
 
-// Did the ball hit a dynamic object this tick? DynObj_FindBallHit finds the object the ball is now in
-// (the one nearest where it was last tick, if several), Physics_CheckAnimalHit and
-// Physics_ProcessCollision decide; then event 0x27 and the bounce off it as SURFACE_OBJECT. Returns 1
-// on a hit.
-static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
-    f32          vHit[4];
-    f32          vNormal[4];
-    f32          vFrom[4];
-    f32          vTo[4];
+// Whether the ball hit a dynamic object this tick, such as an animal (DynObj_FindBallHit,
+// Physics_CheckAnimalHit). On a hit it bounces as off SURFACE_OBJECT.
+static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 deltaTime) {
+    f32          collisionLocation[4];
+    f32          surfaceNormal[4];
+    f32          oldLocation[4];
+    f32          newLocation[4];
     DynObj*      pObj;
-    f32          fFrac;
-    const TGD_MaterialInfo* pSurface;
-    vec4flt_Copy3(pBall->vPrev, vFrom);
-    vFrom[1] -= BALL_RADIUS;
-    vec4flt_Copy3(pBall->vPos, vTo);
-    vTo[1] -= BALL_RADIUS;
-    if (!DynObj_FindBallHit(pBall->nPlayer, vTo, vFrom, vHit, vNormal, &pObj)) return 0;
-    if (!Physics_CheckAnimalHit(pBall, pObj, vHit, vNormal)) return 0;
-    pSurface = &gSurfaceTypes[SURFACE_OBJECT];
-    if (!Physics_ProcessCollision(pBall, vHit, vNormal, pSurface, NULL, &fFrac, fTicks)) return 0;
+    f32          percentBeforeBounce;
+    const TGD_MaterialInfo* pSurfaceInfo;
+    vec4flt_Copy3(pBall->vPrev, oldLocation);
+    oldLocation[1] -= BALL_RADIUS;
+    vec4flt_Copy3(pBall->vPos, newLocation);
+    newLocation[1] -= BALL_RADIUS;
+    if (!DynObj_FindBallHit(pBall->nPlayer, newLocation, oldLocation, collisionLocation, surfaceNormal,
+                            &pObj)) {
+        return 0;
+    }
+    if (!Physics_CheckAnimalHit(pBall, pObj, collisionLocation, surfaceNormal)) return 0;
+    pSurfaceInfo = &gSurfaceTypes[SURFACE_OBJECT];
+    if (!Physics_ProcessCollision(pBall, deltaTime, collisionLocation, surfaceNormal, pSurfaceInfo, NULL,
+                                  &percentBeforeBounce)) {
+        return 0;
+    }
     if (pBall->nPlayer >= 0) {
         pBall->pHitActor = pObj;
         EVENT_Trigger(pBall->nPlayer, 0x27, pBall, !gbSimulating);
     }
-    Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
+    Physics_HandleCollision(pBall, surfaceNormal, (TGD_MaterialInfo*)pSurfaceInfo);
     return 1;
 }
 
-// Keep a ball that is on the ground on the ground: find the ground under it (no ground at all:
-// hazard). Unless settling, Physics_CheckObjectCollisions may throw it back into the air. More than
-// 1.68 in above the ground: take the other ground height if it is within 2.5 in, else look again once, else
-// (unless settling) it is in the air. Then sit it on the ground.
-static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
-    u8  bRetried;
-    f32 fGround;
+// Sits a ball that is not in the air on the ground. The heights are those Physics_GetSurfaceInfo found in
+// this tick, before the ball moved; when they leave it more than a real ball's width up, ground above it
+// (to 2.52 in, not in the cup) will do, else they are looked up again where it is now. If it is still that
+// far up, it is in the air. A rolling ball that runs into something (Physics_CheckObjectCollisions) is in
+// the air too; neither goes for one that is stopping (ballStopped). With no ground at all it is out of
+// bounds.
+static void Physics_FixBallHeight(Ball* pBall, f32 deltaTime, u8 ballStopped) {
+    u8  didSafetyCheck;
+    f32 groundHeight;
     if (pBall->bHoled || pBall->nState == PHYSICS_BALLSTATE_BallFlying_e) return;
-    bRetried = 0;
+    didSafetyCheck = 0;
     for (;;) {
         if (!gbBallGroundHeightsValid) {
             Ter_GetEnclosingGroundHeight(pBall->pCourse, pBall->vPos, &gBallSupportingGroundHeight,
                                          &gBallCoveringGroundHeight);
         }
-        fGround = gBallSupportingGroundHeight;
-        if (fGround < -60000.0f) {
-            fGround = gBallCoveringGroundHeight;
-            if (fGround < -60000.0f) {
+        groundHeight = gBallSupportingGroundHeight;
+        if (Physics_IsNoGround(groundHeight)) {
+            groundHeight = gBallCoveringGroundHeight;
+            if (Physics_IsNoGround(groundHeight)) {
                 Physics_OutOfBounds(pBall, 1);
                 return;
             }
         }
-        if (!bSettle && Physics_CheckObjectCollisions(pBall, fTicks)) {
+        if (!ballStopped && Physics_CheckObjectCollisions(pBall, deltaTime)) {
             pBall->nState = PHYSICS_BALLSTATE_BallFlying_e;
             return;
         }
-        if (pBall->vPos[1] - fGround > 0.0466666669f) {
-            if (pBall->nSurface != SURFACE_CUP && !(gBallCoveringGroundHeight < -60000.0f)
+        if (pBall->vPos[1] - groundHeight > INCHES(2.0f * REAL_BALL_RADIUS)) {
+            if (pBall->nSurface != SURFACE_CUP && !Physics_IsNoGround(gBallCoveringGroundHeight)
                 && gBallCoveringGroundHeight - pBall->vPos[1] <= 0.07f) {
-                fGround = gBallCoveringGroundHeight;
-            } else if (!bRetried) {
-                bRetried     = 1;
+                groundHeight = gBallCoveringGroundHeight;
+            } else if (!didSafetyCheck) {
+                didSafetyCheck = 1;
                 gbBallGroundHeightsValid = 0;
                 continue;
-            } else if (!bSettle) {
+            } else if (!ballStopped) {
                 pBall->nState = PHYSICS_BALLSTATE_BallFlying_e;
                 return;
             }
         }
         break;
     }
-    pBall->vPos[1] = 0.0013888889f + (BALL_RADIUS + fGround);
+    pBall->vPos[1] = INCHES(0.05f) + (BALL_RADIUS + groundHeight);
 }
 
-// The ball has stopped. Holed: LIE_INCUP_e, events 0x21 and 0x20. Otherwise it is settled
-// (Physics_FixBallHeight) and given the lie of the surface under it or, with no surface at all, it
-// is a hazard.
+// The ball has stopped: in the cup, or on the ground, where it gets the lie of the surface under it
+// (Physics_SetLie). With no surface under it, it is out of bounds.
 static void Physics_StopBall(Ball* pBall) {
-    const TGD_MaterialInfo* pSurface;
+    const TGD_MaterialInfo* pSurfaceInfo;
     if (pBall->bHoled) {
         pBall->nState    = PHYSICS_BALLSTATE_BallWaiting_e;
         pBall->nLie      = LIE_INCUP_e;
@@ -1899,115 +1909,123 @@ static void Physics_StopBall(Ball* pBall) {
         }
         return;
     }
-    Physics_FixBallHeight(pBall, 1, 0.0f);
-    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, pBall->vPos);
-    if (pSurface == NULL) {
+    Physics_FixBallHeight(pBall, 0.0f, 1);
+    pSurfaceInfo = Ter_GetSupportingWorldMaterial(pBall->pCourse, pBall->vPos);
+    if (pSurfaceInfo == NULL) {
         Physics_OutOfBounds(pBall, 1);
         return;
     }
-    if (0.375f != pSurface->precession) {
-        pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
+    if (0.375f != pSurfaceInfo->precession) {   // not a row of gSurfaceTypes
+        pSurfaceInfo = &gSurfaceTypes[SURFACE_FAIRWAY];
     }
     pBall->nState = PHYSICS_BALLSTATE_BallWaiting_e;
-    Physics_SetLie(pBall, pSurface);
+    Physics_SetLie(pBall, pSurfaceInfo);
     if (pBall->nPlayer >= 0) {
         EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gbSimulating);
     }
 }
 
-// A ball in the air meets the ground. Out of bounds (600 yd) is a hazard.
-// Ter_CheckForWorldCollision finds the hit; Physics_ProcessCollision handles it; landing events;
-// the flagstick (SURFACE_FLAGSTICK) kills spin; the bounce (Physics_HandleCollision) - on
-// SURFCLASS_SAND_e the first landing point and impact are kept for the lie. On a cup surface, or
-// the flagstick within 2 yd of the pin, more than 2.5 in below the pin: holed. Then the ball flies
-// on for the rest of the tick (Ter_CheckForSolidWorldCollision for a second hit). Water:
-// SURFACE_WATER_1, SURFACE_WATER_2 and SURFACE_WATER_OOB let a ball that bounces up faster than
-// 10 mph and moves on more than 1.71 x that (and over 20 mph) skip, its rise quartered; anything else
-// is a hazard.
-static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
-    f32          vHit[4];
-    f32          vNormal[4];
-    f32          vFrom[4];
-    f32          vTo[4];
-    f32          fFrac;
-    const TGD_MaterialInfo* pSurface;
-    TGD_ObjectInstanceInfo* pObj;
-    u8           bOut;
-    int          nIndex;
-    f32          fImpact, fAcross;
+// Whether a ball in the air hit the ground, an object or the flagstick this tick. On a hit it bounces
+// (Physics_ProcessCollision, Physics_HandleCollision), drops into the cup, or flies on for the rest of the
+// tick. In water it is out of bounds, unless it comes in fast and flat enough to skip. Returns 1 when it is
+// still in play after a hit, or in the cup. More than 600 yd from where it was hit it is out of bounds.
+static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 deltaTime) {
+    f32          collisionLocation[4];
+    f32          surfaceNormal[4];
+    f32          oldLocation[4];
+    f32          newLocation[4];
+    f32          percentBeforeBounce;
+    const TGD_MaterialInfo* pSurfaceInfo;
+    TGD_ObjectInstanceInfo* pSurfaceObject;
+    u8           uDrawKick;
+    int          surfaceID;
+    f32          NvMagSqr, velocity2D;
     if (pBall->pCourse == NULL) return 0;
-    vec4flt_Copy3(pBall->vPrev, vFrom);
-    vFrom[1] -= BALL_RADIUS;
-    vec4flt_Copy3(pBall->vPos, vTo);
-    vTo[1] -= BALL_RADIUS;
-    if (LLMath_SquareDistanceBetween3(vTo, pBall->vStart) > 360000.0f) {
+    vec4flt_Copy3(pBall->vPrev, oldLocation);
+    oldLocation[1] -= BALL_RADIUS;
+    vec4flt_Copy3(pBall->vPos, newLocation);
+    newLocation[1] -= BALL_RADIUS;
+    if (LLMath_SquareDistanceBetween3(newLocation, pBall->vStart) > 600.0f * 600.0f) {
         Physics_OutOfBounds(pBall, 1);
         return 0;
     }
-    if (!Ter_CheckForWorldCollision(pBall->pCourse, pBall->nPlayer, vFrom, vTo, vHit, vNormal, &pSurface,
-                                    &pObj, &bOut)) {
+    if (!Ter_CheckForWorldCollision(pBall->pCourse, pBall->nPlayer, oldLocation, newLocation,
+                                    collisionLocation, surfaceNormal, &pSurfaceInfo, &pSurfaceObject,
+                                    &uDrawKick)) {
         return 0;
     }
-    if (pSurface == NULL) return 0;
-    if (0.375f != pSurface->precession) {
-        pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
+    if (pSurfaceInfo == NULL) return 0;
+    if (0.375f != pSurfaceInfo->precession) {   // not a row of gSurfaceTypes
+        pSurfaceInfo = &gSurfaceTypes[SURFACE_FAIRWAY];
     }
-    if ((pSurface->flags & MATERIAL_TREE) && pSurface->restitution < 0.0f && bOut <= 1) return 0;
-    if (!Physics_ProcessCollision(pBall, vHit, vNormal, pSurface, pObj, &fFrac, fTicks)) return 0;
-    BALL_LANDING_EVENTS(pBall, pSurface, pObj);
-    nIndex = MaterialTypes_getMaterialID(pSurface);
-    if (nIndex == SURFACE_FLAGSTICK) {
+    // leaves it passes untouched: their kick bits (TER_TRI_KICK_MASK) are 1 at most
+    if ((pSurfaceInfo->flags & MATERIAL_TREE) && pSurfaceInfo->restitution < 0.0f && uDrawKick <= 1) {
+        return 0;
+    }
+    if (!Physics_ProcessCollision(pBall, deltaTime, collisionLocation, surfaceNormal, pSurfaceInfo,
+                                  pSurfaceObject, &percentBeforeBounce)) {
+        return 0;
+    }
+    BALL_LANDING_EVENTS(pBall, pSurfaceInfo, pSurfaceObject);
+    surfaceID = MaterialTypes_getMaterialID(pSurfaceInfo);
+    if (surfaceID == SURFACE_FLAGSTICK) {
         pBall->vSpin[0] = 0.0f;
         pBall->vSpin[1] = 0.0f;
         pBall->vSpin[2] = 0.0f;
     }
-    fImpact = Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
-    if (pSurface->lieID == SURFCLASS_SAND_e && !pBall->bGotFirstSandPos) {
-        pBall->bGotFirstSandPos       = 1;
-        pBall->firstSandVMag = Math_Sqrt(fImpact);
+    NvMagSqr = Physics_HandleCollision(pBall, surfaceNormal, (TGD_MaterialInfo*)pSurfaceInfo);
+    if (pSurfaceInfo->lieID == SURFCLASS_SAND_e && !pBall->bGotFirstSandPos) {
+        pBall->bGotFirstSandPos = 1;
+        pBall->firstSandVMag = Math_Sqrt(NvMagSqr);
         vec4flt_Copy3(pBall->vPos, pBall->firstSandPosition);
     }
-    if (pSurface->lieID == SURFCLASS_CUP_e || pSurface->lieID == SURFCLASS_CUP_GREEN_e ||
-        (nIndex == SURFACE_FLAGSTICK && LLMath_DistanceBetween3(pBall->vPos, PIN(pBall)) < 2.0f)) {
-        if (pBall->pCourse->pin[Game_CurrentPinSet()].y - pBall->vPos[1] > 0.0694444478f) {
+    if (pSurfaceInfo->lieID == SURFCLASS_CUP_e || pSurfaceInfo->lieID == SURFCLASS_CUP_GREEN_e
+        || (surfaceID == SURFACE_FLAGSTICK && LLMath_DistanceBetween3(pBall->vPos, PIN(pBall)) < 2.0f)) {
+        if (pBall->pCourse->pin[Game_CurrentPinSet()].y - pBall->vPos[1] > INCHES(2.5f)) {
             Physics_ForceBallInHole(pBall);
             return 1;
         }
     }
     if (pBall->nState == PHYSICS_BALLSTATE_BallPureRolling_e) {
-        if (pSurface->lieID == SURFCLASS_CUP_e) {
+        if (pSurfaceInfo->lieID == SURFCLASS_CUP_e) {
             pBall->bHoled = 1;
             Physics_StopBall(pBall);
             return 1;
         }
         pBall->vVel[1] = MPH_TO_INCHES_A_TICK(0.1f);
     }
-    vec4flt_Copy3(pBall->vPos, vFrom);
-    vFrom[1] -= BALL_RADIUS;
-    vec4flt_Copy3(vFrom, vTo);
-    if (vNormal[1] >= 0.0f && pBall->vVel[1] > 0.0f) {
-        pBall->vVel[1] -= (1.05f - fFrac) * (BALL_GRAVITY * fTicks);
+
+    // The rest of the tick, as far as the next solid thing in its way.
+    vec4flt_Copy3(pBall->vPos, oldLocation);
+    oldLocation[1] -= BALL_RADIUS;
+    vec4flt_Copy3(oldLocation, newLocation);
+    if (surfaceNormal[1] >= 0.0f && pBall->vVel[1] > 0.0f) {
+        pBall->vVel[1] -= (1.05f - percentBeforeBounce) * (BALL_GRAVITY * deltaTime);
         if (pBall->vVel[1] <= 0.0f) {
-            pBall->vVel[1] = 0.000178616669f;
+            pBall->vVel[1] = BARELY_MOVING;
         }
     }
-    LLMath_AddScale3(vTo, pBall->vVel, ((fTicks - 0.05f) * (1.0f - fFrac)) / 36.0f, vTo);
-    if (Ter_CheckForSolidWorldCollision(pBall->pCourse, pBall->nPlayer, vFrom, vTo, vHit, vNormal, &pSurface,
-                                        &pObj)) {
+    LLMath_AddScale3(newLocation, pBall->vVel, INCHES((deltaTime - 0.05f) * (1.0f - percentBeforeBounce)),
+                     newLocation);
+    if (Ter_CheckForSolidWorldCollision(pBall->pCourse, pBall->nPlayer, oldLocation, newLocation,
+                                        collisionLocation, surfaceNormal, &pSurfaceInfo, &pSurfaceObject)) {
         vec4flt_Copy3(pBall->vPos, pBall->vPrev);
-        LLMath_AddScale3(pBall->vPos, pBall->vVel, 9.25925906e-06f, pBall->vPos);
+        LLMath_AddScale3(pBall->vPos, pBall->vVel, INCHES(1.0f / 3000.0f), pBall->vPos);
     } else {
-        vFrom[1] += BALL_RADIUS;
-        vec4flt_Copy3(vFrom, pBall->vPrev);
-        vTo[1] += BALL_RADIUS;
-        vec4flt_Copy3(vTo, pBall->vPos);
+        oldLocation[1] += BALL_RADIUS;
+        vec4flt_Copy3(oldLocation, pBall->vPrev);
+        newLocation[1] += BALL_RADIUS;
+        vec4flt_Copy3(newLocation, pBall->vPos);
     }
-    if (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e) {
-        nIndex = MaterialTypes_getMaterialID(pSurface);
-        if ((nIndex == SURFACE_WATER_2 || nIndex == SURFACE_WATER_1 || nIndex == SURFACE_WATER_OOB)
+
+    // A ball skips off some water: it must bounce up faster than 10 mph, and go along the water faster than
+    // 20 mph and 1.71 times as fast as it goes up.
+    if (pSurfaceInfo->lieID == SURFCLASS_WATER_e || pSurfaceInfo->lieID == SURFCLASS_WATER_OOB_e) {
+        surfaceID = MaterialTypes_getMaterialID(pSurfaceInfo);
+        if ((surfaceID == SURFACE_WATER_2 || surfaceID == SURFACE_WATER_1 || surfaceID == SURFACE_WATER_OOB)
             && pBall->vVel[1] > MPH_TO_INCHES_A_TICK(10.0f)) {
-            fAcross = Math_Sqrt(pBall->vVel[0] * pBall->vVel[0] + pBall->vVel[2] * pBall->vVel[2]);
-            if (fAcross > 1.71f * pBall->vVel[1] && fAcross > MPH_TO_INCHES_A_TICK(20.0f)) {
+            velocity2D = Math_Sqrt(pBall->vVel[0] * pBall->vVel[0] + pBall->vVel[2] * pBall->vVel[2]);
+            if (velocity2D > 1.71f * pBall->vVel[1] && velocity2D > MPH_TO_INCHES_A_TICK(20.0f)) {
                 pBall->vVel[1] *= 0.25f;
                 return 1;
             }
@@ -2018,7 +2036,7 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     return 1;
 }
 
-// Distance from a point to the pin, 1000 when there is no course.
+// The distance from a point to the hole's pin, in yards; 1000 with no hole loaded.
 static f32 Physics_GetDistanceToCup(f32* pPos) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     if (pCourse != NULL) {
@@ -2027,235 +2045,238 @@ static f32 Physics_GetDistanceToCup(f32* pPos) {
     return 1000.0f;
 }
 
-// The shot starts here: remember the surface and the position, and the distance to the pin
-// as the closest so far.
+// A shot starts where the ball lies: notes the surface and the place, and its distance to the pin as the
+// closest so far.
 void Physics_InitShotData(Ball* pBall) {
     pBall->nStartSurface = pBall->nSurface;
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
     pBall->fClosest = Physics_GetDistanceToCup(pBall->vPos);
 }
 
-// The pull toward the cup. Inside 5.5 in of the pin, while the ball is still short of it, a
-// ball heading within 30 degrees of the cup (or within 3.5 in whatever its heading) gets
-// 0.455 x dt x (pin - ball) added to its velocity - but never on an axis where that would speed
-// it up while it already moves faster than 1 mph along that axis. A ball crossing over the cup
-// faster than 0.75 mph and off line loses up to 67% of its speed instead: the lip.
-static void Physics_ApplySuperSucka(Ball* pBall, f32 fDt) {
-    f32 vPin[3];
-    f32 fDist;
+// The pull of the cup on a rolling ball within 5.5 in of the pin that has not gone past it, for a shot from
+// 6 in or more. A ball heading within 30 degrees of the cup, or within 3.5 in of it whatever its heading, is
+// drawn toward it, but not sped up along an axis on which it already moves faster than 1 mph. Over the cup
+// (within 2.25 in) there is no pull; there a ball faster than 0.75 mph and off line loses speed, up to 67%
+// at the edge: the lip.
+static void Physics_ApplySuperSucka(Ball* pBall, f32 deltaTime) {
+    f32 cupPosition[3];
+    f32 distance;
+    f32 fStartDist, fAngle, fK, fPull;
 
-    fDist = LLMath_DistanceBetween3(PIN(pBall), (f32*)pBall);
-    if (fDist >= INCHES(5.5f)) return;
-    LLMath_CopyVec(PIN(pBall), vPin);
-    vPin[1] += BALL_RADIUS;
-    {
-        f32 fStartDist = LLMath_DistanceBetween3(pBall->vStart, vPin);
-        f32 fAngle, fK, fPull;
-        if (fStartDist < INCHES(6.0f)) return;
-        if (LLMath_DistanceBetween3(pBall->vStart, (f32*)pBall) > fStartDist - INCHES(1.5f)) return;
+    distance = LLMath_DistanceBetween3(PIN(pBall), pBall->vPos);
+    if (distance >= INCHES(5.5f)) return;
+    LLMath_CopyVec(PIN(pBall), cupPosition);
+    cupPosition[1] += BALL_RADIUS;
+    fStartDist = LLMath_DistanceBetween3(pBall->vStart, cupPosition);
+    if (fStartDist < INCHES(6.0f)) return;
+    if (LLMath_DistanceBetween3(pBall->vStart, pBall->vPos) > fStartDist - INCHES(1.5f)) return;
 
-        fAngle = atan2f(pBall->vPos[0] - pBall->vPrev[0], pBall->vPos[2] - pBall->vPrev[2]);
-        fAngle = fabsf(fAngle - atan2f(vPin[0] - pBall->vPos[0], vPin[2] - pBall->vPos[2]));
-        while (fAngle > 3.14159265f) {
-            fAngle -= 3.14159265f;
+    fAngle = atan2f(pBall->vPos[0] - pBall->vPrev[0], pBall->vPos[2] - pBall->vPrev[2]);
+    fAngle = fabsf(fAngle - atan2f(cupPosition[0] - pBall->vPos[0], cupPosition[2] - pBall->vPos[2]));
+    while (fAngle > PI) {
+        fAngle -= PI;
+    }
+    if (distance < INCHES(2.25f)) {
+        if (fAngle > DEG(30.0f) && pBall->fSpeed > MPH(0.75f)) {
+            f32 fSlow = 1.0f - 16.0f * (0.67f * distance);   // x 16: 1 at 2.25 in
+            pBall->vVel[0] *= fSlow;
+            pBall->vVel[2] *= fSlow;
         }
-        if (fDist < 0.0625f) {
-            if (fAngle > DEG(30.0f) && pBall->fSpeed > MPH(0.75f)) {
-                f32 fSlow = 1.0f - 16.0f * (0.67f * fDist);
-                pBall->vVel[0] *= fSlow;
-                pBall->vVel[2] *= fSlow;
+        return;
+    }
+    if (fAngle < DEG(30.0f) || distance < INCHES(3.5f)) {
+        fK    = (BALL_GRAVITY * 4.25f) * deltaTime;
+        fPull = fK * (cupPosition[0] - pBall->vPos[0]);
+        if ((pBall->vVel[0] < 0.0f && fPull < 0.0f) || (pBall->vVel[0] > 0.0f && fPull > 0.0f)) {
+            if (fabsf(pBall->vVel[0]) > MPH_TO_INCHES_A_TICK(1.0f)) {
+                fPull = 0.0f;
             }
-            return;
         }
-        if (fAngle < DEG(30.0f) || fDist < INCHES(3.5f)) {
-            fK    = (BALL_GRAVITY * 4.25f) * fDt;
-            fPull = fK * (vPin[0] - pBall->vPos[0]);
-            if ((pBall->vVel[0] < 0.0f && fPull < 0.0f) || (pBall->vVel[0] > 0.0f && fPull > 0.0f)) {
-                if (fabsf(pBall->vVel[0]) > MPH_TO_INCHES_A_TICK(1.0f)) {
-                    fPull = 0.0f;
-                }
+        pBall->vVel[0] += fPull;
+        fPull = fK * (cupPosition[2] - pBall->vPos[2]);
+        if ((pBall->vVel[2] < 0.0f && fPull < 0.0f) || (pBall->vVel[2] > 0.0f && fPull > 0.0f)) {
+            if (fabsf(pBall->vVel[2]) > MPH_TO_INCHES_A_TICK(1.0f)) {
+                fPull = 0.0f;
             }
-            pBall->vVel[0] += fPull;
-            fPull = fK * (vPin[2] - pBall->vPos[2]);
-            if ((pBall->vVel[2] < 0.0f && fPull < 0.0f) || (pBall->vVel[2] > 0.0f && fPull > 0.0f)) {
-                if (fabsf(pBall->vVel[2]) > MPH_TO_INCHES_A_TICK(1.0f)) {
-                    fPull = 0.0f;
-                }
-            }
-            pBall->vVel[2] += fPull;
         }
+        pBall->vVel[2] += fPull;
     }
 }
 
-// PHYSICS_BALLSTATE_BallPureRolling_e, rolling.
-// Holed when on a cup surface (the cup classes, or SURFACE_FLAGSTICK within 2 yd of
-// the pin) more than 2 in below the pin. Otherwise the velocity is laid onto the ground plane
-// at its speed, then:
-// - break: the slope's sideways part (precession, x 0.6 on a green) turns the velocity by
-//   slope / (0.457 x spin) a tick about an axis built from the spin and the slope - so a slow
-//   ball breaks more;
-// - gravity along the direction of travel, x 5/7 (a rolling sphere);
-// - the cup pull (real ball; sims only with gbSimFullCup);
-// - rolling friction: normal x 0.0766 x rolling (capped on slopes over 30 degrees),
-//   x 0.575 on a green, x the course settings, x the tick; when the speed is below it the ball
-//   stops;
-// - spin set to pure roll.
-static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
-    f32          vNormal[4];
-    f32          vAccel[4];
-    f32          vTmp[4];
-    f32          vDown[4];
-    f32          vDir[4];
-    f32          vAxis[4];
-    const TGD_MaterialInfo* pSurface;
-    f32          fSin, fCos;
-    f32          fA, fB;
-    f32          fTurn, fZ, fX, fLen, fAngle, fK, fV, fRough;
-    u8           bFlip;
-    if (!Physics_GetSurfaceInfo(pBall, &pSurface, vNormal)) return;
-    pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
-    if (pSurface->lieID == SURFCLASS_CUP_e || pSurface->lieID == SURFCLASS_CUP_GREEN_e ||
-        (pBall->nSurface == SURFACE_FLAGSTICK && LLMath_DistanceBetween3(pBall->vPos, PIN(pBall)) < 2.0f)) {
-        if (pBall->pCourse->pin[Game_CurrentPinSet()].y - pBall->vPos[1] > 0.055555556f) {
+// One tick of a rolling ball. Low enough in the cup, it is holed. Otherwise it follows the ground at its
+// speed; a side slope turns its path as it would a gyroscope (precession), a slow ball more than a fast one;
+// gravity speeds or slows it along its path; the cup pulls it, except in a rehearsal that leaves the cup out
+// (Physics_SetSimFullCup); and friction slows it, by the surface and the course's settings, until it stops.
+static void Physics_BallRolling(Ball* pBall, f32 deltaTime) {
+    f32          surfaceNormal[4];
+    f32          Ac[4];            // gravity's acceleration along the path
+    f32          T[4];             // the velocity without its part into the ground
+    f32          R[4];             // from the ball's center to the ground
+    f32          Nt[4];            // the direction of travel along the ground
+    f32          precession[4];    // the axis the path turns about
+    const TGD_MaterialInfo* pSurfaceInfo;
+    f32          sinAngle, cosAngle;
+    f32          x, y;
+    f32          precessionMag, fFriction, torqueX, torqueZ, fTorque, fMomentum, z, pitchAngle, bankAngle;
+    f32          fAlong, fTurf, rollingFriction;
+    u8           precessionNegFlag;
+    if (!Physics_GetSurfaceInfo(pBall, &pSurfaceInfo, surfaceNormal)) return;
+    pBall->nSurface = MaterialTypes_getMaterialID(pSurfaceInfo);
+    if (pSurfaceInfo->lieID == SURFCLASS_CUP_e || pSurfaceInfo->lieID == SURFCLASS_CUP_GREEN_e
+        || (pBall->nSurface == SURFACE_FLAGSTICK
+            && LLMath_DistanceBetween3(pBall->vPos, PIN(pBall)) < 2.0f)) {
+        if (pBall->pCourse->pin[Game_CurrentPinSet()].y - pBall->vPos[1] > INCHES(2.0f)) {
             Physics_ForceBallInHole(pBall);
             return;
         }
     }
-    LLMath_Normalize3(vNormal, vNormal);
-    LLMath_AddScale3(pBall->vVel, vNormal, -LLMath_DotProduct3(pBall->vVel, vNormal), vTmp);
-    LLMath_Normalize3(vTmp, vDir);
-    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
-    Vec3_Scale(-REAL_BALL_RADIUS, vNormal, vDown);
-    fZ   = -0.173615396f * vDown[2];
-    fX   = 0.173615396f * vDown[0];
-    fLen = Math_Sqrt(fZ * fZ + fX * fX);
-    if (fLen != 0.0f) {
-        fK = fabsf(fZ * vDir[0] + fX * vDir[2]) / fLen;
-        fX *= fK;
-        fZ *= fK;
-        fLen = pSurface->precession * (f32)Math_Sqrt(fZ * fZ + fX * fX);
-        if (pSurface->lieID == SURFCLASS_GREEN_e) {
-            fLen *= 0.6f;
+    LLMath_Normalize3(surfaceNormal, surfaceNormal);
+    LLMath_AddScale3(pBall->vVel, surfaceNormal, -LLMath_DotProduct3(pBall->vVel, surfaceNormal), T);
+    LLMath_Normalize3(T, Nt);
+    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), Nt, pBall->vVel);
+
+    // The torque of the ball's weight about the point it rolls on, its part along the path, and how far
+    // that turns the spin, and the path with it, in a tick.
+    Vec3_Scale(-REAL_BALL_RADIUS, surfaceNormal, R);
+    torqueX = -(BALL_MASS * BALL_GRAVITY) * R[2];
+    torqueZ = (BALL_MASS * BALL_GRAVITY) * R[0];
+    fTorque = Math_Sqrt(torqueX * torqueX + torqueZ * torqueZ);
+    if (fTorque != 0.0f) {
+        fAlong = fabsf(torqueX * Nt[0] + torqueZ * Nt[2]) / fTorque;
+        torqueZ *= fAlong;
+        torqueX *= fAlong;
+        fTorque = pSurfaceInfo->precession * (f32)Math_Sqrt(torqueX * torqueX + torqueZ * torqueZ);
+        if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e) {
+            fTorque *= 0.6f;
         }
-        vec4flt_CrossProduct(pBall->vVel, vDown, pBall->vSpin);
-        Vec3_Scale(1.41723347f, pBall->vSpin, pBall->vSpin);
-        fAngle = 0.45722881f * (f32)Math_Sqrt(LLMath_LengthSquared3(pBall->vSpin));
-        fTurn = 0.0f;
-        if (fTurn != fAngle) {
-            fTurn = fLen / fAngle;
+        vec4flt_CrossProduct(pBall->vVel, R, pBall->vSpin);
+        Vec3_Scale(1.0f / REAL_BALL_RADIUS_SQUARED, pBall->vSpin, pBall->vSpin);
+        fMomentum = BALL_INERTIA * (f32)Math_Sqrt(LLMath_LengthSquared3(pBall->vSpin));
+        precessionMag = 0.0f;
+        if (precessionMag != fMomentum) {
+            precessionMag = fTorque / fMomentum;
         }
-        vAxis[0] = pBall->vSpin[1] * fX;
-        vAxis[1] = pBall->vSpin[2] * fZ - pBall->vSpin[0] * fX;
-        vAxis[2] = -(pBall->vSpin[1] * fZ);
-        vAxis[3] = 1.0f;
-        if (vAxis[1] < 0.0f) {
-            Ball_Vec3Negate(vAxis, vAxis);
-            bFlip = 1;
+        precession[0] = pBall->vSpin[1] * torqueZ;
+        precession[1] = pBall->vSpin[2] * torqueX - pBall->vSpin[0] * torqueZ;
+        precession[2] = -(pBall->vSpin[1] * torqueX);
+        precession[3] = 1.0f;
+        if (precession[1] < 0.0f) {
+            Ball_Vec3Negate(precession, precession);
+            precessionNegFlag = 1;
         } else {
-            bFlip = 0;
+            precessionNegFlag = 0;
         }
-        fX = atan2f(vAxis[0], vAxis[1]);
-        Ball_SinCos(fX, &fSin, &fCos);
-        fA   = vAxis[0];
-        fAngle = vAxis[2];
-        fB   = vAxis[1];
-        Ball_RotatePair(&fA, &fB, fSin, fCos);
-        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], fSin, fCos);
-        fAngle = -atan2f(fAngle, fB);
-        Ball_SinCos(fAngle, &fSin, &fCos);
-        Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], fSin, fCos);
-        if (!bFlip) {
-            fTurn = -fTurn;
+
+        // Turn the axis upright (bank, then pitch), turn the velocity about it, and turn back.
+        bankAngle = atan2f(precession[0], precession[1]);
+        Ball_SinCos(bankAngle, &sinAngle, &cosAngle);
+        x = precession[0];
+        z = precession[2];
+        y = precession[1];
+        Ball_RotatePair(&x, &y, sinAngle, cosAngle);
+        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], sinAngle, cosAngle);
+        pitchAngle = -atan2f(z, y);
+        Ball_SinCos(pitchAngle, &sinAngle, &cosAngle);
+        Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], sinAngle, cosAngle);
+        if (!precessionNegFlag) {
+            precessionMag = -precessionMag;
         }
-        Ball_SinCos(fTurn, &fSin, &fCos);
-        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[2], fSin, fCos);
-        Ball_SinCos(-fAngle, &fSin, &fCos);
-        Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], fSin, fCos);
-        Ball_SinCos(-fX, &fSin, &fCos);
-        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], fSin, fCos);
+        Ball_SinCos(precessionMag, &sinAngle, &cosAngle);
+        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[2], sinAngle, cosAngle);
+        Ball_SinCos(-pitchAngle, &sinAngle, &cosAngle);
+        Ball_RotatePair(&pBall->vVel[1], &pBall->vVel[2], sinAngle, cosAngle);
+        Ball_SinCos(-bankAngle, &sinAngle, &cosAngle);
+        Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], sinAngle, cosAngle);
     }
-    Vec3_Scale(-(0.714285731f * (BALL_GRAVITY * vDir[1])), vDir, vAccel);
-    LLMath_AddScale3(pBall->vVel, vAccel, fTicks, pBall->vVel);
+
+    // Gravity along the path: 5/7 of it moves a ball that rolls, the rest spins it.
+    Vec3_Scale(-((5.0f / 7.0f) * (BALL_GRAVITY * Nt[1])), Nt, Ac);
+    LLMath_AddScale3(pBall->vVel, Ac, deltaTime, pBall->vVel);
     if (!gbSimulating || gbSimFullCup) {
-        Physics_ApplySuperSucka(pBall, fTicks);
+        Physics_ApplySuperSucka(pBall, deltaTime);
     }
-    fRough = pSurface->rolling;
-    if (vNormal[1] < 0.866f) {
-        fRough *= 0.5f * vNormal[1];
-        if (fRough > 0.14f) {
-            fRough = 0.14f;
+
+    // Friction: less than half as strong on a slope over 30 degrees.
+    rollingFriction = pSurfaceInfo->rolling;
+    if (surfaceNormal[1] < 0.866f) {
+        rollingFriction *= 0.5f * surfaceNormal[1];
+        if (rollingFriction > 0.14f) {
+            rollingFriction = 0.14f;
         }
     }
-    fTurn = vNormal[1] * (0.0765499994f * fRough);
-    if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        fTurn *= 0.575f;
+    fFriction = surfaceNormal[1] * (0.07655f * rollingFriction);
+    if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e) {
+        fFriction *= 0.575f;
     }
-    if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
-        || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fV = gTurfSpeedScale[gTurfSetting];
-        if (fV > 1.0f) {
-            fTurn *= 2.0f - (1.16f * (fV - 1.0f) + 1.0f);
-        } else if (fV < 1.0f) {
-            fTurn *= 0.55f * -fV + 2.0f;
+    if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e || pSurfaceInfo->lieID == SURFCLASS_FRINGE_e
+        || pSurfaceInfo->lieID == SURFCLASS_FAIRWAY_e) {
+        fTurf = gTurfSpeedScale[gTurfSetting];
+        if (fTurf > 1.0f) {
+            fFriction *= 2.0f - (1.16f * (fTurf - 1.0f) + 1.0f);
+        } else if (fTurf < 1.0f) {
+            fFriction *= 0.55f * -fTurf + 2.0f;
         } else {
-            fTurn *= 2.0f - fV;
+            fFriction *= 2.0f - fTurf;
         }
     }
-    if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        fTurn *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
+    if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e) {
+        fFriction *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
     }
-    if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fTurn *= 2.0f - gFairwaySpeedScale[gFairwaySetting];
+    if (pSurfaceInfo->lieID == SURFCLASS_FAIRWAY_e) {
+        fFriction *= 2.0f - gFairwaySpeedScale[gFairwaySetting];
     }
-    if (pSurface->lieID == SURFCLASS_ROUGH_e) {
-        fTurn *= 2.0f - gRoughSpeedScale[gRoughSetting];
+    if (pSurfaceInfo->lieID == SURFCLASS_ROUGH_e) {
+        fFriction *= 2.0f - gRoughSpeedScale[gRoughSetting];
     }
-    fTurn *= fTicks;
-    if ((f32)Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)) < fTurn) {
+    fFriction *= deltaTime;
+    if ((f32)Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)) < fFriction) {
         Physics_StopBall(pBall);
         return;
     }
-    fB = pBall->vVel[1];
-    fTurn = -fTurn;
-    LLMath_AddScale3(pBall->vVel, vDir, fTurn, pBall->vVel);
+    y = pBall->vVel[1];   // what it was before friction
+    fFriction = -fFriction;
+    LLMath_AddScale3(pBall->vVel, Nt, fFriction, pBall->vVel);
     if (pBall->nSurface == SURFACE_CUP) {
-        pBall->vVel[1] = 0.9f * fB;
+        pBall->vVel[1] = 0.9f * y;
     }
-    pBall->vSpin[0] = -1.41723347f * (pBall->vVel[2] * vDown[1]);
+
+    // The spin of a ball that rolls at this speed.
+    pBall->vSpin[0] = (-1.0f / REAL_BALL_RADIUS_SQUARED) * (pBall->vVel[2] * R[1]);
     pBall->vSpin[1] = 0.0f;
-    pBall->vSpin[2] = 1.41723347f * (pBall->vVel[0] * vDown[1]);
+    pBall->vSpin[2] = (1.0f / REAL_BALL_RADIUS_SQUARED) * (pBall->vVel[0] * R[1]);
     if (pBall->nPlayer >= 0) {
         PsBallFx_TriggerTrail(pBall, pBall->nPlayer);
     }
 }
 
-// The height of a ball in the air above the ground (0 when not in the air). With no ground
-// under it: within 8 ft of the pin it is set on the other ground height; if that is less than
-// 1.68 in above it, that is the ground; else above the course floor it is still in play
-// (surface -1), and below it a hazard.
+// How high a ball in the air is above the ground, 0 for any other; also keeps nSurface, the surface under
+// it, up to date (-1 with no ground there). With no ground under it, a ball within 8 ft of the pin is set
+// on the ground above it, and so is one less than a real ball's width below such ground. Any other is
+// still in play above the hole's fFloor, and its height is taken from there; lower, it is out of bounds.
 static f32 Physics_GetBallAltitude(Ball* pBall) {
-    f32          vNormal[4];
-    f32          vNormal2[4];
-    f32          vPin[4];
-    f32          fHeight;
-    f32          fHeight2;
-    const TGD_MaterialInfo* pSurface;
-    const TGD_MaterialInfo* pSurface2;
+    f32          supportingNormal[4];
+    f32          coveringNormal[4];
+    f32          cupPosition[4];
+    f32          groundHeight;
+    f32          coveringHeight;
+    const TGD_MaterialInfo* pSupportingSurfaceInfo;
+    const TGD_MaterialInfo* pCoveringSurfaceInfo;
     if (pBall->nState != PHYSICS_BALLSTATE_BallFlying_e) return 0.0f;
-    Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &fHeight, &pSurface, vNormal, &fHeight2,
-                               &pSurface2, vNormal2);
-    if (fHeight < -60000.0f) {
-        LLMath_CopyVec(PIN(pBall), vPin);
-        vPin[1] += BALL_RADIUS;
-        if (LLMath_DistanceBetween3(vPin, pBall->vPos) < 2.66666675f) {
-            pBall->vPos[1]  = 0.0013888889f + (BALL_RADIUS + fHeight2);
+    Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &groundHeight, &pSupportingSurfaceInfo,
+                               supportingNormal, &coveringHeight, &pCoveringSurfaceInfo, coveringNormal);
+    if (Physics_IsNoGround(groundHeight)) {
+        LLMath_CopyVec(PIN(pBall), cupPosition);
+        cupPosition[1] += BALL_RADIUS;
+        if (LLMath_DistanceBetween3(cupPosition, pBall->vPos) < FEET(8.0f)) {
+            pBall->vPos[1]  = INCHES(0.05f) + (BALL_RADIUS + coveringHeight);
             pBall->nSurface = -1;
             return 0.0f;
         }
-        if (!(fHeight2 < -60000.0f) && fHeight2 - pBall->vPos[1] < 0.0466666669f) {
-            pBall->vPos[1] = 0.0013888889f + (BALL_RADIUS + fHeight2);
-            fHeight  = fHeight2;
-            pSurface = pSurface2;
+        if (!Physics_IsNoGround(coveringHeight)
+            && coveringHeight - pBall->vPos[1] < INCHES(2.0f * REAL_BALL_RADIUS)) {
+            pBall->vPos[1] = INCHES(0.05f) + (BALL_RADIUS + coveringHeight);
+            groundHeight = coveringHeight;
+            pSupportingSurfaceInfo = pCoveringSurfaceInfo;
         } else {
             if (pBall->vPos[1] > Ter_GetTGD()->fFloor) {
                 pBall->nSurface = -1;
@@ -2265,136 +2286,145 @@ static f32 Physics_GetBallAltitude(Ball* pBall) {
             return 0.0f;
         }
     }
-    pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
-    return pBall->vPos[1] - fHeight;
+    pBall->nSurface = MaterialTypes_getMaterialID(pSupportingSurfaceInfo);
+    return pBall->vPos[1] - groundHeight;
 }
 
-// One tick: the state's step (air, rolling, bouncing), then move by velocity / 36. A ball
-// still in play is kept on the ground or collided, checked against objects, and every 4 s
-// (0.0167 a tick) it must have moved 4 in, or it stops. Then its speed (x 60 / 36), its height
-// and its closest approach to the pin.
-static void Physics_QuickSimulate(Ball* pBall, f32 fTicks) {
-    f32 fDist;
-    gbBallGroundHeightsValid = 0;
+// A tick's forces by the ball's state, its step, and what it runs into. A ball whose distance from where it
+// was hit has changed by less than 4 in in the last 4 s is stopped. Nothing for a ball that is not moving.
+static inline void Physics_MoveBall(Ball* pBall, f32 deltaTime) {
+    f32 curDist;
     switch (pBall->nState) {
     case PHYSICS_BALLSTATE_BallFlying_e:
-        Physics_BallFlying(pBall, fTicks);
+        Physics_BallFlying(pBall, deltaTime);
         break;
     case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
-        Physics_BallRollingandSlipping(pBall, fTicks);
+        Physics_BallRollingandSlipping(pBall, deltaTime);
         break;
     case PHYSICS_BALLSTATE_BallPureRolling_e:
-        Physics_BallRolling(pBall, fTicks);
+        Physics_BallRolling(pBall, deltaTime);
         break;
     default:
-        goto done;  // fake match: straight to the speed update (the rest in an if: 88.7%)
+        return;
     }
     vec4flt_Copy3(pBall->vPos, pBall->vPrev);
-    LLMath_AddScale3(pBall->vPos, pBall->vVel, fTicks / 36.0f, pBall->vPos);
-    if (pBall->nState != PHYSICS_BALLSTATE_BallWaiting_e
-        && pBall->nState != PHYSICS_BALLSTATE_BallOutOfBounds_e) {
-        if (!pBall->bHoled) {
-            if (pBall->nState != PHYSICS_BALLSTATE_BallFlying_e) {
-                Physics_FixBallHeight(pBall, 0, fTicks);
-            } else {
-                Physics_CheckTerrainCollisions(pBall, fTicks);
-            }
-            Physics_CheckDynObjCollisions(pBall, fTicks);
+    LLMath_AddScale3(pBall->vPos, pBall->vVel, INCHES(deltaTime), pBall->vPos);
+    if (pBall->nState == PHYSICS_BALLSTATE_BallWaiting_e
+        || pBall->nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
+        return;
+    }
+    if (!pBall->bHoled) {
+        if (pBall->nState != PHYSICS_BALLSTATE_BallFlying_e) {
+            Physics_FixBallHeight(pBall, deltaTime, 0);
+        } else {
+            Physics_CheckTerrainCollisions(pBall, deltaTime);
         }
-        pBall->timeSinceLastCheck += 0.0166666675f * fTicks;
-        if (pBall->timeSinceLastCheck > 4.0f) {
-            fDist = LLMath_DistanceBetween3(pBall->vStart, pBall->vPos);
-            if (fabsf(fDist - pBall->lastDistFromInitShotPos) < 0.111111112f) {
-                Physics_StopBall(pBall);
-            } else {
-                pBall->lastDistFromInitShotPos = fDist;
-                pBall->timeSinceLastCheck = 0.0f;
-            }
+        Physics_CheckDynObjCollisions(pBall, deltaTime);
+    }
+    pBall->timeSinceLastCheck += (1.0f / 60.0f) * deltaTime;
+    if (pBall->timeSinceLastCheck > 4.0f) {
+        curDist = LLMath_DistanceBetween3(pBall->vStart, pBall->vPos);
+        if (fabsf(curDist - pBall->lastDistFromInitShotPos) < INCHES(4.0f)) {
+            Physics_StopBall(pBall);
+        } else {
+            pBall->lastDistFromInitShotPos = curDist;
+            pBall->timeSinceLastCheck = 0.0f;
         }
     }
-done:
+}
+
+// Moves the ball on by deltaTime ticks (Physics_MoveBall), then brings its speed, its height and the closest
+// it has come to the pin up to date.
+static void Physics_QuickSimulate(Ball* pBall, f32 deltaTime) {
+    f32 temp;
+    gbBallGroundHeightsValid = 0;
+    Physics_MoveBall(pBall, deltaTime);
     gbBallGroundHeightsValid = 0;
     if (pBall->bHoled || pBall->nState == PHYSICS_BALLSTATE_BallWaiting_e
         || pBall->nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
         pBall->fSpeed = 0.0f;
     } else {
-        fDist = Math_Sqrt(LLMath_LengthSquared3(pBall->vVel));
-        pBall->fSpeed  = 60.0f * (fDist / 36.0f);
+        temp = Math_Sqrt(LLMath_LengthSquared3(pBall->vVel));
+        pBall->fSpeed  = 60.0f * INCHES(temp);
         pBall->fHeight = Physics_GetBallAltitude(pBall);
-        fDist = Physics_GetDistanceToCup(pBall->vPos);
-        if (fDist < pBall->fClosest) {
-            pBall->fClosest = fDist;
+        temp = Physics_GetDistanceToCup(pBall->vPos);
+        if (temp < pBall->fClosest) {
+            pBall->fClosest = temp;
         }
     }
 }
 
-// Step a ball by nMs milliseconds (at least 20; one tick is 20 ms) unless it is placed, stopped
-// or in a hazard. For players 0..3, Ter_CheckForDropLocation may record the position in one of two tables.
-int Physics_Simulate(Ball* pBall, int nMs) {
-    u8 bA, bB;
-    if (nMs < 20) return 0;
+// Moves a ball in play on by a time in simulation ticks, BALL_STEP_SIMU_TICKS or more in one step. For
+// players 0 to 3 it also keeps the last place where the ball could be dropped, and the last with a preferred
+// lie (gBallDropSpot, gBallPreferredLieSpot); over a green or the cup only the free-drop areas and the
+// bounds are checked for that. Always returns 0.
+int Physics_Simulate(Ball* pBall, int simuTicksElapsed) {
+    u8 isAcceptable, isPreferred;
+    if (simuTicksElapsed < BALL_STEP_SIMU_TICKS) return 0;
     if (pBall->nState == PHYSICS_BALLSTATE_BallDead_e || pBall->nState == PHYSICS_BALLSTATE_BallWaiting_e
         || pBall->nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
         return 0;
     }
-    Physics_QuickSimulate(pBall, (f32)nMs / 20.0f);
+    Physics_QuickSimulate(pBall, (f32)simuTicksElapsed / (f32)BALL_STEP_SIMU_TICKS);
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
         if (Ter_IsValidDropSurface(pBall->nSurface)) {
-            Ter_CheckForDropLocation(pBall->pCourse, pBall->vPos, 1, &bA, &bB, NULL);
+            Ter_CheckForDropLocation(pBall->pCourse, pBall->vPos, 1, &isAcceptable, &isPreferred, NULL);
         } else {
-            Ter_CheckForDropLocation(pBall->pCourse, pBall->vPos, 0, &bA, &bB, NULL);
+            Ter_CheckForDropLocation(pBall->pCourse, pBall->vPos, 0, &isAcceptable, &isPreferred, NULL);
         }
-        if (bA) {
+        if (isAcceptable) {
             vec4flt_Copy3(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
         }
-        if (bB) {
+        if (isPreferred) {
             vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
         }
     }
     return 0;
 }
 
-// Run a ball ahead silently: ticks of fTick for fSeconds x 60 ticks' worth, or until it is no
-// longer in the air or rolling.
-static void Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick) {
+// Physics_TimedSimulation's loop.
+static void Physics_TimedSimulation_local(Ball* pBall, f32 totalTime, f32 timeInterval) {
     gbSimulating = 1;
-    fSeconds *= 60.0f;
+    totalTime *= 60.0f;
     do {
-        Physics_QuickSimulate(pBall, fTick);
-        fSeconds -= fTick;
-    } while (fSeconds > 0.0f && (pBall->nState == PHYSICS_BALLSTATE_BallFlying_e
+        Physics_QuickSimulate(pBall, timeInterval);
+        totalTime -= timeInterval;
+    } while (totalTime > 0.0f && (pBall->nState == PHYSICS_BALLSTATE_BallFlying_e
         || pBall->nState == PHYSICS_BALLSTATE_BallRollingAndSlipping_e
         || pBall->nState == PHYSICS_BALLSTATE_BallPureRolling_e));
     gbSimulating = 0;
 }
 
-// Run a ball ahead silently for fSeconds in ticks of fTick (Physics_TimedSimulation_local); the
-// putt preview (GoBreakLine) and the CPU's planning (ai_brain) use it.
-void Physics_TimedSimulation(Ball* pBall, f32 fSeconds, f32 fTick) {
-    Physics_TimedSimulation_local(pBall, fSeconds, fTick);
+// Moves a ball on as a rehearsal (Physics_SetSimulating, off again afterwards) for totalTime seconds in
+// steps of timeInterval ticks, at least one, until it stops: for the putt preview (GoBreakLine.c) and the
+// CPU's trial shots (ai_brain.c).
+void Physics_TimedSimulation(Ball* pBall, f32 totalTime, f32 timeInterval) {
+    Physics_TimedSimulation_local(pBall, totalTime, timeInterval);
 }
 
-// Put the ball on the ground at a point: find the ground under it (from 2 in up), sit the ball
-// on it (radius + 0.05 in), placed, with the lie of the surface there and fLieModifier halved.
-u8 Physics_DropBall(Ball* pBall, f32* pPos) {
-    f32          v[4];
-    const TGD_MaterialInfo* pSurface;
-    f32          fGround;
-    vec4flt_Copy3(pPos, v);
-    v[1] += INCHES(2.0f);
-    fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, v);
-    if (fGround < -60000.0f) {
-        fGround = Ter_GetHighestGroundHeight(pBall->pCourse, v);
-        if (fGround < -60000.0f) return 0;
+// Places the ball on the ground at a point: the nearest ground below, from 2 in up, else the highest there.
+// It gets the lie of the surface, with half the random quality, and the spot is the last where a player's
+// ball (players 0 to 3) could be dropped. Returns 0, the ball left as it was, with no ground or surface
+// there.
+u8 Physics_DropBall(Ball* pBall, f32* where) {
+    f32          newLocation[4];
+    const TGD_MaterialInfo* pSurfaceInfo;
+    f32          groundHeight;
+    vec4flt_Copy3(where, newLocation);
+    newLocation[1] += INCHES(2.0f);
+    groundHeight = Ter_GetSupportingGroundHeight(pBall->pCourse, newLocation);
+    if (Physics_IsNoGround(groundHeight)) {
+        groundHeight = Ter_GetHighestGroundHeight(pBall->pCourse, newLocation);
+        if (Physics_IsNoGround(groundHeight)) return 0;
     }
-    v[1] = 0.0013888889f + (BALL_RADIUS + fGround);
-    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, v);
-    if (pSurface == NULL) return 0;
-    vec4flt_Copy3(v, pBall->vPos);
-    vec4flt_Copy3(v, pBall->vPrev);
+    newLocation[1] = INCHES(0.05f) + (BALL_RADIUS + groundHeight);
+    pSurfaceInfo = Ter_GetSupportingWorldMaterial(pBall->pCourse, newLocation);
+    if (pSurfaceInfo == NULL) return 0;
+    vec4flt_Copy3(newLocation, pBall->vPos);
+    vec4flt_Copy3(newLocation, pBall->vPrev);
     pBall->nState = PHYSICS_BALLSTATE_BallDead_e;
     pBall->bHoled = 0;
-    Physics_SetLie(pBall, pSurface);
+    Physics_SetLie(pBall, pSurfaceInfo);
     pBall->fLieModifier = 0.5f * pBall->fLieModifier;
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
         vec4flt_Copy3(pBall->vPos, gBallDropSpot[pBall->nPlayer]);
@@ -2403,35 +2433,35 @@ u8 Physics_DropBall(Ball* pBall, f32* pPos) {
     return 1;
 }
 
-// Drop the ball from a point: at least 0.25 in above the ground, its height remembered, and it
-// is in the air with no velocity or spin.
-u8 Physics_SetBallPosition(Ball* pBall, f32* pPos) {
-    f32 v[4];
-    f32 fGround;
-    vec4flt_Copy3(pPos, v);
-    fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, v);
-    if (fGround < -60000.0f) return 0;
-    if (v[1] <= fGround) {
-        v[1] = 0.0069444445f + fGround;
+// Lets the ball fall from a point, or from just above the ground if the point is not above it: in the air,
+// without speed or spin. Returns 0, the ball left as it was, with no ground below the point.
+u8 Physics_SetBallPosition(Ball* pBall, f32* where) {
+    f32 newLocation[4];
+    f32 groundHeight;
+    vec4flt_Copy3(where, newLocation);
+    groundHeight = Ter_GetSupportingGroundHeight(pBall->pCourse, newLocation);
+    if (Physics_IsNoGround(groundHeight)) return 0;
+    if (newLocation[1] <= groundHeight) {
+        newLocation[1] = INCHES(0.25f) + groundHeight;
     }
-    pBall->fHeight = v[1] - fGround;
-    v[1] += 0.027055556f;
-    vec4flt_Copy3(v, pBall->vPos);
-    vec4flt_Copy3(v, pBall->vPrev);
-    pBall->nState  = PHYSICS_BALLSTATE_BallFlying_e;
-    pBall->bHoled  = 0;
+    pBall->fHeight = newLocation[1] - groundHeight;
+    newLocation[1] += BALL_RADIUS + INCHES(0.05f);
+    vec4flt_Copy3(newLocation, pBall->vPos);
+    vec4flt_Copy3(newLocation, pBall->vPrev);
+    pBall->nState = PHYSICS_BALLSTATE_BallFlying_e;
+    pBall->bHoled = 0;
     pBall->vVel[0] = 0.0f;
     pBall->vVel[1] = 0.0f;
     pBall->vVel[2] = 0.0f;
-    pBall->vVel[3]     = 0.0f;
+    pBall->vVel[3] = 0.0f;
     pBall->vSpin[0] = 0.0f;
     pBall->vSpin[1] = 0.0f;
     pBall->vSpin[2] = 0.0f;
-    pBall->vSpin[3]     = 0.0f;
-    pBall->fSpeed  = 0.0f;
-    pBall->solidCollideCount     = 0;
-    pBall->nCollideCount     = 0;
-    pBall->bGotFirstSandPos   = 0;
+    pBall->vSpin[3] = 0.0f;
+    pBall->fSpeed = 0.0f;
+    pBall->solidCollideCount = 0;
+    pBall->nCollideCount = 0;
+    pBall->bGotFirstSandPos = 0;
     return 1;
 }
 
