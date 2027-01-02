@@ -119,7 +119,7 @@ static s32 EASBio_WaitForAsyncProcessToComplete(void) {
     return 0;
 }
 
-// The 'EASI' object has been streamed in: copies the save's banner and icon block to the manager's
+// The 'EASI' object has been streamed in: copies the save's comment and icon block to the manager's
 // buffer, for EASBio_MCCreateFile.
 static void EASBio_LoadEASIfromStream(TStreamData* pStreamData) {
     Mem_cpy(gpEASBioMgr->pIcon, pStreamData->pData, pStreamData->uSize);
@@ -451,7 +451,7 @@ static s32 EASBio_RequestProducts_Empty(u8 nProduct) {
 // Whether this game's record takes the place of the one saved longest ago, as the Bio has no record of
 // this game and no free one.
 u8 EASBio_IsReplacingOldestProduct(s32 nPort, s32 nSlot) {
-    u32 nSlotKind;
+    s32 nSlotKind;
 
     EASB_GetSlotKind(&nSlotKind);
     return nSlotKind == EASB_SLOT_OLDEST;

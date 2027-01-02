@@ -721,7 +721,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
   EASB_MergeTotals 94.4 -> 100, EASB_MergeProduct 90.2 -> 100, EASB_AddProductToTotals 83.8 -> 100).
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
-  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
+  store just before (fe_craputils UserInfo_UnlockGolfer, EASB_RunRecountTotalsStep, BallGlow BallGlow_Draw). Check before
   adding parameters.
 - **[verified] A caller's `extsb` on a result means the callee returns `s8`** (AICore_PhantomPuttMe); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.

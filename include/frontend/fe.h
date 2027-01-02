@@ -386,9 +386,30 @@ typedef enum FE_CrAP_Asset_Category_e {
 #define CRAP_SUBCATEGORY_ALL (-1)   // the one that lists the whole category (gCrAPAllSubcategoryNames)
 #define CRAP_SUBCATEGORY_NONE 0x40  // no such subcategory
 
-#define CRAP_GENDER_EITHER 2        // the gender of an asset that suits both
+// Where the golfer wears an asset (FE_CrAP_Asset_t.itemSlot), one in each: an entry of
+// SaveProfile.aEquippedAssets. 5 to 8, 11, 12 and 14 are for jewelry and the miscellaneous assets, 44 to 51
+// for the equipment.
+typedef enum FE_CrAP_Asset_Slot_e {
+    CRAP_SLOT_NONE = -1,
+    CRAP_SLOT_HEADWEAR = 2,
+    CRAP_SLOT_EYEWEAR = 13,
+    CRAP_SLOT_HAIR = 16,
+    CRAP_SLOT_HAIR_COLOR = 22,
+    CRAP_SLOT_FACIAL_HAIR_COLOR = 23,
+    CRAP_SLOT_FACE = 25
+} FE_CrAP_Asset_Slot_e;
 
-#define CRAP_SLOT_EYEWEAR 13        // the SaveProfile.aEquippedAssets entry eyewear is worn in
+// Where an asset's color comes from (FE_CrAP_GetPartColorRGBA): itself, or its first tint, by the color's
+// place in that.
+enum {
+    CRAP_COLOR_OWN = -1,        // aColor, as for any value above CRAP_COLOR_TINT_FIRST
+    CRAP_COLOR_TINT_THIRD = 0,
+    CRAP_COLOR_TINT_SECOND = 1,
+    CRAP_COLOR_TINT_FIRST = 2
+};
+
+#define CRAP_NUM_SWAPS 4            // how many skin parts, and how many skin sets, an asset can change
+#define CRAP_GENDER_EITHER 2        // the gender of an asset that suits both
 
 // A Create-A-Player asset: a hat, a shirt, a color... The 'CR_A' stream object is the array of them
 // all (FE_CrAP_LoadAssetsFromStream). Its names are offsets in the 'CR_S' strings
@@ -399,8 +420,7 @@ typedef struct FE_CrAP_Asset_t {
     s16  category;              // 0x028  an FE_CrAP_Asset_Category_e
     s16  subCategorySymbolNdx;  // 0x02A  its subcategory's name ("Hats", "Visors"), also the subcategory's ID
     s16  sponsorID;             // 0x02C  its sponsor: an index into the brand names gCrAPSponsorNames
-    s16  itemSlot;              // 0x02E  the SaveProfile.aEquippedAssets entry that holds it when worn
-                                //        (-1: none)
+    s16  itemSlot;              // 0x02E  where it is worn, an FE_CrAP_Asset_Slot_e
     s32  retailPrice;           // 0x030
     s32  salePrice;             // 0x034
     s32  level;                 // 0x038  level 0 assets are owned from the start
@@ -415,17 +435,17 @@ typedef struct FE_CrAP_Asset_t {
     s16  color2;                // 0x046  }
     s16  color3;                // 0x048  }
     s8   aPartValues[6];        // 0x04A  indexed by FE_CrAP_GetPartValue's last argument
-    s8   aColorKind[6];         // 0x050  per color: 0, 1, 2 take the third, second, first color of its
-                                //        first tint (FE_CrAP_GetPartColorRGBA); -1 and others use aColor
+    s8   aColorKind[6];         // 0x050  per color: where it comes from, a CRAP_COLOR value
     u8   unk56[2];
     u8   aColor[6][4];          // 0x058  its colors, RGBA; assets of a subcategory whose first
                                 //        color differs are different ones
                                 //        (FE_CrAP_GetNumberUniqueGeometries)
-    u64  swapParts[4];          // 0x070  } the skin parts it changes, packed names (SkinPart_FindPart),
-    u64  swapNodes[4];          // 0x090  } and the variant each one gets (FE_CrAP_ApplyAssetParts)
-    u64  swapTextures[4];       // 0x0B0  } the skin sets it changes (SkinPart_FindSet), and the variant
-    u64  swapTextureNodes[4];   // 0x0D0  } and the option, a tint, each one gets
-    u64  swapTints[4];          // 0x0F0  } (FE_CrAP_ApplyAssetSets)
+    // packed names:
+    u64  swapParts[CRAP_NUM_SWAPS];         // 0x070  } the skin parts it changes (SkinPart_FindPart)
+    u64  swapNodes[CRAP_NUM_SWAPS];         // 0x090  } and the variant of each (FE_CrAP_ApplyAssetParts)
+    u64  swapTextures[CRAP_NUM_SWAPS];      // 0x0B0  } the skin sets it changes (SkinPart_FindSet)
+    u64  swapTextureNodes[CRAP_NUM_SWAPS];  // 0x0D0  } and the variant and the tint of each
+    u64  swapTints[CRAP_NUM_SWAPS];         // 0x0F0  } (FE_CrAP_ApplyAssetSets)
     s16  unlockDescSymbolNdx;   // 0x110  its unlock text (-1: none; FE_CrAP_GetUnlockMessageFrom)
     s16  animNameSymbolNdx;     // 0x112  } the animation the menu golfer plays to show it off and that
     s16  cameraNameSymbolNdx;   // 0x114  } one's camera shot (FE_CrAP_TurnOnAsset, sApplySlider)
@@ -588,23 +608,22 @@ void FE_MakeCameoMoviePath(const char* movieName, char* moviePathOut);  // "data
 // A movie's skip test for LLVideo.c's LLVideo_PlayFile (whose arguments it ignores): any button.
 u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
-void FE_CrAP_TurnOnPart(s16 category, int subCategoryIndex, int entryNum);    // FE_CrAPDB.c
-int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor);    // FE_CrAPDB.c
-s32  FE_CrAP_CollectSponsorshipItems(void);         // FE_CrAPDB.c
 // FE_CrAPDB.c
+void FE_CrAP_TurnOnPart(s16 category, int subCategoryIndex, int entryNum);
+int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor);
+s32  FE_CrAP_CollectSponsorshipItems(void);
 void FE_CrAP_GetSponsorshipItemInfo(int itemID, s16* sponsorID, s32* cashBonus, char* itemName);
-void FE_CrAP_GetSponsorName(s16 sponsorID, char* name);      // FE_CrAPDB.c
-// FE_CrAPDB.c
+void FE_CrAP_GetSponsorName(s16 sponsorID, char* name);
 s32  FE_CrAP_GetFirstThreeItemsWithLockModeAndVal(s32 mode, s32 val, char* itemName1, char* itemName2,
                                                   char* itemName3);
-// FE_CrAPDB.c: send message nMsg with its values to the front end (the EA Sports Bio screens).
+// fe_hints.c: the EA Sports Bio screens' messages
 void FE_SendHintInt(int nMsg, s32 nA);
 void FE_SendHintIntString(int nMsg, s32 nA, char* szB);
 void FE_SendHintIntStringInt(int nMsg, s32 nA, char* szB, s32 nC);
 int  FE_SendHintString(char* sz, int nMsg);
 void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, f32 fG);
 void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, s32 nG, s32 nH, s32 nI,
-                 s32 nJ);
+                       s32 nJ);
 void FE_CrAP_InitModule(void);
 void FE_CrAP_CloseModule(void);
 void FE_CrAP_SetTriggerAnims(u8 val);

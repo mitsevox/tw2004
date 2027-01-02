@@ -233,17 +233,17 @@ order	area	file	task	scope	state
 232	Save data	MC.c	chunk 1/2	MC_IsMultitapPluggedIn .. MC_SaveUser	done
 233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	done
 234	Save data	MC.c	whole-file review	the whole file	done
-235	Save data	MC_Gc.c	chunk 1/2	fn_8009CB9C .. fn_8009E360	open
+235	Save data	MC_Gc.c	chunk 1/2	MC_RecordOperationStart .. MC_CardSetStatus	done
 236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open
 237	Save data	MC_Gc.c	whole-file review	the whole file	open
 238	Save data	EASportsBio.c	pass	the whole file	done
-239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	fn_8016CFF8_SetSaveDescriptor .. SFIOGetStorageMediaInfo	open
+239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	SFIOGetFirstDevice .. SFIOGetStorageMediaInfo	done
 240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetHeaderSize	open
 241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	open
 242	Save data	EASBStorage.c	chunk 1/3	EASB_CompareProducts .. EASB_GameLevelToBioLevel	done
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. EASB_RunWriteProductStep	done
-244	Save data	EASBStorage.c	chunk 3/3	fn_8012B27C .. fn_8012CCCC	open
-245	Save data	EASBStorage.c	whole-file review	the whole file	open
+244	Save data	EASBStorage.c	chunk 3/3	EASB_RunCreateStep .. EASB_SetFileHandle	done
+245	Save data	EASBStorage.c	whole-file review	the whole file	done
 246	Disc	SwapDisc.c	pass	the whole file	done
 247	Disc	DiscError.c	pass	the whole file	done
 248	Disc	DiscErrorMessages.c	pass	the whole file	done
@@ -365,8 +365,8 @@ order	area	file	task	scope	state
 358	Front end and UI	uiArc.c	pass	the whole file	done
 359	Front end and UI	FE_CrAPDB.c	chunk 1/3	FE_CrAP_InitModule .. FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID	done
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	done
-361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open
-362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	open
+361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_CrAP_IsAssetRemovable	done
+362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	done
 363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	done
 364	Front end and UI	uiProcessPolygon.c	pass	the whole file	done
 365	Front end and UI	FEgolferanim.c	chunk 1/3	FE_CharMgrInit .. FE_vUpdateGolferAll	done
@@ -399,3 +399,5 @@ order	area	file	task	scope	state
 391	Core services	LLInput.c	pass	the whole file	done
 392	Core services	ObjCounter.c	pass	the whole file	done
 393	Core services	RPN.c	pass	the whole file	done
+395	Front end and UI	fe_hints.c	pass	the whole file	done
+394	Save data	NGC/EASB/llEASB.c	pass	the whole file	done

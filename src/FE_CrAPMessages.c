@@ -105,7 +105,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (nPart) {
     case CRAP_CATEGORY_HAIR:
-        nSlot = 16;
+        nSlot = CRAP_SLOT_HAIR;
         break;
     case 4:
         nSlot = 19;
@@ -120,13 +120,13 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
         nSlot = 24;
         break;
     case CRAP_CATEGORY_FACE:
-        nSlot = 25;
+        nSlot = CRAP_SLOT_FACE;
         break;
     case CRAP_CATEGORY_HAIR_COLOR:
-        nSlot = 22;
+        nSlot = CRAP_SLOT_HAIR_COLOR;
         break;
     case CRAP_CATEGORY_FACIAL_HAIR_COLOR:
-        nSlot = 23;
+        nSlot = CRAP_SLOT_FACIAL_HAIR_COLOR;
         break;
     case 16:
         nSlot = 20;
@@ -141,7 +141,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
         nSlot = 15;
         break;
     default:
-        nSlot = -1;
+        nSlot = CRAP_SLOT_NONE;
         break;
     }
     if (nPart == CRAP_CATEGORY_EQUIPMENT) {
@@ -172,7 +172,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
             break;
         }
     }
-    if (nSlot == -1) {
+    if (nSlot == CRAP_SLOT_NONE) {
         pResult->i = 0;
     } else {
         n = FE_CrAP_GetEquippedAsset(nSlot);
@@ -1076,14 +1076,14 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
 
     Misc_RandFunc(RANDOM_GAME);                       // drawn, not used
     FE_CrAP_SetTriggerAnims(0);
-    FE_CrAP_UnequipSlot(2);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_HEADWEAR);
     FE_CrAP_UnequipSlot(5);
     FE_CrAP_UnequipSlot(6);
     FE_CrAP_UnequipSlot(7);
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     FE_CrAP_TurnOnPart(5, 0, 0);
     FE_CrAP_TurnOnPart(6, 0, 0);
@@ -1133,14 +1133,14 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     FE_CrAP_SetTriggerAnims(0);
-    FE_CrAP_UnequipSlot(2);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_HEADWEAR);
     FE_CrAP_UnequipSlot(5);
     FE_CrAP_UnequipSlot(6);
     FE_CrAP_UnequipSlot(7);
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HEADWEAR, 80);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_SHIRTS, 0);
