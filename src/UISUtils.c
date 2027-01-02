@@ -1,97 +1,17 @@
 // UISUtils.c: the helpers of EA's UI Studio library, the menu screens' runtime. They find screens and
 // the handlers their nodes have for an event, run a handler's script, format text (a printf of its
-// own), hold the colours nodes are drawn with and send hints to the nodes of a screen.
+// own), hold the colors nodes are drawn with and send hints to the nodes of every screen.
 
 #include "frontend/uistudio.h"
 
 static void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl,
-                        u32 HINT, s32 nParam, s32* pParam);
+                        u32 HINT, u32 nParam, s32* pParam);
 static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precision);
 
-// What the controls' colours are multiplied by and have added (UISSetColorMultipler,
-// UISSetColorAdditive).
-UISColorVectorT _MultiplerColorFactor;
-UISColorVectorT _AdditiveColorFactor;
-
-// Whether one of pControl's groups links to the node pControlInfo belongs to.
-static inline u8 _IsChildOfControl(UISScrDataT* pScrData, UISControlT* pControl,
-                                   UISControlInfoT* pControlInfo) {
-    UISLayerT* pLayer;
-    UISObjT* pObj;
-    u32 idxLayer;
-    u32 idxObj;
-
-    for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
-        pLayer = pControl->Layers[idxLayer];
-        for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
-            pObj = &pLayer->Objs[idxObj];
-            if (pObj->PluginIndex == 0xFFFF && pScrData->Controls[pObj->nNode].pControlInfo == pControlInfo) {
-                return 1;
-            }
-        }
-    }
-    return 0;
-}
-
-// The info of the first node pControl links to whose IsEnabled is set, or NULL.
-static inline UISControlInfoT* _GetFirstEnableControl(UISScrDataT* pScrData, UISControlT* pControl) {
-    UISLayerT* pLayer;
-    UISObjT* pObj;
-    UISControlInfoT* pControlInfo;
-    u32 idxLayer;
-    u32 idxObj;
-
-    for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
-        pLayer = pControl->Layers[idxLayer];
-        for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
-            pObj = &pLayer->Objs[idxObj];
-            if (pObj->PluginIndex == 0xFFFF) {
-                pControlInfo = pScrData->Controls[pObj->nNode].pControlInfo;
-                if (pControlInfo->IsEnabled != 0) return pControlInfo;
-            }
-        }
-    }
-    return NULL;
-}
-
-// Copies sz to buf, padded with spaces to width characters (on the left, or on the right when
-// leftadjust), stopping at eob. Returns the end of the copy.
-static inline char* _WriteString(char* buf, char* eob, const char* sz, s32 width, u8 leftadjust) {
-    s32 nAbs;
-    char* p;
-    const char* s;
-    s32 nCount;
-    s32 nPad;
-    s32 len;
-    s32 i;
-
-    nAbs = width;
-    p = buf;
-    s = sz;
-    nCount = 0;
-    if (width < 0) {
-        nAbs = -width;
-    }
-    len = strlen(s);
-    if (!leftadjust) {
-        nPad = nAbs - len;
-        while (nCount < nPad) {
-            nCount++;
-            *p++ = ' ';
-        }
-    }
-    while (*s != 0) {
-        *p++ = *s++;
-        nCount++;
-        if (p == eob) break;
-    }
-    if (leftadjust == 1) {
-        for (i = nCount; i < nAbs; i++) {
-            *p++ = ' ';
-        }
-    }
-    return p;
-}
+// What the colors of the nodes being drawn are multiplied by and have added. _ParseObjects works each
+// node's own factors in while it draws the node's children.
+static UISColorVectorT _MultiplerColorFactor;
+static UISColorVectorT _AdditiveColorFactor;
 
 // The index of a loaded screen, or the number of screens when it is not loaded.
 // fake match: scheduled once for this function only
@@ -108,27 +28,27 @@ u16 UISFindScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
 }
 #pragma scheduling reset
 
-// A node's handler of the kind marked 0x8000 for an event.
+// The script a node runs for an event sent to it, or NULL.
 u8* UISFindEventPC(UISControlT* pControl, u32 EventID) {
     u32 idxMap;
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
         UISMapT* pMap = &pControl->Maps[idxMap];
-        if ((pMap->ControlIndex & 0x8000) && pMap->EventID == (u16)EventID) {
+        if ((pMap->ControlIndex & UISMAP_EVENT) && pMap->EventID == (u16)EventID) {
             return pMap->pFnc;
         }
     }
     return NULL;
 }
 
-// A node's plain handler (neither kind bit) with the given ID for an event.
+// The script a node runs for an event of node idxControl, which it links to, or NULL.
 // fake match: scheduled once for this function only
 #pragma scheduling once
 u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID) {
     u32 idxMap;
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
         UISMapT* pMap = &pControl->Maps[idxMap];
-        if (!(pMap->ControlIndex & 0xC000) && pMap->EventID == (u16)EventID &&
-            (pMap->ControlIndex & 0x2FFF) == idxControl) {
+        if (!(pMap->ControlIndex & (UISMAP_EVENT | UISMAP_HINT)) && pMap->EventID == (u16)EventID &&
+            (pMap->ControlIndex & UISMAP_CONTROL_MASK) == idxControl) {
             return pMap->pFnc;
         }
     }
@@ -136,23 +56,23 @@ u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID)
 }
 #pragma scheduling reset
 
-// The node's handler of the kind marked 0x4000 for an event.
+// The script a node runs for a hint, or NULL.
 static u8* _UISFindHintPC(UISControlT* pControl, u32 HintID) {
     u32 idxMap;
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
         UISMapT* pMap = &pControl->Maps[idxMap];
-        if ((pMap->ControlIndex & 0x4000) && pMap->EventID == (u16)HintID) {
+        if ((pMap->ControlIndex & UISMAP_HINT) && pMap->EventID == (u16)HintID) {
             return pMap->pFnc;
         }
     }
     return NULL;
 }
 
-// Pushes a call frame on pStackInfo (the saved word, the extra word, both argument lists, the node's
-// info and a 0) and runs pcEvent on it. The frame stays on the stack only when the script
-// returns 3 (it paused).
+// Runs the script pcEvent on a call frame it pushes on pStackInfo: the word *pReturn (0 without one), which
+// the script can change, Channel when bUseChannel, the arguments at pParam and at pAppend, the node's info
+// and a 0. The frame stays on the stack only when the script pauses (UISPROCESS_DOMODAL).
 s32 UISExecuteFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo,
-                  UISStackInfoT* pStackInfo, u8* pcEvent, s32 nParam, s32* pParam, u32 nAppend,
+                  UISStackInfoT* pStackInfo, u8* pcEvent, u32 nParam, s32* pParam, u32 nAppend,
                   const s32* pAppend, u8 bUseChannel, s32 Channel, s32* pReturn) {
     UISStackInfoT* pStackCopy = (UISStackInfoT*)(void*)pStackInfo;  // fake match: a redundant copy
     s32* pStackBase;
@@ -196,7 +116,7 @@ s32 UISExecuteFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pContro
     return rVal;
 }
 
-f32* UISGetActionPtrValue(s32 Action, UISControlInfoT* pControlInfo) {
+f32* UISGetActionPtrValue(u32 Action, UISControlInfoT* pControlInfo) {
     switch (Action) {
     case UIS_ACTION_ROTATION_X:
         return &pControlInfo->Transform.Rotation.x;
@@ -258,8 +178,6 @@ void UISSetColorMultipler(f32 r, f32 g, f32 b, f32 a) {
     _MultiplerColorFactor.b = b;
 }
 
-// The values every node is drawn with: _ParseObjects adds a node's Transform.AdditiveFactor to the first and
-// multiplies its Transform.MultiplerFactor into the second for the node's children.
 void UISSetColorAdditive(f32 r, f32 g, f32 b, f32 a) {
     _AdditiveColorFactor.r = r;
     _AdditiveColorFactor.a = a;
@@ -267,19 +185,49 @@ void UISSetColorAdditive(f32 r, f32 g, f32 b, f32 a) {
     _AdditiveColorFactor.b = b;
 }
 
-// Writes fval with precision decimals (6 when negative), padded with spaces to width characters, into
-// buf up to eob. Returns the end of what it wrote.
+// Writes ival in decimal, as a signed number when bsigned, padded in front with pad to width characters,
+// into buf up to eob. Returns the end of what it wrote.
+static inline char* _WriteInt(u32 ival, char* buf, char* eob, char pad, s32 width, s32 bsigned) {
+    char revStr[12];
+    s32 i;
+    s32 n;
+    s32 sign;
+    u32 val;
+
+    n = 0;
+    sign = 0;
+    val = (bsigned && (sign = ival >> 31)) ? -ival : ival;
+    do {
+        revStr[n++] = val + '0' - val / 10 * 10;
+        val /= 10;
+    } while (val != 0);
+    if (width != 0) {
+        for (i = width - sign - n; i > 0; i--) {
+            revStr[n++] = pad;
+        }
+    }
+    if (sign) {
+        revStr[n++] = '-';
+    }
+    while (--n >= 0 && buf < eob) {
+        *buf++ = revStr[n];
+    }
+    return buf;
+}
+
+// Writes fval with precision decimals (6 when negative), padded in front with spaces to width characters,
+// into buf up to eob. Returns the end of what it wrote.
 static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precision) {
     char revStr[64];
-    s32 nDigits;
+    s32 n;
     s32 sign;
-    f32 fRound;
+    f32 round;
     s32 i;
     f32 fraction;
     f32 nextVal;
     s32 nPad;
 
-    nDigits = 0;
+    n = 0;
     if (precision < 0) {
         precision = 6;
     }
@@ -287,27 +235,27 @@ static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precisio
     if (sign) {
         fval = -fval;
     }
-    fRound = 0.5f;
+    round = 0.5f;
     for (i = 0; i < precision; i++) {
-        fRound = 0.1f * fRound;
+        round = 0.1f * round;
     }
-    fval += fRound;
+    fval += round;
     fraction = fval - (s32)fval;
     do {
         nextVal = fval / 10.0f;
-        revStr[nDigits++] = (s32)(fval - (s32)nextVal * 10) + '0';
+        revStr[n++] = (s32)(fval - (s32)nextVal * 10) + '0';
         fval = nextVal;
     } while (fval >= 1.0f);
     if (sign) {
-        revStr[nDigits++] = '-';
+        revStr[n++] = '-';
     }
     if (width != 0) {
-        for (nPad = width - (precision + nDigits + (precision != 0)); nPad > 0; nPad--) {
-            revStr[nDigits++] = ' ';
+        for (nPad = width - (precision + n + (precision != 0)); nPad > 0; nPad--) {
+            revStr[n++] = ' ';
         }
     }
-    while (--nDigits >= 0 && buf < eob) {
-        *buf++ = revStr[nDigits];
+    while (--n >= 0 && buf < eob) {
+        *buf++ = revStr[n];
     }
     if (precision != 0 && buf < eob) {
         *buf++ = '.';
@@ -320,84 +268,92 @@ static char* _WriteFloat(f32 fval, char* buf, char* eob, s32 width, s32 precisio
     return buf;
 }
 
-// Writes uval in hexadecimal, padded with pad to width characters, into buf up to eob. caseDelta
-// shifts the letter digits to upper case. Returns the end of what it wrote.
-static inline char* _WriteHex(char* buf, char* eob, u32 uval, s32 width, char pad, s32 caseDelta) {
-    s32 nDigits;
-    s32 nPad;
+// Writes uval in hexadecimal, padded in front with pad to width characters, into buf up to eob. caseDelta
+// is added to the letter digits: 0, or the step from lower to upper case. Returns the end of what it
+// wrote.
+static inline char* _WriteHex(u32 uval, char* buf, char* eob, s32 width, char pad, s32 caseDelta) {
     char c;
-    char revStr[12];
+    char revStr[10];
+    s32 i;
+    s32 n;
 
-    nDigits = 0;
+    n = 0;
     do {
         c = (uval & 0xF) + '0';
         if (c > '9') {
             c += caseDelta + 'a' - '9' - 1;
         }
         uval >>= 4;
-        revStr[nDigits++] = c;
+        revStr[n++] = c;
     } while (uval != 0);
     if (width != 0) {
-        for (nPad = width - nDigits; nPad > 0; nPad--) {
-            revStr[nDigits++] = pad;
+        for (i = width - n; i > 0; i--) {
+            revStr[n++] = pad;
         }
     }
-    while (--nDigits >= 0 && buf < eob) {
-        *buf++ = revStr[nDigits];
+    while (--n >= 0 && buf < eob) {
+        *buf++ = revStr[n];
     }
     return buf;
 }
 
-// Writes ival in decimal, signed unless bUnsigned, padded with pad to width characters, into buf up
-// to eob. Returns the end of what it wrote.
-static inline char* _WriteInt(char* buf, char* eob, u32 ival, s32 width, char pad, s32 bUnsigned) {
-    s32 nDigits;
-    s32 nPad;
-    s32 sign;
-    char revStr[20];
-    u32 val;
+// Copies s to buf, up to eob, padded with spaces to width characters: after it when leftadjust, else
+// before it. Returns the end of what it wrote.
+static inline char* _WriteString(const char* s, char* buf, char* eob, s32 width, u8 leftadjust) {
+    char* pDest;
+    const char* pSrc;
+    s32 nWritten;
+    s32 len;
+    s32 i;
 
-    nDigits = 0;
-    sign = 0;
-    val = ((bUnsigned ^ 1) && (sign = ival >> 31)) ? -ival : ival;
-    do {
-        revStr[nDigits++] = val + '0' - val / 10 * 10;
-        val /= 10;
-    } while (val != 0);
-    if (width != 0) {
-        for (nPad = width - sign - nDigits; nPad > 0; nPad--) {
-            revStr[nDigits++] = pad;
+    pDest = buf;
+    pSrc = s;
+    nWritten = 0;
+    if (width < 0) {
+        width = -width;
+    }
+    len = strlen(pSrc);
+    if (!leftadjust) {
+        i = width - len;
+        while (nWritten < i) {
+            nWritten++;
+            *pDest++ = ' ';
         }
     }
-    if (sign) {
-        revStr[nDigits++] = '-';
+    while (*pSrc != 0) {
+        *pDest++ = *pSrc++;
+        nWritten++;
+        if (pDest == eob) break;
     }
-    while (--nDigits >= 0 && buf < eob) {
-        *buf++ = revStr[nDigits];
+    if (leftadjust == 1) {
+        for (i = nWritten; i < width; i++) {
+            *pDest++ = ' ';
+        }
     }
-    return buf;
+    return pDest;
 }
 
-// fake match: an identity: the p++ is dead
-static inline char* _SameString(char* p) {
-    return p++;
+// fake match: an identity: the buf++ is dead
+static inline char* _SameString(char* buf) {
+    return buf++;
 }
 
 // The studio's printf: formats fmt with pParam into buf (destSize bytes). Takes %c %s %d %i %u %f %x
-// %X %p, with '-', '0', a width and a precision. Returns the length written, or -1.
-static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, const UISParamT* pParam) {
-    char* eob;
-    s32 iParam;
-    s32 caseDelta;
-    u32 u;
+// %X %p, with '-' (%s only), '0', a width and a precision. Returns the length written, or -1 with no
+// buffer, a buffer of no size or no format.
+static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, u32 nParam, const UISParamT* pParam) {
     s32 width;
     s32 precision;
-    s32 bUpper;
+    s32 caseDelta;
     s32 bUnsigned;
-    u8 leftadjust;
+    s32 bUpper;
+    u32 uval;
     char c;
     char pad;
     char* buf0;
+    char* eob;
+    u8 leftadjust;
+    s32 iParam;
 
     buf0 = _SameString(buf);
     eob = buf + destSize;
@@ -446,9 +402,9 @@ static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, cons
             case 's': {
                 UISStringT* pText = pParam[iParam++].strAddr;
                 if (pText->ptr != NULL) {
-                    buf = _WriteString(buf, eob, pText->ptr, width, leftadjust);
+                    buf = _WriteString(pText->ptr, buf, eob, width, leftadjust);
                 } else {
-                    buf = _WriteString(buf, eob, "(null)", width, leftadjust);
+                    buf = _WriteString("(null)", buf, eob, width, leftadjust);
                 }
                 continue;
             }
@@ -456,8 +412,8 @@ static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, cons
                 bUnsigned = 1;
             case 'd':
             case 'i':
-                u = pParam[iParam++].u;
-                buf = _WriteInt(buf, eob, u, width, pad, bUnsigned);
+                uval = pParam[iParam++].iValue;
+                buf = _WriteInt(uval, buf, eob, pad, width, bUnsigned ^ 1);
                 continue;
             case 'f':
                 buf = _WriteFloat(pParam[iParam++].fValue, buf, eob, width, precision);
@@ -465,8 +421,8 @@ static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, cons
             case 'X':
             case 'p':
             case 'x':
-                u = pParam[iParam++].u;
-                buf = _WriteHex(buf, eob, u, width, pad, caseDelta);
+                uval = pParam[iParam++].iValue;
+                buf = _WriteHex(uval, buf, eob, width, pad, caseDelta);
                 continue;
             }
         }
@@ -479,11 +435,53 @@ static s32 UISSprintf(char* buf, s32 destSize, const char* fmt, s32 nParam, cons
 }
 
 // Formats pFormatStr's text with pParam into pString's buffer.
-void UISStringFormat(u32 pScrData, UISStringT* pString, UISStringT* pFormatStr, s32 nParam,
+void UISStringFormat(UISScrDataT* pScrData, UISStringT* pString, UISStringT* pFormatStr, u32 nParam,
                      const UISParamT* pParam) {
     if (pFormatStr != NULL && pString != NULL) {
         UISSprintf(pString->ptr, pString->length, pFormatStr->ptr, nParam, pParam);
     }
+}
+
+// Whether one of pControl's layers links to the node pControlInfo belongs to.
+static inline u8 _IsChildOfControl(UISScrDataT* pScrData, UISControlT* pControl,
+                                   UISControlInfoT* pControlInfo) {
+    UISLayerT* pLayer;
+    UISObjT* pObj;
+    u32 idxLayer;
+    u32 idxObj;
+
+    for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
+        pLayer = pControl->Layers[idxLayer];
+        for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
+            pObj = &pLayer->Objs[idxObj];
+            if (pObj->PluginIndex == UISOBJ_LINK
+                && pScrData->Controls[pObj->nNode].pControlInfo == pControlInfo) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// The info of the first node pControl links to whose IsEnabled is set, or NULL.
+static inline UISControlInfoT* _GetFirstEnableControl(UISScrDataT* pScrData, UISControlT* pControl) {
+    UISLayerT* pLayer;
+    UISObjT* pObj;
+    UISControlInfoT* pControlInfo;
+    u32 idxLayer;
+    u32 idxObj;
+
+    for (idxLayer = 0; idxLayer < pControl->NumLayers; idxLayer++) {
+        pLayer = pControl->Layers[idxLayer];
+        for (idxObj = 0; idxObj < pLayer->NumObjs; idxObj++) {
+            pObj = &pLayer->Objs[idxObj];
+            if (pObj->PluginIndex == UISOBJ_LINK) {
+                pControlInfo = pScrData->Controls[pObj->nNode].pControlInfo;
+                if (pControlInfo->IsEnabled != 0) return pControlInfo;
+            }
+        }
+    }
+    return NULL;
 }
 
 // Finds the node that links to pControlInfo's node and returns the info of the first node it links to
@@ -502,8 +500,9 @@ UISControlInfoT* UISFindSiblingEnableControl(UISScreenT* pScreen, UISControlInfo
     return NULL;
 }
 
-// Moves a loaded screen iDir places up or down the screen table, one swap at a time, keeping
-// the current screen, the rate functions and the ModalStack records on the screens they named.
+// Moves a loaded screen iDir places up (or down when negative) the screen table, which is the drawing
+// order, one swap at a time and no further than the table's end. The current screen, the rate functions
+// and the ModalStack records stay with the screens they named.
 void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iDir) {
     s32 nScreens;
     s32 nLimit;
@@ -560,19 +559,19 @@ void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 i
     }
 }
 
-// Runs the 0x4000 handlers for an event of node idxControl and of every node it links to, the linked
-// nodes first.
+// Runs the scripts that node idxControl and every node below it have for a hint, the linked nodes' first.
 static void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl,
-                        u32 HINT, s32 nParam, s32* pParam) {
+                        u32 HINT, u32 nParam, s32* pParam) {
     UISControlT* pControl;
     u32 idxMap;
+    UISMapT* pMap;
     u8* pcEvent;
 
     // fake match: Controls[idxControl], with the byte offset as a 64-bit product
-    pControl = (UISControlT*)((u8*)pScreen->pScrData->Controls + (s32)idxControl * (s64)sizeof(UISControlT));
+    pControl = (UISControlT*)((u8*)pScreen->pScrData->Controls + idxControl * (u64)sizeof(UISControlT));
     for (idxMap = 0; idxMap < pControl->NumMaps; idxMap++) {
-        UISMapT* pMap = &pControl->Maps[idxMap];
-        if (pMap->EventID == 0xFFFF) {
+        pMap = &pControl->Maps[idxMap];
+        if (pMap->EventID == UISMAP_LINK) {
             _ParseHints(pInfo, pScreen, pStackInfo, pMap->nNode, HINT, nParam, pParam);
         }
     }
@@ -583,7 +582,8 @@ static void _ParseHints(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pSt
     }
 }
 
-void UISDoHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam) {
+// Sends a hint to every screen's node 0 and the nodes below it.
+void UISDoHint(UISInfoT* pInfo, u32 Hint, u32 nParms, s32* pParam) {
     u32 idxScreen;
     u32 numScreens = pInfo->NumScreens;
     for (idxScreen = 0; idxScreen < numScreens; idxScreen++) {
@@ -594,9 +594,9 @@ void UISDoHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam) {
     }
 }
 
-// Send an event to every screen. While the studio is sending an event or running its rate
-// functions, it is queued on the action stack instead.
-void UISProcessHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam) {
+// Sends a hint to every screen. While the studio is sending an event or another hint, or running its rate
+// functions, the hint is queued on the action stack instead.
+void UISProcessHint(UISInfoT* pInfo, u32 Hint, u32 nParms, s32* pParam) {
     UISThreadGroupInfoT ThreadInfo;
     if ((pInfo->CriticalRegions & UISINFO_SENDING_EVENT)
         || (pInfo->CriticalRegions & UISINFO_RUNNING_RATEFNCS)) {

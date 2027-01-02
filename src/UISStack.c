@@ -688,7 +688,7 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             }
             pFind = (UISStringT*)*--pStackState->pStack;
             pText = (UISStringT*)*--pStackState->pStack;
-            UISStringFormat((u32)pScreen->pScrData, pText, pFind, n, uisFormatStringStack);
+            UISStringFormat(pScreen->pScrData, pText, pFind, n, uisFormatStringStack);
             break;
         }
         case UIS_ISINGROUP: {  // whether a group is this screen's

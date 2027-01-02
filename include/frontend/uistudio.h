@@ -265,11 +265,20 @@ typedef struct UISPlugin_t {
     UISPluginFncT* pFnc;            // 0x00
 } UISPluginT;
 
+// What a UISMapT handles, in its ControlIndex. With neither bit set, it is an event of a control this one
+// links to, whose index is in the UISMAP_CONTROL_MASK bits.
+#define UISMAP_EVENT 0x8000         // an event sent to the control itself
+#define UISMAP_HINT 0x4000          // a hint
+#define UISMAP_CONTROL_MASK 0x2FFF
+
+#define UISMAP_LINK 0xFFFF          // as a UISMapT's EventID: no handler, but a link to another control
+#define UISOBJ_LINK 0xFFFF          // as a UISObjT's PluginIndex: no plugin, but a link to another control
+
 // A handler a screen control has for an event (8 bytes; UISUtils.c looks them up).
 typedef struct UISMap_t {
-    u16 ControlIndex;               // 0x00: 0x8000 and 0x4000 mark two kinds of handler; with
-                                    //       neither, the bits under 0x2FFF are an ID
-    u16 EventID;                    // 0x02: the event it handles; 0xFFFF: a link to control nNode
+    u16 ControlIndex;               // 0x00: UISMAP_EVENT, UISMAP_HINT or a control's index
+    u16 EventID;                    // 0x02: the event or hint it handles; UISMAP_LINK: a link to control
+                                    //       nNode
     union {
         u8* pFnc;                   //       the script it runs (UISExecuteFnc starts the interpreter on it)
         u32 nNode;                  //       the linked control
@@ -312,7 +321,8 @@ LAYOUT_ASSERT(UISControlInfoT, 0x64);
 // An object of a control's layer or of a screen file's static list (8 bytes): a call to one of
 // the studio's handlers with a variable of the screen file, or a link to another control.
 typedef struct UISObj_t {
-    u16 PluginIndex;                // 0x00: index into UISInfoT.Plugins; 0xFFFF: a link to control nNode
+    u16 PluginIndex;                // 0x00: index into UISInfoT.Plugins; UISOBJ_LINK: a link to
+                                    //       control nNode
     s16 bInitialized;               // 0x02: whether the handler has run (_ParseInitialize)
     union {
         u32* pData;                 //       the handler's variable, as an offset into the
@@ -337,7 +347,7 @@ typedef struct UISControl_t {
     u32 NumLayers;                  // 0x04
     UISLayerT** Layers;             // 0x08
     u32 NumMaps;                    // 0x0C
-    UISMapT* Maps;                  // 0x10: a handler with EventID 0xFFFF links to control nNode
+    UISMapT* Maps;                  // 0x10: one with EventID UISMAP_LINK links to control nNode
 } UISControlT;
 LAYOUT_ASSERT(UISControlT, 0x14);
 
@@ -557,8 +567,8 @@ void UISInternalActivateControl(UISInfoT* pInfo, u8 bActivate, s32 iDir, UISCont
 void UISIdleProcess(UISInfoT* pInfo, u32 uEvent);
 void UISDrawObjects(UISInfoT* pInfo, s32 NumTicks);
 void UISProcessInternalEvents(UISInfoT* pInfo, UISStackInfoT* pStackInfo, int Channel, u32 Message,
-                              s32 nParam, void* pParam, u8 AllScreens);
-void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, s32 nParam, void* pParam, u8 AllScreens);
+                              u32 nParam, void* pParam, u8 AllScreens);
+void UISProcessEvent(UISInfoT* pInfo, s32 Channel, s32 Message, u32 nParam, void* pParam, u8 AllScreens);
 void UISGetActiveScreen(UISInfoT* pInfo, u16* pGroupID, u16* pScreenID);
 void UISSetScreenActive(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 u8 UISInternalUnloadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal);
@@ -579,26 +589,26 @@ u32 UISGetMemSize(u32 MaxScreens, u32 MaxPlugins, u32 MaxRateFncs, u32 MaxModals
 // Sends event EventID to node idxControl of a screen and the nodes it links to; *bIsControlActive
 // gets the node's UISControlInfoT.IsEnabled.
 s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl, u32 Channel,
-               u32 EventID, s32 nParam, s32* pParam, u8* bIsControlActive);
+               u32 EventID, u32 nParam, s32* pParam, u8* bIsControlActive);
 
 // UISUtils.c
-void UISProcessHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam);
-void UISDoHint(UISInfoT* pInfo, u32 Hint, s32 nParms, s32* pParam);
+void UISProcessHint(UISInfoT* pInfo, u32 Hint, u32 nParms, s32* pParam);
+void UISDoHint(UISInfoT* pInfo, u32 Hint, u32 nParms, s32* pParam);
 void UISMoveScreenDrawPosition(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iDir);
 UISControlInfoT* UISFindSiblingEnableControl(UISScreenT* pScreen, UISControlInfoT* pControlInfo);
-void UISStringFormat(u32 pScrData, UISStringT* pString, UISStringT* pFormatStr, s32 nParam,
+void UISStringFormat(UISScrDataT* pScrData, UISStringT* pString, UISStringT* pFormatStr, u32 nParam,
                      const UISParamT* pParam);
 void UISSetColorAdditive(f32 r, f32 g, f32 b, f32 a);
 void UISSetColorMultipler(f32 r, f32 g, f32 b, f32 a);
-// Returns a pointer to the float of pControlInfo that Action (a rate function's
-// AnimationData.iType) names.
-f32* UISGetActionPtrValue(s32 Action, UISControlInfoT* pControlInfo);
-// Runs pcEvent for node info pControlInfo with a call frame pushed on pStackInfo.
+// Returns a pointer to the float of pControlInfo that Action (a UIS_ACTION_ value) names;
+// MultiplerFactor.a for any other value.
+f32* UISGetActionPtrValue(u32 Action, UISControlInfoT* pControlInfo);
+// Runs a script of the node with info pControlInfo. Returns what UISStackProcess does.
 s32 UISExecuteFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo,
-                  UISStackInfoT* pStackInfo, u8* pcEvent, s32 nParam, s32* pParam, u32 nAppend,
+                  UISStackInfoT* pStackInfo, u8* pcEvent, u32 nParam, s32* pParam, u32 nAppend,
                   const s32* pAppend, u8 bUseChannel, s32 Channel, s32* pReturn);
-// A node's handler scripts for an event, by kind (plain with an ID, 0x8000); NULL for none.
-// The event is a u32 (callers pass it unmasked; each function masks it to 16 bits).
+// A node's scripts for an event of a node it links to and for an event of its own; NULL for none. Only the
+// low 16 bits of EventID count.
 u8* UISFindSubControlEventPC(UISControlT* pControl, u16 idxControl, u32 EventID);
 u8* UISFindEventPC(UISControlT* pControl, u32 EventID);
 u16 UISFindScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
@@ -606,7 +616,7 @@ u16 UISFindScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID);
 // Sends Message to the current screen, or to every screen when AllScreens is set; UISEVENT_UPDATE skips
 // a screen that waits to be unloaded (UISProcessInternalEvents's body).
 static inline void UIStudio_Send(UISInfoT* pInfo, UISStackInfoT* pStackInfo, u32 Channel, s32 Message,
-                                 s32 nParam, void* pParam, u8 AllScreens) {
+                                 u32 nParam, void* pParam, u8 AllScreens) {
     u32 idxScreen;
     u32 numScreens;
     UISScreenT* pScreen;
