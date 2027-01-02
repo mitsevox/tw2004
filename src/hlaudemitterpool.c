@@ -5,7 +5,7 @@
 #include "core/audtrack.h"
 #include "golfer.h"
 #include "unsorted/cull.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 static TAudEmitInst* CheckEmitterInstance(u8 instID);
 static void vec4flt_Zero3(f32* vec);

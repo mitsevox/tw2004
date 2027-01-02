@@ -3,7 +3,7 @@
 // keep data there.
 
 #include "core/goaram.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 ARAMState gARAMState;
 ARAMState* gpARAMState = &gARAMState;

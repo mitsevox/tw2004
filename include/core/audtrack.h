@@ -5,7 +5,7 @@
 #define CORE_AUDTRACK_H
 
 #include "core/audcontainers.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 // A voice's volume and pans.
 typedef struct TVocVolumes {
@@ -54,10 +54,10 @@ typedef enum EVocEndReason {
     VOC_END_STOLEN = 1          // another sound is taking it
 } EVocEndReason;
 
-// A voice of the sound engine (hlaudvoice.c's), wrapping one of startUp.c's hardware voices.
+// A voice of the sound engine (hlaudvoice.c's), wrapping one of AudHwVoice.c's hardware voices.
 typedef struct TVoice {
     TListDblLink link;          // 0x0    in one of its pool's lists (TVoCore.aLists)
-    u16  nHwVoice;              // 0x8    the startUp.c voice it plays on
+    u16  nHwVoice;              // 0x8    the AudHwVoice.c voice it plays on
     TVocFlags flags;            // 0xA
     u32  uRate;                 // 0xC    its playback rate, 16.16 fixed point; Voc_Render sends it
                                 //        times the track's pitch

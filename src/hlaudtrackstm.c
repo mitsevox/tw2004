@@ -3,7 +3,7 @@
 // Voices about to run out pause until more is in, and a stream that does not loop ends with silence.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 static void Stm_SendSilenceToVoices(void* pTrack);
 static void ResetStreamPerf(TPerf* pperf);

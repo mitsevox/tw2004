@@ -342,7 +342,7 @@ The fixes that come up most often. Each points to its full entry below.
   keeps them in saved registers; `t = g(); f(t, p->x, p->y);` calls first (FE_LogoDesign
   `FE_LogoDesign_LoadClut`, 76.2 -> 100).
 - **[verified] Shift the parameter once.** `(s16)(n >> 1)` written at three uses scored 90.7;
-  `n >>= 1;` then plain uses gave the original's `extsh` then `srawi`/`extsh.` (startUp `HwVoice_VolumeToDb`).
+  `n >>= 1;` then plain uses gave the original's `extsh` then `srawi`/`extsh.` (AudHwVoice `HwVoice_VolumeToDb`).
 - **[verified] A pointer local to a global struct**, `T* p = &gX; p->a++; ...`, can be what the
   original did even though the address could be reused anyway (PGATour `GameModeDriverPGATour_PrepareForTeeOff`, 80.5 -> 100
   with its other locals).
@@ -539,11 +539,11 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] `u32` bit-fields compile to EA's byte and halfword accesses** (`lbz`/`extrwi`/
   `rlwimi`/`stb`, and `lhz`/`sth` for a field that crosses a byte). A single `stw 0` over the whole
-  word needs a union with a `u32` member (startUp voice flags). A test written on the shifted value,
+  word needs a union with a `u32` member (AudHwVoice voice flags). A test written on the shifted value,
   `if (p->nAttack * 16 == 0)`, gives an in-place `rlwinm.` mask test where `== 0` gives `extrwi.`
-  (startUp `HwVoice_SetEnvelope`).
+  (AudHwVoice `HwVoice_SetEnvelope`).
 - **[verified] A `u8` return changes the epilogue order.** `return p != NULL;` as `int` restores r31
-  after the `srwi`; as `u8` before it, like the original (startUp `HwVoice_Acquire`).
+  after the `srwi`; as `u8` before it, like the original (AudHwVoice `HwVoice_Acquire`).
 
 - **[verified] `int` vs `s32` matters for parameters too.** PGATour `fn_800EE6A0(s32 nPlayer)` is
   exact; as `(int nPlayer)` it gives `addis r3, r4, 1; add r3, r3, r29` instead of the original's
@@ -639,7 +639,7 @@ The fixes that come up most often. Each points to its full entry below.
 
 ### Function calls and parameters
 
-- **[verified] A parameter's type moves saved registers, in the callee and in callers.** startUp
+- **[verified] A parameter's type moves saved registers, in the callee and in callers.** AudAram
   `AudDma_ToAram`: `u32 uLen` -> `int nLen` (98.75 -> 100). PGATour `GameModeDriverPGATour_SimCurrentTournament`: the callee's
   prototype `GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t)` -> `(s32)` fixed the CALLER (98.65 -> 100; `int` did not).
 - **[verified] A leftover argument can be an old value still in r4.** GameRound `GM_ClearDataForNewGame`:

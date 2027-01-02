@@ -2,7 +2,7 @@
 // in ARAM, which the movie's sound chunks fill as they are read from the disc.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 MovieSound gMovieSound;                 // the movie's two voices and their rings
 
