@@ -566,7 +566,7 @@ void Target_MoveBack(int PlayerID) {
 
 // Whether a ball may be placed at vec: in bounds, not in a free-drop area, on ground that takes a ball
 // (not water or the cup) and slopes less than 30 degrees. Anywhere like that on the tee box or the green
-// will do; elsewhere, no object, hazard or steep step may be near it.
+// will do. Elsewhere no hazard or steep step may be near it, nor, off the fairway and sand, an object.
 static u8 PlaceBall_IsValidDropLocation(f32* vec) {
     const TGD_MaterialInfo* pSurfaceInfo;
     f32          normal[4];
@@ -597,7 +597,8 @@ void PlaceBall_Set(int PlayerID, f32* targetPos) {
     }
 }
 
-// As placing the ball starts: stops the aim point and flags whether the ball can be placed at BPtargetPos.
+// As placing the ball starts: stops the aim point and flags whether the ball can be placed at BPtargetPos,
+// which is still the point as the last placing left it: PlaceBall_Set moves it to the ball afterwards.
 void PlaceBall_ResetMomentums(int PlayerID) {
     gPlayers[PlayerID].rotationTargetMomentum = 0.0f;
     gPlayers[PlayerID].distanceTargetMomentum = 0.0f;
@@ -656,7 +657,7 @@ u8 PlaceBall_UpdateMomentums(int PlayerID, f32 tappaScale) {
 
     if (GM_GetModeType() != GM_Practice_mode) {
         playerSurface = Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pCourse,
-                                                  gPlayers[PlayerID].BPtargetPos);
+                                                       gPlayers[PlayerID].BPtargetPos);
         switch (playerSurface != NULL ? playerSurface->lieID : SURFCLASS_NONE_e) {
         case SURFCLASS_TEE_e:
         case SURFCLASS_FAIRWAY_e:
