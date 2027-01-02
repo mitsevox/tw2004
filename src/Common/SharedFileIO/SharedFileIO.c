@@ -212,8 +212,9 @@ SFIOErrorE SFIORecoverUnMountStart(SFIODeviceE eDevice, SFIOProcessE* pProcess) 
 }
 
 // The validators, one for each kind of step. _SFIOValidateNoAction, for when no step runs, lets every error
-// through. The others list the steps they are for and the errors those may end with: one of those goes through
-// as it is, any other becomes SFIO_ERROR_UNEXPECTEDERROR, and a step not listed gives SFIO_ERROR_INTERNAL.
+// through. The others list the steps they are for and the errors those may end with: one of those goes
+// through as it is, any other becomes SFIO_ERROR_UNEXPECTEDERROR, and a step not listed gives
+// SFIO_ERROR_INTERNAL.
 
 static SFIOErrorE _SFIOValidateNoAction(SFIOErrorE eError, SFIOProcessE eProcess, int iResult) {
     return eError;
