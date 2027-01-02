@@ -151,18 +151,18 @@ order	area	file	task	scope	state
 148	The round	HoleScore.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_Vec3Sub	open
 149	The round	HoleScore.c	whole-file review	the whole file	open
 150	The round	GameHoleContests.c	pass	the whole file	done
-151	The round	GameMessages.c	pass	the whole file	open
+151	The round	GameMessages.c	pass	the whole file	done
 152	The round	GameRound.c	chunk 1/2	GM_Vec4Sub .. GM_UserHasEagledHole	open
 153	The round	GameRound.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendMessage31	open
 154	The round	GameRound.c	whole-file review	the whole file	open
-155	The round	GameUI.c	pass	the whole file	open
-156	The round	GameEffects.c	pass	the whole file	open
+155	The round	GameUI.c	pass	the whole file	done
+156	The round	GameEffects.c	pass	the whole file	done
 157	The round	GameMode.c	chunk 1/2	GameManager_StrippedFn .. GM_ShowPostShotAnimation	open
 158	The round	GameMode.c	chunk 2/2	GM_ShowPostShotCrowdFlyby .. GUI_ToggleMulligan	open
 159	The round	GameMode.c	whole-file review	the whole file	open
 160	Game modes	GameMode6.c	pass	the whole file	done
 161	Game modes	GameMode_Practice.c	pass	the whole file	done
-162	Game modes	GameMode26.c	pass	the whole file	open
+162	Game modes	GameMode26.c	pass	the whole file	done
 163	Game modes	GameModeDriverPGATour.c	chunk 1/2	GameModeDriverPGATour_Init .. GameModeDriverPGATour_GoToPlayoff	open
 164	Game modes	GameModeDriverPGATour.c	chunk 2/2	GM_PgaTourMode_GetNEvents .. GameModeDriverPGATour_GetUsersCurrentEventID	open
 165	Game modes	GameModeDriverPGATour.c	whole-file review	the whole file	open
@@ -182,10 +182,10 @@ order	area	file	task	scope	state
 179	Game modes	GameMode_Battle.c	pass	the whole file	done
 180	Game modes	GameMode12.c	pass	the whole file	done
 181	Game modes	GameMode_Skins.c	pass	the whole file	done
-182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	open
+182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	done
 183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	done
-184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	open
-185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	open
+184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	done
+185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	done
 186	Game modes	PlayNowMode.c	chunk 1/2	PlayNow_Init .. PlayNow_GetMedal	open
 187	Game modes	PlayNowMode.c	chunk 2/2	PlayNow_IsSpeedGolf .. PlayNow_SendMessage18	open
 188	Game modes	PlayNowMode.c	whole-file review	the whole file	open
@@ -193,8 +193,8 @@ order	area	file	task	scope	state
 190	Game modes	GameMode8.c	chunk 2/3	SpeedGolfPoints_ScoreHoleResult .. SpeedGolf_HoleOverInit	open
 191	Game modes	GameMode8.c	chunk 3/3	SpeedGolf_HoleOverUpdate .. SpeedGolf_Vec4Sub	open
 192	Game modes	GameMode8.c	whole-file review	the whole file	open
-193	Game modes	GameMode_SkillZoneTimed.c	pass	the whole file	open
-194	Game modes	GameMode22.c	pass	the whole file	open
+193	Game modes	GameMode_SkillZoneTimed.c	pass	the whole file	done
+194	Game modes	GameMode22.c	pass	the whole file	done
 195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	done
 196	Career	Calendar.c	pass	the whole file	done
 197	Career	LadderMap.c	pass	the whole file	done
@@ -389,6 +389,7 @@ order	area	file	task	scope	state
 381	Front end and UI	FE_MessageTable.c	chunk 7/8	GM_vSetCustomRoundSlot .. GM_vGbaIsLinkFailed	open
 382	Front end and UI	FE_MessageTable.c	chunk 8/8	GM_vGbaResumeLink .. MC_CallActionFnSave	open
 383	Front end and UI	FE_MessageTable.c	whole-file review	the whole file	open
+391	Front end and UI	FE_TrophyRoom.c	pass	the whole file	done
 384	Front end and UI	uiProcessInterface.c	pass	the whole file	open
 385	Unplaced	unsorted/sweep_8003944C.c	fold	prove its file and fold it in	done
 386	Unplaced	unsorted/sweep_80095780.c	fold	prove its file and fold it in	done

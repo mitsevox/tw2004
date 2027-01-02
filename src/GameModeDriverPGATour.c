@@ -259,7 +259,8 @@ static void GameModeDriverPGATour_EndGame(void) {
             Tour_CurrentEvent(nPlayer)->nUserRankType = 1;
         }
     }
-    gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent].nUserScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, 0, 1);
+    gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent].nUserScore
+            = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, 0, 1);
     if (gpSaveData[nPlayer].tour.nRound + 1 >=
         GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent)) {
         GameModeDriverPGATour_EndTournament(0);
@@ -331,8 +332,8 @@ PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void) {
     return &gPgaWinInfo;
 }
 
-// After a tournament the player won (called by EndTournament): the end-of-tournament movies go on
-// GUI queue 5. The first tour win gets 31; a major (Tournament.bIsAMajor) gets 8 once three majors
+// After a tournament the player won (called by EndTournament): the end-of-tournament movies are
+// queued. The first tour win gets 31; a major (Tournament.bIsAMajor) gets 8 once three majors
 // are won, else one of 27..30 at random; otherwise tournaments 9 and 8 have their own (9 and 10).
 // Nothing when the win info says the player did not place.
 static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
@@ -342,7 +343,7 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
     int nWins;
     if (gPgaWinInfo.bPlaced == 1) {
         if (GameModeDriverPGATour_GetNumEventsWon() == 0) {
-            GUI_QueueMessage(5, 31, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 31, 0, 0);
         }
         if (p->bIsAMajor) {
             nWins = 0;
@@ -352,14 +353,14 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
                 }
             }
             if (nWins >= 3) {
-                GUI_QueueMessage(5, 8, 0, 0);
+                GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 8, 0, 0);
             } else {
-                GUI_QueueMessage(5, (Misc_RandFunc(RANDOM_PRESENTATION) & 3) + 27, 0, 0);
+                GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, (Misc_RandFunc(RANDOM_PRESENTATION) & 3) + 27, 0, 0);
             }
         } else if (gpSaveData[nPlayer].tour.nEvent == 9) {
-            GUI_QueueMessage(5, 9, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 9, 0, 0);
         } else if (gpSaveData[nPlayer].tour.nEvent == 8) {
-            GUI_QueueMessage(5, 10, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 10, 0, 0);
         }
     }
 }
@@ -981,7 +982,8 @@ void GameModeDriverPGATour_GetCurrentEventLeader(char* pDst) {
 // argument is 1 unless the leader is the player).
 int GameModeDriverPGATour_GetCurrentLeaderScore(void) {
     s32 nLeader = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, 0);
-    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nLeader, GM_PgaTourSim_IsEntrantUser(0, nLeader) == 0);
+    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nLeader, GM_PgaTourSim_IsEntrantUser(0, nLeader)
+                                                       == 0);
 }
 
 // Tournament i's first prize (the winner's share) as money text into pDst (no "$"): in the bracket

@@ -331,7 +331,8 @@ static void GameModeBestBall_EndGame(void) {
                             if (gpSaveData[userID].bActive) {
                                 EASBio_SetCurrentGameWon(1);
                                 if (playerscore) {
-                                    GUI_QueueMessage(0, 0x76, playerscore, userID);
+                                    GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_BEST_BALL,
+                                                            playerscore, userID);
                                 }
                                 GM_Earnings_AwardMoney(player, totalearned, NULL);
                             }

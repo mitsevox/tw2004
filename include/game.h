@@ -33,7 +33,7 @@ typedef struct ReplayBuffer {
     s32  nNumTrophyMessages;    // 0x15234
     s32  nNumUnlockMessages;    // 0x15238
     s32  nNumGolferUnlockMessages;  // 0x1523C
-    s32  nNumUnshownMessages;   // 0x15240
+    s32  nNumMovieMessages;     // 0x15240
     s32  nNumTourAwardMessages; // 0x15244
     s32  nNumMedalMessages;     // 0x15248
     s32  nNumQueue8Messages;    // 0x1524C
@@ -160,13 +160,13 @@ void fn_80062B70(void);
 void fn_80062B74(int nPlayer);
 void fn_80062B78(int nPlayer);
 void GUI_UpdateShotUIData(void);
-void fn_80062C5C(void);
+void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
 void fn_80062CB0(int a, u8 b);
-void fn_80062CE0(u8 a);
-void fn_80062D0C(int nPlayer);
-void GameMsg_Send2Ints(int nMsg, int nA, int nB);    // send message nMsg with two values (GameMsg_Send2)
-void GameMsg_SendInt(int nMsg, int nValue);        // send message nMsg with one value (GameMsg_Send1)
+void GUI_ShowReplayLogo(u8 show);
+void GUI_HidePostShotUI(int PlayerID);
+void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
+void GameMsg_SendInt(int nMsg, int nValue);
 void fn_80062B84(int a);
 
 // The hole's weather (weather.c): a flag for each kind (0x8 is not used).
@@ -419,14 +419,26 @@ s32   HoleContest_GetWinnerShotKind(void);          // HOLECONTEST_SHOT_*
 
 // GameEffects.c: slow motion, the GameBreaker (letterbox), the heartbeat rumble.
 
+#define GB_LETTERBOX_HEIGHT 0.15f   // of an open letterbox's bars, as a fraction of the screen
+
 // How the GameBreaker that is up started (GameEffects.nGBType).
 typedef enum GameBreakerType_e {
-    GB_SCRIPTED = 0,            // before the shot, by a situation script or a target game (GB_START:
-                                // GameEffects_ScriptedGameBreakerTrigger, ..._TargetGameBreakerTrigger)
-    GB_PREDICTED = 1            // while the ball flies (GameEffects_InFlightGameBreakerTrigger)
+    GB_SCRIPTED = 0,            // before the shot, by a situation script or a target game
+    GB_PREDICTED = 1            // while the ball flies, by a situation script
 } GameBreakerType_e;
 
-// The effects state (0x58 bytes):
+// What a scripted GameBreaker is for. Each has an entry on the special HUD (GUI_SPUD_GAMEBREAKER); the
+// situation scripts can name others.
+typedef enum GameBreakerTrigger_e {
+    GB_TRIGGER_LOW_ROUND = 12,      // the course's lowest round
+    GB_TRIGGER_PAR5_IN_TWO = 14,    // the green of a par 5 in two
+    GB_TRIGGER_LONGEST_PUTT = 15,   // the course's longest putt
+    GB_TRIGGER_LAST_CAPTURE = 17,   // the last target a player needs in the capture game
+    GB_TRIGGER_LAST_IN_HORSE = 22,  // everyone else is out
+    GB_TRIGGER_LAST_TARGET = 23,    // the last target to hit
+    NUM_GB_TRIGGERS = 24
+} GameBreakerTrigger_e;
+
 typedef struct GameEffects {
     u8   bSlowMo;               // 0x00  super slow motion is on
     u8   unk1[3];
@@ -434,86 +446,71 @@ typedef struct GameEffects {
     u8   unk8;
     u8   bSpeedyTime;           // 0x09  double speed for fSpeedyTime seconds (nothing sets it)
     u8   unkA[2];
-    f32  fSpeedyTime;           // 0x0C  seconds left of it
-    u8   bDoubleTime;           // 0x10  double speed: twice the physics ticks (gocamscripts.c)
-    u8   bHalfTime;             // 0x11  half speed: half the ticks, the slow frames counted in nSlowFrames
-    u8   bGameBreaker;          // 0x12  the letterbox is up
+    f32  fSpeedyTime;           // 0x0C
+    u8   bDoubleTime;           // 0x10  the game runs at double speed
+    u8   bHalfTime;             // 0x11  the game runs at half speed
+    u8   bGameBreaker;          // 0x12  a GameBreaker is up
     u8   unk13;
-    s32  nGBType;               // 0x14  how it started (GameBreakerType_e)
+    s32  nGBType;               // 0x14  a GameBreakerType_e
     u8   bClosing;              // 0x18  the letterbox is closing
     u8   bBallHit;              // 0x19  a scripted GameBreaker's ball has been hit
-                                //       (GameEffects_ScriptedGameBreakerBallHitTrigger): its letterbox
-                                //       is drawn from then on (GameEffects_RenderScriptedGB)
     u8   unk1A[2];
     f32  fGBTime;               // 0x1C  seconds the letterbox has been opening (or left closing)
     u8   unk20[4];
-    f32  fPreHitTime;           // 0x24  a scripted GameBreaker: seconds spent waiting for the ball to be hit,
-                                //       which run down again (from 0.8 at most) once it is
-    s32  nSlowFrames;           // 0x28  frames at the slow rate
+    f32  fPreHitTime;           // 0x24  seconds a scripted GameBreaker waited for the hit, running down after
+                                //       it; nothing else reads it
+    s32  nSlowFrames;           // 0x28  frames of half time so far
     s32  nSlowFrameInterval;    // 0x2C  the ball moves on every so many of them (2)
     s32  nPlayer;               // 0x30  whose shot
     u8   unk34[8];
-    u8   bSpinWindowDone;       // 0x3C
+    u8   bSpinWindowDone;       // 0x3C  the player can no longer put spin on the ball
     u8   unk3D[3];
     s32  nRumbleFrames;         // 0x40
-    u8   bRumble;               // 0x44
-    u8   nHeartbeats;           // 0x45
+    u8   bRumble;               // 0x44  a heartbeat's rumble is on
+    u8   nHeartbeats;           // 0x45  heartbeats counted in this GameBreaker
     u8   bPaused;               // 0x46
     u8   bPostGBNegLine;        // 0x47  nPostGBNegLine is kept
-    u16  nPostGBNegLine;        // 0x48  the commentary line to play when a scripted GameBreaker
-                                //       ends without doing it
+    u16  nPostGBNegLine;        // 0x48  the commentary line for a scripted GameBreaker that fails
     u8   bPostGBLine;           // 0x4A  nPostGBLine is kept
     u8   unk4B;
-    u16  nPostGBLine;           // 0x4C  the commentary line to play when a predicted GameBreaker
-                                //       ends, or a scripted one that worked
-    u8   bPostGBCrowdLevel;     // 0x4E  nPostGBCrowdLevel is kept (set and cleared, never read)
-    u8   nPostGBCrowdLevel;     // 0x4F  the crowd reaction (Gaud_InitCrowdReactionSound) to play
-                                //       when a scripted GameBreaker ends without doing it
-    u32  uFlags;                // 0x50  bit 0x4000: an eagle on a par 5 counts
-    f32  fUITimeFactor;         // 0x54  1 at setup; set by UI command 157 (GM_vSetUITimeFactor);
-                                //       nothing reads it
+    u16  nPostGBLine;           // 0x4C  the commentary line for a GameBreaker that comes off
+    u8   bPostGBCrowdLevel;     // 0x4E  nPostGBCrowdLevel is kept (never read)
+    u8   nPostGBCrowdLevel;     // 0x4F  the crowd reaction for a scripted GameBreaker that fails
+    u32  uTriggers;             // 0x50  a bit for what a scripted GameBreaker is for (GameBreakerTrigger_e)
+    f32  fUITimeFactor;         // 0x54  the UI sets it (GM_vSetUITimeFactor); never read
 } GameEffects;
 LAYOUT_ASSERT(GameEffects, 0x58);
 
 extern GameEffects gGameEffects;
 
-int  GameEffects_IsScriptedGameBreaker(int nPlayer);          // the putt about to be played is a big one
-                                                              // (GameEffects.c)
-u8   GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext);
-u8   GameEffects_SkipOtherCommentary(void);
-void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason);
-void GameEffects_InFlightGameBreakerTrigger(int nPlayer);
-GameEffects* GameEffects_ResetGameEffectTimeSettings(void);
-void GameEffects_ResetGameEffectSettings(void);
-f32  GameEffects_GetLetterboxHeight(void);
-int  GameEffects_BallUpdatesThisFrame(int nPlayer);   // the ball's physics steps this frame
-void GameEffects_TargetGameBreakerTrigger(int nPlayer);
-void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer);
-void GameEffects_EndGameBreaker(int nPlayer);
-void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate);
-f32  GameEffects_FieldOfViewChange(void);                 // the GameBreaker's field-of-view change
-u8   GameEffects_IsSlowDownSwingOn(int nPlayer);         // super slow motion is on (nPlayer unused)
-void GameEffects_Pause(int a);                // pause or resume a GameBreaker
 void GameEffects_InitGameEffectSettings(void);
+void GameEffects_ResetGameEffectSettings(void);
+void GameEffects_ResetGameEffectTimeSettings(void);
 f32  GameEffects_AdjustTimeRate(f32 fFrameTime);
+int  GameEffects_BallUpdatesThisFrame(int playerID);
+void GameEffects_ScriptedGameBreakerTrigger(int playerID, int triggerType);
+void GameEffects_TargetGameBreakerTrigger(int nPlayer);
+void GameEffects_ScriptedGameBreakerBallHitTrigger(int playerID);
+u8   GameEffects_IsScriptedGameBreaker(int playerID);
+void GameEffects_InFlightGameBreakerTrigger(int playerID);
+void GameEffects_EndGameBreaker(int playerID);
 void GameEffects_RenderGameBreakerEffects(void);
-f32  GameEffects_DepthOfFieldChange(f32 fCurDof);
-u8   GameEffects_SimulateBall(int nPlayer);
-void GameEffects_SpinWindowDone(int nPlayer);
-void GameEffects_UpdateGameEffects(int nPlayer);
-void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
-u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c: the letterbox is up
+f32  GameEffects_FieldOfViewChange(void);
+f32  GameEffects_DepthOfFieldChange(f32 curDOF);
+u8   GameEffects_SimulateBall(int playerID);
+void GameEffects_SpinWindowDone(int playerID);
+u8   GameEffects_IsSlowDownSwingOn(int playerID);
+void GameEffects_SetSuperSlowMo(u8 on, f32 amount, int ePlayerID);
+void GameEffects_UpdateGameEffects(int PlayerID);
+void GameEffects_VibrateControllerForHeartbeat(int PlayerID);
+u8   GameEffects_SkipOtherCommentary(void);
+u8   GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted);
+void GameEffects_Pause(u8 pauseOn);
+f32  GameEffects_GetLetterboxHeight(void);
+u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c
 u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
-void GameEffects_SendMessage50(void);
-void GameEffects_ClearSingleStep(void);
-u8   GameEffects_IsSingleStepPending(void);
-u8   GameEffects_IsFixedTimeStepOn(void);
-u8   GM_IsPuttForLead(int nPlayer);          // the mode's pfnIsPuttForLead answer for the player
-u8   GameEffects_StartOfSlowMoFrame(void);
-u8   GameEffects_IsHalfTimeOn(void);
-void GameEffects_Vec3Sub(f32* pA, f32* pB, f32* pOut);   // out = a - b
 int  GM_GotoNextSelectedHole(void);
 void GM_EndOfGolferTurn(int nPlayer);
 void GM_BallHit(int nPlayer);
@@ -586,35 +583,112 @@ void GM_SetupDefaultProfile(void);
 void GM_BuildRandom18(void);
 
 // GameUI.c
+
+// The HUD's views.
+#define GUI_VIEW_FULL_SCREEN 1
+#define GUI_VIEW_PLAYER1     2      // split screen
+#define GUI_VIEW_PLAYER2     3
+
+// What the HUD says when a shot or hole is over (GUI_StartPostShotUI).
+typedef enum GUI_PostShotMessage {
+    GUI_POST_SHOT_YARDAGE = 1,              // how far the ball went
+    GUI_POST_SHOT_OUT_OF_BOUNDS = 2,
+    GUI_POST_SHOT_STROKE_LIMIT = 3,         // the ball is picked up
+    GUI_POST_SHOT_HOLE_IN_ONE = 4,
+    GUI_POST_SHOT_ALBATROSS = 5,
+    GUI_POST_SHOT_EAGLE = 6,
+    GUI_POST_SHOT_BIRDIE = 7,
+    GUI_POST_SHOT_PAR = 8,
+    GUI_POST_SHOT_BOGEY = 9,
+    GUI_POST_SHOT_DOUBLE_BOGEY = 10,
+    GUI_POST_SHOT_TRIPLE_BOGEY = 11,
+    GUI_POST_SHOT_OVER_PAR = 12,            // any other score, as strokes over par
+    GUI_POST_SHOT_WATER = 13,
+    GUI_POST_SHOT_GOLFERS_TIED = 14,
+    GUI_POST_SHOT_CONCEDED = 15,
+    GUI_POST_SHOT_QUEUED_MESSAGES = 16,     // queued messages wait and no display is up
+    GUI_POST_SHOT_SHOT_CLOCK1 = 17,         // online: the shot clock ran out on the player, once
+    GUI_POST_SHOT_SHOT_CLOCK2 = 18,         // ...twice
+    GUI_POST_SHOT_SHOT_CLOCK3 = 19          // ...three times, which loses the hole
+} GUI_PostShotMessage;
+
+// The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
+typedef enum GUI_MessageQue_t {
+    GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
+    GUI_QUEUE_RECORD = 1,           // a record (2 the course's best, 4 the all-time best) or a hole
+                                    // contest's result
+    GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
+    GUI_QUEUE_UNLOCK = 3,           // a course or another reward
+    GUI_QUEUE_GOLFER_UNLOCK = 4,    // the golfer
+    GUI_QUEUE_MOVIE = 5,            // movies for a tour win or a region's final; never shown
+    GUI_QUEUE_TOUR_AWARD = 6,       // a PGA TOUR award
+    GUI_QUEUE_MEDAL = 7,            // a Play Now challenge's medal
+    GUI_QUEUE8 = 8,                 // never used
+    GUI_QUEUE9 = 9,                 // never used
+    GUI_QUEUE_EVENT_WON = 10,       // a real-time event is won
+    GUI_QUEUE_LADDER = 11           // a region's final is won
+} GUI_MessageQue_t;
+
+// GUI_QUEUE_PRIZE's messages for what a mode pays. The goals' own are in the earnings table.
+#define GUI_PRIZE_TOUR_CARD      99     // plus the TOUR card level reached
+#define GUI_PRIZE_STROKE_PLAY    106
+#define GUI_PRIZE_MATCH_PLAY     107    // the other head-to-head modes too
+#define GUI_PRIZE_SKINS          108
+#define GUI_PRIZE_LADDER         110
+#define GUI_PRIZE_GOLD_MEDAL     111    // a real-time event too
+#define GUI_PRIZE_SILVER_MEDAL   112
+#define GUI_PRIZE_BRONZE_MEDAL   113
+#define GUI_PRIZE_SURFACE_POINTS 115    // the hole's points, in the mode that pays for surfaces hit
+#define GUI_PRIZE_HOLE_IN_ONE    116
+#define GUI_PRIZE_STABLEFORD     117
+#define GUI_PRIZE_BEST_BALL      118
+
+// GUI_QUEUE_RECORD's messages from here up are the hole contests' results, below it records.
+#define GUI_RECORD_LONGEST_DRIVE_CONTEST  10
+#define GUI_RECORD_CLOSEST_TO_PIN_CONTEST 11
+
+// GAMEMSG_SCORECARD's first value.
+typedef enum GUI_ScoreCardType_t {
+    GUI_SCORECARD_END_OF_HOLE = 1,
+    GUI_SCORECARD_END_OF_GAME = 2
+} GUI_ScoreCardType_t;
+
+// The contest a hole's intro is about.
+typedef enum GUI_HoleContest {
+    GUI_HOLE_CONTEST_LONGEST_DRIVE = 0,
+    GUI_HOLE_CONTEST_CLOSEST_TO_PIN = 1,
+    GUI_HOLE_CONTEST_HOLE_IN_ONE = 2
+} GUI_HoleContest;
+
 void GUI_Init(void);
 void GUI_DeInit(void);
-void GUI_ShowToggleFullScreenUI(u8 b);                 // show or hide the HUD on the single screen
-void GUI_ShowTogglePlayer1UI(u8 b);
-void GUI_ShowTogglePlayer2UI(u8 b);
-void GUI_ToggleUI(int nPlayer, u8 b);    // show or hide a player's HUD
-void GUI_HideAllToggleUI(void);                 // hide every HUD
-u8   GUI_UIVisible(int nPlayer);
-void GUI_PauseMenuClosed(void);
-u8   GUI_IsPauseMenuOpen(void);
-void GUI_StartPostShotUI(int nMsg, int nPlayer, f32 f);
-void GUI_FlagPostShotRequest(void);
-void GUI_AdvancePostShotUI(int nPlayer);
-void GUI_HideAllHelpTips(void);
-u8   GUI_IsPostShotUIAnimating(int nPlayer);          // whether a message or screen still holds the player
-u8   GUI_IsPausedOrPostShotUIAnimating(int nPlayer);
-void GUI_QueueMessage(u32 nQueue, int a, int b, int c);    // add an item to a display queue
-void GUI_GolfersTiedUIMessage(void);
-u8   GUI_GetUIMessageQued(void);                 // whether a queued item, message or deferred screen waits
-u8   GUI_CheckMessageQue(void);                 // the display pump; nonzero while anything is showing
-u8   GUI_ScoreCardUp(void);
-void GUI_BetweenHolesScorecard(u8 bHuman);            // opens the end-of-hole screen, or defers it
-void GUI_SetEndOfHolePending(void);
-void GUI_EndOfGameScorecard(u8 bHuman);            // opens the end-of-round screen, or defers it
-void GUI_SendButtonHeld(int nPlayer);
+void GUI_ShowToggleFullScreenUI(u8 show);
+void GUI_ShowTogglePlayer1UI(u8 show);
+void GUI_ShowTogglePlayer2UI(u8 show);
+void GUI_ToggleUI(int PlayerID, u8 show);
+void GUI_HideAllToggleUI(void);
+u8   GUI_UIVisible(int PlayerID);
 void GUI_OpenPauseMenu(void);
 void GUI_SetEndOfGamePending(void);
-void GUI_PostShotUIStart(int i);
-void GUI_PostShotUIFinished(int i);
+void GUI_PauseMenuClosed(void);
+u8   GUI_IsPauseMenuOpen(void);
+void GUI_StartPostShotUI(int type, f32 yardage, int PlayerID);
+void GUI_FlagPostShotRequest(void);
+void GUI_AdvancePostShotUI(int PlayerID);
+void GUI_HideAllHelpTips(void);
+void GUI_PostShotUIStart(int nDisplay);
+u8   GUI_IsPostShotUIAnimating(int PlayerID);
+void GUI_PostShotUIFinished(int nDisplay);
+u8   GUI_IsPausedOrPostShotUIAnimating(int nPlayer);
+void GUI_QueUIMessageMessage(GUI_MessageQue_t messageType, int param1, int param2, int param3);
+void GUI_GolfersTiedUIMessage(void);
+u8   GUI_GetUIMessageQued(void);
+u8   GUI_CheckMessageQue(void);
+u8   GUI_ScoreCardUp(void);
+void GUI_BetweenHolesScorecard(u8 bModeCard);
+void GUI_SetEndOfHolePending(void);
+void GUI_EndOfGameScorecard(u8 bModeCard);
+void GUI_SendButtonHeld(int nController);
 
 // What GUI_ShowCaddieTipWindow shows.
 #define CADDIETIP_FULL  1       // the full tip in its window, which holds the swing until it closes
@@ -639,125 +713,146 @@ typedef enum CaddieTip_StringIndex_t {
     CADDIETIP_TEXT_FLOP_SHOT = 30
 } CaddieTip_StringIndex_t;
 void GUI_ShowCaddieTipWindow(u8 show, int textID);
-void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its gControllerPulled mark
-
-// The display state (GameUI.c's data; GameMessages.c uses some of it). Twelve
-// queues of display items, each with its count; the pump shows the newest item of the first
-// non-empty queue.
-typedef struct UIQueueItem {
-    s32  nMessage;              // 0x0  what to show; the numbers depend on the queue
-    s32  nValue;                // 0x4  the money, the record place or a variant
-    s32  nProfile;              // 0x8  the save profile it is for
-} UIQueueItem;
-
-#define UI_QUEUE_LEN 10         // items a display queue holds
-
-extern UIQueueItem gPrizeMessages[UI_QUEUE_LEN]; // queue 0 (count gNumPrizeMessages)
-extern UIQueueItem gRecordMessages[UI_QUEUE_LEN]; // queue 1 (gNumRecordMessages)
-extern UIQueueItem gTrophyMessages[UI_QUEUE_LEN]; // queue 2 (gNumTrophyMessages)
-extern UIQueueItem gUnlockMessages[UI_QUEUE_LEN]; // queue 3 (gNumUnlockMessages)
-extern UIQueueItem gGolferUnlockMessages[UI_QUEUE_LEN]; // queue 4 (gNumGolferUnlockMessages)
-extern UIQueueItem gUnshownMessages[UI_QUEUE_LEN]; // queue 5 (gNumUnshownMessages), no duplicates
-extern UIQueueItem gTourAwardMessages[UI_QUEUE_LEN]; // queue 6 (gNumTourAwardMessages)
-extern UIQueueItem gMedalMessages[UI_QUEUE_LEN]; // queue 7 (gNumMedalMessages)
-extern UIQueueItem gQueue8Messages[UI_QUEUE_LEN]; // queue 8 (gNumQueue8Messages)
-extern UIQueueItem gQueue9Messages[UI_QUEUE_LEN]; // queue 9 (gNumQueue9Messages)
-extern UIQueueItem gEventWonMessages[UI_QUEUE_LEN]; // queue 10 (gNumEventWonMessages)
-extern UIQueueItem gLadderMessages[UI_QUEUE_LEN]; // queue 11 (gNumLadderMessages)
-extern u8          gControllerPulled[9];        // per controller: pulled out (GameMessages.c)
-
-extern u8  gbUnreadUIFlag;
-extern u8  gbEndOfHolePending;              // a next hole is pending (end-of-hole screen)
-extern u8  gbEndOfGamePending;              // the round's end is pending (end-of-round screen)
-extern s32 gUnreadUICount;
-extern s32 gNumLadderMessages;
-extern s32 gNumEventWonMessages;
-extern s32 gNumQueue9Messages;
-extern s32 gNumQueue8Messages;
-extern s32 gNumMedalMessages;
-extern s32 gNumTourAwardMessages;
-extern s32 gNumUnshownMessages;
-extern s32 gDeferredPostShotMessage;
-extern s32 gNumGolferUnlockMessages;
-extern s32 gNumUnlockMessages;
-extern s32 gNumTrophyMessages;
-extern s32 gNumPrizeMessages;
-extern s32 gNumRecordMessages;
-extern u8  gbMessageQueueHeld;
-extern u8  gbCaddieTipWindowClosed;
-extern u8  gbCaddieTipWindowOpen;
-extern u8  gbUIMessage83Deferred;
-extern u8  gbUIMessage80Deferred;
-extern u8  gbHumanEndOfGameCardDeferred;
-extern u8  gbEndOfGameCardDeferred;
-extern u8  gbHumanEndOfHoleCardDeferred;
-extern u8  gbEndOfHoleCardDeferred;
-extern u32 gUnreadPlayer2HudToggleFrame;    // frame counts when the HUDs last changed
-extern u32 gUnreadPlayer1HudToggleFrame;
-extern u32 gUnreadFullScreenHudToggleFrame;
-extern u8  gbUnreadHudFlag1;
-extern u8  gbUnreadHudFlag2;
-extern u8  gbUnreadHudFlag3;
-extern u8  gbPlayer2HudVisible;             // the HUD on screen 3 (split screen, player 2)
-extern u8  gbPlayer1HudVisible;             // the HUD on screen 2 (split screen, player 1)
-extern u8  gbFullScreenHudVisible;          // the HUD on the single screen
-extern u8  gbAwardUIAnimating;
-extern u8  gbPostShotUIRequested;
-extern u8  gPostShotUIAnimating[3];
-extern u8  gbPauseMenuOpen;
-
-// GameMessages.c
 void GUI_ShowChallengeIntro(int nGroup);
 void GUI_ShowRealtimeEventIntro(int nGroup);
 void GUI_ShowHoleContestIntro(int nContest);
-u8   GUI_IsCaddieTipWindowOpen(void);
-u8   GUI_IsEndGameUiShowing(void);
-void GUI_DetectControllerPull(void);
-u8   GUI_AreTrophysOrRecordsQueued(void);
-u8   GUI_IsAwardUIAnimating(void);
-void GameMsg_Send3Ints(int nMsg, int nA, int nB, int nC);      // send a message with three ints
-void GUI_UpdateUIData6(void);
-void GUI_UpdateUIData4(void);
-void GUI_ToggleTapin(int bShow);
-void GUI_ShowLadderMessage(int nA, int nB, int nC);
-void GUI_ShowEventWonMessage(int nA, int nB, int nC);
-void GUI_ShowQueue9Message(int nA, int nB, int nC);
-void GUI_ShowQueue8Message(int nA, int nB, int nC);
-void GUI_ShowMedalMessage(int nA, int nB, int nC);
-void GUI_ShowTourAwardMessage(int nA, int nB, int nC);
-void GUI_ShowGolferUnlockMessage(int nA, int nB, int nC);
-void GUI_ShowUnlockMessage(int nA, int nB, int nC);
-void GUI_ShowRecordMessage(int nA, int nB, int nC);
-void GUI_ShowTrophyMessage(int nA, int nB, int nC);
-void GUI_ShowPrizeMessage(int nA, int nB, int nC);
-// A GameMsg_SetPending bit: show the pending value, a GUI_SpecialHudStats_t, on the special HUD.
-#define GAMEMSG_PENDING_SPECIAL_HUD 0x20
-void GameMsg_SetPending(int nBits);
-void GameMsg_SetPendingValue(int nValue);
-void GameMsg_Send(int nMsg);             // send a message with no values
-void GameMsg_Send1(int nMsg, u32 uFloats, void* pA);    // one value; uFloats bit 0: a float
-void GameMsg_Send2(int nMsg, u32 uFloats, void* pA, void* pB);
-void GameMsg_Send3(int nMsg, u32 uFloats, void* pA, void* pB, void* pC);   // three values; uFloats bit n: a
-                                                                           // float
-void GameMsg_Send5(int nMsg, u32 uFloats, void* pA, void* pB, void* pC, void* pD, void* pE);   // five values
-void GameMsg_SendString(int nMsg, char* pStr);  // send a message with a string
-u8   GUI_IsFadingToBlack(void);
-// Message 0x42.
-void GUI_UpdateLongDriveScore(int nPlayer, int nScore, int nLength, int nKind, int nValue5, int nValue7,
-                              int nPoints, f32 fValue6);
-void GUI_SendLongDriveVariant(int nVariant);                // message 89 with a value
-void GUI_SendLongDriveText(char* pStr);           // message 90 with a string
 void GUI_CaddieTipWindowIsOpen(void);
+u8   GUI_IsCaddieTipWindowOpen(void);
 void GUI_CaddieTipWindowClosed(void);
-void GUI_MoveTargetInfo(int nX, int nY, int nPlayer);
-void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches,
-                          f32 fPowerPercent);
+u8   GUI_IsEndGameUiShowing(void);
+void GUI_MoveTargetInfo(int x, int y, int PlayerID);
+void GUI_UpdateTargetInfo(f32 yardage, f32 elevfeet, f32 elevinches, f32 powerpercent, int PlayerID);
 void GUI_ShowLessonText(int nText);
+void GUI_DetectControllerPull(void);
+void GUI_OnControllerPresent(int nController);
 void GUI_ClearControllersPulled(void);
+u8   GUI_AreTrophysOrRecordsQueued(void);
 void GUI_SetMessageQueHeld(u8 bHeld);
 void GUI_StartAwardUI(void);
-void GUI_MuteForScoreCard(void);
-void GUI_SetUnreadFlag(u8 b);
+u8   GUI_IsAwardUIAnimating(void);
+void GUI_ScorecardForced(void);
+void GUI_EnableKeyPop(u8 bOn);
+void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3);
+
+// A queued message. What the values mean depends on the queue.
+typedef struct GUI_MessageQueueElement {
+    s32  nMessage;              // 0x0  which message
+    s32  nValue;                // 0x4  the money, which record was beaten or the like
+    s32  nProfile;              // 0x8  the save profile it is for
+} GUI_MessageQueueElement;
+
+#define GUI_MAX_QUEUED_MESSAGES 10      // per queue
+
+// How many messages each queue holds (saved and put back around a replay).
+extern s32 gNumRecordMessages;
+extern s32 gNumPrizeMessages;
+extern s32 gNumTrophyMessages;
+extern s32 gNumUnlockMessages;
+extern s32 gNumGolferUnlockMessages;
+extern s32 gNumMovieMessages;
+extern s32 gNumTourAwardMessages;
+extern s32 gNumMedalMessages;
+extern s32 gNumQueue8Messages;
+extern s32 gNumQueue9Messages;
+extern s32 gNumEventWonMessages;
+extern s32 gNumLadderMessages;
+
+// GameMessages.c: the messages a round sends its UI. The menus' UI numbers its messages separately.
+typedef enum GameMessage {
+    GAMEMSG_HIDE_HUD = 1,                   // the HUD view: 1 one screen, 2 and 3 the split screens
+    GAMEMSG_SHOW_HUD = 2,                   // the HUD view
+    GAMEMSG_CLOSE_IN_GAME = 3,              // the round's systems are shutting down
+    GAMEMSG_UPDATE_GOLFER = 4,
+    GAMEMSG_POST_SHOT = 5,                  // a GUI_PostShotMessage, a float, the player counted from 1
+    GAMEMSG_UPDATE_COURSE = 6,
+    GAMEMSG_UPDATE_SHOT = 7,
+    GAMEMSG_UPDATE_LIE = 8,
+    GAMEMSG_HIDE_POST_SHOT = 9,             // the player counted from 1
+    GAMEMSG_PRIZE = 10,                     // this to GAMEMSG_TROPHY: a queued message's three values
+    GAMEMSG_RECORD = 11,
+    GAMEMSG_UNLOCK = 12,
+    GAMEMSG_TROPHY = 13,
+    GAMEMSG_SCORECARD = 14,                 // a GUI_ScoreCardType_t, whether it is the mode's own card
+    GAMEMSG_LESSON_SWING_HINT = 15,         // shown or not, the hint
+    GAMEMSG_SPEED_GOLF_COUNTDOWN = 16,      // 1 ready, 2 go
+    GAMEMSG_TIMER = 17,                     // the clock of the timed modes
+    GAMEMSG_SPEED_GOLF_POINTS = 21,
+    GAMEMSG_SPEED_GOLF_POINTS_GAIN = 22,
+    GAMEMSG_SPEED_GOLF_EVENT = 23,
+    GAMEMSG_MOVE_TARGET_INFO = 24,          // x, y, the HUD view (0, 2 or 3)
+    GAMEMSG_UPDATE_TARGET_INFO = 25,
+    GAMEMSG_GOLFER_UNLOCK = 27,             // a queued message's three values
+    GAMEMSG_TOGGLE_MULLIGAN = 29,           // this, REPLAY and TAPIN: a button prompt shown or not
+    GAMEMSG_TOGGLE_TARGET_INFO = 30,        // Player.nUISlot, shown or not
+    GAMEMSG_UPDATE_WIND = 32,
+    GAMEMSG_SPECIAL_HUD = 33,               // a GUI_SpecialHudStats_t
+    GAMEMSG_CADDIE_TIP = 34,                // CADDIETIP_*, a CaddieTip_StringIndex_t
+    GAMEMSG_REPLAY_LOGO = 35,               // shown or not
+    GAMEMSG_SPEED_GOLF_BALL_DIRECTION = 37,
+    GAMEMSG_LESSON_HIGHLIGHT = 38,          // a HUD item, highlighted or not
+    GAMEMSG_PAUSE_MENU_CLOSED = 39,
+    GAMEMSG_LESSON_ASK_CONTINUE = 40,
+    GAMEMSG_SPEED_GOLF_RUN_TIP = 41,
+    GAMEMSG_ADVANCE_POST_SHOT = 42,         // the player counted from 1
+    GAMEMSG_LESSON_HINT_PHASE = 43,
+    GAMEMSG_SPEED_GOLF_STOP_BALL = 44,
+    GAMEMSG_TOGGLE_REPLAY = 46,
+    GAMEMSG_TOGGLE_TAPIN = 47,
+    GAMEMSG_CHALLENGE_INTRO = 48,           // the challenge's group
+    GAMEMSG_PAUSE_MENU_OPENED = 49,
+    GAMEMSG_SKILLZONE_POINTS = 51,          // the points, x, y, a surface or SKILLZONE_TEXT_*, a count
+    GAMEMSG_SKILLZONE_METER = 52,           // what a shot adds to the bonus meter or the time, x, y
+    GAMEMSG_SKILLZONE_MULTIPLIER = 53,      // the multiplier, x, y
+    GAMEMSG_SWING_UNDER_WAY = 54,
+    GAMEMSG_SHOT_CLOCK = 55,                // frames, -1 off
+    GAMEMSG_HORSE_LETTERS = 56,
+    GAMEMSG_HOLE_CONTEST_INTRO = 57,        // a GUI_HoleContest
+    GAMEMSG_CLUB_SELECTED = 58,
+    GAMEMSG_BUTTON_HELD = 59,               // the controller
+    GAMEMSG_LESSON_TEXT = 60,               // the text, -1 for none
+    GAMEMSG_HOLE_RESTARTED = 61,
+    GAMEMSG_LONG_DRIVE_SCORE = 66,
+    GAMEMSG_LONGEST_DRIVE = 76,             // the new longest drive's length, the player
+    GAMEMSG_DRIVE_LENGTH = 77,              // the player (0 in mode 22), the drive's length so far
+    GAMEMSG_BALL_HIT = 78,                  // the player
+    GAMEMSG_LONG_DRIVE_VARIANT = 89,
+    GAMEMSG_LONG_DRIVES_LEFT = 90,          // a string
+    GAMEMSG_TOUR_AWARD = 91,                // this to GAMEMSG_LADDER: a queued message's three values
+    GAMEMSG_MEDAL = 92,
+    GAMEMSG_QUEUE8 = 93,
+    GAMEMSG_QUEUE9 = 94,
+    GAMEMSG_EVENT_WON = 95,
+    GAMEMSG_LADDER = 96,
+    GAMEMSG_REALTIME_EVENT_INTRO = 97,      // the challenge's group
+    GAMEMSG_ZOOM_CAMERA = 98,               // on or off, the player
+    GAMEMSG_ZOOM_CAMERA_DONE = 103          // the player
+} GameMessage;
+
+// For the senders' uFloats: value i is a float, not an int.
+#define GAMEMSG_FLOAT(i) (1 << (i))
+
+// Messages held for the UI's next update (GameMsg_SetPending). Three send the value
+// GameMsg_SetPendingValue keeps.
+#define GAMEMSG_PENDING_CONCEDED          0x1   // value: the player
+#define GAMEMSG_PENDING_HOLE_RESTARTED    0x2
+#define GAMEMSG_PENDING_PAUSE_MENU_OPENED 0x4
+#define GAMEMSG_PENDING_PAUSE_MENU_CLOSED 0x8
+#define GAMEMSG_PENDING_ZOOM_CAMERA_OFF   0x10  // value: the player
+#define GAMEMSG_PENDING_SPECIAL_HUD       0x20  // value: a GUI_SpecialHudStats_t
+void GameMsg_SetPending(int uBits);
+void GameMsg_SetPendingValue(int nValue);
+void GameMsg_Send(int nMsg);
+void GameMsg_Send1(int nMsg, u32 uFloats, void* pValue1);
+void GameMsg_Send2(int nMsg, u32 uFloats, void* pValue1, void* pValue2);
+void GameMsg_Send3(int nMsg, u32 uFloats, void* pValue1, void* pValue2, void* pValue3);
+void GameMsg_Send5(int nMsg, u32 uFloats, void* pValue1, void* pValue2, void* pValue3, void* pValue4,
+                   void* pValue5);
+void GameMsg_SendString(int nMsg, char* szText);
+u8   GUI_IsFadingToBlack(void);
+void GUI_UpdateLongDriveScore(int nPanel, int nScore, int nLength, int nKind, int nValue5, int nValue7,
+                              int nPoints, f32 fValue6);
+void GUI_SendLongDriveVariant(int nVariant);
+void GUI_SendLongDriveText(char* szText);
 void GameMsg_ClearPending(void);
 void GameMsg_SendPendingMenus(void);
 void GameMsg_SendPending(void);
@@ -923,7 +1018,12 @@ s32  GetCellIndexFromDate(u16 nDate);
 
 #define SKILLZONE_MAX_TARGET_HITS         4     // modes 13 and 16: how often a target scores
 #define SKILLZONETARGET_NUM_BALLS         20    // mode 16: the balls a player starts with
-#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17
+#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17: the same
+#define SKILLZONECAPTURE_TARGETS_TO_WIN   5     // mode 14: the targets a player must hold
+#define SKILLZONEHORSE_NUM_LETTERS        5     // mode 15: this many put a player out
+#define SKILLZONETIMED_START_TIME         5400  // mode 13: a player's time at the start, 90 s in frames
+#define SKILLZONETIMED_TICKING_TIME       600   // mode 13: the last 10 s, when the clock ticks
+#define SKILLZONE_SHOT_CLOCK              900   // modes 14 and 15: where a turn's clock starts
 
 // Which part of a target a surface is (GameModeSkillZoneBase_GetBullsEyeColor).
 typedef enum SZ_BullsEyeColors_t {
@@ -935,12 +1035,23 @@ typedef enum SZ_BullsEyeColors_t {
     SKILLZONE_RING_NONE = 5     // not a target
 } SZ_BullsEyeColors_t;
 
-// What message 0x33 says a shot scored: a surface (SURFACE_*), or one of these.
+// What GAMEMSG_SKILLZONE_POINTS says a shot scored: a surface (SURFACE_*), or one of these.
 enum {
     SKILLZONE_TEXT_CLOSED_OUT = 200,    // a target that pays no more
     SKILLZONE_TEXT_NEW_TARGET = 201,    // mode 13: a target not hit before
     SKILLZONE_TEXT_ALL_TARGETS = 202,   // the prize for hitting every target
     SKILLZONE_TEXT_SHORT_DRIVE = 203,   // a drive shorter than the player's longest
+    SKILLZONE_TEXT_NOT_CLOSER = 204,    // mode 14: the target is held with a ring as close or closer
+    SKILLZONE_TEXT_LOCKED = 205,        // mode 14: the target is held with a bullseye
+    SKILLZONE_TEXT_MISSED = 206,        // mode 15: off the targets, past the drive line, or too far
+                                        // out on the right one
+    SKILLZONE_TEXT_LEAD_TAKEN = 207,    // mode 15: a closer ring than the leader's
+    SKILLZONE_TEXT_WRONG_TARGET = 208,  // modes 15 and 17: not the target the player had to hit
+    SKILLZONE_TEXT_SHOT_CLOCK_OUT = 209,    // modes 14 and 15
+    SKILLZONE_TEXT_BULLSEYE_CLAIM = 210,    // mode 14: a target claimed with a bullseye
+    SKILLZONE_TEXT_CLAIMED = 211,       // mode 14: one claimed without, but not stolen
+    SKILLZONE_TEXT_STOLEN = 212,        // mode 14: one taken from the other player
+    SKILLZONE_TEXT_BULLSEYE_STEAL = 213,    // mode 14: one taken with a bullseye
     SKILLZONE_TEXT_LONG_DRIVE = 214     // past the drive line
 };
 
@@ -978,24 +1089,24 @@ s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID);
 // The modes' own getters behind the dispatchers GameModeSkillZoneBase_GetShotEarned ..
 // GameModeSkillZoneBase_GetExtraBallsEarned, which pass their argument on; the getters ignore it
 // (not GameModeSkillZoneCapture_GetTotalTargetsHit: it is called directly, per player).
-int  GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer);         // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer);              // GameMode_SkillZoneCapture.c
+int  GameModeSkillZoneCapture_GetTotalTargetsHit(int PlayerID);        // GameMode_SkillZoneCapture.c
+s32  GameModeSkillZoneCapture_GetShotEarned(s32 PlayerID);             // GameMode_SkillZoneCapture.c
 s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
-s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer);       // GameMode_SkillZoneTargetToTarget.c
-s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 nPlayer); // GameMode_SkillZoneTargetToTarget.c
-s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
-s32  GameModeSkillZoneTimed_GetTimeEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
-s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 nPlayer);           // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 PlayerID);      // GameMode_SkillZoneTargetToTarget.c
+s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 PlayerID); // GameMode_SkillZoneTargetToTarget.c
+s32  GameModeSkillZoneTimed_GetShotEarned(s32 PlayerID);               // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetTimeEarned(s32 PlayerID);               // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 PlayerID);          // GameMode_SkillZoneTimed.c
 
 void GameModeSkillZoneCapture_ShotClockOut(void);                    // GameMode_SkillZoneCapture.c
-void GameMsg_Send5Ints(int nMsg, s32 a, s32 b, s32 c, s32 d, s32 e); // GameMode_SkillZoneCapture.c
+void GameMsg_Send5Ints(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE);    // GameMode_SkillZoneCapture.c
 void GameModeSkillZoneCapture_SetShotClock(s32 nClock);              // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer);
-s32  GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer);
-s32  GameModeSkillZoneCapture_GetRingOwnerFromIndex(int nTarget);
-s32  GameModeSkillZoneCapture_GetCapturedRingFromIndex(s32 nTarget);
-s32  GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget);
+s32  GameModeSkillZoneCapture_GetTargettedRingOwner(int PlayerID);
+s32  GameModeSkillZoneCapture_GetTargettedCapturedRing(int PlayerID);
+s32  GameModeSkillZoneCapture_GetRingOwnerFromIndex(int greenIndex);
+s32  GameModeSkillZoneCapture_GetCapturedRingFromIndex(int greenIndex);
+s32  GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int greenIndex);
 void GameModeSkillZoneHorse_ShotClockOut(void);                      // GameMode_SkillZoneHorse.c
 s8   GameModeSkillZoneHorse_GetCurrentLeaderRing(void);
 s32  GameModeSkillZoneHorse_GetLastShotExceeded(void);

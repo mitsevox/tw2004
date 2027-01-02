@@ -34,68 +34,6 @@ static f32 GameManager_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Sends UI message 50 (no values). Its only caller is GameEffects_ResetGameEffectSettings, when it
-// switches off a GameBreaker that is still up; nothing else sends message 50.
-void GameEffects_SendMessage50(void) {
-    GameMsg_Send(50);
-}
-
-// Empty. The time-rate code (GameEffects_AdjustTimeRate) calls it after it has used a pending
-// one-frame fixed step (GameEffects_IsSingleStepPending), so it would clear that request.
-void GameEffects_ClearSingleStep(void) {
-}
-
-// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) makes this
-// frame exactly one 60 Hz tick (FRAME_TIME, unless the frame time is 0) and clears the request
-// (GameEffects_ClearSingleStep).
-u8 GameEffects_IsSingleStepPending(void) {
-    return 0;
-}
-
-// Always 0. When true, the time-rate code (GameEffects_AdjustTimeRate) counts every
-// frame with a nonzero frame time as exactly one 60 Hz tick (FRAME_TIME).
-u8 GameEffects_IsFixedTimeStepOn(void) {
-    return 0;
-}
-
-// Whether holing this ball would put the player in the lead: the mode's own answer (its
-// pfnIsPuttForLead; GameModeDriverPGATour_IsPuttForLead on the PGA TOUR). The scripted GameBreaker
-// test asks it for a ball on the green.
-u8 GM_IsPuttForLead(int nPlayer) {
-    return gpGame->pfnIsPuttForLead(nPlayer);
-}
-
-// Whether the ball moves on this frame of the half-time slow motion: yes on every
-// nSlowFrameInterval-th frame of it (the count nSlowFrames), and on every frame when
-// nSlowFrameInterval is 0. GameEffects_BallUpdatesThisFrame asks it.
-u8 GameEffects_StartOfSlowMoFrame(void) {
-    if (gGameEffects.nSlowFrameInterval == 0) {
-        return 1;
-    }
-    return (gGameEffects.nSlowFrames % gGameEffects.nSlowFrameInterval) == 0;
-}
-
-// Whether half-time slow motion is on (GameEffects.bHalfTime: the time step is halved and the slow
-// frames are counted). Nothing turns it on.
-u8 GameEffects_IsHalfTimeOn(void) {
-    return gGameEffects.bHalfTime;
-}
-
-// Three floats: pOut gets pA minus pB. GameEffects' own copy of the helper (GameRound.c has
-// GM_Vec3Sub); only GameEffects calls it.
-asm void GameEffects_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
-    nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
-    ps_sub f2, f0, f2
-    ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
-    blr
-}
-
 // Once at boot (gomainloop's once-only init list): the split-screen choice (gSplitScreen) goes to
 // one screen and the player up (gCurrentPlayer) to player 0.
 void GM_vInitModuleONCE(void) {
@@ -256,7 +194,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
 // (gSession.bDemo). With bPayRoundGoals every player gets the end-of-round payout
 // (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside the demo and while the round is not already
 // ending (gSession.bEndLoop), the end-of-game scorecard is shown when the mode has scorecards
-// (bDisplayScorecard; bHuman 1 unless bDefaultScorecard is set outside a GameMode5 challenge), the
+// (bDisplayScorecard; the mode's own unless bDefaultScorecard is set outside a GameMode5 challenge), the
 // golfer waits and the view goes to CAMMODE_SCORE_CARD; otherwise gSession.bEndLoop is set, which ends
 // the round.
 static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
@@ -292,7 +230,7 @@ static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
 }
 
 // The hole is over and the game goes on: the mode's pfnEndTurnEndHoleNotGame hook, the
-// between-holes scorecard when the mode has scorecards (bDisplayScorecard) and none is up (bHuman as in
+// between-holes scorecard when the mode has scorecards (bDisplayScorecard) and none is up (whose as in
 // GM_EndOfGolferTurn_GameFinished), the golfer waits, the view goes to CAMMODE_SCORE_CARD and the HUD's
 // toggles are hidden.
 static void GM_HoleFinished_GameNotFinished(int nPlayer) {
@@ -343,7 +281,7 @@ static u8 GM_CheckForAIConcede(int nPlayer) {
 // 0x4E goes out with the player, and the player's HUD is hidden when the mode says so (bBallHitToggleUI).
 void GM_BallHit(int nPlayer) {
     gPlayers[nPlayer].lastShotOB = 0;
-    GameMsg_SendInt(0x4E, nPlayer);
+    GameMsg_SendInt(GAMEMSG_BALL_HIT, nPlayer);
     if (gpGame->bBallHitToggleUI) {
         GUI_ToggleUI(nPlayer, 0);
     }
@@ -408,14 +346,13 @@ u8 GM_CheckForBallOOB(int nPlayer) {
             }
             if (pSurf != NULL
                 && (pSurf->lieID == SURFCLASS_WATER_e || pSurf->lieID == SURFCLASS_WATER_OOB_e)) {
-                GUI_StartPostShotUI(0xD, nPlayer, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_WATER, 0.0f, nPlayer);
             } else {
-                GUI_StartPostShotUI(2, nPlayer, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_OUT_OF_BOUNDS, 0.0f, nPlayer);
             }
             CameraController_PostEvent(
-                    ViewController_GetCameraControl(
-                            gPlayers[nPlayer].viewControllerID[0]), CAMEVENT_OUT_OF_BOUNDS,
-                                       nPlayer);
+                    ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                    CAMEVENT_OUT_OF_BOUNDS, nPlayer);
             return 1;
         }
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
@@ -427,24 +364,24 @@ u8 GM_CheckForBallOOB(int nPlayer) {
     return 0;
 }
 
-// The score message after holing out: a hole in one (4), or strokes against par from albatross (-3,
-// message 5) to triple bogey (+3, message 11), else message 12 with the difference.
+// The score message after holing out: a hole in one, or strokes against par from albatross to
+// triple bogey, else the difference.
 static void GM_CheckBallForUIHints(int nPlayer) {
     int nDiff;
     if (gPlayers[nPlayer].strokes[gpGame->nCurHole] == 1) {
-        GUI_StartPostShotUI(4, nPlayer, 0.0f);
+        GUI_StartPostShotUI(GUI_POST_SHOT_HOLE_IN_ONE, 0.0f, nPlayer);
         return;
     }
     nDiff = gPlayers[nPlayer].strokes[gpGame->nCurHole] - GM_GetCurrentHolePar();
     switch (nDiff) {
-    case -3: GUI_StartPostShotUI(5, nPlayer, 0.0f); break;
-    case -2: GUI_StartPostShotUI(6, nPlayer, 0.0f); break;
-    case -1: GUI_StartPostShotUI(7, nPlayer, 0.0f); break;
-    case 0:  GUI_StartPostShotUI(8, nPlayer, 0.0f); break;
-    case 1:  GUI_StartPostShotUI(9, nPlayer, 0.0f); break;
-    case 2:  GUI_StartPostShotUI(10, nPlayer, 0.0f); break;
-    case 3:  GUI_StartPostShotUI(11, nPlayer, 0.0f); break;
-    default: GUI_StartPostShotUI(12, nPlayer, nDiff); break;
+    case -3: GUI_StartPostShotUI(GUI_POST_SHOT_ALBATROSS, 0.0f, nPlayer); break;
+    case -2: GUI_StartPostShotUI(GUI_POST_SHOT_EAGLE, 0.0f, nPlayer); break;
+    case -1: GUI_StartPostShotUI(GUI_POST_SHOT_BIRDIE, 0.0f, nPlayer); break;
+    case 0:  GUI_StartPostShotUI(GUI_POST_SHOT_PAR, 0.0f, nPlayer); break;
+    case 1:  GUI_StartPostShotUI(GUI_POST_SHOT_BOGEY, 0.0f, nPlayer); break;
+    case 2:  GUI_StartPostShotUI(GUI_POST_SHOT_DOUBLE_BOGEY, 0.0f, nPlayer); break;
+    case 3:  GUI_StartPostShotUI(GUI_POST_SHOT_TRIPLE_BOGEY, 0.0f, nPlayer); break;
+    default: GUI_StartPostShotUI(GUI_POST_SHOT_OVER_PAR, nDiff, nPlayer); break;
     }
 }
 
@@ -457,7 +394,7 @@ static void GM_ShowYardage(int nPlayer) {
         f32     dz;
         dx = p->ball.vPos[0] - p->Pos[0];
         dz = p->ball.vPos[2] - p->Pos[2];
-        GUI_StartPostShotUI(1, nPlayer, Math_Sqrt(dx * dx + dz * dz));
+        GUI_StartPostShotUI(GUI_POST_SHOT_YARDAGE, Math_Sqrt(dx * dx + dz * dz), nPlayer);
     }
 }
 
@@ -519,10 +456,10 @@ void GM_PlayerTookShot(int nPlayer) {
     if (HoleContest_IsReadyToDecide()) {
         HoleContest_PayWinner();
         if (HoleContest_IsLongestDriveHole()) {
-            GUI_QueueMessage(1, 10, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, GUI_RECORD_LONGEST_DRIVE_CONTEST, 0, 0);
         }
         if (HoleContest_IsClosestToPinHole()) {
-            GUI_QueueMessage(1, 11, 0, 0);
+            GUI_QueUIMessageMessage(GUI_QUEUE_RECORD, GUI_RECORD_CLOSEST_TO_PIN_CONTEST, 0, 0);
         }
     }
     if (!bOut) {
@@ -542,13 +479,13 @@ void GM_PlayerTookShot(int nPlayer) {
                 }
                 gPlayers[nPlayer].putts[gpGame->nCurHole] = 999;
                 GM_RecordIndividualHoleStats(nPlayer);
-                GUI_StartPostShotUI(3, nPlayer, 0.0f);
+                GUI_StartPostShotUI(GUI_POST_SHOT_STROKE_LIMIT, 0.0f, nPlayer);
                 gpGame->pfnHoledOut(nPlayer);
                 gpGame->pfnShotOverLimit(nPlayer);
             } else if (OnlineGolf_bIsOnlineGame() && gPlayers[nPlayer].shotClockExpired) {
                 int n = gPlayers[nPlayer].shotClockExpiredCount;
                 if (n == 3) {
-                    GUI_StartPostShotUI(0x13, nPlayer, n);
+                    GUI_StartPostShotUI(GUI_POST_SHOT_SHOT_CLOCK3, n, nPlayer);
                     if (nPlayer == 0) {
                         gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
                         gPlayers[1].matchwins++;
@@ -557,9 +494,9 @@ void GM_PlayerTookShot(int nPlayer) {
                         gPlayers[0].matchwins++;
                     }
                 } else if (n == 2) {
-                    GUI_StartPostShotUI(0x12, nPlayer, n);
+                    GUI_StartPostShotUI(GUI_POST_SHOT_SHOT_CLOCK2, n, nPlayer);
                 } else {
-                    GUI_StartPostShotUI(0x11, nPlayer, n);
+                    GUI_StartPostShotUI(GUI_POST_SHOT_SHOT_CLOCK1, n, nPlayer);
                 }
             } else {
                 GM_ShowYardage(nPlayer);
@@ -841,7 +778,7 @@ void GM_RestartHole(void) {
             CharacterState_ResetSKAState(PLAYER(i)->pCharacterAnim);
             CharacterState_ResetMorphState(PLAYER(i)->pCharacterAnim, 1);
         }
-        GameMsg_SetPending(2);
+        GameMsg_SetPending(GAMEMSG_PENDING_HOLE_RESTARTED);
     }
 }
 
@@ -926,7 +863,7 @@ void GM_GolferConcede_Hole(int nPlayer) {
             }
         }
     }
-    GameMsg_SetPending(1);
+    GameMsg_SetPending(GAMEMSG_PENDING_CONCEDED);
     GameMsg_SetPendingValue(nPlayer);
     GUI_FlagPostShotRequest();
     GOLFERSTATE_Switch(GS_CONCEDED, nPlayer);
@@ -1048,7 +985,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     if ((gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && CameraController_IsFadeOutDone(pView)) {
         GM_EndOfGolferTurn(nPlayer);
-        fn_80062D0C(nPlayer);
+        GUI_HidePostShotUI(nPlayer);
         return;
     }
     if (GUI_CheckMessageQue()) {
@@ -1073,7 +1010,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_MULLIGAN, 0)) &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
             if (GM_PlayerTakeMulligan(nPlayer)) {
-                fn_80062D0C(nPlayer);
+                GUI_HidePostShotUI(nPlayer);
             }
             return;
         }
@@ -1082,7 +1019,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             gpGame->bAllowReplays && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED
                     && !GUI_IsAwardUIAnimating() &&
             !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
-            fn_80062D0C(nPlayer);
+            GUI_HidePostShotUI(nPlayer);
             REPLAY_Play(nPlayer);
             GOLFERSTATE_Switch(GS_REPLAY_SWING, nPlayer);
             return;
@@ -1262,8 +1199,8 @@ void GM_SimulateBallMovement(int nPlayer) {
 
 // Every frame of a round (gomainloop): when the mode's pfnCheckControllerPulled allows it (by
 // default always; speed golf only late in the countdown or while player 0's view is not fading) and
-// player 0's view is not fading, calls GUI_DetectControllerPull, an empty function beside the pause
-// requests of GameMessages.c: the controller-pulled check is stubbed out.
+// player 0's view is not fading, calls GUI_DetectControllerPull, which is empty: a pulled controller is
+// never noticed.
 void GM_CheckControllerPulled(void) {
     if (gpGame->pfnCheckControllerPulled()) {
         if (!CameraController_IsFadeOn(ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
@@ -1488,12 +1425,12 @@ f32 GM_GetBonusProgress(SaveProfile* pProfile) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < TOURAWARD_ROOKIE_OF_YEAR; i++) {
         if (pProfile->aTourAward[i].bWon) {
             f += 0.5f;
         }
     }
-    for (i = 12; i < 16; i++) {
+    for (i = TOURAWARD_ROOKIE_OF_YEAR; i < NUM_TOUR_AWARDS; i++) {
         if (pProfile->aTourAward[i].bWon) {
             f += 0.5f;
         }
@@ -1517,10 +1454,10 @@ static u8 GM_IsRoundForcedOver(int nPlayer) {
 
 // Shows (1) or hides (0) the HUD's replay prompt: UI message 46 with the flag.
 void GUI_ToggleReplay(int a) {
-    GameMsg_SendInt(46, (u8)a);
+    GameMsg_SendInt(GAMEMSG_TOGGLE_REPLAY, (u8)a);
 }
 
 // Shows (1) or hides (0) the HUD's mulligan prompt: UI message 29 with the flag.
 void GUI_ToggleMulligan(int a) {
-    GameMsg_SendInt(29, (u8)a);
+    GameMsg_SendInt(GAMEMSG_TOGGLE_MULLIGAN, (u8)a);
 }

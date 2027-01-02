@@ -311,7 +311,7 @@ static void UI_ReadControllers(void) {
         for (k = 0; k < INPUT_NUM_PADS; k++) {
             if (gUIState.abPluggedIn[k] && gUIState.abInputEnabled[k]) {
                 if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE
-                    || (gSession.nPaused != 2 && gSession.nPaused != 3)) {
+                    || (gSession.nPaused != SESSION_PAUSED_FOR_CONTROLLER && gSession.nPaused != 3)) {
                     pEvent = gUIButtonEvents;
                     for (j = 0; j < UI_NUM_BUTTON_EVENTS; j++) {
                         if (pEvent->uMask & pPressed[k]) {

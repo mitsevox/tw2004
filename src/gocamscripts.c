@@ -2753,7 +2753,7 @@ f32 CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurf
             // subtraction (or the u8* spelling) swaps two registers
             if ((int)(((uptr)aSurfaces[nIdx] - (uptr)gSurfaceTypes) / sizeof(TGD_MaterialInfo))
                     != SURFACE_CAMERA_PASSES
-                && !(Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2 && fBest > 10.0f)) {
+                && !(Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2 && fBest > 10.0f)) {
                 if (CamScript_PlayableSurface(aSurfaces[nIdx])) {
                     if (!bRegion && fLast - aHeights[nIdx] > gpCamTuning->fPlayableHeadroom) {
                         fTop = aHeights[nIdx];
@@ -2778,7 +2778,7 @@ f32 CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurf
             fCeiling = aHeights[nIdx];
         }
     }
-    if (Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2 && bRegion && nLower >= 0) {
+    if (Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2 && bRegion && nLower >= 0) {
         nTop = nLower;
         fTop = fLower;
     }
@@ -2928,7 +2928,7 @@ u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u
 // Whether the camera may pass through surface n (a row of gSurfaceTypes) when
 // CamScript_KeepAboveGround tests its path: only SURFACE_CAMERA_PASSES on hole 3 of Skillz.
 static u8 CamScript_IngoreCameraCollisionSurface(int n) {
-    if (n == SURFACE_CAMERA_PASSES && Game_GetCourse() == 7 && Game_GetCurHoleNum() == 2) {
+    if (n == SURFACE_CAMERA_PASSES && Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2) {
         return 1;
     }
     return 0;
@@ -3091,33 +3091,30 @@ void CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov) {
     CA_vUpdateInternalFieldOfViewData(pLens);
 }
 
-// Turns half time on or off (GameEffects.bHalfTime, the half-speed slow motion), triggering event 0x35
-// (on) or 0x36 (off) at Player.Pos when it changes, and restarting nSlowFrames when it goes on;
-// nSlowFrameInterval is set to 2 either way.
+// Turns half time, the half-speed slow motion, on or off.
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer) {
     gGameEffects.nSlowFrameInterval = 2;
     if (bOn) {
         if (!gGameEffects.bHalfTime) {
-            EVENT_Trigger(nPlayer, 0x35, gPlayers[nPlayer].Pos, -1);
+            EVENT_Trigger(nPlayer, kEventID_SlowMotionStart, gPlayers[nPlayer].Pos, -1);
             gGameEffects.bHalfTime = bOn;
             gGameEffects.nSlowFrames = 0;
         }
     } else if (gGameEffects.bHalfTime) {
-        EVENT_Trigger(nPlayer, 0x36, gPlayers[nPlayer].Pos, -1);
+        EVENT_Trigger(nPlayer, kEventID_SlowMotionEnd, gPlayers[nPlayer].Pos, -1);
         gGameEffects.bHalfTime = bOn;
     }
 }
 
-// Turns double time on or off (GameEffects.bDoubleTime, twice the normal speed), triggering event
-// 0x37 (on) or 0x38 (off) at Player.Pos when it changes.
+// Turns double time, twice the normal speed, on or off.
 void GameEffects_SetDoubleTime(u8 bOn, int nPlayer) {
     if (bOn) {
         if (!gGameEffects.bDoubleTime) {
-            EVENT_Trigger(nPlayer, 0x37, gPlayers[nPlayer].Pos, -1);
+            EVENT_Trigger(nPlayer, kEventID_FastMotionStart, gPlayers[nPlayer].Pos, -1);
             gGameEffects.bDoubleTime = bOn;
         }
     } else if (gGameEffects.bDoubleTime) {
-        EVENT_Trigger(nPlayer, 0x38, gPlayers[nPlayer].Pos, -1);
+        EVENT_Trigger(nPlayer, kEventID_FastMotionEnd, gPlayers[nPlayer].Pos, -1);
         gGameEffects.bDoubleTime = bOn;
     }
 }

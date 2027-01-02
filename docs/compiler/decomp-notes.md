@@ -233,7 +233,8 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified, EA form] A small constant loop is unrolled after the first CSE**, so its copies'
   constants are not merged with earlier ones: DepthField DF_vDrawBufferToScreen, the two vertices
   as `for (j = 0; j < 2; j++)` (97.88 -> 100). `#pragma opt_unroll_loops off` on one function hands
-  the unroll to the backend (srwi scheme instead of cmpwi 8): GameMode22 GameMode22_DecideWinner (labelled).
+  the unroll to the backend (srwi scheme instead of cmpwi 8). A `PlayerNumber_t` counter does the same
+  without a pragma: GameMode22_DecideWinner.
 - **[verified, fake-match class] A copy in the loop condition extends a parameter's life without a
   copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++)`, statements before the loop
   on pArg: pArg and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first

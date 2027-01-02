@@ -4,6 +4,7 @@
 #include "game_types.h"
 #include "platform.h"
 #include "golfer.h"
+#include "game/save.h"
 #include "core/startup.h"
 #include "core/audcontainers.h"
 #include "core/audtrack.h"
@@ -94,7 +95,7 @@ u8 Rvb_InitSession(u8 nSession, u8 nSubsession) {
     nHole = Game_GetCurHoleNum();
     if (nSubsession == AUD_SUBSESSION_ALL) {
         nMode = RVB_MODE_REVERB_SHORT;
-    } else if (nSession == AUD_SESSION_COURSE(7) && nHole == 2) {
+    } else if (nSession == AUD_SESSION_COURSE(COURSE_SKILLZ) && nHole == 2) {
         nMode = RVB_MODE_REVERB_LONG;
     } else {
         nMode = RVB_MODE_DELAY;

@@ -576,7 +576,7 @@ static void Lessons_Update(void) {
     f32 v[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     int nView;
     if (gLessonPauseClosed) {
-        GameMsg_Send(39);
+        GameMsg_Send(GAMEMSG_PAUSE_MENU_CLOSED);
         gLessonPauseClosed = 0;
     }
     switch (gLessonStep) {
@@ -1172,26 +1172,26 @@ void Lessons_StartFromMenu(void) {
 // Front-end message 43: which swing hint phase shows: 0 none, 1 the backswing, 2 the downswing, 3
 // the spin of lesson 11.
 static void Lessons_SetHintPhase(int nPhase) {
-    GameMsg_SendInt(43, nPhase);
+    GameMsg_SendInt(GAMEMSG_LESSON_HINT_PHASE, nPhase);
 }
 
 // Front-end message 15: the swing hint shown (bShow 1) with its value (gLessonBackswingHint or
 // gLessonDownswingHint; 0 in the demonstration's other swing states) or hidden (0, 0).
 static void Lessons_ShowSwingHint(u8 bShow, int nHint) {
-    GameMsg_Send2Ints(15, bShow, nHint);
+    GameMsg_Send2Ints(GAMEMSG_LESSON_SWING_HINT, bShow, nHint);
 }
 
 // Front-end message 40, sent after lesson 7: the question whether to go on, answered by
 // Lessons_ChooseContinue or Lessons_ChooseQuit.
 static void Lessons_AskContinue(void) {
-    GameMsg_Send(40);
+    GameMsg_Send(GAMEMSG_LESSON_ASK_CONTINUE);
 }
 
 // Front-end message 38: HUD item nItem (0..8) highlighted (bOn 1) or not. The lessons use item 0
 // (lesson 10), 2 (lessons 10 and 11), 4..7 (the four hints of lessons 6 and 7; 5 in lesson 8, 4 in
 // lesson 9) and 8 (lesson 2).
 static void Lessons_HighlightHudItem(int nItem, int bOn) {
-    GameMsg_Send2Ints(38, nItem, bOn);
+    GameMsg_Send2Ints(GAMEMSG_LESSON_HIGHLIGHT, nItem, bOn);
 }
 
 // Plays the coach's line nLine (commentary playlist 9); a is its play mode (TCommentPlayMode).

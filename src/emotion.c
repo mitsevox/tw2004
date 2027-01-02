@@ -231,7 +231,7 @@ static void Emotion_SwingEmotionUpdate(int ePlayerID) {
     f32 aimToPos[3];
     f32 aimToPosLength;
 
-    if ((u8)GameEffects_IsScriptedGameBreaker(ePlayerID)) {
+    if (GameEffects_IsScriptedGameBreaker(ePlayerID)) {
         gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
         gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         return;

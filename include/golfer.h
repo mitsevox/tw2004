@@ -293,6 +293,9 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
+// A bit of Player.nSGFlags that mode 13 sets too.
+#define PLAYER_SG_TIME_OUT 0x4000000    // the hole's time ran out before the shot
+
 // Player.roundEventFlag.
 #define ROUNDEVENT_DROVE_GREEN 0x1  // drove the green of a par 4 or longer
 #define ROUNDEVENT_HIT_WATER   0x2
@@ -462,37 +465,36 @@ typedef struct Player {
     s32  totalMoney;            // 0xDD8  the score, in money, never below 0; a challenge medal can ask for
                                 //        so much (PlayNowMode.c)
     s32  longestDrive;          // 0xDDC  modes 13 and 16: the longest drive
-    s32  bullsEyes;             // 0xDE0  hits on a target's center (SURFACE_TARGET*_BULLSEYE; not
-                                //        counted in mode 15)
+    s32  bullsEyes;             // 0xDE0  hits on a target's center that counted
+                                //        (SURFACE_TARGET*_BULLSEYE; never in mode 15)
     s32  greensHit[SKILLZONE_MAX_TARGETS];  // 0xDE4  hits per target
     s8   currentCup;            // 0xE84  the target the player aims at (GameModeSkillZoneBase_SetCup)
     u8   unkE85[3];
-    s32  horseLetters;          // 0xE88  mode 15 (HORSE): a letter per miss; out at 5
+    s32  horseLetters;          // 0xE88  mode 15 (HORSE): out at SKILLZONEHORSE_NUM_LETTERS
     s32  bestStreak;            // 0xE8C  the longest run of target hits
     s32  currentStreak;         // 0xE90  the current run
-    s32  targetsStolen;         // 0xE94  mode 14: hits on a target another player held
+    s32  targetsStolen;         // 0xE94  mode 14: targets taken from the other player
     s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
     s8   currentGreenIndex;     // 0xE9C  mode 17: the next target to hit, in order
-    s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
+    s8   timerOut;              // 0xE9D  mode 13: the time ran out with a shot under way
     s8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
     u8   unkE9F;
-    // The long-drive contests (modes 22 and 26): kept by GameMode22_ScoreShot and
-    // GameMode26_ScoreShot, cleared (all but vBestDrivePos) by their ClearPlayerStats, read by the
-    // UI (GameUICommands.c IG_vGetLongDriveStat). A fair drive is one of kind 0 or 1 below.
+    // The long-drive modes (22 and 26). A drive's LongDriveKind (game/modes/longdrive.h) says whether it
+    // is a fair one and what it scores.
     s32  nDrivesTaken;          // 0xEA0  every drive
     s32  nFairDrives;           // 0xEA4  the fair ones
     s32  nBestDrive;            // 0xEA8  the longest fair drive
-    f32  vBestDrivePos[3];      // 0xEAC  where its ball lay
+    f32  vUnreadBestDrivePos[3]; // 0xEAC  where its ball ended
     u8   unkEB8[0xEBC - 0xEB8];
     s32  nDriveScore;           // 0xEBC  the points (never below 0)
     s32  nAverageDrive;         // 0xEC0  nFairDriveTotal / nFairDrives
     s32  nFairDriveTotal;       // 0xEC4  the fair drives' lengths added up
-    s32  nFairwayDrives;        // 0xEC8  kind 0: on the fairway, fringe, green or in the cup
-    s32  nBonusDrives;          // 0xECC  kind 1: on SURFACE_FAIRWAY_BONUS (the length plus 20%)
-    s32  nRoughDrives;          // 0xED0  kind 2: on the tee or in the rough (0 points)
-    s32  nSandDrives;           // 0xED4  kind 3: in sand (-50)
-    s32  nSurfacePenaltyDrives; // 0xED8  kind 4: on SURFACE_WATER_2 or SURFACE_WATER_OOB (-100)
-    s32  nPenaltyDrives;        // 0xEDC  kind 5: a penalty shot (-100)
+    s32  nUnreadFairwayDrives;  // 0xEC8  drives of kind LONGDRIVE_FAIRWAY
+    s32  nBonusDrives;          // 0xECC  LONGDRIVE_BONUS
+    s32  nUnreadRoughDrives;    // 0xED0  LONGDRIVE_ROUGH
+    s32  nSandDrives;           // 0xED4  LONGDRIVE_SAND
+    s32  nWaterDrives;          // 0xED8  LONGDRIVE_WATER
+    s32  nPenaltyDrives;        // 0xEDC  LONGDRIVE_PENALTY
     u8   shotClockExpired;      // 0xEE0  the shot clock of an online game ran out (GM_PlayerTookShot);
                                 //        nothing sets it
     u8   unkEE1[3];
@@ -632,10 +634,22 @@ typedef struct TCharacterStyle {
 } TCharacterStyle;
 LAYOUT_ASSERT(TCharacterStyle, 0x40);
 
-// A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream; 0x320 bytes per course).
-// Like the all-time records (aAllTimeRecords): 8 kinds, the top 5 of each
-// (HighScoreRecords_RecordExist reads them). GameEffects compares kind 0's best with a player's
-// strokes + 1, and kind 2's with three times Player.distanceToPin.
+// The kinds of record (HighScoreRecords_CheckRecord). The first eight are kept per course and for all time.
+typedef enum HighScoreRecord {
+    RECORD_LOW_ROUND = 0,       // strokes
+    RECORD_LONGEST_DRIVE = 1,   // yards
+    RECORD_LONGEST_PUTT = 2,    // feet
+    RECORD_GREENS = 3,          // greens hit in regulation
+    RECORD_FEWEST_PUTTS = 4,
+    RECORD_FAIRWAYS = 5,        // fairways hit
+    RECORD_EAGLES = 6,
+    RECORD_BIRDIES = 7,
+    RECORD_SKILLZONE = 8,       // a target game's money
+    RECORD_LONG_DRIVE = 9       // a long-drive contest's score
+} HighScoreRecord;
+
+// A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
+// all-time records (aAllTimeRecords).
 typedef struct CourseRecord {
     GLOBAL_RECORD_t aRecord[8][5];  // 0x000
 } CourseRecord;
@@ -685,6 +699,10 @@ typedef enum ExitMode {
                                           // Beach's 18th and the clubface is always square
 #define SESSION_DUMMY_PROFILE     0x20000 // the boot gives player 0 a profile named "Dummy"
 
+// GAME_GLOBALS_t.nPaused.
+#define SESSION_PAUSED                1     // the pause menu, or a menu that uses it
+#define SESSION_PAUSED_FOR_CONTROLLER 2     // until every pulled controller is back; nothing sets it
+
 typedef struct GAME_GLOBALS_t {
     u32  uFlags;                // 0x000  SESSION_
     s32  nGameType;             // 0x004  the game's outer state (GAME_MODE_e)
@@ -703,9 +721,8 @@ typedef struct GAME_GLOBALS_t {
                                 //        it; set at the end of a game, by the end-of-round screen,
                                 //        a replay, the lessons and the fade to black
     u8   bReplay;               // 0x013  a saved replay is playing: no luck swap, no spin, instant launch
-    s32  nPaused;               // 0x014  0 running, 1 paused (GameUI GUI_OpenPauseMenu), 2 paused
-                                //        for a pulled controller, until every pulled one is back
-                                //        (GUI_OnControllerPresent); GameUICommands.c tests 3 too
+    s32  nPaused;               // 0x014  0 running, else SESSION_PAUSED*; 3 is tested too, but nothing
+                                //        sets it
     f32  fFrameTime;            // 0x018  seconds per frame
     f32  fSecondTimer;          // 0x01C  adds up frame times to raise an event each second (gomainloop.c)
     s32  nFrameCount16ths;      // 0x020  nFrameCount in sixteenths of a frame
