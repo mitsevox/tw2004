@@ -1069,7 +1069,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     if (Misc_RandFunc(RANDOM_GAME) % 100 < 30) {
         FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_JEWELRY, 0);
@@ -1089,7 +1089,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
         nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_EYEWEAR, 0);
         FE_CrAP_TurnOnPart(CRAP_PART_EYEWEAR, 0, Misc_RandFunc(RANDOM_GAME) % nCount);
     } else {
-        FE_CrAP_UnequipSlot(13);
+        FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     }
 }
 
@@ -1202,8 +1202,9 @@ void FE_CrAP_EquipDefaults(void) {
 }
 
 // Sets the players up as the menus start a game. In Play Now and the lessons player 0 plays the created
-// golfer of their profile, unless they picked another. Only players who are not the computer have an
-// active profile. Notes the mode the menus come back in, and starts the fade to black.
+// golfer of their profile, unless they picked another. A computer player's profile is made inactive, unless
+// one is loaded in a slot the menus did not mark as the computer's. Notes the mode the menus come back in,
+// and starts the fade to black.
 void FE_vExitUI(void) {
     int i;
     if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {

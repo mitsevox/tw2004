@@ -356,6 +356,8 @@ typedef enum FE_CrAP_Asset_Category_e {
     CRAP_PART_MISCELLANEOUS = 20
 } FE_CrAP_Asset_Category_e;
 
+#define CRAP_SLOT_EYEWEAR 13    // the SaveProfile.aEquippedAssets entry eyewear is worn in
+
 // A Create-A-Player asset (0x118 bytes): a hat, a shirt, a colour... The 'CR_A' stream object is
 // the array of them all (FE_CrAP_LoadAssetsFromStream).
 typedef struct CrAPAsset {
