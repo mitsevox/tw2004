@@ -20,6 +20,7 @@ enum {
 };
 
 #define NUM_NEW_ITEM_LINES 5    // the lines of text of menu message 507
+#define LOGO_BLANK_COLOR 0x1C   // the palette color that fills a new logo
 
 // Menu message 381: how many entries subcategory pArgs[1] of category pArgs[0] has for the current gender.
 void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult) {
@@ -471,9 +472,9 @@ void GM_vIsCrAPItemEquipped(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 475: today's sale items of sale category pArgs[0] (-1 clothes, -2 accessories, -3 equipment)
-// for the current gender. They are all of one asset category, which goes into *pArgs[1], and their five entry
-// numbers into *pArgs[2..6] (-1: none). GM_vGetCrAPSaleSubcategories gives their subcategories.
+// Menu message 475: today's sale items of sale category pArgs[0] (CRAP_SALE_*) for the current gender. They
+// are all of one asset category, which goes into *pArgs[1], and their five entry numbers go into
+// *pArgs[2..6] (-1: none). GM_vGetCrAPSaleSubcategories gives their subcategories.
 void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult) {
     int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
     s8 gender = FE_CrAP_GetCurrentGender();
@@ -517,15 +518,15 @@ void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
     case CRAP_CATEGORY_SHIRTS:
     case CRAP_CATEGORY_PANTS:
     case CRAP_CATEGORY_SHOES:
-        saleCategory = -1;
+        saleCategory = CRAP_SALE_CLOTHES;
         break;
     case CRAP_CATEGORY_EYEWEAR:
     case CRAP_CATEGORY_JEWELRY:
     case CRAP_CATEGORY_MISC:
-        saleCategory = -2;
+        saleCategory = CRAP_SALE_ACCESSORIES;
         break;
     case CRAP_CATEGORY_EQUIPMENT:
-        saleCategory = -3;
+        saleCategory = CRAP_SALE_CLUBS;
         break;
     default:
         pResult->i = 0;
@@ -536,7 +537,7 @@ void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     }
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
         if (assetID
             == FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
                     gpFEProfile->aSalePart[gender][saleID], gpFEProfile->aSaleEntry[gender][saleID][i],
@@ -780,7 +781,7 @@ void GM_vGetNewCrAPItemsText(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 509: today's date from the console clock: month, day and year into *pArgs[0..2].
+// Menu message 509: today's date by the console's clock: the month, day and year into *pArgs[0..2].
 void GM_vGetTodaysDate(MsgArg* pArgs, MsgArg* pResult) {
     s32 nMonth;
     s32 nDay;
@@ -796,8 +797,7 @@ void GM_vGetTodaysDate(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[2].p = nYear;
 }
 
-// Menu message 512: a random whole number from 1 to 99 (a 0 is drawn again), handed back as a
-// float.
+// Menu message 512: a random whole number from 1 to 99, as a float.
 void GM_vGetRandom1To99(MsgArg* pArgs, MsgArg* pResult) {
     u32 n = 0;
 
@@ -807,155 +807,143 @@ void GM_vGetRandom1To99(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = n;
 }
 
-// Menu message 513: the name of the logo being edited into the string pArgs[1]; the result is its
-// bSaved (1 once it has been kept by GM_vSaveLogo).
+// Menu message 513: the name of the logo being edited, into the string pArgs[1]. The result is whether the
+// logo has been made and kept (GM_vSaveLogo).
 void GM_vGetLogoName(MsgArg* pArgs, MsgArg* pResult) {
     LogoRecord* pLogo = FE_LogoDesign_GetCurrentLogo();
     strcpy(((MsgString*)pArgs[1].p)->pStr, pLogo->szName);
     pResult->i = pLogo->bSaved;
 }
 
-// Menu message 514: name the logo being edited after the string pArgs[1].
+// Menu message 514: names the logo being edited after the string pArgs[1].
 void GM_vSetLogoName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(FE_LogoDesign_GetCurrentLogo()->szName, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// Menu message 621: the profile's logo pArgs[0] (0..4) has been made and kept (its bSaved;
-// GM_vSaveLogo sets it).
+// Menu message 621: whether the profile's logo pArgs[0], from 0, has been made and kept (GM_vSaveLogo).
 void GM_vIsProfileLogoMade(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     pResult->i = pProfile->choices.aLogo[pArgs[0].i].bSaved;
 }
 
-// Menu message 622: keep the logo just edited: the menus' copy (FEProfile.logoCopy) is marked made
-// (bSaved) and copied over the profile's logo the editor works on
-// (FE_LogoDesign_GetCurrentLogoNumber), and the editor goes back to working on the profile's logo
-// (bEditingCopy cleared).
+// Menu message 622: keeps the logo being created: the menus' copy, now marked made, replaces the profile's
+// logo that the editor is on, and the editor goes back to working on the profile's.
 void GM_vSaveLogo(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s32 nLogo = FE_LogoDesign_GetCurrentLogoNumber();
+    s32 currLogo = FE_LogoDesign_GetCurrentLogoNumber();
 
     gpFEProfile->logoCopy.bSaved = 1;
-    Mem_cpy(&pProfile->choices.aLogo[nLogo], &gpFEProfile->logoCopy, sizeof(LogoRecord));
+    Mem_cpy(&pProfile->choices.aLogo[currLogo], &gpFEProfile->logoCopy, sizeof(LogoRecord));
     gpFEProfile->bEditingCopy = 0;
 }
 
-// Menu message 515: golfer pArgs[0]'s equipment tier for attribute pArgs[1] (a created golfer's
-// comes from what it wears, FE_CrAP_UpdateUserAttributeMods).
+// Menu message 515: the tier that golfer pArgs[0]'s equipment raises attribute pArgs[1] to. A created
+// golfer's comes from what is worn (FE_CrAP_UpdateUserAttributeMods).
 void GM_vGetGolferAttributeTier(MsgArg* pArgs, MsgArg* pResult) {
     GolferData_t* pRecord = FE_spGetGolfer(pArgs[0].i);
     pResult->i = pRecord->modLevel[pArgs[1].i];
 }
 
-// Menu message 527: the name of entry pArgs[1] of part pArgs[0]'s list into the string pArgs[2]
-// (for entry 0 the part's "All ..." entry when it has one).
+// Menu message 527: the name of subcategory pArgs[1] of category pArgs[0], into the string pArgs[2]; "All
+// Headwear" and the like for the one that lists them all.
 void GM_vGetCrAPSubcategoryName(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex(pArgs[0].i, pArgs[1].i,
                                                              ((MsgString*)pArgs[2].p)->pStr);
 }
 
-// Menu message 528: the name of colour id pArgs[0] (an offset into the 'CR_S' names, as
-// GM_vGetCrAPItemInfo gives them) into the string pArgs[1]; "" for "NONE".
+// Menu message 528: the name of the color whose ID is pArgs[0], as GM_vGetCrAPItemInfo gives it, into the
+// string pArgs[1]; empty for the color "NONE".
 void GM_vGetCrAPColorName(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_GetColorNameFromID(pArgs[0].i, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// Menu message 529: how choice pArgs[2] under entry pArgs[1] of part pArgs[0] is unlocked, into the
-// string pArgs[3] (FE_CrAP_GetUnlockMessageFrom); the string is left alone when there is no such
-// choice.
+// Menu message 529: how entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] is unlocked, into the
+// string pArgs[3], which is left alone when there is no such entry or it has no such text.
 void GM_vGetCrAPItemUnlockText(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoices = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, nEntry);
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int numEntries = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subCategory);
+    int itemID = pArgs[2].i;
 
-    if (nChoice < 0 || nChoice >= nChoices) {
+    if (itemID < 0 || itemID >= numEntries) {
         return;
     }
-    FE_CrAP_GetUnlockMessageFrom(nPart, nEntry, nChoice, ((MsgString*)pArgs[3].p)->pStr);
+    FE_CrAP_GetUnlockMessageFrom(category, subCategory, itemID, ((MsgString*)pArgs[3].p)->pStr);
 }
 
 // Menu message 534: does nothing.
 void GM_vFEMessage534_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 535: the Create-A-Player camera's idle state (FE_SetCrAPCameraIdleState): 0 the
-// "Crap Idle" shot, 1 the "Crap Face" shot.
+// Menu message 535: sets the shot that the Create-A-Player camera rests on, CRAP_CAMERA_IDLE, _FACE or
+// _IDLE_2.
 void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult) {
     FE_SetCrAPCameraIdleState(pArgs[0].i);
 }
 
-// Menu message 538: 1 when the menu golfer's character has been made (FE_HasGolferCharacter), else
-// 0.
+// Menu message 538: whether the menu golfer has been made.
 void GM_vHasMenuGolfer(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (u8)FE_HasGolferCharacter();
 }
 
-// Menu message 562: 1 when the menu golfer is loaded and ready to show (FE_IsGolferReady), else 0.
+// Menu message 562: whether the menu golfer is loaded and ready to show.
 void GM_vIsMenuGolferReady(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (u8)FE_IsGolferReady();
 }
 
-// Menu message 687: 1 when the menu golfer loader is idle (FE_StreamGetCurrentState is 1), else 0.
+// Menu message 687: whether the menu golfer's loader has nothing to do.
 void GM_vIsGolferLoaderIdle(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = FE_StreamGetCurrentState() == 1;
+    pResult->i = FE_StreamGetCurrentState() == FESTREAM_IDLE;
 }
 
 // Menu message 539: does nothing.
 void GM_vFEMessage539_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 542: 1 while the menus work on their own copy of the profile, 0 while on the player
-// slot's saved one (FEProfile.bCopy; GM_vSetUseProfileCopy sets it).
+// Menu message 542: whether the menus work on their own copy of the profile (GM_vSetUseProfileCopy).
 void GM_vGetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->bCopy;
 }
 
-// Menu message 543: start (pArgs[0] nonzero) or stop creating the profile's logo the editor works
-// on (FE_LogoDesign_GetCurrentLogoNumber). Starting copies that logo into the menus' copy
-// (FEProfile.logoCopy), or for a logo not made yet (bSaved clear) makes a blank one there: every
-// pixel palette colour 0x1C, square, named "MyLogo <n>" with n counted from 1. The editor then
-// works on the copy (bEditingCopy set) until GM_vSaveLogo keeps it; stopping goes back to the
-// profile's logo and drops the copy.
+// Menu message 543: starts (pArgs[0] nonzero) or stops creating the profile's logo that the editor is on.
+// Starting has the editor work on a copy, until GM_vSaveLogo keeps it: of that logo, or of a blank square
+// one named "MyLogo 1" and so on when it has not been made yet. Stopping drops the copy.
 void GM_vCRAPCreatingLogo(MsgArg* pArgs, MsgArg* pResult) {
-    char szName[32];
+    char logoName[32];
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s32 bStart = pArgs[0].i;
-    s32 nLogo = FE_LogoDesign_GetCurrentLogoNumber();
+    s32 iCreatingLogo = pArgs[0].i;
+    s32 currLogo = FE_LogoDesign_GetCurrentLogoNumber();
 
-    if (bStart == 0) {
+    if (iCreatingLogo == 0) {
         gpFEProfile->bEditingCopy = 0;
         return;
     }
-    if (pProfile->choices.aLogo[nLogo].bSaved) {
-        Mem_cpy(&gpFEProfile->logoCopy, &pProfile->choices.aLogo[nLogo], sizeof(LogoRecord));
+    if (pProfile->choices.aLogo[currLogo].bSaved) {
+        Mem_cpy(&gpFEProfile->logoCopy, &pProfile->choices.aLogo[currLogo], sizeof(LogoRecord));
     } else {
-        sprintf(szName, "MyLogo %d", nLogo + 1);
-        strcpy(gpFEProfile->logoCopy.szName, szName);
+        sprintf(logoName, "MyLogo %d", currLogo + 1);
+        strcpy(gpFEProfile->logoCopy.szName, logoName);
         gpFEProfile->logoCopy.bSaved = 0;
         gpFEProfile->logoCopy.nShape = LOGO_SQUARE;
-        memset(gpFEProfile->logoCopy.aPixels, 0x1C, sizeof(gpFEProfile->logoCopy.aPixels));
+        memset(gpFEProfile->logoCopy.aPixels, LOGO_BLANK_COLOR, sizeof(gpFEProfile->logoCopy.aPixels));
     }
     gpFEProfile->bEditingCopy = 1;
 }
 
-// Menu message 583: the same as GM_vGetLogoPaletteColor (message 491): logo palette colour pArgs[0]
-// as red, green, blue and alpha into *pArgs[1..4], 0..255 each (alpha 0 or 255).
+// Menu message 583: the same as message 491, GM_vGetLogoPaletteColor.
 void GM_vGetLogoPaletteEntry(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_GetClutEntry(pArgs[0].i, pArgs[1].p, pArgs[2].p, pArgs[3].p, pArgs[4].p);
 }
 
-// Menu message 584: pixel pArgs[0], pArgs[1] (x, y) of the logo being edited: the result is its
-// palette colour index, and its red, green, blue and alpha go into *pArgs[2..5]
-// (FE_LogoDesign_GetPixelColor). A pixel off the logo reads the byte before it.
+// Menu message 584: the pixel at x pArgs[0], y pArgs[1] of the logo being edited: its palette color as the
+// result, and that color's red, green, blue and alpha into *pArgs[2..5].
 void GM_vGetLogoPixel(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_LogoDesign_GetPixelColor(pArgs[0].i, pArgs[1].i, pArgs[2].p, pArgs[3].p, pArgs[4].p,
                                              pArgs[5].p);
 }
 
-// Menu message 587: the logo being edited becomes square or rectangular (pArgs[1], LOGO_SQUARE or
-// LOGO_RECT; another value leaves the logo's own shape alone) and the editor takes the shape too
-// (FE_LogoDesign_SetCurrentLogoMode).
+// Menu message 587: makes the logo being edited square or rectangular (pArgs[1], LOGO_SQUARE or LOGO_RECT),
+// and has the editor work in that shape. Any other value goes to the editor alone.
 void GM_vSetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
     LogoRecord* pLogo = FE_LogoDesign_GetCurrentLogo();
     s32 nShape = pArgs[1].i;
@@ -970,7 +958,7 @@ void GM_vSetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetCurrentLogoMode(nShape);
 }
 
-// Menu message 588: the shape of the logo being edited (LOGO_SQUARE or LOGO_RECT).
+// Menu message 588: the shape of the logo being edited, LOGO_SQUARE or LOGO_RECT.
 void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_LogoDesign_GetCurrentLogo()->nShape;
 }
@@ -979,27 +967,26 @@ void GM_vGetLogoShape(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage609_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 657: let the menu golfer's animation and camera calls run (pArgs[0] 1) or do nothing
-// (0) (FE_CrAP_SetTriggerAnims).
+// Menu message 657: lets an asset that is put on start its animation on the menu golfer (pArgs[0] 1) or not
+// (0).
 void GM_vSetCrAPTriggerAnims(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_SetTriggerAnims(pArgs[0].i);
 }
 
-// Menu message 663: start the menu golfer's next animation at once and drop the repeats and queued
-// animation (FE_RestartCrAPAnim).
+// Menu message 663: starts the menu golfer's next animation at once, and drops the one that is queued.
 void GM_vRestartCrAPAnim(MsgArg* pArgs, MsgArg* pResult) {
     FE_RestartCrAPAnim();
 }
 
-// Menu message 664: what the Create-A-Player screen shows for subcategory pArgs[1] of category pArgs[0]
-// (FE_SetCrapRenderState): the clubs or the ball for those subcategories of the equipment, and the golfer
-// for its shafts and grips and for every other category.
+// Menu message 664: shows what subcategory pArgs[1] of category pArgs[0] is about on the Create-A-Player
+// screen: a close-up of the club or the ball for those of the equipment, and the golfer for its shafts and
+// grips and for every other category.
 void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nPart = pArgs[0].i;
-    s32 n = pArgs[1].i;
+    s32 category = pArgs[0].i;
+    s32 subCategory = pArgs[1].i;
 
-    if (nPart == CRAP_CATEGORY_EQUIPMENT) {
-        switch (n) {
+    if (category == CRAP_CATEGORY_EQUIPMENT) {
+        switch (subCategory) {
         case CRAP_EQUIPMENT_DRIVERS:
         case CRAP_EQUIPMENT_FAIRWAY_WOODS:
         case CRAP_EQUIPMENT_IRONS:
@@ -1019,23 +1006,23 @@ void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 665: the club the menu golfer holds (FE_SetCrapClub): pArgs[0] 0 a driver, 1 a
-// fairway wood, 2 a 7-iron, 3 a wedge, 4 the putter; anything else a driver.
+// Menu message 665: gives the menu golfer a club of equipment subcategory pArgs[0] to hold, a 7-iron for the
+// irons; a driver when it is not one of the clubs.
 void GM_vSetCrAPClub(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
-    case 0:
+    case CRAP_EQUIPMENT_DRIVERS:
         FE_SetCrapClub(CLUBCLASS_DRIVER);
         return;
-    case 1:
+    case CRAP_EQUIPMENT_FAIRWAY_WOODS:
         FE_SetCrapClub(CLUBCLASS_FAIRWAY_WOOD);
         return;
-    case 2:
+    case CRAP_EQUIPMENT_IRONS:
         FE_SetCrapClub(CLUBCLASS_IRON_7);
         return;
-    case 3:
+    case CRAP_EQUIPMENT_WEDGES:
         FE_SetCrapClub(CLUBCLASS_WEDGE);
         return;
-    case 4:
+    case CRAP_EQUIPMENT_PUTTERS:
         FE_SetCrapClub(CLUBCLASS_PUTTER);
         return;
     default:
@@ -1044,7 +1031,7 @@ void GM_vSetCrAPClub(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 685: drop the golfers loaded for the menus (FE_vClearGolferCache).
+// Menu message 685: drops the golfers loaded for the menus.
 void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult) {
     FE_vClearGolferCache();
 }
@@ -1053,19 +1040,16 @@ void GM_vClearGolferCache(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage598_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 689: dress and shape the created golfer at random. The assets in slots 2, 5..8 and
-// 11..14 come off and parts 4, 5 and 6 go to their first choice. Then each part gets a random owned
-// choice (FE_CrAP_RandomizeCrAPCategoryInOneSubcategory), except that it is left alone with the
-// chance given: headwear (0) and part 4 80%, parts 5 and 6 90%, eyewear (8), watches and jewelry
-// (19) and miscellaneous (20) 70%; hair (3), parts 15 and 16, shirts (1), pants (2), shoes (7) and
-// part 14 always change. Part 15 then takes part 14's choice 95% of the time, part 9 is one of
-// choices 0..2 (75%), 6 (10%), 4 (10%) or 8 (5%), part 10 a desirable choice 95% of the time
-// (FE_CrAP_RandomizeCategoryWithUndesirableTest), the shoes come from entry 1 or 2, and the
-// equipment tiers are worked out again (FE_CrAP_UpdateUserAttributeMods).
+// Menu message 689: gives the created golfer a random look and random clothes, and leaves the assets'
+// animations off. What is worn of headwear, eyewear, jewelry and the miscellaneous assets comes off first,
+// and categories 4, 5 and 6 go back to their first entries. The last number of most calls below is the
+// chance in percent that the category is left as it is (in the demo setup, put on its first entry). The
+// facial hair takes the hair color's entry 95% of the time, and the face is a desirable one as often. The
+// shoes are picked a second time, from subcategory 1 or 2.
 void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int nRoll = Misc_RandFunc(RANDOM_GAME) % 100;
-    int nChoice;
+    int hairColorItemID;
 
     Misc_RandFunc(RANDOM_GAME);                       // drawn, not used
     FE_CrAP_SetTriggerAnims(0);
@@ -1094,9 +1078,9 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_JEWELRY, 70);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_MISC, 70);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_EYEWEAR, 70);
-    nChoice = FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HAIR_COLOR, 0);
+    hairColorItemID = FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HAIR_COLOR, 0);
     if (Misc_RandFunc(RANDOM_GAME) % 100 < 95) {
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, nChoice);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, hairColorItemID);
     } else {
         FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0);
     }
@@ -1118,11 +1102,8 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_UpdateUserAttributeMods(pProfile);
 }
 
-// Menu message 690: dress the created golfer at random: the assets in slots 2, 5..8 and 11..14 come
-// off, then random owned choices go on (FE_CrAP_RandomizeCrAPCategoryInOneSubcategory) for shirts
-// (1), pants (2) and shoes (7), and with a chance of 20% for headwear (0) and 30% each for watches
-// and jewelry (19), miscellaneous (20) and eyewear (8); the shoes come from entry 1 or 2, and the
-// equipment tiers are worked out again (FE_CrAP_UpdateUserAttributeMods).
+// Menu message 690: gives the created golfer random clothes, as GM_vRandomizeCrAPGolfer does, and leaves the
+// rest of the look alone.
 void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     FE_CrAP_SetTriggerAnims(0);
@@ -1147,32 +1128,28 @@ void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_UpdateUserAttributeMods(pProfile);
 }
 
-// Menu message 547: play one of UI sounds 11..18 at random, put the Create-A-Player camera back to
-// the "Crap Idle" shot (zoom reset, idle state 0), turn the menu golfer's animation calls off and
-// make a random created golfer (FE_CrAP_RandomizeAll: the equipment but the putter at its first entries,
-// a driver in hand, a random shirt, pants and shoes, then a random look, FE_CrAP_RandomizeFace), then work
-// out its equipment tiers again (FE_CrAP_UpdateUserAttributeMods).
+// Menu message 547: makes a random created golfer (FE_CrAP_RandomizeAll), with one of UI sounds 11 to 18 and
+// the Create-A-Player camera on its idle shot, zoomed out. The assets' animations are left off.
 void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     Gaud_PlayUISound((Misc_RandFunc(RANDOM_GAME) & 7) + 11);
     FE_ResetCrAPZoom();
-    FE_SetCrAPCameraIdleState(0);
+    FE_SetCrAPCameraIdleState(CRAP_CAMERA_IDLE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Idle", gpCrAPState->nCamIdleState, 0, 0, 0);
     FE_CrAP_SetTriggerAnims(0);
     FE_CrAP_RandomizeAll(pProfile);
     FE_CrAP_UpdateUserAttributeMods(pProfile);
 }
 
-// Menu message 554: put the Create-A-Player camera on the "Crap Face" shot (zoom reset, idle state
-// 1), turn the menu golfer's animation calls off and give the created golfer a random look
-// (FE_CrAP_RandomizeFace: face, hair and its colours, a hat now and then, a few accessories). The equipment
-// tiers are not worked out again.
+// Menu message 554: gives the created golfer a random look (FE_CrAP_RandomizeFace), with the Create-A-Player
+// camera on its face shot, zoomed out. The assets' animations are left off, and the golfer's attribute tiers
+// are not worked out again.
 void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     FE_ResetCrAPZoom();
-    FE_SetCrAPCameraIdleState(1);
+    FE_SetCrAPCameraIdleState(CRAP_CAMERA_FACE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Face", gpCrAPState->nCamIdleState, 0, 0, 0);
     FE_CrAP_SetTriggerAnims(0);
     FE_CrAP_RandomizeFace(pProfile);
@@ -1182,58 +1159,55 @@ void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage566_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 711: sell choice pArgs[2] under entry pArgs[1] of part pArgs[0] back: a quarter of
-// its full price (not its sale price) goes into the profile's money and it is no longer owned
-// (aAssetOwned). It is not taken off the golfer, and nothing checks that it was owned.
+// Menu message 711: sells entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] back for a quarter of
+// its full price, also when it was bought on sale. Nothing checks that the profile owned it, and a golfer
+// who wears it keeps it on.
 void GM_vSellCrAPItem(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
-    int nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, nEntry, nChoice);
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategory,
+                                                                                  itemID);
 
-    pProfile->nCurrentCash += (s32)(0.25f * FE_CrAP_GetPartRetailPrice(nPart, nEntry, nChoice));
-    BitArray_ClearBit(pProfile->aAssetOwned, nAsset);
+    pProfile->nCurrentCash += (s32)(0.25f * FE_CrAP_GetPartRetailPrice(category, subCategory, itemID));
+    BitArray_ClearBit(pProfile->aAssetOwned, assetID);
 }
 
-// Menu message 712: count part pArgs[0]'s assets offered for the current gender
-// (FE_CrAP_GetCategoryInfo): all of them into *pArgs[1], the owned ones (aAssetOwned) into
-// *pArgs[2], the locked ones into *pArgs[3], the new ones (aAssetNew) into *pArgs[4].
+// Menu message 712: counts the assets of category pArgs[0] that suit the current gender: all of them into
+// *pArgs[1], the ones the profile owns into *pArgs[2], the locked ones into *pArgs[3] and the new ones into
+// *pArgs[4].
 void GM_vGetCrAPCategoryCounts(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_GetCategoryInfo(pArgs[0].i, pArgs[3].p, pArgs[2].p, pArgs[4].p, pArgs[1].p);
 }
 
-// Menu message 713: how many of the day's five sale items in sale category pArgs[0] (-1, -2, -3;
-// see GM_vGetCrAPSaleItems) the profile owns (aAssetOwned), into *pArgs[1].
+// Menu message 713: how many of today's sale items of sale category pArgs[0] (CRAP_SALE_*) for the current
+// gender the profile owns, into *pArgs[1].
 void GM_vGetNumCrAPSaleItemsOwned(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int i;
-    s32* pnBought = pArgs[1].p;
-    int nSale = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
-    s8 nGender = FE_CrAP_GetCurrentGender();
-    int nAsset;
+    s32* pNumOwned = pArgs[1].p;
+    int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
+    s8 gender = FE_CrAP_GetCurrentGender();
+    int assetID;
 
-    *pnBought = 0;
-    for (i = 0; i < 5; i++) {
-        nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                gpFEProfile->aSalePart[nGender][nSale], gpFEProfile->aSaleEntry[nGender][nSale][i],
-                gpFEProfile->aSaleChoice[nGender][nSale][i]);
-        if (BitArray_TestBit(pProfile->aAssetOwned, nAsset)) {
-            (*pnBought)++;
+    *pNumOwned = 0;
+    for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
+        assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
+                gpFEProfile->aSalePart[gender][saleID], gpFEProfile->aSaleEntry[gender][saleID][i],
+                gpFEProfile->aSaleChoice[gender][saleID][i]);
+        if (BitArray_TestBit(pProfile->aAssetOwned, assetID)) {
+            (*pNumOwned)++;
         }
     }
 }
 
-// Menu message 714: give the created golfer a random body, hair and face, clothes left alone. Parts
-// 4, 5, 6 and 22 go to their first choice, then random owned choices go on
-// (FE_CrAP_RandomizeCrAPCategoryInOneSubcategory): always for hair (3) and parts 11, 14, 15, 16 and
-// 21, and for parts 4 and 22 (left alone 80% of the time) and 5 and 6 (left alone 90%). Part 15
-// takes part 14's choice 95% of the time, part 9 is one of choices 0..2 (75%), 6 (10%), 4 (10%) or
-// 8 (5%), and part 10 gets a desirable choice 95% of the time
-// (FE_CrAP_RandomizeCategoryWithUndesirableTest). The equipment tiers are not worked out again.
+// Menu message 714: gives the created golfer a random look and leaves the clothes alone. Categories 4, 5, 6
+// and 22 go back to their first entries first, and the chances are as in GM_vRandomizeCrAPGolfer. The
+// assets' animations are left off, and the golfer's attribute tiers are not worked out again.
 void GM_vRandomizeCrAPBody(MsgArg* pArgs, MsgArg* pResult) {
     int nRoll = Misc_RandFunc(RANDOM_GAME) % 100;
-    int nChoice;
+    int hairColorItemID;
     SaveProfile* pProfile;
 
     Misc_RandFunc(RANDOM_GAME);                       // drawn, not used
@@ -1252,9 +1226,9 @@ void GM_vRandomizeCrAPBody(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 22, 80);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 21, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 11, 0);
-    nChoice = FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HAIR_COLOR, 0);
+    hairColorItemID = FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HAIR_COLOR, 0);
     if (Misc_RandFunc(RANDOM_GAME) % 100 < 95) {
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, nChoice);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, hairColorItemID);
     } else {
         FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0);
     }
@@ -1273,45 +1247,42 @@ void GM_vRandomizeCrAPBody(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RandomizeCategoryWithUndesirableTest(CRAP_CATEGORY_FACE, 95);
 }
 
-// Menu message 725: drop the menu golfer's queued animation (FE_QueueCrAPAnim with no animation).
+// Menu message 725: drops the menu golfer's queued animation.
 void GM_vClearQueuedCrAPAnim(MsgArg* pArgs, MsgArg* pResult) {
     FE_QueueCrAPAnim(NULL, NULL, 0, 0);
 }
 
-// Menu message 728: which choice of entry pArgs[1] of part pArgs[0] the created golfer wears: the
-// asset in the first of the profile's slots that is of the part and fits the entry, as its place in
-// the entry's list (FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory); 0 when none is worn or the
-// part is not 0..23.
+// Menu message 728: the entry number in subcategory pArgs[1] of category pArgs[0] of what the created golfer
+// wears of it, the first one found; 0 when nothing of it is worn.
 void GM_vGetEquippedCrAPItemInSubcategory(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart;
-    int nEntry;
-    s32 nResult = 0;
-    s32 nPlace;
-    int nAsset;
+    s16 category;
+    int subCategory;
+    s32 result = 0;
+    s32 entryNum;
+    int assetID;
 
-    nPart = pArgs[0].i;
-    nEntry = pArgs[1].i;
-    nPlace = 0;
-    if (nPart >= 0 && nPart < CRAP_NUM_CATEGORIES
-        && (nAsset = FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(nPart, nEntry)) != -1) {
-        FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(nAsset, nPart, nEntry, &nPlace);
-        nResult = nPlace;
+    category = pArgs[0].i;
+    subCategory = pArgs[1].i;
+    entryNum = 0;
+    if (category >= 0 && category < CRAP_NUM_CATEGORIES
+        && (assetID = FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(category, subCategory)) != -1) {
+        FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(assetID, category, subCategory, &entryNum);
+        result = entryNum;
     }
-    pResult->i = nResult;
+    pResult->i = result;
 }
 
-// Menu message 730: for part 13 (custom animations), whether the animation of choice pArgs[2] under
-// entry pArgs[1] is in the menu golfer's animation library (SKALIB_FindClipByName); always 1 for other
-// parts, and when there is no menu golfer slot.
+// Menu message 730: whether the menu golfer has the animation of entry pArgs[2] of subcategory pArgs[1],
+// when category pArgs[0] is the animations; always 1 for any other category, and when no golfer is shown.
 void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
     char szName[64];
     u8 bFound = 1;
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
 
-    if (gpCrAPState->pShown != NULL && nPart == CRAP_CATEGORY_ANIMATIONS) {
-        FE_CrAP_GetPartVariantName(nPart, nEntry, nChoice, szName);
+    if (gpCrAPState->pShown != NULL && category == CRAP_CATEGORY_ANIMATIONS) {
+        FE_CrAP_GetPartVariantName(category, subCategory, itemID, szName);
         if (SKALIB_FindClipByName(gpCrAPState->pShown->pChar->pLib, szName) == NULL) {
             bFound = 0;
         }
@@ -1319,18 +1290,16 @@ void GM_vIsCrAPAnimInGolferLib(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = bFound;
 }
 
-// Menu message 739: the profile slot (0..52, -1: none) choice pArgs[2] under entry pArgs[1] of part
-// pArgs[0] goes into when worn (the asset's itemSlot). No range check: a missing choice reads the
-// record before the first asset.
+// Menu message 739: where entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] is worn, a
+// CRAP_SLOT_*.
 void GM_vGetCrAPItemSlot(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetAssetFromAssetIndex(
             FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
                     pArgs[2].i))->itemSlot;
 }
 
-// Menu message 740: undo the last asset put on the created golfer
-// (FE_CrAP_RestoreLastRemovedAsset): the asset it replaced goes back on, or when it replaced none
-// it comes off again.
+// Menu message 740: undoes the last asset put on (FE_CrAP_RestoreLastRemovedAsset): what it replaced goes
+// back on, or it comes off when it replaced nothing.
 void GM_vRestoreAfterPreview(MsgArg* pArgs, MsgArg* pResult) {
     FE_CrAP_RestoreLastRemovedAsset();
 }
@@ -1339,14 +1308,13 @@ void GM_vRestoreAfterPreview(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage741_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 756: whether year pArgs[0] is a leap year (IsLeapYear; 1900 counts as one).
+// Menu message 756: whether year pArgs[0] is a leap year.
 void GM_vIsLeapYear(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = IsLeapYear(pArgs[0].i);
 }
 
-// Menu message 757: whether picking choice pArgs[2] under entry pArgs[1] of part pArgs[0] again,
-// once worn, takes it off (FE_CrAP_IsAssetRemovable: animations and the assets of slots 2 and
-// 4..14).
+// Menu message 757: whether picking entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] while it is
+// worn takes it off.
 void GM_vIsCrAPItemRemovable(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_IsAssetRemovable(
             FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
