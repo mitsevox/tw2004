@@ -3417,8 +3417,8 @@ static void GM_vIsCourseUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 208: the number (1 to 18) of the last reward profile pArgs[0] or a cheat code has unlocked, 0
-// for none. Rewards before it can still be locked.
+// FE message 208: the number (1 to 18) of the last reward profile pArgs[0] or a cheat code has unlocked.
+// Rewards before it can still be locked.
 static void GM_vGetHighestRewardUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     int i;
     int nHighest = 0;

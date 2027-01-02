@@ -804,9 +804,9 @@ int PlayNow_GetMedal(void) {
                 if (gpGame->nScoringType == GM_SCORING_HOLES_WON) {
                     if (PlayNow_GetCalendarFlag()) {
                         if (gpGame->bInPlayoff) {
-                            nPlayoff = 2;
+                            nPlayoff = CHALLENGE_MEDAL_BRONZE;
                             if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                                nPlayoff = 1;
+                                nPlayoff = CHALLENGE_MEDAL_SILVER;
                             }
                             return nPlayoff;
                         }
@@ -889,7 +889,7 @@ int PlayNow_GetMedal(void) {
                 break;
             case 7:
                 if (gpGame->bInPlayoff && gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                    return 2;
+                    return CHALLENGE_MEDAL_BRONZE;
                 }
                 if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
                     return m;
