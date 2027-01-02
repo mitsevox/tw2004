@@ -1954,7 +1954,7 @@ void Gaud_StopComment(void);
 void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
 void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)
 void Gaud_SetMusicLevel(f32 f);                // }
-void LLMath_CopyVec3(const f32* pSrc, f32* pDst); // GoShaderObject_Rain_Gc.c: copy three floats
+void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bFlag);
