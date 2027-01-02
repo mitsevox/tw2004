@@ -56,12 +56,13 @@ static int ShaderData_FindPairedTexture(TX_STextureGroup* pBank, TX_STextureGrou
     return -1;
 }
 
-// Sets up the texture stages for one texture (no bank: the vertex color alone) and loads it. Nothing is done
-// when it is the texture already set up; bFirst forgets what was set up. A TX_TEXTURE_PAIRED texture is loaded
-// with the one it goes with, which gives the alpha, unless pTex is the GX_TF_I4 one of the two: then pTex
-// does. Alone, a GX_TF_I4 or GX_TF_I8 texture gives only alpha, a GX_TF_C8 one is drawn blended, and any
-// other gives color and alpha. Stages set up while *gpConstantAlphaActive is set use the constant color's
-// alpha, not the vertices'. A texture whose nGXObj is past its bank's textures draws the vertex color alone.
+// Sets up the texture stages for one texture (no bank: the vertex color alone) and loads it. Nothing is
+// done when it is the texture already set up; bFirst forgets what was set up. A TX_TEXTURE_PAIRED texture
+// is loaded with the one it goes with, which gives the alpha, unless pTex is the GX_TF_I4 one of the two:
+// then pTex does. Alone, a GX_TF_I4 or GX_TF_I8 texture gives only alpha, a GX_TF_C8 one is drawn blended,
+// and any other gives color and alpha. Stages set up while *gpConstantAlphaActive is set use the constant
+// color's alpha, not the vertices'. A texture whose nGXObj is past its bank's textures draws the vertex
+// color alone.
 void ShaderData_SetTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex, u8 bFirst) {
     char szName[20];
     TX_STextureGroupTextureExtra* pObj;
