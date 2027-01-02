@@ -4662,7 +4662,7 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     GolfMemCard_t state;
 
     state = MC_GetMC(pArgs[0].i, pArgs[1].i);
-    if (state.nSectorSize != 0x2000) {
+    if (state.nSectorSize != MC_SECTOR_SIZE) {
         *(s32*)pArgs[2].p = 1;
     } else {
         *(s32*)pArgs[2].p = 0;
@@ -5100,8 +5100,9 @@ static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
 // new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
-// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave: 40
-// when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
+// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave:
+// MC_SAVE_NUM_BLOCKS when the file is not there yet) into *pArgs[3]. The round's
+// GM_vIG_MCGetSaveNeeds runs it.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);

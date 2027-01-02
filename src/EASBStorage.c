@@ -1047,7 +1047,8 @@ static EASBErrorE EASB_RunOpenStep(EASBProcessE* peProcess) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFileOpenStart("EASB", SFIO_DEVICE_INVALID, SFIO_SORT_ASCENDING));
+        eError = EASB_ErrorFromTagError(TagFileOpenStart(EASB_FILE_NAME, SFIO_DEVICE_INVALID,
+                                                         SFIO_SORT_ASCENDING));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
         eError = EASB_UpdateTagFile(peProcess);
@@ -1510,7 +1511,7 @@ static EASBErrorE EASB_RunCreateStep(EASBProcessE* peProcess) {
     if (*peProcess == EASB_PROCESS_NONE) {
         eError = EASB_SetSystemData(gpEASBStorage->args.pHeader);
         if (eError == EASB_ERROR_NONE) {
-            eError = EASB_ErrorFromTagError(TagFileCreateStart("EASB", gpEASBStorage->args.eDevice,
+            eError = EASB_ErrorFromTagError(TagFileCreateStart(EASB_FILE_NAME, gpEASBStorage->args.eDevice,
                                                                SFIO_SORT_ASCENDING));
         }
         *peProcess = EASB_PROCESS_CONTINUE;
@@ -1542,7 +1543,7 @@ static EASBErrorE EASB_RunDeleteStep(EASBProcessE* peProcess) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = EASB_ErrorFromTagError(TagFileDeleteStart("EASB", SFIO_DEVICE_INVALID,
+        eError = EASB_ErrorFromTagError(TagFileDeleteStart(EASB_FILE_NAME, SFIO_DEVICE_INVALID,
                                                            SFIO_SORT_ASCENDING));
         *peProcess = EASB_PROCESS_CONTINUE;
     } else if (*peProcess == EASB_PROCESS_CONTINUE) {
@@ -1888,8 +1889,9 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
 }
 
 // Ends an operation whose steps are all done, and keeps its file for the next one, except after the clean-up
-// (EASB_OPERATION_ERROR), whose result is the error of the operation that failed. The tag-file library is shut
-// down if the operation ends with that. The branch for EASB_OPERATION_REPAIR never runs: nothing starts it.
+// (EASB_OPERATION_ERROR), whose result is the error of the operation that failed. The tag-file library is
+// shut down if the operation ends with that. The branch for EASB_OPERATION_REPAIR never runs: nothing
+// starts it.
 static EASBErrorE EASB_FinishOperation(s32 nOperation) {
     EASBErrorE eError;
 
