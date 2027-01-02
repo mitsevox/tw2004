@@ -19,8 +19,8 @@ static void Gaud_ExitWindSound(void);
 static void Gaud_ExitTreeSound(void);
 static void Gaud_ExitRainSound(void);
 
-static void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume);
-static void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes);
+static void Aud_SetSubmixAttn(u8 nChannel, f32 fVolume);
+static void Aud_SetSubmixAll(u8 nChannels, f32* pVolumes);
 static void FirstFrameInit(void);
 static void UpdateCommentVolDucking(void);
 static void UpdateCrowdBuildup(void);
@@ -42,7 +42,7 @@ static u8   Gaud_GetAmbientStmStatus(void);
 static void Gaud_InitWindSound(int n);
 static void Gaud_InitTreeSound(int n);
 
-// Each volume curve's volume (Gaud_ReInit hands them to HLAudMaster.c).
+// Each submix channel's volume (Gaud_ReInit hands them to HLAudMaster.c).
 f32 lbl_8018E988[MAS_NUM_SUBMIX_CHANS] = {
     0.3f, 0.7f, 0.8f, 1.0f, 0.7f, 0.4f, 1.0f, 1.0f,
     1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.7f, 0.7f, 0.4f,
@@ -180,17 +180,17 @@ static void Aud_SetOutputmode(u8 n) {
     Mas_SetOutputMode(n);
 }
 
-// Sets the volume of submix (curve) nCurve, 0..31, 1.0 being full (Mas_SetSubmixChan); every track
-// played through that curve is scaled by it (Mas_GetSubmix). GameAudio sets them from the options'
+// Sets the volume of submix channel nChannel, 0..31, 1.0 being full (Mas_SetSubmixChan); every track
+// played through that channel is scaled by it (Mas_GetSubmix). GameAudio sets them from the options'
 // volume levels times the start-up table lbl_8018E988.
-static void Aud_SetSubmixAttn(u8 nCurve, f32 fVolume) {
-    Mas_SetSubmixChan(nCurve, fVolume);
+static void Aud_SetSubmixAttn(u8 nChannel, f32 fVolume) {
+    Mas_SetSubmixChan(nChannel, fVolume);
 }
 
-// Sets the volumes of submixes 0..nCurves-1 from pVolumes (Mas_SetSubmixAll); at start-up all 32
+// Sets the volumes of submix channels 0..nChannels-1 from pVolumes (Mas_SetSubmixAll); at start-up all 32
 // from the table lbl_8018E988.
-static void Aud_SetSubmixAll(u8 nCurves, f32* pVolumes) {
-    Mas_SetSubmixAll(nCurves, pVolumes);
+static void Aud_SetSubmixAll(u8 nChannels, f32* pVolumes) {
+    Mas_SetSubmixAll(nChannels, pVolumes);
 }
 
 // The listeners' (microphones') set-up at boot, the last step of Aud_InitOnce: no listeners and
@@ -258,21 +258,22 @@ static void HeartBeatLoopCallback(u8 instID, u8 trkID, EAudTrkCBReason reason) {
     }
 }
 
-// Once a frame (Gaud_Monitor): while commentary plays, the music (curve 15) drops to lbl_80281434
+// Once a frame (Gaud_Monitor): while commentary plays, the music drops to lbl_80281434
 // (0.6) of its option volume, and goes back when it ends. The volume only changes while music is
 // what streams (gGameAudioStreamContext 1).
 static void UpdateCommentVolDucking(void) {
     if (Gaud_GetCommentStatus()) {
         if (lbl_80282031 == 0) {
             if (gGameAudioStreamContext == 1) {
-                Aud_SetSubmixAttn(15, lbl_8018E988[15]
+                Aud_SetSubmixAttn(MAS_SUBMIX_MUSIC, lbl_8018E988[MAS_SUBMIX_MUSIC]
                                   * (0.2f * (s8)gSession.options.nMusicVolume * lbl_80281434));
             }
             lbl_80282031 = 1;
         }
     } else if (lbl_80282031 != 0) {
         if (gGameAudioStreamContext == 1) {
-            Aud_SetSubmixAttn(15, 0.2f * (s8)gSession.options.nMusicVolume * lbl_8018E988[15]);
+            Aud_SetSubmixAttn(MAS_SUBMIX_MUSIC,
+                              0.2f * (s8)gSession.options.nMusicVolume * lbl_8018E988[MAS_SUBMIX_MUSIC]);
         }
         lbl_80282031 = 0;
     }
@@ -325,7 +326,7 @@ static void UpdateCrowdBuildup(void) {
 }
 
 // Picks what streams, and records it in gGameAudioStreamContext (0 nothing, 1 music, 2 ambience). Sets
-// the music volume (curve 15, option nMusicVolume) and the SFX level first. In the front end (game
+// the music volume (option nMusicVolume) and the SFX level first. In the front end (game
 // types 3 and 10) the music is sound 2 on the options' row 0; in play, sound 6 on the game mode's row
 // (1 to 3), and only with two players at most and outside replays. The music plays when its volume is
 // above 0 and its row is on (the row is not asked when gSession.bDemo is set outside the demo
@@ -350,7 +351,7 @@ void Gaud_SetStreamingContext(void) {
     bNoBreaker = !bFixed && gSession.bDemo;
     nState = 0;
     bOn = fVolume > 0.0f;
-    Aud_SetSubmixAttn(15, fVolume * lbl_8018E988[15]);
+    Aud_SetSubmixAttn(MAS_SUBMIX_MUSIC, fVolume * lbl_8018E988[MAS_SUBMIX_MUSIC]);
     Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
     if (bFixed) {
         nSound = 2;
@@ -530,7 +531,7 @@ static u8 GetAmbientStreamRange(s32 nCourse, int n) {
 
 // Sets the game's sound back to nothing (no emitters, both views' emitters cleared, every flag off,
 // crowd volume 1, music ducking 0.6, crowd pair 21 either side), then starts the sound engine
-// (Aud_InitOnce, 60 frames a second) and gives every volume curve its level (lbl_8018E988). Always
+// (Aud_InitOnce, 60 frames a second) and gives every submix channel its level (lbl_8018E988). Always
 // 1.
 static u8 Gaud_ReInit(void) {
     int i;
@@ -684,7 +685,8 @@ void Gaud_InitFE(void) {
         // the options' volumes, 0.2 per step
         Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
         Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
-        Aud_SetSubmixAttn(15, 0.2f * (s8)gSession.options.nMusicVolume * lbl_8018E988[15]);
+        Aud_SetSubmixAttn(MAS_SUBMIX_MUSIC,
+                          0.2f * (s8)gSession.options.nMusicVolume * lbl_8018E988[MAS_SUBMIX_MUSIC]);
         Aud_SetOutputmode(2);
         lbl_80282028 = 1;
     }
@@ -1863,7 +1865,7 @@ u8 Gaud_GetStreamingStatus(void) {
     return bResult;
 }
 
-// Scales the volume curves 1-6, 13 and 16-31 and emitter lbl_8028141B's tracks 0 and 1 (the
+// Scales the submix channels 1-6, 13 and 16-31 and emitter lbl_8028141B's tracks 0 and 1 (the
 // options menu passes 0.2 x options.nSfxVolume).
 void Gaud_SetSfxLevel(f32 fVolume) {
     u8 i;
@@ -1881,11 +1883,11 @@ void Gaud_SetSfxLevel(f32 fVolume) {
     }
 }
 
-// The commentary volume: curve 14 at fVolume (the options pass 0.2 x options.nCommentaryVolume) times its
-// level.
+// The commentary volume: its submix channel at fVolume (the options pass 0.2 x
+// options.nCommentaryVolume) times its level.
 void Gaud_SetCommentLevel(f32 fVolume) {
-    fVolume *= lbl_8018E988[14];
-    Aud_SetSubmixAttn(14, fVolume);
+    fVolume *= lbl_8018E988[MAS_SUBMIX_COMMENTARY];
+    Aud_SetSubmixAttn(MAS_SUBMIX_COMMENTARY, fVolume);
 }
 
 // The music volume. f (the options pass 0.2 x options.nMusicVolume) is not used:

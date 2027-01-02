@@ -134,8 +134,11 @@ LAYOUT_ASSERT(TVocAlloc, 0x18);
 // One stream of a play list: where it starts in the stream file and where it loops back to.
 typedef struct TStmPlayListEntry {
     u32  uOffset;               // 0x0
-    u32  uLoop;                 // 0x4    0xFFFFFFFF: it does not loop
+    u32  uLoop;                 // 0x4    STM_LOOP_NONE: it does not loop
 } TStmPlayListEntry;
+LAYOUT_ASSERT(TStmPlayListEntry, 0x8);
+
+#define STM_LOOP_NONE       0xFFFFFFFF
 
 // A play list of streams (Ses_GetStreamPlayList finds one by its number).
 typedef struct TStmPlayList {
@@ -323,6 +326,11 @@ typedef struct TSesHdr {
     TEmitter* apSounds[1];      // 0x34   nSounds of them; offsets from the array's end on disc
 } TSesHdr;
 
+#define STM_STREAM_NONE     0xFFFF      // nNextStream, nLastStream: none
+#define STM_STREAM_RANDOM   0xFFFE      // Stm_SetStream: one of the play list's at random
+#define STM_PLAYLIST_NONE   0xFF        // nNextPlayList: none waiting
+#define STM_READ_NONE       0           // nReadId: reads still under way are ignored
+
 // A streamed track's own fields (TPerf 0x64), cleared by ResetStreamPerf.
 typedef struct AudTrackStm {
     TStmPlayListEntry* pStream; // 0x64   the stream playing
@@ -330,14 +338,14 @@ typedef struct AudTrackStm {
     u32  uBufferSize;           // 0x6C
     u32  uReadPos;              // 0x70   the next read's position in the stream
     u32  uRead;                 // 0x74   bytes read in all
-    u32  uFilled;               // 0x78   bytes sent to ARAM
-    u32  uPlayed;               // 0x7C   bytes played
+    u32  uFilled;               // 0x78   bytes sent to ARAM, for all its channels
+    u32  uPlayed;               // 0x7C   bytes each channel has played
     u32  uLength;               // 0x80   the stream's length
-    u16  nLastStream;           // 0x84   the stream picked at random last time
-    u16  nNextStream;           // 0x86   0xFFFF: none waiting
-    u8   nNextPlayList;         // 0x88   0xFF: none waiting
+    u16  nLastStream;           // 0x84   the stream picked at random last time, or STM_STREAM_NONE
+    u16  nNextStream;           // 0x86   the stream waiting, or STM_STREAM_NONE
+    u8   nNextPlayList;         // 0x88   the play list waiting, or STM_PLAYLIST_NONE
     AudTrackStmFlags flags;     // 0x89
-    u8   nReadId;               // 0x8A   tells this track's reads from an older start's
+    u8   nReadId;               // 0x8A   tells this start's reads from an older one's; STM_READ_NONE
 } AudTrackStm;
 
 // The lists of the tracks in use (gTrkPerfLists).
@@ -556,11 +564,13 @@ typedef struct AudStreamRead {
 } AudStreamRead;
 LAYOUT_ASSERT(AudStreamRead, 0x1C);
 
+#define STM_NUM_READS 8                 // the requests the queue holds
+
 // The stream read queue and its buffer.
 typedef struct AudStreamQueue {
     TQueue        queue;        // 0x0
     u8            bBusy;        // 0x18   a read is under way
-    AudStreamRead aReads[8];    // 0x1C
+    AudStreamRead aReads[STM_NUM_READS];    // 0x1C
 } AudStreamQueue;
 LAYOUT_ASSERT(AudStreamQueue, 0xFC);
 
@@ -607,6 +617,8 @@ LAYOUT_ASSERT(AudMicBlock, 0x48);
 extern TEmitInst* gEmiSources;            // the sound sources, by entry (hlaudemitter.c)
 extern u8 gMicCount;                      // the number of listeners (hlaudmic.c)
 #define MAS_NUM_SUBMIX_CHANS 32           // the submix channels a play list or instrument plays through
+#define MAS_SUBMIX_COMMENTARY 14          // } the ones the volume options of their names set
+#define MAS_SUBMIX_MUSIC     15           // }
 extern f32 gMasSubmixVolumes[MAS_NUM_SUBMIX_CHANS]; // each submix channel's volume, 1.0 unchanged
 extern u32 gMasMuteMask;                  // bit n set: submix channel n is muted
 extern f32 gMasUpdateRateScale;           // the update rate given at start-up over 60
@@ -693,7 +705,7 @@ void         Ses_ProcessStreamFileHdr(void);
 extern AudStreamQueue gAudStreamReadQueue;
 extern s32 gSesStreamFile;      // the stream file (hlaudsession.c opens "/AudioStm_GC.sab")
 extern u8 gStmLastReadId;       // the last read id handed out (hlaudtrackstm.c)
-extern TPerf* gStmDmaTrack;  // the track whose block is being DMA'd (hlaudtrackstm.c)
+extern TPerf* gpStmDmaTrack;    // the track whose blocks are on their way to ARAM
 
 // hlaudtrack.c
 u8   Trk_InitModule(void);
@@ -725,14 +737,14 @@ void Seq_Check(TTrack* ptrk);
 u32  Aud_RandomBelow(u32 nRange);           // a random number below nRange
 
 // hlaudtrackstm.c
-u8   Stm_InitModule(void);
-void Stm_Init(TPerf* pTrack);
-void Stm_Exit(TPerf* pTrack);
-void Stm_Start(TPerf* pTrack);
-void Stm_Stop(TPerf* pTrack);
-u8   Stm_Tick(TPerf* pTrack);
-void Stm_SetPlayList(TPerf* pTrack, u8 nPlayList);
-void Stm_SetStream(TPerf* pTrack, u16 nStream, EStmPlayMode mode);
+u8   Stm_InitModule(void);                  // always 1
+void Stm_Init(TPerf* pperf);
+void Stm_Exit(TPerf* pperf);
+void Stm_Start(TPerf* pperf);
+void Stm_Stop(TPerf* pperf);
+u8   Stm_Tick(TPerf* pperf);
+void Stm_SetPlayList(TPerf* pperf, u8 playlistID);
+void Stm_SetStream(TPerf* pperf, u16 streamID, EStmPlayMode mode);
 
 // hlaudvoice.c
 u8   Voc_InitModule(void);
