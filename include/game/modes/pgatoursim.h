@@ -4,7 +4,7 @@
 #ifndef GAME_MODES_PGATOURSIM_H
 #define GAME_MODES_PGATOURSIM_H
 
-#include "game/save.h"     // the tour golfers, PgaStatCounts, PgaEntrantMC
+#include "game/save.h"     // the tour golfers, GM_Pga_StatCounts, PgaTourSim_Entrant_MC_t
 
 // The tour statistics, in the order of every per-statistic table. The first 28 are worked out from
 // one golfer's counts; the last three add up rankings in the others.
@@ -53,76 +53,64 @@ typedef enum GM_Pga_StatView {
 } GM_Pga_StatView;
 
 // A tour pro (0x68 bytes): the 'PGST' stream object's data.
-typedef struct PgaPro {
-    char szName[0x18];          // 0x00  (GM_PgaTourSim_GetNameFromGolferID)
-    // The pro's season form, which the simulated holes follow (GM_PgaTourSim_SimEntrantStatsOnHole):
-    f32  fDriveAvg;             // 0x18  driving distance (a drive: this plus 30 x a normal random number)
-    f32  fFairwayPct;           // 0x1C  fairways hit, percent
-    f32  fGIRPct;               // 0x20  greens in regulation, percent
-    f32  fPuttAvg;              // 0x24  putts per round (per hole: this / 18)
-    u8   unk28[4];
-    f32  fSandSavePct;          // 0x2C  sand saves, percent
-    u8   unk30[0x50 - 0x30];
-    f32  fHistoricalRank;       // 0x50  lowest first gets the best target score
-                                //       (HistoricalScoreRankCompareIncreasing)
-    u8   unk54[4];
-    f32  fPar3Avg;              // 0x58  scoring average on par 3s (GM_PgaTourSim_SimEntrantScoresOnHole)
-    f32  fPar4Avg;              // 0x5C  on par 4s
-    f32  fPar5Avg;              // 0x60  on par 5s
-    s32  nCareerWinnings;       // 0x64  before the game's first season
-} PgaPro;
-LAYOUT_ASSERT(PgaPro, 0x68);
-extern PgaPro gPgaPros[PGA_NUM_PROS];
+#define PGA_NUM_HISTORICAL_STATS 19     // GM_PGA_STAT_DRIVING .. GM_PGA_STAT_PAR5PERFORMANCE
+typedef struct GM_Pga_HistoricalStats_t {
+    char name[0x18];            // 0x00
+    f32  stat[PGA_NUM_HISTORICAL_STATS];    // 0x18  per GM_Pga_StatTypes_t: the pro's historical value
+    u32  careerWinnings;        // 0x64  before the game's first season
+} GM_Pga_HistoricalStats_t;
+LAYOUT_ASSERT(GM_Pga_HistoricalStats_t, 0x68);
+extern GM_Pga_HistoricalStats_t gPgaPros[PGA_NUM_PROS];
 
 // An entrant of the tournament being played, in memory (0x50 bytes; GetEntrantNonMCPtr).
-typedef struct PgaEntrant {
+typedef struct PgaTourSim_Entrant_NonMC_t {
     s32  nCurrentHole;          // 0x00
-    s32  aHoleStrokes[18];      // 0x04
+    s32  nHoleStrokes[18];      // 0x04
     s32  bInPlayoff;            // 0x4C
-} PgaEntrant;
-LAYOUT_ASSERT(PgaEntrant, 0x50);
-extern PgaEntrant gPgaEntrants[PGA_MAX_ENTRANTS];
+} PgaTourSim_Entrant_NonMC_t;
+LAYOUT_ASSERT(PgaTourSim_Entrant_NonMC_t, 0x50);
+extern PgaTourSim_Entrant_NonMC_t gPgaEntrants[PGA_MAX_ENTRANTS];
 
 // The entrants in score order (0x400 bytes), rebuilt when the scores change.
 #define PGA_SCORE_CUT       0x7FFFFFFF          // a cut entrant's score in the sorts: the worst
 #define PGA_SCORE_WINNER    (-0x7FFFFFFF - 1)   // the winner's: the best
-typedef struct PgaScoreRanking {
-    s32  aEntrant[PGA_MAX_ENTRANTS];    // 0x000  the entrant in each row
-    s32  aRank[PGA_MAX_ENTRANTS];       // 0x200  each entrant's place
-} PgaScoreRanking;
-LAYOUT_ASSERT(PgaScoreRanking, 0x400);
-extern PgaScoreRanking gPgaScoreRanking;
+typedef struct PgaTourSim_TournamentScores_t {
+    s32  aEntrants[PGA_MAX_ENTRANTS];   // 0x000  the entrant in each row
+    s32  aRanks[PGA_MAX_ENTRANTS];      // 0x200  each entrant's place
+} PgaTourSim_TournamentScores_t;
+LAYOUT_ASSERT(PgaTourSim_TournamentScores_t, 0x400);
+extern PgaTourSim_TournamentScores_t gPgaScoreRanking;
 
 // One golfer's value of a statistic, and as text (0x14 bytes).
-typedef struct PgaStatValue {
+typedef struct PgaTourSim_SeasonStatValue_t {
     f32  fValue;                // 0x00
     char szValue[0x10];         // 0x04  GM_PgaTourSim_GetStatValString's text
-} PgaStatValue;
+} PgaTourSim_SeasonStatValue_t;
 
 // One statistic's ranking of every tour golfer (0x1324 bytes; one per statistic).
-typedef struct PgaStatRanking {
-    s32  aGolfer[PGA_NUM_GOLFERS];          // 0x000  the golfer in each row
-    s32  aRank[PGA_NUM_GOLFERS];            // 0x2BC  each golfer's place
-    PgaStatValue aValue[PGA_NUM_GOLFERS];   // 0x578  each golfer's value
-} PgaStatRanking;
-LAYOUT_ASSERT(PgaStatRanking, 0x1324);
-extern PgaStatRanking gPgaStatRankings[GM_PGA_STAT_COUNT];
+typedef struct PgaTourSim_SeasonStats_t {
+    s32  aGolfers[PGA_NUM_GOLFERS];         // 0x000  the golfer in each row
+    s32  aRanks[PGA_NUM_GOLFERS];           // 0x2BC  each golfer's place
+    PgaTourSim_SeasonStatValue_t aValues[PGA_NUM_GOLFERS];  // 0x578  each golfer's value
+} PgaTourSim_SeasonStats_t;
+LAYOUT_ASSERT(PgaTourSim_SeasonStats_t, 0x1324);
+extern PgaTourSim_SeasonStats_t gPgaStatRankings[GM_PGA_STAT_COUNT];
 
 // What the statistic sort comparisons read (they get only two golfer ids): the statistic being
 // ranked and the player whose profile holds the counts. nStat is GM_PGA_STAT_NONE outside a sort.
-typedef struct PgaStatSort {
+typedef struct GM_Pga_StatSortData {
     s32  nStat;                 // 0x0
     s32  nPlayer;               // 0x4
-} PgaStatSort;
-extern PgaStatSort gPgaStatSort;
+} GM_Pga_StatSortData;
+extern GM_Pga_StatSortData gPgaStatSort;
 
 // What the score sort comparisons read.
-typedef struct PgaScoreSort {
+typedef struct GM_Pga_ScoreSortData {
     int nPlayer;    // whose profile
-} PgaScoreSort;
-extern PgaScoreSort gPgaScoreSort;
+} GM_Pga_ScoreSortData;
+extern GM_Pga_ScoreSortData gPgaScoreSort;
 // Per simple statistic: the Calc function that works it out from a golfer's counts.
-extern u8 (*gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT])(PgaStatCounts* pCounts, f32* pfValue);
+extern u8 (*gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT])(GM_Pga_StatCounts* pCounts, f32* pfValue);
 // Per statistic: its sort comparison, StatRankDecreasing (higher is better) or StatRankIncreasing (lower).
 extern s32 (*gPgaStatCompares[GM_PGA_STAT_COUNT])(const void* pA, const void* pB);
 // Per statistic: whether the statistics screen shows tournaments or rounds played beside it.
@@ -133,57 +121,62 @@ extern u8  gbScoresDirty;         // the score ranking needs sorting again
 extern u8  gbPgaUserQuit;
 extern s32 gPgaUserPlayoffScore;  // the player's playoff strokes (GM_PgaTourSim_SetUserEntrantHoleStrokes)
 
+// GM_PgaTourSim_SimRound's flags. The tour passes none of them, or USER_ENTERED and USER_TEES_OFF together.
+typedef enum PgaTourSim_SimRound_Flags_t {
+    PGATOURSIM_SIMROUND_USER_ENTERED = 0x1,     // the player is in the field (read in a first round)
+    PGATOURSIM_SIMROUND_SIM_USER = 0x2,         // the player's holes are simulated too
+    PGATOURSIM_SIMROUND_USER_TEES_OFF = 0x4     // the player is about to play the round
+} PgaTourSim_SimRound_Flags_t;
+
 // PGATourSimulation.c functions other files call.
 void  PGATourSimulation_OpenONCE(void);
 void  PGATourSimulation_CloseONCE(void);
-void  GM_PgaTourSim_ClearAllSeasons(TourSeason* pTour);
-void  GM_PgaTourSim_ClearSeason(TourSeason* pTour);
-void  GM_PgaTourSim_SimRound(int nPlayer, SeasonEvent* pEvent, int nRound, int n, int uFlags);
-void  GM_PgaTourSim_ResetTournament(int nPlayer);
-void  GM_PgaTourSim_CutBadGolfers(int nPlayer);
-void  GM_PgaTourSim_CutEntrant(int nPlayer, int nEntrant);
-void  GM_PgaTourSim_CommitRoundScores(int nPlayer);
-u8    GM_PgaTourSim_DidUserQuit(s32 nPlayer);
-void  GM_PgaTourSim_SetUserQuit(int nPlayer, u8 b);
-void  GM_PgaTourSim_ResetHoleScores(int nPlayer);
-void  GM_PgaTourSim_SimTournamentWinner(int nPlayer);
-s32   GM_PgaTourSim_GetNumEntrants(int nPlayer);
-s32   GM_PgaTourSim_GetNumFirstPlaceEntrants(int nPlayer);
-char* GM_PgaTourSim_GetNameFromGolferID(int nPlayer, int nGolfer);
-u8    GM_PgaTourSim_IsEntrantUser(int nPlayer, int nEntrant);
-s32   GM_PgaTourSim_GetScoreRankFromEntrantID(int nPlayer, int nEntrant);
-s32   GM_PgaTourSim_GetGolferIDFromEntrantID(int nPlayer, int nEntrant);
-s32   GM_PgaTourSim_GetTotalScoreFromEntrantID(int nPlayer, int nEntrant, u8 b);
-// The entrant's score to par so far
-int   GM_PgaTourSim_GetRelativeScoreFromEntrantID(int nPlayer, int nEntrant, u8 b);
-s32   GM_PgaTourSim_GetBestOpponentRelativeScore(int nPlayer, u8 b);
-s32   GM_PgaTourSim_GetRoundScoreFromEntrantID(int nPlayer, int nEntrant, int nRound);
-u8    GM_PgaTourSim_GetWasCutFromEntrantID(int nPlayer, int nEntrant);
-s32   GM_PgaTourSim_GetEntrantIDFromScoreRow(int nPlayer, int nRow);
-// Another entrant holds the same place (a tie)
-u8    GM_PgaTourSim_IsEntrantTied(int nPlayer, int nEntrant);
-void  GM_PgaTourSim_SetUserEntrantHoleStrokes(int nPlayer, int nStrokes);
-void  GM_PgaTourSim_AdvancePlayer(int nPlayer, int nHole);
-void  GM_PgaTourSim_AdvanceField(int nPlayer);
-s32   GM_PgaTourSim_GetCurrentHoleFromEntrantID(int nPlayer, int nEntrant);
-s32   GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(int nPlayer, int nEntrant);
-void  GM_PgaTourSim_SimStats(int nPlayer);
-void  GM_PgaTourSim_InitPlayoff(int nPlayer);
-s32   GM_PgaTourSim_GetNumPlayoffEntrants(int nPlayer);
-u8    GM_PgaTourSim_EntrantIsInPlayoff(int nPlayer, int nEntrant);
-void  GM_PgaTourSim_UpdatePlayoffs(int nPlayer, int nHole);
-s32   GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(int nPlayer, int nHole);
+void  GM_PgaTourSim_ClearAllSeasons(SeasonInfo* pSeason);
+void  GM_PgaTourSim_ClearSeason(SeasonInfo* pSeason);
+void  GM_PgaTourSim_SimRound(PlayerNumber_t userID, PGATourSeason_EventData* pEventInfo, int round,
+                             int lowRoundScore, PgaTourSim_SimRound_Flags_t flags);
+void  GM_PgaTourSim_ResetTournament(PlayerNumber_t userID);
+void  GM_PgaTourSim_CutBadGolfers(PlayerNumber_t userID);
+void  GM_PgaTourSim_CutEntrant(PlayerNumber_t userID, int entrantID);
+void  GM_PgaTourSim_CommitRoundScores(PlayerNumber_t userID);
+u8    GM_PgaTourSim_DidUserQuit(PlayerNumber_t userID);
+void  GM_PgaTourSim_SetUserQuit(PlayerNumber_t userID, u8 userQuit);
+void  GM_PgaTourSim_ResetHoleScores(PlayerNumber_t userID);
+void  GM_PgaTourSim_SimTournamentWinner(PlayerNumber_t userID);
+s32   GM_PgaTourSim_GetNumEntrants(PlayerNumber_t userID);
+s32   GM_PgaTourSim_GetNumFirstPlaceEntrants(PlayerNumber_t userID);
+void  GM_PgaTourSim_GetStatValString(GM_Pga_StatTypes_t statType, f32 val, char* valstr);
+char* GM_PgaTourSim_GetNameFromGolferID(PlayerNumber_t userID, int golferID);
+s32   GM_PgaTourSim_GetStatRankFromGolferID(PlayerNumber_t userID, int golferID, GM_Pga_StatTypes_t stat);
+f32   GM_PgaTourSim_GetStatValueFromGolferID(PlayerNumber_t userID, int golferID, GM_Pga_StatTypes_t stat);
+s32   GM_PgaTourSim_GetGolferIDFromStatRow(PlayerNumber_t userID, GM_Pga_StatTypes_t stat, int row);
+u8    GM_PgaTourSim_IsLeaderForStat(PlayerNumber_t userID, int golferID, GM_Pga_StatTypes_t stat);
+GM_Pga_StatView GM_PgaTourSim_GetStatView(GM_Pga_StatTypes_t stat);
+s32   GM_PgaTourSim_GetNEventsFromGolferID(PlayerNumber_t userID, int golferID);
+s32   GM_PgaTourSim_GetNRoundsFromGolferID(PlayerNumber_t userID, int golferID);
+u8    GM_PgaTourSim_IsEntrantUser(PlayerNumber_t userID, int entrantID);
+s32   GM_PgaTourSim_GetScoreRankFromEntrantID(PlayerNumber_t userID, int entrantID);
+s32   GM_PgaTourSim_GetGolferIDFromEntrantID(PlayerNumber_t userID, int entrantID);
+s32   GM_PgaTourSim_GetTotalScoreFromEntrantID(PlayerNumber_t userID, int entrantID, u8 includeCurrHole);
+int   GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerNumber_t userID, int entrantID, u8 includeCurrHole);
+s32   GM_PgaTourSim_GetBestOpponentRelativeScore(PlayerNumber_t userID, u8 includeCurrHole);
+s32   GM_PgaTourSim_GetRoundScoreFromEntrantID(PlayerNumber_t userID, int entrantID, int round);
+u8    GM_PgaTourSim_GetWasCutFromEntrantID(PlayerNumber_t userID, int entrantID);
+s32   GM_PgaTourSim_GetEntrantIDFromScoreRow(PlayerNumber_t userID, int row);
+u8    GM_PgaTourSim_IsEntrantTied(PlayerNumber_t userID, int entrantID);
+void  GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t userID, int strokes);
+void  GM_PgaTourSim_AdvancePlayer(PlayerNumber_t userID, int holeNum);
+void  GM_PgaTourSim_AdvanceField(PlayerNumber_t userID);
+s32   GM_PgaTourSim_GetCurrentHoleFromEntrantID(PlayerNumber_t userID, int entrantID);
+s32   GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(PlayerNumber_t userID, int entrantID);
+void  GM_PgaTourSim_SimStats(PlayerNumber_t userID);
+void  GM_PgaTourSim_InitPlayoff(PlayerNumber_t userID);
+s32   GM_PgaTourSim_GetNumPlayoffEntrants(PlayerNumber_t userID);
+u8    GM_PgaTourSim_EntrantIsInPlayoff(PlayerNumber_t userID, int entrantID);
+void  GM_PgaTourSim_UpdatePlayoffs(PlayerNumber_t userID, int holeNum);
+s32   GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(PlayerNumber_t userID, int holeNum);
 void  GM_PgaTourSim_SetStatsDirty(u8 bDirty);
 void  GM_PgaTourSim_SetScoresDirty(u8 bDirty);
-void  GM_PgaTourSim_GetStatValString(GM_Pga_StatTypes_t nStat, f32 fValue, char* szOut);
-s32   GM_PgaTourSim_GetStatRankFromGolferID(int nPlayer, int nGolfer, GM_Pga_StatTypes_t nStat);
-f32   GM_PgaTourSim_GetStatValueFromGolferID(int nPlayer, int nGolfer, GM_Pga_StatTypes_t nStat);
-// No golfer beats its value
-u8    GM_PgaTourSim_IsLeaderForStat(int nPlayer, int nGolfer, GM_Pga_StatTypes_t nStat);
-s32   GM_PgaTourSim_GetGolferIDFromStatRow(int nPlayer, GM_Pga_StatTypes_t nStat, int nRow);
-GM_Pga_StatView GM_PgaTourSim_GetStatView(GM_Pga_StatTypes_t nStat);
-s32   GM_PgaTourSim_GetNEventsFromGolferID(int nPlayer, int nGolfer);  // the golfer's tournaments this season
-s32   GM_PgaTourSim_GetNRoundsFromGolferID(int nPlayer, int nGolfer);  // the golfer's rounds this season
 
 // ---- fe_stats.c: the tour statistics screen ----
 

@@ -390,8 +390,8 @@ typedef struct Skin {
     SkinMorphState* pMorph;     // 0x10C8
     u32* aMatrixBits;           // 0x10CC  a bit per SkinModel.pMatrixBlends blended matrix: the ones Skin.c
                                 //         computes (SkinPart_MarkChannelMatrices)
-    u32* aMatrixListBits;       // 0x10D0  a bit per SkinModel.pMatrixLists entry: the ones Skin.c draws
-                                //         (SkinPart_MarkOption)
+    u32* aMatrixListBits;       // 0x10D0  a bit per SkinModel.pMatrixLists entry: the ones drawn
+                                //         (SkinPart_MarkOption marks them, SKN_SetChannelMatrices reads them)
     u32  uFlags;                // 0x10D4  1: the choices changed (Character_CopySkinChoices1To0 and
                                 //         the choosers set it; SkinPart_UpdateMarks redoes the bits and
                                 //         clears it); SKIN_HAS_RENDER_DATA
@@ -713,13 +713,20 @@ void  SKN_Free(Skin* pSKN);
 void  SKN_FreeDescChannelData(SkinDesc* pDesc);
 
 
-// ---- making, posing and drawing a skin (Skin.c) ----
+// ---- making a skin and building its matrices (Skin.c) ----
 Skin* SKN_Create(u8* pData, u8 bHighMem);               // from its file
 s32   SKN_AllocRenderData(Skin* pSkin, u8 bInitParts);  // what posing and drawing it needs
 s32   SKN_FreeRenderData(Skin* pSkin);
 void  SKN_Init_Empty(int n);
 void  SKN_Shutdown(void);
 void  SKN_BeginFrame(void);                             // each frame, before the characters are posed
+void  SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView);
+void  SKN_SetChannelMatrices(Skin* pSkin, int nView);
+
+// ---- posing and drawing the characters (CharRend.c) ----
+void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
+void  CharacterRender_StartNewFrame(void);
+void  CharacterRender_RenderSetup(u32 flags);
 void  SKN_PoseCharacter(Character* pChar, int nUnused);
 void  SKN_DrawCharacter(Character* pChar, u32 uFlags);  // SKIN_DRAW_*
 void  SKN_DrawCharacterParts(Character* pChar);         // all but the shadow, with its club's
@@ -728,7 +735,7 @@ void  SKN_InitTris(void);                               // SKN_DrawBoneTri's mes
 void  SKN_ShutdownTris(void);
 void  SKN_DrawBoneTris(int nView);
 
-// Skin.c's render wrappers: the viewport, and the lights an environment lights the scene with.
+// CharRend.c's render wrappers: the viewport, and the lights an environment lights the scene with.
 void  RC_ApplyCurrentViewport(void);                    // draw to the current render context's viewport
 void  LI_vApplyLightingEnvironment(struct LI_SLightingEnvironment* spLightingEnvironment_p);
 

@@ -1,6 +1,6 @@
 """Create a NonMatching unit over [lo, hi), folding in the sweep units inside it; or widen one.
 
-    python tools/matching/mkunit.py GameManager.c 0x800DCA94 0x800DFC18 [after=GameRound.c]
+    python tools/matching/mkunit.py GameManager.c 0x800DCA94 0x800DFC18 [after=GameModeCore.c]
     python tools/matching/mkunit.py --extend uiTransform.c 0x80092CE8 0x80093560
 Writes splits.txt / configure.py edits and prints the sweep sources to merge (it does not delete
 their files; that is done after the merged unit is verified, by fold.py). The new unit's

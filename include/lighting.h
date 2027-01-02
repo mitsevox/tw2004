@@ -155,7 +155,7 @@ void LI_vCloseModule(void);
 void LI_InitModules_Empty(void);
 void LI_CloseModules_Empty(void);
 
-// Skin.c
+// CharRend.c
 void LF_vApplyLightingEnvironment(void);        // loads the current environment's lights
 void LF_vSetGeneralColorationColorModifier(f32 fColorModifier_p); // the current environment's brightness
 void LI_SetObjectLights(struct TObjectS* pObj); // loads the lights in pObj's space (NULL: world space)

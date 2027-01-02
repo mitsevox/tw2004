@@ -1,6 +1,6 @@
 // pgatour.h: the PGA TOUR season of game mode 23 (GameModeDriverPGATour.c): the tournaments and
 // their formats, loaded from the 'PGA' stream objects. The player's season is in the save profile
-// (save.h, TourSeason).
+// (save.h, SeasonInfo).
 
 #ifndef GAME_MODES_PGATOUR_H
 #define GAME_MODES_PGATOUR_H
@@ -62,7 +62,7 @@ typedef struct PgaData {
 
 // The current round's statistics: cleared as each round of a tournament starts (GameModeDriverPGATour_PrepareForTeeOff),
 // added to the player's season counts in the profile as it ends (GameModeDriverPGATour_CommitUserRoundStatCounts).
-extern PgaStatCounts gPgaRoundStats;
+extern GM_Pga_StatCounts gPgaRoundStats;
 
 // The player's prize in the tournament just played (gPgaWinInfo).
 typedef struct PgaTour_WinInfo {
@@ -88,7 +88,7 @@ int  GameModeDriverPGATour_GetCurrentLeaderScore(void);                 // the l
 int  GameModeDriverPGATour_GetUserScore(s32 nEvent);           // the player's own score in it (nEvent is not used)
 
 // GameModeDriverPGATour.c, as the tour simulation (PGATourSimulation.c) uses it
-void GameModeDriverPGATour_AwardMoney(int nPlayer, s32 nCash);   // notes the player's prize
+void GameModeDriverPGATour_AwardMoney(PlayerNumber_t nPlayer, s32 nCash);   // notes the player's prize
 s32  GameModeDriverPGATour_GetNextEvent(void);  // -1 when the season is over
 s32  GameModeDriverPGATour_ComputePurseForBracket(s32 i, s32 k);
 s32  GameModeDriverPGATour_ComputeFirstPrizeForBracket(s32 i, s32 k);
@@ -107,7 +107,7 @@ s32  GameModeDriverPGATour_GetUsersCurrentEventID(s32 nPlayer);
 s32  GameModeDriverPGATour_GetSponsorshipBonusCash(s32 i);                // aSponsorship[i].nBonusCash
 
 // GameModeDriverPGATour.c, as the PGA TOUR menus (FE_PGATourMessages.c) use it
-void GameModeDriverPGATour_CheckAdvanceTournament(s32 nPlayer);
+void GameModeDriverPGATour_CheckAdvanceTournament(PlayerNumber_t nPlayer);
 s32  GM_PgaTourMode_GetNEvents(void);                 // PGA_NUM_TOURNAMENTS
 s32  GameModeDriverPGATour_AdvanceSeason(void);                 // the next season: 0 after the tenth
 s32  GameModeDriverPGATour_GetCurrentSeasonYear(void);                 // the current season's year
@@ -119,7 +119,7 @@ void GameModeDriverPGATour_UnregisterStreamClients(void);
 void  GameModeDriverPGATour_Init(void);
 void  GameModeDriverPGATour_PrepareForTeeOff(void);
 PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void);
-s32   GameModeDriverPGATour_GetCurrentBracket(int nPlayer);
+s32   GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t nPlayer);
 char* GameModeDriverPGATour_GetInitialChampName(s32 i);
 s32   GameModeDriverPGATour_GetInitialChampScore(s32 i);
 s32   GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst);
