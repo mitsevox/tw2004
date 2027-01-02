@@ -166,7 +166,7 @@ static void STATEFUNC_PreShotInit(int PlayerID) {
         SkinPart_ChooseBodyPartVariantByName(gPlayers[PlayerID].pCharacterAnim, "Glove", "GloveOn");
     }
     gPlayers[PlayerID].timer = 0.0f;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_NUM_VIEWS; i++) {
         ViewController_SetActivePlayerNumber(gPlayers[PlayerID].viewControllerID[i], PlayerID);
     }
     EVENT_Trigger(PlayerID, kEventID_PlayerEmotionUpdated, 0, -1);
@@ -465,9 +465,9 @@ static void STATEFUNC_ShotSetupExit(int PlayerID) {
     }
 }
 
-// The golfer stands over the ball, ready to swing. A human first sees what there is to announce, with the HUD
-// out of the way: the hole's contest before a tee shot, else a caddie tip, and a challenge's intro. After a
-// mulligan nothing is announced.
+// The golfer stands over the ball, ready to swing. A human first sees what there is to announce: the hole's
+// contest before a tee shot, else a caddie tip, and a challenge's intro. The HUD is hidden meanwhile, except
+// for a short tip. After a mulligan nothing is announced.
 static void STATEFUNC_SwingInit(int PlayerID) {
     View* pCameraController = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
     int   iViewControllerId;
@@ -830,8 +830,8 @@ static void STATEFUNC_ZoomUpdate(int PlayerID) {
     }
 }
 
-// Back to the swing's camera when the zoom was started over the ball, else to the shot setup's. The other
-// camera states below end the same way.
+// Back to the swing's camera. The zoom starts only from GS_SWING, so the shot setup's camera is never picked;
+// the same goes for the raised camera and the reverse putt view below.
 static void STATEFUNC_ZoomExit(int PlayerID) {
     EVENT_Trigger(PlayerID, kEventID_EndCameraZoom, 0, -1);
     if (GOLFERSTATE_GetPreviousState(PlayerID) == GS_SWING) {
@@ -1321,8 +1321,10 @@ static void STATEFUNC_InTheHoleInit(int PlayerID) {
 
 // The ball is in the hole. The first frame decides what the golfer does: take the ball out of the cup, which
 // has a state of its own (GS_FADE_TO_REMOVE_BALL), react, or neither. After a tap-in only the best reaction
-// is shown. Once the reaction plays on its own, or at once when none is shown, the in-hole camera takes over,
-// except in the lessons, and when the reaction is over the camera cuts to the golfer.
+// is shown; without it the camera stays as it is, as it does in a mode without reactions. Otherwise the
+// in-hole camera takes over at once when there is no reaction to show or one is already playing, else once
+// the reaction plays on its own, except in the lessons. When the reaction is over the camera cuts to the
+// golfer.
 static void STATEFUNC_InTheHoleUpdate(int PlayerID) {
     View* pCameraController = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
 
@@ -1789,13 +1791,13 @@ static void STATEFUNC_InitialFlyByInit(int PlayerID) {
                                 ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0])),
                         0.0f, 0.0f, 1.0f, 1.0f);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        for (j = 0; j < 2; j++) {
+        for (j = 0; j < PLAYER_NUM_VIEWS; j++) {
             if (gPlayers[i].viewControllerID[j] != gPlayers[PlayerID].viewControllerID[0]) {
                 ViewController_TurnOnViewController(gPlayers[i].viewControllerID[j], 0);
             }
         }
     }
-    for (j = 0; j < 2; j++) {
+    for (j = 0; j < PLAYER_NUM_VIEWS; j++) {
         ViewController_SetActivePlayerNumber(gPlayers[PlayerID].viewControllerID[j], PlayerID);
     }
     DF_TurnOff(PlayerID);
@@ -1864,7 +1866,7 @@ static void STATEFUNC_MidHoleFlyByInit(int PlayerID) {
     int   i, j;
     u8    bShared;
     EVENT_Trigger(PlayerID, kEventID_FlyByEvent, 0, -1);
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_NUM_VIEWS; i++) {
         cam = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[i]);
         bShared = 0;
         for (j = 0; j < i; j++) {
@@ -1885,8 +1887,8 @@ static void STATEFUNC_MidHoleFlyByInit(int PlayerID) {
     GameEffects_Pause(1);
 }
 
-// It is over when its camera is done or cameras are skipped, or at a button (on any pad for a CPU). The
-// lessons have no such flyover.
+// It is over when its camera is done or cameras are skipped, or at a button. Only a human can ask for it, so
+// the test for a CPU never runs. The lessons have no such flyover.
 static void STATEFUNC_MidHoleFlyByUpdate(int PlayerID) {
     u8 skipIt = 0;
     if (gSession.options.bSkipCameras) {
@@ -1915,7 +1917,7 @@ static void STATEFUNC_MidHoleFlyByExit(int PlayerID) {
     View* cam;
     int   i, j;
     u8    bShared;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_NUM_VIEWS; i++) {
         cam = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[i]);
         bShared = 0;
         for (j = 0; j < i; j++) {
@@ -2057,8 +2059,8 @@ static u8 STATEFUNC_CanNotifyFlyBySkip(void) {
     return 1;
 }
 
-// Does nothing. Called with 0 when a button is pressed during the hole flyover, and with 6 when a
-// player leaves an online round.
+// Does nothing. Called with 0 when a button is pressed during the hole flyover. The call with 6, for a
+// player who leaves an online round, never runs: there is no online play.
 void STATEFUNC_NotifySkipOrQuit_Empty(int nReason) {
 }
 

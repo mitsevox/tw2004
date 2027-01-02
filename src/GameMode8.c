@@ -550,7 +550,7 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
     }
     GM_MovePlayerToBall(nPlayer);
     AIBrain_InitialSetup(nPlayer, 1);
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_NUM_VIEWS; i++) {
         ViewController_SetActivePlayerNumber(gPlayers[nPlayer].viewControllerID[i], nPlayer);
     }
     Character_PrepareForRendering(nPlayer);

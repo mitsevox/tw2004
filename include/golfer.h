@@ -328,6 +328,7 @@ typedef struct CourseMoneyTracking {
 #define ROUNDEVENT_HIT_WATER   0x2
 
 #define PLAYER_NUM_ROUND_SCORES 4       // Player.roundscore
+#define PLAYER_NUM_VIEWS        2       // Player.viewControllerID
 
 #define GM_STROKE_LIMIT   10            // the strokes after which a player picks the ball up
 #define HOLE_NOT_FINISHED 999           // the strokes or putts of a hole conceded or not played to the end
@@ -399,7 +400,7 @@ typedef struct Player {
                                 //        swing state ends
     u8   unkA05[3];
     s32  Controller;            // 0xA08  PlayerCtrl_t
-    s32  viewControllerID[2];   // 0xA0C  the views (ViewController_t) the player uses
+    s32  viewControllerID[PLAYER_NUM_VIEWS];   // 0xA0C  the views (ViewController_t) the player uses
     f32  targetPos[4];          // 0xA14
     f32  bouncePos[4];          // 0xA24  where the shot is planned to come down: targetPos as last
                                 //        set (AICore_SetTarget); drawn as the target marker

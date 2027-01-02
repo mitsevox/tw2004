@@ -99,7 +99,7 @@ extern DynTexState* gpDynTexState;
 typedef struct DynTextureT {
     u64   uId;                  // 0x00  its name, a SKA_PackName code; 0: dropped (DynTex_Remove)
     s32   nMips;                // 0x08  how many levels it has
-    u32   aMipBytes[4];         // 0x0C  each level's bytes
+    u32   aMipBytes[TX_TEXTURE_MAX_MIPS];  // 0x0C  each level's bytes
     u32   nPaletteBytes;        // 0x1C  0: no palette
 } DynTextureT;
 LAYOUT_ASSERT(DynTextureT, 0x20);

@@ -1545,11 +1545,11 @@ static void CharacterTex_PreHoleInit(void) {
 }
 
 // With more than two players there are texture groups for two golfers only: player nPlayer, up now, and the
-// one to play after (GM_GetSecondHonors). Every other golfer gives its group back and is not drawn until its
-// turn; one whose textures are still loading gives it back only when nPlayer needs it. nPlayer's textures are
-// loaded at once if they are not in yet; the next player's load is only queued, and goes on while nPlayer
-// plays (CharacterTex_TextureLoader). Waits for the GPU first, which may still be drawing with the textures
-// given back.
+// one to play after (GM_GetSecondHonors). Every golfer but nPlayer's gives its group back and is not drawn
+// until its turn, even the next player's, which then loads again; one whose textures are still loading gives
+// it back only when nPlayer needs it. nPlayer's textures are loaded at once if they are not in yet; the next
+// player's load is only queued, and goes on while nPlayer plays (CharacterTex_TextureLoader). Waits for the
+// GPU first, which may still be drawing with the textures given back.
 static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     int i;
     TCharacter* pCharacter;
@@ -1697,8 +1697,8 @@ void Character_PostInit(void) {
 // Builds a character from its 'CHR ' or 'SKLO' object: a header, its skin, its lighting on each course, its
 // skeleton (with the swing IK, for a golfer in a round), its own animation library and its sliders; its
 // textures, which come last, are left where they are (pTexData). A golfer gets club skin set nClubSet. With
-// bCrAPGolfer it is a created golfer, dressed and shaped as pChoices says. NULL when there is no memory for
-// it. The object is little-endian, and each part of it starts on 16 bytes.
+// bCrAPGolfer it is a created golfer, dressed and shaped as pChoices says. The object is little-endian, and
+// each part of it starts on 16 bytes.
 static TCharacter* Character_CreateFromMem(u8* pData, int nUnused, int nClubSet, int nGolferId,
                                            u8 bCrAPGolfer, SkinChoices* pChoices) {
     int nSize;
@@ -2539,7 +2539,8 @@ static inline f32* Player_GetBallPos(int PlayerID) {
 // Puts the golfer at its player's ball, facing the target. With CHARACTER_INIT_IK it then takes its stance:
 // the pose its swing clip starts in (or hits the ball in, with CHARACTER_POSE_AT_HIT), moved back from the
 // ball by the club's offset, feet on the ground, and the IK solved so that the club head comes to the ball.
-// The solution is used at address and in the downswing; otherwise its weight is 0.
+// The solution is used at address, while the golfer is not fidgeting, and in the downswing; otherwise its
+// weight is 0.
 static void Character_SetupForShot(TCharacter* pCharacter) {
     f32 dir[4];
     f32 dX[4];
@@ -2713,12 +2714,13 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
             if (gPlayerChars[i].pChar->pSkin != NULL && Character_IsHuman(gPlayerChars[i].pChar)) {
                 pCharacter = gPlayerChars[i].pChar;
                 pCharacter->apSkins[0] = pCharacter->pSkin;
-                pCharacter->apSkins[1] = pCharacter->pClubSet->apSkins[CLUBCLASS_DRIVER];
-                pCharacter->apSkins[2] = pCharacter->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
-                pCharacter->apSkins[3] = pCharacter->pClubSet->apSkins[CLUBCLASS_PUTTER];
-                pCharacter->apSkins[4] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_3];
-                pCharacter->apSkins[5] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_7];
-                pCharacter->apSkins[6] = pCharacter->pClubSet->apSkins[CLUBCLASS_WEDGE];
+                pCharacter->apSkins[1 + CLUBCLASS_DRIVER] = pCharacter->pClubSet->apSkins[CLUBCLASS_DRIVER];
+                pCharacter->apSkins[1 + CLUBCLASS_FAIRWAY_WOOD] =
+                    pCharacter->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
+                pCharacter->apSkins[1 + CLUBCLASS_PUTTER] = pCharacter->pClubSet->apSkins[CLUBCLASS_PUTTER];
+                pCharacter->apSkins[1 + CLUBCLASS_IRON_3] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_3];
+                pCharacter->apSkins[1 + CLUBCLASS_IRON_7] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_7];
+                pCharacter->apSkins[1 + CLUBCLASS_WEDGE] = pCharacter->pClubSet->apSkins[CLUBCLASS_WEDGE];
                 pCharacter->nSkins = 1 + CLUBCLASS_NUM;
                 Character_LoadTextures(pCharacter, pCharacter->apSkins, pCharacter->nSkins);
             }
@@ -2768,12 +2770,13 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         pCharacter = gpCrAPState->pLoadingGolfer->pChar;
         pCharacter->nSkins = 1 + CLUBCLASS_NUM;
         pCharacter->apSkins[0] = pCharacter->pSkin;
-        pCharacter->apSkins[1] = pCharacter->pClubSet->apSkins[CLUBCLASS_DRIVER];
-        pCharacter->apSkins[2] = pCharacter->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
-        pCharacter->apSkins[3] = pCharacter->pClubSet->apSkins[CLUBCLASS_PUTTER];
-        pCharacter->apSkins[4] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_3];
-        pCharacter->apSkins[5] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_7];
-        pCharacter->apSkins[6] = pCharacter->pClubSet->apSkins[CLUBCLASS_WEDGE];
+        pCharacter->apSkins[1 + CLUBCLASS_DRIVER] = pCharacter->pClubSet->apSkins[CLUBCLASS_DRIVER];
+        pCharacter->apSkins[1 + CLUBCLASS_FAIRWAY_WOOD] =
+            pCharacter->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
+        pCharacter->apSkins[1 + CLUBCLASS_PUTTER] = pCharacter->pClubSet->apSkins[CLUBCLASS_PUTTER];
+        pCharacter->apSkins[1 + CLUBCLASS_IRON_3] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_3];
+        pCharacter->apSkins[1 + CLUBCLASS_IRON_7] = pCharacter->pClubSet->apSkins[CLUBCLASS_IRON_7];
+        pCharacter->apSkins[1 + CLUBCLASS_WEDGE] = pCharacter->pClubSet->apSkins[CLUBCLASS_WEDGE];
         if ((pCharacter->nGolferId == CREATED_GOLFER_MODEL_MALE ||
              pCharacter->nGolferId == CREATED_GOLFER_MODEL_FEMALE)
             && pCharacter->nDynTex == 1) {
@@ -2843,7 +2846,7 @@ void SkeletalObject_UnregisterStreamClient(void) {
 }
 
 // Dresses player slot nSlot's golfer: the clubs, the shirt and the glove. A created golfer's clubs come from
-// his skin choices, and his shirt is left as those have it; the others wear the slot's shirt ("shirt2"). A
+// its skin choices, and its shirt is left as those have it; the others wear the slot's shirt ("shirt2"). A
 // number of 0 is the plain "shirt" or "glove".
 void Character_SetClubsAndClothes(TCharacter* pCharacter, int nSlot) {
     char szName[32];
@@ -2874,14 +2877,14 @@ void Character_SetClubsAndClothes(TCharacter* pCharacter, int nSlot) {
     SkinPart_ChooseBodySetByName(pCharacter, "glove", szName, NULL);
 }
 
-// Asks for the golfer on the menus to be dressed again. nIndex is his place among the menus' golfers
+// Asks for the golfer on the menus to be dressed again. nIndex is its place among the menus' golfers
 // (CrAPGolfer.nIndex).
 void Character_RequestClothesUpdateFE(int nIndex) {
     gSession.bClothesUpdateFE[nIndex] = 1;
 }
 
 // On the menus, every frame: if a golfer is to be dressed again, sends the golfer loader to the state that
-// dresses the golfer shown and loads his new textures. A request waits until the golfer shown has loaded and
+// dresses the golfer shown and loads its new textures. A request waits until the golfer shown has loaded and
 // no swap of textures is under way.
 void Character_UpdateClothesFE(void) {
     int i;
@@ -3044,8 +3047,8 @@ u8 Character_IsHoldingBall(TCharacter* pCharacter) {
     return 0;
 }
 
-// Gives the character a created golfer's look: what he wears, the shape of his body and face, and the hand
-// he plays with. On the menus only two of the screens set the hand.
+// Gives the character a created golfer's look: what it wears, the shape of its body and face, and the hand
+// it plays with. On the menus only two of the screens set the hand.
 void Character_ApplyCrAPSettings(TCharacter* pCharacter, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pCharacter, pChoices);
     CharSlider_UpdateCharacterBasedOnSliderValues(pCharacter->pSliderDefs, pCharacter->pSkeleton,
@@ -3106,7 +3109,8 @@ static void Character_SwapTexEntries(u8* pData, int nBytes) {
     }
 }
 
-// The same for the file's palettes.
+// Turns the file's palettes to the GameCube's byte order. Nothing marks them as done, so a second call turns
+// them back.
 static void Character_SwapTexPalettes(u8* pData, int nBytes) {
     SwapField aPaletteFields[5] = { { 4, 4 }, { 2, 2 }, { 2, 2 }, { 2, 2 }, { 2, 2 } };
     void* pSrc;
@@ -3121,7 +3125,7 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
     }
 }
 
-// Dresses the golfer's six clubs: from pChoices, a created golfer's, or else as his record in gGolferTable
+// Dresses the golfer's six clubs: from pChoices, a created golfer's, or else as its record in gGolferTable
 // has them (golfer 7's for the created man in the demo set-up). Then the clubs are turned for a left-hander.
 // On the menus it may be told to leave the clubs alone once (FE_SetClubStatesAllowed). nSlot is not read.
 static void Character_SetClubStatesForCharacter(TCharacter* pCharacter, int nSlot, SkinChoices* pChoices) {
@@ -3242,7 +3246,7 @@ static void Character_SetClubStatesForCharacter(TCharacter* pCharacter, int nSlo
     SkinPart_SetClubsLeftHanded(pCharacter, Character_IsLeftHanded(pCharacter));
 }
 
-// In a round, every frame: a player who holds Start, X and Y together gets his golfer's animation back to
+// In a round, every frame: a player who holds Start, X and Y together gets their golfer's animation back to
 // its normal speed.
 void Character_ResetTimeScalesOnCombo(void) {
     int i;

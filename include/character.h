@@ -13,7 +13,8 @@ typedef struct TSKALibrary TSKALibrary;     // skalib.c
 void** SKALIB_FindClips(TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey, s32* pCount,
                         u32* pFlags, u32** ppUsed, s32* pFirst);
 // What it sets in *pFlags when the clips it finds are a fallback.
-#define SKALIB_NO_CLIPS      0x1        // none for the group or club class (but not for the emotion)
+#define SKALIB_NO_CLIPS      0x1        // none for the group or club class, or for the emotion and the
+                                        // neutral one
 #define SKALIB_NO_KEY_CLIPS  0x2        // none for the key
 
 // A link of an IK chain: one bone.
@@ -1003,8 +1004,8 @@ typedef struct TCharacter {
     TSkeletonAnimation* pTapInClip; // 0x1794  the same for IGSKA_TAP_IN; cleared by
                                 //         STATEFUNC_ClearTapInClip
     CharNeverSet* pNeverSet;    // 0x1798  always NULL, so the tests on it never pass: with uValue 6,
-                                //         Character_SelectShotType and Character_SetupForShot would make
-                                //         CLIPKEY_DRIVE into CLIPKEY_UNUSED2
+                                //         Character_SetupForShot would make CLIPKEY_DRIVE into
+                                //         CLIPKEY_UNUSED2
     f32   vAvgGroundNormal[4];  // 0x179C  the average ground normal under the four foot points
                                 //         (Character_PlaceFeetOnGround); Character_KeepClubOutOfGround
                                 //         acts only while its y is above 0.9
