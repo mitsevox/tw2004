@@ -17,6 +17,7 @@
 
 #define MC_NUM_PORTS 2              // GameCube card slots A and B
 #define MC_NUM_SLOTS 1              // multitap slots per port
+#define MC_SECTOR_SIZE 0x2000       // the only sector size the menus accept
 
 // What MC_Gc.c knows about the card in one port and slot (0x98 bytes).
 typedef struct MCCardState {
@@ -93,12 +94,22 @@ LAYOUT_ASSERT(MCCardPosStr, 0x10);
 
 // The memory-card screens' operations (gMCFileTypeOps): four sets of five, one set per kind of save
 // (MC_SetCurrentFileType picks one; set 0 is the game's save, starting with MC_SaveOptions and
-// MC_LoadOptions; set 3 is the EA Sports Bio's). apfn[4] gives the save's size on the card (startUp.c). The
-// menus' messages call them through MC_CallActionFnMemoryRequired and its neighbors with the card they
-// picked.
+// MC_LoadOptions; set 3 is the EA Sports Bio's). The menus' messages call them through
+// MC_CallActionFnMemoryRequired and its neighbors with the card they picked.
 typedef s32 (*MCOp)(MCCardPos* pPos);
+
+// Message 672 passes them by number.
+typedef enum MCOperation {
+    MC_OP_SAVE = 0,
+    MC_OP_LOAD = 1,
+    MC_OP_NUM_FILES = 2,        // how many are on the card, or whether the file is
+    MC_OP_DATA_CORRUPT = 3,     // whether the file on the card is bad data
+    MC_OP_MEMORY_REQUIRED = 4,  // the space a save needs
+    MC_NUM_OPS
+} MCOperation;
+
 typedef struct MCOpSet {
-    MCOp apfn[5];               // 0x00
+    MCOp apfn[MC_NUM_OPS];      // 0x00
 } MCOpSet;
 LAYOUT_ASSERT(MCOpSet, 0x14);
 
@@ -112,6 +123,10 @@ typedef enum MC_FileTypeE {
 } MC_FileTypeE;
 
 extern MCOpSet gMCFileTypeOps[MC_NUM_FILETYPES];
+extern s32 gMCCurrentFileType;          // the row of gMCFileTypeOps in use
+
+void MC_SetCurrentFileType(MC_FileTypeE eFileType);
+s32  MC_CallActionFnMemoryRequired(void* pArgs);
 
 // The operations do not all take the same payload: the menus' message GM_vMCCallActionFn builds op 0
 // and 3 an MCCardPos, op 1 an MCCardPosStr, op 2 the card alone and op 4 the card and a name.

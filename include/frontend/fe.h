@@ -46,8 +46,8 @@ typedef struct FEState {
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
                                 //        FE_vOpenONCE and front-end message 150
-    u8  bMenuScriptFlag;        // 0x010  a flag of the menu scripts (front-end messages 333 /
-                                //        334 read and set it); set by FE_vOpenONCE
+    u8  bMenuScriptFlag;        // 0x010  only menu messages 333 and 334 read and set it; set by
+                                //        FE_vOpenONCE
     u8  bDemoStarting;          // 0x011  the menus start the demo (GM_vStartDemo); cleared as a
                                 //        game starts (FE_vExitUI)
     u8  unk12[2];
@@ -232,6 +232,22 @@ typedef enum FE_eCrAP_Sale_Categories {
 #define CRAP_GENDER_EITHER       2  // CrAPAsset.nGender: for both
 #define CRAP_NUM_SALE_ITEMS      5  // on sale in a category at once, at most
 
+// The groups the menus show a created golfer's attributes in, each with a level of 1 to 4.
+typedef enum AttributeGroup {
+    ATTRIBUTEGROUP_POWER = 1,
+    ATTRIBUTEGROUP_BALL_STRIKING = 2,   // and approach: the lower of the two decides
+    ATTRIBUTEGROUP_PUTTING = 3,
+    ATTRIBUTEGROUP_SPIN = 4,
+    ATTRIBUTEGROUP_RECOVERY = 5
+} AttributeGroup;
+
+// A level a created golfer has newly reached (GM_vBuildAttributeLevelUps).
+typedef struct AttributeLevelUp {
+    s8  nGroup;                 // 0x0  an AttributeGroup, -1 in an unused entry
+    s8  nLevel;                 // 0x1  2 to 4, -1 in an unused entry
+} AttributeLevelUp;
+#define FE_MAX_ATTRIBUTE_LEVEL_UPS 15   // room for three levels in each group
+
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
 // and cleared by FE_InitManager).
 typedef struct FEProfile {
@@ -243,14 +259,14 @@ typedef struct FEProfile {
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
     s8  nCustomRoundSlot;       // 0x00003  the save slot whose custom round the menus edit
     s8  nCustomRound;           // 0x00004  that custom round (0..2; GM_vGetHolePar reads its holes)
-    s8  nMenuScriptValue2;      // 0x00005  only set and read by menu messages (GM_vSetFEProfileN5)
+    s8  nMenuScriptValue2;      // 0x00005  only menu messages 225 and 226 read and set it
     u8  unk6[0x10 - 0x6];
     SaveProfile profile;        // 0x00010  a working copy
     u8  unk10610[0x1061C - 0x10610];
     s32 nUnreadAwardReplay;     // 0x1061C  the award whose replay is shown (GM_vShowAwardReplay)
-    s8  nNumAttributeLevelUps;  // 0x10620  how many aAttributeLevelUps pairs are in use; menu messages read
-                                //          and clear it
-    s8  aAttributeLevelUps[15][2]; // 0x10621  a pair per level-up (GM_vGetAttributeLevelUp)
+    s8  nNumAttributeLevelUps;  // 0x10620  how many aAttributeLevelUps are in use; menu messages read and
+                                //          clear it
+    AttributeLevelUp aAttributeLevelUps[FE_MAX_ATTRIBUTE_LEVEL_UPS]; // 0x10621
     u8  bCopy;                  // 0x1063F  the working copy is the profile, not the slot's own
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
@@ -646,9 +662,6 @@ void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queuei
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 
 void FE_InitGameMessages(void);                 // fill the table
-void MC_SetCurrentFileType(int n);      // sets gMCCurrentFileType
-extern s32 gMCCurrentFileType;          // set by MC_SetCurrentFileType: the gMCFileTypeOps set (memcard.h)
-                                        // the menus' memory-card messages use
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 

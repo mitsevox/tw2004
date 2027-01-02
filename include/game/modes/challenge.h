@@ -8,6 +8,13 @@
 #include "game_types.h"
 #include "platform.h"
 
+// The medals, the best first.
+#define CHALLENGE_MEDAL_GOLD   0
+#define CHALLENGE_MEDAL_SILVER 1
+#define CHALLENGE_MEDAL_BRONZE 2
+#define CHALLENGE_NUM_MEDALS   3
+#define CHALLENGE_MEDAL_NONE   3
+
 // A medal of a challenge: the rule it is judged by (0 none; see PlayNow_GetMedal), the mark the rule
 // compares with, and the reward.
 typedef struct ChallengeMedal {
@@ -44,11 +51,9 @@ typedef struct Challenge {
     s32 nWind;                  // 0x50  the wind option while it is played
     f32 fWeatherAmount;         // 0x54
     s32 nScoring;               // 0x58  0 the round's totals, 1 this hole
-    ChallengeMedal aMedal[3];   // 0x5C  0 the best
+    ChallengeMedal aMedal[CHALLENGE_NUM_MEDALS];    // 0x5C  by CHALLENGE_MEDAL_GOLD and on
 } Challenge;
 LAYOUT_ASSERT(Challenge, 0x80);
-
-#define CHALLENGE_MEDAL_NONE 3     // a medal is 0 (the best) to 2
 
 // Where a challenge places the ball (12 bytes), when its bPlaceBall is set.
 typedef struct ChallengeSpot {

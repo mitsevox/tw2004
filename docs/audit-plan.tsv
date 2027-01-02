@@ -383,8 +383,8 @@ order	area	file	task	scope	state
 376	Front end and UI	FE_MessageTable.c	chunk 2/8	GM_vGetMinPlayersForMode .. GM_vGetBioLines	open
 377	Front end and UI	FE_MessageTable.c	chunk 3/8	GM_vSaveGolferModel .. GM_vSetVibration	open
 378	Front end and UI	FE_MessageTable.c	chunk 4/8	FE_GetRecordEntry .. GM_vSaveCreatedPlayerToSlot	open
-379	Front end and UI	FE_MessageTable.c	chunk 5/8	GM_vGetMenuGameMode .. GM_vSetOptionLevel2	open
-380	Front end and UI	FE_MessageTable.c	chunk 6/8	GM_vGetOptionN14 .. GM_vGetEATraxTrack	open
+379	Front end and UI	FE_MessageTable.c	chunk 5/8	GM_vGetMenuGameMode .. GM_vSetMenuOnlyLevel	open
+380	Front end and UI	FE_MessageTable.c	chunk 6/8	GM_vGetMenuOnlyChoice .. GM_vGetEATraxTrack	open
 381	Front end and UI	FE_MessageTable.c	chunk 7/8	GM_vSetCustomRoundSlot .. GM_vGbaIsLinkFailed	open
 382	Front end and UI	FE_MessageTable.c	chunk 8/8	GM_vGbaResumeLink .. MC_CallActionFnSave	open
 383	Front end and UI	FE_MessageTable.c	whole-file review	the whole file	open

@@ -615,7 +615,7 @@ typedef struct GAME_OPTIONS_t {
     u8   unkA[2];
     s32  nWeather;              // 0x0C  a WEATHER_e (game.h)
     s32  nWind;                 // 0x10  a WIND_e
-    s32  nMenuOnlyOption;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
+    s32  nMenuOnlyChoice;       // 0x14  0..2; only the menus set and read it (messages 231, 243)
     s32  nGreenSpeed;           // 0x18  a GREEN_SPEEDS_e, applied by Physics_SetGreenSpeedByType
     s32  nRough;                // 0x1C  a ROUGH_LENGTHS_e, applied by Physics_SetRoughLengthByType
     s32  nFairwaySpeed;         // 0x20  a FAIRWAY_SPEEDS_e, applied by Physics_SetFairwaySpeedByType;
