@@ -2168,35 +2168,34 @@ static void GM_vGetLetter(MsgArg* pArgs, MsgArg* pResult) {
     GM_vFEGetLetter(pArgs, pResult);
 }
 
-// Message 143: what is wrong with the card in port pArgs[0], slot pArgs[1], each answer 1 or 0: whether its
-// sectors aren't the usual 8 KB into *pArgs[2], it was formatted for another language's characters into
-// *pArgs[3], it isn't a memory card into *pArgs[4], reading it failed into *pArgs[5], and it must be
-// formatted into *pArgs[6].
+// Message 143: what is wrong with the card in port pArgs[0], slot pArgs[1], 1 or 0 for each: its sectors
+// aren't 8 KB (*pArgs[2]), its characters are another language's (*pArgs[3]), it isn't a memory card
+// (*pArgs[4]), reading it failed (*pArgs[5]) and it must be formatted (*pArgs[6]).
 static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    MCCardState FEMCard;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
-    if (card.nSectorSize != MC_SECTOR_SIZE) {
+    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    if (FEMCard.nSectorSize != MC_SECTOR_SIZE) {
         *(s32*)pArgs[2].p = 1;
     } else {
         *(s32*)pArgs[2].p = 0;
     }
-    if (card.uFlags & MC_CARD_ENCODING) {
+    if (FEMCard.uFlags & MC_CARD_ENCODING) {
         *(s32*)pArgs[3].p = 1;
     } else {
         *(s32*)pArgs[3].p = 0;
     }
-    if (card.uFlags & MC_CARD_WRONGDEVICE) {
+    if (FEMCard.uFlags & MC_CARD_WRONGDEVICE) {
         *(s32*)pArgs[4].p = 1;
     } else {
         *(s32*)pArgs[4].p = 0;
     }
-    if (card.uFlags & MC_CARD_IOERROR) {
+    if (FEMCard.uFlags & MC_CARD_IOERROR) {
         *(s32*)pArgs[5].p = 1;
     } else {
         *(s32*)pArgs[5].p = 0;
     }
-    if (card.uFlags & MC_CARD_BROKEN) {
+    if (FEMCard.uFlags & MC_CARD_BROKEN) {
         *(s32*)pArgs[6].p = 1;
         return;
     }
@@ -2282,7 +2281,7 @@ static void GM_vIGMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 148: whether the player whose turn it is may give up the hole: not while the message after the shot
-// is up, and not when the player is done with the hole.
+// is up, and not once the hole is over or the player's ball is in the cup.
 static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     if (GUI_IsPostShotUIAnimating(gCurrentPlayer)) {
         pResult->i = 0;
@@ -2365,7 +2364,7 @@ static void IG_vPlayTextFall(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_TextFall();
 }
 
-// Message 161: whether player pArgs[0] has missed the cut.
+// Message 161: whether player pArgs[0] has missed the cut, which is always 0: nothing ever cuts a player.
 static void GM_vGetPlayerCut(MsgArg* pArgs, MsgArg* pResult) {
     if (gPlayers[pArgs[0].i].playercut != 0) {
         pResult->i = 1;
@@ -2604,30 +2603,30 @@ static void IG_v_PGATourWin(MsgArg* pArgs, MsgArg* pResult) {
 // Message 190: what the PGA TOUR prize check says, into the strings pArgs[0] to pArgs[4]: the player's name,
 // the money, the event, the day it ended and the place.
 static void IG_v_PGATour_GetCheckInfo(MsgArg* pArgs, MsgArg* pResult) {
-    PgaTour_WinInfo* pTour = GameModeDriverPGATour_GetWinInfo();
-    int nPlace;
+    PgaTour_WinInfo* wininfo = GameModeDriverPGATour_GetWinInfo();
+    int ordinalNumber;
 
     strcpy(((MsgString*)pArgs[0].p)->pStr, gpSaveData->szName);
     ((MsgString*)pArgs[1].p)->pStr[0] = '$';
-    UI_GetMoneyString(pTour->nWinnings, ((MsgString*)pArgs[1].p)->pStr + 1);
+    UI_GetMoneyString(wininfo->nWinnings, ((MsgString*)pArgs[1].p)->pStr + 1);
     strcpy(((MsgString*)pArgs[2].p)->pStr, GameModeDriverPGATour_GetName(gpSaveData->tour.nEvent));
     CalDate_ToString(GameModeDriverPGATour_GetEndDate(gpSaveData->tour.nEvent),
                      ((MsgString*)pArgs[3].p)->pStr);
-    nPlace = pTour->nPosition;
-    if (nPlace > 100) {
-        nPlace = pTour->nPosition % 100;
+    ordinalNumber = wininfo->nPosition;
+    if (ordinalNumber > 100) {
+        ordinalNumber = wininfo->nPosition % 100;
     }
-    if (nPlace > 20) {
-        nPlace %= 10;
+    if (ordinalNumber > 20) {
+        ordinalNumber %= 10;
     }
-    if (nPlace == 1) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dst", pTour->nPosition);
-    } else if (nPlace == 2) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dnd", pTour->nPosition);
-    } else if (nPlace == 3) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%drd", pTour->nPosition);
+    if (ordinalNumber == 1) {
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dst", wininfo->nPosition);
+    } else if (ordinalNumber == 2) {
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dnd", wininfo->nPosition);
+    } else if (ordinalNumber == 3) {
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%drd", wininfo->nPosition);
     } else {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dth", pTour->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dth", wininfo->nPosition);
     }
     strcat(((MsgString*)pArgs[4].p)->pStr, " place");
 }
@@ -2734,30 +2733,30 @@ static void IG_vPlayShotScoreAnimSound(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 193: say line pArgs[1] of the commentary for reward pArgs[0]. Each kind of reward has its own list
-// of lines, but the first two share one.
+// Message 193: say line pArgs[1] of the commentary for a queued message of kind pArgs[0] (a
+// GUI_MessageQue_t). Each kind has its own list of lines, but records and trophies share one.
 static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
-    case 1:
-    case 2:
+    case GUI_QUEUE_RECORD:
+    case GUI_QUEUE_TROPHY:
         Gaud_StartPlaylist14Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
-    case 6:
+    case GUI_QUEUE_TOUR_AWARD:
         Gaud_StartPlaylist18Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
-    case 7:
+    case GUI_QUEUE_MEDAL:
         Gaud_StartPlaylist20Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
-    case 8:
+    case GUI_QUEUE8:
         Gaud_StartPlaylist15Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
-    case 9:
+    case GUI_QUEUE9:
         Gaud_StartPlaylist16Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
-    case 10:
+    case GUI_QUEUE_EVENT_WON:
         Gaud_StartPlaylist17Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
-    case 11:
+    case GUI_QUEUE_LADDER:
         Gaud_StartPlaylist19Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     }
@@ -2878,9 +2877,9 @@ static void IG_vGetDisqualifiedGolfer(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 212: whether the golfer on leaderboard row pArgs[0] missed the cut.
 static void IG_vLeaderboard_WasCut(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(0, nEntrant);
+    pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(0, entrantID);
 }
 
 // Message 213: whether player pArgs[0] missed the cut in the PGA TOUR event.

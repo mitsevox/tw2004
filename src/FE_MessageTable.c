@@ -4314,15 +4314,15 @@ static void GM_vMCHasSLUS20572Save(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A2194(pArgs[0].i, pArgs[1].i) == 0;
 }
 
-// FE message 274: how many of the EA games the menus know have a save on the memory card in port pArgs[0],
-// slot pArgs[1], or an error (below 0) when the card can't be read. How many games they know goes into
-// *pArgs[2].
+// FE message 274: looks on the memory card in port pArgs[0], slot pArgs[1] for saves of the EA games the
+// menus know: how many of the games have been found, on this card or one looked at before, or an error
+// (below 0) when the card can't be read. How many games they know goes into *pArgs[2].
 static void GM_vMCNumEASaveGames(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_NumEASaveGames(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = MC_GetNumEATitles();
 }
 
-// FE message 275: whether message 274 found a save of EA game pArgs[0].
+// FE message 275: whether message 274 has found a save of EA game pArgs[0], on any card it looked at.
 static void GM_vMCEASaveExists(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_EASaveExists(pArgs[0].i);
 }
@@ -4335,12 +4335,12 @@ static void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 277: the reward money the memory card brings, pArgs[0]: a new profile starts with it on top.
 // When pArgs[1] is set, profile 0 also gets it now.
 static void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nAmount;
+    s32 money;
 
-    nAmount = pArgs[0].i;
-    gFEState.nMCRewardMoney = nAmount;
+    money = pArgs[0].i;
+    gFEState.nMCRewardMoney = money;
     if (pArgs[1].i != 0) {
-        gpSaveData->nCurrentCash += nAmount;
+        gpSaveData->nCurrentCash += money;
     }
 }
 
@@ -5277,9 +5277,9 @@ static void GM_vEASBioLoad(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = nError == 0;
 }
 
-// FE message 628: saves this game's record in the EA Sports Bio on the memory card in port pArgs[0], slot
-// pArgs[1]: 1, or an error below 0. With no Bio there it makes a new one, and it replaces one that was
-// swapped for another or can't be opened again.
+// FE message 628: saves this game's record in the EA Sports Bio on the memory card: 1, or an error below
+// 0. With no Bio there it makes a new one, and it replaces one that was swapped for another or can't be
+// opened again.
 static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
     MCOpCard card;
     s32 nError;
@@ -5516,8 +5516,8 @@ static void GM_vPlayNowGetGroupMedal(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 684: the course is pArgs[0], or Random 18 for 10000; its holes are drawn once and kept until
-// another course is picked. 1 when the course is on disc 1, 0 when it is on disc 2; one on both counts as
-// on the disc in the drive.
+// another course or a game mode is picked. 1 when the course is on disc 1, 0 when it is on disc 2; one on
+// both counts as on the disc in the drive.
 static void GM_vSetCourseFindDisc(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == FE_COURSE_RANDOM_18) {
         if (gpGame->bRandom18 == 0) {
