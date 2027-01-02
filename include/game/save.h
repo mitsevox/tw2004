@@ -182,8 +182,8 @@ typedef struct SavedRound {
     u8   bInUse;                // 0x00  the custom round is in use (GM_vSetSavedRoundInUse,
                                 //       GM_vIsCustomRoundUsed); cleared by the setup
     char szName[0x14];          // 0x01  the round's name, shown as its course (GameUICommands.c)
-    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; menu messages set and read it
-                                //       (read signed: GM_vGetCustomRoundN15)
+    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; only menu messages 214 and 221
+                                //       set and read it
     s8   nHoleNum[18];          // 0x16  -1 = none
     s32  nCourse[18];           // 0x28
 } SavedRound;
