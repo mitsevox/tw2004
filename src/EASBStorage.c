@@ -1,39 +1,46 @@
-// EASBStorage.c: the storage half of the EA Sports Bio library (the player profile shared across EA
-// games), under EASB.c's public calls: checking, sorting and packing the product records, the level
-// formula, and the memory-card steps through the tag-file library (state at gpEASBStorage).
+// EASBStorage.c: the lower half of the EA Sports Bio library, under EASB.c's public calls. It checks, sorts
+// and packs the games' records, works out the Bio's level, and runs the memory-card operations on the Bio
+// file, one step at a time (gpEASBStorage).
 
 #include "core/easb.h"
 #include "platform.h"
 
+// Each storage operation's steps, and whether the tag-file library is started before them and shut down
+// after.
 EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1] = {
-    { EASB_OPERATION_CREATE, 1, 1, {0, 0}, {0xB, 0, 0xC, 8, 0xD, 2, EASB_STEP_END, 0} },
-    { EASB_OPERATION_DELETE, 1, 1, {0, 0}, {0xF, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_REPAIR, 1, 1, {0, 0}, {0, 0x10, 0x11, 0x12, 2, EASB_STEP_END, 0, 0} },
-    { EASB_OPERATION_REOPEN_REPAIR, 1, 1, {0, 0}, {1, 0x10, 0x11, 0x13, 2, EASB_STEP_END, 0, 0} },
-    { EASB_OPERATION_OPEN, 1, 0, {0, 0}, {0, 0x10, 3, 4, 5, EASB_STEP_END, 0, 0} },
-    { EASB_OPERATION_REOPEN, 1, 0, {0, 0}, {1, 0x10, EASB_STEP_END, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_CLOSE, 0, 1, {0, 0}, {2, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_SAVE, 0, 0, {0, 0}, {8, 9, EASB_STEP_END, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_LOAD_PRODUCTS, 0, 0, {0, 0}, {6, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_LOAD_IMAGES, 0, 0, {0, 0}, {7, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_ERROR, 0, 1, {0, 0}, {2, EASB_STEP_END, 0, 0, 0, 0, 0, 0} },
-    { EASB_OPERATION_NONE, 0, 0, {0, 0}, {EASB_STEP_END, 0, 0, 0, 0, 0, 0, 0} },
+    { EASB_OPERATION_CREATE, 1, 1, {0, 0},
+      {EASB_STEP_CREATE, EASB_STEP_OPEN, EASB_STEP_INIT_TOTALS, EASB_STEP_WRITE_TOTALS,
+       EASB_STEP_WRITE_NEW_PRODUCTS, EASB_STEP_CLOSE, EASB_STEP_END} },
+    { EASB_OPERATION_DELETE, 1, 1, {0, 0}, {EASB_STEP_DELETE, EASB_STEP_END} },
+    { EASB_OPERATION_REPAIR, 1, 1, {0, 0},
+      {EASB_STEP_OPEN, EASB_STEP_CHECK_RECORDS, EASB_STEP_RECOUNT_TOTALS,
+       EASB_STEP_REPAIR_TOTALS_AND_PRODUCTS, EASB_STEP_CLOSE, EASB_STEP_END} },
+    { EASB_OPERATION_REOPEN_REPAIR, 1, 1, {0, 0},
+      {EASB_STEP_REOPEN, EASB_STEP_CHECK_RECORDS, EASB_STEP_RECOUNT_TOTALS, EASB_STEP_REPAIR_PRODUCTS,
+       EASB_STEP_CLOSE, EASB_STEP_END} },
+    { EASB_OPERATION_OPEN, 1, 0, {0, 0},
+      {EASB_STEP_OPEN, EASB_STEP_CHECK_RECORDS, EASB_STEP_FIND_SLOT, EASB_STEP_READ_TOTALS,
+       EASB_STEP_MERGE_PRODUCT, EASB_STEP_END} },
+    { EASB_OPERATION_REOPEN, 1, 0, {0, 0}, {EASB_STEP_REOPEN, EASB_STEP_CHECK_RECORDS, EASB_STEP_END} },
+    { EASB_OPERATION_CLOSE, 0, 1, {0, 0}, {EASB_STEP_CLOSE, EASB_STEP_END} },
+    { EASB_OPERATION_SAVE, 0, 0, {0, 0}, {EASB_STEP_WRITE_TOTALS, EASB_STEP_WRITE_PRODUCT, EASB_STEP_END} },
+    { EASB_OPERATION_LOAD_PRODUCTS, 0, 0, {0, 0}, {EASB_STEP_READ_PRODUCTS, EASB_STEP_END} },
+    { EASB_OPERATION_LOAD_IMAGES, 0, 0, {0, 0}, {EASB_STEP_READ_IMAGES, EASB_STEP_END} },
+    { EASB_OPERATION_ERROR, 0, 1, {0, 0}, {EASB_STEP_CLOSE, EASB_STEP_END} },
+    { EASB_OPERATION_NONE, 0, 0, {0, 0}, {EASB_STEP_END} },
 };
 
 EASBStorage* gpEASBStorage;
 
-// The two-letter language codes the library knows (EASBInitParams_t.uGamesPlayedTypeLanguage).
-#define EASB_LANGUAGE(a, b) (((a) << 8) | (b))
-
 // The upper-case form of a-z; other characters stay as they are.
 #define EASB_TO_UPPER(c) (((c) >= 'a' && (c) <= 'z') ? (c) - ('a' - 'A') : (c))
 
-static EASBErrorE fn_8012830C(char* sz, u32 uSize, u32* puLength);
-static s32 fn_80128DD0(u16* szA, u16* szB);
+static EASBErrorE EASB_CheckString(char* szText, u32 nSize, u32* pnLength);
+static s32 EASB_CompareWideStrings(u16* szA, u16* szB);
 
 // The order of product records (EASB_SortProducts): valid records first, then the most recently
 // updated, then by name, ignoring case. Negative when pA goes first.
-static s32 fn_80127D84(EASBProduct* pA, EASBProduct* pB) {
+static s32 EASB_CompareProducts(EASBProduct* pA, EASBProduct* pB) {
     s32 nOrder;
     u8 bAFirst;
 
@@ -57,8 +64,9 @@ static s32 fn_80127D84(EASBProduct* pA, EASBProduct* pB) {
 }
 
 // The order of accomplishments (EASB_SortAccomplishments): valid ones first, then (unless sorting
-// by time) the higher nImportance, then the more recent, then by name. Negative when pA goes first.
-static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, EASBSortAccomplishmentE eSort) {
+// by time) the more important, then the more recent, then by name from Z to A. Negative when pA goes first.
+static s32 EASB_CompareAccomplishments(EASBAccomplishment* pA, EASBAccomplishment* pB,
+                                       EASBSortAccomplishmentE eSort) {
     s32 nOrder;
     u8 bAFirst;
 
@@ -74,7 +82,7 @@ static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, EASBSortA
         bAFirst = 1;
     } else if (pB->nTime > pA->nTime) {
         bAFirst = 0;
-    } else if (fn_80128DD0(pA->szName, pB->szName) > 0) {
+    } else if (EASB_CompareWideStrings(pA->szName, pB->szName) > 0) {
         bAFirst = 1;
     } else {
         bAFirst = 0;
@@ -86,18 +94,17 @@ static s32 fn_80127E44(EASBAccomplishment* pA, EASBAccomplishment* pB, EASBSortA
     return nOrder;
 }
 
-// Whether uYear is a leap year.
-static u8 fn_80127F40(u32 uYear) {
-    if ((uYear & 3) || (uYear % 100 == 0 && uYear % 400 != 0)) {
+static u8 EASB_IsLeapYear(u32 nYear) {
+    if ((nYear & 3) || (nYear % 100 == 0 && nYear % 400 != 0)) {
         return 0;
     }
     return 1;
 }
 
-// Checks a product record: in use, updated within 2003-2023, nGamesPlayed at least nGamesWon, and both
-// names of a usable length.
+// Checks a product record: it is in use, its time is one the library accepts, it has no more games won than
+// played, and its name and what it counts its games in are texts that fit and are not empty.
 EASBErrorE EASB_CheckProduct(EASBProduct* pProduct) {
-    u32 uLength;
+    u32 nLength;
 
     if (pProduct == NULL) return EASB_ERROR_NULL_PARAMETERS;
     if (pProduct->bValid == 0) return EASB_ERROR_INVALID_PRODUCT;
@@ -105,20 +112,20 @@ EASBErrorE EASB_CheckProduct(EASBProduct* pProduct) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
     if (pProduct->nGamesPlayed < pProduct->nGamesWon) return EASB_ERROR_INVALID_PRODUCT;
-    if (EASB_CheckWideString(pProduct->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &uLength)
+    if (EASB_CheckWideString(pProduct->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &nLength)
         != EASB_ERROR_NONE) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
-    if (fn_8012830C(pProduct->szName, EASB_PRODUCT_NAME_SIZE, &uLength) != EASB_ERROR_NONE) {
+    if (EASB_CheckString(pProduct->szName, EASB_PRODUCT_NAME_SIZE, &nLength) != EASB_ERROR_NONE) {
         return EASB_ERROR_INVALID_PRODUCT;
     }
     return EASB_ERROR_NONE;
 }
 
-// Checks an accomplishment: in use, set within 2003-2023, nImportance in 1 to EASB_MAX_IMPORTANCE and a
-// usable name.
+// Checks an accomplishment: it is in use, its time is one the library accepts, its importance is in range,
+// and its name fits and is not empty.
 EASBErrorE EASB_CheckAccomplishment(const EASBAccomplishment* pAccomplishment) {
-    u32 uLength;
+    u32 nLength;
 
     if (pAccomplishment == NULL) return EASB_ERROR_NULL_PARAMETERS;
     if (pAccomplishment->bValid == 0) return EASB_ERROR_INVALID_ACCOMPLISHMENT;
@@ -128,30 +135,30 @@ EASBErrorE EASB_CheckAccomplishment(const EASBAccomplishment* pAccomplishment) {
     if (pAccomplishment->nImportance < 1 || pAccomplishment->nImportance > EASB_MAX_IMPORTANCE) {
         return EASB_ERROR_INVALID_ACCOMPLISHMENT;
     }
-    if (EASB_CheckWideString(pAccomplishment->szName, EASB_ACCOMPLISHMENT_NAME_SIZE, &uLength)
+    if (EASB_CheckWideString(pAccomplishment->szName, EASB_ACCOMPLISHMENT_NAME_SIZE, &nLength)
         != EASB_ERROR_NONE) {
         return EASB_ERROR_INVALID_ACCOMPLISHMENT;
     }
     return EASB_ERROR_NONE;
 }
 
-// Whether the library knows the language uLanguage.
+// Whether uLanguage, a two-letter code, is one the library knows.
 u8 EASB_IsLanguageKnown(u16 uLanguage) {
     switch (uLanguage) {
-    case EASB_LANGUAGE('b', 'z'):
-    case EASB_LANGUAGE('d', 'e'):
-    case EASB_LANGUAGE('e', 'n'):
-    case EASB_LANGUAGE('e', 's'):
-    case EASB_LANGUAGE('f', 'i'):
-    case EASB_LANGUAGE('f', 'r'):
-    case EASB_LANGUAGE('h', 'e'):
-    case EASB_LANGUAGE('i', 't'):
-    case EASB_LANGUAGE('j', 'a'):
-    case EASB_LANGUAGE('k', 'o'):
-    case EASB_LANGUAGE('n', 'l'):
-    case EASB_LANGUAGE('p', 'l'):
-    case EASB_LANGUAGE('p', 't'):
-    case EASB_LANGUAGE('s', 'v'):
+    case 'bz':
+    case 'de':
+    case 'en':
+    case 'es':
+    case 'fi':
+    case 'fr':
+    case 'he':
+    case 'it':
+    case 'ja':
+    case 'ko':
+    case 'nl':
+    case 'pl':
+    case 'pt':
+    case 'sv':
         return 1;
     }
     return 0;
@@ -173,9 +180,9 @@ u8 EASB_IsLanguageInList(u16 uLanguage, u16* aLanguages, u8 nLanguages) {
     return bFound;
 }
 
-#define EASB_ICON_CRC 0x8F73F54A    // the CRC32 the block must have
+#define EASB_ICON_CRC 0x8F73F54A
 
-// Checks the save's banner and icon block against its CRC32, starting the checksum library
+// Checks the save's banner and icon block, which must have this CRC32. The checksum library is started just
 // for the check if it is not running.
 EASBErrorE EASB_CheckIcon(void* pIcon, u32 uHeapID) {
     const ChecksumTypeT* pCrc;
@@ -215,32 +222,33 @@ EASBErrorE EASB_CheckIcon(void* pIcon, u32 uHeapID) {
     return eError;
 }
 
-// The length of sz in *puLength: too large when it fills uSize, too small when empty.
-static EASBErrorE fn_8012830C(char* sz, u32 uSize, u32* puLength) {
-    *puLength = 0;
-    while ((u8)sz[*puLength] != '\0' && *puLength < uSize) {
-        *puLength = *puLength + 1;
+// Measures szText into *pnLength. It must not be empty, and must fit in nSize characters with its end.
+static EASBErrorE EASB_CheckString(char* szText, u32 nSize, u32* pnLength) {
+    *pnLength = 0;
+    while ((u8)szText[*pnLength] != '\0' && *pnLength < nSize) {
+        *pnLength = *pnLength + 1;
     }
-    if (*puLength >= uSize) return EASB_ERROR_STRING_TOO_LARGE;
-    if (*puLength == 0) return EASB_ERROR_STRING_TOO_SMALL;
+    if (*pnLength >= nSize) return EASB_ERROR_STRING_TOO_LARGE;
+    if (*pnLength == 0) return EASB_ERROR_STRING_TOO_SMALL;
     return EASB_ERROR_NONE;
 }
 
-// The same for wide text, uSize in characters.
-EASBErrorE EASB_CheckWideString(const u16* sz, u32 uSize, u32* puLength) {
-    *puLength = 0;
-    while (sz[*puLength] != 0 && *puLength < uSize) {
-        *puLength = *puLength + 1;
+// The same for wide text.
+EASBErrorE EASB_CheckWideString(const u16* szText, u32 nSize, u32* pnLength) {
+    *pnLength = 0;
+    while (szText[*pnLength] != 0 && *pnLength < nSize) {
+        *pnLength = *pnLength + 1;
     }
-    if (*puLength >= uSize) return EASB_ERROR_STRING_TOO_LARGE;
-    if (*puLength == 0) return EASB_ERROR_STRING_TOO_SMALL;
+    if (*pnLength >= nSize) return EASB_ERROR_STRING_TOO_LARGE;
+    if (*pnLength == 0) return EASB_ERROR_STRING_TOO_SMALL;
     return EASB_ERROR_NONE;
 }
 
-// Checks the game's start-up parameters (EASB_Init).
+// Checks what the game starts the library with: both texts and the callbacks must be given, the language be
+// known and the texts fit a product record.
 EASBErrorE EASB_CheckInitParams(EASBInitParams_t* pParams) {
-    u32 uTypeLength;
-    u32 uNameLength;
+    u32 nTypeLength;
+    u32 nNameLength;
     EASBErrorE eError;
 
     if (pParams == NULL) return EASB_ERROR_NULL_PARAMETERS;
@@ -248,25 +256,26 @@ EASBErrorE EASB_CheckInitParams(EASBInitParams_t* pParams) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
     if (!EASB_IsLanguageKnown(pParams->uGamesPlayedTypeLanguage)) return EASB_ERROR_INVALID_LANGUAGE;
-    eError = fn_8012830C(pParams->szProductName, EASB_PRODUCT_NAME_SIZE, &uNameLength);
+    eError = EASB_CheckString(pParams->szProductName, EASB_PRODUCT_NAME_SIZE, &nNameLength);
     if (eError != EASB_ERROR_NONE) return eError;
-    eError = EASB_CheckWideString(pParams->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &uTypeLength);
+    eError = EASB_CheckWideString(pParams->szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE, &nTypeLength);
     if (eError != EASB_ERROR_NONE) return eError;
     return EASB_ERROR_NONE;
 }
 
-// Adds x and y, saturating at 0xFFFFFFFF.
-u32 EASB_AddSaturated(u32 x, u32 y) {
-    u32 uSum;
+// Adds two counts, stopping at the highest a u32 holds.
+u32 EASB_AddSaturated(u32 nValue, u32 nAdd) {
+    u32 nSum;
 
-    uSum = x + y;
-    if (uSum < x || uSum < y) {
-        uSum = 0xFFFFFFFF;
+    nSum = nValue + nAdd;
+    if (nSum < nValue || nSum < nAdd) {
+        nSum = 0xFFFFFFFF;
     }
-    return uSum;
+    return nSum;
 }
 
-// Starts a product record: the game's names, level 1, nothing played, updated now.
+// Starts a product record: the game's texts, level 1, nothing played, updated now. Its accomplishments are
+// left as they are.
 void EASB_InitProduct(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGamesPlayedType, u16 uLanguage) {
     EASB_CopyWideString(pProduct->szGamesPlayedType, szGamesPlayedType, EASB_GAMES_PLAYED_TYPE_SIZE - 1);
     EASB_CopyString(pProduct->szName, szName, EASB_PRODUCT_NAME_SIZE - 1);
@@ -281,7 +290,8 @@ void EASB_InitProduct(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGam
     pProduct->nTime = EASB_ClampTime(TibExtCurrentTimeGet());
 }
 
-// Starts the totals from one product record (all zero when it is not in use).
+// Starts the totals from one product record alone: a Bio with just this game in it, which joined it at
+// level 1. All zero when the record is not in use.
 void EASB_InitTotals(EASBTotals* pTotals, EASBProduct* pProduct) {
     if (pProduct->bValid) {
         pTotals->nGamePlaySeconds = pProduct->nGamePlaySeconds;
@@ -299,8 +309,8 @@ void EASB_InitTotals(EASBTotals* pTotals, EASBProduct* pProduct) {
     pTotals->nProducts = 0;
 }
 
-// Adds one product record into the totals.
-static void fn_80128580(EASBTotals* pTotals, const EASBProduct* pProduct) {
+// Adds one product record into the totals, if it is in use.
+static void EASB_AddProductToTotals(EASBTotals* pTotals, const EASBProduct* pProduct) {
     if (pProduct->bValid) {
         pTotals->nGamePlaySeconds = EASB_AddSaturated(pTotals->nGamePlaySeconds, pProduct->nGamePlaySeconds);
         pTotals->nOtherSeconds = EASB_AddSaturated(pTotals->nOtherSeconds, pProduct->nOtherSeconds);
@@ -313,7 +323,7 @@ static void fn_80128580(EASBTotals* pTotals, const EASBProduct* pProduct) {
     }
 }
 
-// Sorts nCount product records (a shell sort, gaps 1, 4, 13, ...).
+// Sorts product records into EASB_CompareProducts's order: a shell sort, with gaps 1, 4, 13 and so on.
 void EASB_SortProducts(EASBProduct* aProducts, u32 nCount) {
     EASBProduct product;
     s32 i;
@@ -328,7 +338,7 @@ void EASB_SortProducts(EASBProduct* aProducts, u32 nCount) {
         for (i = nGap; i < (s32)nCount; i++) {
             memcpy(&product, &aProducts[i], sizeof(EASBProduct));
             for (j = i - nGap; j >= 0; j -= nGap) {
-                if (fn_80127D84(&product, &aProducts[j]) >= 0) break;
+                if (EASB_CompareProducts(&product, &aProducts[j]) >= 0) break;
                 memcpy(&aProducts[j + nGap], &aProducts[j], sizeof(EASBProduct));
             }
             memcpy(&aProducts[j + nGap], &product, sizeof(EASBProduct));
@@ -336,7 +346,7 @@ void EASB_SortProducts(EASBProduct* aProducts, u32 nCount) {
     }
 }
 
-// Sorts a list of nCount accomplishments the same way (fn_80127E44's order).
+// Sorts a list of accomplishments the same way, into EASB_CompareAccomplishments's order.
 void EASB_SortAccomplishments(EASBAccomplishment** apList, u32 nCount, EASBSortAccomplishmentE eSort) {
     s32 i;
     s32 nGap;
@@ -351,7 +361,7 @@ void EASB_SortAccomplishments(EASBAccomplishment** apList, u32 nCount, EASBSortA
         for (i = nGap; i < (s32)nCount; i++) {
             pAccomplishment = apList[i];
             for (j = i - nGap; j >= 0; j -= nGap) {
-                if (fn_80127E44(pAccomplishment, apList[j], eSort) >= 0) break;
+                if (EASB_CompareAccomplishments(pAccomplishment, apList[j], eSort) >= 0) break;
                 apList[j + nGap] = apList[j];
             }
             apList[j + nGap] = pAccomplishment;
@@ -360,24 +370,25 @@ void EASB_SortAccomplishments(EASBAccomplishment** apList, u32 nCount, EASBSortA
 }
 
 // Splits a number of seconds into days, hours, minutes and seconds.
-EASBErrorE EASB_SecondsToDuration(u32 uTime, u16* pnDays, u8* pnHours, u8* pnMinutes, u8* pnSeconds) {
+EASBErrorE EASB_SecondsToDuration(u32 nTotalSeconds, u16* pnDays, u8* pnHours, u8* pnMinutes,
+                                  u8* pnSeconds) {
     if (pnDays == NULL || pnHours == NULL || pnMinutes == NULL || pnSeconds == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    *pnSeconds = uTime % 60;
-    *pnMinutes = (uTime / 60) % 60;
-    *pnHours = (uTime / 3600) % 24;
-    *pnDays = uTime / 86400;
+    *pnSeconds = nTotalSeconds % 60;
+    *pnMinutes = (nTotalSeconds / 60) % 60;
+    *pnHours = (nTotalSeconds / 3600) % 24;
+    *pnDays = nTotalSeconds / 86400;
     return EASB_ERROR_NONE;
 }
 
 // Converts a time in seconds since 1970 to a calendar date and time of day.
-EASBErrorE EASB_SecondsToDate(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHours, u8* pnMinutes,
+EASBErrorE EASB_SecondsToDate(u32 nTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHours, u8* pnMinutes,
                               u8* pnSeconds) {
     s32 aDaysBefore[12] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
     s32 aDaysBeforeLeap[12] = { 0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335 };
     u16 nDays;
-    u32 uDay;
+    u32 nDay;
     s32 nDayOfYear;
     EASBErrorE eError;
 
@@ -385,21 +396,22 @@ EASBErrorE EASB_SecondsToDate(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8
         pnSeconds == NULL) {
         return EASB_ERROR_NULL_PARAMETERS;
     }
-    eError = EASB_SecondsToDuration(uTime, &nDays, pnHours, pnMinutes, pnSeconds);
+    eError = EASB_SecondsToDuration(nTime, &nDays, pnHours, pnMinutes, pnSeconds);
     if (eError != EASB_ERROR_NONE) return eError;
-    // Days since the year 0, with the ten days the Gregorian calendar dropped.
-    uDay = nDays + 719165;
-    if (uDay > 577737) {
-        uDay += 10;
+    // The days since the year 1, counted as the old calendar did, without the ten days October 1582 skipped.
+    // Those are then put back: every time since 1970 is past them.
+    nDay = nDays + 719165;
+    if (nDay > 577737) {
+        nDay += 10;
     }
-    *pnYear = uDay / 365;
-    nDayOfYear = uDay % 365;
+    *pnYear = nDay / 365;
+    nDayOfYear = nDay % 365;
     nDayOfYear -= *pnYear / 4;
     nDayOfYear += *pnYear / 100;
     nDayOfYear -= *pnYear / 400;
     nDayOfYear -= 12;
     while (nDayOfYear <= 0) {
-        if (fn_80127F40(*pnYear) == 1) {
+        if (EASB_IsLeapYear(*pnYear) == 1) {
             nDayOfYear += 366;
         } else {
             nDayOfYear += 365;
@@ -407,7 +419,7 @@ EASBErrorE EASB_SecondsToDate(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8
         (*pnYear)--;
     }
     (*pnYear)++;
-    if (fn_80127F40(*pnYear) == 1) {
+    if (EASB_IsLeapYear(*pnYear) == 1) {
         for (*pnMonth = 12; *pnMonth != 0; (*pnMonth)--) {
             if (nDayOfYear > aDaysBeforeLeap[*pnMonth - 1]) {
                 *pnDay = nDayOfYear - aDaysBeforeLeap[*pnMonth - 1];
@@ -425,29 +437,30 @@ EASBErrorE EASB_SecondsToDate(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8
     return EASB_ERROR_NONE;
 }
 
-// Clamps a time to 2003-01-01..2023-01-01.
-u32 EASB_ClampTime(u32 uTime) {
-    u32 uClamped;
+// Keeps a time within those the library accepts.
+u32 EASB_ClampTime(u32 nTime) {
+    u32 nClamped;
 
-    if (uTime < EASB_TIME_FIRST) {
+    if (nTime < EASB_TIME_FIRST) {
         return EASB_TIME_FIRST;
     }
-    uClamped = EASB_TIME_LAST;
-    if (uTime <= EASB_TIME_LAST) {
-        uClamped = uTime;
+    nClamped = EASB_TIME_LAST;
+    if (nTime <= EASB_TIME_LAST) {
+        nClamped = nTime;
     }
-    return uClamped;
+    return nClamped;
 }
 
-// Copies szSrc into szDest, at most uSize - 1 characters, always ending the text. Returns szDest.
-char* EASB_CopyString(char* szDest, char* szSrc, u32 uSize) {
+// Copies szSrc into szDest, which holds nSize characters: a longer text is cut, and always ended. Returns
+// szDest.
+char* EASB_CopyString(char* szDest, char* szSrc, u32 nSize) {
     char* pDest;
     u8 c;
 
-    if (szSrc != NULL && szDest != NULL && uSize != 0 && szSrc != szDest) {
+    if (szSrc != NULL && szDest != NULL && nSize != 0 && szSrc != szDest) {
         pDest = szDest;
         for (;;) {
-            if (--uSize == 0) {
+            if (--nSize == 0) {
                 *pDest = '\0';
                 return szDest;
             }
@@ -460,14 +473,14 @@ char* EASB_CopyString(char* szDest, char* szSrc, u32 uSize) {
 }
 
 // The same for wide text.
-u16* EASB_CopyWideString(u16* szDest, const u16* szSrc, u32 uLength) {
+u16* EASB_CopyWideString(u16* szDest, const u16* szSrc, u32 nSize) {
     u16* pDest;
     u16 c;
 
-    if (szSrc != NULL && szDest != NULL && uLength != 0 && szSrc != szDest) {
+    if (szSrc != NULL && szDest != NULL && nSize != 0 && szSrc != szDest) {
         pDest = szDest;
         for (;;) {
-            if (--uLength == 0) {
+            if (--nSize == 0) {
                 *pDest = 0;
                 return szDest;
             }
@@ -479,15 +492,16 @@ u16* EASB_CopyWideString(u16* szDest, const u16* szSrc, u32 uLength) {
     return szDest;
 }
 
-// Compares two texts like strcmp; bCase 0 ignores the case of a-z.
-s32 EASB_CompareStrings(char* szA, char* szB, u8 bCase) {
+// Compares two texts like strcmp; without bMatchCase, a to z count as A to Z. A NULL text compares equal to
+// any other.
+s32 EASB_CompareStrings(char* szA, char* szB, u8 bMatchCase) {
     u8* pA;
     u8* pB;
 
     pA = (u8*)szA;
     pB = (u8*)szB;
     if (pA == pB || pA == NULL || pB == NULL) return 0;
-    if (bCase) {
+    if (bMatchCase) {
         while (*pA == *pB++) {
             if (*pA++ == '\0') return 0;
         }
@@ -501,8 +515,8 @@ s32 EASB_CompareStrings(char* szA, char* szB, u8 bCase) {
     return EASB_TO_UPPER(*pA) - EASB_TO_UPPER(*pB);
 }
 
-// Compares two wide texts like strcmp.
-static s32 fn_80128DD0(u16* szA, u16* szB) {
+// The same for wide text, case always counting.
+static s32 EASB_CompareWideStrings(u16* szA, u16* szB) {
     if (szA == szB || szA == NULL || szB == NULL) return 0;
     while (*szA == *szB++) {
         if (*szA++ == 0) return 0;
@@ -510,9 +524,9 @@ static s32 fn_80128DD0(u16* szA, u16* szB) {
     return *szA - szB[-1];
 }
 
-// Makes a character safe for the Bio: the end of text and printable Latin-1 stay as they are,
-// anything else becomes 0xAC.
-static u8 fn_80128E28(u8 c) {
+// Makes a character safe for the Bio: the end of text and printable Latin-1 characters stay as they are, and
+// any other (a control character, a no-break space, a soft hyphen) becomes 0xAC, a "not" sign.
+static u8 EASB_SanitizeChar(u8 nChar) {
     u8 aMap[256] = {
         0x00, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC,
         0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC, 0xAC,
@@ -532,105 +546,107 @@ static u8 fn_80128E28(u8 c) {
         0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF,
     };
 
-    return aMap[c];
+    return aMap[nChar];
 }
 
-// Maps a wide character through fn_80128E28's table, for English text only (anything past 0xFF
-// maps as 0xFF).
-static u16 fn_80128E6C(u16 c, u16 uLanguage) {
-    if (uLanguage != EASB_LANGUAGE('e', 'n')) {
-        return c;
+// The same for a wide character, of English text only: other languages' stay as they are. Anything past 0xFF
+// becomes 0xFF.
+static u16 EASB_SanitizeWideChar(u16 nChar, u16 uLanguage) {
+    if (uLanguage != 'en') {
+        return nChar;
     }
-    if (c > 0xFF) {
-        return fn_80128E28(0xFF);
+    if (nChar > 0xFF) {
+        return EASB_SanitizeChar(0xFF);
     }
-    return fn_80128E28(c);
+    return EASB_SanitizeChar(nChar);
 }
 
-// Maps every character of sz through fn_80128E28's table.
-void EASB_SanitizeString(char* sz) {
-    while ((u8)*sz != '\0') {
-        *sz = fn_80128E28(*sz);
-        sz++;
-    }
-}
-
-// The same for wide text (fn_80128E6C).
-void EASB_SanitizeWideString(u16* sz, u16 uLanguage) {
-    u16* pc;
-
-    pc = sz;
-    while (*pc != 0) {
-        *pc = fn_80128E6C(*pc, uLanguage);
-        pc++;
+// Makes a whole text safe for the Bio (EASB_SanitizeChar).
+void EASB_SanitizeString(char* szText) {
+    while ((u8)*szText != '\0') {
+        *szText = EASB_SanitizeChar(*szText);
+        szText++;
     }
 }
 
-// uValue / uDivisor * uScaleA plus uValue * uScaleB, each saturating at 0xFFFFFFFF.
-static u32 fn_80128F58(u32 uValue, u32 uScaleB, u32 uDivisor, u32 uScaleA) {
-    u32 uQuotient;
-    u32 uB;
-    u32 uA;
+// The same for wide text.
+void EASB_SanitizeWideString(u16* szText, u16 uLanguage) {
+    u16* pChar;
 
-    uB = 0;
-    uA = 0;
-    if (uScaleA != 0) {
-        uQuotient = uValue / uDivisor;
-        if (0xFFFFFFFF / uScaleA >= uQuotient) {
-            uA = uQuotient * uScaleA;
+    pChar = szText;
+    while (*pChar != 0) {
+        *pChar = EASB_SanitizeWideChar(*pChar, uLanguage);
+        pChar++;
+    }
+}
+
+// What nCount of something is worth towards the Bio's level: nPointsEach for each, and nBonusPoints more for
+// every nBonusEvery of them.
+static u32 EASB_CalcPoints(u32 nCount, u32 nPointsEach, u32 nBonusEvery, u32 nBonusPoints) {
+    u32 nBonuses;
+    u32 nPoints;
+    u32 nBonus;
+
+    nPoints = 0;
+    nBonus = 0;
+    if (nBonusPoints != 0) {
+        nBonuses = nCount / nBonusEvery;
+        if (0xFFFFFFFF / nBonusPoints >= nBonuses) {
+            nBonus = nBonuses * nBonusPoints;
         } else {
-            uA = 0xFFFFFFFF;
+            nBonus = 0xFFFFFFFF;
         }
     }
-    if (uScaleB != 0) {
-        if (0xFFFFFFFF / uScaleB >= uValue) {
-            uB = uValue * uScaleB;
+    if (nPointsEach != 0) {
+        if (0xFFFFFFFF / nPointsEach >= nCount) {
+            nPoints = nCount * nPointsEach;
         } else {
-            uB = 0xFFFFFFFF;
+            nPoints = 0xFFFFFFFF;
         }
     }
-    return EASB_AddSaturated(uA, uB);
+    return EASB_AddSaturated(nBonus, nPoints);
 }
 
-// The Bio's level from its totals: points for the games in it, the hours played and the two
-// counters, then level n needs 20 * n + 1000 points more than level n - 1. *pfProgress is how
-// far the points have got towards the next level (0 to 1).
-EASBErrorE EASB_CalcBioLevel(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress) {
-    u32 nHours0;
-    u32 nHours4;
-    u32 uProducts;
-    u32 uHours0;
-    u32 uHours4;
-    u32 u8Points;
-    u32 uCPoints;
-    u32 uPoints;
-    u32 uLevelEnd;
-    u32 uLevelStart;
+// The Bio's level from its totals. Each game in it is worth 600 points and every five of them 1500 more, each
+// hour of game play 50 and every 50 of them 150 more, each other hour 5, each game played 50 and each game
+// won 150. Level n takes 20 * n + 1000 points more than level n - 1, level 1 none. *pfProgress is how far the
+// points have got towards the next level (0 to 1).
+EASBErrorE EASB_CalcBioLevel(const EASBTotals* pTotals, u16* pnLevel, f32* pfProgress) {
+    u32 nGamePlayHours;
+    u32 nOtherHours;
+    u32 nProductPoints;
+    u32 nGamePlayPoints;
+    u32 nOtherPoints;
+    u32 nPlayedPoints;
+    u32 nWonPoints;
+    u32 nPoints;
+    u32 nLevelEnd;
+    u32 nLevelStart;
     u16 nLevel;
 
-    if (puLevel == NULL || pfProgress == NULL) return EASB_ERROR_NULL_PARAMETERS;
-    *puLevel = 0;
+    if (pnLevel == NULL || pfProgress == NULL) return EASB_ERROR_NULL_PARAMETERS;
+    *pnLevel = 0;
     *pfProgress = 0.0f;
-    nHours0 = pTotals->nGamePlaySeconds / 3600;
-    nHours4 = pTotals->nOtherSeconds / 3600;
-    uProducts = fn_80128F58(pTotals->nProducts, 600, 5, 1500);
-    uHours0 = fn_80128F58(nHours0, 50, 50, 150);
-    uHours4 = fn_80128F58(nHours4, 5, 1, 0);
-    u8Points = fn_80128F58(pTotals->nGamesPlayed, 50, 1, 0);
-    uCPoints = fn_80128F58(pTotals->nGamesWon, 150, 1, 0);
-    uPoints = EASB_AddSaturated(uProducts, uHours0);
-    uPoints = EASB_AddSaturated(uPoints, uHours4);
-    uPoints = EASB_AddSaturated(uPoints, u8Points);
-    uPoints = EASB_AddSaturated(uPoints, uCPoints);
-    uLevelStart = 0;
-    uLevelEnd = 0;
+    nGamePlayHours = pTotals->nGamePlaySeconds / 3600;
+    nOtherHours = pTotals->nOtherSeconds / 3600;
+    nProductPoints = EASB_CalcPoints(pTotals->nProducts, 600, 5, 1500);
+    nGamePlayPoints = EASB_CalcPoints(nGamePlayHours, 50, 50, 150);
+    nOtherPoints = EASB_CalcPoints(nOtherHours, 5, 1, 0);
+    nPlayedPoints = EASB_CalcPoints(pTotals->nGamesPlayed, 50, 1, 0);
+    nWonPoints = EASB_CalcPoints(pTotals->nGamesWon, 150, 1, 0);
+    nPoints = EASB_AddSaturated(nProductPoints, nGamePlayPoints);
+    nPoints = EASB_AddSaturated(nPoints, nOtherPoints);
+    nPoints = EASB_AddSaturated(nPoints, nPlayedPoints);
+    nPoints = EASB_AddSaturated(nPoints, nWonPoints);
+    nLevelStart = 0;
+    nLevelEnd = 0;
     for (nLevel = 1; nLevel <= EASB_MAX_LEVEL; nLevel++) {
-        if (uPoints < uLevelEnd) break;
-        uLevelStart = uLevelEnd;
-        uLevelEnd = (nLevel + 1) * 20 + uLevelEnd + 1000;
+        if (nPoints < nLevelEnd) break;
+        nLevelStart = nLevelEnd;
+        nLevelEnd = (nLevel + 1) * 20 + nLevelEnd + 1000;
     }
-    *puLevel = nLevel - 1;
-    *pfProgress = (f32)(uPoints - uLevelStart) / (f32)(uLevelEnd - uLevelStart);
+    *pnLevel = nLevel - 1;
+    *pfProgress = (f32)(nPoints - nLevelStart) / (f32)(nLevelEnd - nLevelStart);
     if (*pfProgress >= 1.0f) {
         *pfProgress = 1.0f;
     }
@@ -640,53 +656,53 @@ EASBErrorE EASB_CalcBioLevel(const EASBTotals* pTotals, u16* puLevel, f32* pfPro
     return EASB_ERROR_NONE;
 }
 
-// The level after a drop: uLevel less the levels the product started at above 5 (u1160 - 5), kept
-// within 1..EASB_MAX_LEVEL; the top level never drops.
-EASBErrorE EASB_BioLevelToGameLevel(u16 uLevel, u16 u1160, u16* puLevel) {
-    s32 nDrop;
+// The Bio's level as a game counts it: a Bio above EASB_MAX_JOIN_LEVEL when the game joined it (nStartLevel)
+// counted as that level then, and has risen from there since. The top level is the top in every game.
+EASBErrorE EASB_BioLevelToGameLevel(u16 nBioLevel, u16 nStartLevel, u16* pnGameLevel) {
+    s32 nLevelsNotCounted;
     s32 nLevel;
 
-    if (puLevel == NULL) return EASB_ERROR_NULL_PARAMETERS;
-    nDrop = u1160 - 5;
-    if (nDrop < 0) {
-        nDrop = 0;
+    if (pnGameLevel == NULL) return EASB_ERROR_NULL_PARAMETERS;
+    nLevelsNotCounted = nStartLevel - EASB_MAX_JOIN_LEVEL;
+    if (nLevelsNotCounted < 0) {
+        nLevelsNotCounted = 0;
     }
-    nLevel = uLevel - nDrop;
+    nLevel = nBioLevel - nLevelsNotCounted;
     if (nLevel < 1) {
-        *puLevel = 1;
+        *pnGameLevel = 1;
     } else if (nLevel > EASB_MAX_LEVEL) {
-        *puLevel = EASB_MAX_LEVEL;
+        *pnGameLevel = EASB_MAX_LEVEL;
     } else {
-        *puLevel = nLevel;
+        *pnGameLevel = nLevel;
     }
-    if (uLevel == EASB_MAX_LEVEL) {
-        *puLevel = EASB_MAX_LEVEL;
+    if (nBioLevel == EASB_MAX_LEVEL) {
+        *pnGameLevel = EASB_MAX_LEVEL;
     }
     return EASB_ERROR_NONE;
 }
 
-// The level after a rise: uLevel plus the levels the product started at above 5 (u1160 - 5), kept
-// within 1..EASB_MAX_LEVEL; EASB_MAX_LEVEL + 1 stays as it is.
-EASBErrorE EASB_GameLevelToBioLevel(u16 uLevel, u16 u1160, u16* puLevel) {
-    s32 nRise;
+// The Bio's level at which a game counts it as nGameLevel: EASB_BioLevelToGameLevel the other way around.
+// EASB_MAX_LEVEL + 1, a next unlock level with nothing left to unlock, stays as it is.
+EASBErrorE EASB_GameLevelToBioLevel(u16 nGameLevel, u16 nStartLevel, u16* pnBioLevel) {
+    s32 nLevelsNotCounted;
     s32 nLevel;
 
-    if (puLevel == NULL) return EASB_ERROR_NULL_PARAMETERS;
-    if (uLevel == EASB_MAX_LEVEL + 1) {
-        *puLevel = EASB_MAX_LEVEL + 1;
+    if (pnBioLevel == NULL) return EASB_ERROR_NULL_PARAMETERS;
+    if (nGameLevel == EASB_MAX_LEVEL + 1) {
+        *pnBioLevel = EASB_MAX_LEVEL + 1;
         return EASB_ERROR_NONE;
     }
-    nRise = u1160 - 5;
-    if (nRise < 0) {
-        nRise = 0;
+    nLevelsNotCounted = nStartLevel - EASB_MAX_JOIN_LEVEL;
+    if (nLevelsNotCounted < 0) {
+        nLevelsNotCounted = 0;
     }
-    nLevel = uLevel + nRise;
+    nLevel = nGameLevel + nLevelsNotCounted;
     if (nLevel < 1) {
-        *puLevel = 1;
+        *pnBioLevel = 1;
     } else if (nLevel > EASB_MAX_LEVEL) {
-        *puLevel = EASB_MAX_LEVEL;
+        *pnBioLevel = EASB_MAX_LEVEL;
     } else {
-        *puLevel = nLevel;
+        *pnBioLevel = nLevel;
     }
     return EASB_ERROR_NONE;
 }
@@ -728,7 +744,7 @@ static u32 EASB_UnpackValue(u8* pBuffer, s32* pnOffset, u8 nBytes, u32 uMin, u32
     return uValue;
 }
 
-// Writes uLength characters of sz, each through fn_80128E28's table.
+// Writes uLength characters of sz, each through EASB_SanitizeChar's table.
 static void fn_8012956C(u8* pBuffer, s32* pnOffset, u32 uLength, char* sz) {
     char* pc;
     u32 i;
@@ -736,26 +752,26 @@ static void fn_8012956C(u8* pBuffer, s32* pnOffset, u32 uLength, char* sz) {
 
     pc = sz;
     for (i = 0; i < uLength; i++) {
-        c = fn_80128E28(*pc);
+        c = EASB_SanitizeChar(*pc);
         pc++;
         pBuffer[*pnOffset + i] = c;
     }
     *pnOffset += uLength;
 }
 
-// Reads uLength characters into sz, each through fn_80128E28's table.
+// Reads uLength characters into sz, each through EASB_SanitizeChar's table.
 static void fn_801295D8(u8* pBuffer, s32* pnOffset, u32 uLength, char* sz) {
     char* pc;
     u32 i;
 
     pc = sz;
     for (i = 0; i < uLength; i++, pc++) {
-        *pc = fn_80128E28(pBuffer[*pnOffset + i]);
+        *pc = EASB_SanitizeChar(pBuffer[*pnOffset + i]);
     }
     *pnOffset += uLength;
 }
 
-// Writes uSize bytes of wide text, each character through fn_80128E6C, lowest byte first.
+// Writes uSize bytes of wide text, each character through EASB_SanitizeWideChar, lowest byte first.
 static void fn_80129644(u8* pBuffer, s32* pnOffset, u32 uSize, u16* sz, u16 uLanguage) {
     u16* pc;
     u32 i;
@@ -763,7 +779,7 @@ static void fn_80129644(u8* pBuffer, s32* pnOffset, u32 uSize, u16* sz, u16 uLan
 
     pc = sz;
     for (i = 0; i < uSize; i += 2) {
-        c = fn_80128E6C(*pc, uLanguage);
+        c = EASB_SanitizeWideChar(*pc, uLanguage);
         pc++;
         pBuffer[*pnOffset + i] = c;
         pBuffer[*pnOffset + i + 1] = c >> 8;
@@ -771,14 +787,14 @@ static void fn_80129644(u8* pBuffer, s32* pnOffset, u32 uSize, u16* sz, u16 uLan
     *pnOffset += uSize;
 }
 
-// Reads uSize bytes of wide text into sz, each character through fn_80128E6C.
+// Reads uSize bytes of wide text into sz, each character through EASB_SanitizeWideChar.
 static void fn_801296CC(u8* pBuffer, s32* pnOffset, u32 uSize, u16* sz, u16 uLanguage) {
     u16* pc;
     u32 i;
 
     pc = sz;
     for (i = 0; i < uSize; i += 2) {
-        *pc = fn_80128E6C((pBuffer[*pnOffset + i + 1] << 8) + pBuffer[*pnOffset + i], uLanguage);
+        *pc = EASB_SanitizeWideChar((pBuffer[*pnOffset + i + 1] << 8) + pBuffer[*pnOffset + i], uLanguage);
         pc++;
     }
     *pnOffset += uSize;
@@ -1122,9 +1138,9 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord == EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            gpEASBStorage->nHeadState = 1;
+            gpEASBStorage->nHeadState = EASB_RECORD_GOOD;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
-            gpEASBStorage->nHeadState = 2;
+            gpEASBStorage->nHeadState = EASB_RECORD_CORRUPT;
         } else {
             return eError;
         }
@@ -1136,14 +1152,14 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
     } else if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord != EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
             fn_80129B30(&product, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_GOOD;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
             eError = EASB_ERROR_NONE;
-            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 2;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_CORRUPT;
         } else {
             return eError;
         }
-        if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 1
+        if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == EASB_RECORD_GOOD
             && gpEASBStorage->nFoundKind != EASB_SLOT_OWN) {
             if (product.bValid == 1 && EASB_CompareStrings(product.szName, gpEASBStorage->args.szName, 1)
                 == 0) {
@@ -1172,7 +1188,8 @@ static EASBErrorE fn_8012A4C4(EASBProcessE* peProcess) {
             gpEASBStorage->nSlotKind = gpEASBStorage->nFoundKind;
         }
     }
-    if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE && EASB_IsAnyRecordInState(2)) {
+    if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE
+        && EASB_IsAnyRecordInState(EASB_RECORD_CORRUPT)) {
         eError = EASB_ERROR_SECTION_CORRUPT;
     }
     return eError;
@@ -1229,7 +1246,7 @@ static EASBErrorE fn_8012A95C(EASBProcessE* peProcess) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        gpEASBStorage->nHeadState = 0;
+        gpEASBStorage->nHeadState = EASB_RECORD_UNKNOWN;
         eError = EASB_ErrorFromTagError(TagFileReadStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
                                                          gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
         *peProcess = EASB_PROCESS_CONTINUE;
@@ -1238,9 +1255,9 @@ static EASBErrorE fn_8012A95C(EASBProcessE* peProcess) {
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
         fn_80129828(&gpEASBStorage->totals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-        gpEASBStorage->nHeadState = 1;
+        gpEASBStorage->nHeadState = EASB_RECORD_GOOD;
     } else if (eError == EASB_ERROR_SECTION_CORRUPT && *peProcess == EASB_PROCESS_COMPLETE) {
-        gpEASBStorage->nHeadState = 2;
+        gpEASBStorage->nHeadState = EASB_RECORD_CORRUPT;
     }
     return eError;
 }
@@ -1263,10 +1280,10 @@ static EASBErrorE fn_8012AA7C(EASBProcessE* peProcess) {
     if (gpEASBStorage->nSlot == EASB_PRODUCT_NONE) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(0)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_UNKNOWN)) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(2)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_CORRUPT)) {
         return EASB_ERROR_SECTION_CORRUPT;
     }
     if (gpEASBStorage->nSlotKind != EASB_SLOT_OWN) {
@@ -1309,7 +1326,7 @@ static EASBErrorE fn_8012AC40(EASBProcessE* peProcess) {
     if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(0)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_UNKNOWN)) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
@@ -1330,7 +1347,7 @@ static EASBErrorE fn_8012AC40(EASBProcessE* peProcess) {
             memset(&gpEASBStorage->args.pProduct[gpEASBStorage->nRecord], 0, sizeof(EASBProduct));
             eError = EASB_ERROR_NONE;
             gpEASBStorage->args.pProduct[gpEASBStorage->nRecord].bValid = 0;
-            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 2;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_CORRUPT;
         } else {
             return eError;
         }
@@ -1342,7 +1359,8 @@ static EASBErrorE fn_8012AC40(EASBProcessE* peProcess) {
             *peProcess = EASB_PROCESS_CONTINUE;
         }
     }
-    if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE && EASB_IsAnyRecordInState(2)) {
+    if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE
+        && EASB_IsAnyRecordInState(EASB_RECORD_CORRUPT)) {
         eError = EASB_ERROR_SECTION_CORRUPT;
     }
     return eError;
@@ -1360,10 +1378,10 @@ static EASBErrorE fn_8012AE40(EASBProcessE* peProcess) {
     if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(0)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_UNKNOWN)) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(2)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_CORRUPT)) {
         return EASB_ERROR_SECTION_CORRUPT;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
@@ -1417,7 +1435,7 @@ static EASBErrorE fn_8012B004(EASBProcessE* peProcess) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
-        gpEASBStorage->nHeadState = 1;
+        gpEASBStorage->nHeadState = EASB_RECORD_GOOD;
     }
     return eError;
 }
@@ -1467,7 +1485,7 @@ static EASBErrorE fn_8012B190(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
         gpEASBStorage->nSlotKind = EASB_SLOT_OWN;
-        gpEASBStorage->anProductState[gpEASBStorage->nSlot] = 1;
+        gpEASBStorage->anProductState[gpEASBStorage->nSlot] = EASB_RECORD_GOOD;
     }
     return eError;
 }
@@ -1539,7 +1557,7 @@ static EASBErrorE fn_8012B3B0(EASBProcessE* peProcess) {
 }
 
 // Step: reads the HEAD record, then every PROD record, adding each valid record into the
-// totals. A corrupt record is marked (state 2) and skipped.
+// totals. A corrupt record is marked and skipped.
 static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
     EASBProduct product;
     EASBErrorE eError;
@@ -1564,9 +1582,9 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
     }
     if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord == EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
-            gpEASBStorage->nHeadState = 1;
+            gpEASBStorage->nHeadState = EASB_RECORD_GOOD;
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
-            gpEASBStorage->nHeadState = 2;
+            gpEASBStorage->nHeadState = EASB_RECORD_CORRUPT;
         } else {
             return eError;
         }
@@ -1578,11 +1596,11 @@ static EASBErrorE fn_8012B4C0(EASBProcessE* peProcess) {
     } else if (*peProcess == EASB_PROCESS_COMPLETE && gpEASBStorage->nRecord != EASB_PRODUCT_NONE) {
         if (eError == EASB_ERROR_NONE) {
             fn_80129B30(&product, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
-            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
-            fn_80128580(&gpEASBStorage->totals, &product);
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_GOOD;
+            EASB_AddProductToTotals(&gpEASBStorage->totals, &product);
         } else if (eError == EASB_ERROR_SECTION_CORRUPT) {
             eError = EASB_ERROR_NONE;
-            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 2;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_CORRUPT;
         } else {
             return eError;
         }
@@ -1610,12 +1628,12 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
     if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(0)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_UNKNOWN)) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
         gpEASBStorage->nRecord = EASB_PRODUCT_NONE;
-        if (gpEASBStorage->nHeadState == 2) {
+        if (gpEASBStorage->nHeadState == EASB_RECORD_CORRUPT) {
             fn_80129754(&gpEASBStorage->totals, gpEASBStorage->pBuffer, gpEASBStorage->uBufferSize);
             eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_HEAD, 0,
                                                               gpEASBStorage->pBuffer, EASB_HEAD_SIZE));
@@ -1632,15 +1650,15 @@ static EASBErrorE fn_8012B708(EASBProcessE* peProcess) {
     if (*peProcess == EASB_PROCESS_COMPLETE && eError == EASB_ERROR_NONE) {
         nNext = gpEASBStorage->nRecord;
         if (nNext == EASB_PRODUCT_NONE) {
-            gpEASBStorage->nHeadState = 1;
+            gpEASBStorage->nHeadState = EASB_RECORD_GOOD;
             nNext = 0;
         } else {
-            gpEASBStorage->anProductState[nNext] = 1;
+            gpEASBStorage->anProductState[nNext] = EASB_RECORD_GOOD;
             nNext++;
         }
         gpEASBStorage->nRecord = nNext;
         while (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS) {
-            if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 2) {
+            if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == EASB_RECORD_CORRUPT) {
                 memset(gpEASBStorage->pBuffer, 0, EASB_PROD_SIZE);
                 eError = EASB_ErrorFromTagError(TagFileWriteStart(&gpEASBStorage->session, EASB_TAG_PROD,
                                                                   gpEASBStorage->nRecord,
@@ -1667,7 +1685,7 @@ static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
     if (gpEASBStorage->bFileOpen == 0) {
         return EASB_ERROR_INTERNAL;
     }
-    if (EASB_IsAnyRecordInState(0)) {
+    if (EASB_IsAnyRecordInState(EASB_RECORD_UNKNOWN)) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_CONTINUE) {
@@ -1679,12 +1697,12 @@ static EASBErrorE fn_8012B8E4(EASBProcessE* peProcess) {
             nNext = 0;
         } else {
             nNext = gpEASBStorage->nRecord;
-            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
+            gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_GOOD;
             nNext++;
         }
         gpEASBStorage->nRecord = nNext;
         while (gpEASBStorage->nRecord < EASB_MAX_PRODUCTS) {
-            if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == 2) {
+            if (gpEASBStorage->anProductState[gpEASBStorage->nRecord] == EASB_RECORD_CORRUPT) {
                 if (gpEASBStorage->nRecord == gpEASBStorage->nSlot) {
                     fn_801298FC(gpEASBStorage->args.pProduct, gpEASBStorage->pBuffer,
                                 gpEASBStorage->uBufferSize);
@@ -1727,7 +1745,7 @@ static EASBErrorE fn_8012BA58(EASBProcessE* peProcess) {
         eError = EASB_UpdateTagFile(peProcess);
     }
     if (eError == EASB_ERROR_NONE && *peProcess == EASB_PROCESS_COMPLETE) {
-        gpEASBStorage->anProductState[gpEASBStorage->nRecord] = 1;
+        gpEASBStorage->anProductState[gpEASBStorage->nRecord] = EASB_RECORD_GOOD;
         if (gpEASBStorage->nRecord == 0) {
             gpEASBStorage->nSlotKind = EASB_SLOT_OWN;
             gpEASBStorage->nSlot = 0;
@@ -1849,7 +1867,7 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
         if (eError == EASB_ERROR_NONE) {
             gpEASBStorage->nOperation = nOperation;
             gpEASBStorage->eStepProcess = EASB_PROCESS_NONE;
-            gpEASBStorage->pnSteps = gEASBStorageOps[nOperation].anSteps;
+            gpEASBStorage->pnSteps = gEASBStorageOps[nOperation].aSteps;
             gpEASBStorage->nResult = EASB_ERROR_NONE;
             gpEASBStorage->nLastOperation = EASB_OPERATION_NONE;
             if (gpEASBStorage->nOperation != EASB_OPERATION_ERROR) {
@@ -1984,64 +2002,64 @@ EASBErrorE EASB_StorageUpdate(EASBProcessE* peProcess, s32* pnOperation) {
         return EASB_ERROR_NONE;
     }
     switch (*gpEASBStorage->pnSteps) {
-    case 0:
+    case EASB_STEP_OPEN:
         eError = fn_8012A2A8(&gpEASBStorage->eStepProcess);
         break;
-    case 1:
+    case EASB_STEP_REOPEN:
         eError = fn_8012A364(&gpEASBStorage->eStepProcess);
         break;
-    case 2:
+    case EASB_STEP_CLOSE:
         eError = fn_8012A434(&gpEASBStorage->eStepProcess);
         break;
-    case 3:
+    case EASB_STEP_FIND_SLOT:
         eError = fn_8012A4C4(&gpEASBStorage->eStepProcess);
         break;
-    case 4:
+    case EASB_STEP_READ_TOTALS:
         eError = fn_8012A95C(&gpEASBStorage->eStepProcess);
         break;
-    case 5:
+    case EASB_STEP_MERGE_PRODUCT:
         eError = fn_8012AA7C(&gpEASBStorage->eStepProcess);
         break;
-    case 6:
+    case EASB_STEP_READ_PRODUCTS:
         eError = fn_8012AC40(&gpEASBStorage->eStepProcess);
         break;
-    case 9:
+    case EASB_STEP_WRITE_PRODUCT:
         eError = fn_8012B190(&gpEASBStorage->eStepProcess);
         break;
-    case 7:
+    case EASB_STEP_READ_IMAGES:
         eError = fn_8012AE40(&gpEASBStorage->eStepProcess);
         break;
-    case 10:
+    case EASB_STEP_WRITE_IMAGE:
         eError = fn_8012B0D8(&gpEASBStorage->eStepProcess);
         break;
-    case 8:
+    case EASB_STEP_WRITE_TOTALS:
         eError = fn_8012B004(&gpEASBStorage->eStepProcess);
         break;
-    case 11:
+    case EASB_STEP_CREATE:
         eError = fn_8012B27C(&gpEASBStorage->eStepProcess);
         break;
-    case 12:
+    case EASB_STEP_INIT_TOTALS:
         eError = fn_8012A900(&gpEASBStorage->eStepProcess);
         break;
-    case 15:
+    case EASB_STEP_DELETE:
         eError = fn_8012B3B0(&gpEASBStorage->eStepProcess);
         break;
-    case 17:
+    case EASB_STEP_RECOUNT_TOTALS:
         eError = fn_8012B4C0(&gpEASBStorage->eStepProcess);
         break;
-    case 18:
+    case EASB_STEP_REPAIR_TOTALS_AND_PRODUCTS:
         eError = fn_8012B708(&gpEASBStorage->eStepProcess);
         break;
-    case 19:
+    case EASB_STEP_REPAIR_PRODUCTS:
         eError = fn_8012B8E4(&gpEASBStorage->eStepProcess);
         break;
-    case 13:
+    case EASB_STEP_WRITE_NEW_PRODUCTS:
         eError = fn_8012BA58(&gpEASBStorage->eStepProcess);
         break;
-    case 14:
+    case EASB_STEP_WRITE_NEW_IMAGES:
         eError = fn_8012BBD8(&gpEASBStorage->eStepProcess);
         break;
-    case 16:
+    case EASB_STEP_CHECK_RECORDS:
         eError = fn_8012A848(&gpEASBStorage->eStepProcess);
         break;
     default:
