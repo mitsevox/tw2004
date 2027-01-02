@@ -36,7 +36,8 @@ static f32      GolfCamera_UpdateSuperZoomCamera(CameraController_t* pCameraCont
                                                  f32* lookAt, int ePlayerID);
 static u8       GameEffects_IsPredictedGameBreakerOn(void);
 static u8       GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pCameraController, int ePlayerID,
-                                                     f32* pCameraOrigin, f32* startingPosition, f32* endPosition);
+                                                     f32* pCameraOrigin, f32* startingPosition,
+                                                     f32* endPosition);
 static u8       GolfCamera_ChooseImpactMatrixCam(CameraController_t* pCameraController, int ePlayerID);
 static u8       GolfCamera_ChooseSuperZoomCam(CameraController_t* pCameraController, int ePlayerID);
 static void     GolfCamera_CreateMatrixCamera(CameraController_t* pCameraController, f32* cameraOrigin,
@@ -50,7 +51,7 @@ GolfCamManager_t* gpGolfCamManager;    // the shared state (GolfCamera_Init)
 s32 gSteepSlopeCamLastTries = -1;   // the steep-slope camera's tries last time (-1: none yet)
 
 // fake match: never called, puts 1.0f first among the constants
-static f32 GoGolfCam_StrippedFn(f32 x) {
+static f32 GolfCamera_OrderConstants(f32 x) {
     return x + 1.0f;
 }
 
@@ -1267,7 +1268,8 @@ void GolfCamera_InitGreenRollCamera(CameraController_t* pCameraController, int e
 
 // The putt preview's frame: the camera closes in on the ghost ball (estimatedBall) from the far side of it,
 // as seen from the pin, and then stays over it, the tuning's fGreenRollHeight up. It starts fGreenRollDist
-// out and takes fGreenRollTime, both less in proportion when the ball is nearer than that to the pin.
+// out and takes fGreenRollTime, both less in proportion when the golfer (Player.Pos) is nearer than that to
+// the pin.
 void GolfCamera_ProcessGreenRollCamera(CameraController_t* pCameraController, int ePlayerID) {
     f32 cupToBall[4];
     f32 playerToCup[4];
@@ -1540,8 +1542,8 @@ void GolfCamera_ProcessPreShotCamera(CameraController_t* pCameraController, int 
 // the swing sequence that follows the current set-up or pre-shot one, or a new pre-flight one for the lie.
 // The shot is likewise the one the shot already has (pSwingShot, or its alternate); else the sequence's
 // own, with an alternate in its place, where there is one, for a human's target over 10 above or below the
-// golfer, and for a ball in the rough on a hole with grass. A shot in which something would hide the golfer
-// gives way to a CAMSTATE_SWING_OBSTRUCTED one. Split screen and bSkipFancyPreshotCams go straight to the
+// golfer, and for a ball in the rough on a hole with grass (not with CLUB_DRIVER3_e). A shot in which
+// something would hide the golfer gives way to a CAMSTATE_SWING_OBSTRUCTED one. Split screen and bSkipFancyPreshotCams go straight to the
 // last shot before one that waits for the flight or the downswing. The shot starts with a cut, unless it
 // comes from the shot set-up camera in a CAMPLAYER_HUMAN sequence. A tap-in then takes the sequence or shot
 // paired with its animation instead.
@@ -3035,8 +3037,8 @@ int GolfCamera_NumCompletedReplayCams(CameraController_t* pCameraController) {
 
 // Whether the target is at a steep slope from the ball: at least inclineSlope up to it, or declineSlope
 // down. The slope is the height over the x distance alone, and with no x distance the answer is no.
-static u8 GolfCamera_SteepSlopeCamCheckSlope(CameraController_t* pCameraController, int ePlayerID, f32 inclineSlope,
-                                             f32 declineSlope) {
+static u8 GolfCamera_SteepSlopeCamCheckSlope(CameraController_t* pCameraController, int ePlayerID,
+                                             f32 inclineSlope, f32 declineSlope) {
     f32 dx = gPlayers[ePlayerID].targetPos[0] - gPlayers[ePlayerID].ball.vPos[0];
     f32 dy = gPlayers[ePlayerID].targetPos[1] - gPlayers[ePlayerID].ball.vPos[1];
     f32 slope;
