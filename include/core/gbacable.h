@@ -28,7 +28,8 @@ typedef enum GbaLinkState {
     GBALINK_SAVE_CASH = 0xE,        // }
     GBALINK_SAVE_STATS = 0xF,       // }
     GBALINK_CONTEXT_DIFFERS = 0x10, // the GBA's context is not ours
-    GBALINK_NOT_FOUND = 0x11,       // no GBA answered in 4 seconds
+    GBALINK_NOT_FOUND = 0x11,       // the search passed 4 seconds (checked after each poll, even one
+                                    // that found a GBA)
     GBALINK_FAILED = 0x12           // a command failed or the menus cancelled the link; Gba_Init also
                                     // leaves it, and GBALINK_START follows
 } GbaLinkState;
@@ -79,6 +80,16 @@ typedef enum GbaStat {
     GBA_NUM_STATS = 4
 } GbaStat;
 
+// A best round from the GBA that, like 0, is not taken for a profile that has none.
+#define GBA_BEST_ROUND_UNSET    0xFF
+
+// The word a linked GBA answers FROMGC_REQUEST_PADDATA with: its d-pad's bits and, in the low byte, the
+// check byte of the two bytes above it (Gba_CalcCheckByte).
+#define GBA_PADWORD_RIGHT_SHIFT 20
+#define GBA_PADWORD_LEFT_SHIFT  21
+#define GBA_PADWORD_UP_SHIFT    22
+#define GBA_PADWORD_DOWN_SHIFT  23
+
 // The code a GBA may offer in the handshake instead of the disc's game code: the letters BTWE.
 #define GBA_HANDSHAKE_BTWE  0x42545745
 
@@ -110,7 +121,7 @@ typedef struct GbaChannel {
     s32  nUnread;               // 0x50  only cleared
     u32  uPosition;             // 0x54  the port's position word: 0x40 + the port, x, y and their
                                 //       check byte (Gba_InitChannels)
-    u32  uPadWord;              // 0x58  from the GBA: four d-pad bits (20-23) and a check byte
+    u32  uPadWord;              // 0x58  the GBA's last pad word (GBA_PADWORD_ bits)
     u32  uProbe;                // 0x5C  what SIProbe last found on the port (SI_GBA: a GBA)
     u8   unk60[0x64 - 0x60];
     s32  bNewPadWord;           // 0x64  uPadWord is new
@@ -131,6 +142,11 @@ extern const u32 gGbaPadResetBits[GBA_NUM_CHANNELS];   // each port's PADReset b
 // GBA to answer.
 #define GBA_TIMEOUT_TICKS           (OS_TICKS_PER_MS * 100)
 #define GBA_ANSWER_TIMEOUT_TICKS    (OS_TICKS_PER_MS * 800)
+
+// The search for a GBA: the frames before its first poll, and when it gives up.
+#define GBA_SEARCH_DELAY_FRAMES     15
+#define GBA_SEARCH_TIMEOUT_TICKS    (OS_TICKS_PER_MS * 4000)
+
 extern s32 gGbaPortInUse;        // the port being worked on (-1: none, Gba_ClearPortInUse)
 extern u32 gGbaSearchDelayFrames;       // frames left before the link is first polled (Gba_UpdateLinkState)
 extern u32 gGbaSearchStartTick;         // OSGetTick() at GBALINK_START; the search gives up 4 s after it
@@ -139,20 +155,20 @@ extern u32 gGbaSearchStartTick;         // OSGetTick() at GBALINK_START; the sea
 // (FE_MessageTable.c's GM_vGba* handlers).
 void Gba_Init(void);                    // start the link code (GM_vGbaStartLink)
 void Gba_PollLink(void);                // read the pads and step the ports; the reset button resets
-void Gba_SetState(s32 v);               // set the link state (GbaLinkState)
+void Gba_SetState(s32 nState);          // set the link state (GbaLinkState)
 s32  Gba_GetState(void);
 void Gba_UpdateLinkState(void);         // run the link state, once a frame
 void Gba_StepPorts(s32 nCmd, s32 nStat);    // move each port's link on one step, a linked one
                                         // running request nCmd (GbaCommand, GbaStat)
-void Gba_MarkUnlocksGranted(void);      // set gGbaUnlocksGranted (nothing reads it)
+void Gba_MarkUnlocksGranted(void);      // set gbGbaUnlocksGranted (nothing reads it)
 void Gba_UnlockProfileRewards(void);    // the link's unlocks in the current profile
 s32  Gba_GetCashToMove(void);           // } nCashToMove of the port in use
-void Gba_SetCashToMove(s32 n);          // }
+void Gba_SetCashToMove(s32 nCash);      // }
 s32  Gba_GetCashOnGba(void);            // nGbaCash of the port in use
 s32  Gba_GetGbaStat(void);              // nGbaStat of the port in use
-s32  Gba_IsReadPending(void);           // } gGbaReadPending: only ever 0
-void Gba_SetReadPending(s32 v);         // }
-void Gba_SetUndoTransfer(s32 v);        // } gGbaUndoTransfer: only ever 0
+s32  Gba_IsReadPending(void);           // } gbGbaReadPending: only ever 0
+void Gba_SetReadPending(s32 bPending);  // }
+void Gba_SetUndoTransfer(s32 bUndo);    // } gbGbaUndoTransfer: only ever 0
 s32  Gba_IsUndoTransfer(void);          // }
 
 #endif

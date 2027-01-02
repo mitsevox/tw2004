@@ -40,18 +40,18 @@ s32 gGbaSavedLongestDrive;        // } Gba_GetSavedProfileStat)
 s32 gGbaSavedLongestPutt;         // }
 u32 gGbaSearchStartTick;          // OSGetTick() at GBALINK_START; the search gives up 4 s after it
 u32 gGbaSearchDelayFrames;        // frames GBALINK_SEARCHING still waits before its first poll
-s32 gGbaResetPressed;             // the reset button is held: Gba_PollLink resets once it is let go
-s32 gGbaStatsUnsaved;             // makes GBALINK_FAILED restore the saved stats; only ever 0
-s32 gGbaCashUnsaved;              // makes GBALINK_FAILED take the moved cash back; only ever 0
-s32 gGbaUndoTransfer;             // makes GM_vGbaReadCashAndStats undo a finished transfer
+s32 gbGbaResetPressed;            // the reset button is held: Gba_PollLink resets once it is let go
+s32 gbGbaStatsUnsaved;            // makes GBALINK_FAILED restore the saved stats; only ever 0
+s32 gbGbaCashUnsaved;             // makes GBALINK_FAILED take the moved cash back; only ever 0
+s32 gbGbaUndoTransfer;            // makes GM_vGbaReadCashAndStats undo a finished transfer
                                   // (GBALINK_SEND_CASH, GBALINK_RESTORE_STATS); only ever 0
-s32 gGbaSaveStatsPending;         // request: the GBA saves its stats; never raised
-s32 gGbaSaveCashPending;          // request: the GBA saves its cash; never raised
-s32 gGbaReadPending;              // answered by GM_vGbaIsReadPending; only ever 0
-s32 gGbaRestoreStatsPending;      // request: the saved stats go back into the profile; never raised
-s32 gGbaSendCashPending;          // request: the cash to move goes to the GBA; never raised
-s32 gGbaRewardsUnlocked;          // set by Gba_UnlockProfileRewards; never read
-s32 gGbaUnlocksGranted;           // set by Gba_MarkUnlocksGranted; never read
+s32 gbGbaSaveStatsPending;        // request: the GBA saves its stats; never raised
+s32 gbGbaSaveCashPending;         // request: the GBA saves its cash; never raised
+s32 gbGbaReadPending;             // answered by GM_vGbaIsReadPending; only ever 0
+s32 gbGbaRestoreStatsPending;     // request: the saved stats go back into the profile; never raised
+s32 gbGbaSendCashPending;         // request: the cash to move goes to the GBA; never raised
+s32 gbGbaRewardsUnlocked;         // set by Gba_UnlockProfileRewards; never read
+s32 gbGbaUnlocksGranted;          // set by Gba_MarkUnlocksGranted; never read
 
 // The check byte of the two bytes in the low 16 bits of uValue: a CRC-8 with the polynomial 0xCD
 // (0x1CD with its top bit), the low byte first, each byte from its top bit, then eight zero bits.
@@ -665,64 +665,64 @@ void Gba_StepPorts(s32 nCmd, s32 nStat) {
     } while (nChan < GBA_NUM_CHANNELS);
 }
 
-// fake match: EA takes the probe's slot through an inline; &pCh->uProbe in place allocates pType
-// r25, not r30
-static inline u32* fn_80123E34_Read(GbaChannel* pCh) {
-    return &pCh->uProbe;
+// fake match: an inline that only steers the compiler, in place of &pChannel->uProbe
+static inline u32* Gba_GetProbeSlot(GbaChannel* pChannel) {
+    return &pChannel->uProbe;
 }
 
-// Reads the pads into gGbaPads (nothing else reads them). On a linked port, a new pad word from the
-// GBA (uPadWord, bNewPadWord set) whose check byte holds replaces the port's buttons with the GBA's
-// d-pad (bits 20-23: right, left, up, down, as the pad's right, left, up and down bits). A port in
-// step 0 with no GBA transfer running (GBAGetProcessStatus not GBA_BUSY) is probed (SIProbe into
-// uProbe): with no port in use the probe is repeated for up to 800 ms until it finds a GBA
-// (SI_GBA), else ports other than the one in use are probed once. Unlinked ports whose last probe
-// gave SI_ERROR_NO_RESPONSE (8) or SI_ERROR_UNKNOWN (0x40) are reset (PADReset).
+// Reads the pads into gGbaPads, which nothing else reads, and looks for GBAs on the ports:
+// - On a linked port, a new pad word from the GBA whose check byte holds replaces the port's buttons
+//   with the GBA's d-pad.
+// - An unlinked port with no GBA transfer running is probed: for up to 800 ms until it shows a GBA
+//   while no port is in use, and once when another port is.
+// - Any port but a linked one whose last probe gave SI_ERROR_NO_RESPONSE or SI_ERROR_UNKNOWN has its
+//   pad reset.
 static void Gba_ReadPads(void) {
     int nChan;
     u32 uReset = 0;
-    GbaChannel* pCh;
+    GbaChannel* pChannel;
     PADStatus* pPad;
-    const u32* pMask;
-    u32 uKey;
+    const u32* pResetBit;
+    u32 uPadWord;
     u32 uStart;
-    u8 uProc;
-    u32* pType;
+    u8 nPercent;
+    u32* pProbe;
 
     PADRead(gGbaPads);
     PADClamp(gGbaPads);
     nChan = 0;
     do {
-        pCh = &gGbaChannels[nChan];
+        pChannel = &gGbaChannels[nChan];
         pPad = &gGbaPads[nChan];
-        pMask = &gGbaPadResetBits[nChan];
-        if (pCh->nStep == GBASTEP_LINKED) {
-            if (pCh->bNewPadWord != 0) {
-                if ((u8)pCh->uPadWord
-                    == Gba_CalcCheckByte(((pCh->uPadWord >> 16) & 0xFF) | (pCh->uPadWord & 0xFF00))) {
-                    uKey = pCh->uPadWord;
-                    pPad->button = (((uKey >> 23) & 1) ? PAD_BUTTON_DOWN : 0) |
-                                   ((((uKey >> 22) & 1) ? PAD_BUTTON_UP : 0) |
-                                    ((((uKey >> 20) & 1) ? PAD_BUTTON_RIGHT : 0) | ((uKey >> 21) & 1)));
+        pResetBit = &gGbaPadResetBits[nChan];
+        if (pChannel->nStep == GBASTEP_LINKED) {
+            if (pChannel->bNewPadWord != 0) {
+                if ((u8)pChannel->uPadWord == Gba_CalcCheckByte(((pChannel->uPadWord >> 16) & 0xFF) |
+                                                                (pChannel->uPadWord & 0xFF00))) {
+                    uPadWord = pChannel->uPadWord;
+                    pPad->button = (((uPadWord >> GBA_PADWORD_DOWN_SHIFT) & 1) ? PAD_BUTTON_DOWN : 0) |
+                                   ((((uPadWord >> GBA_PADWORD_UP_SHIFT) & 1) ? PAD_BUTTON_UP : 0) |
+                                    ((((uPadWord >> GBA_PADWORD_RIGHT_SHIFT) & 1) ? PAD_BUTTON_RIGHT : 0) |
+                                     (((uPadWord >> GBA_PADWORD_LEFT_SHIFT) & 1) ? PAD_BUTTON_LEFT : 0)));
                 }
             }
-            pCh->bNewPadWord = 0;
+            pChannel->bNewPadWord = 0;
         } else {
-            if (pCh->nStep == GBASTEP_UNLINKED && GBAGetProcessStatus(nChan, &uProc) != GBA_BUSY) {
+            if (pChannel->nStep == GBASTEP_UNLINKED && GBAGetProcessStatus(nChan, &nPercent) != GBA_BUSY) {
                 if (gGbaPortInUse == -1) {
                     uStart = OSGetTick();
-                    pType = fn_80123E34_Read(pCh);
+                    pProbe = Gba_GetProbeSlot(pChannel);
                     do {
                         Gaud_Cycle();
                         DiscError_WaitForDrive();
-                        *pType = SIProbe(nChan);
-                    } while (*pType != SI_GBA && OSGetTick() - uStart < GBA_ANSWER_TIMEOUT_TICKS);
+                        *pProbe = SIProbe(nChan);
+                    } while (*pProbe != SI_GBA && OSGetTick() - uStart < GBA_ANSWER_TIMEOUT_TICKS);
                 } else if (nChan != gGbaPortInUse) {
-                    pCh->uProbe = SIProbe(nChan);
+                    pChannel->uProbe = SIProbe(nChan);
                 }
             }
-            if (pCh->uProbe == SI_ERROR_NO_RESPONSE || pCh->uProbe == SI_ERROR_UNKNOWN) {
-                uReset |= *pMask;
+            if (pChannel->uProbe == SI_ERROR_NO_RESPONSE || pChannel->uProbe == SI_ERROR_UNKNOWN) {
+                uReset |= *pResetBit;
             }
         }
         nChan++;
@@ -734,9 +734,8 @@ static void Gba_ReadPads(void) {
 
 // ---- the link's setup, its poll and state, and the menus' getters and setters ----
 
-// Sets the link code up (GM_vGbaStartLink): keeps the disc's ID (gpGbaDiscID) and the start tick
-// (gGbaInitTick), unlinks every port and makes its position word (Gba_InitChannels), and starts the
-// GBA library (GBAInit).
+// Sets the link code up (GM_vGbaStartLink): keeps the disc's ID and the start tick, unlinks every port
+// and makes its position word, and starts the GBA library.
 void Gba_Init(void) {
     gpGbaDiscID = DVDGetCurrentDiskID();
     gGbaInitTick = OSGetTick();
@@ -744,189 +743,158 @@ void Gba_Init(void) {
     GBAInit();
 }
 
-// One poll of the link with no request: reads the pads (Gba_ReadPads) and steps the ports
-// (Gba_StepPorts(0, 0)). It also watches the reset button: while it is held gGbaResetPressed is
-// set, and the first poll after it is let go restarts the game (OSResetSystem). Called by
-// Gba_UpdateLinkState and, inside wait loops, gomainloop.c's GO_vMinimalMainLoop.
+// One poll of the link with no request: reads the pads and steps the ports. It also watches the reset
+// button: the first poll after it is let go restarts the game. Gba_UpdateLinkState polls, and so does
+// gomainloop.c's GO_vMinimalMainLoop inside a loop that waits.
 void Gba_PollLink(void) {
     Gba_ReadPads();
     Gba_StepPorts(GBA_REQUEST_NONE, 0);
     if (OSGetResetButtonState() != 0) {
-        gGbaResetPressed = 1;
+        gbGbaResetPressed = 1;
         return;
     }
-    if ((s32) gGbaResetPressed != 0) {
+    if (gbGbaResetPressed != 0) {
         OSResetSystem(OS_RESET_RESTART, 1, 0);
     }
 }
 
-// Sets the GBA link state (gGbaLinkState), which Gba_UpdateLinkState runs once a frame and the
-// menus read (GM_vGbaGetLinkState): a GbaLinkState.
-void Gba_SetState(s32 v) {
-    gGbaLinkState = v;
+// Sets the link state (GbaLinkState), which Gba_UpdateLinkState acts on once a frame and the menus read
+// (GM_vGbaGetLinkState).
+void Gba_SetState(s32 nState) {
+    gGbaLinkState = nState;
 }
 
-// The GBA link state set by Gba_SetState.
 s32 Gba_GetState(void) {
     return gGbaLinkState;
 }
 
-// Sets gGbaUnlocksGranted (GM_vGbaGrantUnlocks); nothing reads it.
+// Notes that the link's unlocks were given (GM_vGbaGrantUnlocks); nothing reads it.
 void Gba_MarkUnlocksGranted(void) {
-    gGbaUnlocksGranted = 1;
+    gbGbaUnlocksGranted = 1;
 }
 
-// The Game Boy Advance link's unlocks in the current profile: Tiger's Dream 18 and rewards 0-17.
-// Sets gGbaRewardsUnlocked, which nothing reads. GM_vGbaGrantUnlocks calls it
-// once per profile.
+// Unlocks what the Game Boy Advance link gives the current profile: Tiger's Dream 18 and every reward.
+// GM_vGbaGrantUnlocks calls it once per profile.
 void Gba_UnlockProfileRewards(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
+    int i;
 
-    // Tiger's Dream 18 and the first 18 rewards
     pProfile->aCourseUnlocked[COURSE_TIGERS_DREAM_18] = 1;
-    pProfile->aRewardUnlocked[0] = 1;
-    pProfile->aRewardUnlocked[1] = 1;
-    pProfile->aRewardUnlocked[2] = 1;
-    pProfile->aRewardUnlocked[3] = 1;
-    pProfile->aRewardUnlocked[4] = 1;
-    pProfile->aRewardUnlocked[5] = 1;
-    pProfile->aRewardUnlocked[6] = 1;
-    pProfile->aRewardUnlocked[7] = 1;
-    pProfile->aRewardUnlocked[8] = 1;
-    pProfile->aRewardUnlocked[9] = 1;
-    pProfile->aRewardUnlocked[10] = 1;
-    pProfile->aRewardUnlocked[11] = 1;
-    pProfile->aRewardUnlocked[12] = 1;
-    pProfile->aRewardUnlocked[13] = 1;
-    pProfile->aRewardUnlocked[14] = 1;
-    pProfile->aRewardUnlocked[15] = 1;
-    pProfile->aRewardUnlocked[16] = 1;
-    pProfile->aRewardUnlocked[17] = 1;
-    gGbaRewardsUnlocked = 1;
+    for (i = 0; i < SAVE_NUM_REWARDS; i++) {
+        pProfile->aRewardUnlocked[i] = 1;
+    }
+    gbGbaRewardsUnlocked = 1;
 }
 
-// The cash to move between the GBA and the profile: nCashToMove of the port in use. With no port in
-// use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: the bytes before the array
-// (szFilename in SharedFileIOCallbacks.c's card state).
+// The cash to move between the GBA and the profile.
 s32 Gba_GetCashToMove(void) {
     return gGbaChannels[gGbaPortInUse].nCashToMove;
 }
 
-// Sets the cash to move (nCashToMove of the port in use). With no port in use (gGbaPortInUse -1) it
-// indexes gGbaChannels[-1]: it writes into szFilename in SharedFileIOCallbacks.c's card
-// state.
-void Gba_SetCashToMove(s32 n) {
-    gGbaChannels[gGbaPortInUse].nCashToMove = n;
+void Gba_SetCashToMove(s32 nCash) {
+    gGbaChannels[gGbaPortInUse].nCashToMove = nCash;
 }
 
-// Zeroes the cash to move (nCashToMove of the port in use). With no port in use (gGbaPortInUse -1)
-// it indexes gGbaChannels[-1]: it writes into SharedFileIOCallbacks.c's card state.
 static void Gba_ClearCashToMove(void) {
     gGbaChannels[gGbaPortInUse].nCashToMove = 0;
 }
 
-// The cash the GBA holds, as last read (nGbaCash of the port in use, request 0x70 or 0x90). With no
-// port in use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: SharedFileIOCallbacks.c's card state.
+// The cash the GBA holds, as last read (FROMGC_REQUEST_CASHDATA, FROMGC_REQUEST_CASHXFER).
 s32 Gba_GetCashOnGba(void) {
     return gGbaChannels[gGbaPortInUse].nGbaCash;
 }
 
-// The GBA's value of the stat last sent (nGbaStat of the port in use, request 0xB0). With no port
-// in use (gGbaPortInUse -1) it indexes gGbaChannels[-1]: SharedFileIOCallbacks.c's card state.
+// The GBA's value of the stat last swapped (FROMGC_REQUEST_STATS).
 s32 Gba_GetGbaStat(void) {
     return gGbaChannels[gGbaPortInUse].nGbaStat;
 }
 
-// Raises (1, link state 0xC) or clears the request that Gba_UpdateLinkState's state 5 sends: the
-// cash to move goes to the GBA (0xD0) and off the profile.
-static void Gba_SetSendCashPending(s32 v) {
-    gGbaSendCashPending = v;
+// The request to send the cash to move to the GBA and take it off the profile, which GBALINK_IDLE
+// carries out. Only GBALINK_SEND_CASH would raise it, and that state is never reached.
+static void Gba_SetSendCashPending(s32 bPending) {
+    gbGbaSendCashPending = bPending;
 }
 
 static s32 Gba_IsSendCashPending(void) {
-    return gGbaSendCashPending;
+    return gbGbaSendCashPending;
 }
 
-// Raises (1, link state 0xD) or clears the request that Gba_UpdateLinkState's state 5 carries out:
-// the four stats saved before the last swap (Gba_SaveProfileStat) are copied back into the profile.
-static void Gba_SetRestoreStatsPending(s32 v) {
-    gGbaRestoreStatsPending = v;
+// The request to copy the four saved stats (Gba_SaveProfileStat) back into the profile, which
+// GBALINK_IDLE carries out. Only GBALINK_RESTORE_STATS would raise it, and that state is never reached.
+static void Gba_SetRestoreStatsPending(s32 bPending) {
+    gbGbaRestoreStatsPending = bPending;
 }
 
 static s32 Gba_IsRestoreStatsPending(void) {
-    return gGbaRestoreStatsPending;
+    return gbGbaRestoreStatsPending;
 }
 
-// gGbaReadPending, which the menus ask for (GM_vGbaIsReadPending). Only ever 0: nothing sets it
-// non-zero.
+// What the menus ask with GM_vGbaIsReadPending. It is only ever 0: the one call that sets it
+// (GM_vGbaReadCashAndStats) clears it.
 s32 Gba_IsReadPending(void) {
-    return gGbaReadPending;
+    return gbGbaReadPending;
 }
 
-// Sets gGbaReadPending; the only call (GM_vGbaReadCashAndStats) clears it.
-void Gba_SetReadPending(s32 v) {
-    gGbaReadPending = v;
+void Gba_SetReadPending(s32 bPending) {
+    gbGbaReadPending = bPending;
 }
 
-// Raises (1, link state 0xE) or clears the request that Gba_UpdateLinkState's state 5 sends: the
-// GBA saves its cash (0x71).
-static void Gba_SetSaveCashPending(s32 v) {
-    gGbaSaveCashPending = v;
+// The request to have the GBA save its cash, which GBALINK_IDLE carries out. Only GBALINK_SAVE_CASH
+// would raise it, and that state is never reached.
+static void Gba_SetSaveCashPending(s32 bPending) {
+    gbGbaSaveCashPending = bPending;
 }
 
 static s32 Gba_IsSaveCashPending(void) {
-    return gGbaSaveCashPending;
+    return gbGbaSaveCashPending;
 }
 
-// Raises (1, link state 0xF) or clears the request that Gba_UpdateLinkState's state 5 sends: the
-// GBA saves its stats (0xD3).
-static void Gba_SetSaveStatsPending(s32 v) {
-    gGbaSaveStatsPending = v;
+// The request to have the GBA save its stats, which GBALINK_IDLE carries out. Only GBALINK_SAVE_STATS
+// would raise it, and that state is never reached.
+static void Gba_SetSaveStatsPending(s32 bPending) {
+    gbGbaSaveStatsPending = bPending;
 }
 
 static s32 Gba_IsSaveStatsPending(void) {
-    return gGbaSaveStatsPending;
+    return gbGbaSaveStatsPending;
 }
 
-// Sets gGbaCashUnsaved: while it is set, link state 0x12 takes the cash to move back off the
-// profile. Every call clears it, so that undo never runs.
-static void Gba_SetCashUnsaved(s32 v) {
-    gGbaCashUnsaved = v;
+// Whether GBALINK_FAILED takes the cash to move back off the profile. Every call clears it, so that
+// undo never runs.
+static void Gba_SetCashUnsaved(s32 bUnsaved) {
+    gbGbaCashUnsaved = bUnsaved;
 }
 
 static s32 Gba_IsCashUnsaved(void) {
-    return gGbaCashUnsaved;
+    return gbGbaCashUnsaved;
 }
 
-// Sets gGbaStatsUnsaved: while it is set, link state 0x12 copies the stats saved before the swap
-// back into the profile. Every call clears it, so that undo never runs.
-static void Gba_SetStatsUnsaved(s32 v) {
-    gGbaStatsUnsaved = v;
+// Whether GBALINK_FAILED copies the four saved stats back into the profile. Every call clears it, so
+// that undo never runs.
+static void Gba_SetStatsUnsaved(s32 bUnsaved) {
+    gbGbaStatsUnsaved = bUnsaved;
 }
 
 static s32 Gba_IsStatsUnsaved(void) {
-    return gGbaStatsUnsaved;
+    return gbGbaStatsUnsaved;
 }
 
-// Sets gGbaUndoTransfer: while it is set, GM_vGbaReadCashAndStats turns link state 7 into 0xC (send
-// the cash back) and 9 into 0xD (restore the stats). The only call clears it.
-void Gba_SetUndoTransfer(s32 v) {
-    gGbaUndoTransfer = v;
+// Whether GM_vGbaReadCashAndStats undoes a finished transfer: GBALINK_CASH_TAKEN becomes
+// GBALINK_SEND_CASH, and GBALINK_STATS_SWAPPED becomes GBALINK_RESTORE_STATS. The only call clears it.
+void Gba_SetUndoTransfer(s32 bUndo) {
+    gbGbaUndoTransfer = bUndo;
 }
 
-// gGbaUndoTransfer (GM_vGbaReadCashAndStats); only ever 0.
 s32 Gba_IsUndoTransfer(void) {
-    return gGbaUndoTransfer;
+    return gbGbaUndoTransfer;
 }
 
-// No port in use (gGbaPortInUse -1): every port may be searched for a GBA again. Link state 0 calls
-// it.
+// Leaves no port in use, so a GBA is looked for on every port again.
 static void Gba_ClearPortInUse(void) {
     gGbaPortInUse = -1;
 }
 
-// Keeps nValue as the profile's stat nStat (0 best round, 1 holes in one, 2 longest drive, 3
-// longest putt) as it was before a stat swap with the GBA; other numbers are ignored.
+// Keeps nValue as the profile's stat nStat (GbaStat) from before a swap with the GBA.
 static void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
     switch (nStat) {
     case GBASTAT_BEST_ROUND:
@@ -944,8 +912,7 @@ static void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
     }
 }
 
-// The profile's stat nStat (0 best round, 1 holes in one, 2 longest drive, 3 longest putt) as
-// Gba_SaveProfileStat kept it; 0 for other numbers.
+// The profile's stat nStat (GbaStat) as Gba_SaveProfileStat kept it.
 static s32 Gba_GetSavedProfileStat(s32 nStat) {
     switch (nStat) {
     case GBASTAT_BEST_ROUND:
@@ -961,30 +928,29 @@ static s32 Gba_GetSavedProfileStat(s32 nStat) {
     }
 }
 
-// The GBA link's state machine, run once a frame (gomainloop.c's GO_vRenderFE) by the state
-// Gba_SetState sets. 0 frees the port in use, waits 15 frames and goes to 1; 1 polls (Gba_PollLink)
-// and gives up (0x11) after 4 s; 2, 7 and 9 poll; 4 (just linked) polls, zeroes the cash to move
-// and goes to 5; 5 polls and carries out one pending request: cash to the GBA (0xD0, taken off the
-// profile), the stats saved before a swap copied back into the profile, or the save-cash /
-// save-stats requests (0x71 / 0xD3). 6 takes the cash to move (the menus set it,
-// GM_vGbaAddCashToMove) from the GBA (0x90) into the profile, has the GBA save its cash (0x71) and
-// goes to 7. 8 keeps a copy of the profile's four stats and swaps each with the GBA (0xB0), keeping
-// for the best round the lower one that is set (0 and 0xFF from the GBA mean unset only while the
-// profile has none), adding the GBA's holes in one, and keeping the longer drive and putt; when no
-// command failed it has the GBA save them (0xD3) and goes to 9. 0x12 undoes what gGbaCashUnsaved
-// and gGbaStatsUnsaved mark (neither is set). 0xC-0xF raise the send-cash,
-// restore-stats, save-cash and save-stats requests and go back to 5; only 0xC and 0xD are ever set
-// (GM_vGbaReadCashAndStats), and only while gGbaUndoTransfer is set, which it never is.
+// Acts on the link state (GbaLinkState), once a frame from GO_vRenderFE:
+// - GBALINK_START leaves no port in use and starts the search. GBALINK_SEARCHING waits 15 frames, then
+//   polls, and ends as GBALINK_NOT_FOUND once 4 seconds have passed.
+// - GBALINK_LINKED polls, zeroes the cash to move and goes to GBALINK_IDLE, which polls and would carry
+//   out a pending request, but none is ever raised.
+// - GBALINK_TAKE_CASH takes the cash to move (the menus set it, GM_vGbaAddCashToMove) from the GBA into
+//   the profile and has the GBA save its cash.
+// - GBALINK_SWAP_STATS saves the profile's four stats and swaps each with the GBA's: the profile gets
+//   the lower best round (the GBA's when it has none itself), the GBA's holes in one on top of its own,
+//   and the longer drive and putt. If no swap failed, the GBA saves its stats.
+// - GBALINK_FOUND, GBALINK_CASH_TAKEN and GBALINK_STATS_SWAPPED only poll.
+// - GBALINK_FAILED would undo an unsaved transfer, but none is ever marked as one.
+// - GBALINK_SEND_CASH to GBALINK_SAVE_STATS, never reached, would raise a request and go to GBALINK_IDLE.
 void Gba_UpdateLinkState(void) {
     SaveProfile* pProfile;
     s32 bFailed;
-    s32 nOld;
-    s32 nGot;
+    s32 nSavedBestRound;
+    s32 nGbaBestRound;
 
     if (Gba_GetState() == GBALINK_START) {
         gGbaSearchStartTick = OSGetTick();
         Gba_ClearPortInUse();
-        gGbaSearchDelayFrames = 15;
+        gGbaSearchDelayFrames = GBA_SEARCH_DELAY_FRAMES;
         Gba_SetState(GBALINK_SEARCHING);
     } else if (Gba_GetState() == GBALINK_SEARCHING) {
         if (gGbaSearchDelayFrames == 0) {
@@ -992,7 +958,7 @@ void Gba_UpdateLinkState(void) {
         } else {
             gGbaSearchDelayFrames--;
         }
-        if (OSGetTick() - gGbaSearchStartTick > OS_TICKS_PER_MS * 4000) {
+        if (OSGetTick() - gGbaSearchStartTick > GBA_SEARCH_TIMEOUT_TICKS) {
             Gba_SetState(GBALINK_NOT_FOUND);
         }
     } else if (Gba_GetState() == GBALINK_FOUND) {
@@ -1057,20 +1023,20 @@ void Gba_UpdateLinkState(void) {
         Gba_SaveProfileStat(GBASTAT_LONGEST_DRIVE, pProfile->nLongestDrive);
         Gba_SaveProfileStat(GBASTAT_LONGEST_PUTT, pProfile->nLongestPutt);
 
-        // the best round: when ours is unset (<= 0), the GBA's if it is set (not 0 or 0xFF);
+        // the best round: when the profile has none, the GBA's if it has one;
         // else the lower of the two
         Gba_StepPorts(FROMGC_REQUEST_STATS, GBASTAT_BEST_ROUND);
         if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
-        nOld = Gba_GetSavedProfileStat(GBASTAT_BEST_ROUND);
-        nGot = Gba_GetGbaStat();
-        if (nOld <= 0) {
-            if (nGot != 0 && nGot != 0xFF) {
-                pProfile->nBestRound = nGot;
+        nSavedBestRound = Gba_GetSavedProfileStat(GBASTAT_BEST_ROUND);
+        nGbaBestRound = Gba_GetGbaStat();
+        if (nSavedBestRound <= 0) {
+            if (nGbaBestRound != 0 && nGbaBestRound != GBA_BEST_ROUND_UNSET) {
+                pProfile->nBestRound = nGbaBestRound;
             }
-        } else if (nOld > nGot) {
-            pProfile->nBestRound = nGot;
+        } else if (nSavedBestRound > nGbaBestRound) {
+            pProfile->nBestRound = nGbaBestRound;
         }
 
         // the GBA's count is added
@@ -1116,7 +1082,7 @@ void Gba_UpdateLinkState(void) {
         Gba_SetSaveStatsPending(1);
         Gba_SetState(GBALINK_IDLE);
     } else {
-        // the state is read once more with nothing done
+        // the other states have nothing to do
         Gba_GetState();
     }
 }
