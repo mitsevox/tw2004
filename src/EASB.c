@@ -94,7 +94,8 @@ static EASBErrorE EASB_UpdateLoadedImages(void) {
     return EASB_ERROR_NONE;
 }
 
-// After a Bio file is made: the product buffer holds only this game's record, image slot 0 its picture.
+// After a Bio file is made: the product buffer holds only this game's record. The picture part
+// never runs, since nothing sets pImageBuffer.
 static EASBErrorE EASB_ResetLoadedRecords(void) {
     gpEASBState->product.nImageSlot = 0;
     if (gpEASBState->pProductBuffer != NULL) {
@@ -263,7 +264,8 @@ EASBErrorE EASB_CreateFile(void* pIcon, EASBImage_t* pImage) {
     gpEASBState->pImage = pImage;
     eError = EASB_UpdatePlayTime();
     if (eError == EASB_ERROR_NONE) {
-        eError = EASB_StartCreate(&gpEASBState->totals, &gpEASBState->product, -1, pIcon, pImage);
+        eError = EASB_StartCreate(&gpEASBState->totals, &gpEASBState->product, SFIO_DEVICE_INVALID,
+                                  pIcon, pImage);
     }
     return eError;
 }
@@ -768,8 +770,7 @@ EASBErrorE EASB_GetProductAccomplishment(u8 nProduct, u8 nIndex, EASBSortAccompl
     return eError;
 }
 
-// Counts a game's valid accomplishments, up to as many as EASB_GetProductAccomplishment gives for eSort. A
-// valid one after an invalid one in the sorted list gives EASB_ERROR_UNKNOWN.
+// Counts a game's valid accomplishments, up to as many as EASB_GetProductAccomplishment gives for eSort.
 EASBErrorE EASB_GetNumProductAccomplishments(u8 nProduct, EASBSortAccomplishmentE eSort, u8* pnCount) {
     EASBAccomplishment* apList[EASB_MAX_ACCOMPLISHMENTS];
     EASBProduct* pProduct;

@@ -93,7 +93,7 @@ typedef struct EASBAccomplishment {
 LAYOUT_ASSERT(EASBAccomplishment, 0x88);
 
 #define EASB_MAX_IMPORTANCE 250
-#define EASB_MAX_ACCOMPLISHMENTS 32 // per product record: the most important, then the latest
+#define EASB_MAX_ACCOMPLISHMENTS 32 // per product record; a full one keeps the most important and the latest
 #define EASB_NUM_TOP_ACCOMPLISHMENTS 5
 #define EASB_NUM_RECENT_ACCOMPLISHMENTS (EASB_MAX_ACCOMPLISHMENTS - EASB_NUM_TOP_ACCOMPLISHMENTS)
 
