@@ -310,7 +310,7 @@ static void FE_CloseManager(void) {
     Circular_MemFreeFunc(gpFEProfile);
 }
 
-// Backs up every active player slot's profile, each into the row with the slot's number.
+// Backs up the active profiles of player slots 0 to 3, each into the row with the slot's number.
 void FE_BackupAllProfiles(void) {
     int i;
     for (i = 0; i < FE_NUM_BACKUP_ROWS; i++) {
@@ -1103,7 +1103,7 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 6, 0);
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 7, 0);
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 0, 0);
-    FE_SetCrapClub(0);
+    FE_SetCrapClub(CLUBCLASS_DRIVER);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_SHIRTS, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_PANTS, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_SHOES, 0);
