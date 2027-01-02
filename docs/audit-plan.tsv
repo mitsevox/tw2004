@@ -327,7 +327,7 @@ order	area	file	task	scope	state
 319	Rendering	DepthField.c	pass	the whole file	done
 320	Rendering	GoBreakLine.c	pass	the whole file	done
 321	Rendering	GoPostFx.c	pass	the whole file	done
-322	Rendering	shadow.c	pass	the whole file	open
+322	Rendering	shadow.c	pass	the whole file	done
 323	Rendering	GoTerrain.c	chunk 1/4	GoTerrain_StrippedFn .. Ter_LODStepsFromDistances	open
 324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_StrippedFn4 .. Ter_SetObjectRenderState	open
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdAnimation .. Ter_DrawGrassPatchesPass3	open
