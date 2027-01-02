@@ -297,8 +297,10 @@ static void FE_CrAP_SaveBodySkinChoices(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     Skin* pSkin = gpCrAPState->pShown->pChar->pSkin;
 
-    Mem_cpy(pProfile->choices.aParts, pSkin->aParts[3], SkinPart_GetNumParts(pSkin) * sizeof(SkinChoice));
-    Mem_cpy(pProfile->choices.aSets, pSkin->aSets[3], SkinPart_GetNumSets(pSkin) * sizeof(SkinChoice));
+    Mem_cpy(pProfile->choices.aParts, pSkin->aParts[SKINCHOICE_NEWEST],
+            SkinPart_GetNumParts(pSkin) * sizeof(SkinChoice));
+    Mem_cpy(pProfile->choices.aSets, pSkin->aSets[SKINCHOICE_NEWEST],
+            SkinPart_GetNumSets(pSkin) * sizeof(SkinChoice));
 }
 
 // Keeps the look of the edited golfer's clubs in the profile, one skin per club class.
@@ -307,12 +309,12 @@ static void FE_CrAP_SaveClubSkinChoices(void) {
     Skin* pSkin;
     int i;
 
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < CLUBCLASS_NUM; i++) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[i];
-        Mem_cpy(pProfile->choices.aSkinParts[i], pSkin->aParts[3], SkinPart_GetNumParts(pSkin)
-                * sizeof(SkinChoice));
-        Mem_cpy(pProfile->choices.aSkinSets[i], pSkin->aSets[3], SkinPart_GetNumSets(pSkin)
-                * sizeof(SkinChoice));
+        Mem_cpy(pProfile->choices.aClubParts[i], pSkin->aParts[SKINCHOICE_NEWEST],
+                SkinPart_GetNumParts(pSkin) * sizeof(SkinChoice));
+        Mem_cpy(pProfile->choices.aClubSets[i], pSkin->aSets[SKINCHOICE_NEWEST],
+                SkinPart_GetNumSets(pSkin) * sizeof(SkinChoice));
     }
 }
 
@@ -1187,7 +1189,7 @@ void FE_CrAP_GetPartColorRGBA(s16 category, int subCategoryIndex, int entryNum, 
         nOption = SkinPart_FindSetOption(pSkin, nSet, nVariant, asset->swapTints[0]);
         if (nOption >= 0) {
             // the tint's data is three RGB colors, 0..1 each
-            pOption = SkinPart_GetSetOptionData(pSkin, nSet, nVariant, nOption);
+            pOption = SkinPart_GetSetOptionRecolor(pSkin, nSet, nVariant, nOption);
             if (pOption == NULL) {
                 pColor[0] = asset->aColor[nColor][0];
                 pColor[1] = asset->aColor[nColor][1];
@@ -1557,7 +1559,7 @@ u8 FE_CrAP_GetUnlockMessageFrom(s16 category, int subCategory, int entryNum, cha
 // Puts a club, a shaft or a grip on the skins of all six club classes, not only those its subcategory uses
 // (FE_CrAP_GetClubSkinsForAsset). 0 when the asset is none of these or there is no menu golfer with clubs.
 static u8 FE_CrAP_TryClubSwappingAsset(FE_CrAP_Asset_t* asset) {
-    Skin* apSkins[6];
+    Skin* apSkins[CLUBCLASS_NUM];
     int nSkins;
     int i;
 
@@ -1571,7 +1573,7 @@ static u8 FE_CrAP_TryClubSwappingAsset(FE_CrAP_Asset_t* asset) {
     }
     for (i = 0; i < nSkins; i++) {
         // i is the outer loop's too, so this runs once whatever nSkins is
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             FE_CrAP_ApplyAssetParts(asset, gpCrAPState->pShown->pChar->pClubSet->apSkins[i]);
             FE_CrAP_ApplyAssetSetsToClubSkin(asset, gpCrAPState->pShown->pChar->pClubSet->apSkins[i]);
         }
@@ -1595,7 +1597,7 @@ static int FE_CrAP_GetClubSkinsForAsset(FE_CrAP_Asset_t* asset, Skin** apSkins) 
         apSkins[3] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
         apSkins[4] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
         apSkins[5] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
-        return 6;
+        return CLUBCLASS_NUM;
     }
     if (stricmp(szSubCategory, "drivers") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];

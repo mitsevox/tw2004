@@ -403,7 +403,7 @@ static void Lessons_PlaceBall(void) {
     gPlayers[0].modStats[ATTR_PUTTING] = 0;
     gPlayers[0].modStats[ATTR_RECOVERY] = 0;
     gPlayers[0].modStats[ATTR_LUCK] = 0;
-    gPlayers[0].swing.nState = SW_IDLE_SWING;
+    gPlayers[0].swing.state = SW_IDLE_SWING;
     if (gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         gLessonController = gPlayers[0].Controller;
     }
@@ -645,8 +645,8 @@ static void Lessons_Update(void) {
         break;
     case LESSONSTEP_DEMO:
         if (GOLFERSTATE_GetCurrentState(0) != GS_PRE_SHOT) {
-            if (gPlayers[0].swing.nState == SW_BACK_SWING ||
-                gPlayers[0].swing.nState == SW_BACK_FIDGET_SWING) {
+            if (gPlayers[0].swing.state == SW_BACK_SWING ||
+                gPlayers[0].swing.state == SW_BACK_FIGIT_SWING) {
                 Lessons_HighlightHudItem(2, 0);
                 Lessons_ShowSwingHint(1, gLessonBackswingHint);
                 GUI_ShowLessonText(gLessonText);
@@ -654,11 +654,11 @@ static void Lessons_Update(void) {
                 if (gCurrentLesson == LESSON_POWER_BOOST) {
                     Lessons_HighlightHudItem(0, 1);
                 }
-            } else if (gPlayers[0].swing.nState == SW_DOWN_SWING ||
-                       gPlayers[0].swing.nState == SW_FOLLOW_SWING ||
-                       gPlayers[0].swing.nState == SW_POST_SWING) {
+            } else if (gPlayers[0].swing.state == SW_DOWN_SWING ||
+                       gPlayers[0].swing.state == SW_FOLLOW_SWING ||
+                       gPlayers[0].swing.state == SW_POST_SWING) {
                 Lessons_HighlightHudItem(0, 0);
-                if (gCurrentLesson == LESSON_SPIN && gPlayers[0].swing.nState == SW_POST_SWING) {
+                if (gCurrentLesson == LESSON_SPIN && gPlayers[0].swing.state == SW_POST_SWING) {
                     if (gbLessonShowSpinHint) {
                         Lessons_ShowSwingHint(1, gLessonBackswingHint);
                         GUI_ShowLessonText(gLessonText);
@@ -688,7 +688,7 @@ static void Lessons_Update(void) {
         gbLessonShowSpinHint = 0;
         // falls through
     case LESSONSTEP_TRY:
-        if (gPlayers[0].swing.nState == SW_IDLE_SWING) {
+        if (gPlayers[0].swing.state == SW_IDLE_SWING) {
             if (gbLessonTryHintsSet) {
                 if (--gLessonHintSwapTimer <= 0) {
                     gLessonHintSwapTimer = LESSONS_HINT_SWAP_FRAMES;
@@ -762,9 +762,9 @@ static void Lessons_Update(void) {
             Lessons_HighlightHudItem(7, 0);
             Lessons_HighlightHudItem(8, 0);
             // The downswing's hints come up before the top, earlier in the short swing's lesson.
-            if (gPlayers[0].swing.nState == SW_BACK_FIDGET_SWING ||
-                gPlayers[0].swing.nState == SW_DOWN_SWING ||
-                (gPlayers[0].swing.nState == SW_BACK_SWING &&
+            if (gPlayers[0].swing.state == SW_BACK_FIGIT_SWING ||
+                gPlayers[0].swing.state == SW_DOWN_SWING ||
+                (gPlayers[0].swing.state == SW_BACK_SWING &&
                  ((gCurrentLesson == LESSON_SHORT_SWING && gPlayers[0].pCharacterAnim->fBackswing > 0.45f) ||
                   (gCurrentLesson != LESSON_SHORT_SWING &&
                    gPlayers[0].pCharacterAnim->fBackswing > 0.75f)))) {
@@ -777,8 +777,8 @@ static void Lessons_Update(void) {
                 } else if (gCurrentLesson == LESSON_SPIN) {
                     Lessons_HighlightHudItem(2, 0);
                 }
-            } else if (gPlayers[0].swing.nState == SW_POST_SWING ||
-                       gPlayers[0].swing.nState == SW_FOLLOW_SWING) {
+            } else if (gPlayers[0].swing.state == SW_POST_SWING ||
+                       gPlayers[0].swing.state == SW_FOLLOW_SWING) {
                 gLessonHookSlice = SW_vGetHookSlice(0);
                 if (gCurrentLesson == LESSON_SPIN) {
                     Lessons_HighlightHudItem(2, 1);
