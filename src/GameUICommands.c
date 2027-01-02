@@ -1,9 +1,6 @@
-// GameUICommands.c: the in-game UI messages, the questions and orders the menu UI can send while a
-// round is on (session game types 4 to 8; uiProcessInterface.c's UI_RunGameMessage routes them
-// here). IG_InitGameMessages fills gIGMessageHandlers, 214 slots with 212 handlers (0 and 119 stay
-// NULL), and IG_RunGameMessage runs one by number. Most answer a question about the round (a
-// player's name and state, the score, the wind, the leaderboard, Battle mode's clubs, the PGA TOUR
-// event) or act on it (pause, restart the hole, leave).
+// GameUICommands.c: the round's messages, the questions and orders the menu UI sends during a round. Most
+// ask about it (the players, scores, wind, lie, leaderboard, clubs); the rest act on it: pause, restart or
+// concede the hole, save a replay, leave.
 
 #include "game.h"
 #include "game/frontend.h"
@@ -18,14 +15,31 @@
 #include "core/gameaudio.h"
 #include "game/modes/mode22.h"
 
-// The in-game UI messages by number (IG_InitGameMessages fills it; slots 0 and 119 stay NULL).
-MsgHandler gIGMessageHandlers[UI_NUM_ROUND_COMMANDS];
+#define IG_NUM_MESSAGES 214
 
-s32 gSpeedGolfLogCycle;         // -1..10, one step per GM_vGetSpeedGolfLogEntry call; the event
-                                // answer it writes is always overwritten after
-u8  gAlternateGolferUp;         // mode 26: the player the next golfer-up question answers (0 / 1)
+// Message 1's answers: how the round is played.
+#define IG_ROUND_ONE_VIEW              0
+#define IG_ROUND_SPLIT_SCREEN          1
+#define IG_ROUND_TWO_PLAYER_SPEED_GOLF 2
+#define IG_ROUND_SPEED_GOLF            3
 
-// The message handlers (IG_InitGameMessages gives their numbers).
+// Message 4's answers for a round that is not on one course.
+#define IG_COURSE_COMPILATION (-1)  // Random 18, Dream 18 or a region's holes
+#define IG_COURSE_CUSTOM      (-2)  // the player's own round
+
+// The scorecard's totals: the messages that take a hole (0 to 17) for a score, a par or a length take these
+// as well.
+#define IG_HOLE_FRONT_NINE 18
+#define IG_HOLE_BACK_NINE  19
+#define IG_HOLE_ROUND      20
+
+// The handlers by message number. Messages 0 and 119 have none.
+MsgHandler gIGMessageHandlers[IG_NUM_MESSAGES];
+
+s32 gSpeedGolfLogCycle;         // goes round from -1 to 10, a step for each GM_vGetSpeedGolfLogEntry; its
+                                // value never reaches the UI
+u8  gAlternateGolferUp;         // the long-drive race: the player GM_vGetCurrentGolferIndex answers next
+
 static void GM_vGetRoundUIKind(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetPlayerName(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetPlayerShortName(MsgArg* pArgs, MsgArg* pResult);
@@ -250,18 +264,15 @@ static void Gaud_StartPlaylist15Comment(int nMsg, int a);
 static void Gaud_StartPlaylist20Comment(int nMsg, int a);
 static void Gaud_StartPlaylist18Comment(int nMsg, int a);
 
-// Run in-game UI message nCmd: the handler in gIGMessageHandlers[nCmd] gets the message's values
-// (pArgs) and its answer (pResult). The slot is not checked: 0 and 119 are NULL.
-void IG_RunGameMessage(int nCmd, MsgArg* pArgs, MsgArg* pResult) {
-    gIGMessageHandlers[nCmd](pArgs, pResult);
+// Runs round message nMsg with the message's values (pArgs) and a place for its answer (pResult).
+void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult) {
+    gIGMessageHandlers[nMsg](pArgs, pResult);
 }
 
-// Fill gIGMessageHandlers, the in-game UI messages by number (called from GO_vInitIG): every slot
-// NULL, then 212 handlers; slots 0 and 119 stay NULL.
 void IG_InitGameMessages(void) {
     int i;
 
-    for (i = 0; i < UI_NUM_ROUND_COMMANDS; i++) {
+    for (i = 0; i < IG_NUM_MESSAGES; i++) {
         gIGMessageHandlers[i] = NULL;
     }
     gIGMessageHandlers[1] = GM_vGetRoundUIKind;
@@ -478,9 +489,9 @@ void IG_InitGameMessages(void) {
     gIGMessageHandlers[213] = IG_vLeaderboard_PlayerWasCut;
 }
 
-// Whether controller nController has a player in play: always 1 outside session game type 6; in it,
-// 1 when some player on that controller, or any CPU player, is not waiting (GS_WAIT; in mode 7 his
-// state does not matter).
+// Whether a controller has a player in play (message 110). While a hole is played that takes a player who is
+// not waiting, the controller's own or a CPU player; in speed golf on points one who waits counts too. At
+// any other time every controller does.
 static u8 IG_IsControllerInPlay(int nController) {
     int i;
 
@@ -496,27 +507,25 @@ static u8 IG_IsControllerInPlay(int nController) {
     return 0;
 }
 
-// Message 1: which kind of round the menus are in: 3 speed golf (mode 8), 2 the two-player
-// speed-golf modes (6, 7), 1 split screen, else 0.
+// Message 1: how the round is played (IG_ROUND_*).
 static void GM_vGetRoundUIKind(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_SpeedGolf_mode) {
-        pResult->i = 3;
+        pResult->i = IG_ROUND_SPEED_GOLF;
         return;
     }
     if (GM_GetModeType() == GM_SpeedGolfMatch_mode || GM_GetModeType() == GM_SpeedGolfPoints_mode) {
-        pResult->i = 2;
+        pResult->i = IG_ROUND_TWO_PLAYER_SPEED_GOLF;
         return;
     }
     if (gSession.nSplitScreen != 0) {
-        pResult->i = 1;
+        pResult->i = IG_ROUND_SPLIT_SCREEN;
         return;
     }
-    pResult->i = 0;
+    pResult->i = IG_ROUND_ONE_VIEW;
 }
 
-// Message 2: the name player pArgs[0] is shown by, into the string pArgs[1]: a created golfer's
-// last name, else the golfer's nickname when he has one ("NA" = none), else his last name (Cedric
-// the Entertainer is shown as "CEDRIC").
+// Message 2: the name player pArgs[0] goes by, into the string pArgs[1]: the nickname, or the last name of
+// a golfer without one ("NA") and of a created golfer. Cedric the Entertainer's last name becomes "CEDRIC".
 static void GM_vGetPlayerName(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfer = gSession.nGolfer[pArgs[0].i];
 
@@ -535,8 +544,8 @@ static void GM_vGetPlayerName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.lname);
 }
 
-// Message 152: GM_vGetPlayerName without the "CEDRIC" case; a last name longer than 10 letters is
-// cut to its first four.
+// Message 152: the same, but a last name of more than 10 letters is cut to its first four, except a created
+// golfer's, and "CEDRIC" is not used.
 static void GM_vGetPlayerShortName(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfer = gSession.nGolfer[pArgs[0].i];
     char szName[32];
@@ -558,8 +567,7 @@ static void GM_vGetPlayerShortName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.lname);
 }
 
-// Message 174: player pArgs[0]'s first name (a created golfer's from the golfer table) into the
-// string pArgs[1].
+// Message 174: player pArgs[0]'s first name, into the string pArgs[1].
 static void GM_vGetPlayerFirstName(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfer = gSession.nGolfer[pArgs[0].i];
 
@@ -570,14 +578,14 @@ static void GM_vGetPlayerFirstName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.fname);
 }
 
-// Message 3: player pArgs[0]'s strokes on hole pArgs[1] (0..17); "hole" 18 is the front nine, 19
-// the back nine, 20 the round. In best ball (mode 19) a hole is the team's score.
+// Message 3: player pArgs[0]'s strokes on hole pArgs[1], or the team's in best ball. An IG_HOLE_* total is in
+// points in Stableford.
 static void GM_vGetPlayerHoleScore(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[1].i == 18) {
+    if (pArgs[1].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
-    } else if (pArgs[1].i == 19) {
+    } else if (pArgs[1].i == IG_HOLE_BACK_NINE) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i) - GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
-    } else if (pArgs[1].i == 20) {
+    } else if (pArgs[1].i == IG_HOLE_ROUND) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
     } else if (GM_GetModeType() == GM_BestBall_mode) {
         pResult->i = GM_BestBallMode_GetTeamHoleScore((u8)pArgs[0].i, pArgs[1].i);
@@ -586,41 +594,40 @@ static void GM_vGetPlayerHoleScore(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 182: the same as GM_vGetPlayerHoleScore, but a single hole answers the mode's points on
-// it (modepoints); the 18/19/20 totals are still strokes.
+// Message 182: the same with the points the mode gave the player for the hole, such as 1 for a hole won in
+// match play. The totals are message 3's.
 static void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[1].i == 18) {
+    if (pArgs[1].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
-    } else if (pArgs[1].i == 19) {
+    } else if (pArgs[1].i == IG_HOLE_BACK_NINE) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i) - GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
-    } else if (pArgs[1].i == 20) {
+    } else if (pArgs[1].i == IG_HOLE_ROUND) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
     } else {
         pResult->i = gPlayers[pArgs[0].i].modepoints[pArgs[1].i];
     }
 }
 
-// Message 4: the round's course (Game_GetCourse); -1 when any of gpGame->bRandom18, bDream18 or
-// nRegionalRound is set, -2 for a custom course (bCustomRound).
+// Message 4: the round's course, or an IG_COURSE_* for a round over several.
 static void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
     if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nRegionalRound != 0) {
-        pResult->i = -1;
+        pResult->i = IG_COURSE_COMPILATION;
         return;
     }
     if (gpGame->bCustomRound != 0) {
-        pResult->i = -2;
+        pResult->i = IG_COURSE_CUSTOM;
         return;
     }
     pResult->i = Game_GetCourse();
 }
 
-// Message 5: the current hole, 0..17 in the round (GM_GetCurrentHoleIndex).
+// Message 5: the hole being played, from 0.
 static void GM_vGetCurrentHoleIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetCurrentHoleIndex();
 }
 
-// Message 6: the player whose turn it is (gCurrentPlayer); in mode 26 (two-player long drive) the
-// answer alternates 0, 1, 0... each time it is asked (gAlternateGolferUp).
+// Message 6: the player whose turn it is. In the long-drive race both players are up, and the answer goes
+// back and forth between them each time it is asked.
 static void GM_vGetCurrentGolferIndex(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_LongDriveRace_mode) {
         pResult->i = gAlternateGolferUp;
@@ -630,10 +637,8 @@ static void GM_vGetCurrentGolferIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gCurrentPlayer;
 }
 
-// Message 7: leave the round: in mode 9 the end of the game is set pending
-// (GUI_SetEndOfGamePending), in any other the fade to black starts (gUIState.bFadeToBlack); in
-// the PGA TOUR (mode 23) GM_PgaTourSim_SetUserQuit(0, 1). The online branch
-// (OnlineGolf_bIsOnlineGame, always 0) never runs.
+// Message 7: leave the round. It ends once the screen has faded to black, or in practice when the pause menu
+// closes. A PGA TOUR round is marked as quit. The online branch never runs: there is no online play.
 static void GM_vExitGame(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_Practice_mode) {
         GUI_SetEndOfGamePending();
@@ -649,9 +654,8 @@ static void GM_vExitGame(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 8: the pause menu closes (GUI_PauseMenuClosed); unless the round is fading to black to
-// end, the lesson restarts (Lessons_RestartLesson, lesson mode only); when it is, a hole load asked
-// for is cancelled (HoleLoader_ResetQueueNextHole).
+// Message 8: close the pause menu. Unless the round is being left, a lesson starts over; when it is, a hole
+// waiting to be loaded is dropped.
 static void GM_vClosePauseMenu(MsgArg* pArgs, MsgArg* pResult) {
     GUI_PauseMenuClosed();
     if (gUIState.bFadeToBlack == 0) {
@@ -827,11 +831,11 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
 // Message 28: hole pArgs[0]'s par; "hole" 18 is the front nine, 19 the back nine, 20 the round
 // (from the tee set of player pArgs[1]).
 static void GM_vScorecardGetPar(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 18) {
+    if (pArgs[0].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetCurrentCourseFront9Par();
-    } else if (pArgs[0].i == 19) {
+    } else if (pArgs[0].i == IG_HOLE_BACK_NINE) {
         pResult->i = GM_GetCurrentCourseBack9Par();
-    } else if (pArgs[0].i == 20) {
+    } else if (pArgs[0].i == IG_HOLE_ROUND) {
         pResult->i = GM_GetCurrentCourseTotalPar(gSession.nTeeSet[pArgs[1].i]);
     } else {
         pResult->i = GM_GetHoleIndexPar(pArgs[0].i);
@@ -976,11 +980,11 @@ static void GM_vGetHoleRating(MsgArg* pArgs, MsgArg* pResult) {
 // Message 36: hole pArgs[0]'s length from tee set pArgs[1]; "hole" 18 is the front nine, 19 the
 // back nine, 20 the round.
 static void GM_vGetTeeYardage(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 18) {
+    if (pArgs[0].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetCurrentCourseFront9Yardage(pArgs[1].i);
-    } else if (pArgs[0].i == 19) {
+    } else if (pArgs[0].i == IG_HOLE_BACK_NINE) {
         pResult->i = GM_GetCurrentCourseBack9Yardage(pArgs[1].i);
-    } else if (pArgs[0].i == 20) {
+    } else if (pArgs[0].i == IG_HOLE_ROUND) {
         pResult->i = GM_GetCurrentCourseTotalYardage(pArgs[1].i);
     } else {
         pResult->i = GM_GetHoleIndexTeeDistance(pArgs[0].i, pArgs[1].i);
@@ -2945,11 +2949,11 @@ static void IG_vGetRealTimeMode(MsgArg* pArgs, MsgArg* pResult) {
 // nine's score (GM_GetPlayerRoundScoreThroughHole to 9), 19 the back nine's (the round less the
 // front nine), 20 the round's (GM_GetPlayerRoundScore).
 static void IG_vGetCurrentPlayerNumberStrokes(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[1].i == 18) {
+    if (pArgs[1].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
-    } else if (pArgs[1].i == 19) {
+    } else if (pArgs[1].i == IG_HOLE_BACK_NINE) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i) - GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
-    } else if (pArgs[1].i == 20) {
+    } else if (pArgs[1].i == IG_HOLE_ROUND) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
     } else {
         pResult->i = gPlayers[pArgs[0].i].strokes[pArgs[1].i];
