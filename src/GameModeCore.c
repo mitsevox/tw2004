@@ -37,17 +37,17 @@ static void  GM_BuildDream18(void);
 static void  GM_BuildCompilationCourse(int nCourse);
 static void  GM_DefaultNoOp(void);
 static s32   GM_DefaultGetHonors(int ignore);
-static u8    GM_DefaultHoleFinished(int nPlayer, u8 bCheck);
-static u8    GM_DefaultGameFinished(u8 bCheck);
-static u8    GM_DefaultGoToPlayoff(u8 bCheck);
+static u8    GM_DefaultHoleFinished(int PlayerID, u8 predict);
+static u8    GM_DefaultGameFinished(u8 predict);
+static u8    GM_DefaultGoToPlayoff(u8 predict);
 static void  GM_DefaultNoOpPlayer(int nPlayer);
 static u8    GM_DefaultFalsePlayer(int nPlayer);
 static u8    GM_DefaultTrue(void);
 static u8    GM_DefaultTruePlayer(int nPlayer);
 static s32   GM_DefaultZeroPlayer(int nPlayer);
 static void  GM_DefaultSetTimer(int nPlayer, int nTime);
-static void  GM_DefaultCollisionActor(int nPlayer, int nActorID);
-static s32   GM_DefaultGreenType(int nPlayer, int nGreenIndex);
+static void  GM_DefaultCollisionActor(int PlayerID, int actorID);
+static s32   GM_DefaultGreenType(int PlayerID, int nGreenIndex);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
@@ -970,10 +970,10 @@ void GM_Pick_PlayOffHole(void) {
 
 // Whether the player's ball is in the hole. Where the cup is real geometry the ball has to have dropped
 // into it; where it is not, a ball within half a yard of the pin counts, and its lie becomes LIE_INCUP_e.
-// The target games have no cup.
+// Always 0 in the target games.
 u8 GM_CheckForBallInHole(int PlayerID) {
     TGD_TerrainInfo* pTerrainGameData;
-    int pinSet;
+    int nPinSet;
     f32 x;
     f32 y;
     f32 dist;
@@ -982,9 +982,9 @@ u8 GM_CheckForBallInHole(int PlayerID) {
         return 0;
     }
     pTerrainGameData = Ter_GetTGD();
-    pinSet = Game_CurrentPinSet();
-    x = gPlayers[PlayerID].ball.vPos[0] - pTerrainGameData->pin[pinSet].x;
-    y = gPlayers[PlayerID].ball.vPos[2] - pTerrainGameData->pin[pinSet].z;
+    nPinSet = Game_CurrentPinSet();
+    x = gPlayers[PlayerID].ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
+    y = gPlayers[PlayerID].ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
     dist = Math_Sqrt(x * x + y * y);
     use3dcup = Ter_Use3DCupGeometry();
     if ((use3dcup && gPlayers[PlayerID].ball.nLie == LIE_INCUP_e) || (!use3dcup && dist < 0.5f)) {
@@ -995,7 +995,7 @@ u8 GM_CheckForBallInHole(int PlayerID) {
 }
 
 // Whether to draw the target that shows where the player will put the ball down: while the golfer places
-// it, or when the mode wants it.
+// it. The mode can ask for it at other times too, but none does.
 u8 GM_RenderBallTarget(int PlayerID) {
     s8  currentState = GOLFERSTATE_GetCurrentState(PlayerID);
     int bRender = 0;
@@ -1271,11 +1271,11 @@ u8 GM_IsSpeedGolfMode(void) {
 }
 
 // The default mode callbacks GM_SetModeType installs.
-static s32 GM_DefaultGreenType(int nPlayer, int nGreenIndex) {
+static s32 GM_DefaultGreenType(int PlayerID, int nGreenIndex) {
     return TARGETTYPE_OPEN;
 }
 
-static void GM_DefaultCollisionActor(int nPlayer, int nActorID) {
+static void GM_DefaultCollisionActor(int PlayerID, int actorID) {
 }
 
 static void GM_DefaultSetTimer(int nPlayer, int nTime) {
@@ -1300,15 +1300,15 @@ static u8 GM_DefaultFalsePlayer(int nPlayer) {
 static void GM_DefaultNoOpPlayer(int nPlayer) {
 }
 
-static u8 GM_DefaultGoToPlayoff(u8 bCheck) {
+static u8 GM_DefaultGoToPlayoff(u8 predict) {
     return 0;
 }
 
-static u8 GM_DefaultGameFinished(u8 bCheck) {
+static u8 GM_DefaultGameFinished(u8 predict) {
     return 0;
 }
 
-static u8 GM_DefaultHoleFinished(int nPlayer, u8 bCheck) {
+static u8 GM_DefaultHoleFinished(int PlayerID, u8 predict) {
     return 0;
 }
 
