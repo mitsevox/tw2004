@@ -111,7 +111,7 @@ void FEtm_StreamLoadScreen(void) {
         case 13: nFile = 10; break;     // TPC of Scottsdale
         case COURSE_SAINTANDREWS: nFile = 11; break;
         case COURSE_TORREY_PINES: nFile = 12; break;
-        case 9:  nFile = 13; break;     // The Predator
+        case COURSE_PREDATOR: nFile = 13; break;
         case COURSE_PENGUIN_FALLS: nFile = 20; break;
         case 5:  nFile = 22; break;     // Bethpage Black
         case 8:  nFile = 14; break;     // Bay Hill Club

@@ -715,7 +715,7 @@ static void SpeedGolf_TradeEventPoints(int nPlayer, int nEvent) {
     }
 }
 
-// A shot has come to rest (SpeedGolf_RunUpdate, ball state 1, or 5 out of bounds). First a return
+// A shot has come to rest (SpeedGolf_RunUpdate), or gone out of bounds. First a return
 // to the shot state that mode 7 deferred (nSGFlags bit 20) happens once gSpeedGolfCanSwitchToShot
 // allows. The stroke is counted. Out of bounds (GM_CheckForBallOOB) the ball is dropped from a
 // lateral hazard (SURFCLASS_WATER_e) or replaced, the run flag, arrow, tip and prompt are cleared and
@@ -1072,7 +1072,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
 
 // Golfer states 12 and 24 (the shot and the run), update. Mode 7 first gives event 0 to the first
 // shot to fly on the hole and event 38 to a replay's first shot from the tee. The ball moves
-// (GM_SimulateBallMovement). When it comes to rest (ball state 1, or 5 out of bounds)
+// (GM_SimulateBallMovement). When it comes to rest or goes out of bounds
 // SpeedGolf_OnBallAtRest counts the stroke. Holed in mode 7: the shot's length and the hole's
 // result are scored (SpeedGolfPoints_ScoreHoledShotLength, SpeedGolfPoints_ScoreHoleResult), event
 // 29 for a replay holed while the other still plays, event 37 for fewer strokes than the other; the
@@ -1125,8 +1125,9 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
         }
     }
     GM_SimulateBallMovement(nPlayer);
-    if (gPlayers[nPlayer].ball.nState == 0) {
-    } else if (gPlayers[nPlayer].ball.nState == 1 || gPlayers[nPlayer].ball.nState == 5) {
+    if (gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallDead_e) {
+    } else if (gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallWaiting_e
+        || gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
         if (!SpeedGolf_OnBallAtRest(nPlayer)) {
             if (GM_GetModeType() == GM_SpeedGolfPoints_mode && (s8)GOLFERSTATE_GetCurrentState(nOther)
                 == GS_SPEED_GOLF_HOLE_OVER) {
@@ -1169,8 +1170,9 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
                 }
                 if ((gPlayers[nOther].nSGFlags & 8) || (gPlayers[nPlayer].nSGFlags & 0x10)) {
                     GOLFERSTATE_Set(GS_SPEED_GOLF_HOLE_OVER, (u8)nPlayer);
-                    if (gPlayers[nOther].ball.nState != 2 && gPlayers[nOther].ball.nState != 3 &&
-                        gPlayers[nOther].ball.nState != 4) {
+                    if (gPlayers[nOther].ball.nState != PHYSICS_BALLSTATE_BallFlying_e
+                        && gPlayers[nOther].ball.nState != PHYSICS_BALLSTATE_BallRollingAndSlipping_e
+                        && gPlayers[nOther].ball.nState != PHYSICS_BALLSTATE_BallPureRolling_e) {
                         GOLFERSTATE_Set(GS_SPEED_GOLF_HOLE_OVER, (u8)nOther);
                     }
                     return;
@@ -1209,9 +1211,9 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
             }
             pBall = &p->ball;
             if (!Ter_PointInOOBNetwork(pBall->vPos)) {
-                gPlayers[nPlayer].ball.nState = 5;
+                gPlayers[nPlayer].ball.nState = PHYSICS_BALLSTATE_BallOutOfBounds_e;
             }
-            if (gPlayers[nPlayer].ball.nState == 5) {
+            if (gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e) {
                 GM_ReplaceOOBBall(nPlayer);
                 if (gSpeedGolfCanSwitchToShot) {
                     GOLFERSTATE_Switch(GS_PRE_SHOT, nPlayer);
@@ -1220,7 +1222,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
                     gPlayers[nPlayer].nSGFlags |= 0x100000;
                 }
             } else {
-                gPlayers[nPlayer].ball.nState = 0;
+                gPlayers[nPlayer].ball.nState = PHYSICS_BALLSTATE_BallDead_e;
                 Mem_cpy(&p->estimatedBall, pBall, sizeof(Ball));
                 nPar = GM_GetCurrentHolePar();
                 if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e) {
@@ -1387,7 +1389,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
 
                     ? fToPlace
                     : (f32)Math_Sqrt(vDir[0] * vDir[0] + vDir[2] * vDir[2]);
-        if (gPlayers[nPlayer].ball.nState == 0) {
+        if (gPlayers[nPlayer].ball.nState == PHYSICS_BALLSTATE_BallDead_e) {
             if (fDist < 5.0f) {
                 LLMath_CopyVec(pBall->vPos, p->Pos);
                 gPlayers[nPlayer].nSGFlags &= ~PLAYER_SG_RUNNING;
@@ -1406,9 +1408,9 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
             if (!PLR_IsAIPlayer(nPlayer)) {
                 if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
                     & Input_uiMap(INPUT_DROP_BALL, 0)) {
-                    if (gPlayers[nPlayer].ball.nState != 1) {
+                    if (gPlayers[nPlayer].ball.nState != PHYSICS_BALLSTATE_BallWaiting_e) {
                         Physics_DropBall(pBall, gBallDropSpot[nPlayer]);
-                        gPlayers[nPlayer].ball.nState = 1;
+                        gPlayers[nPlayer].ball.nState = PHYSICS_BALLSTATE_BallWaiting_e;
                     }
                 } else {
                     SpeedGolf_ShowStopBallPrompt(gPlayers[nPlayer].nUISlot, 1);
@@ -1670,7 +1672,7 @@ static void SpeedGolf_HoleOverUpdate(int nPlayer) {
         GM_EndOfGolferTurn(nPlayer);
         nOther = nPlayer ? 0 : 1;
         if ((s8)GOLFERSTATE_GetCurrentState(nOther) != GS_SPEED_GOLF_HOLE_OVER
-            && gPlayers[nOther].ball.nState == 0) {
+            && gPlayers[nOther].ball.nState == PHYSICS_BALLSTATE_BallDead_e) {
             gPlayers[nOther].nSGFlags |= 8;
             gPlayers[nPlayer].nSGFlags |= 8;
             GM_EndOfGolferTurn(nPlayer);

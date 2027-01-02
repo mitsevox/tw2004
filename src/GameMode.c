@@ -324,7 +324,7 @@ u8 GM_CheckForBallOOB(int nPlayer) {
     }
     gPlayers[nPlayer].lastShotOB = 0;
     if (bOut || bDrop) {
-        gPlayers[nPlayer].ball.nState = 0;
+        gPlayers[nPlayer].ball.nState = PHYSICS_BALLSTATE_BallDead_e;
         if (bOut || (bDrop && (pSurf->flags & MATERIAL_PENALTY))) {
             gPlayers[nPlayer].lastShotOB = 1;
             gPlayers[nPlayer].OBCount++;
@@ -845,7 +845,7 @@ void GM_GolferConcede_Hole(int nPlayer) {
     gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
     gPlayers[nPlayer].strokes[gpGame->nCurHole] = 999;
     p->putts[gpGame->nCurHole] = 999;
-    gPlayers[nPlayer].ball.nState = 0;
+    gPlayers[nPlayer].ball.nState = PHYSICS_BALLSTATE_BallDead_e;
     if (GM_GetModeType() != GM_Stableford_mode) {
         nPlayers = gNumPlayersSetUp;
         n = 0;
@@ -858,7 +858,7 @@ void GM_GolferConcede_Hole(int nPlayer) {
             for (i = 0; i < nPlayers; i++) {
                 if (i != nPlayer) {
                     PLAYER(i)->ball.nLie = LIE_INCUP_e;
-                    PLAYER(i)->ball.nState = 0;
+                    PLAYER(i)->ball.nState = PHYSICS_BALLSTATE_BallDead_e;
                 }
             }
         }
@@ -1136,8 +1136,9 @@ void GM_SimulateBallMovement(int nPlayer) {
     if (gSession.nSplitScreen == 0 && gSession.fFrameTime > 0.0f) {
         Physics_SetSimulating(1);
         Physics_SetSimFullCup(1);
-        while (gPlayers[nPlayer].estimatedBall.nState != 1 && gPlayers[nPlayer].estimatedBall.nState != 5 &&
-               gPlayers[nPlayer].estimatedBall.nState != 0 && fBudget > 0.1f) {
+        while (gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallWaiting_e
+            && gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallOutOfBounds_e
+            && gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e && fBudget > 0.1f) {
             t0 = TI_sReadCounter(TI_COUNTER_REALTIME);
             Physics_Simulate(&gPlayers[nPlayer].estimatedBall, 20);
             fMs = 1000.0f * TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), t0);
@@ -1150,8 +1151,9 @@ void GM_SimulateBallMovement(int nPlayer) {
                     fBudget = 0.0f;
                 }
             }
-            if (gPlayers[nPlayer].estimatedBall.nState == 1 || gPlayers[nPlayer].estimatedBall.nState == 5 ||
-                gPlayers[nPlayer].estimatedBall.nState == 0) {
+            if (gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
+                || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e
+                || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e) {
                 if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
                     EVENT_Trigger(nPlayer, 0x3C, 0, -1);
                     Emotion_PostShotUpdate(nPlayer, 1);

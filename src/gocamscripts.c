@@ -1878,8 +1878,9 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
 
     vec4flt_Copy3(gPlayers[nPlayer].bouncePos, vTarget);
     if (gSession.nSplitScreen == 0
-        && (gPlayers[nPlayer].estimatedBall.nState == 0 || gPlayers[nPlayer].estimatedBall.nState == 1
-            || gPlayers[nPlayer].estimatedBall.nState == 5)) {
+        && (gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e
+            || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
+            || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e)) {
         vec4flt_Copy3(gPlayers[nPlayer].estimatedBall.vPos, pScript->vLandingEstimate);
         return;
     }
@@ -1895,7 +1896,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
         pBall = &gPlayers[nPlayer].ball;
     }
     vec4flt_Copy3(pBall->vPos, vPos);
-    if (pBall->nState == 2) {
+    if (pBall->nState == PHYSICS_BALLSTATE_BallFlying_e) {
         vec4flt_Copy3(pBall->vVel, vVel);
         if (0.0f != vVel[0] || 0.0f != vVel[1] || 0.0f != vVel[2]) {
             if (vVel[1] >= 0.0f) {

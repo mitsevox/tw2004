@@ -1302,7 +1302,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 22; break;
                 }
                 break;
-            case 9:
+            case COURSE_PREDATOR:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 23; break;
                 case 6: nItem = 24; break;
@@ -1600,7 +1600,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case 12:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +10];
         break;
-    case 9:
+    case COURSE_PREDATOR:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +11];
         break;
     case COURSE_TIGERS_DREAM_18:

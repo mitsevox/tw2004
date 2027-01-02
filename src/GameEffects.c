@@ -605,7 +605,7 @@ u8 GameEffects_SimulateBall(int playerID) {
 // The player can no longer put spin on the ball, so the predicted ball starts over from the real one.
 void GameEffects_SpinWindowDone(int playerID) {
     Player* pPlayer = &gPlayers[playerID];
-    if (!gSession.bReplay || pPlayer->estimatedBall.nState != 0) {
+    if (!gSession.bReplay || pPlayer->estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e) {
         Mem_cpy(&pPlayer->estimatedBall, &pPlayer->ball, sizeof(Ball));
         pPlayer->estimatedBall.nPlayer = -1;
     }

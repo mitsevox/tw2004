@@ -26,7 +26,7 @@ typedef enum Lie_t {
     LIE_MAX_e = 18
 } Lie_t;
 
-// Ball->nState. State 5 is also where water leaves the ball.
+// Ball->nState. PHYSICS_BALLSTATE_BallOutOfBounds_e is also where water leaves the ball.
 typedef enum physicsBallState_t {
     PHYSICS_BALLSTATE_BallDead_e = 0,
     PHYSICS_BALLSTATE_BallWaiting_e = 1,
