@@ -66,7 +66,7 @@ GameMode_SkillZoneBase.c	done	038c2e14	claude-review
 GameMode_SkillZoneCapture.c	done	91c708b7	claude-review
 GameMode_SkillZoneHorse.c	done	1386b4de	claude-review
 GameMode_SkillZoneTarget.c	done	b7762153	claude-review
-GameMode_SkillZoneTargetToTarget.c	done	d822f5b6	claude-review
+GameMode_SkillZoneTargetToTarget.c	done	d4a2489f	claude-review
 GameMode_SkillZoneTimed.c	done	623c6c24	claude-review
 GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
