@@ -63,11 +63,12 @@ typedef enum ShotType_t {
     SHOT_TYPES_MAX_e = 8
 } ShotType_t;
 
-// Player.stance: the trajectory of the shot (gTrajLoft, Ball.c, has each one's extra loft).
+// Player.stance: the trajectory of the shot (gStanceLoft, Physics.c, has each one's extra loft).
 typedef enum ShotStance_t {
     STANCE_LOW = 0,
     STANCE_NORMAL = 1,
-    STANCE_HIGH = 2
+    STANCE_HIGH = 2,
+    STANCE_NUM_STANCES
 } ShotStance_t;
 
 typedef enum PhysicsMishitType {

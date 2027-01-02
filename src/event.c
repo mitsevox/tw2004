@@ -110,7 +110,7 @@ static void EVENT_PracticeSwing(int nPlayer, int nEvent, void* pData, int nArg) 
     }
 }
 
-// Event 10 (Ball.c: the ball is struck), only for the real ball (nArg 1; 0 is the AI's simulated
+// Event 10 (Physics.c: the ball is struck), only for the real ball (nArg 1; 0 is the AI's simulated
 // ball): in the demo (SESSION_DEMO_SETUP) of mode 26 the demo's timer restarts
 // (DEMO_ResetE3DemoTiming); then the mode's ball-hit hook (gpGame->pfnHitBall), the lessons (their
 // crowd sound), what the swing throws up (PsBallFx_HitBall), SitDev starts watching the ball
@@ -341,7 +341,7 @@ static void EVENT_Idle(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 28 (Ball.c: the ball tops its arc), only for the real ball (nArg 1) and unless a lesson
+// Event 28 (Physics.c: the ball tops its arc), only for the real ball (nArg 1) and unless a lesson
 // blocks it: CAMEVENT_TOP_OF_ARC for the player's view (CameraController_PostEvent), the
 // golfer's emotion (Emotion_PostBallEvent), and CharacterState_SetSKAState with 13 on the golfer's
 // character, which that function ignores.
@@ -355,7 +355,7 @@ static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 29 (Ball.c: the ball's first bounce), only for the real ball (nArg 1): a commentary situation
+// Event 29 (Physics.c: the ball's first bounce), only for the real ball (nArg 1): a commentary situation
 // event unless a lesson blocks it, CAMEVENT_FIRST_BOUNCE for the player's view, the golfer's
 // emotion (Emotion_PostBallEvent), then EVENT_FirstBounceOnline for an online player,
 // EVENT_FirstBounceDefault otherwise (both empty), and the spin asked for with the stick
@@ -397,7 +397,7 @@ static void EVENT_NonFirstBounce(int nPlayer, int nEvent, void* pData, int nArg)
     }
 }
 
-// Event 31 (Ball.c: the last bounce the spin can still act on), only for the real ball (nArg 1):
+// Event 31 (Physics.c: the last bounce the spin can still act on), only for the real ball (nArg 1):
 // CAMEVENT_LAST_SPIN_BOUNCE for the player's view, the spin window closed and the boost display hidden.
 static void EVENT_LastBounceForSpinna(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
@@ -408,7 +408,7 @@ static void EVENT_LastBounceForSpinna(int nPlayer, int nEvent, void* pData, int 
     }
 }
 
-// Event 32 (Ball.c: the ball comes to rest), only for the real ball (nArg 1): Gaud_BallStopped,
+// Event 32 (Physics.c: the ball comes to rest), only for the real ball (nArg 1): Gaud_BallStopped,
 // a commentary situation event unless a lesson takes the event (a lesson judges the shot here),
 // then EVENT_BallStopOnline for an online player, EVENT_BallStopDefault otherwise
 // (both empty).
@@ -426,7 +426,7 @@ static void EVENT_BallStop(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 33 (Ball.c: the ball drops in the cup), only for the real ball (nArg 1):
+// Event 33 (Physics.c: the ball drops in the cup), only for the real ball (nArg 1):
 // CAMEVENT_IN_HOLE for the player's view, the golfer's emotion, Gaud_BallInCup and a commentary
 // situation event.
 static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
@@ -440,7 +440,7 @@ static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 34 (Ball.c: the ball is out of bounds), only for the real ball (nArg 1) and unless a lesson
+// Event 34 (Physics.c: the ball is out of bounds), only for the real ball (nArg 1) and unless a lesson
 // takes the event (a lesson judges the shot here): CAMEVENT_OUT_OF_BOUNDS for the player's view and
 // a commentary situation event.
 static void EVENT_OutOfBounds(int nPlayer, int nEvent, void* pData, int nArg) {
@@ -454,33 +454,33 @@ static void EVENT_OutOfBounds(int nPlayer, int nEvent, void* pData, int nArg) {
 
 static void Collision(int nPlayer, int nEvent, void* pData, int nArg);
 
-// Event 35 (Ball.c: the ball lands on the ground): Collision.
+// Event 35 (Physics.c: the ball lands on the ground): Collision.
 static void EVENT_Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     Collision(nPlayer, nEvent, pData, nArg);
 }
 
-// Event 36 (Ball.c: the ball hits a course object): Collision.
+// Event 36 (Physics.c: the ball hits a course object): Collision.
 static void EVENT_CollisionObject(int nPlayer, int nEvent, void* pData, int nArg) {
     Collision(nPlayer, nEvent, pData, nArg);
 }
 
-// Event 37 (Ball.c: the ball hits a surface with flag 0x10, a tree): Collision.
+// Event 37 (Physics.c: the ball hits a surface with flag 0x10, a tree): Collision.
 static void EVENT_CollisionTree(int nPlayer, int nEvent, void* pData, int nArg) {
     Collision(nPlayer, nEvent, pData, nArg);
 }
 
-// Event 38 (Ball.c: the ball hits the flagstick, SURFACE_FLAGSTICK): Collision.
+// Event 38 (Physics.c: the ball hits the flagstick, SURFACE_FLAGSTICK): Collision.
 static void EVENT_CollisionPin(int nPlayer, int nEvent, void* pData, int nArg) {
     Collision(nPlayer, nEvent, pData, nArg);
 }
 
-// Event 73 (Ball.c: the look-ahead ball, Player.estimatedBall, first lands): queues a commentary
+// Event 73 (Physics.c: the look-ahead ball, Player.estimatedBall, first lands): queues a commentary
 // situation event.
 static void EVENT_EstimatedBallFirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE);
 }
 
-// Event 39 (Ball.c: the ball hit a world object), for the real and the simulated ball alike: when
+// Event 39 (Physics.c: the ball hit a world object), for the real and the simulated ball alike: when
 // ball.pHitActor is set, the game mode's hook gets the object's nActorId (gpGame->pfnCollisionActor)
 // and Gaud_BallHitMetalTarget plays.
 static void EVENT_CollisionActor(int nPlayer, int nEvent, void* pData, int nArg) {

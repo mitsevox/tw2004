@@ -1,4 +1,4 @@
-// ball.h: the ball and the ground it lies on. The Ball struct and Ball.c's physics, the surface
+// ball.h: the ball and the ground it lies on. The Ball struct and Physics.c's physics, the surface
 // types, the current hole's terrain data (its pins and tees) and the terrain queries
 // (GoTerrainCollision.c) that other files call. Players are in golfer.h, which includes this file.
 
@@ -148,35 +148,31 @@ typedef struct TGD_TerrainInfo {
 
 // A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.estimatedBall hold one each.
 typedef struct Ball {
-    f32  vPos[3];               // 0x00  where the ball is
-    u8   unkC[4];
-    f32  vPrev[3];              // 0x10  position last step
-    u8   unk1C[4];
-    f32  vVel[3];               // 0x20
-    f32  fUnreadVelocityW;      // 0x2C  only ever set to 0
-    f32  vSpin[3];              // 0x30
-    f32  fUnreadSpinW;          // 0x3C  only ever set to 0
-    f32  vStart[3];             // 0x40  where the shot started
-    u8   unk4C[4];
-    f32  fSpeed;                // 0x50
-    f32  fHeight;               // 0x54  height above the ground now (Physics_GetBallAltitude)
-    f32  fSpinX;                // 0x58  spin input x 15
-    f32  fSpinY;                // 0x5C
-    f32  fClosest;              // 0x60  closest approach to the pin so far
-    s32  nState;                // 0x64  physicsBallState_t: 0 dead, 1 waiting, 2 flying, 3/4 rolling, 5 out
-                                //       (OB or water)
-    s32  nLie;                  // 0x68  Lie_t: 12 in the cup, 16 out of bounds (also water here)
-    s32  nLieAngle;             // 0x6C  the UI can ask it (message 19,
+    f32  vPos[4];               // 0x00  where the ball is, in yards
+    f32  vPrev[4];              // 0x10  position last step
+    f32  vVel[4];               // 0x20  its velocity, in inches a tick (1/60 s)
+    f32  vSpin[4];              // 0x30  its spin, in radians a tick: the axis, as long as the spin is fast
+    f32  vStart[4];             // 0x40  where the shot started
+    f32  fSpeed;                // 0x50  yards a second; 0 when it is at rest or out of play
+    f32  fHeight;               // 0x54  height above the ground in the air, 0 while it rolls
+                                //       (Physics_GetBallAltitude)
+    f32  sideSpinOverride;      // 0x58  the spin the player put in for the first bounce, -15..15: to the
+    f32  forwardSpinOverride;   // 0x5C  side and forward (Physics_SetSpin); both 0: the strike's own
+    f32  fClosest;              // 0x60  closest approach to the pin this shot, in yards
+    s32  nState;                // 0x64  a physicsBallState_t
+    s32  nLie;                  // 0x68  a Lie_t
+    s32  nLieAngle;             // 0x6C  the UI can ask for it (message 19,
                                 //       GM_vGetPlayerCurrentLieAngle); only ever set to 0
     f32  fLieModifier;          // 0x70  the random lie quality (Physics_SetLie: up to +- the surface's
                                 //       impactV_Modifier, less with LUCK), added to its impactV at launch
-    s32  nSurface;              // 0x74  surface type under the ball (a row of gSurfaceTypes)
+    s32  nSurface;              // 0x74  surface type under the ball (a SURFACE_*); -1 in the air
+                                //       with no ground under it
     s32  nStartSurface;         // 0x78  surface at the start of the shot
-    TGD_TerrainInfo* pCourse;        // 0x7C
+    TGD_TerrainInfo* pCourse;   // 0x7C  the hole's terrain (Ter_GetTGD)
     s32  nCollideCount;         // 0x80  collisions since it was last hit, thrown or let fall
                                 //       (Physics_HandleCollision counts them); Physics_DropBall, which
                                 //       sets it on the ground, does not clear it
-    s32  nSolidCollideCount;    // 0x84
+    s32  solidCollideCount;     // 0x84  those on a surface whose restitution is not negative
     const TGD_MaterialInfo* pHitSurface;  // 0x88  what it last hit
     TGD_ObjectInstanceInfo* pHitObject;   // 0x8C  the object it last hit
     struct DynObj* pHitActor;   // 0x90  the dynamic object it last hit
@@ -191,12 +187,12 @@ typedef struct Ball {
                                 //       (event 0x1F); 1 from the start for a putt
     u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot
     u8   unk9D[0xA0 - 0x9D];
-    f32  vFirstSandPos[3];      // 0xA0  where it first landed in sand
+    f32  firstSandPosition[3];  // 0xA0  where it first landed in sand
     f32  fTicksWithoutGround;   // 0xAC  ticks spent with no ground under a rolling ball
-    f32  fFirstSandVMag;        // 0xB0  how hard it landed there (sqrt of Physics_HandleCollision's
+    f32  firstSandVMag;         // 0xB0  how hard it landed there (sqrt of Physics_HandleCollision's
                                 //       result)
-    f32  fLastDistFromInitShotPos; // 0xB4  distance from the start at the last stall check
-    f32  fTimeSinceLastCheck;   // 0xB8  time since the last stall check
+    f32  lastDistFromInitShotPos;  // 0xB4  distance from the start at the last stall check
+    f32  timeSinceLastCheck;    // 0xB8  time since the last stall check
 } Ball;
 LAYOUT_ASSERT(Ball, 0xBC);
 
@@ -402,7 +398,7 @@ u8   Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f3
                                  const TGD_MaterialInfo** pSurfaceInfo,
                                  TGD_ObjectInstanceInfo** pSurfaceObject);
 
-// ---- the ball (Ball.c) ----------------------------------------------------------------------
+// ---- the ball (Physics.c) -------------------------------------------------------------------
 
 // How wet the turf is (Physics_SetWetScaleByType), from slow to fast. Nothing sets the two above dry.
 enum {
@@ -412,20 +408,14 @@ enum {
     TURF_NUM_SETTINGS = 5
 };
 
-// One club's carry for a shot kind, in yards: fDist[0] at power 0.1 up to fDist[10] at 1.1
-// (fDist[9], full power, is the club's reach). Ball.c's gClubRows1..7 hold one per club, 0..24.
-typedef struct ClubRow {
-    f32 fDist[11];
-} ClubRow;
+#define BALL_GRAVITY 0.10717f   // what a tick (1/60 s) of gravity adds to a fall, in inches a tick
 
-void Physics_SetSimulating(u8 bOn);        // rehearsals and look-aheads: no sounds, effects or tree roll
-void Physics_SetSimFullCup(u8 b);
-f32  Physics_EstimatePuttPower(f32 fDist);            // putt power for a distance
-f32  Physics_EstimateShotDistance100(int nKind, int nClub); // a club's table reach for a shot kind
-// chip power from the ball's lie
-f32  Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub);
-f32  Physics_GetLiePowerPercentage(Ball* pBall);          // the ball's fLieModifier + its surface's
-                                                          // impactV; 1 without either
+void Physics_SetSimulating(u8 bOn);             // the balls moved from now on are rehearsals, or not
+void Physics_SetSimFullCup(u8 bOn);             // rehearsals feel the cup as a real ball does, or not
+f32  Physics_EstimatePuttPower(f32 targetDistance);             // the power for a putt of so many yards
+f32  Physics_EstimateShotDistance100(int whichShot, int whichClub);     // a club's carry at full power
+f32  Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub);
+f32  Physics_GetLiePowerPercentage(Ball* pBall);    // the share of a shot's speed the lie leaves
 void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);
 void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
                         f32* pA, f32* pB);

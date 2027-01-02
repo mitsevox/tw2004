@@ -974,7 +974,7 @@ config.libs = [
             Object(Matching, "GoAnimalActors.c"),
             Object(Matching, "GoTerrainCollision.c"),
             Object(Matching, "MaterialTypes.c"),
-            Object(Matching, "Ball.c"),
+            Object(Matching, "Physics.c"),
             Object(Matching, "Wind.c"),
             Object(Matching, "LLPictInt.c"),
             Object(Matching, "user.c"),

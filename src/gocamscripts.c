@@ -1899,7 +1899,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
         vec4flt_Copy3(pBall->vVel, vVel);
         if (0.0f != vVel[0] || 0.0f != vVel[1] || 0.0f != vVel[2]) {
             if (vVel[1] >= 0.0f) {
-                fRise = pBall->vVel[1] / 0.10717f;
+                fRise = pBall->vVel[1] / BALL_GRAVITY;
                 LLMath_Normalize3(vVel, vStep);
                 Vec3_Scale(fRise, vStep, vUp);
                 Vec3_Add(vPos, vUp, vPos);

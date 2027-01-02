@@ -925,11 +925,16 @@ The fixes that come up most often. Each points to its full entry below.
   hi) { if (x < lo) return lo; if (x > hi) return hi; return x; }` used as the call's argument.
 - **[verified] An inline accessor changes integer registers.** Reading `pRow->fDist[i]`
   directly swapped two integer registers; the same reads through a one-line
-  `static inline f32 ClubRow_Dist(ClubRow*, int)` matched (`fn_80050F88`, found by the permuter).
-  When only integer registers around an array read are off, try an accessor.
+  `static inline` accessor matched (`Physics_EstimateShotPower`, found by the permuter), and so do two
+  plain locals, `minDistance = pRow[i - 1]; maxDistance = pRow[i];`. When only integer registers
+  around an array read are off, try locals, then an accessor.
+- **[verified] An inline helper with early returns replaces a `goto` between two switches.** In
+  `Physics_GetShotData` the inner switch's other clubs run the outer `default:` code. As a helper
+  whose cases store through a pointer and `return`, the inner switch has no default and falls into
+  the outer one; a helper that returns the value put it in another float register.
 - **[verified] Repeated small expressions can be inline helpers.** `(f32)(1 - pBall->n84)`, used
   twice, matched as a one-line `static inline` (`Ball_SpinKeep`, `fn_800539F8`); a value scaled
-  in place (`x = pBall->fSpinX; x *= k;`) matched where `pBall->fSpinX * k` did not.
+  in place (`x = pBall->sideSpinOverride; x *= k;`) matched where `pBall->sideSpinOverride * k` did not.
 - **[observed] `mr r0, r3; ...; mr rN, r0` around a call's result** (the value passing through r0
   before its home register) is the mark of an inlined helper's return value. Seen in SW_vUIUpdateIK with
   the unexplained `beq L; b L` pairs there; a bool or void inline helper did not reproduce them.

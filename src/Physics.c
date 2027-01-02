@@ -1,8 +1,6 @@
-// Ball.c: the ball's flight, bounce and roll, the shot tables that turn club, shot kind and power into
-// a launch, the drop and the course settings (turf, green, fairway, rough). Units are yards and
-// seconds. Many constants are inches or miles per hour converted to yards (INCHES, MPH). The cup is
-// real geometry: the ball is holed when it is on a cup surface (the cup classes, or SURFACE_FLAGSTICK
-// within 2 yd of the pin) more than 2 in (rolling) or 2.5 in (landing) below the pin.
+// Physics.c: the ball's physics. What a strike gives the ball (club, shot kind, power, lie), then its
+// flight, bounce and roll in ticks of 1/60 s, the cup, the drop and the course's speed settings. A ball's
+// position is in yards, its velocity in inches a tick and its spin in radians a tick.
 
 #include "golfer.h"
 #include "physics.h"
@@ -15,40 +13,28 @@
 #define INCHES(x) ((x) / 36.0f)                  // inches to yards
 #define MPH(x)    ((x) * (1760.0f / 3600.0f))    // miles per hour to yards per second
 
-#define BALL_RADIUS  INCHES(0.924f)   // 1.1 x a real ball's 0.84 in
-#define CUP_DIAMETER 0.10717f         // 3.86 in (a real cup is 4.25)
+#define BALL_RADIUS INCHES(0.924f)    // 1.1 x a real ball's (gRealBallRadiusInches)
 
-static void   Physics_StopBall(Ball* pBall);
-static void   Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface);
-static void   Physics_QuickSimulate(Ball* pBall, f32 fTicks);
-static void   Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
-static u8     Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
-                                               s32* pSurface);
-static u8     Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
-                                  int stance, f32* pA, f32* pB, f32* pVel, f32* pSpin);
+#define SHOT_NUM_POWERS 11            // powers in a club's row of a distance table: 0.1 to 1.1
+#define PUTT_NUM_POWERS 23            // powers in the putt table: 0 to 1.1
 
-// ---- the club and shot tables -----------------------------------------------------------------
-// Shot kinds are ShotType_t (0 putt, 1 full swing, 2 chip, 3 pitch, 4 punch, 5 flop, then 6 and 7);
-// clubs are Club_t (0..24 the bag, 25 the putter). Speeds are launch speeds before
-// Physics_GetShotData's scaling, angles are in degrees.
-
-// Per shot kind: launch speed x, launch angle +, spin x.
-const f32 gKindSpeed[SHOT_TYPES_MAX_e] = {
+// Per shot kind (ShotType_t): what its strike, loft and spin differ by from the club's own.
+const f32 gShotTypeSpeedScale[SHOT_TYPES_MAX_e] = {
     1.0f, 1.148f, 0.5f, 0.58f, 1.15f, 0.4f, 0.85f, 0.4f
 };
-const f32 gKindLoft[SHOT_TYPES_MAX_e] = {
+const f32 gShotTypeLoft[SHOT_TYPES_MAX_e] = {
     0.0f, 0.0f, DEG(-4.0f), DEG(10.0f), DEG(-6.0f), DEG(17.0f), DEG(4.0f), DEG(26.0f)
 };
-const f32 gKindSpin[SHOT_TYPES_MAX_e] = {
+const f32 gShotTypeSpinScale[SHOT_TYPES_MAX_e] = {
     1.0f, 1.0f, 1.0f, 1.0f, 1.5f, 0.01f, 1.0f, 1.0f
 };
 
-// Per stance (low, normal, high): the degrees added to the launch angle.
-const f32 gTrajLoft[3] = {
+// Per stance (ShotStance_t): the degrees added to the loft.
+const f32 gStanceLoft[STANCE_NUM_STANCES] = {
     DEG(-5.0f), 0.0f, DEG(5.0f)
 };
 
-// Per club: launch speed.
+// Per club: how hard it strikes the ball (Physics_CalcClubImpact).
 const f32 gClubSpeed[CLUB_MAX_e] = {
     0.5049f, 0.4977f, 0.4927f, 0.4902f, 0.4873f, 0.4845f, 0.449f, 0.415f, 0.392f,  // drivers 1-6, 3/5/7 wood
     0.37f, 0.356f, 0.342f, 0.329f, 0.319f, 0.312f, 0.308f, 0.303f, 0.301f,         // irons 1-9
@@ -56,7 +42,7 @@ const f32 gClubSpeed[CLUB_MAX_e] = {
     0.0471f                                                                        // putter
 };
 
-// Per club: launch angle (the loft).
+// Per club: its loft.
 const f32 gClubLoft[CLUB_MAX_e] = {
     DEG(6.0f),    // driver 1
     DEG(7.0f),    // driver 2
@@ -86,8 +72,7 @@ const f32 gClubLoft[CLUB_MAX_e] = {
     0.0f          // putter
 };
 
-// Per club: its step down the bag (a punch loses 0.01 speed and 0.8 degrees of loft per step; a
-// lie's lost speed comes back 1.25% per step).
+// Per club: its step down the bag from the drivers, for what changes with the club's length.
 const s32 gClubStep[CLUB_MAX_e] = {
     0, 0, 0, 0, 0, 0, 1, 2, 3,     // drivers 1-6, 3/5/7 wood
     4, 5, 6, 7, 8, 9, 10, 11, 12,  // irons 1-9
@@ -95,7 +80,7 @@ const s32 gClubStep[CLUB_MAX_e] = {
     0                              // putter
 };
 
-// Per club: launch angle and speed for a chip (5 iron and up only).
+// Per club: its loft and how hard it strikes the ball in a chip. Only the 5 iron to the wedges chip.
 const f32 gChipLoft[CLUB_MAX_e] = {
     0.0f,         // driver 1
     0.0f,         // driver 2
@@ -131,7 +116,7 @@ const f32 gChipSpeed[CLUB_MAX_e] = {
     0.0f                                                             // putter
 };
 
-// Per club: spin.
+// Per club: the share of the strike along the face that spins the ball.
 const f32 gClubSpin[CLUB_MAX_e] = {
     0.87f, 0.87f, 0.87f, 0.87f, 0.87f, 0.87f, 0.85f, 0.825f, 0.8f,  // drivers 1-6, 3/5/7 wood
     0.84f, 0.76f, 0.69f, 0.63f, 0.58f, 0.54f, 0.5f, 0.46f, 0.43f,   // irons 1-9
@@ -139,314 +124,327 @@ const f32 gClubSpin[CLUB_MAX_e] = {
     0.0f                                                            // putter
 };
 
-// Putt distance (yards, medium green) at power 0, 0.05 .. 1.1, and its scale by gTurfSpeed.
-const f32 gPuttDist[23] = {
+// How far a putt rolls, in yards, at power 0, 0.05 ... 1.1 on dry turf, and the scale for each wetness
+// of the turf (gTurfSetting).
+const f32 gPuttDistances[PUTT_NUM_POWERS] = {
     0.0f, 0.11f, 0.43f, 0.97f, 1.73f, 2.71f, 3.91f, 5.32f, 6.96f, 8.81f, 10.88f, 13.09f,
     15.59f, 18.3f, 21.24f, 24.39f, 27.77f, 31.35f, 35.16f, 39.19f, 43.43f, 47.75f, 52.42f
 };
-const f32 gPuttSpeedScale[TURF_NUM_SETTINGS] = {
+const f32 gPuttDistanceScale[TURF_NUM_SETTINGS] = {
     0.606f, 0.65f, 1.0f, 1.3f, 1.82f
 };
 
-// Carry by power (ClubRow), one table per shot kind 1..7 (Physics_GetShotTableAndSurfaceID).
-// Kind 1, the full swing.
-const ClubRow gClubRows1[25] = {
-    {{15.1f, 46.1f, 78.9f, 112.2f, 147.3f, 184.1f, 220.9f, 254.3f, 283.7f, 309.7f, 333.5f}},  // driver 1
-    {{14.8f, 45.6f, 78.7f, 112.7f, 148.6f, 186.0f, 221.8f, 254.6f, 282.7f, 307.8f, 331.4f}},  // driver 2
-    {{14.6f, 45.3f, 78.7f, 113.1f, 149.7f, 187.5f, 222.8f, 254.0f, 281.1f, 305.9f, 329.5f}},  // driver 3
-    {{14.4f, 45.3f, 79.0f, 114.3f, 151.6f, 189.3f, 223.5f, 253.5f, 279.6f, 304.1f, 327.7f}},  // driver 4
-    {{14.3f, 45.0f, 78.7f, 114.3f, 151.6f, 188.8f, 222.7f, 251.9f, 277.9f, 302.1f, 325.8f}},  // driver 5
-    {{14.2f, 44.6f, 78.4f, 114.2f, 151.4f, 188.5f, 221.8f, 250.3f, 276.0f, 299.8f, 324.3f}},  // driver 6
-    {{12.4f, 39.8f, 70.7f, 103.2f, 137.0f, 171.9f, 204.8f, 233.9f, 259.7f, 282.9f, 305.0f}},  // 3 wood
-    {{10.7f, 35.5f, 63.9f, 94.6f, 126.3f, 158.5f, 189.3f, 216.9f, 241.1f, 263.2f, 283.9f}},  // 5 wood
-    {{9.6f, 32.1f, 59.4f, 88.6f, 119.0f, 149.0f, 177.0f, 201.7f, 223.4f, 243.7f, 263.2f}},  // 7 wood
-    {{8.5f, 29.0f, 54.5f, 81.9f, 110.4f, 138.9f, 165.4f, 188.8f, 209.3f, 228.5f, 246.3f}},  // 1 iron
-    {{7.9f, 26.9f, 51.2f, 77.2f, 104.4f, 131.4f, 157.0f, 179.7f, 200.1f, 218.6f, 236.1f}},  // 2 iron
-    {{7.3f, 24.7f, 47.6f, 72.4f, 98.2f, 123.8f, 148.3f, 170.4f, 190.2f, 208.4f, 225.6f}},  // 3 iron
-    {{6.7f, 22.6f, 44.2f, 67.5f, 92.0f, 116.3f, 139.6f, 161.0f, 180.2f, 198.1f, 214.9f}},  // 4 iron
-    {{6.1f, 20.8f, 41.0f, 63.3f, 86.5f, 109.7f, 131.9f, 152.5f, 171.3f, 188.6f, 204.6f}},  // 5 iron
-    {{5.7f, 19.2f, 38.1f, 59.2f, 81.2f, 103.1f, 124.2f, 144.0f, 161.9f, 178.8f, 193.9f}},  // 6 iron
-    {{5.2f, 17.8f, 35.4f, 55.5f, 76.4f, 97.3f, 117.2f, 135.8f, 153.3f, 169.5f, 183.8f}},  // 7 iron
-    {{4.8f, 16.2f, 32.2f, 50.9f, 70.4f, 90.0f, 108.9f, 126.6f, 143.3f, 158.4f, 172.0f}},  // 8 iron
-    {{4.3f, 14.6f, 29.5f, 46.9f, 65.2f, 83.7f, 101.3f, 118.3f, 134.4f, 148.7f, 161.5f}},  // 9 iron
-    {{4.0f, 13.5f, 27.3f, 43.4f, 60.7f, 78.1f, 95.0f, 111.4f, 126.4f, 140.0f, 151.8f}},  // pitching wedge
-    {{3.6f, 12.5f, 25.4f, 40.5f, 56.6f, 72.9f, 89.2f, 104.1f, 117.9f, 130.1f, 139.8f}},  // approach wedge
-    {{2.9f, 10.4f, 21.3f, 34.3f, 48.6f, 63.3f, 78.5f, 92.9f, 106.9f, 120.0f, 131.6f}},  // gap wedge
-    {{2.4f, 8.7f, 17.7f, 29.3f, 41.8f, 55.2f, 69.3f, 83.0f, 96.5f, 109.9f, 122.4f}},  // sand wedge
-    {{2.1f, 7.6f, 15.6f, 25.9f, 37.2f, 49.5f, 62.0f, 75.1f, 87.6f, 100.1f, 111.8f}},  // low-bounce wedge
-    {{1.8f, 6.5f, 13.6f, 22.7f, 32.9f, 43.8f, 55.3f, 67.1f, 78.8f, 90.0f, 100.9f}},  // lob wedge
-    {{1.5f, 5.6f, 11.7f, 19.3f, 28.5f, 38.4f, 48.6f, 59.1f, 69.9f, 80.1f, 90.0f}}    // high lob wedge
-};
-// Kind 2, the chip: 5 iron and up (the rows before are -0.0).
-const ClubRow gClubRows2[25] = {
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 1
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 2
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 3
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 4
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 5
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // driver 6
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 3 wood
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 5 wood
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 7 wood
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 1 iron
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 2 iron
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 3 iron
-    {{-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f}},  // 4 iron
-    {{0.8f, 3.1f, 6.2f, 8.5f, 10.9f, 14.2f, 17.3f, 21.1f, 25.3f, 29.7f, 34.3f}},  // 5 iron
-    {{0.8f, 3.0f, 6.0f, 8.4f, 11.1f, 14.1f, 17.6f, 21.3f, 25.4f, 29.7f, 34.4f}},  // 6 iron
-    {{0.8f, 2.9f, 6.3f, 8.7f, 11.0f, 14.3f, 17.3f, 21.5f, 25.5f, 29.8f, 34.3f}},  // 7 iron
-    {{0.7f, 2.8f, 6.0f, 8.7f, 11.1f, 13.9f, 17.6f, 21.3f, 25.7f, 29.8f, 34.2f}},  // 8 iron
-    {{0.7f, 2.7f, 5.7f, 8.4f, 11.1f, 14.1f, 17.6f, 21.7f, 25.6f, 29.8f, 34.3f}},  // 9 iron
-    {{0.7f, 2.6f, 5.5f, 8.6f, 11.3f, 14.2f, 17.7f, 21.4f, 25.8f, 29.7f, 34.5f}},  // pitching wedge
-    {{0.7f, 2.6f, 5.5f, 8.6f, 11.2f, 14.1f, 17.7f, 21.5f, 25.8f, 29.8f, 34.5f}},  // approach wedge
-    {{0.7f, 2.6f, 5.5f, 8.5f, 11.3f, 14.1f, 17.7f, 21.4f, 25.8f, 29.7f, 34.5f}},  // gap wedge
-    {{0.7f, 2.5f, 5.2f, 7.9f, 11.2f, 14.4f, 17.4f, 21.4f, 25.4f, 29.8f, 34.0f}},  // sand wedge
-    {{0.7f, 2.5f, 5.2f, 8.0f, 11.2f, 14.4f, 17.4f, 21.4f, 25.4f, 29.8f, 34.0f}},  // low-bounce wedge
-    {{0.6f, 2.4f, 5.1f, 7.9f, 11.2f, 14.4f, 17.4f, 21.4f, 25.4f, 29.9f, 34.0f}},  // lob wedge
-    {{0.6f, 2.4f, 5.1f, 7.9f, 11.1f, 14.4f, 17.4f, 21.4f, 25.3f, 29.8f, 34.1f}}   // high lob wedge
-};
-// Kind 3, the pitch.
-const ClubRow gClubRows3[25] = {
-    {{4.5f, 15.2f, 30.7f, 48.2f, 66.6f, 85.9f, 105.6f, 125.4f, 144.8f, 163.0f, 179.7f}},  // driver 1
-    {{4.3f, 14.7f, 29.7f, 47.1f, 65.1f, 84.0f, 103.4f, 122.7f, 141.6f, 159.3f, 175.5f}},  // driver 2
-    {{4.3f, 14.4f, 29.0f, 45.9f, 63.9f, 82.5f, 101.6f, 120.6f, 139.0f, 156.2f, 171.9f}},  // driver 3
-    {{4.2f, 14.1f, 28.6f, 45.3f, 63.1f, 81.5f, 100.5f, 119.1f, 137.2f, 153.9f, 169.1f}},  // driver 4
-    {{4.1f, 13.9f, 28.1f, 44.7f, 62.4f, 80.6f, 99.3f, 117.7f, 135.6f, 152.1f, 167.1f}},  // driver 5
-    {{4.0f, 13.5f, 27.7f, 44.1f, 61.6f, 79.7f, 98.2f, 116.5f, 133.9f, 150.2f, 164.9f}},  // driver 6
-    {{3.6f, 11.9f, 24.4f, 39.3f, 55.3f, 71.8f, 88.8f, 106.0f, 122.9f, 138.8f, 153.8f}},  // 3 wood
-    {{3.1f, 10.1f, 20.8f, 34.0f, 48.3f, 63.2f, 78.6f, 94.2f, 109.7f, 124.5f, 138.6f}},  // 5 wood
-    {{2.6f, 8.7f, 17.9f, 29.3f, 42.2f, 55.7f, 69.8f, 83.8f, 97.8f, 111.4f, 124.1f}},  // 7 wood
-    {{2.2f, 7.7f, 15.9f, 26.1f, 37.7f, 50.2f, 63.0f, 76.0f, 89.1f, 101.6f, 113.7f}},  // 1 iron
-    {{2.0f, 7.0f, 14.2f, 23.6f, 34.4f, 46.1f, 58.1f, 70.3f, 82.6f, 94.5f, 106.2f}},  // 2 iron
-    {{1.8f, 6.3f, 12.8f, 21.3f, 31.2f, 41.8f, 53.2f, 64.6f, 76.0f, 87.4f, 98.6f}},  // 3 iron
-    {{1.6f, 5.7f, 11.5f, 19.2f, 28.0f, 37.8f, 48.2f, 58.8f, 69.5f, 80.3f, 90.9f}},  // 4 iron
-    {{1.4f, 5.1f, 10.3f, 17.3f, 25.3f, 34.3f, 43.8f, 53.7f, 63.8f, 73.9f, 83.8f}},  // 5 iron
-    {{1.2f, 4.6f, 9.2f, 15.3f, 22.7f, 30.8f, 39.5f, 48.7f, 58.0f, 67.3f, 76.5f}},  // 6 iron
-    {{1.1f, 4.1f, 8.4f, 13.7f, 20.5f, 27.8f, 35.7f, 44.0f, 52.6f, 61.3f, 69.8f}},  // 7 iron
-    {{0.9f, 3.5f, 7.3f, 12.1f, 17.9f, 24.5f, 31.5f, 39.0f, 46.8f, 54.6f, 62.6f}},  // 8 iron
-    {{0.8f, 3.0f, 6.4f, 10.6f, 15.6f, 21.7f, 28.0f, 34.7f, 41.7f, 48.9f, 56.1f}},  // 9 iron
-    {{1.0f, 3.8f, 8.1f, 13.5f, 20.0f, 27.2f, 34.8f, 42.8f, 51.0f, 59.2f, 67.5f}},  // pitching wedge
-    {{0.7f, 2.6f, 5.6f, 9.5f, 14.2f, 19.3f, 25.4f, 31.5f, 37.9f, 44.4f, 50.9f}},  // approach wedge
-    {{0.5f, 2.1f, 4.4f, 7.5f, 11.3f, 15.5f, 20.2f, 25.7f, 31.2f, 36.9f, 42.6f}},  // gap wedge
-    {{0.4f, 1.6f, 3.4f, 5.8f, 8.8f, 12.3f, 16.1f, 20.2f, 25.1f, 29.9f, 34.9f}},  // sand wedge
-    {{0.2f, 0.9f, 2.0f, 3.4f, 5.1f, 7.2f, 9.5f, 12.1f, 15.0f, 18.0f, 21.2f}},  // low-bounce wedge
-    {{0.2f, 0.7f, 1.5f, 2.6f, 4.0f, 5.7f, 7.6f, 9.6f, 11.9f, 14.3f, 17.1f}},  // lob wedge
-    {{0.1f, 0.5f, 1.2f, 2.1f, 3.1f, 4.4f, 5.9f, 7.5f, 9.3f, 11.3f, 13.3f}}  // high lob wedge
-};
-// Kind 4, the punch.
-const ClubRow gClubRows4[25] = {
-    {{14.4f, 42.7f, 70.3f, 94.6f, 116.7f, 136.8f, 155.7f, 173.8f, 192.0f, 210.1f, 230.4f}},  // driver 1
-    {{14.2f, 42.5f, 70.7f, 96.1f, 120.2f, 144.2f, 169.4f, 197.8f, 228.2f, 258.6f, 286.6f}},  // driver 2
-    {{14.1f, 42.5f, 71.5f, 98.4f, 124.8f, 152.3f, 182.8f, 215.7f, 248.0f, 278.0f, 304.8f}},  // driver 3
-    {{14.1f, 42.8f, 72.5f, 100.9f, 129.9f, 161.2f, 195.4f, 230.3f, 262.5f, 291.6f, 317.2f}},  // driver 4
-    {{14.0f, 42.8f, 72.7f, 101.8f, 131.8f, 164.4f, 199.7f, 235.1f, 266.9f, 295.2f, 320.7f}},  // driver 5
-    {{14.0f, 42.7f, 72.7f, 102.7f, 133.6f, 167.5f, 203.7f, 238.5f, 270.3f, 297.9f, 322.6f}},  // driver 6
-    {{11.6f, 36.7f, 63.1f, 88.9f, 114.3f, 140.7f, 169.2f, 200.0f, 230.8f, 260.0f, 286.4f}},  // 3 wood
-    {{9.6f, 31.7f, 56.0f, 80.5f, 104.5f, 129.2f, 155.9f, 184.5f, 213.5f, 241.4f, 267.2f}},  // 5 wood
-    {{8.4f, 28.2f, 51.3f, 75.6f, 100.2f, 126.2f, 153.5f, 182.0f, 209.7f, 235.0f, 257.6f}},  // 7 wood
-    {{7.1f, 24.3f, 45.4f, 67.4f, 89.9f, 113.3f, 138.2f, 164.3f, 190.5f, 214.9f, 237.2f}},  // 1 iron
-    {{6.3f, 21.4f, 40.9f, 61.4f, 82.4f, 104.0f, 126.8f, 150.8f, 174.9f, 198.5f, 220.4f}},  // 2 iron
-    {{5.5f, 18.6f, 36.3f, 55.0f, 74.6f, 94.8f, 115.6f, 137.1f, 159.3f, 181.4f, 202.4f}},  // 3 iron
-    {{4.7f, 16.0f, 32.0f, 49.2f, 67.0f, 85.8f, 104.7f, 124.5f, 144.7f, 165.1f, 184.8f}},  // 4 iron
-    {{4.1f, 13.9f, 28.1f, 44.0f, 60.4f, 77.7f, 95.4f, 113.5f, 132.1f, 150.8f, 169.2f}},  // 5 iron
-    {{3.6f, 12.0f, 24.7f, 39.5f, 54.9f, 70.7f, 87.3f, 104.2f, 121.5f, 138.8f, 156.0f}},  // 6 iron
-    {{3.2f, 10.6f, 21.9f, 35.5f, 49.9f, 64.8f, 80.3f, 96.0f, 112.2f, 128.4f, 144.5f}},  // 7 iron
-    {{2.8f, 9.2f, 19.0f, 31.0f, 44.2f, 58.0f, 72.1f, 86.7f, 101.5f, 116.5f, 131.1f}},  // 8 iron
-    {{2.4f, 8.0f, 16.6f, 27.4f, 39.5f, 52.2f, 65.2f, 78.6f, 92.3f, 106.2f, 119.8f}},  // 9 iron
-    {{2.3f, 7.7f, 15.9f, 26.2f, 37.9f, 50.4f, 63.2f, 76.3f, 89.6f, 102.9f, 116.0f}},  // pitching wedge
-    {{2.5f, 8.7f, 17.8f, 29.2f, 42.0f, 55.6f, 69.5f, 83.6f, 97.5f, 111.0f, 124.3f}},  // approach wedge
-    {{2.2f, 7.7f, 15.8f, 25.8f, 37.4f, 49.8f, 62.6f, 75.5f, 88.5f, 101.3f, 113.7f}},  // gap wedge
-    {{1.8f, 6.5f, 13.1f, 21.9f, 31.7f, 42.6f, 54.0f, 65.7f, 77.4f, 89.0f, 100.4f}},  // sand wedge
-    {{1.6f, 5.9f, 11.9f, 19.8f, 28.9f, 38.8f, 49.4f, 60.4f, 71.4f, 82.2f, 93.1f}},  // low-bounce wedge
-    {{1.4f, 5.3f, 10.7f, 17.9f, 26.2f, 35.2f, 45.0f, 55.1f, 65.4f, 75.8f, 86.2f}},  // lob wedge
-    {{1.3f, 5.0f, 10.3f, 16.9f, 25.2f, 34.0f, 43.4f, 53.2f, 63.3f, 73.5f, 83.6f}}  // high lob wedge
-};
-// Kind 5, the flop.
-const ClubRow gClubRows5[25] = {
-    {{1.3f, 4.6f, 9.3f, 15.5f, 22.7f, 30.8f, 39.4f, 48.1f, 56.8f, 65.7f, 74.3f}},  // driver 1
-    {{1.3f, 4.6f, 9.3f, 15.6f, 22.8f, 30.9f, 39.5f, 48.3f, 57.1f, 65.9f, 74.7f}},  // driver 2
-    {{1.3f, 4.7f, 9.4f, 15.7f, 22.9f, 31.0f, 39.6f, 48.5f, 57.3f, 66.1f, 74.9f}},  // driver 3
-    {{1.3f, 4.7f, 9.4f, 15.7f, 23.0f, 31.1f, 39.7f, 48.5f, 57.5f, 66.4f, 75.1f}},  // driver 4
-    {{1.3f, 4.7f, 9.4f, 15.8f, 23.0f, 31.2f, 39.7f, 48.5f, 57.6f, 66.4f, 75.2f}},  // driver 5
-    {{1.3f, 4.7f, 9.5f, 15.8f, 23.0f, 31.2f, 39.8f, 48.6f, 57.6f, 66.5f, 75.3f}},  // driver 6
-    {{1.3f, 4.7f, 9.5f, 15.8f, 23.0f, 31.2f, 39.7f, 48.6f, 57.6f, 66.5f, 75.3f}},  // 3 wood
-    {{1.3f, 4.7f, 9.5f, 15.8f, 23.1f, 31.1f, 39.8f, 48.7f, 57.6f, 66.5f, 75.4f}},  // 5 wood
-    {{1.2f, 4.6f, 9.5f, 15.5f, 23.0f, 30.9f, 39.5f, 48.4f, 57.3f, 66.3f, 75.2f}},  // 7 wood
-    {{1.2f, 4.6f, 9.4f, 15.4f, 22.9f, 30.8f, 39.3f, 48.1f, 57.1f, 66.0f, 74.9f}},  // 1 iron
-    {{1.2f, 4.5f, 9.3f, 15.3f, 22.7f, 30.6f, 39.0f, 47.7f, 56.6f, 65.5f, 74.4f}},  // 2 iron
-    {{1.2f, 4.5f, 9.2f, 15.2f, 22.5f, 30.3f, 38.6f, 47.2f, 56.1f, 65.0f, 73.8f}},  // 3 iron
-    {{1.2f, 4.4f, 9.1f, 14.9f, 22.1f, 29.8f, 38.1f, 46.7f, 55.4f, 64.2f, 73.1f}},  // 4 iron
-    {{1.1f, 4.3f, 8.9f, 14.6f, 21.7f, 29.3f, 37.4f, 45.9f, 54.5f, 63.3f, 72.2f}},  // 5 iron
-    {{1.1f, 4.1f, 8.6f, 14.3f, 21.3f, 28.9f, 37.2f, 46.0f, 55.0f, 64.4f, 74.0f}},  // 6 iron
-    {{1.0f, 3.9f, 8.2f, 13.7f, 20.4f, 27.7f, 35.8f, 44.3f, 53.1f, 62.2f, 71.9f}},  // 7 iron
-    {{1.0f, 3.6f, 7.6f, 12.8f, 18.9f, 26.2f, 33.9f, 42.0f, 50.6f, 59.4f, 68.6f}},  // 8 iron
-    {{0.9f, 3.3f, 7.0f, 11.9f, 17.7f, 24.6f, 31.8f, 39.6f, 47.8f, 56.3f, 65.1f}},  // 9 iron
-    {{0.8f, 2.9f, 6.1f, 10.4f, 15.7f, 21.5f, 28.4f, 35.5f, 43.0f, 50.9f, 59.1f}},  // pitching wedge
-    {{0.6f, 2.4f, 5.0f, 8.7f, 13.0f, 18.2f, 23.9f, 30.1f, 36.7f, 43.6f, 50.6f}},  // approach wedge
-    {{0.5f, 2.0f, 4.3f, 7.4f, 11.3f, 15.8f, 20.8f, 26.3f, 32.1f, 38.2f, 44.5f}},  // gap wedge
-    {{0.4f, 1.7f, 3.6f, 6.3f, 9.6f, 13.5f, 17.9f, 22.6f, 27.7f, 33.2f, 38.8f}},  // sand wedge
-    {{0.4f, 1.5f, 3.3f, 5.7f, 8.7f, 12.2f, 16.2f, 20.5f, 25.3f, 30.2f, 35.3f}},  // low-bounce wedge
-    {{0.3f, 1.2f, 2.8f, 4.8f, 7.4f, 10.3f, 13.8f, 17.5f, 21.5f, 25.7f, 30.1f}},  // lob wedge
-    {{0.3f, 1.0f, 2.3f, 3.9f, 6.1f, 8.6f, 11.4f, 14.5f, 17.9f, 21.4f, 25.0f}}  // high lob wedge
-};
-// Kind 6.
-const ClubRow gClubRows6[25] = {
-    {{3.6f, 12.1f, 24.8f, 39.3f, 54.2f, 69.8f, 85.8f, 102.1f, 118.7f, 135.8f, 153.3f}},  // driver 1
-    {{3.7f, 12.1f, 24.8f, 39.3f, 54.5f, 70.1f, 86.5f, 103.1f, 120.1f, 137.4f, 154.5f}},  // driver 2
-    {{3.6f, 12.0f, 24.7f, 39.4f, 54.7f, 70.5f, 86.9f, 103.9f, 121.2f, 138.3f, 155.7f}},  // driver 3
-    {{3.6f, 12.0f, 24.7f, 39.4f, 54.8f, 70.7f, 87.3f, 104.3f, 121.6f, 139.1f, 156.4f}},  // driver 4
-    {{3.6f, 12.0f, 24.6f, 39.4f, 54.8f, 70.8f, 87.4f, 104.5f, 121.9f, 139.3f, 156.5f}},  // driver 5
-    {{3.6f, 12.0f, 24.6f, 39.3f, 54.8f, 70.9f, 87.6f, 104.7f, 122.2f, 139.6f, 156.4f}},  // driver 6
-    {{3.6f, 12.0f, 24.6f, 39.4f, 54.8f, 70.9f, 87.6f, 104.6f, 122.0f, 139.4f, 156.2f}},  // 3 wood
-    {{3.6f, 11.9f, 24.4f, 39.1f, 54.7f, 70.9f, 87.7f, 104.8f, 122.1f, 139.2f, 155.7f}},  // 5 wood
-    {{3.5f, 11.5f, 23.7f, 38.2f, 53.9f, 70.0f, 86.7f, 103.7f, 120.4f, 136.7f, 151.8f}},  // 7 wood
-    {{3.4f, 11.4f, 23.4f, 37.8f, 53.3f, 69.5f, 86.0f, 102.7f, 119.2f, 134.9f, 149.6f}},  // 1 iron
-    {{3.3f, 11.2f, 23.0f, 37.1f, 52.5f, 68.5f, 84.8f, 101.3f, 117.4f, 132.7f, 147.2f}},  // 2 iron
-    {{3.3f, 10.9f, 22.4f, 36.3f, 51.6f, 67.3f, 83.4f, 99.5f, 115.2f, 130.4f, 144.4f}},  // 3 iron
-    {{3.2f, 10.6f, 21.7f, 35.4f, 50.2f, 65.8f, 81.5f, 97.2f, 112.7f, 127.3f, 141.1f}},  // 4 iron
-    {{3.1f, 10.2f, 21.0f, 34.1f, 48.7f, 63.7f, 79.1f, 94.5f, 109.4f, 123.7f, 137.0f}},  // 5 iron
-    {{2.9f, 9.7f, 19.9f, 32.4f, 46.3f, 60.9f, 75.7f, 90.4f, 104.8f, 118.4f, 131.3f}},  // 6 iron
-    {{2.6f, 9.1f, 18.6f, 30.3f, 43.5f, 57.3f, 71.5f, 85.5f, 99.2f, 112.1f, 124.7f}},  // 7 iron
-    {{2.4f, 8.4f, 17.2f, 28.0f, 40.1f, 53.2f, 66.6f, 79.7f, 92.6f, 105.1f, 116.9f}},  // 8 iron
-    {{2.1f, 7.6f, 15.5f, 25.6f, 36.9f, 48.9f, 61.3f, 73.8f, 85.9f, 97.9f, 109.4f}},  // 9 iron
-    {{1.8f, 6.5f, 13.2f, 21.9f, 31.8f, 42.4f, 53.5f, 64.7f, 75.9f, 86.6f, 97.5f}},  // pitching wedge
-    {{1.3f, 5.0f, 10.5f, 17.2f, 25.6f, 34.3f, 43.7f, 53.3f, 62.9f, 72.6f, 81.7f}},  // approach wedge
-    {{1.1f, 4.1f, 8.7f, 14.4f, 21.5f, 29.1f, 37.3f, 45.8f, 54.6f, 63.4f, 72.4f}},  // gap wedge
-    {{0.9f, 3.3f, 7.1f, 11.9f, 17.6f, 24.4f, 31.5f, 39.0f, 46.8f, 54.9f, 62.9f}},  // sand wedge
-    {{0.8f, 2.9f, 6.2f, 10.6f, 15.7f, 21.4f, 28.2f, 35.0f, 42.2f, 49.6f, 56.9f}},  // low-bounce wedge
-    {{0.6f, 2.4f, 5.1f, 8.6f, 12.9f, 17.8f, 23.5f, 29.3f, 35.5f, 41.8f, 48.4f}},  // lob wedge
-    {{0.5f, 1.9f, 4.1f, 7.0f, 10.4f, 14.5f, 18.9f, 23.8f, 29.3f, 34.7f, 40.3f}}  // high lob wedge
-};
-// Kind 7.
-const ClubRow gClubRows7[25] = {
-    {{1.5f, 5.4f, 11.0f, 18.4f, 26.8f, 36.3f, 46.2f, 56.4f, 66.7f, 76.8f, 86.4f}},  // driver 1
-    {{1.4f, 5.3f, 10.7f, 18.0f, 26.2f, 35.3f, 45.1f, 55.1f, 65.1f, 75.0f, 84.4f}},  // driver 2
-    {{1.4f, 5.1f, 10.5f, 17.5f, 25.5f, 34.4f, 44.0f, 53.7f, 63.5f, 73.1f, 82.3f}},  // driver 3
-    {{1.3f, 5.0f, 10.2f, 17.0f, 24.8f, 33.5f, 42.7f, 52.3f, 61.8f, 71.2f, 80.4f}},  // driver 4
-    {{1.3f, 5.0f, 10.0f, 16.7f, 24.5f, 33.0f, 42.2f, 51.5f, 61.0f, 70.3f, 79.2f}},  // driver 5
-    {{1.3f, 4.9f, 9.9f, 16.3f, 24.2f, 32.6f, 41.6f, 50.9f, 60.2f, 69.3f, 78.3f}},  // driver 6
-    {{1.3f, 4.9f, 9.9f, 16.6f, 24.3f, 32.8f, 41.9f, 51.2f, 60.6f, 69.9f, 78.9f}},  // 3 wood
-    {{1.2f, 4.6f, 9.5f, 15.5f, 23.1f, 31.2f, 39.9f, 48.8f, 57.8f, 66.7f, 75.3f}},  // 5 wood
-    {{1.1f, 4.1f, 8.4f, 13.9f, 20.6f, 27.9f, 35.7f, 43.8f, 52.0f, 60.2f, 68.1f}},  // 7 wood
-    {{1.0f, 3.9f, 8.0f, 13.2f, 19.8f, 26.7f, 34.2f, 42.0f, 49.8f, 57.5f, 65.1f}},  // 1 iron
-    {{0.9f, 3.6f, 7.5f, 12.5f, 18.6f, 25.2f, 32.4f, 39.8f, 47.3f, 54.9f, 62.2f}},  // 2 iron
-    {{0.9f, 3.3f, 7.0f, 11.7f, 17.2f, 23.7f, 30.4f, 37.6f, 44.8f, 52.1f, 59.1f}},  // 3 iron
-    {{0.8f, 3.0f, 6.5f, 10.8f, 15.9f, 22.0f, 28.3f, 35.0f, 41.8f, 48.7f, 55.6f}},  // 4 iron
-    {{0.7f, 2.8f, 5.9f, 9.9f, 14.6f, 20.2f, 26.0f, 32.3f, 38.6f, 45.1f, 51.6f}},  // 5 iron
-    {{0.6f, 2.4f, 5.1f, 8.7f, 12.8f, 17.6f, 23.1f, 28.6f, 34.5f, 40.4f, 46.2f}},  // 6 iron
-    {{0.5f, 2.0f, 4.3f, 7.4f, 11.1f, 15.2f, 19.7f, 24.9f, 30.1f, 35.4f, 40.7f}},  // 7 iron
-    {{0.4f, 1.7f, 3.6f, 6.1f, 9.2f, 12.7f, 16.6f, 20.8f, 25.5f, 30.2f, 34.9f}},  // 8 iron
-    {{0.4f, 1.3f, 2.9f, 5.0f, 7.5f, 10.4f, 13.7f, 17.3f, 21.0f, 25.3f, 29.4f}},  // 9 iron
-    {{0.2f, 0.9f, 2.1f, 3.6f, 5.4f, 7.6f, 10.0f, 12.6f, 15.4f, 18.6f, 21.7f}},  // pitching wedge
-    {{0.2f, 0.6f, 1.3f, 2.2f, 3.4f, 4.8f, 6.3f, 8.1f, 10.0f, 12.0f, 14.2f}},  // approach wedge
-    {{0.1f, 0.4f, 0.9f, 1.6f, 2.4f, 3.4f, 4.5f, 5.8f, 7.2f, 8.7f, 10.2f}},  // gap wedge
-    {{0.1f, 0.3f, 0.6f, 1.1f, 1.7f, 2.4f, 3.2f, 4.1f, 5.1f, 6.2f, 7.4f}},  // sand wedge
-    {{0.1f, 0.2f, 0.5f, 0.9f, 1.4f, 1.9f, 2.6f, 3.4f, 4.2f, 5.1f, 6.0f}},  // low-bounce wedge
-    {{0.1f, 0.2f, 0.5f, 0.9f, 1.4f, 1.9f, 2.6f, 3.4f, 4.2f, 5.1f, 6.0f}},  // lob wedge
-    {{0.1f, 0.2f, 0.5f, 0.9f, 1.4f, 1.9f, 2.6f, 3.4f, 4.2f, 5.1f, 6.0f}}   // high lob wedge
+// How far each club but the putter carries, in yards, at power 0.1, 0.2 ... 1.1: one table per shot kind
+// (Physics_GetShotTableAndSurfaceID).
+const f32 gDriveDistances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {15.1f, 46.1f, 78.9f, 112.2f, 147.3f, 184.1f, 220.9f, 254.3f, 283.7f, 309.7f, 333.5f},  // driver 1
+    {14.8f, 45.6f, 78.7f, 112.7f, 148.6f, 186.0f, 221.8f, 254.6f, 282.7f, 307.8f, 331.4f},  // driver 2
+    {14.6f, 45.3f, 78.7f, 113.1f, 149.7f, 187.5f, 222.8f, 254.0f, 281.1f, 305.9f, 329.5f},  // driver 3
+    {14.4f, 45.3f, 79.0f, 114.3f, 151.6f, 189.3f, 223.5f, 253.5f, 279.6f, 304.1f, 327.7f},  // driver 4
+    {14.3f, 45.0f, 78.7f, 114.3f, 151.6f, 188.8f, 222.7f, 251.9f, 277.9f, 302.1f, 325.8f},  // driver 5
+    {14.2f, 44.6f, 78.4f, 114.2f, 151.4f, 188.5f, 221.8f, 250.3f, 276.0f, 299.8f, 324.3f},  // driver 6
+    {12.4f, 39.8f, 70.7f, 103.2f, 137.0f, 171.9f, 204.8f, 233.9f, 259.7f, 282.9f, 305.0f},  // 3 wood
+    {10.7f, 35.5f, 63.9f, 94.6f, 126.3f, 158.5f, 189.3f, 216.9f, 241.1f, 263.2f, 283.9f},  // 5 wood
+    {9.6f, 32.1f, 59.4f, 88.6f, 119.0f, 149.0f, 177.0f, 201.7f, 223.4f, 243.7f, 263.2f},  // 7 wood
+    {8.5f, 29.0f, 54.5f, 81.9f, 110.4f, 138.9f, 165.4f, 188.8f, 209.3f, 228.5f, 246.3f},  // 1 iron
+    {7.9f, 26.9f, 51.2f, 77.2f, 104.4f, 131.4f, 157.0f, 179.7f, 200.1f, 218.6f, 236.1f},  // 2 iron
+    {7.3f, 24.7f, 47.6f, 72.4f, 98.2f, 123.8f, 148.3f, 170.4f, 190.2f, 208.4f, 225.6f},  // 3 iron
+    {6.7f, 22.6f, 44.2f, 67.5f, 92.0f, 116.3f, 139.6f, 161.0f, 180.2f, 198.1f, 214.9f},  // 4 iron
+    {6.1f, 20.8f, 41.0f, 63.3f, 86.5f, 109.7f, 131.9f, 152.5f, 171.3f, 188.6f, 204.6f},  // 5 iron
+    {5.7f, 19.2f, 38.1f, 59.2f, 81.2f, 103.1f, 124.2f, 144.0f, 161.9f, 178.8f, 193.9f},  // 6 iron
+    {5.2f, 17.8f, 35.4f, 55.5f, 76.4f, 97.3f, 117.2f, 135.8f, 153.3f, 169.5f, 183.8f},  // 7 iron
+    {4.8f, 16.2f, 32.2f, 50.9f, 70.4f, 90.0f, 108.9f, 126.6f, 143.3f, 158.4f, 172.0f},  // 8 iron
+    {4.3f, 14.6f, 29.5f, 46.9f, 65.2f, 83.7f, 101.3f, 118.3f, 134.4f, 148.7f, 161.5f},  // 9 iron
+    {4.0f, 13.5f, 27.3f, 43.4f, 60.7f, 78.1f, 95.0f, 111.4f, 126.4f, 140.0f, 151.8f},  // pitching wedge
+    {3.6f, 12.5f, 25.4f, 40.5f, 56.6f, 72.9f, 89.2f, 104.1f, 117.9f, 130.1f, 139.8f},  // approach wedge
+    {2.9f, 10.4f, 21.3f, 34.3f, 48.6f, 63.3f, 78.5f, 92.9f, 106.9f, 120.0f, 131.6f},  // gap wedge
+    {2.4f, 8.7f, 17.7f, 29.3f, 41.8f, 55.2f, 69.3f, 83.0f, 96.5f, 109.9f, 122.4f},  // sand wedge
+    {2.1f, 7.6f, 15.6f, 25.9f, 37.2f, 49.5f, 62.0f, 75.1f, 87.6f, 100.1f, 111.8f},  // low-bounce wedge
+    {1.8f, 6.5f, 13.6f, 22.7f, 32.9f, 43.8f, 55.3f, 67.1f, 78.8f, 90.0f, 100.9f},  // lob wedge
+    {1.5f, 5.6f, 11.7f, 19.3f, 28.5f, 38.4f, 48.6f, 59.1f, 69.9f, 80.1f, 90.0f}    // high lob wedge
 };
 
-// The ground's pace by course setting: x gTurfSpeed's (0.6 .. 1.4) on the fairway, green and
-// fringe, then the green's (gGreenSpeedSetting) on the green, the fairway's (gFairwaySetting) on the
-// fairway and the rough's (gRoughSetting) on the rough.
-const f32 gTurfSpeedMul[TURF_NUM_SETTINGS] = {
+// Only the 5 iron to the wedges chip.
+const f32 gChipDistances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // driver 1
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // driver 2
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // driver 3
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // driver 4
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // driver 5
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // driver 6
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 3 wood
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 5 wood
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 7 wood
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 1 iron
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 2 iron
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 3 iron
+    {-0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f, -0.0f},  // 4 iron
+    {0.8f, 3.1f, 6.2f, 8.5f, 10.9f, 14.2f, 17.3f, 21.1f, 25.3f, 29.7f, 34.3f},  // 5 iron
+    {0.8f, 3.0f, 6.0f, 8.4f, 11.1f, 14.1f, 17.6f, 21.3f, 25.4f, 29.7f, 34.4f},  // 6 iron
+    {0.8f, 2.9f, 6.3f, 8.7f, 11.0f, 14.3f, 17.3f, 21.5f, 25.5f, 29.8f, 34.3f},  // 7 iron
+    {0.7f, 2.8f, 6.0f, 8.7f, 11.1f, 13.9f, 17.6f, 21.3f, 25.7f, 29.8f, 34.2f},  // 8 iron
+    {0.7f, 2.7f, 5.7f, 8.4f, 11.1f, 14.1f, 17.6f, 21.7f, 25.6f, 29.8f, 34.3f},  // 9 iron
+    {0.7f, 2.6f, 5.5f, 8.6f, 11.3f, 14.2f, 17.7f, 21.4f, 25.8f, 29.7f, 34.5f},  // pitching wedge
+    {0.7f, 2.6f, 5.5f, 8.6f, 11.2f, 14.1f, 17.7f, 21.5f, 25.8f, 29.8f, 34.5f},  // approach wedge
+    {0.7f, 2.6f, 5.5f, 8.5f, 11.3f, 14.1f, 17.7f, 21.4f, 25.8f, 29.7f, 34.5f},  // gap wedge
+    {0.7f, 2.5f, 5.2f, 7.9f, 11.2f, 14.4f, 17.4f, 21.4f, 25.4f, 29.8f, 34.0f},  // sand wedge
+    {0.7f, 2.5f, 5.2f, 8.0f, 11.2f, 14.4f, 17.4f, 21.4f, 25.4f, 29.8f, 34.0f},  // low-bounce wedge
+    {0.6f, 2.4f, 5.1f, 7.9f, 11.2f, 14.4f, 17.4f, 21.4f, 25.4f, 29.9f, 34.0f},  // lob wedge
+    {0.6f, 2.4f, 5.1f, 7.9f, 11.1f, 14.4f, 17.4f, 21.4f, 25.3f, 29.8f, 34.1f}   // high lob wedge
+};
+
+const f32 gPitchDistances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {4.5f, 15.2f, 30.7f, 48.2f, 66.6f, 85.9f, 105.6f, 125.4f, 144.8f, 163.0f, 179.7f},  // driver 1
+    {4.3f, 14.7f, 29.7f, 47.1f, 65.1f, 84.0f, 103.4f, 122.7f, 141.6f, 159.3f, 175.5f},  // driver 2
+    {4.3f, 14.4f, 29.0f, 45.9f, 63.9f, 82.5f, 101.6f, 120.6f, 139.0f, 156.2f, 171.9f},  // driver 3
+    {4.2f, 14.1f, 28.6f, 45.3f, 63.1f, 81.5f, 100.5f, 119.1f, 137.2f, 153.9f, 169.1f},  // driver 4
+    {4.1f, 13.9f, 28.1f, 44.7f, 62.4f, 80.6f, 99.3f, 117.7f, 135.6f, 152.1f, 167.1f},  // driver 5
+    {4.0f, 13.5f, 27.7f, 44.1f, 61.6f, 79.7f, 98.2f, 116.5f, 133.9f, 150.2f, 164.9f},  // driver 6
+    {3.6f, 11.9f, 24.4f, 39.3f, 55.3f, 71.8f, 88.8f, 106.0f, 122.9f, 138.8f, 153.8f},  // 3 wood
+    {3.1f, 10.1f, 20.8f, 34.0f, 48.3f, 63.2f, 78.6f, 94.2f, 109.7f, 124.5f, 138.6f},  // 5 wood
+    {2.6f, 8.7f, 17.9f, 29.3f, 42.2f, 55.7f, 69.8f, 83.8f, 97.8f, 111.4f, 124.1f},  // 7 wood
+    {2.2f, 7.7f, 15.9f, 26.1f, 37.7f, 50.2f, 63.0f, 76.0f, 89.1f, 101.6f, 113.7f},  // 1 iron
+    {2.0f, 7.0f, 14.2f, 23.6f, 34.4f, 46.1f, 58.1f, 70.3f, 82.6f, 94.5f, 106.2f},  // 2 iron
+    {1.8f, 6.3f, 12.8f, 21.3f, 31.2f, 41.8f, 53.2f, 64.6f, 76.0f, 87.4f, 98.6f},  // 3 iron
+    {1.6f, 5.7f, 11.5f, 19.2f, 28.0f, 37.8f, 48.2f, 58.8f, 69.5f, 80.3f, 90.9f},  // 4 iron
+    {1.4f, 5.1f, 10.3f, 17.3f, 25.3f, 34.3f, 43.8f, 53.7f, 63.8f, 73.9f, 83.8f},  // 5 iron
+    {1.2f, 4.6f, 9.2f, 15.3f, 22.7f, 30.8f, 39.5f, 48.7f, 58.0f, 67.3f, 76.5f},  // 6 iron
+    {1.1f, 4.1f, 8.4f, 13.7f, 20.5f, 27.8f, 35.7f, 44.0f, 52.6f, 61.3f, 69.8f},  // 7 iron
+    {0.9f, 3.5f, 7.3f, 12.1f, 17.9f, 24.5f, 31.5f, 39.0f, 46.8f, 54.6f, 62.6f},  // 8 iron
+    {0.8f, 3.0f, 6.4f, 10.6f, 15.6f, 21.7f, 28.0f, 34.7f, 41.7f, 48.9f, 56.1f},  // 9 iron
+    {1.0f, 3.8f, 8.1f, 13.5f, 20.0f, 27.2f, 34.8f, 42.8f, 51.0f, 59.2f, 67.5f},  // pitching wedge
+    {0.7f, 2.6f, 5.6f, 9.5f, 14.2f, 19.3f, 25.4f, 31.5f, 37.9f, 44.4f, 50.9f},  // approach wedge
+    {0.5f, 2.1f, 4.4f, 7.5f, 11.3f, 15.5f, 20.2f, 25.7f, 31.2f, 36.9f, 42.6f},  // gap wedge
+    {0.4f, 1.6f, 3.4f, 5.8f, 8.8f, 12.3f, 16.1f, 20.2f, 25.1f, 29.9f, 34.9f},  // sand wedge
+    {0.2f, 0.9f, 2.0f, 3.4f, 5.1f, 7.2f, 9.5f, 12.1f, 15.0f, 18.0f, 21.2f},  // low-bounce wedge
+    {0.2f, 0.7f, 1.5f, 2.6f, 4.0f, 5.7f, 7.6f, 9.6f, 11.9f, 14.3f, 17.1f},  // lob wedge
+    {0.1f, 0.5f, 1.2f, 2.1f, 3.1f, 4.4f, 5.9f, 7.5f, 9.3f, 11.3f, 13.3f}  // high lob wedge
+};
+
+const f32 gPunchDistances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {14.4f, 42.7f, 70.3f, 94.6f, 116.7f, 136.8f, 155.7f, 173.8f, 192.0f, 210.1f, 230.4f},  // driver 1
+    {14.2f, 42.5f, 70.7f, 96.1f, 120.2f, 144.2f, 169.4f, 197.8f, 228.2f, 258.6f, 286.6f},  // driver 2
+    {14.1f, 42.5f, 71.5f, 98.4f, 124.8f, 152.3f, 182.8f, 215.7f, 248.0f, 278.0f, 304.8f},  // driver 3
+    {14.1f, 42.8f, 72.5f, 100.9f, 129.9f, 161.2f, 195.4f, 230.3f, 262.5f, 291.6f, 317.2f},  // driver 4
+    {14.0f, 42.8f, 72.7f, 101.8f, 131.8f, 164.4f, 199.7f, 235.1f, 266.9f, 295.2f, 320.7f},  // driver 5
+    {14.0f, 42.7f, 72.7f, 102.7f, 133.6f, 167.5f, 203.7f, 238.5f, 270.3f, 297.9f, 322.6f},  // driver 6
+    {11.6f, 36.7f, 63.1f, 88.9f, 114.3f, 140.7f, 169.2f, 200.0f, 230.8f, 260.0f, 286.4f},  // 3 wood
+    {9.6f, 31.7f, 56.0f, 80.5f, 104.5f, 129.2f, 155.9f, 184.5f, 213.5f, 241.4f, 267.2f},  // 5 wood
+    {8.4f, 28.2f, 51.3f, 75.6f, 100.2f, 126.2f, 153.5f, 182.0f, 209.7f, 235.0f, 257.6f},  // 7 wood
+    {7.1f, 24.3f, 45.4f, 67.4f, 89.9f, 113.3f, 138.2f, 164.3f, 190.5f, 214.9f, 237.2f},  // 1 iron
+    {6.3f, 21.4f, 40.9f, 61.4f, 82.4f, 104.0f, 126.8f, 150.8f, 174.9f, 198.5f, 220.4f},  // 2 iron
+    {5.5f, 18.6f, 36.3f, 55.0f, 74.6f, 94.8f, 115.6f, 137.1f, 159.3f, 181.4f, 202.4f},  // 3 iron
+    {4.7f, 16.0f, 32.0f, 49.2f, 67.0f, 85.8f, 104.7f, 124.5f, 144.7f, 165.1f, 184.8f},  // 4 iron
+    {4.1f, 13.9f, 28.1f, 44.0f, 60.4f, 77.7f, 95.4f, 113.5f, 132.1f, 150.8f, 169.2f},  // 5 iron
+    {3.6f, 12.0f, 24.7f, 39.5f, 54.9f, 70.7f, 87.3f, 104.2f, 121.5f, 138.8f, 156.0f},  // 6 iron
+    {3.2f, 10.6f, 21.9f, 35.5f, 49.9f, 64.8f, 80.3f, 96.0f, 112.2f, 128.4f, 144.5f},  // 7 iron
+    {2.8f, 9.2f, 19.0f, 31.0f, 44.2f, 58.0f, 72.1f, 86.7f, 101.5f, 116.5f, 131.1f},  // 8 iron
+    {2.4f, 8.0f, 16.6f, 27.4f, 39.5f, 52.2f, 65.2f, 78.6f, 92.3f, 106.2f, 119.8f},  // 9 iron
+    {2.3f, 7.7f, 15.9f, 26.2f, 37.9f, 50.4f, 63.2f, 76.3f, 89.6f, 102.9f, 116.0f},  // pitching wedge
+    {2.5f, 8.7f, 17.8f, 29.2f, 42.0f, 55.6f, 69.5f, 83.6f, 97.5f, 111.0f, 124.3f},  // approach wedge
+    {2.2f, 7.7f, 15.8f, 25.8f, 37.4f, 49.8f, 62.6f, 75.5f, 88.5f, 101.3f, 113.7f},  // gap wedge
+    {1.8f, 6.5f, 13.1f, 21.9f, 31.7f, 42.6f, 54.0f, 65.7f, 77.4f, 89.0f, 100.4f},  // sand wedge
+    {1.6f, 5.9f, 11.9f, 19.8f, 28.9f, 38.8f, 49.4f, 60.4f, 71.4f, 82.2f, 93.1f},  // low-bounce wedge
+    {1.4f, 5.3f, 10.7f, 17.9f, 26.2f, 35.2f, 45.0f, 55.1f, 65.4f, 75.8f, 86.2f},  // lob wedge
+    {1.3f, 5.0f, 10.3f, 16.9f, 25.2f, 34.0f, 43.4f, 53.2f, 63.3f, 73.5f, 83.6f}  // high lob wedge
+};
+
+const f32 gFlopDistances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {1.3f, 4.6f, 9.3f, 15.5f, 22.7f, 30.8f, 39.4f, 48.1f, 56.8f, 65.7f, 74.3f},  // driver 1
+    {1.3f, 4.6f, 9.3f, 15.6f, 22.8f, 30.9f, 39.5f, 48.3f, 57.1f, 65.9f, 74.7f},  // driver 2
+    {1.3f, 4.7f, 9.4f, 15.7f, 22.9f, 31.0f, 39.6f, 48.5f, 57.3f, 66.1f, 74.9f},  // driver 3
+    {1.3f, 4.7f, 9.4f, 15.7f, 23.0f, 31.1f, 39.7f, 48.5f, 57.5f, 66.4f, 75.1f},  // driver 4
+    {1.3f, 4.7f, 9.4f, 15.8f, 23.0f, 31.2f, 39.7f, 48.5f, 57.6f, 66.4f, 75.2f},  // driver 5
+    {1.3f, 4.7f, 9.5f, 15.8f, 23.0f, 31.2f, 39.8f, 48.6f, 57.6f, 66.5f, 75.3f},  // driver 6
+    {1.3f, 4.7f, 9.5f, 15.8f, 23.0f, 31.2f, 39.7f, 48.6f, 57.6f, 66.5f, 75.3f},  // 3 wood
+    {1.3f, 4.7f, 9.5f, 15.8f, 23.1f, 31.1f, 39.8f, 48.7f, 57.6f, 66.5f, 75.4f},  // 5 wood
+    {1.2f, 4.6f, 9.5f, 15.5f, 23.0f, 30.9f, 39.5f, 48.4f, 57.3f, 66.3f, 75.2f},  // 7 wood
+    {1.2f, 4.6f, 9.4f, 15.4f, 22.9f, 30.8f, 39.3f, 48.1f, 57.1f, 66.0f, 74.9f},  // 1 iron
+    {1.2f, 4.5f, 9.3f, 15.3f, 22.7f, 30.6f, 39.0f, 47.7f, 56.6f, 65.5f, 74.4f},  // 2 iron
+    {1.2f, 4.5f, 9.2f, 15.2f, 22.5f, 30.3f, 38.6f, 47.2f, 56.1f, 65.0f, 73.8f},  // 3 iron
+    {1.2f, 4.4f, 9.1f, 14.9f, 22.1f, 29.8f, 38.1f, 46.7f, 55.4f, 64.2f, 73.1f},  // 4 iron
+    {1.1f, 4.3f, 8.9f, 14.6f, 21.7f, 29.3f, 37.4f, 45.9f, 54.5f, 63.3f, 72.2f},  // 5 iron
+    {1.1f, 4.1f, 8.6f, 14.3f, 21.3f, 28.9f, 37.2f, 46.0f, 55.0f, 64.4f, 74.0f},  // 6 iron
+    {1.0f, 3.9f, 8.2f, 13.7f, 20.4f, 27.7f, 35.8f, 44.3f, 53.1f, 62.2f, 71.9f},  // 7 iron
+    {1.0f, 3.6f, 7.6f, 12.8f, 18.9f, 26.2f, 33.9f, 42.0f, 50.6f, 59.4f, 68.6f},  // 8 iron
+    {0.9f, 3.3f, 7.0f, 11.9f, 17.7f, 24.6f, 31.8f, 39.6f, 47.8f, 56.3f, 65.1f},  // 9 iron
+    {0.8f, 2.9f, 6.1f, 10.4f, 15.7f, 21.5f, 28.4f, 35.5f, 43.0f, 50.9f, 59.1f},  // pitching wedge
+    {0.6f, 2.4f, 5.0f, 8.7f, 13.0f, 18.2f, 23.9f, 30.1f, 36.7f, 43.6f, 50.6f},  // approach wedge
+    {0.5f, 2.0f, 4.3f, 7.4f, 11.3f, 15.8f, 20.8f, 26.3f, 32.1f, 38.2f, 44.5f},  // gap wedge
+    {0.4f, 1.7f, 3.6f, 6.3f, 9.6f, 13.5f, 17.9f, 22.6f, 27.7f, 33.2f, 38.8f},  // sand wedge
+    {0.4f, 1.5f, 3.3f, 5.7f, 8.7f, 12.2f, 16.2f, 20.5f, 25.3f, 30.2f, 35.3f},  // low-bounce wedge
+    {0.3f, 1.2f, 2.8f, 4.8f, 7.4f, 10.3f, 13.8f, 17.5f, 21.5f, 25.7f, 30.1f},  // lob wedge
+    {0.3f, 1.0f, 2.3f, 3.9f, 6.1f, 8.6f, 11.4f, 14.5f, 17.9f, 21.4f, 25.0f}  // high lob wedge
+};
+
+const f32 gUnused1Distances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {3.6f, 12.1f, 24.8f, 39.3f, 54.2f, 69.8f, 85.8f, 102.1f, 118.7f, 135.8f, 153.3f},  // driver 1
+    {3.7f, 12.1f, 24.8f, 39.3f, 54.5f, 70.1f, 86.5f, 103.1f, 120.1f, 137.4f, 154.5f},  // driver 2
+    {3.6f, 12.0f, 24.7f, 39.4f, 54.7f, 70.5f, 86.9f, 103.9f, 121.2f, 138.3f, 155.7f},  // driver 3
+    {3.6f, 12.0f, 24.7f, 39.4f, 54.8f, 70.7f, 87.3f, 104.3f, 121.6f, 139.1f, 156.4f},  // driver 4
+    {3.6f, 12.0f, 24.6f, 39.4f, 54.8f, 70.8f, 87.4f, 104.5f, 121.9f, 139.3f, 156.5f},  // driver 5
+    {3.6f, 12.0f, 24.6f, 39.3f, 54.8f, 70.9f, 87.6f, 104.7f, 122.2f, 139.6f, 156.4f},  // driver 6
+    {3.6f, 12.0f, 24.6f, 39.4f, 54.8f, 70.9f, 87.6f, 104.6f, 122.0f, 139.4f, 156.2f},  // 3 wood
+    {3.6f, 11.9f, 24.4f, 39.1f, 54.7f, 70.9f, 87.7f, 104.8f, 122.1f, 139.2f, 155.7f},  // 5 wood
+    {3.5f, 11.5f, 23.7f, 38.2f, 53.9f, 70.0f, 86.7f, 103.7f, 120.4f, 136.7f, 151.8f},  // 7 wood
+    {3.4f, 11.4f, 23.4f, 37.8f, 53.3f, 69.5f, 86.0f, 102.7f, 119.2f, 134.9f, 149.6f},  // 1 iron
+    {3.3f, 11.2f, 23.0f, 37.1f, 52.5f, 68.5f, 84.8f, 101.3f, 117.4f, 132.7f, 147.2f},  // 2 iron
+    {3.3f, 10.9f, 22.4f, 36.3f, 51.6f, 67.3f, 83.4f, 99.5f, 115.2f, 130.4f, 144.4f},  // 3 iron
+    {3.2f, 10.6f, 21.7f, 35.4f, 50.2f, 65.8f, 81.5f, 97.2f, 112.7f, 127.3f, 141.1f},  // 4 iron
+    {3.1f, 10.2f, 21.0f, 34.1f, 48.7f, 63.7f, 79.1f, 94.5f, 109.4f, 123.7f, 137.0f},  // 5 iron
+    {2.9f, 9.7f, 19.9f, 32.4f, 46.3f, 60.9f, 75.7f, 90.4f, 104.8f, 118.4f, 131.3f},  // 6 iron
+    {2.6f, 9.1f, 18.6f, 30.3f, 43.5f, 57.3f, 71.5f, 85.5f, 99.2f, 112.1f, 124.7f},  // 7 iron
+    {2.4f, 8.4f, 17.2f, 28.0f, 40.1f, 53.2f, 66.6f, 79.7f, 92.6f, 105.1f, 116.9f},  // 8 iron
+    {2.1f, 7.6f, 15.5f, 25.6f, 36.9f, 48.9f, 61.3f, 73.8f, 85.9f, 97.9f, 109.4f},  // 9 iron
+    {1.8f, 6.5f, 13.2f, 21.9f, 31.8f, 42.4f, 53.5f, 64.7f, 75.9f, 86.6f, 97.5f},  // pitching wedge
+    {1.3f, 5.0f, 10.5f, 17.2f, 25.6f, 34.3f, 43.7f, 53.3f, 62.9f, 72.6f, 81.7f},  // approach wedge
+    {1.1f, 4.1f, 8.7f, 14.4f, 21.5f, 29.1f, 37.3f, 45.8f, 54.6f, 63.4f, 72.4f},  // gap wedge
+    {0.9f, 3.3f, 7.1f, 11.9f, 17.6f, 24.4f, 31.5f, 39.0f, 46.8f, 54.9f, 62.9f},  // sand wedge
+    {0.8f, 2.9f, 6.2f, 10.6f, 15.7f, 21.4f, 28.2f, 35.0f, 42.2f, 49.6f, 56.9f},  // low-bounce wedge
+    {0.6f, 2.4f, 5.1f, 8.6f, 12.9f, 17.8f, 23.5f, 29.3f, 35.5f, 41.8f, 48.4f},  // lob wedge
+    {0.5f, 1.9f, 4.1f, 7.0f, 10.4f, 14.5f, 18.9f, 23.8f, 29.3f, 34.7f, 40.3f}  // high lob wedge
+};
+
+const f32 gUnused2Distances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
+    {1.5f, 5.4f, 11.0f, 18.4f, 26.8f, 36.3f, 46.2f, 56.4f, 66.7f, 76.8f, 86.4f},  // driver 1
+    {1.4f, 5.3f, 10.7f, 18.0f, 26.2f, 35.3f, 45.1f, 55.1f, 65.1f, 75.0f, 84.4f},  // driver 2
+    {1.4f, 5.1f, 10.5f, 17.5f, 25.5f, 34.4f, 44.0f, 53.7f, 63.5f, 73.1f, 82.3f},  // driver 3
+    {1.3f, 5.0f, 10.2f, 17.0f, 24.8f, 33.5f, 42.7f, 52.3f, 61.8f, 71.2f, 80.4f},  // driver 4
+    {1.3f, 5.0f, 10.0f, 16.7f, 24.5f, 33.0f, 42.2f, 51.5f, 61.0f, 70.3f, 79.2f},  // driver 5
+    {1.3f, 4.9f, 9.9f, 16.3f, 24.2f, 32.6f, 41.6f, 50.9f, 60.2f, 69.3f, 78.3f},  // driver 6
+    {1.3f, 4.9f, 9.9f, 16.6f, 24.3f, 32.8f, 41.9f, 51.2f, 60.6f, 69.9f, 78.9f},  // 3 wood
+    {1.2f, 4.6f, 9.5f, 15.5f, 23.1f, 31.2f, 39.9f, 48.8f, 57.8f, 66.7f, 75.3f},  // 5 wood
+    {1.1f, 4.1f, 8.4f, 13.9f, 20.6f, 27.9f, 35.7f, 43.8f, 52.0f, 60.2f, 68.1f},  // 7 wood
+    {1.0f, 3.9f, 8.0f, 13.2f, 19.8f, 26.7f, 34.2f, 42.0f, 49.8f, 57.5f, 65.1f},  // 1 iron
+    {0.9f, 3.6f, 7.5f, 12.5f, 18.6f, 25.2f, 32.4f, 39.8f, 47.3f, 54.9f, 62.2f},  // 2 iron
+    {0.9f, 3.3f, 7.0f, 11.7f, 17.2f, 23.7f, 30.4f, 37.6f, 44.8f, 52.1f, 59.1f},  // 3 iron
+    {0.8f, 3.0f, 6.5f, 10.8f, 15.9f, 22.0f, 28.3f, 35.0f, 41.8f, 48.7f, 55.6f},  // 4 iron
+    {0.7f, 2.8f, 5.9f, 9.9f, 14.6f, 20.2f, 26.0f, 32.3f, 38.6f, 45.1f, 51.6f},  // 5 iron
+    {0.6f, 2.4f, 5.1f, 8.7f, 12.8f, 17.6f, 23.1f, 28.6f, 34.5f, 40.4f, 46.2f},  // 6 iron
+    {0.5f, 2.0f, 4.3f, 7.4f, 11.1f, 15.2f, 19.7f, 24.9f, 30.1f, 35.4f, 40.7f},  // 7 iron
+    {0.4f, 1.7f, 3.6f, 6.1f, 9.2f, 12.7f, 16.6f, 20.8f, 25.5f, 30.2f, 34.9f},  // 8 iron
+    {0.4f, 1.3f, 2.9f, 5.0f, 7.5f, 10.4f, 13.7f, 17.3f, 21.0f, 25.3f, 29.4f},  // 9 iron
+    {0.2f, 0.9f, 2.1f, 3.6f, 5.4f, 7.6f, 10.0f, 12.6f, 15.4f, 18.6f, 21.7f},  // pitching wedge
+    {0.2f, 0.6f, 1.3f, 2.2f, 3.4f, 4.8f, 6.3f, 8.1f, 10.0f, 12.0f, 14.2f},  // approach wedge
+    {0.1f, 0.4f, 0.9f, 1.6f, 2.4f, 3.4f, 4.5f, 5.8f, 7.2f, 8.7f, 10.2f},  // gap wedge
+    {0.1f, 0.3f, 0.6f, 1.1f, 1.7f, 2.4f, 3.2f, 4.1f, 5.1f, 6.2f, 7.4f},  // sand wedge
+    {0.1f, 0.2f, 0.5f, 0.9f, 1.4f, 1.9f, 2.6f, 3.4f, 4.2f, 5.1f, 6.0f},  // low-bounce wedge
+    {0.1f, 0.2f, 0.5f, 0.9f, 1.4f, 1.9f, 2.6f, 3.4f, 4.2f, 5.1f, 6.0f},  // lob wedge
+    {0.1f, 0.2f, 0.5f, 0.9f, 1.4f, 1.9f, 2.6f, 3.4f, 4.2f, 5.1f, 6.0f}   // high lob wedge
+};
+
+// How fast each course setting makes the ground. The turf's wetness (gTurfSetting) counts on the green,
+// the fringe and the fairway; the others each on their own surface class. Most formulas use 2 - the
+// scale, so that faster ground has less friction.
+const f32 gTurfSpeedScale[TURF_NUM_SETTINGS] = {
     0.6f, 0.8f, 1.0f, 1.2f, 1.4f
 };
-const f32 gGreenSpeedMul[GREEN_SPEED_NUM] = {
+const f32 gGreenSpeedScale[GREEN_SPEED_NUM] = {
     1.0f, 1.1f, 1.2f
 };
-const f32 gFairwaySpeedMul[FAIRWAY_SPEED_NUM] = {
+const f32 gFairwaySpeedScale[FAIRWAY_SPEED_NUM] = {
     1.0f, 1.1f, 1.2f
 };
-const f32 gRoughMul[ROUGH_LENGTH_NUM] = {
+const f32 gRoughSpeedScale[ROUGH_LENGTH_NUM] = {
     1.3f, 1.0f, 0.7f
 };
-static void   Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
-static void   Ball_Vec3Add(f32* pA, f32* pB, f32* pOut);
-static void   Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-static void   Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut);
-static void   Ball_Vec3Negate(f32* pA, f32* pOut);
-static f32    Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal);
-static f32    Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal);
 
-static f32    Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos);
-static f32    Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos);
-static void   Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos);
-static void   Physics_OutOfBounds(Ball* pBall, u8 bSound);
-static f32    Physics_GetDistanceToCup(f32* pPos);
-static void   Physics_ForceBallInHole(Ball* pBall);
-static void   Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
+// The course settings, each an entry of its table above
+s32 gTurfSetting = TURF_DRY;              // TURF_*: how wet the turf is
+s32 gRoughSetting = ROUGH_LENGTH_MEDIUM;  // a ROUGH_LENGTHS_e
 
-static u8     Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal);
-static u8     Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
-                                       TGD_ObjectInstanceInfo* pObj,
-                                       f32* pFrac, f32 fTicks);
-static u8     Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks);
-// the bounce; returns the impact
-static f32    Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface);
-static u8     Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks);
-static void   Physics_BallRolling(Ball* pBall, f32 fTicks);
-static void   Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks);
-static void   Physics_BallFlying(Ball* pBall, f32 fTicks);
-static f32    Physics_GetBallAltitude(Ball* pBall);
-static u8     Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
-
-// How wet the turf is (TURF_*): the putt table and friction
-s32 gTurfSpeed = TURF_DRY;
-// a ROUGH_LENGTHS_e: SURFCLASS_ROUGH_e friction x 0.7, 1, 1.3
-s32 gRoughSetting = ROUGH_LENGTH_MEDIUM;
-// Per player 0..3: the ball's last position over ground Ter_CheckForDropLocation calls a preferred
-// lie, and its last position on a good drop spot (Physics_Simulate, each step; both also set at a
-// strike, a drop and a new ball). A drop (GoTerrainCollision.c, GameMode8.c) goes back to one.
+// Per player: where a ball out of play can be dropped (GoTerrainCollision.c, GameMode8.c). The last spot
+// Ter_CheckForDropLocation calls a preferred lie, and the last it calls acceptable (Physics_Simulate,
+// every step); a shot, a drop and a new ball set both to the ball's own position.
 f32 gBallPreferredLieSpot[4][4];
 f32 gBallDropSpot[4][4];
-u8  gBallGroundValid;                     // the two ground heights below are current
-f32 gBallGroundHeight;                    // ground height under the ball
-f32 gBallGroundHeight2;                   // the other ground height (Ter_GetEnclosingGroundData)
-s32 gFairwaySetting;                      // a FAIRWAY_SPEEDS_e: fairway friction x 1, 0.9, 0.8
-// a GREEN_SPEEDS_e: green friction x 1, 0.9, 0.8
-s32 gGreenSpeedSetting;
-u8  gNoRandomRolls;                       // lie, bounce and tree rolls come out 0 (the lessons)
-u8  gSimFullCup;                          // a sim that still gets the cup pull and near-cup gravity
-                                          // (state 15, look-ahead)
-u8  gSimulating;                          // a rehearsal: no sounds or effects
 
-static inline u8 Ball_NoGround(f32 fHeight) {
+// The heights of the ground just below and just above the ball (Ter_GetEnclosingGroundHeight), kept for
+// the rest of a tick
+u8  gbBallGroundHeightsValid;
+f32 gBallSupportingGroundHeight;
+f32 gBallCoveringGroundHeight;
+
+s32 gFairwaySetting;                      // a FAIRWAY_SPEEDS_e
+s32 gGreenSpeedSetting;                   // a GREEN_SPEEDS_e
+u8  gbNoRandomRolls;                      // the lie, tree and bounce rolls come out 0 (the lessons)
+u8  gbSimFullCup;                         // a simulated ball gets the cup pull and the extra gravity near
+                                          // the cup, as a real one does
+u8  gbSimulating;                         // the ball being moved is a rehearsal (Physics_SetSimulating)
+
+static void Physics_ForceBallInHole(Ball* pBall);
+static void Physics_OutOfBounds(Ball* pBall, u8 sendEvent);
+static u8   Physics_GetShotTableAndSurfaceID(int whichShot, int whichClub, u8 getBounceTable,
+                                             const f32** shotEstimateTablePtr, s32* surfaceID);
+static f32  Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 shotAngle, f32* surfaceNormal);
+static f32  Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 shotAngle, f32* surfaceNormal);
+static u8   Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
+                                int stanceID, f32* clubFaceDirection, f32* strokeDirection,
+                                f32* linearVelocity, f32* angularVelocity);
+static void Physics_BallFlying(Ball* pBall, f32 fTicks);
+static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks);
+static f32  Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* pSurface);
+static u8   Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks);
+static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface);
+static u8   Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const TGD_MaterialInfo* pSurface,
+                                     TGD_ObjectInstanceInfo* pObj, f32* pFrac, f32 fTicks);
+static u8   Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNormal);
+static u8   Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks);
+static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks);
+static void Physics_StopBall(Ball* pBall);
+static u8   Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks);
+static f32  Physics_GetDistanceToCup(f32* pPos);
+static void Physics_ApplySuperSucka(Ball* pBall, f32 fDt);
+static void Physics_BallRolling(Ball* pBall, f32 fTicks);
+static f32  Physics_GetBallAltitude(Ball* pBall);
+static void Physics_QuickSimulate(Ball* pBall, f32 fTicks);
+static void Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick);
+static f32  Ball_RotatePairSecond(f32 a, f32 b, f32 fSin, f32 fCos);
+static f32  Ball_RotatePairFirst(f32 a, f32 b, f32 fSin, f32 fCos);
+static void Ball_SinCos(f32 fAngle, f32* pSin, f32* pCos);
+static void Ball_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void Ball_Vec3Sub(f32* pA, f32* pB, f32* pOut);
+static void Ball_Vec3DotMul(f32* pA, f32* pB, f32* pOut);
+static void Ball_Vec3Negate(f32* pA, f32* pOut);
+
+// Whether a height from the ground lookups means there is no ground (TER_NO_GROUND).
+static inline u8 Physics_IsNoGround(f32 fHeight) {
     return fHeight < -60000.0f;
 }
 
-static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
-    if (x < fLo) return fLo;
-    if (x > fHi) return fHi;
-    return x;
+static inline f32 Physics_Clamp(f32 fValue, f32 fMin, f32 fMax) {
+    if (fValue < fMin) return fMin;
+    if (fValue > fMax) return fMax;
+    return fValue;
 }
 
+// The hole's pin
 #define PIN(pBall) (&(pBall)->pCourse->pin[Game_CurrentPinSet()].x)
 
-// A landing: a player's ball fires 0x25 on part of a tree, then 0x26 on the flagstick
-// (SURFACE_FLAGSTICK), 0x24 on an object, 0x23 on the ground; a look-ahead ball's first landing
-// (Player.estimatedBall) tells its player (0x49).
+// What a ball hit. A player's ball fires 0x25 for part of a tree, then 0x26 for the flagstick, 0x24 for an
+// object or 0x23 for the ground; a look-ahead ball (Player.estimatedBall) fires 0x49 for its player on its
+// first hit.
 #define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                 \
     if ((pBall)->nPlayer >= 0) {                                                                   \
         if ((pSurface)->flags & MATERIAL_TREE) {                                                   \
-            EVENT_Trigger((pBall)->nPlayer, 0x25, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, 0x25, (pBall), !gbSimulating);                         \
         }                                                                                          \
         if (MaterialTypes_getMaterialID(pSurface) == SURFACE_FLAGSTICK) {                          \
-            EVENT_Trigger((pBall)->nPlayer, 0x26, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, 0x26, (pBall), !gbSimulating);                         \
         } else if (pObj) {                                                                         \
-            EVENT_Trigger((pBall)->nPlayer, 0x24, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, 0x24, (pBall), !gbSimulating);                         \
         } else {                                                                                   \
-            EVENT_Trigger((pBall)->nPlayer, 0x23, (pBall), !gSimulating);                            \
+            EVENT_Trigger((pBall)->nPlayer, 0x23, (pBall), !gbSimulating);                         \
         }                                                                                          \
-    } else if ((pBall)->nCollideCount == 0) {                                                                \
+    } else if ((pBall)->nCollideCount == 0) {                                                      \
         int nOwner;                                                                                \
         for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
-            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                     \
+            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                  \
         }                                                                                          \
-        EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
+        EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                   \
     }
 
-// The ball dropped in: park it in the cup and stop it.
+// The ball drops in: puts it in the cup, 3 in below the pin, and stops it.
 static void Physics_ForceBallInHole(Ball* pBall) {
     vec4flt_Copy3(PIN(pBall), pBall->vPos);
     pBall->vPos[0] += INCHES(0.5f);
@@ -456,111 +454,104 @@ static void Physics_ForceBallInHole(Ball* pBall) {
     Physics_StopBall(pBall);
 }
 
-// The ball is out of play (out of bounds or in water): state 5
-// (PHYSICS_BALLSTATE_BallOutOfBounds_e), lie LIE_OUT_OF_BOUNDS_e and, with bSound, event 0x22 for a
-// player's ball. On the cup and its bevel it is holed instead (Physics_ForceBallInHole).
-static void Physics_OutOfBounds(Ball* pBall, u8 bSound) {
+// Takes the ball out of play (out of bounds, in water, or no ground to lie on). With sendEvent a player's
+// ball fires event 0x22. On the cup or its bevel the ball is holed instead.
+static void Physics_OutOfBounds(Ball* pBall, u8 sendEvent) {
     if (pBall->nSurface == SURFACE_CUP_BEVEL || pBall->nSurface == SURFACE_CUP) {
         Physics_ForceBallInHole(pBall);
         return;
     }
     pBall->nState = PHYSICS_BALLSTATE_BallOutOfBounds_e;
     pBall->nLie   = LIE_OUT_OF_BOUNDS_e;
-    if (bSound && pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 0x22, pBall, !gSimulating);
+    if (sendEvent && pBall->nPlayer >= 0) {
+        EVENT_Trigger(pBall->nPlayer, 0x22, pBall, !gbSimulating);
     }
 }
 
-// On while a ball is run ahead as a rehearsal or look-ahead (the putt preview, the CPU's planning):
-// no sounds, no effects, no tree roll (gSimulating).
+// On while a ball is moved as a rehearsal or a look-ahead: its events carry 0, not 1 (the real ball), its
+// lie and bounces are not random, and it gets no cup pull unless Physics_SetSimFullCup is on.
 void Physics_SetSimulating(u8 bOn) {
-    gSimulating = bOn;
+    gbSimulating = bOn;
 }
 
-// Lets a simulated ball get the cup pull and the near-cup gravity as a real one does (gSimFullCup);
-// stateFunc and GameMode.c turn it on while they solve a tap-in.
-void Physics_SetSimFullCup(u8 b) {
-    gSimFullCup = b;
+// Gives a simulated ball the cup pull and the extra gravity near the cup that a real one gets: on for the
+// look-ahead ball (GameMode.c) and while the CPU works out a tap-in (stateFunc.c).
+void Physics_SetSimFullCup(u8 bOn) {
+    gbSimFullCup = bOn;
 }
 
-// Putt power for a distance in yards: the putt table (22 steps of 0.05 power, distance about 43.4 x
-// power squared on a medium green) scaled by the turf setting (gPuttSpeedScale[gTurfSpeed]),
-// interpolated; 1.1 beyond it.
-f32 Physics_EstimatePuttPower(f32 fDist) {
+// The power for a putt to roll targetDistance yards: the putt table scaled for the turf's wetness,
+// interpolated. The green speed setting does not count. 1.1 for a distance beyond the table.
+f32 Physics_EstimatePuttPower(f32 targetDistance) {
     int i;
-    f32 fScale = gPuttSpeedScale[gTurfSpeed];
-    f32 fPower;
-    for (i = 1; i < 23; i++) {
-        f32 fHi = fScale * gPuttDist[i];
-        if (fDist <= fHi) {
-            f32 fLo = fScale * gPuttDist[i - 1];
-            f32 fT = (fDist - fLo) / (fHi - fLo);
-            fPower = 0.05f * (i - 1);
-            fPower = 0.05f * fT + fPower;
-            return fPower;
+    f32 weatherFactor = gPuttDistanceScale[gTurfSetting];
+    f32 targetPower;
+    for (i = 1; i < PUTT_NUM_POWERS; i++) {
+        f32 maxDistance = weatherFactor * gPuttDistances[i];
+        if (targetDistance <= maxDistance) {
+            f32 minDistance = weatherFactor * gPuttDistances[i - 1];
+            f32 fFraction = (targetDistance - minDistance) / (maxDistance - minDistance);
+            targetPower = 0.05f * (i - 1);
+            targetPower = 0.05f * fFraction + targetPower;
+            return targetPower;
         }
     }
-    fPower = 1.1f;
-    return fPower;
+    targetPower = 1.1f;
+    return targetPower;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 20.0,
-// 0.5, 2.0, 1.0, 0.0, 0.1 in that order right after Physics_EstimatePuttPower's constants, before the
-// functions below use them (Physics_EstimateShotPower would put -60000 and 0.375 before 0.1); its body is
-// unknown, this one only reproduces the order.
-static f32 Ball_StrippedFn(f32 x) {
-    x = (x + 2.0f) * 0.5f + 20.0f;
-    if (x < 0.1f) return 1.0f;
+static f32 Physics_OrderConstants1(f32 fValue) {   // fake match: never called, orders the float constants
+    fValue = (fValue + 2.0f) * 0.5f + 20.0f;
+    if (fValue < 0.1f) return 1.0f;
     return 0.0f;
 }
 
-// A club's distance row for a shot kind (1..7; clubs 0..24) in *ppRow, and in *pSurface (may be
-// NULL) the surface the table was measured on: the tee, or the fairway for the chip table.
-// Returns 0 for a putt, another kind or a bad club. The third argument is not used.
-static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const ClubRow** ppRow,
-                                           s32* pSurface) {
-    if (nClub < 0 || nClub >= 25) return 0;
-    switch (nKind) {
+// A club's row of the distance table for a shot kind, and in *surfaceID (unless NULL) the surface the
+// table was measured on. 0 for a putt or the putter, which have no row. getBounceTable is not read.
+static u8 Physics_GetShotTableAndSurfaceID(int whichShot, int whichClub, u8 getBounceTable,
+                                           const f32** shotEstimateTablePtr, s32* surfaceID) {
+    if (whichClub < 0 || whichClub >= CLUB_PUTTER_e) return 0;
+    switch (whichShot) {
     case SHOT_TYPE_DRIVE_e:
-        *ppRow = &gClubRows1[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_TEE;
+        *shotEstimateTablePtr = gDriveDistances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_TEE;
         }
         break;
     case SHOT_TYPE_CHIP_e:
-        *ppRow = &gClubRows2[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_FAIRWAY;
+        *shotEstimateTablePtr = gChipDistances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_FAIRWAY;
         }
         break;
     case SHOT_TYPE_PITCH_e:
-        *ppRow = &gClubRows3[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_TEE;
+        *shotEstimateTablePtr = gPitchDistances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_TEE;
         }
         break;
     case SHOT_TYPE_PUNCH_e:
-        *ppRow = &gClubRows4[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_TEE;
+        *shotEstimateTablePtr = gPunchDistances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_TEE;
         }
         break;
     case SHOT_TYPE_FLOP_e:
-        *ppRow = &gClubRows5[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_TEE;
+        *shotEstimateTablePtr = gFlopDistances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_TEE;
         }
         break;
     case SHOT_TYPE_UNUSED1_e:
-        *ppRow = &gClubRows6[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_TEE;
+        *shotEstimateTablePtr = gUnused1Distances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_TEE;
         }
         break;
     case SHOT_TYPE_UNUSED2_e:
-        *ppRow = &gClubRows7[nClub];
-        if (pSurface != NULL) {
-            *pSurface = SURFACE_TEE;
+        *shotEstimateTablePtr = gUnused2Distances[whichClub];
+        if (surfaceID != NULL) {
+            *surfaceID = SURFACE_TEE;
         }
         break;
     default:
@@ -569,54 +560,54 @@ static u8 Physics_GetShotTableAndSurfaceID(int nKind, int nClub, int a, const Cl
     return 1;
 }
 
-// The distance a club carries at full power (1.0) for a shot kind: its row's tenth entry; 1 without
-// a row. Expert.c uses it for shot planning.
-f32 Physics_EstimateShotDistance100(int nKind, int nClub) {
-    const ClubRow* pRow;
-    if (Physics_GetShotTableAndSurfaceID(nKind, nClub, 0, &pRow, NULL)) {
-        return pRow->fDist[9];
+// How far a club carries at full power with a shot kind, in yards; 1 for a putt or the putter.
+f32 Physics_EstimateShotDistance100(int whichShot, int whichClub) {
+    const f32* shotEstimateTable;
+    if (Physics_GetShotTableAndSurfaceID(whichShot, whichClub, 0, &shotEstimateTable, NULL)) {
+        return shotEstimateTable[9];    // power 1.0
     }
     return 1.0f;
 }
 
-// A row's distance at column i.
-static inline f32 ClubRow_Dist(const ClubRow* pRow, int i) {
-    return pRow->fDist[i];
-}
-
-// The power for a distance with a club and shot kind: the row's 11 distances are power 0.1 to 1.1,
-// interpolated, plus the table surface's impactV less the one's under the ball (the fairway's where
-// there is no ground). 1.1 beyond the row, 1 with no row, 0 without a ball.
-f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
-    s32          nSurface;
-    const TGD_MaterialInfo* pSurface;
-    const ClubRow* pRow;
-    f32          vNormal[4];
-    f32          fBase, fAdj, fFrac, fPower;
+// The power for a shot to carry targetDistance yards: the distance table's, interpolated, plus what the
+// surface under the ball takes from the speed beyond what the table's own surface does (the fairway
+// counts where there is no ground). 1.1 for a distance beyond the table, 1 for a putt or the putter, 0
+// without a ball.
+f32 Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub) {
+    s32          surfaceID;
+    const TGD_MaterialInfo* pSurfaceInfo;
+    const f32*   shotEstimateTable;
+    f32          surfaceNormal[4];
+    f32          tableAdjustedImpactScale, adjustedImpactScale, fFraction, targetPower;
     int          i;
     if (pBall == NULL) return 0.0f;
-    if (!Physics_GetShotTableAndSurfaceID(nKind, nClub, 0, &pRow, &nSurface)) return 1.0f;
-    fBase = gSurfaceTypes[nSurface].impactV;
-    if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal) < -60000.0f ||
-        0.375f != pSurface->precession) {
-        pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
+    if (!Physics_GetShotTableAndSurfaceID(whichShot, whichClub, 0, &shotEstimateTable, &surfaceID)) {
+        return 1.0f;
     }
-    fAdj = fBase - pSurface->impactV;
-    for (i = 1; i < 12; i++) {
-        if (fDist <= ClubRow_Dist(pRow, i)) {
-            fFrac = (fDist - ClubRow_Dist(pRow, i - 1)) / (ClubRow_Dist(pRow, i) - ClubRow_Dist(pRow, i - 1));
-            fPower = 0.1f * i;
-            fPower = 0.1f * fFrac + fPower;
-            fPower += fAdj;
-            return fPower;
+    tableAdjustedImpactScale = gSurfaceTypes[surfaceID].impactV;
+    if (Physics_IsNoGround(Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurfaceInfo,
+                                                       surfaceNormal))
+        || 0.375f != pSurfaceInfo->precession) {
+        pSurfaceInfo = &gSurfaceTypes[SURFACE_FAIRWAY];
+    }
+    adjustedImpactScale = tableAdjustedImpactScale - pSurfaceInfo->impactV;
+    for (i = 1; i < SHOT_NUM_POWERS + 1; i++) {
+        if (targetDistance <= shotEstimateTable[i]) {
+            f32 minDistance = shotEstimateTable[i - 1];
+            f32 maxDistance = shotEstimateTable[i];
+            fFraction = (targetDistance - minDistance) / (maxDistance - minDistance);
+            targetPower = 0.1f * i;
+            targetPower = 0.1f * fFraction + targetPower;
+            targetPower += adjustedImpactScale;
+            return targetPower;
         }
     }
-    fPower = 1.1f;
-    return fPower;
+    targetPower = 1.1f;
+    return targetPower;
 }
 
-// The share of the launch speed the lie keeps: the surface's impactV plus the ball's
-// random lie quality (fLieModifier, from Physics_SetLie); 1 without a ball or a surface.
+// The share of a shot's speed the ball's lie leaves it: the surface's impactV plus the lie's random
+// quality. 1 without a ball or a surface.
 f32 Physics_GetLiePowerPercentage(Ball* pBall) {
     if (pBall != NULL && pBall->nSurface >= 0) {
         return pBall->fLieModifier + gSurfaceTypes[pBall->nSurface].impactV;
@@ -624,263 +615,259 @@ f32 Physics_GetLiePowerPercentage(Ball* pBall) {
     return 1.0f;
 }
 
-// The slope across the aim (sidehill, radians): the ground normal turned into the aim's frame, the
-// angle of its x against its y, clamped to +-44 degrees (+-90 before the clamp when the normal lies
-// flat). pBall is not used.
-static f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 fAim, f32* pNormal) {
-    f32 vN[4];
-    f32 fSin, fCos;
-    f32 fAngle;
-    f32 fEps;
-    vec4flt_Copy3(pNormal, vN);
-    Ball_SinCos(fAim, &fSin, &fCos);
-    Ball_RotatePair(&vN[2], &vN[0], fSin, fCos);
-    fEps = 1e-6f;
-    if (vN[1] < fEps && vN[1] > -fEps) {
-        if (vN[0] < 0.0f) {
-            fAngle = -1.5707964f;
+// The slope of the ground across the aim, in radians: negative when it rises to the right, no steeper
+// than 44 degrees. pBall is not read.
+static f32 Physics_GetFeetAngle_RightLeft(Ball* pBall, f32 shotAngle, f32* surfaceNormal) {
+    f32 tempNormal[4];
+    f32 tempSin, tempCos;
+    f32 feetAngle;
+    f32 epsilon;
+    vec4flt_Copy3(surfaceNormal, tempNormal);
+    Ball_SinCos(shotAngle, &tempSin, &tempCos);
+    Ball_RotatePair(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
+    epsilon = 0.000001f;
+    if (tempNormal[1] < epsilon && tempNormal[1] > -epsilon) {
+        if (tempNormal[0] < 0.0f) {
+            feetAngle = DEG(-90.0f);
         } else {
-            fAngle = 1.5707964f;
+            feetAngle = DEG(90.0f);
         }
     } else {
-        fAngle = -atan2f(vN[0], vN[1]);
+        feetAngle = -atan2f(tempNormal[0], tempNormal[1]);
     }
-    if (fAngle < -0.76794487f) return -0.76794487f;
-    if (fAngle > 0.76794487f) return 0.76794487f;
-    return fAngle;
+    if (feetAngle < DEG(-44.0f)) return DEG(-44.0f);
+    if (feetAngle > DEG(44.0f)) return DEG(44.0f);
+    return feetAngle;
 }
 
-// The slope along the aim (uphill or downhill, radians): as Physics_GetFeetAngle_RightLeft with the
-// normal's z. When the normal lies flat (y within 1e-6) the +-90 degrees takes its sign from x, not
-// z, as in the RightLeft version; pBall is not used.
-static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNormal) {
-    f32 vN[4];
-    f32 fSin, fCos;
-    f32 fAngle;
-    f32 fEps;
-    vec4flt_Copy3(pNormal, vN);
-    Ball_SinCos(fAim, &fSin, &fCos);
-    Ball_RotatePair(&vN[2], &vN[0], fSin, fCos);
-    fEps = 1e-6f;
-    if (vN[1] < fEps && vN[1] > -fEps) {
-        if (vN[0] < 0.0f) {
-            fAngle = -1.5707964f;
+// The slope of the ground along the aim, in radians: positive uphill, no steeper than 44 degrees. pBall
+// is not read.
+static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 shotAngle, f32* surfaceNormal) {
+    f32 tempNormal[4];
+    f32 tempSin, tempCos;
+    f32 feetAngle;
+    f32 epsilon;
+    vec4flt_Copy3(surfaceNormal, tempNormal);
+    Ball_SinCos(shotAngle, &tempSin, &tempCos);
+    Ball_RotatePair(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
+    epsilon = 0.000001f;
+    if (tempNormal[1] < epsilon && tempNormal[1] > -epsilon) {
+        if (tempNormal[0] < 0.0f) {
+            feetAngle = DEG(-90.0f);
         } else {
-            fAngle = 1.5707964f;
+            feetAngle = DEG(90.0f);
         }
     } else {
-        fAngle = -atan2f(vN[2], vN[1]);
+        feetAngle = -atan2f(tempNormal[2], tempNormal[1]);
     }
-    if (fAngle < -0.76794487f) return -0.76794487f;
-    if (fAngle > 0.76794487f) return 0.76794487f;
-    return fAngle;
+    if (feetAngle < DEG(-44.0f)) return DEG(-44.0f);
+    if (feetAngle > DEG(44.0f)) return DEG(44.0f);
+    return feetAngle;
 }
 
-// The strike: club, shot kind, power, aim, stance and the two launch blocks become the ball's
-// velocity and spin, on the ground under the ball (no ground: 0).
-//
-// Speed: a per-club (chips: per-club chip; pitches with clubs 18..24, flops and the two unused
-// kinds: fixed) speed, less 0.01 per club step for a punch, x the kind's factor x 8.33 x power. A
-// putt (or the putter) is x 7.2 along pB, turned to the aim, laid onto the ground plane, x 1.8, no
-// spin. Anything else is x 12.83 along pB, then:
-// - uphill along the aim (Physics_GetFeetAngle_ForwardBackward > 0) costs speed, (max - slope) /
-// max with max = 125
-//   degrees (75 for a pitch) - 1.8 per club step + 40 x the slope, and tilts the ball up;
-// - a flop is tilted up another 42 degrees;
-// - the launch angle is the club's loft (chips: their own), + the kind's, - 0.8 degrees per
-//   club step for a punch, + the stance's (-5, 0, +5 degrees), clamped to 0..80 degrees,
-//   and turns pA into the spin axis;
-// - a sidehill lie (Physics_GetFeetAngle_RightLeft, +-44 degrees) turns that axis by 0.2 of the
-// slope - not for
-//   the phantom or a perfect shot;
-// - the lie (sand 6/7/8, rough 3/4) or the surface sets how much of the speed survives and
-//   how much spin; the club step adds 1.25% of the loss back per step; a chip from lie 3..5
-//   loses another 0.1;
-// - spin = cross(the part of the direction off the axis, the axis turned by 0.9 of the side
-//   slope) x club spin x kind spin x 0.85 x the lie's spin / 0.84.
-// Velocity and spin are then turned to the aim.
-static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim, int stance,
-                              f32* pA, f32* pB, f32* pVel, f32* pSpin) {
-    f32          vNormal[4];
-    f32          vDir[4];
-    f32          vAxis[4];
-    f32          vAlong[4];
-    f32          vOff[4];
-    f32          vOffPart[4];
-    f32          fSinAim, fCosAim;
-    f32          fSin, fCos;
-    f32          fSinF, fCosF;
-    f32          fSinS, fCosS;
-    const TGD_MaterialInfo* pSurface;
-    f32          fSpeed, fSlope, fSide, fMax, fLaunch, fKeep, fSpin;
+// How hard a club strikes the ball with a shot kind at full power, before the kind's own scale
+// (gShotTypeSpeedScale). A punch takes off 0.01 for every step down the bag.
+static inline void Physics_CalcClubImpact(int clubID, int shotTypeID, f32* clubImpact) {
+    switch (shotTypeID) {
+    case SHOT_TYPE_CHIP_e:
+        *clubImpact = gChipSpeed[clubID];
+        return;
+    case SHOT_TYPE_FLOP_e:
+        *clubImpact = 0.38f;
+        return;
+    case SHOT_TYPE_UNUSED1_e:
+        *clubImpact = 0.3f;
+        return;
+    case SHOT_TYPE_UNUSED2_e:
+        *clubImpact = 0.47f;
+        return;
+    case SHOT_TYPE_PITCH_e:
+        switch (clubID) {
+        case CLUB_PITCHINGWEDGE_e:
+            *clubImpact = 0.386f;
+            return;
+        case CLUB_APPROACHWEDGE_e:
+            *clubImpact = 0.373f;
+            return;
+        case CLUB_GAPWEDGE_e:
+            *clubImpact = 0.372f;
+            return;
+        case CLUB_SANDWEDGE_e:
+            *clubImpact = 0.37f;
+            return;
+        case CLUB_LOWBOUNCEWEDGE_e:
+            *clubImpact = 0.299f;
+            return;
+        case CLUB_LOBWEDGE_e:
+            *clubImpact = 0.299f;
+            return;
+        case CLUB_HIGHLOBWEDGE_e:
+            *clubImpact = 0.299f;
+            return;
+        }
+        // any other club pitches as hard as in a full swing
+    default:
+        *clubImpact = gClubSpeed[clubID];
+        if (shotTypeID == SHOT_TYPE_PUNCH_e) {
+            *clubImpact -= 0.01f * gClubStep[clubID];
+        }
+    }
+}
+
+// The strike: works out the ball's velocity and spin. clubFaceDirection is the way the face points and
+// strokeDirection the way the club moves, both as if aiming along z; shotAngle turns the result to the
+// aim. Returns 0, and no shot, when there is no ground under the ball.
+// - A putt, or any shot with the putter, leaves along the stroke, flat on the ground and without spin.
+// - Otherwise the face is tilted back by the club's loft, and the stroke splits into the part square to
+//   the face, which drives the ball, and the part along it: a tenth of that moves the ball too, and the
+//   rest spins it.
+// - Uphill the shot is slower and the stroke tilts up with the slope; downhill changes nothing. A flop's
+//   stroke goes up 42 degrees more. A sidehill lie tilts the face sideways, which sends the ball and its
+//   spin off line, but not for the phantom or a shot marked perfect.
+// - The lie sets how much of the speed and spin is left. Clubs further down the bag lose less speed to
+//   it, and a chip from rough a tenth more.
+static u8 Physics_GetShotData(Ball* pBall, int clubID, int shotTypeID, f32 shotPowerPercent, f32 shotAngle,
+                              int stanceID, f32* clubFaceDirection, f32* strokeDirection,
+                              f32* linearVelocity, f32* angularVelocity) {
+    f32          surfaceNormal[4];
+    f32          ClubStroke[4];
+    f32          ClubFace[4];
+    f32          Vn[4];
+    f32          Vt[4];
+    f32          Vf[4];
+    f32          sinHeading, cosHeading;
+    f32          fSinLoft, fCosLoft;
+    f32          fSinUphill, fCosUphill;
+    f32          sideHillSin, sideHillCos;
+    const TGD_MaterialInfo* pSurfaceInfo;
+    f32          shotVelocity, fUphillAngle, sideHillAngle, fMaxAngle, fLoft, adjustedImpactScale;
+    f32          adjustedImpactSpinScale;
     int          nLie;
 
-    if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal) < -60000.0f) return 0;
-    if (0.375f != pSurface->precession) {
-        pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
+    if (Physics_IsNoGround(Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurfaceInfo,
+                                                       surfaceNormal))) {
+        return 0;
     }
-    switch (nKind) {
-    case SHOT_TYPE_CHIP_e:
-        fSpeed = gChipSpeed[nClub];
-        break;
-    case SHOT_TYPE_FLOP_e:
-        fSpeed = 0.38f;
-        break;
-    case SHOT_TYPE_UNUSED1_e:
-        fSpeed = 0.3f;
-        break;
-    case SHOT_TYPE_UNUSED2_e:
-        fSpeed = 0.47f;
-        break;
-    case SHOT_TYPE_PITCH_e:
-        switch (nClub) {
-        case 18:
-            fSpeed = 0.386f;
+    if (0.375f != pSurfaceInfo->precession) {
+        pSurfaceInfo = &gSurfaceTypes[SURFACE_FAIRWAY];
+    }
+    Physics_CalcClubImpact(clubID, shotTypeID, &shotVelocity);
+    shotVelocity *= gShotTypeSpeedScale[shotTypeID];
+    shotVelocity = shotPowerPercent * (8.333333f * shotVelocity);
+    Ball_SinCos(shotAngle, &sinHeading, &cosHeading);
+    if (shotTypeID == SHOT_TYPE_PUTT_e || clubID == CLUB_PUTTER_e) {
+        shotVelocity *= 7.2f;
+        Vec3_Scale(shotVelocity, strokeDirection, ClubStroke);
+        Ball_RotatePair(&ClubStroke[0], &ClubStroke[2], sinHeading, cosHeading);
+        LLMath_Normalize3(surfaceNormal, surfaceNormal);
+        LLMath_AddScale3(ClubStroke, surfaceNormal, -LLMath_DotProduct3(ClubStroke, surfaceNormal),
+                         linearVelocity);
+        Vec3_Scale(1.8f, linearVelocity, linearVelocity);
+        angularVelocity[0] = 0.0f;
+        angularVelocity[1] = 0.0f;
+        angularVelocity[2] = 0.0f;
+    } else {
+        shotVelocity *= 12.833333f;
+        vec4flt_Copy3(strokeDirection, ClubStroke);
+        fUphillAngle = Physics_GetFeetAngle_ForwardBackward(pBall, shotAngle, surfaceNormal);
+        if (fUphillAngle > 0.0f) {
+            // the speed falls to nothing at this angle
+            if (shotTypeID == SHOT_TYPE_PITCH_e) {
+                fMaxAngle = 40.0f * fabsf(fUphillAngle) + (75.0f - 1.8f * gClubStep[clubID]);
+            } else {
+                fMaxAngle = 40.0f * fabsf(fUphillAngle) + (125.0f - 1.8f * gClubStep[clubID]);
+            }
+            fMaxAngle = DEG(1.0f) * fMaxAngle;
+            shotVelocity *= (1.0f / fMaxAngle) * (fMaxAngle - fUphillAngle);
+            Ball_SinCos(fUphillAngle, &fSinUphill, &fCosUphill);
+            Ball_RotatePair(&ClubStroke[2], &ClubStroke[1], fSinUphill, fCosUphill);
+        }
+        Vec3_Scale(shotVelocity, ClubStroke, ClubStroke);
+        if (shotTypeID == SHOT_TYPE_FLOP_e) {
+            Ball_SinCos(DEG(42.0f), &fSinLoft, &fCosLoft);
+            Ball_RotatePair(&ClubStroke[2], &ClubStroke[1], fSinLoft, fCosLoft);
+        }
+        if (shotTypeID == SHOT_TYPE_CHIP_e) {
+            fLoft = gChipLoft[clubID];
+        } else {
+            fLoft = gClubLoft[clubID];
+        }
+        fLoft += gShotTypeLoft[shotTypeID];
+        if (shotTypeID == SHOT_TYPE_PUNCH_e) {
+            fLoft -= DEG(0.8f) * gClubStep[clubID];
+        }
+        fLoft += gStanceLoft[stanceID];
+        Ball_SinCos(Physics_Clamp(fLoft, 0.0f, DEG(80.0f)), &fSinLoft, &fCosLoft);
+        vec4flt_Copy3(clubFaceDirection, ClubFace);
+        ClubFace[3] = 0.0f;
+        Ball_RotatePair(&ClubFace[2], &ClubFace[1], fSinLoft, fCosLoft);
+        if (pBall->nPlayer == PHANTOM_SLOT
+            || (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
+            sideHillAngle = 0.0f;
+        } else {
+            sideHillAngle = Physics_GetFeetAngle_RightLeft(pBall, shotAngle, surfaceNormal);
+            if (sideHillAngle) {
+                if (sideHillAngle < DEG(-45.0f)) {
+                    sideHillAngle = DEG(-45.0f);
+                } else if (sideHillAngle > DEG(45.0f)) {
+                    sideHillAngle = DEG(45.0f);
+                }
+                Ball_SinCos(0.2f * sideHillAngle, &sideHillSin, &sideHillCos);
+                Ball_RotatePair(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
+            }
+        }
+        Ball_Vec3DotMul(ClubStroke, ClubFace, Vn);
+        Ball_Vec3Sub(ClubStroke, Vn, Vt);
+        Vec3_Scale(1.0f - 0.9f, Vt, Vf);
+        nLie = pBall->nLie;
+        switch (nLie) {
+        case LIE_SAND_HIGH_e:
+            adjustedImpactScale = 0.8f;
+            adjustedImpactSpinScale = 0.9f;
             break;
-        case 19:
-            fSpeed = 0.373f;
+        case LIE_SAND_MEDIUM_e:
+            adjustedImpactScale = 0.7f;
+            adjustedImpactSpinScale = 0.8f;
             break;
-        case 20:
-            fSpeed = 0.372f;
+        case LIE_SAND_DEEP_e:
+            adjustedImpactScale = 0.6f;
+            adjustedImpactSpinScale = 0.7f;
             break;
-        case 21:
-            fSpeed = 0.37f;
+        case LIE_ROUGH_HIGH_e:
+            adjustedImpactScale = 0.9f;
+            adjustedImpactSpinScale = 0.7f;
             break;
-        case 22:
-            fSpeed = 0.299f;
-            break;
-        case 23:
-            fSpeed = 0.299f;
-            break;
-        case 24:
-            fSpeed = 0.299f;
+        case LIE_ROUGH_e:
+            adjustedImpactScale = 0.8f;
+            adjustedImpactSpinScale = 0.7f;
             break;
         default:
-            goto normal;  // fake match: the outer default's code, as in the original (a copy here: 98.9%)
+            adjustedImpactScale = pSurfaceInfo->impactV;
+            adjustedImpactSpinScale = pSurfaceInfo->impactSpin;
+            break;
         }
-        break;
-    default:
-    normal:
-        fSpeed = gClubSpeed[nClub];
-        if (nKind == SHOT_TYPE_PUNCH_e) {
-            fSpeed -= 0.01f * gClubStep[nClub];
+        adjustedImpactScale += pBall->fLieModifier;
+        adjustedImpactScale = 0.0125f * (1.0f - adjustedImpactScale) * gClubStep[clubID]
+                              + adjustedImpactScale;
+        if (shotTypeID == SHOT_TYPE_CHIP_e
+            && (nLie == LIE_ROUGH_HIGH_e || nLie == LIE_ROUGH_e || nLie == LIE_THICK_ROUGH_e)) {
+            adjustedImpactScale -= 0.1f;
         }
-        break;
-    }
-    fSpeed *= gKindSpeed[nKind];
-    fSpeed = fPower * (8.333333f * fSpeed);
-    Ball_SinCos(fAim, &fSinAim, &fCosAim);
-    if (nKind == SHOT_TYPE_PUTT_e || nClub == CLUB_PUTTER_e) {
-        fSpeed *= 7.2f;
-        Vec3_Scale(fSpeed, pB, vDir);
-        Ball_RotatePair(&vDir[0], &vDir[2], fSinAim, fCosAim);
-        LLMath_Normalize3(vNormal, vNormal);
-        LLMath_AddScale3(vDir, vNormal, -LLMath_DotProduct3(vDir, vNormal), pVel);
-        Vec3_Scale(1.8f, pVel, pVel);
-        pSpin[0] = 0.0f;
-        pSpin[1] = 0.0f;
-        pSpin[2] = 0.0f;
-        goto done;  // fake match: the shared return (a return here: 99.8%)
-    }
-    fSpeed *= 12.833333f;
-    vec4flt_Copy3(pB, vDir);
-    fSlope = Physics_GetFeetAngle_ForwardBackward(pBall, fAim, vNormal);
-    if (fSlope > 0.0f) {
-        if (nKind == SHOT_TYPE_PITCH_e) {
-            fMax = 40.0f * fabsf(fSlope) + (75.0f - 1.8f * gClubStep[nClub]);
-        } else {
-            fMax = 40.0f * fabsf(fSlope) + (125.0f - 1.8f * gClubStep[nClub]);
+        Ball_Vec3Add(Vn, Vf, Vn);
+        Vec3_Scale(adjustedImpactScale, Vn, linearVelocity);
+        adjustedImpactScale = gClubSpin[clubID] * gShotTypeSpinScale[shotTypeID];
+        adjustedImpactScale *= 0.85f;
+        adjustedImpactSpinScale = 1.1904762f * (adjustedImpactScale * adjustedImpactSpinScale);
+        Ball_Vec3Sub(Vt, Vf, Vt);
+        if (sideHillAngle) {
+            Ball_SinCos(0.9f * sideHillAngle, &sideHillSin, &sideHillCos);
+            Ball_RotatePair(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
         }
-        fMax = 0.017453292f * fMax;
-        fSpeed *= (1.0f / fMax) * (fMax - fSlope);
-        Ball_SinCos(fSlope, &fSinF, &fCosF);
-        Ball_RotatePair(&vDir[2], &vDir[1], fSinF, fCosF);
+        vec4flt_CrossProduct(Vt, ClubFace, angularVelocity);
+        Vec3_Scale(adjustedImpactSpinScale, angularVelocity, angularVelocity);
+        Ball_RotatePair(&linearVelocity[0], &linearVelocity[2], sinHeading, cosHeading);
+        Ball_RotatePair(&angularVelocity[0], &angularVelocity[2], sinHeading, cosHeading);
     }
-    Vec3_Scale(fSpeed, vDir, vDir);
-    if (nKind == SHOT_TYPE_FLOP_e) {
-        Ball_SinCos(0.7330383f, &fSin, &fCos);
-        Ball_RotatePair(&vDir[2], &vDir[1], fSin, fCos);
-    }
-    if (nKind == SHOT_TYPE_CHIP_e) {
-        fLaunch = gChipLoft[nClub];
-    } else {
-        fLaunch = gClubLoft[nClub];
-    }
-    fLaunch += gKindLoft[nKind];
-    if (nKind == SHOT_TYPE_PUNCH_e) {
-        fLaunch -= 0.013962634f * gClubStep[nClub];
-    }
-    fLaunch += gTrajLoft[stance];
-    Ball_SinCos(Ball_Clamp(fLaunch, 0.0f, 1.3962634f), &fSin, &fCos);
-    vec4flt_Copy3(pA, vAxis);
-    vAxis[3] = 0.0f;
-    Ball_RotatePair(&vAxis[2], &vAxis[1], fSin, fCos);
-    if (pBall->nPlayer == PHANTOM_SLOT ||
-        (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
-        fSide = 0.0f;
-    } else {
-        fSide = Physics_GetFeetAngle_RightLeft(pBall, fAim, vNormal);
-        if (fSide) {
-            if (fSide < -0.7853982f) {
-                fSide = -0.7853982f;
-            } else if (fSide > 0.7853982f) {
-                fSide = 0.7853982f;
-            }
-            Ball_SinCos(0.2f * fSide, &fSinS, &fCosS);
-            Ball_RotatePair(&vAxis[0], &vAxis[1], fSinS, fCosS);
-        }
-    }
-    Ball_Vec3DotMul(vDir, vAxis, vAlong);
-    Ball_Vec3Sub(vDir, vAlong, vOff);
-    Vec3_Scale(1.0f - 0.9f, vOff, vOffPart);   // 0x3DCCCCD0, one bit above 0.1f
-    nLie = pBall->nLie;
-    switch (nLie) {
-    case LIE_SAND_HIGH_e:
-        fKeep = 0.8f;
-        fSpin = 0.9f;
-        break;
-    case LIE_SAND_MEDIUM_e:
-        fKeep = 0.7f;
-        fSpin = 0.8f;
-        break;
-    case LIE_SAND_DEEP_e:
-        fKeep = 0.6f;
-        fSpin = 0.7f;
-        break;
-    case LIE_ROUGH_HIGH_e:
-        fKeep = 0.9f;
-        fSpin = 0.7f;
-        break;
-    case LIE_ROUGH_e:
-        fKeep = 0.8f;
-        fSpin = 0.7f;
-        break;
-    default:
-        fKeep = pSurface->impactV;
-        fSpin = pSurface->impactSpin;
-        break;
-    }
-    fKeep += pBall->fLieModifier;
-    fKeep = 0.0125f * (1.0f - fKeep) * gClubStep[nClub] + fKeep;
-    if (nKind == SHOT_TYPE_CHIP_e
-        && (nLie == LIE_ROUGH_HIGH_e || nLie == LIE_ROUGH_e || nLie == LIE_THICK_ROUGH_e)) {
-        fKeep -= 0.1f;
-    }
-    Ball_Vec3Add(vAlong, vOffPart, vAlong);
-    Vec3_Scale(fKeep, vAlong, pVel);
-    fKeep = gClubSpin[nClub] * gKindSpin[nKind];
-    fKeep *= 0.85f;
-    fSpin = 1.1904762f * (fKeep * fSpin);
-    Ball_Vec3Sub(vOff, vOffPart, vOff);
-    if (fSide) {
-        Ball_SinCos(0.9f * fSide, &fSinS, &fCosS);
-        Ball_RotatePair(&vAxis[0], &vAxis[1], fSinS, fCosS);
-    }
-    vec4flt_CrossProduct(vOff, vAxis, pSpin);
-    Vec3_Scale(fSpin, pSpin, pSpin);
-    Ball_RotatePair(&pVel[0], &pVel[2], fSinAim, fCosAim);
-    Ball_RotatePair(&pSpin[0], &pSpin[2], fSinAim, fCosAim);
-done:
     return 1;
 }
 
@@ -895,13 +882,13 @@ void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom) {
     pBall->vSpin[0] = 0.0f;
     pBall->vSpin[1] = 0.0f;
     pBall->vSpin[2] = 0.0f;
-    pBall->fUnreadSpinW      = 0.0f;
+    pBall->vSpin[3]      = 0.0f;
     pBall->fTicksWithoutGround      = 0.0f;
-    pBall->fLastDistFromInitShotPos      = 0.0f;
-    pBall->fTimeSinceLastCheck      = 0.0f;
-    pBall->fSpinY   = 0.0f;
-    pBall->fSpinX   = 0.0f;
-    pBall->nSolidCollideCount      = 0;
+    pBall->lastDistFromInitShotPos      = 0.0f;
+    pBall->timeSinceLastCheck      = 0.0f;
+    pBall->forwardSpinOverride   = 0.0f;
+    pBall->sideSpinOverride   = 0.0f;
+    pBall->solidCollideCount      = 0;
     pBall->nCollideCount      = 0;
     pBall->bGotFirstSandPos    = 0;
     pBall->bLanded  = 1;
@@ -916,11 +903,11 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
                         f32* pA, f32* pB) {
     LLMath_CopyVec(pBall->vPos, pBall->vStart);
     pBall->fTicksWithoutGround    = 0.0f;
-    pBall->fLastDistFromInitShotPos    = 0.0f;
-    pBall->fTimeSinceLastCheck    = 0.0f;
-    pBall->fSpinY = 0.0f;
-    pBall->fSpinX = 0.0f;
-    pBall->nSolidCollideCount    = 0;
+    pBall->lastDistFromInitShotPos    = 0.0f;
+    pBall->timeSinceLastCheck    = 0.0f;
+    pBall->forwardSpinOverride = 0.0f;
+    pBall->sideSpinOverride = 0.0f;
+    pBall->solidCollideCount    = 0;
     pBall->nCollideCount    = 0;
     pBall->bGotFirstSandPos  = 0;
     if (!Physics_GetShotData(pBall, nClub, nKind, fPower, fAim, stance, pA, pB, pBall->vVel,
@@ -945,24 +932,24 @@ void Physics_ShotImpact(Ball* pBall, int nClub, int nKind, f32 fPower, f32 fAim,
         vec4flt_Copy3(pBall->vPos, gBallPreferredLieSpot[pBall->nPlayer]);
     }
     if (pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 10, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, 10, pBall, !gbSimulating);
     }
 }
 
 // The spin override from the spin stick: side and forward, each -1..1 (else ignored), stored x 15
-// in fSpinX and fSpinY; nothing without a ball.
+// in sideSpinOverride and forwardSpinOverride; nothing without a ball.
 void Physics_SetSpin(Ball* pBall, f32 fX, f32 fY) {
     if (fX < -1.0f || fX > 1.0f || fY < -1.0f || fY > 1.0f) return;
     if (pBall == NULL) return;
-    pBall->fSpinX = 15.0f * fX;
-    pBall->fSpinY = 15.0f * fY;
+    pBall->sideSpinOverride = 15.0f * fX;
+    pBall->forwardSpinOverride = 15.0f * fY;
 }
 
 // fake match: stands in for a second function the original linker stripped. The file's pool has
 // Physics_BallFlying's drag and lift coefficients in this order (0.0169 and -0.000349 before
 // 0.000781, 0.0407 and -0.000628 before -0.000201), which Physics_BallFlying's own code does not
 // produce; its body is unknown, this one only reproduces the order.
-static f32 Ball_StrippedFn2(f32 x) {
+static f32 Physics_OrderConstants2(f32 x) {
     x *= -15.0f;
     x *= 0.25f;
     x *= 0.75f;
@@ -983,7 +970,7 @@ static f32 Ball_StrippedFn2(f32 x) {
 // ground: x (0.25 + 0.75 x height / 25 ft) below 25 ft. Air speed is the velocity less 0.19 x
 // the wind. Drag and lift are quadratic in air speed with coefficients that depend on speed and
 // spin; lift is along spin x air velocity. Gravity 0.10717 - and, for a real ball (or a sim
-// with gSimFullCup set), three times that within 2.25 in of the top of the cup. Event 0x1C
+// with gbSimFullCup set), three times that within 2.25 in of the top of the cup. Event 0x1C
 // at the top of the flight. Spin decays 0.3% a tick, faster flying into the wind.
 static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     f32 vWind[4];
@@ -996,9 +983,9 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
 
     Wind_GetPhysicsWindVelocity(vWind);
     if (PLR_IsAIPlayer(pBall->nPlayer)) {
-        vWind[0] = Ball_Clamp(vWind[0], -15.0f, 15.0f);
-        vWind[1] = Ball_Clamp(vWind[1], -15.0f, 15.0f);
-        vWind[2] = Ball_Clamp(vWind[2], -15.0f, 15.0f);
+        vWind[0] = Physics_Clamp(vWind[0], -15.0f, 15.0f);
+        vWind[1] = Physics_Clamp(vWind[1], -15.0f, 15.0f);
+        vWind[2] = Physics_Clamp(vWind[2], -15.0f, 15.0f);
     }
     if (pBall->fHeight < 8.333333f) {
         fHeight = pBall->fHeight;
@@ -1027,8 +1014,8 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     fLen = Math_Sqrt(LLMath_LengthSquared3(vLift));
     Vec3_Scale(fLen != 0.0f ? fLift / fLen : 0.0f, vLift, vAccel);
     Ball_Vec3Add(vDrag, vAccel, vAccel);
-    vAccel[1] -= 0.107170001f;
-    if (!gSimulating || gSimFullCup) {
+    vAccel[1] -= BALL_GRAVITY;
+    if (!gbSimulating || gbSimFullCup) {
         LLMath_CopyVec(PIN(pBall), vPin);
         vPin[1] += BALL_RADIUS;
         if (LLMath_DistanceBetween3(vPin, pBall->vPos) < 0.0625f) {
@@ -1039,7 +1026,7 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     if (!pBall->bHitTopArc && pBall->nPlayer >= 0 && pBall->vVel[1] < 0.0f
         && pBall->vVel[1] - fTicks * vAccel[1] >= 0.0f) {
         pBall->bHitTopArc = 1;
-        EVENT_Trigger(pBall->nPlayer, 0x1C, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, 0x1C, pBall, !gbSimulating);
     }
     fInto  = vWind[0] * pBall->vVel[0] + vWind[2] * pBall->vVel[2];
     if (fInto < 0.0f) {
@@ -1070,22 +1057,22 @@ static u8 Physics_GetSurfaceInfo(Ball* pBall, const TGD_MaterialInfo** ppSurface
     f32          vNormal2[4];
     f32          fDrop;
     int          nPlayer;
-    Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &gBallGroundHeight, &pSurface, vNormal,
-                               &gBallGroundHeight2, &pSurface2, vNormal2);
-    gBallGroundValid = 1;
-    if (gBallGroundHeight < -60000.0f) {
-        if (!Ball_NoGround(gBallGroundHeight2)) {
-            fDrop = gBallGroundHeight2 - pBall->vPos[1];
+    Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &gBallSupportingGroundHeight, &pSurface, vNormal,
+                               &gBallCoveringGroundHeight, &pSurface2, vNormal2);
+    gbBallGroundHeightsValid = 1;
+    if (gBallSupportingGroundHeight < -60000.0f) {
+        if (!Physics_IsNoGround(gBallCoveringGroundHeight)) {
+            fDrop = gBallCoveringGroundHeight - pBall->vPos[1];
         }
-        if (gBallGroundHeight2 < -60000.0f || fDrop > 0.028f) {
+        if (gBallCoveringGroundHeight < -60000.0f || fDrop > 0.028f) {
             nPlayer = Ball_Owner(pBall);
-            if (gBallGroundHeight2 < -60000.0f && pBall->fTicksWithoutGround < 2.0f
+            if (gBallCoveringGroundHeight < -60000.0f && pBall->fTicksWithoutGround < 2.0f
                 && !GM_IsBallOOB(nPlayer, pBall)) {
                 if (pBall->nSurface < 0 || pBall->nSurface < NUM_SURFACE_TYPES) {
                     pBall->nSurface = SURFACE_NO_GROUND;
                 }
                 pSurface = &gSurfaceTypes[pBall->nSurface];
-                gBallGroundHeight = pBall->vPrev[1] - BALL_RADIUS - 0.0013888889f;
+                gBallSupportingGroundHeight = pBall->vPrev[1] - BALL_RADIUS - 0.0013888889f;
                 pBall->fTicksWithoutGround += 1.0f;
                 vNormal[0] = 0.0f;
                 vNormal[1] = 1.0f;
@@ -1128,38 +1115,38 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
     LLMath_Normalize3(vNormal, vNormal);
     fPull = 1.0f - pSurface->kinetic;
     if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        fPull *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
+        fPull *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
     }
     if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fPull *= 2.0f - gFairwaySpeedMul[gFairwaySetting];
+        fPull *= 2.0f - gFairwaySpeedScale[gFairwaySetting];
     }
     if (pSurface->lieID == SURFCLASS_ROUGH_e) {
-        fPull *= 2.0f - gRoughMul[gRoughSetting];
+        fPull *= 2.0f - gRoughSpeedScale[gRoughSetting];
     }
     if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
         || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fPull *= 2.0f - gTurfSpeedMul[gTurfSpeed];
+        fPull *= 2.0f - gTurfSpeedScale[gTurfSetting];
     }
-    fDot = -0.107170001f * vNormal[1];
+    fDot = -BALL_GRAVITY * vNormal[1];
     vAccel[0] = -(fPull * (vNormal[0] * fDot));
-    vAccel[1] = fPull * (-0.107170001f - vNormal[1] * fDot);
+    vAccel[1] = fPull * (-BALL_GRAVITY - vNormal[1] * fDot);
     vAccel[2] = -(fPull * (vNormal[2] * fDot));
     LLMath_AddScale3(pBall->vVel, vNormal, -LLMath_DotProduct3(pBall->vVel, vNormal), vTmp);
     LLMath_Normalize3(vTmp, vDir);
     Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)), vDir, pBall->vVel);
-    fFric = 1.5f * (pSurface->transKinetic * (-0.107170001f * vNormal[1]));
+    fFric = 1.5f * (pSurface->transKinetic * (-BALL_GRAVITY * vNormal[1]));
     if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        fFric *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
+        fFric *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
     }
     if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fFric *= 2.0f - gFairwaySpeedMul[gFairwaySetting];
+        fFric *= 2.0f - gFairwaySpeedScale[gFairwaySetting];
     }
     if (pSurface->lieID == SURFCLASS_ROUGH_e) {
-        fFric *= 2.0f - gRoughMul[gRoughSetting];
+        fFric *= 2.0f - gRoughSpeedScale[gRoughSetting];
     }
     if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
         || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fFric *= 2.0f - gTurfSpeedMul[gTurfSpeed];
+        fFric *= 2.0f - gTurfSpeedScale[gTurfSetting];
     }
     fFric = 2.97619057f * fFric;
     vec4flt_CrossProduct(vDir, vNormal, vSpinAdd);
@@ -1267,17 +1254,17 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
     Ball_Vec3Negate(vBent, vBent);
     fA = fabsf(fD) / pSurface->terminalVy;
     if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        fA *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
+        fA *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
     }
     if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fA *= 2.0f - gFairwaySpeedMul[gFairwaySetting];
+        fA *= 2.0f - gFairwaySpeedScale[gFairwaySetting];
     }
     if (pSurface->lieID == SURFCLASS_ROUGH_e) {
-        fA *= 2.0f - gRoughMul[gRoughSetting];
+        fA *= 2.0f - gRoughSpeedScale[gRoughSetting];
     }
     if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
         || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fA *= 2.0f - (1.4f * (gTurfSpeedMul[gTurfSpeed] - 1.0f) + 1.0f);
+        fA *= 2.0f - (1.4f * (gTurfSpeedScale[gTurfSetting] - 1.0f) + 1.0f);
     }
     fC = pSurface->surfaceFriction;
     if (pSurface->lieID == SURFCLASS_ROUGH_e) {
@@ -1332,7 +1319,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         fRest = 0.5f;
     }
     if (fRest < 0.0f) {
-        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
+        if (!(gbSimulating || gbNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
               (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect))) {
             fK = 1.0f - 2.0f * Misc_RandFuncf(RANDOM_GAME);
             fK -= 0.005f * PLR_GetStat(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
@@ -1345,7 +1332,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
             fRest = (0.75f * (1.0f + fRest)) * fK + fRest;
         }
     } else {
-        pBall->nSolidCollideCount++;
+        pBall->solidCollideCount++;
     }
     if (fSpeed > 8.80000019f && fRest >= 0.0f) {
         fM = 1.0f - 1.20000005f * ((fSpeed - 8.80000019f) / pSurface->terminalVy);
@@ -1362,7 +1349,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
             }
             if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
                 || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-                fBounce *= 0.109999999f * (gTurfSpeedMul[gTurfSpeed] - 1.0f) + 1.0f;
+                fBounce *= 0.109999999f * (gTurfSpeedScale[gTurfSetting] - 1.0f) + 1.0f;
             }
         }
     } else if (pBall->fSpeed < 2.44444442f) {
@@ -1375,14 +1362,14 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
     fGrip *= 0.3f;
     if (pSurface->lieID == SURFCLASS_FRINGE_e || pSurface->lieID == SURFCLASS_GREEN_e
         || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fGrip *= gTurfSpeedMul[gTurfSpeed];
+        fGrip *= gTurfSpeedScale[gTurfSetting];
     }
     if (fGrip < fLen && fLen != 0.0f) {
         fN = pSurface->grip;
         fN *= 0.3f;
         if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
             || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-            fN *= gTurfSpeedMul[gTurfSpeed];
+            fN *= gTurfSpeedScale[gTurfSetting];
         }
         fScale = fabsf(fN * vSlip[1] / fLen);
         vSlip[0] *= fScale;
@@ -1406,15 +1393,15 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
     }
     if (pSurface != NULL && pSurface->restitution >= 0.0f && pBall->vVel[1] < 0.674666584f &&
         (f32)Math_Sqrt(pBall->vVel[0] * pBall->vVel[0] + pBall->vVel[2] * pBall->vVel[2]) < 1.90666652f) {
-        if (pBall->nSolidCollideCount < 6
+        if (pBall->solidCollideCount < 6
             && (pSurface->lieID == SURFCLASS_FRINGE_e || pSurface->lieID == SURFCLASS_GREEN_e
                 || pSurface->lieID == SURFCLASS_FAIRWAY_e) &&
-            gTurfSpeedMul[gTurfSpeed] > 0.7f &&
+            gTurfSpeedScale[gTurfSetting] > 0.7f &&
             (f32)Math_Sqrt((pBall->vPos[0] - pBall->vStart[0]) * (pBall->vPos[0] - pBall->vStart[0]) +
                              (pBall->vPos[2] - pBall->vStart[2]) * (pBall->vPos[2] - pBall->vStart[2]))
                 > 63.0f) {
             fQ = 13.333333f * (0.3f * pSurface->grip);
-            if (pBall->fSpinX || pBall->fSpinY) {
+            if (pBall->sideSpinOverride || pBall->forwardSpinOverride) {
                 fQ *= 0.1f;
             } else if (-0.839999974f * (pBall->vVel[0] * pBall->vSpin[2])
                            + -0.839999974f * (pBall->vVel[2] * -pBall->vSpin[0]) >= 0.0f) {
@@ -1509,7 +1496,7 @@ static u8 Physics_CheckObjectCollisions(Ball* pBall, f32 fTicks) {
 }
 
 // The lie from the surface class, with LUCK (0..110, players 0..3) in the rolls; a sim or
-// gNoRandomRolls rolls 0 (the kind result):
+// gbNoRandomRolls rolls 0 (the kind result):
 //   Tee box, fairway: lie 1.  Green, green at the cup: lie 9.  Fringe: lie 10.  Both waters:
 //   lie 13.  Cart path: lie 11.
 //   Rough: SURFACE_ROUGH_KEEPS_ROW is lie 4; else a coin flip, forced good when (r & 127) < LUCK/2 -
@@ -1557,7 +1544,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
             pBall->nLie = LIE_ROUGH_e;
             break;
         }
-        if (gSimulating || gNoRandomRolls) {
+        if (gbSimulating || gbNoRandomRolls) {
             r = 0;
         } else {
             r = Misc_RandFunc(RANDOM_GAME);
@@ -1581,7 +1568,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
         }
         break;
     case SURFCLASS_THICK_ROUGH_e:
-        if (gSimulating || gNoRandomRolls) {
+        if (gbSimulating || gbNoRandomRolls) {
             r = 0;
         } else {
             r = Misc_RandFunc(RANDOM_GAME);
@@ -1595,16 +1582,16 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
         break;
     case SURFCLASS_SAND_e:
     case SURFCLASS_SAND_KEEPS_ROW_e:
-        if (gSimulating || gNoRandomRolls) {
+        if (gbSimulating || gbNoRandomRolls) {
             r = 0;
         } else {
             r = Misc_RandFunc(RANDOM_GAME);
         }
         if (!pBall->bGotFirstSandPos
-            || fabsf(pBall->vPos[0] - pBall->vFirstSandPos[0]) >= 0.16666667f ||
-            fabsf(pBall->vPos[1] - pBall->vFirstSandPos[1]) >= 0.16666667f ||
-            fabsf(pBall->vPos[2] - pBall->vFirstSandPos[2]) >= 0.16666667f
-            || pBall->fFirstSandVMag < 5.0f) {
+            || fabsf(pBall->vPos[0] - pBall->firstSandPosition[0]) >= 0.16666667f ||
+            fabsf(pBall->vPos[1] - pBall->firstSandPosition[1]) >= 0.16666667f ||
+            fabsf(pBall->vPos[2] - pBall->firstSandPosition[2]) >= 0.16666667f
+            || pBall->firstSandVMag < 5.0f) {
             if ((r & 127) < 16 - uLuck / 16) {
                 r >>= 8;
                 goto sandC;  // fake match: shared lie code, as in the original (see Physics_SetLie)
@@ -1614,7 +1601,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
             pBall->nSurface = SURFACE_SAND_HIGH;
             goto sandEnd;  // fake match: shared lie code, as in the original (see Physics_SetLie)
         }
-        if (!(pBall->fFirstSandVMag < 6.0f)) {
+        if (!(pBall->firstSandVMag < 6.0f)) {
             goto sandC;  // fake match: shared lie code, as in the original (see Physics_SetLie)
         }
     sandB:
@@ -1648,7 +1635,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
         if (pBall->nLie != LIE_INCUP_e) {
             pBall->nLie = LIE_INCUP_e;
             if (pBall->nPlayer >= 0) {
-                EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gSimulating);
+                EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gbSimulating);
             }
         }
         break;
@@ -1661,7 +1648,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
     if (pBall->nSurface >= 0 && pBall->nSurface < NUM_SURFACE_TYPES) {
         pLie = &gSurfaceTypes[pBall->nSurface];
         if (pLie->impactV_Modifier) {
-            if (gSimulating || gNoRandomRolls) {
+            if (gbSimulating || gbNoRandomRolls) {
                 f = 0.0f;
                 rSign = 0;
             } else {
@@ -1680,14 +1667,14 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
     }
 }
 
-// The stick spin's weight, 1 - nSolidCollideCount.
+// The stick spin's weight, 1 - solidCollideCount.
 static inline f32 Ball_SpinKeep(Ball* pBall) {
-    return (f32)(1 - pBall->nSolidCollideCount);
+    return (f32)(1 - pBall->solidCollideCount);
 }
 
 // The ball has hit something (a surface, or an object as SURFACE_OBJECT). A tree (SURFCLASS_TREE_e)
 // tilts the hit normal by 12..19 degrees on two axes - negative unless the roll's low 5 bits are 0,
-// so almost always negative; a sim, gNoRandomRolls, the phantom or a perfect shot rolls 0 (+12, +12).
+// so almost always negative; a sim, gbNoRandomRolls, the phantom or a perfect shot rolls 0 (+12, +12).
 // The ball is put at the hit point (backed off along its velocity on a solid surface), a fraction
 // of the tick used is returned in *pFrac, a hit on SURFACE_OUT_OF_BOUNDS is a hazard, and gravity
 // is given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
@@ -1701,7 +1688,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     int nA, nB;
     f32 fPrev, fNow, fBack, fAngle, fS, fC;
     if (pSurface->lieID == SURFCLASS_TREE_e) {
-        if (gSimulating || gNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
+        if (gbSimulating || gbNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
             (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
             r = 0;
         } else {
@@ -1752,7 +1739,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
         return 0;
     }
     if (pNormal[1] >= 0.0f && pBall->vVel[1] < 0.0f) {
-        pBall->vVel[1] += (1.05f - *pFrac) * (0.107170001f * fTicks);
+        pBall->vVel[1] += (1.05f - *pFrac) * (BALL_GRAVITY * fTicks);
         if (pBall->vVel[1] >= 0.0f) {
             pBall->vVel[1] = -0.000178616669f;
         }
@@ -1762,17 +1749,17 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     if (pSurface->restitution >= 0.0f && !pBall->bLanded && pBall->nPlayer >= 0 && pBall->nState == 2) {
         if (!pBall->bLanded) {
             pBall->bLanded = 1;
-            EVENT_Trigger(pBall->nPlayer, 0x1D, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, 0x1D, pBall, !gbSimulating);
         }
-        if (pBall->fSpinX != 0.0f || pBall->fSpinY != 0.0f) {
-            fBack = pBall->fSpinY;
+        if (pBall->sideSpinOverride != 0.0f || pBall->forwardSpinOverride != 0.0f) {
+            fBack = pBall->forwardSpinOverride;
             if (fBack < 0.0f) {
-                fBack *= 1.9f - gGreenSpeedMul[gGreenSpeedSetting];
+                fBack *= 1.9f - gGreenSpeedScale[gGreenSpeedSetting];
             }
             vSpin[0] = fBack * Ball_SpinKeep(pBall);
             vSpin[1] = 0.0f;
-            fPrev = pBall->fSpinX;
-            fPrev *= 1.95f - gGreenSpeedMul[gGreenSpeedSetting];
+            fPrev = pBall->sideSpinOverride;
+            fPrev *= 1.95f - gGreenSpeedScale[gGreenSpeedSetting];
             vSpin[2] = fPrev * Ball_SpinKeep(pBall);
             fAngle = -atan2f(pBall->vVel[0], pBall->vVel[2]);
             fS = sinf(fAngle);
@@ -1781,7 +1768,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
             vec4flt_Copy3(vSpin, pBall->vSpin);
         }
         pBall->bSpinApplied = 1;
-        EVENT_Trigger(pBall->nPlayer, 0x1F, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, 0x1F, pBall, !gbSimulating);
     }
     return 1;
 }
@@ -1818,7 +1805,7 @@ static u8 Physics_CheckAnimalHit(Ball* pBall, DynObj* pObj, f32* pHit, f32* pNor
     }
     pHit[0] = pBall->vPos[0];
     pHit[1] = pBall->vPos[1];
-    if (!gSimulating) {
+    if (!gbSimulating) {
         fDZ = 18.849556f;
         fDZ = fDZ * ((vCenter[0] - pBall->vPos[0]) / fRadius);
         fDZ = fDZ * (pBall->fSpeed / 29.333334f);
@@ -1849,7 +1836,7 @@ static u8 Physics_CheckDynObjCollisions(Ball* pBall, f32 fTicks) {
     if (!Physics_ProcessCollision(pBall, vHit, vNormal, pSurface, NULL, &fFrac, fTicks)) return 0;
     if (pBall->nPlayer >= 0) {
         pBall->pHitActor = pObj;
-        EVENT_Trigger(pBall->nPlayer, 0x27, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, 0x27, pBall, !gbSimulating);
     }
     Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     return 1;
@@ -1865,13 +1852,13 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
     if (pBall->bHoled || pBall->nState == 2) return;
     bRetried = 0;
     for (;;) {
-        if (!gBallGroundValid) {
-            Ter_GetEnclosingGroundHeight(pBall->pCourse, pBall->vPos, &gBallGroundHeight,
-                                         &gBallGroundHeight2);
+        if (!gbBallGroundHeightsValid) {
+            Ter_GetEnclosingGroundHeight(pBall->pCourse, pBall->vPos, &gBallSupportingGroundHeight,
+                                         &gBallCoveringGroundHeight);
         }
-        fGround = gBallGroundHeight;
+        fGround = gBallSupportingGroundHeight;
         if (fGround < -60000.0f) {
-            fGround = gBallGroundHeight2;
+            fGround = gBallCoveringGroundHeight;
             if (fGround < -60000.0f) {
                 Physics_OutOfBounds(pBall, 1);
                 return;
@@ -1882,12 +1869,12 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
             return;
         }
         if (pBall->vPos[1] - fGround > 0.0466666669f) {
-            if (pBall->nSurface != SURFACE_CUP && !(gBallGroundHeight2 < -60000.0f)
-                && gBallGroundHeight2 - pBall->vPos[1] <= 0.07f) {
-                fGround = gBallGroundHeight2;
+            if (pBall->nSurface != SURFACE_CUP && !(gBallCoveringGroundHeight < -60000.0f)
+                && gBallCoveringGroundHeight - pBall->vPos[1] <= 0.07f) {
+                fGround = gBallCoveringGroundHeight;
             } else if (!bRetried) {
                 bRetried     = 1;
-                gBallGroundValid = 0;
+                gbBallGroundHeightsValid = 0;
                 continue;
             } else if (!bSettle) {
                 pBall->nState = 2;
@@ -1909,8 +1896,8 @@ static void Physics_StopBall(Ball* pBall) {
         pBall->nLie      = LIE_INCUP_e;
         pBall->nLieAngle = 0;
         if (pBall->nPlayer >= 0) {
-            EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gSimulating);
-            EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gSimulating);
+            EVENT_Trigger(pBall->nPlayer, 0x21, pBall, !gbSimulating);
+            EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gbSimulating);
         }
         return;
     }
@@ -1926,7 +1913,7 @@ static void Physics_StopBall(Ball* pBall) {
     pBall->nState = 1;
     Physics_SetLie(pBall, pSurface);
     if (pBall->nPlayer >= 0) {
-        EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gSimulating);
+        EVENT_Trigger(pBall->nPlayer, 0x20, pBall, !gbSimulating);
     }
 }
 
@@ -1979,8 +1966,8 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     fImpact = Physics_HandleCollision(pBall, vNormal, (TGD_MaterialInfo*)pSurface);
     if (pSurface->lieID == SURFCLASS_SAND_e && !pBall->bGotFirstSandPos) {
         pBall->bGotFirstSandPos       = 1;
-        pBall->fFirstSandVMag = Math_Sqrt(fImpact);
-        vec4flt_Copy3(pBall->vPos, pBall->vFirstSandPos);
+        pBall->firstSandVMag = Math_Sqrt(fImpact);
+        vec4flt_Copy3(pBall->vPos, pBall->firstSandPosition);
     }
     if (pSurface->lieID == SURFCLASS_CUP_e || pSurface->lieID == SURFCLASS_CUP_GREEN_e ||
         (nIndex == SURFACE_FLAGSTICK && LLMath_DistanceBetween3(pBall->vPos, PIN(pBall)) < 2.0f)) {
@@ -2001,7 +1988,7 @@ static u8 Physics_CheckTerrainCollisions(Ball* pBall, f32 fTicks) {
     vFrom[1] -= BALL_RADIUS;
     vec4flt_Copy3(vFrom, vTo);
     if (vNormal[1] >= 0.0f && pBall->vVel[1] > 0.0f) {
-        pBall->vVel[1] -= (1.05f - fFrac) * (0.107170001f * fTicks);
+        pBall->vVel[1] -= (1.05f - fFrac) * (BALL_GRAVITY * fTicks);
         if (pBall->vVel[1] <= 0.0f) {
             pBall->vVel[1] = 0.000178616669f;
         }
@@ -2083,7 +2070,7 @@ static void Physics_ApplySuperSucka(Ball* pBall, f32 fDt) {
             return;
         }
         if (fAngle < DEG(30.0f) || fDist < INCHES(3.5f)) {
-            fK    = (CUP_DIAMETER * 4.25f) * fDt;   // the bits are exactly this product (0x3EE933B1)
+            fK    = (BALL_GRAVITY * 4.25f) * fDt;
             fPull = fK * (vPin[0] - pBall->vPos[0]);
             if ((pBall->vVel[0] < 0.0f && fPull < 0.0f) || (pBall->vVel[0] > 0.0f && fPull > 0.0f)) {
                 if (fabsf(pBall->vVel[0]) > MPH(0.6f)) {
@@ -2109,7 +2096,7 @@ static void Physics_ApplySuperSucka(Ball* pBall, f32 fDt) {
 //   slope / (0.457 x spin) a tick about an axis built from the spin and the slope - so a slow
 //   ball breaks more;
 // - gravity along the direction of travel, x 5/7 (a rolling sphere);
-// - the cup pull (real ball; sims only with gSimFullCup);
+// - the cup pull (real ball; sims only with gbSimFullCup);
 // - rolling friction: normal x 0.0766 x rolling (capped on slopes over 30 degrees),
 //   x 0.575 on a green, x the course settings, x the tick; when the speed is below it the ball
 //   stops;
@@ -2188,9 +2175,9 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
         Ball_SinCos(-fX, &fSin, &fCos);
         Ball_RotatePair(&pBall->vVel[0], &pBall->vVel[1], fSin, fCos);
     }
-    Vec3_Scale(-(0.714285731f * (0.107170001f * vDir[1])), vDir, vAccel);
+    Vec3_Scale(-(0.714285731f * (BALL_GRAVITY * vDir[1])), vDir, vAccel);
     LLMath_AddScale3(pBall->vVel, vAccel, fTicks, pBall->vVel);
-    if (!gSimulating || gSimFullCup) {
+    if (!gbSimulating || gbSimFullCup) {
         Physics_ApplySuperSucka(pBall, fTicks);
     }
     fRough = pSurface->rolling;
@@ -2206,7 +2193,7 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
     }
     if (pSurface->lieID == SURFCLASS_GREEN_e || pSurface->lieID == SURFCLASS_FRINGE_e
         || pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fV = gTurfSpeedMul[gTurfSpeed];
+        fV = gTurfSpeedScale[gTurfSetting];
         if (fV > 1.0f) {
             fTurn *= 2.0f - (1.16f * (fV - 1.0f) + 1.0f);
         } else if (fV < 1.0f) {
@@ -2216,13 +2203,13 @@ static void Physics_BallRolling(Ball* pBall, f32 fTicks) {
         }
     }
     if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        fTurn *= 2.0f - gGreenSpeedMul[gGreenSpeedSetting];
+        fTurn *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
     }
     if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        fTurn *= 2.0f - gFairwaySpeedMul[gFairwaySetting];
+        fTurn *= 2.0f - gFairwaySpeedScale[gFairwaySetting];
     }
     if (pSurface->lieID == SURFCLASS_ROUGH_e) {
-        fTurn *= 2.0f - gRoughMul[gRoughSetting];
+        fTurn *= 2.0f - gRoughSpeedScale[gRoughSetting];
     }
     fTurn *= fTicks;
     if ((f32)Math_Sqrt(LLMath_LengthSquared3(pBall->vVel)) < fTurn) {
@@ -2289,7 +2276,7 @@ static f32 Physics_GetBallAltitude(Ball* pBall) {
 // and its closest approach to the pin.
 static void Physics_QuickSimulate(Ball* pBall, f32 fTicks) {
     f32 fDist;
-    gBallGroundValid = 0;
+    gbBallGroundHeightsValid = 0;
     switch (pBall->nState) {
     case 2:
         Physics_BallFlying(pBall, fTicks);
@@ -2314,19 +2301,19 @@ static void Physics_QuickSimulate(Ball* pBall, f32 fTicks) {
             }
             Physics_CheckDynObjCollisions(pBall, fTicks);
         }
-        pBall->fTimeSinceLastCheck += 0.0166666675f * fTicks;
-        if (pBall->fTimeSinceLastCheck > 4.0f) {
+        pBall->timeSinceLastCheck += 0.0166666675f * fTicks;
+        if (pBall->timeSinceLastCheck > 4.0f) {
             fDist = LLMath_DistanceBetween3(pBall->vStart, pBall->vPos);
-            if (fabsf(fDist - pBall->fLastDistFromInitShotPos) < 0.111111112f) {
+            if (fabsf(fDist - pBall->lastDistFromInitShotPos) < 0.111111112f) {
                 Physics_StopBall(pBall);
             } else {
-                pBall->fLastDistFromInitShotPos = fDist;
-                pBall->fTimeSinceLastCheck = 0.0f;
+                pBall->lastDistFromInitShotPos = fDist;
+                pBall->timeSinceLastCheck = 0.0f;
             }
         }
     }
 done:
-    gBallGroundValid = 0;
+    gbBallGroundHeightsValid = 0;
     if (pBall->bHoled || pBall->nState == 1 || pBall->nState == 5) {
         pBall->fSpeed = 0.0f;
     } else {
@@ -2366,13 +2353,13 @@ int Physics_Simulate(Ball* pBall, int nMs) {
 // Run a ball ahead silently: ticks of fTick for fSeconds x 60 ticks' worth, or until it is no
 // longer in the air or rolling.
 static void Physics_TimedSimulation_local(Ball* pBall, f32 fSeconds, f32 fTick) {
-    gSimulating = 1;
+    gbSimulating = 1;
     fSeconds *= 60.0f;
     do {
         Physics_QuickSimulate(pBall, fTick);
         fSeconds -= fTick;
     } while (fSeconds > 0.0f && (pBall->nState == 2 || pBall->nState == 3 || pBall->nState == 4));
-    gSimulating = 0;
+    gbSimulating = 0;
 }
 
 // Run a ball ahead silently for fSeconds in ticks of fTick (Physics_TimedSimulation_local); the
@@ -2430,13 +2417,13 @@ u8 Physics_SetBallPosition(Ball* pBall, f32* pPos) {
     pBall->vVel[0] = 0.0f;
     pBall->vVel[1] = 0.0f;
     pBall->vVel[2] = 0.0f;
-    pBall->fUnreadVelocityW     = 0.0f;
+    pBall->vVel[3]     = 0.0f;
     pBall->vSpin[0] = 0.0f;
     pBall->vSpin[1] = 0.0f;
     pBall->vSpin[2] = 0.0f;
-    pBall->fUnreadSpinW     = 0.0f;
+    pBall->vSpin[3]     = 0.0f;
     pBall->fSpeed  = 0.0f;
-    pBall->nSolidCollideCount     = 0;
+    pBall->solidCollideCount     = 0;
     pBall->nCollideCount     = 0;
     pBall->bGotFirstSandPos   = 0;
     return 1;
@@ -2456,7 +2443,7 @@ u8 Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer) {
     pBall->nStartSurface = SURFACE_TEE;
     pBall->nSurface      = SURFACE_TEE;
     pBall->nPlayer       = nPlayer;
-    pBall->nSolidCollideCount           = 0;
+    pBall->solidCollideCount           = 0;
     pBall->nCollideCount           = 0;
     pBall->bHoled        = 0;
     pBall->bLanded       = 0;
@@ -2466,11 +2453,11 @@ u8 Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer) {
     pBall->vSpin[0]      = 0.0f;
     pBall->vSpin[1]      = 0.0f;
     pBall->vSpin[2]      = 0.0f;
-    pBall->fUnreadSpinW           = 0.0f;
+    pBall->vSpin[3]           = 0.0f;
     pBall->vVel[0]       = 0.0f;
     pBall->vVel[1]       = 0.0f;
     pBall->vVel[2]       = 0.0f;
-    pBall->fUnreadVelocityW           = 0.0f;
+    pBall->vVel[3]           = 0.0f;
     pBall->pCourse = Ter_GetTGD();
     if (pBall->pCourse == NULL) return 1;
     pBall->vPos[1] += 0.053444445f;
@@ -2490,19 +2477,19 @@ u8 Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer) {
     return 0;
 }
 
-// Turns the ball's random rolls off (gNoRandomRolls: lies and bounces come out as in a simulation);
+// Turns the ball's random rolls off (gbNoRandomRolls: lies and bounces come out as in a simulation);
 // the lessons (GameMode11.c) set it for their length.
 void Physics_SetNoRandomRolls(u8 b) {
-    gNoRandomRolls = b;
+    gbNoRandomRolls = b;
 }
 
-// The turf's wetness setting (gTurfSpeed; dry for a value that is no TURF_*): the weather code
+// The turf's wetness setting (gTurfSetting; dry for a value that is no TURF_*): the weather code
 // (weather.c) sets it for rain, and back to dry when the hole closes.
 void Physics_SetWetScaleByType(int n) {
     if (n < TURF_SOAKED || n >= TURF_NUM_SETTINGS) {
         n = TURF_DRY;
     }
-    gTurfSpeed = n;
+    gTurfSetting = n;
 }
 
 // The green speed setting (options.nGreenSpeed; slow for a value that is no GREEN_SPEEDS_e). Royal
@@ -2572,9 +2559,9 @@ void Physics_InitOnce(void) {
 // At each round's start: the turf back to dry, the ground-height cache marked stale and the random
 // rolls back on.
 void Physics_InitModule(void) {
-    gTurfSpeed = TURF_DRY;
-    gBallGroundValid = 0;
-    gNoRandomRolls = 0;
+    gTurfSetting = TURF_DRY;
+    gbBallGroundHeightsValid = 0;
+    gbNoRandomRolls = 0;
 }
 
 // Empty; the round's shut-down list (gomainloop.c) calls it.
