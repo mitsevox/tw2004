@@ -1009,8 +1009,9 @@ typedef struct ParticleParams {
     s32  uUnreadId;             // 0x00  a four-letter name; not read
     f32  fLifetime;             // 0x04  how long a particle lasts, in seconds
     u8   unk8[4];
-    f32  fRotSpeed;             // 0x0C  how fast a particle turns, in radians a second; the most, either way,
-                                //       with RANDOM_SPIN
+    f32  fRotSpeed;             // 0x0C  how fast a particle turns, in radians a second before the division by
+                                //       2 pi in Particle_DrawParticles; the most, either way, with
+                                //       RANDOM_SPIN
     f32  fInitialSize;          // 0x10  its size when new, plus up to fInitialSizeRange with RANDOM_SIZE
     f32  fInitialSizeRange;     // 0x14
     f32  fBurstPeriod;          // 0x18  seconds from the start of one burst to the next, at least 1/60,
@@ -1107,8 +1108,8 @@ typedef struct ParticleShape {
     f32  fAlphaInRate;          // 0x44  }
     f32  fSizeChangeRate;       // 0x48  } ParticleParams's, times the square root of 2
     f32  fMaxSize;              // 0x4C  }
-    f32  fQuarterDrag;          // 0x50  a quarter of ParticleParams.fDrag: velocity decays by 1 / (1 + this *
-                                //       age)^4
+    f32  fQuarterDrag;          // 0x50  a quarter of ParticleParams.fDrag: (1 + this * age)^-4 stands in for
+                                //       e^(-fDrag * age)
     f32  fInvDrag;              // 0x54  1 / ParticleParams.fDrag
     f32  fUnreadInvTwoPi;       // 0x58  1 / (2 pi); not read
     f32  fUnreadHalf;           // 0x5C  0.5; not read
@@ -1121,8 +1122,8 @@ typedef struct ParticleShape {
 typedef struct ParticleVertex {
     f32  vPos[3];               // 0x00  where it started
     f32  vVel[3];               // 0x0C  its velocity at the start
-    f32  fInitialAngle;         // 0x18  radians, or PARTICLEVERTEX_NEW_ANGLE
-    f32  fRotSpeed;             // 0x1C  radians a second
+    f32  fInitialAngle;         // 0x18  radians, divided by 2 pi when drawn; or PARTICLEVERTEX_NEW_ANGLE
+    f32  fRotSpeed;             // 0x1C  radians a second, divided likewise
     f32  fInitialSize;          // 0x20
 } ParticleVertex;
 LAYOUT_ASSERT(ParticleVertex, 0x24);
@@ -1151,7 +1152,7 @@ typedef struct ParticleMsg {
             f32 (*pMtx)[4];     // 0x08  the new particles' positions and velocities go through it
             u32  nCount;        // 0x0C  how many to emit: Particle_AddBurst limits it, then counts it down
             f32  fUnreadStep;   // 0x10  the frame's time; not read
-            f32  fAgeSpread;    // 0x14  the new particles' ages run from this down to 0
+            f32  fAgeSpread;    // 0x14  the new particles' ages are spread evenly from this down; 0: all new
         } emit;
     } u;
 } ParticleMsg;

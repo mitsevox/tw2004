@@ -48,8 +48,8 @@ void SD_vShaderObject_Particle_Type_EndFrame(void) {
     gpParticleBuffers->nDrawBuffer = 1 - gpParticleBuffers->nDrawBuffer;
 }
 
-// Called twice for a system: with bAlloc set to allocate it and give it the next run of particles in the
-// buffers, then without to fill it in from its settings.
+// With bAlloc set, allocates the system and gives it the next run of particles in the buffers; without, fills
+// it in from its settings, which is done again each time one of the fixed emitters is started.
 void SD_vShaderObject_Particle_Dynamic_Init(ParticleObject* pObject, ParticleCreate* pCreate) {
     ParticleSystem* pSys;
 
