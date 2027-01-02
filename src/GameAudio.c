@@ -145,8 +145,9 @@ static void FirstFrameInit(void) {
     gbMonitorRunning = 1;
 }
 
-// A track of view 0's left effects emitter reports: when it is the GameBreaker's heartbeat (track 2), the
-// controller of view 0's player rumbles for the beat. Gaud_InitGameBreaker calls it for the first beat.
+// A track of a view's left effects emitter reports (Gaud_InitHole gives it to each view's): when it is the
+// heartbeat (track 2) of the GameBreaker or of the heartbeat camera (SPECIALSWING_HEART_BEAT), the controller
+// of view 0's player rumbles for the beat. Gaud_InitGameBreaker also calls it, for the first beat.
 static void HeartBeatLoopCallback(u8 instID, u8 trkID, EAudTrkCBReason reason) {
     if (trkID == 2) {
         GameEffects_VibrateControllerForHeartbeat(ViewController_GetActivePlayerNumber(0));
@@ -347,7 +348,7 @@ static void StartBackgroundMusic(void) {
     }
 }
 
-// When the ambience is what streams: sets its track 0 to full volume (the GameBreaker silences it) and
+// When the ambience is what streams: puts its track 0 back to full volume (the GameBreaker sets it to 0) and
 // switches on track 1, track 2 when it rains, track 3 by course, and track 4 on the holes that have a
 // sound of their own.
 static void StartAmbientStreamer(void) {
@@ -391,7 +392,7 @@ static void UpdateStreaming(void) {
     }
 }
 
-// Stops the ambience's tracks; with controlOnly track 0 plays on (the one caller passes 0).
+// Stops the ambience's tracks; with controlOnly all but track 0 (the one caller passes 0).
 static void StopAmbientStreamer(u8 controlOnly) {
     if (gGameAudioStreamContext == STM_CONTEXT_AMBIENCE) {
         if (!controlOnly) {
@@ -481,9 +482,10 @@ int Gaud_InitOnce(void) {
     return Gaud_ReInit() != 0;
 }
 
-// Once a frame, and from the loops that wait for the disc, a movie or the memory card: runs the sound
-// engine, and plays the commentary line Gaud_StartComment queued once the frames Gaud_StopComment asked
-// for have passed.
+// Once a frame, and from what holds the main loop up (streaming, the loading screen and its bar, full-screen
+// pictures and their fades, clearing the screen, movies, the memory card, the GBA link): runs the sound
+// engine, and plays the commentary line Gaud_StartComment queued once the frames Gaud_StopComment asked for
+// have passed.
 void Gaud_Cycle(void) {
     Aud_EmiCycle();
     Aud_MicCycle();
@@ -871,7 +873,7 @@ void Gaud_UpdtSwing(u8 nPlayer) {
 // gSpecialShotSoundsLeft counts down after Gaud_InitSpecialShot, plays only the special camera's sound
 // (track 4 of the effects pair: range 1, or by camera kind on the last count; SPECIALSWING_SUPER_SWING
 // starts slow motion instead). Otherwise the hit sound, track 1 of the swing emitter at the ball: its
-// variation range by club (gClubHitSoundSets), its variation by lie (gLieHitSoundVariations; variation
+// variation set by club (gClubHitSoundSets), its variation by lie (gLieHitSoundVariations; variation
 // 5 in modes 22 and 26 when the shot's power is over 1), twice as loud after a special swing camera,
 // which adds its whoosh (track 5 of the effects pair). A scripted GameBreaker starts the slow-motion
 // sound; otherwise a crowd reaction held back meanwhile plays now. Marks the swing for the crowd
@@ -1083,7 +1085,7 @@ void Gaud_BallHitMetalTarget(u8 nPlayer) {
     Aud_EmiSetTrackStep(nId, 0, 0x17, AUD_STEP_ALWAYS);
 }
 
-// The camera-shake sound: variation range 3 of track 1 on the player's view's effects pair. With
+// The camera-shake sound: variation set 3 of track 1 on the player's view's effects pair. With
 // bLimit at most once every 300 frames.
 void Gaud_CameraShake(u8 nPlayer, u8 bLimit) {
     Player* pPlayer;
@@ -1116,7 +1118,7 @@ void Gaud_TextFall(void) {
     Aud_EmiSetTrackStatus(nIdB, 1, 1);
 }
 
-// Plays text ditty n (variation range n of track 7 on view 0's two emitters); a UI script command
+// Plays text ditty n (variation set n of track 7 on view 0's two emitters); a UI script command
 // picks n.
 void Gaud_PlayTextDitty(int n) {
     u8 nIdA;
@@ -1142,35 +1144,35 @@ void Gaud_StopShotClock(void) {
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 1, 0);
 }
 
-// The target games' points sound (variation range 0 of EMI_ALIAS_TARGET_GAMES's track 0): modes 13, 16 and 17
+// The target games' points sound (variation set 0 of EMI_ALIAS_TARGET_GAMES's track 0): modes 13, 16 and 17
 // play it when a ball that lands off the targets (surface below 0x85) still pays points.
 void Gaud_MoneyAward(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 0);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' bullseye sound (variation range 1 of EMI_ALIAS_TARGET_GAMES's track 0): a ball in a
+// The target games' bullseye sound (variation set 1 of EMI_ALIAS_TARGET_GAMES's track 0): a ball in a
 // target's centre (modes 13 to 17).
 void Gaud_BullsEye(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 1);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' multiplier sound (variation range 2 of EMI_ALIAS_TARGET_GAMES's track 0):
+// The target games' multiplier sound (variation set 2 of EMI_ALIAS_TARGET_GAMES's track 0):
 // GameMode_SkillZoneBase.c plays it when a player's shotmultiplier (2, 3 or 5) is above 1.
 void Gaud_MultiplierBonus(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 2);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' ring sound (variation range 3 of EMI_ALIAS_TARGET_GAMES's track 0): a ball on a
+// The target games' ring sound (variation set 3 of EMI_ALIAS_TARGET_GAMES's track 0): a ball on a
 // target but outside its centre (modes 13 to 17).
 void Gaud_ScoreInRing(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 3);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// Mode 15 (HORSE on the targets): variation range 4 of EMI_ALIAS_TARGET_GAMES's track 0, played when a UI
+// Mode 15 (HORSE on the targets): variation set 4 of EMI_ALIAS_TARGET_GAMES's track 0, played when a UI
 // command voids the current shot (GameModeSkillZoneHorse_ShotClockOut) and the leader's opponent
 // takes a letter.
 void Gaud_LetterForfeit(void) {
@@ -1178,7 +1180,7 @@ void Gaud_LetterForfeit(void) {
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' closed-target sound (variation range 6 of EMI_ALIAS_TARGET_GAMES's track 0): the
+// The target games' closed-target sound (variation set 6 of EMI_ALIAS_TARGET_GAMES's track 0): the
 // ball found a target that pays nothing any more, already paid 4 times (modes 13 and 16) or held at the
 // best closeness (mode 14).
 void Gaud_TargetClosedOut(void) {
@@ -1186,7 +1188,7 @@ void Gaud_TargetClosedOut(void) {
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// Mode 15 (HORSE on the targets): variation range 7 of EMI_ALIAS_TARGET_GAMES's track 0, played when a player
+// Mode 15 (HORSE on the targets): variation set 7 of EMI_ALIAS_TARGET_GAMES's track 0, played when a player
 // misses the leader's target, or matches it too far out, and takes a letter.
 void Gaud_LetterGained(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 7);
@@ -1299,7 +1301,7 @@ void Gaud_ExitCamZoom(u8 nPlayer) {
 }
 
 // A special swing camera starts (view 0's, View.nSpecialSwingType). Outside speed golf (modes 6 to 8)
-// it mutes the high channels and, by kind, plays a swoosh (a variation range of track 1 on view 0's
+// it mutes the high channels and, by kind, plays a swoosh (a variation set of track 1 on view 0's
 // emitters 2 and 3), the slow-motion sound or the heartbeat camera's; gSpecialShotSoundsLeft tells
 // Gaud_SwingBallHit what to play on the next swing sounds.
 void Gaud_InitSpecialShot(u8 nPlayer) {
@@ -1380,7 +1382,7 @@ void Gaud_InitSpecialShot(u8 nPlayer) {
 }
 
 // For the comic-book camera (SPECIALSWING_3SCREEN and SPECIALSWING_9SCREEN), the sound of panel n:
-// variation range n (n + 4 for three panels) of track 6 on the view's emitters 2 and 3.
+// variation set n (n + 4 for three panels) of track 6 on the view's emitters 2 and 3.
 void Gaud_UpdtSpecialShot(u8 nPlayer, u8 n) {
     PlayerSound* pView;
 
@@ -1423,7 +1425,7 @@ void Gaud_ExitSpecialShot(u8 nPlayer) {
     }
 }
 
-// Slow motion's sound: variation range n of track 3 on the player's view's emitters 2 and 3 (not in
+// Slow motion's sound: variation set n of track 3 on the player's view's emitters 2 and 3 (not in
 // speed golf, modes 6 to 8).
 static void Gaud_InitSlowMo(u8 nPlayer, u8 n) {
     PlayerSound* pView;
@@ -1449,7 +1451,7 @@ static void Gaud_ExitSlowMo(u8 nPlayer) {
     }
 }
 
-// Plays crowd reaction nMusic (a variation range of tracks 0 and 1 on both crowd emitters) and
+// Plays crowd reaction nMusic (a variation set of tracks 0 and 1 on both crowd emitters) and
 // keeps it in gUnreadCrowdReaction, after stopping both crowd build-ups (ExitCrowdBuildup,
 // Gaud_ExitTopOfArcBuildup). During the GameBreaker or a special shot it is kept in gHeldCrowdReaction
 // instead and played when that ends. A second argument of 1 also clears gbCrowdFollowsBall, which the
@@ -1532,7 +1534,7 @@ void Gaud_ExitTopOfArcBuildup(void) {
 }
 
 // The wind, when gpGame->bAllowEnvironmentSounds: EMI_ALIAS_WIND_RAIN's track 0, and its track 1 at
-// variation range n (FirstFrameInit passes the wind option).
+// variation set n (FirstFrameInit passes the wind option).
 static void Gaud_InitWindSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackStatus(EMI_ALIAS_WIND_RAIN, 0, 1);
@@ -1550,7 +1552,7 @@ static void Gaud_ExitWindSound(void) {
 }
 
 // The trees in the wind, when gpGame->bAllowEnvironmentSounds: sets EMI_ALIAS_TREES's track 0 to variation
-// range n (FirstFrameInit passes the wind option) and switches its track 1 on.
+// set n (FirstFrameInit passes the wind option) and switches its track 1 on.
 static void Gaud_InitTreeSound(int n) {
     if (gpGame->bAllowEnvironmentSounds) {
         Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TREES, 0, n);
@@ -1565,7 +1567,7 @@ static void Gaud_ExitTreeSound(void) {
     }
 }
 
-// The rain, when gpGame->bAllowEnvironmentSounds: EMI_ALIAS_WIND_RAIN's track 2 at variation range
+// The rain, when gpGame->bAllowEnvironmentSounds: EMI_ALIAS_WIND_RAIN's track 2 at variation set
 // 3 x fAmount (the course's rain strength, Weather_GetRainStrength), at most 2.
 static void Gaud_InitRainSound(f32 fAmount) {
     u32 n;
@@ -1649,7 +1651,7 @@ void Gaud_PlayUISound(s32 n) {
     }
 }
 
-// The long-drive contests' sounds: script 0 plays variation range n on track nTrack of EMI_ALIAS_LONG_DRIVE,
+// The long-drive contests' sounds: script 0 plays variation set n on track nTrack of EMI_ALIAS_LONG_DRIVE,
 // script 1 steps track 0 of EMI_ALIAS_LONG_DRIVE_STEPPED to n. bLoop and nPan are not read.
 void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan) {
     switch (nKind) {

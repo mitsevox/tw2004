@@ -6,6 +6,7 @@
 #include "engine.h"
 #include "endian.h"
 #include "game.h"
+#include "game/save.h"
 #include "golfer.h"
 #include "camera.h"
 #include "unsorted/cull.h"
@@ -217,7 +218,7 @@ void StaticCam_ProcessScript(CamShot* link, int ePlayerID, f32* position) {
 
 // A random static camera for event (one of its pick.uEvents) whose area holds one of the player's
 // ball positions (StaticCam_CheckHotZone), other than ignoreLink; with dontShowGolfer none that looks
-// at the golfer (CAMPOINT_GOLFER_WAIST_LAGGED). Only on course 12 with Game_GetCurHoleNum 10, and only
+// at the golfer (CAMPOINT_GOLFER_WAIST_LAGGED). Only on the Highlands' 11th hole, and only
 // for STATICCAM_EVENT_PRE_SHOT; NULL otherwise and when none fits.
 CamShot* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 dontShowGolfer,
                                 CamShot* ignoreLink) {
@@ -227,7 +228,8 @@ CamShot* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 d
     int scriptsFound;
 
     scriptsFound = 0;
-    if (Game_GetCourse() != 12 || Game_GetCurHoleNum() != 10 || event != STATICCAM_EVENT_PRE_SHOT) {
+    if (Game_GetCourse() != COURSE_HIGHLANDS || Game_GetCurHoleNum() != 10
+        || event != STATICCAM_EVENT_PRE_SHOT) {
         return NULL;
     }
     pFound = possibleScripts;

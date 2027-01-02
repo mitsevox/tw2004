@@ -442,8 +442,8 @@ void DynamicCam_DeInit(void) {
 // (CameraDynamicTracking_e; timeStep only for the lagging ball-flight camera), then keeps it between the
 // shot's least and most height over the ground:
 // - The ground: on a shot's first frame (CameraScript_SnapToScript) it is measured under the camera
-//   and kept in settings->fGroundHeight (the course's floor when there is none); on course 12's hole
-//   10, within 40 of the player's tee, the lowest ground there (Ter_GetLowestGroundHeight), else
+//   and kept in settings->fGroundHeight (the course's floor when there is none); on the Highlands'
+//   11th hole, within 40 of the player's tee, the lowest ground there (Ter_GetLowestGroundHeight), else
 //   CamScript_GuessBestPlayableHeight, for a ball-flight shot that is neither a swing camera nor
 //   looks at the golfer at least the lower of the pin and the tee. The next shot and later frames
 //   take fGroundHeight. Without course data it is 0, or in the front end (game type 3) the shot's

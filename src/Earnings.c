@@ -1294,7 +1294,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 17: nItem = 18; break;
                 }
                 break;
-            case 12:
+            case COURSE_HIGHLANDS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 19; break;
                 case 6: nItem = 20; break;
@@ -1597,7 +1597,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case 3:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +9];
         break;
-    case 12:
+    case COURSE_HIGHLANDS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +10];
         break;
     case 9:

@@ -107,7 +107,7 @@ void FEtm_StreamLoadScreen(void) {
         case COURSE_ROYAL_BIRKDALE: nFile = 6; break;
         case 10: nFile = 7;  break;     // Spyglass Hill
         case 11: nFile = 8;  break;     // Poppy Hills
-        case 12: nFile = 9;  break;     // The Highlands
+        case COURSE_HIGHLANDS: nFile = 9; break;
         case 13: nFile = 10; break;     // TPC of Scottsdale
         case COURSE_SAINTANDREWS: nFile = 11; break;
         case COURSE_TORREY_PINES: nFile = 12; break;

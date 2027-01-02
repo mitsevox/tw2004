@@ -6,10 +6,10 @@
 u8 gMicRvbPresets[EMITINST_NUM_MICS];   // each listener's reverb preset
 u8 gUnreadMicCount;                     // listeners in the session
 
-// The listeners' set-up at boot, the last step of Aud_InitOnce: no listeners, and reverb preset 0 for
-// both views'. Always 1.
+// The listeners' set-up at boot, the last step of Aud_InitOnce: none in a session yet, and reverb preset 0
+// for each. Always 1.
 u8 Aud_MicInitOnce(void) {
-    Mem_set(gMicRvbPresets, 0, 2);
+    Mem_set(gMicRvbPresets, 0, sizeof(gMicRvbPresets));
     gUnreadMicCount = 0;
     return 1;
 }

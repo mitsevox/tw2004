@@ -25,7 +25,7 @@ u8 Aud_InitOnce(u8 fps) {
     return ok;
 }
 
-// Pauses or resumes all sound. With spinupDelay (DiscError_WaitForDrive passes 1, this file 0)
+// Pauses or resumes all sound. With spinupDelay (DiscError_WaitForDrive passes 1, GameAudio.c 0)
 // resuming leaves the streamed voices paused for Stm_Tick to resume once the drive is fine.
 void Aud_Pause(u8 on, u8 spinupDelay) {
     Ses_Pause(on, spinupDelay);
