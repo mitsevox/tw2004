@@ -514,7 +514,7 @@ static void Ter_AddPatchObjects(Ter_PatchReference* pPatch, s32 nFirstObject) {
     int nLastObject;
     f32* pGolferPos;
     f32 fGolferToPin;
-    View* pView;
+    CameraController_t* pView;
     f32 vPinToObject[4];
     f32 fDistanceXZ;
     UObjMesh* pLOD2;
@@ -1837,7 +1837,7 @@ static void Ter_DrawPanoramaList(UObjModelRoot* pHoleData, u32 nList) {
     UObjMesh* pRoot;
     UObjMesh* pList;
     UObjMesh* pMesh;
-    View* pView;
+    CameraController_t* pView;
     s32 nItems;
     s32 nCount;
     s32 uFlags;
@@ -2276,7 +2276,7 @@ static void Ter_BuildGrassPatchList(UObjModelRoot* pHoleData) {
     RC_SRenderCtx* pRenderCtx;
     Ter_PatchReference* pGrassPatch;
     int i;
-    View* pView;
+    CameraController_t* pView;
     f32 fRadius;
     f32 fDistance;
     s32 eClipMethod;

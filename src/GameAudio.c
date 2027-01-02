@@ -1394,7 +1394,7 @@ void Gaud_ExitCamZoom(u8 nPlayer) {
     Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 0, 0);
 }
 
-// A special swing camera starts (view 0's, View.nSpecialSwingType). Outside speed golf
+// A special swing camera starts (view 0's, CameraController_t.nSpecialSwingType). Outside speed golf
 // (modes 6 to 8) it mutes the high channels and, by kind, plays a swoosh (a variation range of
 // track 1 on view 0's emitters 2 and 3), the slow-motion sound or the heartbeat camera's; lbl_80282034
 // tells Gaud_SwingBallHit what to play on the next swing sounds.

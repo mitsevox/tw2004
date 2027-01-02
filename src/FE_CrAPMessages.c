@@ -1134,7 +1134,7 @@ void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
 // the Create-A-Player camera on its idle shot, zoomed out. The assets' animations are left off.
 void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
+    CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     Gaud_PlayUISound((Misc_RandFunc(RANDOM_GAME) & 7) + 11);
     FE_ResetCrAPZoom();
     FE_SetCrAPCameraIdleState(CRAP_CAMERA_IDLE);
@@ -1149,7 +1149,7 @@ void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
 // animations are left off, and the golfer's attribute tiers are not worked out again.
 void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
+    CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     FE_ResetCrAPZoom();
     FE_SetCrAPCameraIdleState(CRAP_CAMERA_FACE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Face", gpCrAPState->nCamIdleState, 0, 0, 0);

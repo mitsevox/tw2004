@@ -35,10 +35,10 @@ static void  fn_80062D98(void);
 static void  fn_80062DDC(f32* pA, f32* pB, f32* pOut);  // a - b
 static void  fn_80062B68(int nPlayer);
 static void  fn_80062B6C(int nPlayer);
-static void  CameraController_SetDelayCounter(View* pView, int bOn);
-static void  CameraController_vResetDelayCounter(View* pView);
-static f32   CameraController_fGetDelayCounter(View* pView);
-static u8    CameraController_bIsDelayCounterOn(View* pView);
+static void  CameraController_SetDelayCounter(CameraController_t* pView, int bOn);
+static void  CameraController_vResetDelayCounter(CameraController_t* pView);
+static f32   CameraController_fGetDelayCounter(CameraController_t* pView);
+static u8    CameraController_bIsDelayCounterOn(CameraController_t* pView);
 
 #define CPU_TOLERANCE (0.05f * 0.05f)       // 0.05 yd squared: land within 1.8 in of the target
 
@@ -239,7 +239,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
 static void STATEFUNC_PreShotUpdate(int nPlayer) {
     Vec4    vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     u8      bInHand = 0;
-    View*   pV;
+    CameraController_t* pV;
     DynObj_sTeeMgr* pTeeMgr;
     int     nSteps, i;
     f32     vHand[4];
@@ -366,7 +366,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
 // out, held or done fading out, a quarter-second fade in.
 static void STATEFUNC_PreShotExit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
-    View* pView   = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     int   nFade;
     Mem_cpy(&gPlayers[nPlayer].ball, &gPlayers[nPlayer].estimatedBall, sizeof(Ball));
     nFade = pView->script.nFade;
@@ -424,7 +424,7 @@ static void STATEFUNC_ShotSetupInit(int nPlayer) {
 // while SpeedGolfPoints_HoleFinished) 1.5 s on the hole's first stroke and 3.5 s after. Out of time, an
 // unfinished rehearsal is finished (REHEARSE_FINISH); then AIBrain_ScrewItUp and state 10.
 static void STATEFUNC_ShotSetupUpdate(int nPlayer) {
-    View*   pView;
+    CameraController_t* pView;
     u8      bDone;
     f32     fMax;
     f32     fMin;
@@ -481,7 +481,7 @@ static void STATEFUNC_ShotSetupExit(int nPlayer) {
 // starts; on the tee the tee goes in and every player's ball markers are set; the shot flags are
 // cleared; kEventID_PreSwing.
 static void STATEFUNC_SwingInit(int nPlayer) {
-    View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     int   nView;
     Ball* pBall;
     Ball* pOwnBall;
@@ -597,7 +597,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
     }
     gpGame->pfnSwingUpdate(nPlayer);
     if (bSwung) {
-        View* pV;
+        CameraController_t* pV;
         GM_BallHit(nPlayer);
         fn_80062B6C(nPlayer);
         Misc_SetSeedFunc(RANDOM_PRESENTATION, gSession.nSeed);
@@ -671,7 +671,7 @@ static void STATEFUNC_SwingExit(int nPlayer) {
 // variants by camera) with full IK weight; the ball is teed up on the tee, super slow-mo goes on and
 // the live ball's state is cleared for the launch.
 static void STATEFUNC_ReplaySwingInit(int nPlayer) {
-    View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     Ball* pBall;
 
     if (gSession.bReplay != 0) {
@@ -738,7 +738,7 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
 // fires, the ball launches and it is state 12; before that the slow-mo camera advances
 // (GolfCamera_PickNextSwingReplayCam) and one of two swing blends restarts.
 static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
-    View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     u8    bSpecial = 0;
     GameEffects_SetSuperSlowMo(1,
                                GolfCamera_ReplaySwingSpeed(ViewController_GetCameraControl(
@@ -1224,7 +1224,7 @@ static void STATEFUNC_GreenMorphExit(int nPlayer) {
 void STATEFUNC_SimulateInit(int nPlayer) {
     int     nView;
     Player* p;
-    View*   pV;
+    CameraController_t* pV;
 
     pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     p  = &gPlayers[nPlayer];
@@ -1260,7 +1260,7 @@ void STATEFUNC_SimulateInit(int nPlayer) {
 void STATEFUNC_SimulateUpdate(int nPlayer) {
     u8    bA = 0;
     u8    bB = 0;
-    View* pV;
+    CameraController_t* pV;
 
     pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     if (GolfCamera_IsFreezeTimeActive()) return;
@@ -1351,7 +1351,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
 }
 
 void STATEFUNC_SimulateExit(int nPlayer) {
-    View* pViewObj = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pViewObj = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     GameEffects_SetDoubleTime(0, nPlayer);
     GameEffects_SetHalfTime(0, nPlayer);
     REPLAY_RecordStop();
@@ -1380,7 +1380,7 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
 // remove ball). While CHARANIM_REACTION plays, CAMMODE_IN_HOLE is taken once the animation allows, and
 // the reaction shot lines up.
 static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
-    View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
 
     if (lbl_80281E12 != 0) {
         lbl_80281E12 = 0;
@@ -1432,7 +1432,7 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
 
 static void STATEFUNC_ConcededInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
-    View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     GolfCamera_AbortAllSpecialSwings(pV, nPlayer);
     CameraController_SetCameraMode(pV, CAMMODE_STILL, nPlayer, gPlayers[nPlayer].viewControllerID[0]);
     if (pV->script.nFade == CAMFADE_OUT || pV->script.nFade == CAMFADE_HOLD || pV->script.nFade
@@ -1470,7 +1470,7 @@ const Vec4    lbl_80183620 = {0.0f, 0.0f, 0.0f, 0.5f};
 // (INPUT_MULLIGAN, if allowed), watch the replay (INPUT_REPLAY, if recorded and allowed) or continue
 // (any button, GUI_AdvancePostShotUI); a CPU continues on any button of any pad.
 static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
-    View* pV    = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     Vec4  vOffset;
 
     if (lbl_80281E13 != 0) {
@@ -1650,7 +1650,7 @@ static void STATEFUNC_TapInInit(int nPlayer) {
 static void STATEFUNC_TapInUpdate(int nPlayer) {
     int        nController;
     Vec4       vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
-    View*      pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     Character* pChar   = gPlayers[nPlayer].pCharacterAnim;
 
     if (CharacterState_GetCurrentSKAState(pChar) != CHARANIM_TAP_IN) return;
@@ -1730,7 +1730,7 @@ static void STATEFUNC_RemoveBallInit(int nPlayer) {
 // the thrown ball is stepped 20 ticks a frame and the live ball follows it. CAMMODE_IN_HOLE (with a fade
 // in) once CHARANIM_REMOVE_BALL runs.
 static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
-    View* pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     Ball* pBall;
     f32   vDir[4];
@@ -1755,7 +1755,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
         vec4flt_Copy3(pBall->vPos, vPos);
         vPos[1] += 30.0f;
         fGround = Ter_GetSupportingGroundHeight(Ter_GetTGD(), vPos);
-        if (!(fGround < -60000.0f)) {
+        if (!(fGround < TER_MIN_GROUND_HEIGHT)) {
             if (gPlayers[nPlayer].ball.vPos[1] - gRealBallRadiusInches / 36.0f < fGround) {
                 gPlayers[nPlayer].ball.vPos[1] = fGround + gRealBallRadiusInches / 36.0f;
             }
@@ -1808,7 +1808,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
 const Vec4    lbl_80183690 = {0.0f, 0.0f, 0.0f, 0.5f};
 
 static void STATEFUNC_RemoveBallExit(int nPlayer) {
-    View* pV;
+    CameraController_t* pV;
     Vec4  vOffset;
     pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     vOffset = lbl_80183690;
@@ -1906,8 +1906,8 @@ static void STATEFUNC_InitialFlyByUpdate(int nPlayer) {
 // Leaving state 20: every set-up player's view takes this view's camera.
 static void STATEFUNC_InitialFlyByExit(int nPlayer) {
     int   i;
-    View* pSrc;
-    View* pDst;
+    CameraController_t* pSrc;
+    CameraController_t* pDst;
     ViewController_RestoreViewportRect(gPlayers[nPlayer].viewControllerID[0]);
     pSrc = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     for (i = 0; i < gNumPlayersSetUp; i++) {
@@ -1923,7 +1923,7 @@ static void STATEFUNC_InitialFlyByExit(int nPlayer) {
 
 // State 21: each of the player's views saves its camera mode and takes CAMMODE_FLY_BY.
 static void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
-    View* pV;
+    CameraController_t* pV;
     int   nView;
     int   k, j;
     u8    bShared;
@@ -1982,7 +1982,7 @@ static void STATEFUNC_MidHoleFlyByUpdate(int nPlayer) {
 // Each of the player's two views goes back to its saved camera, unless an earlier view of the
 // player's is the same view.
 static void STATEFUNC_MidHoleFlyByExit(int nPlayer) {
-    View* pV;
+    CameraController_t* pV;
     int   nView;
     int   k, j;
     u8    bShared;
@@ -2220,19 +2220,19 @@ static void fn_80062D98(void) {
     FstPart_StopPoolEmitters();
 }
 
-static void CameraController_SetDelayCounter(View* pView, int bOn) {
+static void CameraController_SetDelayCounter(CameraController_t* pView, int bOn) {
     pView->bDelayCounterOn = bOn;
 }
 
-static void CameraController_vResetDelayCounter(View* pView) {
+static void CameraController_vResetDelayCounter(CameraController_t* pView) {
     pView->fDelayCounter = 0.0f;
 }
 
-static f32 CameraController_fGetDelayCounter(View* pView) {
+static f32 CameraController_fGetDelayCounter(CameraController_t* pView) {
     return pView->fDelayCounter;
 }
 
-static u8 CameraController_bIsDelayCounterOn(View* pView) {
+static u8 CameraController_bIsDelayCounterOn(CameraController_t* pView) {
     return pView->bDelayCounterOn;
 }
 
