@@ -54,22 +54,25 @@ TIKChainParams gIKChainParamsSplit[2] = {
 };
 // Per club class, the names Character_SetClubStatesForCharacter dresses the clubs by: the part, then
 // the head, shaft and grip sets, each with its variant.
-char gClubPartNames[CLUBCLASS_NUM][13] = {"Drivers", "Fairwaywoods", "Putters", "3Irons", "7Irons", "Wedges"};
-char gClubShaftSetNames[CLUBCLASS_NUM][13] = {"fwd_shaft", "fwd_shaft", "pwi_shaft", "pwi_shaft", "pwi_shaft",
-                                  "pwi_shaft"};
-char gClubShaftVariantNames[CLUBCLASS_NUM][13] = {
+char gClubPartNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
+    "Drivers", "Fairwaywoods", "Putters", "3Irons", "7Irons", "Wedges"
+};
+char gClubShaftSetNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
+    "fwd_shaft", "fwd_shaft", "pwi_shaft", "pwi_shaft", "pwi_shaft", "pwi_shaft"
+};
+char gClubShaftVariantNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
     "Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"
 };
-char gClubHeadSetNames[CLUBCLASS_NUM][13] = {
+char gClubHeadSetNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
     "EA_Driver", "EA_Fairway", "EA_Putter", "EA_3Iron", "EA_7Iron", "EA_Wedge"
 };
-char gClubHeadVariantNames[CLUBCLASS_NUM][13] = {
+char gClubHeadVariantNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
     "Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"
 };
-char gClubGripSetNames[CLUBCLASS_NUM][13] = {
+char gClubGripSetNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
     "fwd_grip", "fwd_grip", "pwi_grip", "pwi_grip", "pwi_grip", "pwi_grip"
 };
-char gClubGripVariantNames[CLUBCLASS_NUM][13] = {
+char gClubGripVariantNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1] = {
     "Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"
 };
 
@@ -796,10 +799,10 @@ static void Character_IKLegsToGround(TCharacter* pCharacter, u8 bRightLeg, u8 bL
     }
 }
 
-// Bends leg nLeg (0 right, 1 left; its bones and its two test points) when its foot is in the ground: the
-// knee and the hip are turned to bring the ankle up to the ground, then the ankle is tilted with the ground's
-// slope, the whole way once a point is 0.165 inches under. Nothing when both points are clear of the ground,
-// or when the ankle is a foot under it.
+// Bends leg nLeg (0 right, 1 left; its bones and its two test points) when its foot is in the ground or less
+// than 0.165 inches above it: the knee and the hip are turned to bring a sunken ankle up to the ground, then
+// the ankle is tilted with the ground's slope, the whole way once a point is 0.165 inches under. Nothing when
+// both points are higher than that, or when the ankle is a foot under the ground.
 static void Character_IKLegToGround(TCharacter* pCharacter, TGD_TerrainInfo* pTID, int nLeg, int nHip,
                                     int nKnee, int nAnkle, int nToe, int nAnklePoint, int nToePoint) {
     f32 vOldAnkle[4];
@@ -1414,7 +1417,7 @@ void Character_EndSwapTexturesCallbackFE(void* pArg) {
 
 // A golfer's textures start to load in a round: it is dressed, its emptied texture group gets the textures of
 // its choices queued, and of every option of its glove, so that the glove can come off and go back on. The
-// player on screen (gCharTexStreamedPlayer) is then dressed again.
+// player last prepared for drawing (gCharTexStreamedPlayer), if any, is then dressed again.
 static void Character_BeginLoadTexturesCallbackIG(void* pArg) {
     TCharacter* pCharacter = pArg;
     u64 uGlove;
@@ -1632,7 +1635,7 @@ static void Character_LoadSacFiles(void) {
 // AnimStream_AssignSlots does nothing, as the animation stream is always off.
 void Character_ReloadSacFiles(void) {
     if (gSession.nNumPlayers > 1) {
-        gSacReloading = 1;
+        gbSacReloading = 1;
         SKALIB_ReloadSlot();
         Character_RegisterSacStreamClient();
         StreamManagerIngame_SetupCurSlotSacFiles();
@@ -2102,8 +2105,9 @@ void Character_PreRenderAll(void) {
     }
 }
 
-// Draws every character in view (CharacterRender_Render, with the SKIN_DRAW_ flags), but for the golfer the view
-// hides (CameraController_GetClippedGolfer) and those not drawn. With SKIN_DRAW_LIGHT_SET_3, golfers only.
+// Draws every character in view (CharacterRender_Render, with the SKIN_DRAW_ flags), but for the golfer the
+// view hides (CameraController_GetClippedGolfer) and those not drawn. With SKIN_DRAW_LIGHT_SET_3, golfers
+// only.
 void Character_RenderAll(u32 flags) {
     int i;
     int iPlayer2Clip;

@@ -49,20 +49,20 @@ void AnimStream_Init(void) {
         for (j = 0; j < ANIMSTREAM_NUM_GROUPS; j++) {
             for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < CLUBCLASS_NUM; m++) {
-                    gpAnimStream->bufs[i][j][k][m].pData = NULL;
-                    gpAnimStream->bufs[i][j][k][m].nSize = -1;
+                    gpAnimStream->aBufs[i][j][k][m].pData = NULL;
+                    gpAnimStream->aBufs[i][j][k][m].nSize = -1;
                 }
             }
         }
     }
     for (nPlayer = 0; nPlayer < NUM_PLAYER_SLOTS; nPlayer++) {
-        gpAnimStream->players[nPlayer].nSlot = -1;
+        gpAnimStream->aPlayers[nPlayer].nSlot = -1;
         for (j = 0; j < ANIMSTREAM_NUM_GROUPS; j++) {
             for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < CLUBCLASS_NUM; m++) {
-                    gpAnimStream->players[nPlayer].clips[j][k][m].nCurrent = -1;
-                    gpAnimStream->players[nPlayer].clips[j][k][m].nMaxSize = -1;
-                    gpAnimStream->players[nPlayer].clips[j][k][m].bReadNext = 0;
+                    gpAnimStream->aPlayers[nPlayer].aClips[j][k][m].nCurrent = -1;
+                    gpAnimStream->aPlayers[nPlayer].aClips[j][k][m].nMaxSize = -1;
+                    gpAnimStream->aPlayers[nPlayer].aClips[j][k][m].bReadNext = 0;
                 }
             }
         }
@@ -101,8 +101,8 @@ void AnimStream_Close(void) {
         for (j = 0; j < ANIMSTREAM_NUM_GROUPS; j++) {
             for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < CLUBCLASS_NUM; m++) {
-                    if (gpAnimStream->bufs[i][j][k][m].pData != NULL) {
-                        Circular_MemFreeFunc(gpAnimStream->bufs[i][j][k][m].pData);
+                    if (gpAnimStream->aBufs[i][j][k][m].pData != NULL) {
+                        Circular_MemFreeFunc(gpAnimStream->aBufs[i][j][k][m].pData);
                     }
                 }
             }
@@ -172,7 +172,7 @@ void AnimStream_Update(void) {
     if (gpAnimStream->pReadBuf != NULL) return;
     nNextPlayer = GM_GetHonors();
     if (nNextPlayer == PLAYER_NONE) return;
-    if ((nFirstSlot = gpAnimStream->players[nNextPlayer].nSlot) < 0) {
+    if ((nFirstSlot = gpAnimStream->aPlayers[nNextPlayer].nSlot) < 0) {
         nFirstSlot = 0;
     }
     nFirstSlot++;
@@ -183,9 +183,10 @@ void AnimStream_Update(void) {
         for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
             for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                    if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext == 1) {
-                        gpAnimStream->pReadBuf = &gpAnimStream->bufs[nSlot][i][nEmotion][nClub];
-                        gpAnimStream->pReadClips = &gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub];
+                    if (gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext == 1) {
+                        gpAnimStream->pReadBuf = &gpAnimStream->aBufs[nSlot][i][nEmotion][nClub];
+                        gpAnimStream->pReadClips =
+                            &gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub];
                         if (AnimStream_StartRead(nSlot, nPlayer, i, nEmotion, nClub) == 0) {
                             gpAnimStream->pReadBuf = NULL;
                             gpAnimStream->pReadClips = NULL;
@@ -205,9 +206,10 @@ void AnimStream_Update(void) {
         for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
             for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                    if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext == 1) {
-                        gpAnimStream->pReadBuf = &gpAnimStream->bufs[nSlot][i][nEmotion][nClub];
-                        gpAnimStream->pReadClips = &gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub];
+                    if (gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext == 1) {
+                        gpAnimStream->pReadBuf = &gpAnimStream->aBufs[nSlot][i][nEmotion][nClub];
+                        gpAnimStream->pReadClips =
+                            &gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub];
                         if (AnimStream_StartRead(nSlot, nPlayer, i, nEmotion, nClub) == 0) {
                             gpAnimStream->pReadBuf = NULL;
                             gpAnimStream->pReadClips = NULL;
@@ -252,12 +254,12 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nGroupIndex, int nEmo
     SKALIB_FindClips(pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub, CLIPKEY_DRIVE, &nCount, &uFlags,
                      NULL, &nRecord);
     if (nCount < 2) return 0;
-    gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent++;
-    if (gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent >= nCount) {
-        gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent = 0;
+    gpAnimStream->aPlayers[nPlayer].aClips[nGroupIndex][nEmotion][nClub].nCurrent++;
+    if (gpAnimStream->aPlayers[nPlayer].aClips[nGroupIndex][nEmotion][nClub].nCurrent >= nCount) {
+        gpAnimStream->aPlayers[nPlayer].aClips[nGroupIndex][nEmotion][nClub].nCurrent = 0;
     }
     pChar = gPlayers[nPlayer].pCharacterAnim;
-    nRecord += gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent;
+    nRecord += gpAnimStream->aPlayers[nPlayer].aClips[nGroupIndex][nEmotion][nClub].nCurrent;
     pRec = &pChar->pRecords[nRecord];
     AnimStream_GetFilePath((pRec->uFlags & CLIPRECORD_FROM_LIBRARY) != 0, pChar->nSlot, nPlayer, szPath);
     uOffset = pRec->nFileOffset;
@@ -332,14 +334,14 @@ void AnimStream_AssignSlots(void) {
         nFirst = GM_GetHonors();
         nSecond = GM_GetSecondHonors();
         if (nFirst != PLAYER_NONE) {
-            if (gpAnimStream->players[nFirst].nSlot < 0) {
+            if (gpAnimStream->aPlayers[nFirst].nSlot < 0) {
                 for (i = 0; i < ANIMSTREAM_NUM_SLOTS; i++) {
                     nHolder = AnimStream_FindSlotPlayer(i);
                     if (nHolder != nSecond) {
                         AnimStream_MarkPlayerClips(nFirst, 1);
-                        gpAnimStream->players[nFirst].nSlot = i;
+                        gpAnimStream->aPlayers[nFirst].nSlot = i;
                         if (nHolder >= 0) {
-                            gpAnimStream->players[nHolder].nSlot = -1;
+                            gpAnimStream->aPlayers[nHolder].nSlot = -1;
                             AnimStream_MarkPlayerClips(nHolder, 1);
                         }
                     }
@@ -348,14 +350,14 @@ void AnimStream_AssignSlots(void) {
             AnimStream_ReadPlayerClips(nFirst);
         }
         if (nSecond != PLAYER_NONE) {
-            if (gpAnimStream->players[nSecond].nSlot < 0) {
+            if (gpAnimStream->aPlayers[nSecond].nSlot < 0) {
                 for (i = 0; i < ANIMSTREAM_NUM_SLOTS; i++) {
                     nHolder = AnimStream_FindSlotPlayer(i);
                     if (nHolder != nSecond && nHolder != nFirst) {
                         AnimStream_MarkPlayerClips(nSecond, 1);
-                        gpAnimStream->players[nSecond].nSlot = i;
+                        gpAnimStream->aPlayers[nSecond].nSlot = i;
                         if (nHolder >= 0) {
-                            gpAnimStream->players[nHolder].nSlot = -1;
+                            gpAnimStream->aPlayers[nHolder].nSlot = -1;
                             AnimStream_MarkPlayerClips(nHolder, 1);
                         }
                     }
@@ -377,8 +379,8 @@ static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark) {
         for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 if (AnimStream_IsStreamed(nGroup, nEmotion, nClub, -1) &&
-                    gpAnimStream->bufs[0][i][nEmotion][nClub].nSize > 0) {
-                    gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = bMark;
+                    gpAnimStream->aBufs[0][i][nEmotion][nClub].nSize > 0) {
+                    gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext = bMark;
                 }
             }
         }
@@ -390,7 +392,7 @@ static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark) {
 static void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, int nEmotion) {
     int nGroupIndex = AnimStream_GetGroupIndex(nGroup);
     if (nGroupIndex >= 0) {
-        gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].bReadNext = 1;
+        gpAnimStream->aPlayers[nPlayer].aClips[nGroupIndex][nEmotion][nClub].bReadNext = 1;
     }
 }
 
@@ -416,7 +418,7 @@ static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKAL
     for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize = 0;
+                gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize = 0;
             }
         }
     }
@@ -452,11 +454,11 @@ static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKAL
                         pRec->uFlags |= CLIPRECORD_STREAMED;
                         nSize = pRec->nFileBytes;
                         if (pRec->nFileBytes
-                            > gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize) {
+                            > gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize) {
                             if (nSize % DVD_SECTOR_SIZE != 0) {
                                 nSize += DVD_SECTOR_SIZE - nSize % DVD_SECTOR_SIZE;
                             }
-                            gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize = nSize;
+                            gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize = nSize;
                         }
                         pIndex++;
                     }
@@ -505,11 +507,11 @@ static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirstGr
                     pRec->uFlags |= CLIPRECORD_STREAMED;
                     nSize = pRec->nFileBytes;
                     if (pRec->nFileBytes
-                        > gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize) {
+                        > gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize) {
                         if (nSize % DVD_SECTOR_SIZE != 0) {
                             nSize += DVD_SECTOR_SIZE - nSize % DVD_SECTOR_SIZE;
                         }
-                        gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize = nSize;
+                        gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize = nSize;
                     }
                     pIndex++;
                 }
@@ -540,8 +542,8 @@ void AnimStream_AllocBuffers(void) {
                 nBufSize = 0;
                 for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
                     gpAnimStream->aUnreadPlayerBytes[nPlayer] +=
-                        gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize;
-                    nClipSize = gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize;
+                        gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize;
+                    nClipSize = gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize;
                     if (nClipSize > nLargest) {
                         nLargest = nClipSize;
                     }
@@ -551,9 +553,9 @@ void AnimStream_AllocBuffers(void) {
                 }
                 if (nBufSize > 0) {
                     for (j = 0; j < ANIMSTREAM_NUM_SLOTS; j++) {
-                        gpAnimStream->bufs[j][i][nEmotion][nClub].pData =
+                        gpAnimStream->aBufs[j][i][nEmotion][nClub].pData =
                             Circular_MemAllocFunc(nBufSize, MEMTYPE_LOW, 64, "AnimStream.c", 1005);
-                        gpAnimStream->bufs[j][i][nEmotion][nClub].nSize = nBufSize;
+                        gpAnimStream->aBufs[j][i][nEmotion][nClub].nSize = nBufSize;
                         gpAnimStream->nUnreadBytes += nBufSize;
                     }
                 }
@@ -591,13 +593,13 @@ void* AnimStream_GetClip(int nPlayer, int nGroup, int nEmotion, int nClub) {
     int nUsedEmotion = nEmotion;
 
     nGroupIndex = AnimStream_GetGroupIndex(nGroup);
-    if (gpAnimStream->players[nPlayer].nSlot == -1) {
+    if (gpAnimStream->aPlayers[nPlayer].nSlot == -1) {
         if (nPlayer < ANIMSTREAM_NUM_SLOTS) {
             for (i = nPlayer; i < ANIMSTREAM_NUM_SLOTS; i++) {
                 nHolder = AnimStream_FindSlotPlayer(i);
                 if (nHolder != nPlayer) {
-                    gpAnimStream->players[nPlayer].nSlot = i;
-                    gpAnimStream->players[nHolder].nSlot = -1;
+                    gpAnimStream->aPlayers[nPlayer].nSlot = i;
+                    gpAnimStream->aPlayers[nHolder].nSlot = -1;
                     break;
                 }
             }
@@ -605,13 +607,13 @@ void* AnimStream_GetClip(int nPlayer, int nGroup, int nEmotion, int nClub) {
             return NULL;
         }
     }
-    pData = gpAnimStream->bufs[gpAnimStream->players[nPlayer].nSlot][nGroupIndex][nEmotion][nClub].pData;
+    pData = gpAnimStream->aBufs[gpAnimStream->aPlayers[nPlayer].nSlot][nGroupIndex][nEmotion][nClub].pData;
     if (pData == NULL) {
-        pData = gpAnimStream->bufs[gpAnimStream->players[nPlayer].nSlot][nGroupIndex]
+        pData = gpAnimStream->aBufs[gpAnimStream->aPlayers[nPlayer].nSlot][nGroupIndex]
                                   [SKAEMOTION_NEUTRAL][nClub].pData;
         nUsedEmotion = SKAEMOTION_NEUTRAL;
     }
-    AnimStream_MarkClips(nPlayer, gpAnimStream->players[nPlayer].nSlot, nGroup, nClub, nUsedEmotion);
+    AnimStream_MarkClips(nPlayer, gpAnimStream->aPlayers[nPlayer].nSlot, nGroup, nClub, nUsedEmotion);
     Character_ClearKeyFrameBuffers(gPlayers[nPlayer].pCharacterAnim);
     return pData;
 }
@@ -632,11 +634,11 @@ void AnimStream_RandomizeClips(void) {
             for (nGroupIndex = 0; nGroupIndex < ANIMSTREAM_NUM_GROUPS; nGroupIndex++) {
                 for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                     for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                        if (gpAnimStream->players[i].clips[nGroupIndex][nEmotion][nClub].nMaxSize > 0) {
+                        if (gpAnimStream->aPlayers[i].aClips[nGroupIndex][nEmotion][nClub].nMaxSize > 0) {
                             SKALIB_FindClips(pChar->pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub,
                                              CLIPKEY_DRIVE, &nCount, &uFlags, NULL, NULL);
                             if (nCount > 0) {
-                                gpAnimStream->players[i].clips[nGroupIndex][nEmotion][nClub].nCurrent =
+                                gpAnimStream->aPlayers[i].aClips[nGroupIndex][nEmotion][nClub].nCurrent =
                                     Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
                             }
                         }
@@ -669,7 +671,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
     pChar = gPlayers[nPlayer].pCharacterAnim;
     nAnimSlot = pChar->nSlot;
     pRecords = pChar->pRecords;
-    nSlot = gpAnimStream->players[nPlayer].nSlot;
+    nSlot = gpAnimStream->aPlayers[nPlayer].nSlot;
     pLib = pChar->pLib;
     AnimStream_GetFilePath(0, pChar->nSlot, nPlayer, szPath);
     gpAnimStream->hFile = File_Open(szPath);
@@ -677,21 +679,21 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
     for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0 &&
-                    gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext != 0) {
+                if (gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize > 0 &&
+                    gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext != 0) {
                     SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nEmotion, nClub, CLIPKEY_DRIVE, &nCount,
                                      &uFlags, NULL, &nRecord);
                     if (nCount > 0) {
-                        nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
+                        nRecord += gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nCurrent;
                         if (!(pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY)) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
-                                               gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData,
-                                               gpAnimStream->bufs[nSlot][i][nEmotion][nClub].nSize,
+                                               gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].pData,
+                                               gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].nSize,
                                                pRecords[nRecord].nFileOffset);
-                            gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData =
-                                SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData, NULL,
+                            gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].pData =
+                                SKA_LoadFromMem(gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].pData, NULL,
                                                 16);
-                            gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = 0;
+                            gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext = 0;
                         }
                     }
                 }
@@ -707,21 +709,21 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
     for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0 &&
-                    gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext != 0) {
+                if (gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize > 0 &&
+                    gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext != 0) {
                     SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nEmotion, nClub, CLIPKEY_DRIVE, &nCount,
                                      &uFlags, NULL, &nRecord);
                     if (nCount > 0) {
-                        nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
+                        nRecord += gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nCurrent;
                         if (pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
-                                               gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData,
-                                               gpAnimStream->bufs[nSlot][i][nEmotion][nClub].nSize,
+                                               gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].pData,
+                                               gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].nSize,
                                                pRecords[nRecord].nFileOffset);
-                            gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData =
-                                SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData, NULL,
+                            gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].pData =
+                                SKA_LoadFromMem(gpAnimStream->aBufs[nSlot][i][nEmotion][nClub].pData, NULL,
                                                 16);
-                            gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = 0;
+                            gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext = 0;
                         }
                     }
                 }
@@ -751,7 +753,7 @@ void AnimStream_ReadFirstClips(void) {
     uFlags = 0;
     if (gpAnimStream->bOn == 0) return;
     for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < ANIMSTREAM_NUM_SLOTS; nPlayer++) {
-        gpAnimStream->players[nPlayer].nSlot = nPlayer;
+        gpAnimStream->aPlayers[nPlayer].nSlot = nPlayer;
         pChar = gPlayers[nPlayer].pCharacterAnim;
         pLib = pChar->pLib;
         pRecords = pChar->pRecords;
@@ -761,20 +763,20 @@ void AnimStream_ReadFirstClips(void) {
         for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
             for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                    if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0) {
+                    if (gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize > 0) {
                         SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nEmotion, nClub, CLIPKEY_DRIVE,
                                          &nCount, &uFlags, NULL, &nRecord);
                         if (nCount > 0) {
-                            nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
+                            nRecord += gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nCurrent;
                             if (!(pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY)) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
-                                                   gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].pData,
-                                                   gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].nSize,
+                                                   gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].pData,
+                                                   gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].nSize,
                                                    pRecords[nRecord].nFileOffset);
-                                gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].pData =
-                                    SKA_LoadFromMem(gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].pData,
+                                gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].pData =
+                                    SKA_LoadFromMem(gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].pData,
                                                     NULL, 16);
-                                gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = 0;
+                                gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext = 0;
                             }
                         }
                     }
@@ -818,21 +820,21 @@ static void AnimStream_ReadSharedClips(int nAnimSlot) {
         for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
             for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                    if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0) {
+                    if (gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nMaxSize > 0) {
                         SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nEmotion, nClub, CLIPKEY_DRIVE,
                                          &nCount, &uFlags, NULL, &nRecord);
                         if (nCount > 0) {
-                            nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
+                            nRecord += gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].nCurrent;
                             pRec = &pRecords[nRecord];
                             if (pRec->uFlags & CLIPRECORD_FROM_LIBRARY) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
-                                                   gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].pData,
-                                                   gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].nSize,
+                                                   gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].pData,
+                                                   gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].nSize,
                                                    pRec->nFileOffset);
-                                gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].pData =
-                                    SKA_LoadFromMem(gpAnimStream->bufs[nPlayer][i][nEmotion][nClub].pData,
+                                gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].pData =
+                                    SKA_LoadFromMem(gpAnimStream->aBufs[nPlayer][i][nEmotion][nClub].pData,
                                                     NULL, 16);
-                                gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = 0;
+                                gpAnimStream->aPlayers[nPlayer].aClips[i][nEmotion][nClub].bReadNext = 0;
                             }
                         }
                     }
@@ -867,7 +869,7 @@ static void AnimStream_ReadNowDoneCallback(int nBytes, int nError) {
 static int AnimStream_FindSlotPlayer(int nSlot) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if (gpAnimStream->players[i].nSlot == nSlot) {
+        if (gpAnimStream->aPlayers[i].nSlot == nSlot) {
             return i;
         }
     }
@@ -902,7 +904,7 @@ static void AnimStream_GetFilePath(u8 bShared, int nAnimSlot, int nPlayer, char*
 }
 
 // Each character's digit in a name code, -1 for one that no code can hold. A capital has its small letter's.
-s32 gSKANameCodes[128] = {
+s32 gSKANameCodes[SKA_NAME_NUM_CODES] = {
     0,  -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 1,  -1, 2,  -1, -1,
@@ -919,33 +921,33 @@ char gSKANameChars[SKA_NAME_NUM_CHARS] = "\0+-0123456789abcdefghijklmnopqrstuvwx
 // Packs a name of up to 12 characters into a name code: a number with a base-40 digit for each, its bytes
 // then reversed. A character with no digit becomes '_'. Returns 0, 1 when the name is too long and its end is
 // dropped, else 2 when a character was replaced; no caller looks.
-int SKA_PackName(u64* pId, const char* pName) {
+int SKA_PackName(u64* pId, const char* szName) {
     int nResult = 0;
     int i;
-    char c;
+    char nChar;
     int bValid;
     u8 aBytes[8];
 
     *pId = 0;
     for (i = 0; i < SKA_NAME_LENGTH; i++) {
-        if (*pName != '\0') {
-            c = *pName;
+        if (*szName != '\0') {
+            nChar = *szName;
             bValid = 0;
-            if (c < 128 && gSKANameCodes[c] != -1) {
+            if (nChar < SKA_NAME_NUM_CODES && gSKANameCodes[nChar] != -1) {
                 bValid = 1;
             }
             if (!bValid) {
-                c = '_';
+                nChar = '_';
                 nResult = 2;
             }
-            pName++;
+            szName++;
             *pId *= SKA_NAME_NUM_CHARS;
-            *pId += gSKANameCodes[c];
+            *pId += gSKANameCodes[nChar];
         } else {
             *pId *= SKA_NAME_NUM_CHARS;
         }
     }
-    if (*pName != '\0') {
+    if (*szName != '\0') {
         nResult = 1;
     }
     for (i = 0; i < 8; i++) {

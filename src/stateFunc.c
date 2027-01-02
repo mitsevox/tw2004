@@ -930,8 +930,8 @@ static void STATEFUNC_GreenExit(int PlayerID) {
 }
 
 // The putt preview; nothing starts this state. The phantom's shot, as far as it has been worked out, is hit
-// for the player, who counts as a CPU for it and so can't miss. The ball it sets off goes into estimatedBall,
-// and the player gets their own shot, ball and controller back.
+// for the player, who counts as a CPU for it and so doesn't mishit. The ball it sets off goes into
+// estimatedBall, and the player gets their own shot, ball and controller back.
 static void STATEFUNC_GreenWatchRollInit(int PlayerID) {
     u8   coreShotInfo[PLAYER_SPAN_SIZE(club, savedShotType)];
     Ball ball;
@@ -1173,7 +1173,7 @@ static void STATEFUNC_GreenMorphExit(int PlayerID) {
 
 // The ball is away. The camera follows it, except for a tap-in, the lessons' tee shots while they are
 // demonstrated, and the comic camera. A copy of the ball (estimatedBall) sets off with it and runs ahead, to
-// tell how the shot will end; in a replay, a copy that already lies at rest stays there and is judged again.
+// tell how the shot will end; in a replay whose shot had already ended, the copy stays where it lies.
 void STATEFUNC_SimulateInit(int PlayerID) {
     Player* pPlayer;
     View*   pCameraController;
@@ -1321,8 +1321,8 @@ static void STATEFUNC_InTheHoleInit(int PlayerID) {
 
 // The ball is in the hole. The first frame decides what the golfer does: take the ball out of the cup, which
 // has a state of its own (GS_FADE_TO_REMOVE_BALL), react, or neither. After a tap-in only the best reaction
-// is shown. Once the reaction plays on its own the in-hole camera takes over, except in the lessons, and when
-// it is over the camera cuts to the golfer.
+// is shown. Once the reaction plays on its own, or at once when none is shown, the in-hole camera takes over,
+// except in the lessons, and when the reaction is over the camera cuts to the golfer.
 static void STATEFUNC_InTheHoleUpdate(int PlayerID) {
     View* pCameraController = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
 
@@ -1584,7 +1584,7 @@ static void STATEFUNC_TapInInit(int PlayerID) {
 
 // The tap-in is played for the player. Once its animation runs the view fades in on the swing's camera, and
 // the ball is hit when the club reaches it, or at once if the clip doesn't say when that is. The player
-// counts as a CPU for the hit, and so can't miss.
+// counts as a CPU for the hit, and so doesn't mishit.
 static void STATEFUNC_TapInUpdate(int PlayerID) {
     int         controller;
     f32         fadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};

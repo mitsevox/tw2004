@@ -381,7 +381,7 @@ void StreamManagerIngame_SetupFileStream(void) {
     int nPlayer;
     int i;
 
-    gSacReloading = 0;
+    gbSacReloading = 0;
     StreamManagerIngame_ClearStreamFileNames();
     StreamManagerIngame_AddStreamFileName(gszStreamGlbDataFile, StreamManagerGlobals_BeginStreamCallback,
                                           StreamManagerGlobals_EndStreamCallback);

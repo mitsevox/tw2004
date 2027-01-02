@@ -15,7 +15,7 @@
 #define DYNOBJ_MPH_TO_YARDS_PER_SECOND 0.48888f
 
 // The ball logos' texture names, by logo number (TCharacterStyle.nBallLogo).
-char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13] = {
+char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][SKA_NAME_LENGTH + 1] = {
     "LogoBENHapex",
     "LogoCALLhxb",
     "LogoCALLhxr",
@@ -45,7 +45,9 @@ char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13] = {
     "LogoCYBM",
 };
 // The texture on each player's ball logo models, which DynObj_LoadBallLogos fills with the chosen logo.
-char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][13] = {"logoea", "logonike", "logotitl", "logostrt"};
+char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][SKA_NAME_LENGTH + 1] = {
+    "logoea", "logonike", "logotitl", "logostrt"
+};
 
 // The scale the ball and its logo models are drawn at.
 f32 gGolfBallScale = 1.0f;

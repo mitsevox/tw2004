@@ -583,8 +583,9 @@ LAYOUT_ASSERT(DynObj_sDynObjMgr, 0xAB0);
 
 extern DynObj_sDynObjMgr* gpDynObjState;
 extern s32  gAltShotPartner[DYNOBJ_NUM_BALLS];      // each player's partner in alternate shot
-extern char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13];  // the ball logos' textures
-extern char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][13];  // the texture on each player's logo models
+extern char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][SKA_NAME_LENGTH + 1];    // the ball logos'
+// the texture on each player's logo models
+extern char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][SKA_NAME_LENGTH + 1];
 extern f32  gGolfBallScale;                         // the drawn ball's size (1: its model's own)
 
 // UKernel.c's two node pools the objects are made in: an object smaller than a pool's nodes fits it.

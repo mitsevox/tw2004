@@ -18,31 +18,31 @@ LibSlot      gLibSlots[ANIM_SLOT_NUM];
 TSKALibrary* gBankLibs[ANIM_SLOT_NUM];
 TSKABank*    gClipBanks[ANIM_SLOT_NUM];
 SlotStats    gUnreadClipBankStats[ANIM_SLOT_NUM];
-u8           gSKAAram8BitFrameSpace[0x1DC];
-u8           gSKAAram16BitFrameSpace[0x1DC];
-u8           gSKAAramRangesSpace[0x6290];
-u8           gSKAAramKeysSpace[0x6290];
+u8           gSKAAram8BitFrameSpace[SKALIB_FRAME_SPACE_BYTES];
+u8           gSKAAram16BitFrameSpace[SKALIB_FRAME_SPACE_BYTES];
+u8           gSKAAramRangesSpace[SKALIB_KEY_SPACE_BYTES];
+u8           gSKAAramKeysSpace[SKALIB_KEY_SPACE_BYTES];
 
-s32 gTrimMinLeafClips = 3;
+s32 gTrimMinLeafClips = SKALIB_TRIM_MIN_CLIPS;
 s32 gClipsPerLeaf = 6;
 u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
 f32          gMaleBankShare;
 u32          gUnreadAnimLibInMenus;
-char       (*gLastPlayedClips)[LASTPLAYED_NUM_KINDS][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
-u32          gLentBankAramSizes[2];
-u32          gLentBankAram[2];
-TSKALIBClub*        gBuildClubNode;
-TSKALIBEmotion*     gBuildEmotionNode;
-TSKALIBStateHeader* gBuildGroupNode;
+char       (*gpLastPlayedClips)[LASTPLAYED_NUM_KINDS][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
+u32          gLentBankAramSizes[SKALIB_NUM_LENT_BANKS];
+u32          gLentBankAram[SKALIB_NUM_LENT_BANKS];
+TSKALIBClub*        gpBuildClubNode;
+TSKALIBEmotion*     gpBuildEmotionNode;
+TSKALIBStateHeader* gpBuildGroupNode;
 s32          gWalkKey;
 s32          gWalkClub;
 s32          gWalkEmotion;
 s32          gWalkGroup;
-u8           gSacReloading;
-TStreamData* gClipBankRestoreFile;
+u8           gbSacReloading;
+TStreamData* gpClipBankRestoreFile;
 u32          gClipBankBudget;
-u8           gSlotsDoubleBuffered;
+u8           gbSlotsDoubleBuffered;
 
 static void  SKALIB_FreeBank(TSKABank* pBank);
 static u32   SKALIB_SelectNextSlot(void);
@@ -97,9 +97,9 @@ void SKALIB_InitModule(void) {
     if (gSession.nGameType == GAMESTATE_FE_RUN || gSession.nGameType == GAMESTATE_FE_SETUP) {
         gUnreadAnimLibInMenus = 0;
     }
-    gLastPlayedClips = Circular_MemAllocFunc(LASTPLAYED_NUM_PLAYERS * sizeof(*gLastPlayedClips),
+    gpLastPlayedClips = Circular_MemAllocFunc(LASTPLAYED_NUM_PLAYERS * sizeof(*gpLastPlayedClips),
                                                MEMTYPE_LOW, 0, "skalib.c", 508);
-    Mem_set(gLastPlayedClips, 0, LASTPLAYED_NUM_PLAYERS * sizeof(*gLastPlayedClips));
+    Mem_set(gpLastPlayedClips, 0, LASTPLAYED_NUM_PLAYERS * sizeof(*gpLastPlayedClips));
     gpSKAAram8BitFrame = gSKAAram8BitFrameSpace;
     gpSKAAram8BitFrame = (u8*)((((uptr)gpSKAAram8BitFrame >> 5) + 1) << 5);
     gpSKAAram16BitFrame = gSKAAram16BitFrameSpace;
@@ -116,8 +116,8 @@ void SKALIB_CloseModule(void) {
     int i;
 
     SKALIB_FreeFileCopies();
-    Circular_MemFreeFunc(gLastPlayedClips);
-    gLastPlayedClips = NULL;
+    Circular_MemFreeFunc(gpLastPlayedClips);
+    gpLastPlayedClips = NULL;
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         if (gBankLibs[i] != NULL) {
             SKALIB_FreeLibrary(gBankLibs[i]);
@@ -125,8 +125,8 @@ void SKALIB_CloseModule(void) {
         }
         if (gClipBanks[i] != NULL) {
             // the restore buffer goes with the bank that sits in it
-            if (gClipBanks[i]->pFile == gClipBankRestoreFile) {
-                gClipBankRestoreFile = NULL;
+            if (gClipBanks[i]->pFile == gpClipBankRestoreFile) {
+                gpClipBankRestoreFile = NULL;
             }
             SKALIB_FreeBank(gClipBanks[i]);
             gClipBanks[i] = NULL;
@@ -383,7 +383,7 @@ static int SKALIB_ReleaseUnusedLeavesCallback(TSKALibrary* pLibA, TSKALibrary* p
 // Whether the male and female slots take turns at being reloaded between holes, and share one slot's bank
 // memory.
 static u8 SKALIB_IsDoubleBuffered(void) {
-    return gSlotsDoubleBuffered;
+    return gbSlotsDoubleBuffered;
 }
 
 // Picks the slot whose libraries are reloaded for the next hole, and returns it: the other one when the two
@@ -422,20 +422,20 @@ static void SKALIB_SetBudgets(void) {
     aBudgets[1] = SKALIB_BANK_BYTES;
     aBudgets[2] = SKALIB_BANK_BYTES;
     aBudgets[3] = SKALIB_BANK_BYTES;
-    gSlotsDoubleBuffered = 0;
+    gbSlotsDoubleBuffered = 0;
     if (!SKALIB_HasOverlays(ANIM_SLOT_MALE) || !SKALIB_HasOverlays(ANIM_SLOT_FEMALE)) {
         gClipsPerLeaf = aSingleClipsPerLeaf[gSession.nNumPlayers - 1];
         gClipBankBudget = aBudgets[0];
     } else {
         nPlayers = gSession.nNumPlayers;
         if (nPlayers > 1) {
-            gSlotsDoubleBuffered = 1;
+            gbSlotsDoubleBuffered = 1;
         }
         gClipsPerLeaf = aDoubleClipsPerLeaf[nPlayers - 1];
         gClipBankBudget = aBudgets[nPlayers - 1];
     }
     gCurLibSlot = (Misc_RandFunc(RANDOM_PRESENTATION) & 1) ^ 1;
-    if (gSlotsDoubleBuffered) {
+    if (gbSlotsDoubleBuffered) {
         pMaleSlot = &gLibSlots[ANIM_SLOT_MALE];
         pFemaleSlot = &gLibSlots[ANIM_SLOT_FEMALE];
         nMaleBytes = pMaleSlot->pLib->nClipBytes;
@@ -812,43 +812,43 @@ static int SKALIB_BuildMergedLibraryCallback(TSKALibrary* pLibA, TSKALibrary* pL
         break;
     case SKALIBWALK_GROUP:
         pLib->aGroups[nIndex] = (s16)pLib->nTreeSize;
-        SKALIB_ALLOC_NODE(pLib, gBuildGroupNode, sizeof(TSKALIBStateHeader));
+        SKALIB_ALLOC_NODE(pLib, gpBuildGroupNode, sizeof(TSKALIBStateHeader));
         if (bHasLeaf) {
-            gBuildGroupNode->nDefault = pLib->nTreeSize;
+            gpBuildGroupNode->nDefault = pLib->nTreeSize;
             SKALIB_ALLOC_NODE(pLib, pNewLeaf, sizeof(AnimLeaf));
         } else {
-            gBuildGroupNode->nDefault = -1;
+            gpBuildGroupNode->nDefault = -1;
         }
         for (i = 0; i < SKAEMOTION_NUM; i++) {
-            gBuildGroupNode->aEmotions[i] = -1;
+            gpBuildGroupNode->aEmotions[i] = -1;
         }
         break;
     case SKALIBWALK_EMOTION:
-        gBuildGroupNode->aEmotions[nIndex] = pLib->nTreeSize;
-        SKALIB_ALLOC_NODE(pLib, gBuildEmotionNode, sizeof(TSKALIBEmotion));
+        gpBuildGroupNode->aEmotions[nIndex] = pLib->nTreeSize;
+        SKALIB_ALLOC_NODE(pLib, gpBuildEmotionNode, sizeof(TSKALIBEmotion));
         for (i = 0; i < CLUBCLASS_NUM; i++) {
-            gBuildEmotionNode->aClubs[i] = -1;
+            gpBuildEmotionNode->aClubs[i] = -1;
         }
         break;
     case SKALIBWALK_CLUB:
-        gBuildEmotionNode->aClubs[nIndex] = pLib->nTreeSize;
-        SKALIB_ALLOC_NODE(pLib, gBuildClubNode, sizeof(TSKALIBClub));
+        gpBuildEmotionNode->aClubs[nIndex] = pLib->nTreeSize;
+        SKALIB_ALLOC_NODE(pLib, gpBuildClubNode, sizeof(TSKALIBClub));
         if (bHasLeaf) {
-            gBuildClubNode->nDefault = pLib->nTreeSize;
+            gpBuildClubNode->nDefault = pLib->nTreeSize;
             SKALIB_ALLOC_NODE(pLib, pNewLeaf, sizeof(AnimLeaf));
         } else {
-            gBuildClubNode->nDefault = -1;
+            gpBuildClubNode->nDefault = -1;
         }
         for (i = 0; i < SKALIB_NUM_KEYS; i++) {
-            gBuildClubNode->aKeys[i] = -1;
+            gpBuildClubNode->aKeys[i] = -1;
         }
         break;
     case SKALIBWALK_KEY:
         if (bHasLeaf) {
-            gBuildClubNode->aKeys[nIndex] = pLib->nTreeSize;
+            gpBuildClubNode->aKeys[nIndex] = pLib->nTreeSize;
             SKALIB_ALLOC_NODE(pLib, pNewLeaf, sizeof(AnimLeaf));
         } else {
-            gBuildClubNode->aKeys[nIndex] = -1;
+            gpBuildClubNode->aKeys[nIndex] = -1;
         }
         break;
     }
@@ -969,7 +969,7 @@ static u8 SKALIB_TrimToFit(MergeCtx* pCtx, TSKALibrary* pLib, LibOverlay* pOverl
         SKALIB_WalkLibraries(NULL, pOverlays[i].pWork, (SKALIBWalkFn)SKALIB_FindMaxLeafClipsCallback, pCtx);
     }
     pCtx->nKeep = gClipsPerLeaf;
-    for (gTrimMinLeafClips = 3; gTrimMinLeafClips >= 1; gTrimMinLeafClips--) {
+    for (gTrimMinLeafClips = SKALIB_TRIM_MIN_CLIPS; gTrimMinLeafClips >= 1; gTrimMinLeafClips--) {
         while (pCtx->nKeep > gTrimMinLeafClips) {
             pCtx->nKeep--;
             for (i = 0; i < nOverlays; i++) {
@@ -994,7 +994,7 @@ static u8 SKALIB_TrimToFit(MergeCtx* pCtx, TSKALibrary* pLib, LibOverlay* pOverl
         }
     }
     pCtx->nKeep = gClipsPerLeaf;
-    for (gTrimMinLeafClips = 3; gTrimMinLeafClips >= 1; gTrimMinLeafClips--) {
+    for (gTrimMinLeafClips = SKALIB_TRIM_MIN_CLIPS; gTrimMinLeafClips >= 1; gTrimMinLeafClips--) {
         while (pCtx->nKeep > gTrimMinLeafClips) {
             pCtx->nKeep--;
             if (bLargest) {
@@ -1013,7 +1013,7 @@ done:
 }
 
 // fake match: never called, orders the float constants
-static f32 skalib_StrippedFn(f32 x) {
+static f32 SKALIB_OrderConstants(f32 x) {
     return x + 1.0f;
 }
 
@@ -1184,7 +1184,7 @@ static u32 SKALIB_PlanBank(u32 nSlot) {
     nTotal = sizeof(TSKABank) + ctx.nBytes + nClipTableBytes + nUnreadTableBytes;
     if (nSlot != ANIM_SLOT_OTHER) {
         nBudget = gClipBankBudget;
-        if (gSlotsDoubleBuffered) {
+        if (gbSlotsDoubleBuffered) {
             if (nSlot == ANIM_SLOT_MALE) {
                 nBudget = (f32)SKALIB_BANK_BYTES * gMaleBankShare;
             } else {
@@ -1568,7 +1568,7 @@ void SKALIB_FreeWorkCopies(void) {
 
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         pSlot = &gLibSlots[i];
-        if (gSacReloading != 0 && i != gCurLibSlot) continue;
+        if (gbSacReloading != 0 && i != gCurLibSlot) continue;
         if (pSlot->nOverlays != 0) {
             for (k = 0; pSlot->nOverlays > k; k++) {
             }
@@ -1679,8 +1679,9 @@ void SKALIB_ReloadSlot(void) {
 }
 
 // The clips a library has for an animation group, emotion, club class and key: *pCount of them, with their
-// played mask in *ppUsed and the first one's index in *pFirst (each if asked for). What it lacks is taken
-// from the nearest default (SKALIB_NO_ flags in *pFlags); NULL when that is missing or a number is invalid.
+// played mask in *ppUsed and the first one's index in *pFirst (each if asked for). An emotion the group lacks
+// gets the neutral one's. Anything else that is missing gets the nearest default's, and a SKALIB_NO_ flag in
+// *pFlags. NULL when a number is invalid, or when a group the library has leads to no clips and no default.
 void** SKALIB_FindClips(TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey, s32* pCount,
                         u32* pFlags, u32** ppUsed, s32* pFirst) {
     TSKALIBStateHeader* pGroupNode;
@@ -1750,9 +1751,9 @@ void** SKALIB_FindClips(TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, 
     return NULL;
 }
 
-// Whether the clip named pName is the reaction or pre-shot routine the player did last with this emotion and
+// Whether the clip named szName is the reaction or pre-shot routine the player did last with this emotion and
 // club class. *ppLastName gets where that name is kept, NULL for the other groups.
-static u8 SKALIB_WasLastPlayed(int nPlayer, const char* pName, char** ppLastName, int nGroup, int nEmotion,
+static u8 SKALIB_WasLastPlayed(int nPlayer, const char* szName, char** ppLastName, int nGroup, int nEmotion,
                                int nClub) {
     int nKind;
     int nOffset;
@@ -1770,21 +1771,21 @@ static u8 SKALIB_WasLastPlayed(int nPlayer, const char* pName, char** ppLastName
     }
     if (nPlayer < 0 || nPlayer >= LASTPLAYED_NUM_PLAYERS) return 0;
     // fake match: the name's place is added up as a byte offset
-    nOffset = nPlayer * sizeof(gLastPlayedClips[0]) + nKind * sizeof(gLastPlayedClips[0][0]);
-    nOffset += nEmotion * sizeof(gLastPlayedClips[0][0][0]);
-    nOffset += nClub * sizeof(gLastPlayedClips[0][0][0][0]);
-    *ppLastName = (char*)gLastPlayedClips + nOffset;
-    return strcmp(pName, (char*)gLastPlayedClips + nOffset) == 0;
+    nOffset = nPlayer * sizeof(gpLastPlayedClips[0]) + nKind * sizeof(gpLastPlayedClips[0][0]);
+    nOffset += nEmotion * sizeof(gpLastPlayedClips[0][0][0]);
+    nOffset += nClub * sizeof(gpLastPlayedClips[0][0][0][0]);
+    *ppLastName = (char*)gpLastPlayedClips + nOffset;
+    return strcmp(szName, (char*)gpLastPlayedClips + nOffset) == 0;
 }
 
 // Picks the clip a player's golfer plays for an animation group, emotion, club class and key: the one named
-// pName, or one at random, if possible not played yet and not the last reaction or pre-shot routine again.
+// szName, or one at random, if possible not played yet and not the last reaction or pre-shot routine again.
 // NULL when there is none.
 void* SKALIB_PickClip(int nPlayer, TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey,
-                      u32* pFlags, const char* pName) {
+                      u32* pFlags, const char* szName) {
     s32 nCount;
     u32* pUsed;
-    char* pLastName;
+    char* szLastName;
     void** ppClips;
     int nPick;
     u32 uUsed;
@@ -1800,12 +1801,12 @@ void* SKALIB_PickClip(int nPlayer, TSKALibrary* pLib, int nGroup, int nEmotion, 
     if (nGroup >= 0 && nGroup < IGSKA_NUM) {
         ppClips = SKALIB_FindClips(pLib, nGroup, nEmotion, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
         if (ppClips != NULL && nCount > 0) {
-            if (pName == NULL) {
-                pLastName = NULL;
+            if (szName == NULL) {
+                szLastName = NULL;
                 nPick = SKALIB_GetRandomIndex(*pUsed, nCount);
                 if (nCount > 1
                     && SKALIB_WasLastPlayed(nPlayer, ((TSkeletonAnimation*)ppClips[nPick])->szName,
-                                            &pLastName, nGroup, nEmotion, nClub)) {
+                                            &szLastName, nGroup, nEmotion, nClub)) {
                     if (++nPick >= nCount) {
                         nPick = 0;
                     }
@@ -1828,14 +1829,14 @@ void* SKALIB_PickClip(int nPlayer, TSKALibrary* pLib, int nGroup, int nEmotion, 
                             uUsed = 1 << nPick;
                         }
                     }
-                    if (pLastName != NULL) {
-                        strcpy(pLastName, ((TSkeletonAnimation*)ppClips[nPick])->szName);
+                    if (szLastName != NULL) {
+                        strcpy(szLastName, ((TSkeletonAnimation*)ppClips[nPick])->szName);
                     }
                     *pUsed |= uUsed;
                 }
                 return ppClips[nPick];
             }
-            return SKALIB_FindClipByName(pLib, pName);
+            return SKALIB_FindClipByName(pLib, szName);
         }
     }
     return NULL;
@@ -1845,13 +1846,13 @@ void* SKALIB_PickClip(int nPlayer, TSKALibrary* pLib, int nGroup, int nEmotion, 
 // third.
 static int SKALIB_GetRandomIndex(u32 uUsed, int nCount) {
     int nTries = 0;
-    u32 uPick;
+    u32 nPick;
 
     do {
-        uPick = Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
-        if (!((1 << uPick) & uUsed)) break;
+        nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
+        if (!((1 << nPick) & uUsed)) break;
     } while (++nTries < 3);
-    return uPick;
+    return nPick;
 }
 
 // Byte-swaps a clip bank file's header in place, up to pFile. The id stays as it is on disc, as a
@@ -2131,12 +2132,12 @@ static void SKALIB_ParkBank(int nSlot) {
         }
         GoARAM_WaitTransfer(GoARAM_CopyToAram(gClipBankFiles[nSlot], gClipBankAram[nSlot],
                                               gClipBankAramSizes[nSlot]));
-        if (gClipBankFiles[nSlot] != gClipBankRestoreFile) {
+        if (gClipBankFiles[nSlot] != gpClipBankRestoreFile) {
             Circular_MemFreeFunc(gClipBankFiles[nSlot]);
         }
         gClipBankFiles[nSlot] = NULL;
-        if (nSlot == ANIM_SLOT_MALE && gClipBankRestoreFile == NULL) {
-            gClipBankRestoreFile = Circular_MemAllocFunc(gClipBankAramSizes[nSlot], MEMTYPE_LOW, 0x20,
+        if (nSlot == ANIM_SLOT_MALE && gpClipBankRestoreFile == NULL) {
+            gpClipBankRestoreFile = Circular_MemAllocFunc(gClipBankAramSizes[nSlot], MEMTYPE_LOW, 0x20,
                                                          "skalib.c", 4671);
         }
     }
@@ -2145,7 +2146,7 @@ static void SKALIB_ParkBank(int nSlot) {
 // Brings a slot's clip bank back from ARAM for a golfer in the menus, unless it is in main memory already.
 void SKALIB_RestoreBank(int nSlot) {
     if (gClipBankFiles[nSlot] == NULL) {
-        gClipBankFiles[nSlot] = gClipBankRestoreFile;
+        gClipBankFiles[nSlot] = gpClipBankRestoreFile;
         GoARAM_WaitTransfer(GoARAM_CopyFromAram(gClipBankFiles[nSlot], gClipBankAram[nSlot],
                                                 gClipBankAramSizes[nSlot]));
         gClipBankFiles[nSlot]->pData = (u8*)gClipBankFiles[nSlot] + USTREAM_DATA_ALIGN;
@@ -2163,9 +2164,9 @@ static void SKALIB_FreeBankAram(void) {
             gClipBankAram[i] = 0;
         }
     }
-    if (gClipBankRestoreFile != NULL) {
-        Circular_MemFreeFunc(gClipBankRestoreFile);
-        gClipBankRestoreFile = NULL;
+    if (gpClipBankRestoreFile != NULL) {
+        Circular_MemFreeFunc(gpClipBankRestoreFile);
+        gpClipBankRestoreFile = NULL;
     }
 }
 
@@ -2180,11 +2181,11 @@ void SKALIB_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('BNK ');
 }
 
-// Replaces the clips of an overlay's leaf with the ones named in apNames, over and over until the leaf is
+// Replaces the clips of an overlay's leaf with the ones named in aNames, over and over until the leaf is
 // full. They come from the overlay's pool of custom animations (IGSKA_CUSTOM_ANIMS); a name that is not there
 // leaves the clip it would replace. nKey below 0 is the club class's default leaf; nSlot is not used.
 static void SKALIB_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nEmotion,
-                                      int nKey, char (*apNames)[16], int nNames) {
+                                      int nKey, char (*aNames)[16], int nNames) {
     int i;
     int j;
     s16* pToIndex;
@@ -2236,7 +2237,7 @@ static void SKALIB_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, in
         pPoolIndex = pOv->pWork->pIndex + pPool->nFirst;
         for (j = 0; j < pPool->nCount; j++) {
             pRec = &pOv->pWork->pRecords[pPoolIndex[j]];
-            if (strcmp(pRec->szName, apNames[i % nNames]) == 0) {
+            if (strcmp(pRec->szName, aNames[i % nNames]) == 0) {
                 pToIndex[i] = pPoolIndex[j];
                 pRec->nUsers++;
                 break;

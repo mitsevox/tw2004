@@ -13,7 +13,7 @@ typedef struct TSKALibrary TSKALibrary;     // skalib.c
 void** SKALIB_FindClips(TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey, s32* pCount,
                         u32* pFlags, u32** ppUsed, s32* pFirst);
 // What it sets in *pFlags when the clips it finds are a fallback.
-#define SKALIB_NO_CLIPS      0x1        // none for the group, emotion or club class
+#define SKALIB_NO_CLIPS      0x1        // none for the group or club class (but not for the emotion)
 #define SKALIB_NO_KEY_CLIPS  0x2        // none for the key
 
 // A link of an IK chain: one bone.
@@ -900,7 +900,7 @@ typedef struct TCharacter {
                                 //        definitions (Character_LoadTextures reads them from here)
     TX_STextureGroup* pBank;    // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
                                 //        LLDynTex.c is given this field's address (DynTexLoadInfoT)
-    s32   hFile;                // 0x054  a file closed with it (Character_FreeTextures), -1 none
+    s32   hFile;                // 0x054  its open texture file (Character_LoadTextures), -1 none
     s32   nTexFileBase;         // 0x058  } from its CHR object's texture header (Character_LoadTextures):
                                 //        where its textures start in the texture file (LLDynTex.c)
     s32   nUnreadPaletteBase;   // 0x05C  } 0 without palettes; not read
@@ -1061,13 +1061,13 @@ extern f32 gFEGolferPos[4];             // (0, 0, 0, 0): where Character_GolferS
 
 // char.c: the club skins' part and set names, one per club kind (0 drivers, 1 fairway woods,
 // 2 putters, 3 and 4 the 3 and 7 irons, 5 wedges), for Character_SetClubStatesForCharacter
-extern char gClubPartNames[CLUBCLASS_NUM][13];        // the parts: "Drivers" ...
-extern char gClubShaftSetNames[CLUBCLASS_NUM][13];        // "fwd_shaft", "pwi_shaft" sets
-extern char gClubShaftVariantNames[CLUBCLASS_NUM][13];        // "Defaults", their variants
-extern char gClubHeadSetNames[CLUBCLASS_NUM][13];        // "EA_Driver" ... sets
-extern char gClubHeadVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
-extern char gClubGripSetNames[CLUBCLASS_NUM][13];        // "fwd_grip", "pwi_grip" sets
-extern char gClubGripVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
+extern char gClubPartNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // the parts: "Drivers" ...
+extern char gClubShaftSetNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // "fwd_shaft", "pwi_shaft" sets
+extern char gClubShaftVariantNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // "Defaults", their variants
+extern char gClubHeadSetNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // "EA_Driver" ... sets
+extern char gClubHeadVariantNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // "Defaults"
+extern char gClubGripSetNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // "fwd_grip", "pwi_grip" sets
+extern char gClubGripVariantNames[CLUBCLASS_NUM][SKA_NAME_LENGTH + 1];  // "Defaults"
 
 // Skeleton.c
 extern f32 gSkelIdentityQuat[4];             // the identity rotation (quaternion), set by SKEL_InitModule
@@ -1108,7 +1108,7 @@ LAYOUT_ASSERT(AnimStreamClips, 0xC);
 typedef struct AnimStreamPlayer {
     s32  nSlot;                 // 0x000  the stream slot (0 or 1) the player's clips use, -1 none
                                 //        (AnimStream_FindSlotPlayer)
-    AnimStreamClips clips[ANIMSTREAM_NUM_GROUPS][SKAEMOTION_NUM][CLUBCLASS_NUM];   // 0x004
+    AnimStreamClips aClips[ANIMSTREAM_NUM_GROUPS][SKAEMOTION_NUM][CLUBCLASS_NUM];   // 0x004
 } AnimStreamPlayer;
 LAYOUT_ASSERT(AnimStreamPlayer, 0x484);
 
@@ -1123,8 +1123,8 @@ typedef enum AnimStreamState {
 typedef struct AnimStream {
     AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read is for, NULL with no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
-    AnimStreamBuf bufs[ANIMSTREAM_NUM_SLOTS][ANIMSTREAM_NUM_GROUPS][SKAEMOTION_NUM][CLUBCLASS_NUM]; // 0x0008
-    AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
+    AnimStreamBuf aBufs[ANIMSTREAM_NUM_SLOTS][ANIMSTREAM_NUM_GROUPS][SKAEMOTION_NUM][CLUBCLASS_NUM]; // 0x0008
+    AnimStreamPlayer aPlayers[NUM_PLAYER_SLOTS]; // 0x0608
     void* pStaging;             // 0x1C9C  a background read's clip lands here (AnimStream_EndRead copies it)
     s32   nUnreadStagingSize;   // 0x1CA0
     s32   aUnreadPlayerBytes[NUM_PLAYER_SLOTS]; // 0x1CA4  bytes each player's clips need
@@ -1416,7 +1416,7 @@ typedef struct LibSlot {
     s32        nOverlays;       // 0x14C
     s32        nCopied;         // 0x150  clips copied into the slot's bank so far: the next
                                 //        TSKABank.ppClips entry (SKALIB_LoadSacClips)
-    u8*        pEnd;            // 0x154  the end of the slot's clip bank records
+    u8*        pEnd;            // 0x154  where the next clip copied into the slot's bank goes
 } LibSlot;
 LAYOUT_ASSERT(LibSlot, 0x158);
 
@@ -1440,7 +1440,7 @@ typedef struct BuildCtx {
 typedef struct SlotStats {
     s32 nBudget;                // 0x00  bytes the bank may use
     s32 nCopiedBytes;           // 0x04  clip bytes copied into the bank
-    s32 nBytes;                 // 0x08  clip bytes wanted before trimming
+    s32 nBytes;                 // 0x08  bytes of the clips planned for the bank, after any trim
     s32 nTrimmed;               // 0x0C  bytes the trim took off
     s32 nKeep;                  // 0x10  clips per leaf it settled on
     s32 nMaxUsers;              // 0x14  MergeCtx.nMaxUsers
@@ -1463,11 +1463,17 @@ typedef int (*SKALIBWalkFn)(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pL
 
 #define SKALIB_BANK_BYTES  0xE6000      // what a golfer slot's clip bank is trimmed to fit (920 KB); the
                                         // male and female slots share it when they take turns
+#define SKALIB_FRAME_SPACE_BYTES  0x1DC   // the space of a staging buffer for one frame of a clip
+#define SKALIB_KEY_SPACE_BYTES    0x6290  // and of one for a clip's ranges or its keys
+#define SKALIB_NUM_LENT_BANKS     2       // the areas lent to the memory card code, one a save file image
+                                          // (MC_IMAGE_)
+#define SKALIB_TRIM_MIN_CLIPS     3       // gTrimMinLeafClips at first: a trim that needs more goes down to 1
 
-extern u8          gSKAAramKeysSpace[0x6290];  // the staging buffers' space (see gpSKAAram8BitFrame)
-extern u8          gSKAAramRangesSpace[0x6290];
-extern u8          gSKAAram16BitFrameSpace[0x1DC];
-extern u8          gSKAAram8BitFrameSpace[0x1DC];
+// the staging buffers' space (see gpSKAAram8BitFrame)
+extern u8          gSKAAramKeysSpace[SKALIB_KEY_SPACE_BYTES];
+extern u8          gSKAAramRangesSpace[SKALIB_KEY_SPACE_BYTES];
+extern u8          gSKAAram16BitFrameSpace[SKALIB_FRAME_SPACE_BYTES];
+extern u8          gSKAAram8BitFrameSpace[SKALIB_FRAME_SPACE_BYTES];
 extern SlotStats   gUnreadClipBankStats[ANIM_SLOT_NUM];
 extern TSKABank*   gClipBanks[ANIM_SLOT_NUM];   // the clip bank of each slot
 extern TSKALibrary* gBankLibs[ANIM_SLOT_NUM];   // the library of each slot, when its clips are in the bank
@@ -1484,33 +1490,34 @@ extern u8*         gpSKAAram8BitFrame;    // } what is copied to or from a clip 
 extern u8*         gpSKAAram16BitFrame;   // }   these buffers (32-aligned)
 extern u8*         gpSKAAramRanges;       // }
 extern u8*         gpSKAAramKeys;         // }
-extern u8          gSlotsDoubleBuffered;        // the male and female slots take turns at being reloaded
-extern u32         gClipBankBudget;        // bytes of clips a slot may keep
-extern TStreamData* gClipBankRestoreFile;       // the buffer banks are brought back from ARAM into
-extern u8          gSacReloading;
+extern u8          gbSlotsDoubleBuffered;        // the male and female slots take turns at being reloaded
+// bytes a golfer slot's bank may take, its header and tables included; not used when the two slots share
+extern u32         gClipBankBudget;
+extern TStreamData* gpClipBankRestoreFile;       // the buffer banks are brought back from ARAM into
+extern u8          gbSacReloading;
 u32  SKALIB_GetCurSlot(void);           // the current slot (gCurLibSlot)
 int  SKALIB_HasOverlays(int nSlot);     // the slot has overlay libraries
 extern s32         gWalkGroup;        // where the walk of two clip trees is: group, emotion, club, key
 extern s32         gWalkEmotion;
 extern s32         gWalkClub;
 extern s32         gWalkKey;
-extern TSKALIBStateHeader* gBuildGroupNode;        // the group, emotion and club node being built
-extern TSKALIBEmotion*     gBuildEmotionNode;
-extern TSKALIBClub*        gBuildClubNode;
-extern u32         gLentBankAram[2];     // ARAM copy of each lent bank area
-extern u32         gLentBankAramSizes[2];     // its size
+extern TSKALIBStateHeader* gpBuildGroupNode;        // the group, emotion and club node being built
+extern TSKALIBEmotion*     gpBuildEmotionNode;
+extern TSKALIBClub*        gpBuildClubNode;
+extern u32         gLentBankAram[SKALIB_NUM_LENT_BANKS];     // ARAM copy of each lent bank area
+extern u32         gLentBankAramSizes[SKALIB_NUM_LENT_BANKS];     // its size
 #define LASTPLAYED_NUM_PLAYERS  4
-#define LASTPLAYED_REACTION     0       // the clips gLastPlayedClips keeps: IGSKA_REACTION's
+#define LASTPLAYED_REACTION     0       // the clips gpLastPlayedClips keeps: IGSKA_REACTION's
 #define LASTPLAYED_PRESHOT      1       // and IGSKA_PRESHOT's
 #define LASTPLAYED_NUM_KINDS    2
 // the name of the clip last played, by player, kind, emotion and club class
-extern char (*gLastPlayedClips)[LASTPLAYED_NUM_KINDS][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
+extern char (*gpLastPlayedClips)[LASTPLAYED_NUM_KINDS][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
 extern u32         gUnreadAnimLibInMenus;   // cleared in the menus; nothing reads it
 extern f32         gMaleBankShare;      // the male slot's part of the two slots' budget, 0..1
 
 // The clip choice (skalib.c, char.c).
 void* SKALIB_PickClip(int nPlayer, TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey,
-                      u32* pFlags, const char* pName);
+                      u32* pFlags, const char* szName);
 TSkeletonAnimation* Character_PickClip(TCharacter* pCharacter, int nGroup, int nStyle, const char* pName);
 // a random morph library of its 'MAL ' bank
 struct MtaLib* Character_GetRandomMtaLib(TCharacter* pCharacter, int nGroup, int nUnused);

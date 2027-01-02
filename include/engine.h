@@ -124,15 +124,16 @@ f32  TI_fConvertTimeDifToSeconds(u64 sTimeValue1_p, u64 sTimeValue2_p);    // se
 void TI_vResetCounter(int nCounter);    // the reading back to 0, running or not
 #define SKA_NAME_LENGTH     12      // the characters a name code holds
 #define SKA_NAME_NUM_CHARS  40      // the characters it can be made of (gSKANameChars), '\0' among them
-// Pack up to SKA_NAME_LENGTH characters of pName into a 64-bit code (table gSKANameCodes), stored with
+#define SKA_NAME_NUM_CODES  128     // the characters gSKANameCodes has a digit or -1 for
+// Pack up to SKA_NAME_LENGTH characters of szName into a 64-bit code (table gSKANameCodes), stored with
 // its bytes reversed; returns 0, 1 for a longer name, else 2 when a character was replaced.
-int   SKA_PackName(u64* pId, const char* pName);
+int   SKA_PackName(u64* pId, const char* szName);
 // And back: the characters a code in this machine's byte order was made from (table gSKANameChars);
 // szName takes SKA_NAME_LENGTH + 1. SKA_PackName's own codes go through SKA_UnpackSwappedName.
 void  SKA_UnpackName(u64* pId, char* szName);
 void  SKA_UnpackSwappedName(u64* pId, char* szName);      // for a code stored with its bytes reversed
 extern char gSKANameChars[SKA_NAME_NUM_CHARS];   // the character of each digit of a name code
-extern s32  gSKANameCodes[128];                  // each character's digit, -1 for none
+extern s32  gSKANameCodes[SKA_NAME_NUM_CODES];                  // each character's digit, -1 for none
 
 // UMemPool.c: a pool of fixed-size nodes carved from one block of the game's heap: the header,
 // padded to the pool's alignment, then the nodes. A free node holds the next free one in its first
