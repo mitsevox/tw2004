@@ -70,7 +70,7 @@ static void EVENT_RestartHole(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // kEventID_BeginTurn (a player's turn begins): queues a situation event for the commentary scripts unless a
-// lesson blocks it, then always hands out the animation stream slots (AnimStream_AssignSlots).
+// lesson blocks it.
 static void EVENT_BeginTurn(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, kEventID_BeginTurn)) {
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BEGIN_TURN);

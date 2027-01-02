@@ -1037,27 +1037,30 @@ extern u8  gSkelIKEnabled;                // the swing IK may run (SKEL_EnableIK
 #define SKEL_NUM_LEFT_HANDED_PAIRS  41
 extern u8  gSkelLeftHandedPairs[SKEL_NUM_LEFT_HANDED_PAIRS][2]; // each arm, hand and leg bone with its partner
 
-// AnimStream.c: the animation groups it streams clips for (groups 1 and 5, the reactions), and the
-// index each has in its tables.
+// AnimStream.c. Its stream is always off (AnimStream_Init).
+#define ANIMSTREAM_NUM_GROUPS  2    // the groups it streams clips for (gAnimStreamGroups)
+#define ANIMSTREAM_NUM_SLOTS   2    // the players whose clips have buffers at one time
+
+// A group it streams clips for.
 typedef struct AnimStreamGroup {
-    u8   nGroup;                // 0x0
-    s32  nIndex;                // 0x4
+    u8   nGroup;                // 0x0  IGSKA_
+    s32  nIndex;                // 0x4  its place in the stream's tables
 } AnimStreamGroup;
 LAYOUT_ASSERT(AnimStreamGroup, 8);
 
-extern AnimStreamGroup gAnimStreamGroups[2];
+extern AnimStreamGroup gAnimStreamGroups[ANIMSTREAM_NUM_GROUPS];
 
-// A buffer the stream reads clips into.
+// A buffer with the streamed clip that plays for one group, emotion and club class.
 typedef struct AnimStreamBuf {
-    void* pData;                // 0x0  64-aligned
-    s32   nSize;                // 0x4
+    void* pData;                // 0x0  NULL none
+    s32   nSize;                // 0x4  -1 none
 } AnimStreamBuf;
 LAYOUT_ASSERT(AnimStreamBuf, 8);
 
-// A player's streamed clips for one group, style and club class.
+// A player's streamed clips for one group, emotion and club class. They take turns in the buffer.
 typedef struct AnimStreamClips {
-    s32  nNext;                 // 0x0  the next of them to play (wraps around)
-    s32  nMaxSize;              // 0x4  the largest of them, in bytes
+    s32  nCurrent;              // 0x0  the one in the buffer, or being read into it
+    s32  nMaxSize;              // 0x4  the largest one's bytes, in whole sectors
     u8   bReadNext;             // 0x8  its next clip is to be read (AnimStream_MarkClips)
     u8   unk9[3];
 } AnimStreamClips;
@@ -1067,37 +1070,41 @@ LAYOUT_ASSERT(AnimStreamClips, 0xC);
 typedef struct AnimStreamPlayer {
     s32  nSlot;                 // 0x000  the stream slot (0 or 1) the player's clips use, -1 none
                                 //        (AnimStream_FindSlotPlayer)
-    AnimStreamClips clips[2][SKAEMOTION_NUM][CLUBCLASS_NUM];    // 0x004  [group index][style][club class]
+    AnimStreamClips clips[ANIMSTREAM_NUM_GROUPS][SKAEMOTION_NUM][CLUBCLASS_NUM];   // 0x004
 } AnimStreamPlayer;
 LAYOUT_ASSERT(AnimStreamPlayer, 0x484);
 
+// What the stream is doing (AnimStream.nState).
+typedef enum AnimStreamState {
+    ANIMSTREAM_IDLE = 0,
+    ANIMSTREAM_READING = 1,
+    ANIMSTREAM_READ = 2         // the read is done, its clip still in the staging buffer
+} AnimStreamState;
+
 // The stream's state (gpAnimStream, allocated by AnimStream_Init).
 typedef struct AnimStream {
-    AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read fills (a clip,
-                                //         AnimStream_EndRead); NULL: no read
+    AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read is for, NULL with no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
-    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][CLUBCLASS_NUM];    // 0x0008  [double buffer][group index][style]
-                                //         [club class]
+    AnimStreamBuf bufs[ANIMSTREAM_NUM_SLOTS][ANIMSTREAM_NUM_GROUPS][SKAEMOTION_NUM][CLUBCLASS_NUM]; // 0x0008
     AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
-    void* pRead;                // 0x1C9C  the read buffer
-    s32   nReadSize;            // 0x1CA0
-    s32   aPlayerBytes[NUM_PLAYER_SLOTS]; // 0x1CA4  bytes each player's clips need
-    s32   nBytes;               // 0x1CB8  bytes the stream uses in all
+    void* pStaging;             // 0x1C9C  a background read's clip lands here (AnimStream_EndRead copies it)
+    s32   nUnreadStagingSize;   // 0x1CA0
+    s32   aUnreadPlayerBytes[NUM_PLAYER_SLOTS]; // 0x1CA4  bytes each player's clips need
+    s32   nUnreadBytes;         // 0x1CB8  bytes the stream uses in all
     s32   hFile;                // 0x1CBC  the open file, -1 none
-    s32   nState;               // 0x1CC0  0 idle, 1 reading, 2 read (AnimStream_OnReadDone)
-    s32   nResult;              // 0x1CC4  the bytes the last read got (its callback's nBytes)
+    s32   nState;               // 0x1CC0  AnimStreamState
+    s32   nReadBytes;           // 0x1CC4  the bytes the last read got
     s32   nReadPlayer;          // 0x1CC8  the player the current read is for
     u8    bReadDone;            // 0x1CCC  set when a waited-for read finishes (AnimStream_OnReadNowDone)
-    u8    bOn;                  // 0x1CCD  streaming is on (off in split screen, multiplayer and some
-                                //         modes)
+    u8    bOn;                  // 0x1CCD  streaming is on: never
     u8    unk1CCE[2];
 } AnimStream;
 LAYOUT_ASSERT(AnimStream, 0x1CD0);
 
 extern AnimStream* gpAnimStream;
 
-u8    AnimStream_IsStreamed(int nGroup, int nStyle, int nClub, int nKey);   // the clips are streamed
-void  AnimStream_SizeSlotClips(int nSlot);
+u8    AnimStream_IsStreamed(int nGroup, int nEmotion, int nClub, int nKey);
+void  AnimStream_SizeSlotClips(int nAnimSlot);
 
 void  Character_InitBoneState(Character* pChar, TSkeletonState* pPose); // a pose from the body skin's
 void  Character_InitBoneStateBits(Character* pChar, TSkeletonState* pPose); // only its bit arrays
@@ -1251,9 +1258,12 @@ typedef struct TSKALIBClub {
     s16 nDefault;               // 0x02  the club's default leaf
     s16 aKeys[SKALIB_NUM_KEYS]; // 0x04  each key's leaf
     u8  unk1A[2];
-    u32 uFlags;                 // 0x1C  1: AnimStream also takes the character's base clips here
+    u32 uFlags;                 // 0x1C  SKALIBCLUB_KEEP_LIBRARY
 } TSKALIBClub;
 LAYOUT_ASSERT(TSKALIBClub, 0x20);
+
+// TSKALIBClub.uFlags bit.
+#define SKALIBCLUB_KEEP_LIBRARY  0x1    // the golfers' shared clips here go with the overlay's (AnimStream.c)
 
 // A leaf of the clip tree: the clips to choose from in one place.
 typedef struct AnimLeaf {
@@ -1587,7 +1597,7 @@ void  AnimStream_Close(void);
 void  AnimStream_Update(void);
 void  AnimStream_AssignSlots(void);
 void  AnimStream_AllocBuffers(void);
-void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub);
+void* AnimStream_GetClip(int nPlayer, int nGroup, int nEmotion, int nClub);
 void  AnimStream_RandomizeClips(void);
 void  AnimStream_ReadFirstClips(void);
 

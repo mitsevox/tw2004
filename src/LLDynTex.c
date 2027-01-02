@@ -7,9 +7,6 @@
 #include "core/startup.h"
 #include "lldyntex.h"
 
-// The disc is read in whole sectors.
-#define DVD_SECTOR_SIZE 0x800
-
 static void DynTex_RecolorTexture(TX_STextureGroupTexture* pTexture, u8* pBuffer, f32 (*mRecolor)[3],
                                   s32 nRecolorMode);
 static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TX_STextureGroupTexture* spSrcTexture,

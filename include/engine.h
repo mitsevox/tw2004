@@ -673,6 +673,7 @@ int DVDClose(DVDFileInfo* pInfo);
 #define FILE_NUM_FILES      32      // files open at once (a handle is a slot of gDiscFiles)
 #define FILE_NUM_REQUESTS   8       // reads that can wait at each priority
 #define FILE_PATH_SIZE      0x80    // a path in the disc's form, its terminator included
+#define DVD_SECTOR_SIZE     0x800   // the disc is read in whole sectors
 
 // A read's priority: the reader takes the first read queued at the lowest number that has one.
 #define FILE_PRIORITY_HIGH  0       // the sound streams' reads (File_ReadAsyncEx)
