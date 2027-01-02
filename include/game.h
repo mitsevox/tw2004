@@ -315,7 +315,7 @@ s32  GameAnalysis_GetPotentialHoleResult(int playerID);              // a GM_Hol
 
 u8   GameAnalysis_IsPredictedBallRecord(int playerID);
 u8   GameAnalysis_IsPredictedBallTrophy(int playerID);
-u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HighScoreRecord
+u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HSR_RecordTypes_t
 u32  GameAnalysis_IsShotForTrophyBall(int playerID);                 // a bit per trophy ball
 int  GameAnalysis_GetPotentailRoundParScore(int playerID);
 f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID);  // in yards
@@ -606,8 +606,8 @@ typedef enum GUI_PostShotMessage {
 // The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
 typedef enum GUI_MessageQue_t {
     GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
-    GUI_QUEUE_RECORD = 1,           // a record (its HighScoreRecord and RecordPlace) or a hole
-                                    // contest's result
+    GUI_QUEUE_RECORD = 1,           // a record (its HSR_RecordTypes_t and HSR_RecordSetTypes_t)
+                                    // or a hole contest's result
     GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
     GUI_QUEUE_UNLOCK = 3,           // a course (its number, 0) or a GUI_UNLOCK_*
     GUI_QUEUE_GOLFER_UNLOCK = 4,    // the golfer

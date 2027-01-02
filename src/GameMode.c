@@ -1250,16 +1250,14 @@ static u8 GM_bIsElevatorCamButtonPressed(int nPlayer) {
 // GM_vGetAllTimeRecordsHeld's test that a place's value reaches a record (it compares three times).
 #define RECORD_AT_LEAST(a, b) ((a) >= (b) && (a) >= (b) && (a) >= (b))
 
-// How many all-time records the profile's golfer holds, matched by name: in the first table
-// (gSession.aAllTimeRecords, 8 records of 5 places) a place with the record's own value; in the
-// other two (aSkillZoneRecords, 3 blocks of 3 records; aLongDriveRecords, 5 blocks of 2 records; 5
-// places each) a place whose value is at least the record of any of the first three blocks. Each
-// record counts once. GM_GetBonusProgress gives half a point for each.
+// How many of the records that are not a course's the profile's golfer holds, matched by name: an all-time
+// record by having its best value, a target game's or a long-drive contest's by a result on any hole that
+// is at least the best on one of the first three holes. GM_GetBonusProgress gives half a point for each.
 int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     int n = 0;
     int j, i, k, b;
-    for (i = 0; i < 8; i++) {
-        for (j = 0; j < 5; j++) {
+    for (i = 0; i < NUM_RECORD_KINDS; i++) {
+        for (j = 0; j < NUM_RECORD_PLACES; j++) {
             if (strcmp(gSession.aAllTimeRecords[i][j].szName, pProfile->szName) == 0 &&
                 gSession.aAllTimeRecords[i][j].nValue == gSession.aAllTimeRecords[i][0].nValue) {
                 n++;
@@ -1267,11 +1265,11 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
             }
         }
     }
-    for (i = 0; i < 3; i++) {
-        for (k = 0; k < 3; k++) {
-            for (j = 0; j < 5; j++) {
+    for (i = 0; i < NUM_SKILLZONE_RECORDS; i++) {
+        for (k = 0; k < NUM_SKILLZONE_RECORD_HOLES; k++) {
+            for (j = 0; j < NUM_RECORD_PLACES; j++) {
                 if (strcmp(gSession.aSkillZoneRecords[k][i][j].szName, pProfile->szName) == 0) {
-                    for (b = 0; b < 3; b++) {
+                    for (b = 0; b < NUM_SKILLZONE_RECORD_HOLES; b++) {
                         if (RECORD_AT_LEAST(gSession.aSkillZoneRecords[k][i][j].nValue,
                                             gSession.aSkillZoneRecords[b][i][0].nValue)) {
                             n++;
@@ -1284,9 +1282,9 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
         }
     nextB:;
     }
-    for (i = 0; i < 2; i++) {
-        for (k = 0; k < 5; k++) {
-            for (j = 0; j < 5; j++) {
+    for (i = 0; i < NUM_LONGDRIVE_RECORDS; i++) {
+        for (k = 0; k < NUM_LONGDRIVE_RECORD_HOLES; k++) {
+            for (j = 0; j < NUM_RECORD_PLACES; j++) {
                 if (strcmp(gSession.aLongDriveRecords[k][i][j].szName, pProfile->szName) == 0) {
                     for (b = 0; b < 3; b++) {
                         if (RECORD_AT_LEAST(gSession.aLongDriveRecords[k][i][j].nValue,

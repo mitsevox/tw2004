@@ -251,17 +251,17 @@ u8 GameAnalysis_IsPredictedBallTrophy(int playerID) {
     if (PLR_IsAIPlayer(playerID)) {
         return 0;
     }
-    if (Earnings_CheckShotAwards(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
+    if (EarningsManager_GetEndOfShotTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
     if (gPlayers[playerID].estimatedBall.nLie == LIE_INCUP_e &&
-        Earnings_CheckPuttAwards(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
+        EarningsManager_GetEndOfHoleTrophyBall(playerID, &gPlayers[playerID].estimatedBall, 1) != 0) {
         return 1;
     }
     return 0;
 }
 
-// The course records this shot could break, a bit for each HighScoreRecord that counts now
+// The course records this shot could break, a bit for each HSR_RecordTypes_t that counts now
 // (HighScoreRecords_CheckRecordGameSetting). The round's strokes and putts are judged on the 18th
 // hole only, as if this ball dropped; the longest drive's bit is set on every tee, par 3s too; the
 // greens, fairways, eagles and birdies count one more where this shot can still make one. In a

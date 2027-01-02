@@ -356,6 +356,7 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_RTE_AWARDS         75  // the real-time event award ids
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
+#define SAVE_NUM_AWARD_REPLAYS      5   // the awards that keep the shot's replay
 #define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
 #define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define AWARD_FULL_PROGRESS         22  // given only with the game 100% complete (GM_GetGameProgress)
@@ -442,7 +443,8 @@ typedef struct SaveProfile {
     Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
-    REPLAY_MOMENT_t aReplay[5]; // 0x00438  a saved shot each, kept with awards 0, 6, 9, 3 and 13
+    REPLAY_MOMENT_t aReplay[SAVE_NUM_AWARD_REPLAYS];    // 0x00438  a saved shot each, kept with awards 0,
+                                //          6, 9, 3 and 13 (GM_Earnings_AwardTrophyBall)
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from EarningsManager_CheckEndOfGameAwards; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
@@ -516,9 +518,11 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 // to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
 typedef struct SaveRecords {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x41A0
-    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x44C0
-    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x4844
+    GLOBAL_RECORD_t aAllTimeRecords[NUM_RECORD_KINDS][NUM_RECORD_PLACES];   // 0x41A0
+    // 0x44C0  the target games' records, per hole
+    GLOBAL_RECORD_t aSkillZoneRecords[NUM_SKILLZONE_RECORD_HOLES][NUM_SKILLZONE_RECORDS][NUM_RECORD_PLACES];
+    // 0x4844  the long-drive contests', per hole
+    GLOBAL_RECORD_t aLongDriveRecords[NUM_LONGDRIVE_RECORD_HOLES][NUM_LONGDRIVE_RECORDS][NUM_RECORD_PLACES];
 } SaveRecords;
 LAYOUT_ASSERT(SaveRecords, 0x4C2C);
 

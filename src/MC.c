@@ -84,8 +84,8 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
     nCourse = Game_GetCourse();
     for (i = 0; i < NUM_COURSE_RECORDS; i++) {
         GM_SetCurrentCourse(i);
-        for (j = 0; j < 8; j++) {
-            for (k = 0; k < 5; k++) {
+        for (j = 0; j < NUM_RECORD_KINDS; j++) {
+            for (k = 0; k < NUM_RECORD_PLACES; k++) {
                 if (!HighScoreRecords_RecordExist(j,
                                                   pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].nValue,
                                  pRecords->aCourseRecord[(u32)i].aRecord[(u32)j][k].szName, i)) {
@@ -103,12 +103,14 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
     // frontend's pointer temps take their registers before the counters, and each k loop starts li,
     // add (EA: add, li; the copy into the walked pointer makes that block scheduled).
     gpGame->nMode = GM_SkillZoneTarget_mode;
-    for (nHole = 0; nHole < 3; nHole++) {
+    for (nHole = 0; nHole < NUM_SKILLZONE_RECORD_HOLES; nHole++) {
         gpGame->nCurHoleNum = nHole;
-        pHole = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords + (u32)nHole * 15);
-        for (j2 = 0; j2 < 3; j2++) {
-            pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pHole + (u32)j2 * 5);
-            for (k2 = 0; k2 < 5; k2++, pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pRow + 1)) {
+        pHole = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords
+                                 + (u32)nHole * (NUM_SKILLZONE_RECORDS * NUM_RECORD_PLACES));
+        for (j2 = 0; j2 < NUM_SKILLZONE_RECORDS; j2++) {
+            pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pHole + (u32)j2 * NUM_RECORD_PLACES);
+            for (k2 = 0; k2 < NUM_RECORD_PLACES;
+                 k2++, pRow = (SaveRecords*)((GLOBAL_RECORD_t*)pRow + 1)) {
                 if (!HighScoreRecords_SkillZoneRecordExist(j2, pRow->aSkillZoneRecords[0][0][0].nValue,
                                                            pRow->aSkillZoneRecords[0][0][0].szName,
                                  nHole)) {
@@ -119,12 +121,14 @@ static void MC_MergeRecords(SaveRecords* pRecords) {
         }
     }
     gpGame->nMode = GM_LongDrive_mode;
-    for (nHole3 = 0; nHole3 < 5; nHole3++) {
+    for (nHole3 = 0; nHole3 < NUM_LONGDRIVE_RECORD_HOLES; nHole3++) {
         gpGame->nCurHoleNum = nHole3;
-        pHole3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords + (u32)nHole3 * 10);
-        for (j3 = 0; j3 < 2; j3++) {
-            pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pHole3 + (u32)j3 * 5);
-            for (k3 = 0; k3 < 5; k3++, pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRow3 + 1)) {
+        pHole3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRecords
+                                  + (u32)nHole3 * (NUM_LONGDRIVE_RECORDS * NUM_RECORD_PLACES));
+        for (j3 = 0; j3 < NUM_LONGDRIVE_RECORDS; j3++) {
+            pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pHole3 + (u32)j3 * NUM_RECORD_PLACES);
+            for (k3 = 0; k3 < NUM_RECORD_PLACES;
+                 k3++, pRow3 = (SaveRecords*)((GLOBAL_RECORD_t*)pRow3 + 1)) {
                 if (!HighScoreRecords_LongDriveRecordExist(j3, pRow3->aLongDriveRecords[0][0][0].nValue,
                                                            pRow3->aLongDriveRecords[0][0][0].szName,
                                  nHole3)) {

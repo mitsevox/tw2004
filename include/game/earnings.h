@@ -300,25 +300,24 @@ void EarningsManager_CheckEndOfGameAwards(int PlayerID, u8 bGameIsOver);
 void EarningsManager_GetEndOfShotBonus(int PlayerID, Ball* ball, u8 predicted);
 void EarningsManager_GetEndOfHoleBonus(int PlayerID, u8 predicted);
 void EarningsManager_GetEndOfGameBonus(int PlayerID, u8 predicted, u8 bGameIsOver);
-s32  GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 bTee, u8 bHole,
-                                       CourseMoneyTracking* pMoney);
+s32  GM_Earnings_ComputeBonusModifiers(s32 bonus, int PlayerID, u8 course, u8 tee, u8 pin,
+                                       CourseMoneyTracking* tracking);
 f32  GM_Earnings_GetCourseModifier(void);
-int  GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTracking* pMoney);
-u8   GM_Earnings_AwardTrophyBall(int nPlayer, int nAward);   // gives the award unless the player has it
-s32  Earnings_CheckShotAwards(int nPlayer, Ball* pBall, u8 b);
-s32  Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b);   // pBall is not used
-u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t nPlayer, Award* pAward);    // 1 if it was not won before
-int  HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll);
-int  HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll);
-// Whether nValue and szName are already among the top five of a record: kind i of course k's
-// records, or table i of aSkillZoneRecords[k] / aLongDriveRecords[k] (HighScoreRecords_GetSkillZoneRecordType
-// and Earnings_GetLongDriveRecordType give the table). MC.c tests the u8 result.
-u8   HighScoreRecords_RecordExist(int i, int nValue, const char* szName, int k);
-u8   HighScoreRecords_SkillZoneRecordExist(int i, int nValue, const char* szName, int k);
-u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName, int k);
-// Offer nValue and szName to record kind nKind of the table that the game mode and
-// gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
-// passes nPlayer PLAYER_NONE). Returns a RecordPlace.
+int  GM_Earnings_ComputeTOURCardModifiers(int bonus, int PlayerID, CourseMoneyTracking* tracking);
+u8   GM_Earnings_AwardTrophyBall(int winner, int ball);     // whether the winner did not have it yet
+s32  EarningsManager_GetEndOfShotTrophyBall(int PlayerID, Ball* ball, u8 predicted);
+s32  EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, Ball* ball, u8 predicted);    // ball is not used
+u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t PlayerID, Award* pAward);   // whether it was not won before
+// How many places in the records the ball takes. With setrecord they are entered.
+int  HighScoreRecords_GetEndOfShotRecord(int PlayerID, Ball* ball, int setrecord, u8 predicted,
+                                         u8 firstPlaceOnly);
+int  HighScoreRecords_GetEndOfHoleRecord(int PlayerID, Ball* ball, int setrecord, u8 predicted,
+                                         u8 firstPlaceOnly);
+// Whether the records already hold a result under the same name.
+u8   HighScoreRecords_RecordExist(int recordType, int recordData, const char* username, int courseID);
+u8   HighScoreRecords_SkillZoneRecordExist(int recordType, int recordData, const char* username, int hole);
+u8   HighScoreRecords_LongDriveRecordExist(int recordType, int recordData, const char* username, int hole);
+// Answers an HSR_RecordSetTypes_t.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
 void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags hitObstacle..hitSandThisShot
 void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (hitSandThisHole..

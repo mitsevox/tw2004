@@ -1832,7 +1832,7 @@ static void GM_vGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
 
 // A record holder's name into pArgs[3]; pArgs[2] is the place (0..4) (command 124). pArgs[0] 3: the
 // hole contest's result table; 0: the all-time records of kind pArgs[1] (aAllTimeRecords); else by
-// mode: 16, 17 and 13 the current hole's records (aSkillZoneRecords kinds 0, 1, 2), 22 the long-drive
+// mode: 16, 17 and 13 the current hole's records (aSkillZoneRecords), 22 the long-drive
 // hole's (aLongDriveRecords, by the mode's variant 0 or 1), any other the course's records of kind
 // pArgs[1].
 static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
@@ -1847,17 +1847,18 @@ static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][0][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET][pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][1][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET_TO_TARGET]
+                        [pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TIMED][pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
@@ -1888,15 +1889,18 @@ static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][0][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET]
+                [pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][1][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TARGET_TO_TARGET]
+                [pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SKILLZONE_RECORD_TIMED]
+                [pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
