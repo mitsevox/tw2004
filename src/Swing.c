@@ -837,7 +837,7 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
     f32        v8[4];
     Character*   pObj = gPlayers[nPlayer].pCharacterAnim;
     SwingData* pSw  = &gPlayers[nPlayer].swing;
-    int        nHead = SKEL_GetBoneIDIndex(pObj->pModel, 0x53);
+    int        nHead = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_CLUBHEAD);
     int        nGrip = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     f32        f;                  // the head's move, then the blend step
     f32        fLen;
@@ -904,7 +904,7 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // lessons mode (11), with the stick hard left (8) or right (9).
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pCharacterAnim;
-    int        nBone = SKEL_GetBoneIDIndex(pObj->pModel, 0x53);
+    int        nBone = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_CLUBHEAD);
     SwingData* pSw;
     int        nStickX;
     u8*        pPad;
@@ -1105,9 +1105,9 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     f32 fAmount = 0.0f;
     f32 fDelta;
     f32 fRate;
-    f32 vRot[3];
-    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, 0x24);
-    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, 0x11);
+    Quat qOff;
+    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, SKEL_BONE_LSHLD);
+    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, SKEL_BONE_RSHLD);
     SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (pObj->nTargetState == CHARANIM_BACKSWING) {
         fAmount = (pObj->anim.fTime - pSw->fTimeSwingStart) / (pSw->fTimeSwingTop - pSw->fTimeSwingStart);
@@ -1132,8 +1132,8 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     if (Character_IsLeftHanded(pObj)) {
         fAmount = -fAmount;
     }
-    Quat_EulerAngles(0.0f, 0.0f, fAmount, vRot);
-    SKEL_SetExtraRightShoulderRotation(pObj->pModel, vRot);
+    Quat_EulerAngles(0.0f, 0.0f, fAmount, qOff);
+    SKEL_SetExtraRightShoulderRotation(pObj->pModel, qOff);
 }
 
 // ---- the hit -----------------------------------------------------------------------------------

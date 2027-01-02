@@ -371,8 +371,8 @@ typedef struct Skin {
     f32  aFootPoints[4][4];     // 0x1048  the four foot test points (Character.aTestPoints 0-3: right
                                 //         toe, left toe, right ankle, left ankle), each in its bone's
                                 //         frame: through mat44flt_Invert of the bone's matrix
-                                //         (Character_SetSkin: bones 0x3A, 0x48, SKEL_BONE_RANKL,
-                                //         SKEL_BONE_LANKL)
+                                //         (Character_SetSkin: SKEL_BONE_RTOE, _LTOE, _RANKL
+                                //         and _LANKL)
     f32  (*pWorld2Bone)[4][4];  // 0x1088  the default world-to-bone matrices, one per bone
                                 //         (SKEL_SetDefaultWorld2BoneMatrices)
     f32  (*pSkinMatrices)[4][4];    // 0x108C  the bones' skinning matrices, then the blended ones

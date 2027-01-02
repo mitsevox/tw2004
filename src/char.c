@@ -18,37 +18,37 @@
 #include "shadow.h"
 #include "sitdev.h"
 
-// The golfer's IK chains (bone ids as in mtalib.c's names): the spine and right arm down to the
+// The golfer's IK chains (bone ids, ReferencedBoneID): the spine and right arm down to the
 // club head (root, waist, s4, rshld, rwrst, IGdriver, clubhead; gIKRightArmLinks adds s1, rcolr
 // and r4rm) and the left arm (s4, lcolr, lshld, l4rm, lwrst). The short right arm is split
 // screen's (gIKChainParamsSplit).
 TIKLinkParams gIKRightArmLinksSplit[7] = {
-    {1, 0.0f, -1, 0.0f, 0.0f},
-    {3, 1.0f, -1, 0.0f, 0.0f},
-    {7, 0.5f, -1, 0.0f, 0.0f},
-    {17, 1.0f, -1, 0.0f, 0.0f},
-    {21, 0.25f, -1, 0.0f, 0.0f},
-    {82, 0.0f, -1, 0.0f, 0.0f},
-    {83, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_ROOT, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_WAIST, 1.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_S4, 0.5f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_RSHLD, 1.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_RWRST, 0.25f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_IGDRIVER, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_CLUBHEAD, 0.0f, -1, 0.0f, 0.0f},
 };
 TIKLinkParams gIKRightArmLinks[10] = {
-    {1, 0.0f, -1, 0.0f, 0.0f},
-    {3, 1.0f, -1, 0.0f, 0.0f},
-    {4, 0.5f, -1, 0.0f, 0.0f},
-    {7, 0.1f, -1, 0.0f, 0.0f},
-    {16, 0.25f, -1, 0.0f, 0.0f},
-    {17, 0.5f, -1, 0.0f, 0.0f},
-    {20, 0.5f, -1, 0.0f, 0.0f},
-    {21, 0.25f, -1, 0.0f, 0.0f},
-    {82, 0.0f, -1, 0.0f, 0.0f},
-    {83, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_ROOT, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_WAIST, 1.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_S1, 0.5f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_S4, 0.1f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_RCOLR, 0.25f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_RSHLD, 0.5f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_R4RM, 0.5f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_RWRST, 0.25f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_IGDRIVER, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_CLUBHEAD, 0.0f, -1, 0.0f, 0.0f},
 };
 TIKLinkParams gIKLeftArmLinks[5] = {
-    {7, 0.0f, -1, 0.0f, 0.0f},
-    {35, 0.25f, -1, 0.0f, 0.0f},
-    {36, 0.5f, -1, 0.0f, 0.0f},
-    {39, 0.0f, -1, 0.0f, 0.0f},
-    {40, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_S4, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_LCOLR, 0.25f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_LSHLD, 0.5f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_L4RM, 0.0f, -1, 0.0f, 0.0f},
+    {SKEL_BONE_LWRST, 0.0f, -1, 0.0f, 0.0f},
 };
 TIKChainParams gIKChainParams[2] = {
     {gIKRightArmLinks, 10, 20, 0.01f},
@@ -339,8 +339,8 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
 }
 
 // Moves a golfer's five test points with its bones (left and right swapped for a left-hander): 0-3
-// the right toe, left toe, right ankle and left ankle (bones 0x3A, 0x48, SKEL_BONE_RANKL,
-// SKEL_BONE_LANKL), from the points Character_SetSkin kept in the skin, or before that set out along
+// the right toe, left toe, right ankle and left ankle (SKEL_BONE_RTOE, _LTOE, _RANKL
+// and _LANKL), from the points Character_SetSkin kept in the skin, or before that set out along
 // the bones' axes by the model's leg sizes (fRightFootLen right, fLeftFootLen left); 4 the club class's
 // club point through the club bone (SKEL_BONE_IGDRIVER).
 static void Character_UpdateTestPoints(Character* pChar) {
@@ -357,8 +357,8 @@ static void Character_UpdateTestPoints(Character* pChar) {
     }
     pClubMtx = Character_GetBoneMatrix(pChar, SKEL_BONE_IGDRIVER);
     if (pChar->pSkin->bFootPoints) {
-        pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x48);
-        pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x3A);
+        pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LTOE);
+        pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RTOE);
         pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LANKL);
         pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RANKL);
         LLMath_mat44fltMultiply(pMtxRToe, (Vec4*)pChar->pSkin->aFootPoints[0], (Vec4*)pChar->aTestPoints[0]);
@@ -368,8 +368,8 @@ static void Character_UpdateTestPoints(Character* pChar) {
     } else {
         fRight = 0.8f * pChar->pModel->fRightFootLen;
         fLeft = 0.8f * pChar->pModel->fLeftFootLen;
-        pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x48);
-        pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x3A);
+        pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LTOE);
+        pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RTOE);
         pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LANKL);
         pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RANKL);
         LLMath_AddScale(pMtxRToe[3], pMtxRToe[1], pChar->pModel->fRightFootLen, pChar->aTestPoints[0]);
@@ -501,23 +501,23 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         SKEL_UpdateState(pChar->pModel, pChar->blend.pPose, 0);
         if (Character_IsGolfer(pChar)) {
             if (BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x36)) ||
+                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RHIP)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x38)) ||
+                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RKNEE)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
                                  SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RANKL)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x3A))) {
+                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RTOE))) {
                 bRightLegIK = 1;
             }
             if (BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x44)) ||
+                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LHIP)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x46)) ||
+                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LKNEE)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
                                  SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LANKL)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x48))) {
+                                 SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LTOE))) {
                 bLeftLegIK = 1;
             }
         }
@@ -571,13 +571,13 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
 }
 
 // Gives the character its skeleton (model) and looks up the bones the swing needs: the club head
-// (0x53), the club bone (SKEL_BONE_IGDRIVER: the trail's grip end) and the right wrist (0x15).
+// (SKEL_BONE_CLUBHEAD), the club bone (SKEL_BONE_IGDRIVER: the trail's grip end) and the right wrist.
 void Character_SetSkeleton(Character* pChar, TSkeleton* pModel) {
     if (pChar != NULL) {
         pChar->pModel        = pModel;
-        pChar->nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, 0x53);
+        pChar->nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
         pChar->nGripBone     = SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_IGDRIVER);
-        pChar->nWristBone    = SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x15);
+        pChar->nWristBone    = SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RWRST);
     }
 }
 
@@ -606,8 +606,8 @@ static void Character_SetSkin(Character* pChar, Skin* pSkin) {
         pChar->pSkin = pSkin;
         Character_SetPreferedPos(pChar);
         if (Character_IsGolfer(pChar)) {
-            pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x48);
-            pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x3A);
+            pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LTOE);
+            pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RTOE);
             pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LANKL);
             pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RANKL);
             mat44flt_Invert(pMtxLToe, mLToeInv);
@@ -633,8 +633,8 @@ static void Character_SetSkin(Character* pChar, Skin* pSkin) {
                 vBoneToHeel.z = -0.025f;
                 vBoneToHeel.w = 1.0f;
             }
-            Character_GetBonePosSwapIfLefty(pChar, 0x48, &vLToe.x);
-            Character_GetBonePosSwapIfLefty(pChar, 0x3A, &vRToe.x);
+            Character_GetBonePosSwapIfLefty(pChar, SKEL_BONE_LTOE, &vLToe.x);
+            Character_GetBonePosSwapIfLefty(pChar, SKEL_BONE_RTOE, &vRToe.x);
             Character_GetBonePosSwapIfLefty(pChar, SKEL_BONE_LANKL, &vLFoot.x);
             Character_GetBonePosSwapIfLefty(pChar, SKEL_BONE_RANKL, &vRFoot.x);
             Char_Vec3Add(&vLToe.x, &vBoneToToe.x, &vLToe.x);
@@ -759,21 +759,21 @@ static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg
         return;
     }
     if (bRightLeg) {
-        Character_IKLegToGround(pChar, pCourse, 0, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x36),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel,
-                                        0x38), SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RANKL),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x3A), 2, 0);
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x38));
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x36));
+        Character_IKLegToGround(pChar, pCourse, 0, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RHIP),
+                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RKNEE),
+                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RANKL),
+                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RTOE), 2, 0);
+        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RKNEE));
+        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RHIP));
         BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_RANKL));
     }
     if (bLeftLeg) {
-        Character_IKLegToGround(pChar, pCourse, 1, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x44),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel,
-                                        0x46), SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LANKL),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x48), 3, 1);
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x46));
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x44));
+        Character_IKLegToGround(pChar, pCourse, 1, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LHIP),
+                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LKNEE),
+                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LANKL),
+                                SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LTOE), 3, 1);
+        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LKNEE));
+        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LHIP));
         BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pModel, SKEL_BONE_LANKL));
     }
     if (BitArray_Intersects(auBits, auBits, SKEL_MAX_BONES)) {
@@ -1035,7 +1035,7 @@ static Character* Character_Create(void) {
     pChar->nTargetState = CHARANIM_NONE;
     pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
-    pChar->uCharFlags = 0x4000;
+    pChar->uCharFlags = CHARACTER_CLUB_ON_ROOT;
     pChar->fUnread1 = 1.0f;
     pChar->fUnread2 = 0.5f;
     pChar->fUnread3 = 0.2f;
@@ -1839,7 +1839,7 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
     Character_SetPreferedPos(pChar);
     if (bGolfer) {
         pChar->pClubSet = gClubSkinSets[nSet];
-        pChar->nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, 0x53);
+        pChar->nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
         pChar->fMaxShadowDist = 100.0f;
         pChar->fMaxVisibleDist = 200.0f;
     } else {
@@ -2135,7 +2135,7 @@ void Character_UpdateAll(f32 fTime) {
 
 // Hangs the club from the hand or from the root, as the clip says. With SKA_CLUB_IN_HAND the club
 // bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
-// otherwise it is parented to the root (bit 0x4000 of uCharFlags) and its rotation and offset from
+// otherwise it is parented to the root (CHARACTER_CLUB_ON_ROOT) and its rotation and offset from
 // the root are kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and
 // mirrored in z). Returns 1 when the attachment changed, 0 when it already was that way.
 int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) {
@@ -2146,14 +2146,14 @@ int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) 
     f32 qTurn[4];
 
     if (pClip->uFlags & SKA_CLUB_IN_HAND) {
-        if (pChar->uCharFlags & 0x4000) {
-            pChar->uCharFlags &= ~0x4000;
+        if (pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+            pChar->uCharFlags &= ~CHARACTER_CLUB_ON_ROOT;
             pChar->pModel->pBones[pChar->nGripBone].nParent = pChar->nWristBone;
             return 1;
         }
-    } else if (!(pChar->uCharFlags & 0x4000)) {
+    } else if (!(pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT)) {
         pModel = pChar->pModel;
-        pChar->uCharFlags |= 0x4000;
+        pChar->uCharFlags |= CHARACTER_CLUB_ON_ROOT;
         pChar->pModel->pBones[pChar->nGripBone].nParent = 0;
         Quat_Invert(pModel->pPoses[0].qRot, qRoot);
         Quat_Multiply(pModel->pPoses[pChar->nGripBone].qRot, qRoot, pChar->qGripFromRoot);
@@ -2431,7 +2431,7 @@ static int Character_IsCrAPGolfer(int nPlayer) {
 
 // With a club set, sets the character's club class (0 the drivers, 1 the fairway woods, 2 the putter,
 // 3 irons 1-5, 4 irons 6-9, 5 the wedges; Character_SelectGameClub maps the clubs) and moves the club
-// head bone (0x53) to the club's length for that class (the set's aHeadHeights, the bone's y offset).
+// head bone to the club's length for that class (the set's aHeadHeights, the bone's y offset).
 // Nothing without a model or club set, or for a slot outside 0-2.
 void Character_SelectClub(Character* pChar, int nClass) {
     int nClubHeadBone;
@@ -2439,7 +2439,7 @@ void Character_SelectClub(Character* pChar, int nClass) {
     if (pChar == NULL || pChar->pModel == NULL || pChar->nSlot < 0 || pChar->nSlot >= 3) {
         return;
     }
-    nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, 0x53);
+    nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
     if (pChar->pClubSet != NULL) {
         pChar->nClubClass = nClass;
         pChar->pModel->pBones[nClubHeadBone].vLocalPos[1] = pChar->pClubSet->aHeadHeights[pChar->nClubClass];
@@ -2589,7 +2589,7 @@ static void Character_SetupForShot(Character* pChar) {
     Vec4_CopyPoint(pModel->pPoses[0].vPos, pModel->pMatrices[0][3]);
     if (bInitIK && (pSkel = pChar->pModel->pIKSkeleton) != NULL) {
         pOldClip = pChar->pCurClip;
-        SKEL_GetBoneIDIndex(pChar->pModel, 1);  // the results are not used
+        SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_ROOT);  // the results are not used
         SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_IGDRIVER);
         pClip = Char_SetClip(pChar, IGSKA_SWING, pChar->nEmotion, NULL);
         if (pClip->pSwingProfile == NULL) {
@@ -2998,11 +2998,11 @@ void Character_PrepareForRendering(int nPlayer) {
     }
 }
 
-// Where the ball sits in the golfer's fingers (pPos): the index finger bone's position (0x1A,
-// "ri2"; the left hand's for a left-hander, Character_GetBoneMatrixSwapIfLefty) moved 0.05 against
+// Where the ball sits in the golfer's fingers (pPos): the index finger bone's position
+// (SKEL_BONE_RI2; the left hand's for a left-hander, Character_GetBoneMatrixSwapIfLefty) moved 0.05 against
 // the bone's x axis (along it for a left-hander).
 void Character_GetBallOnFingerPosition(Character* pChar, f32* pPos) {
-    f32 (*pMtx)[4] = Character_GetBoneMatrixSwapIfLefty(pChar, 0x1A);
+    f32 (*pMtx)[4] = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RI2);
     f32 vAxis[3];
 
     LLMath_CopyVec(pMtx[3], pPos);
@@ -3017,8 +3017,8 @@ void Character_GetBallOnFingerPosition(Character* pChar, f32* pPos) {
 
 // Where the tee held in the golfer's hand goes (pPos) and its rotation (pAngles, three Euler angles
 // in radians; stateFunc's PreShot update places the tee with them): the index finger bone's
-// position (0x1A, the left hand's for a left-hander) moved 0.000625 along the bone's x axis
-// (against it for a left-hander), and the wrist bone's pose (0x15, SKEL_GetBoneIDSwapIfLefty) as
+// position (the left hand's for a left-hander) moved 0.000625 along the bone's x axis
+// (against it for a left-hander), and the wrist bone's pose (SKEL_GetBoneIDSwapIfLefty) as
 // angles (Quat_ExtractEulerAngles), the second turned 30 degrees more. Nothing without a character
 // or model.
 void Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles) {
@@ -3026,7 +3026,7 @@ void Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAng
     f32 vAxis[3];
 
     if (pChar != NULL && pChar->pModel != NULL) {
-        pMtx = Character_GetBoneMatrixSwapIfLefty(pChar, 0x1A);
+        pMtx = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RI2);
         LLMath_CopyVec(pMtx[3], pPos);
         vec4flt_Copy3(pMtx[0], vAxis);
         LLMath_Normalize3(vAxis, vAxis);
@@ -3035,9 +3035,9 @@ void Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAng
         } else {
             LLMath_AddScale3(pPos, vAxis, 0.000625f, pPos);
         }
-        Quat_ExtractEulerAngles(pChar->pModel->pPoses[SKEL_GetBoneIDSwapIfLefty(pChar->pModel, 0x15)].qRot,
-                                &pAngles[0], &pAngles[1],
-                    &pAngles[2]);
+        Quat_ExtractEulerAngles(pChar->pModel->pPoses[SKEL_GetBoneIDSwapIfLefty(pChar->pModel,
+                                                                                SKEL_BONE_RWRST)].qRot,
+                                &pAngles[0], &pAngles[1], &pAngles[2]);
         pAngles[1] += 30.0f / 180.0f * PI;
     }
 }
@@ -3050,14 +3050,14 @@ void Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut) {
     f32 (*pMtx)[4];
 
     if (pChar->pCurClip != NULL) {
-        SKEL_GetBoneIDIndex(pChar->pModel, 1);  // the result is not used
-        pMtx = Character_GetBoneMatrix(pChar, 0);
+        SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_ROOT);  // the result is not used
+        pMtx = Character_GetBoneMatrix(pChar, SKEL_BONE_ORIGIN);
         vec4flt_Copy3(pChar->pCurClip->vEndOffset, &vPos.x);
         vPos.w = 1.0f;
         LLMath_mat44fltMultiply(pMtx, &vPos, (Vec4*)pOut);
         return;
     }
-    Character_GetBonePos(pChar, 0, pOut);
+    Character_GetBonePos(pChar, SKEL_BONE_ORIGIN, pOut);
 }
 
 // Forgets the frames the character has decoded from its clips (aExpandedFrames), so the next pose
@@ -3074,7 +3074,7 @@ void Character_ClearKeyFrameBuffers(Character* pChar) {
     }
 }
 
-// 1 when the golfer's current clip animates the ball bone (0x54, "GBall1"): the model has that bone
+// 1 when the golfer's current clip animates the ball bone (SKEL_BONE_GBALL1): the model has that bone
 // and the clip's track count (nTracks) reaches past its index. Its callers then put the ball at that
 // bone (stateFunc's ball removal, the create-a-player golfer's ball in hand).
 u8 Character_IsHoldingBall(Character* pChar) {
@@ -3430,7 +3430,7 @@ static f32 Character_ComputeMaxVisableShadowDistance(Character* pChar, int bSpli
 }
 
 f32 (*Character_GetRootMatrix(Character* pChar))[4] {
-    return Character_GetBoneMatrix(pChar, 1);
+    return Character_GetBoneMatrix(pChar, SKEL_BONE_ROOT);
 }
 
 // Character_ClipTest's answer for the character's shadow (a 3-unit sphere): 2 = out of view.

@@ -2691,7 +2691,7 @@ void GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer) {
     f32 (*m)[4];
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    m = Character_GetBoneMatrix(gPlayers[nPlayer].pCharacterAnim, 10);
+    m = Character_GetBoneMatrix(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_HEAD);
     LLMath_CopyVec(m[3], pSub);
     LLMath_AddScale3(pSub, m[1], 0.1f, pSub);
     Vec3_Scale(0.5f, m[2], pCam);
