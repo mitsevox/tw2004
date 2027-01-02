@@ -7,6 +7,14 @@
 #include "camera.h"
 #include "lldyntex.h"
 
+// The morph targets SkinPart_BurnBodySkin keeps, at weight 0, for the golfer's animations to move
+// (SKN_ApplyPoseMorphWeights); -1 ends the list.
+s32   gBurnKeptMorphs[11] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1};
+// The parts SkinPart_BurnBodySkin keeps every variant of, by name; NULL ends the list.
+char* gBurnAllVariantParts[2] = {"Glove", NULL};
+u8    gSkinChangeAllCopies;     // a new choice goes into all four copies of a skin's choices, not only
+                                // into the newest
+
 static void  SkinPart_ChooseBodyPartVariant(Character* pChar, int nPart, int nVariant);
 static s32   SkinPart_GetNumPartVariants(Skin* pSkin, int nPart);
 static s32   SkinPart_GetNumPartOptions(Skin* pSkin, int nPart, int nVariant);
@@ -40,14 +48,6 @@ static f32 (*SkinPart_TexListGetRecolor(int i, SkinListEntry* aList, int nList))
 static s32   SkinPart_TexListGetRecolorMode(int i, SkinListEntry* aList, int nList);
 static void  SkinPart_DropTexture(Skin* pSkin, DynTexGroupT* pDynTex, u64 uId);
 static void  SkinPart_InitChangeAllCopies(void);
-
-// The morph targets SkinPart_BurnBodySkin keeps, at weight 0, for the golfer's animations to move
-// (SKN_ApplyPoseMorphWeights); -1 ends the list.
-s32   gBurnKeptMorphs[11] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1};
-// The parts SkinPart_BurnBodySkin keeps every variant of, by name; NULL ends the list.
-char* gBurnAllVariantParts[2] = {"Glove", NULL};
-u8    gSkinChangeAllCopies;     // a new choice goes into all four copies of a skin's choices, not only
-                                // into the newest
 
 // Copies a golfer's look between the body's skin and pChoices: while pChoices holds no choice yet
 // (every nVariant -1) what the skin draws goes into it; otherwise its choices go into all four copies
@@ -902,7 +902,7 @@ void SkinPart_EndDraw(Skin* pSkin) {
     }
 }
 
-// Empty: a skin has been given its render data.
+// Empty: the skin of the golfer readied for its turn is being given its render data (char_skin.c).
 void SkinPart_InitSkin_Empty(Skin* pSkin) {
 }
 
@@ -915,7 +915,8 @@ void SkinPart_UpdateSkin_Empty(Skin* pSkin, int nView) {
 }
 
 // Sets up the skin's materials anew for the sets that are drawn, with textures from the character's
-// dynamic texture group. char.c and FEgolferanim.c call it for each skin once new textures are in.
+// dynamic texture group. It is called for each of a golfer's skins: in the menus when new textures are
+// swapped in or another golfer or profile comes on show, in a round when the golfer is dressed again.
 void SkinPart_SetupMaterials(Skin* pSkin, DynTexGroupT* pDynTex) {
     SkinDesc* pDesc;
     SkinMaterialEntry entry;

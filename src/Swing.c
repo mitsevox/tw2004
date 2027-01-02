@@ -12,6 +12,7 @@
 #include "unsorted/cull.h"
 
 #define SWING_MAX_TRAIL_VERTS (SWING_MAX_TRAIL_POINTS + 1)   // the grip, then the club head at each point
+#define SWING_SHOULDER_FRAMES 4    // the frames each swing update keeps the extra shoulder rotation on
 #define SWING_NUM_TRAIL_STEPS 5    // the points added at once when the club head moves far
 
 // Where a stick's dead zone ends, for the swing.
@@ -197,8 +198,8 @@ f32 gSwingXScale[SHOT_TYPES_MAX_e] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f,
 // chip and a pitch use theirs: the rest play the animation at its own speed.
 f32 gBackswingTime[SHOT_TYPES_MAX_e] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f};
 
-// The boost display's color at each level of power boost: gray, then redder and redder. The fourth value is
-// not read.
+// The boost display's color at each level of power boost: gray up to level 3, then redder up to
+// level 6. The fourth value is not read.
 f32 gBoostLevelColors[SWING_MAX_POWER_BOOST][4] = {
     {0.5f, 0.5f, 0.5f, 0.5f},
     {0.5f, 0.5f, 0.5f, 0.5f},
@@ -471,7 +472,7 @@ static u8 SW_vStateBackSwing(int PlayerID) {
     pSwingInfo       = &pPlayer->swing;
     controllerNumber = pPlayer->Controller;
     if (pCharacter->pModel->pIKSkeleton != NULL) {
-        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
+        pCharacter->pModel->pIKSkeleton->nShoulderFrames = SWING_SHOULDER_FRAMES;
     }
     if (pCharacter->pBlend != NULL) {
         pCharacter->fBackswing = pCharacter->pBlend->fSwingArcFraction;
@@ -637,7 +638,7 @@ static u8 SW_vStateBackSwingFigit(int PlayerID) {
     pSwingInfo       = &pPlayer->swing;
     controllerNumber = pPlayer->Controller;
     if (pCharacter->pModel->pIKSkeleton != NULL) {
-        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
+        pCharacter->pModel->pIKSkeleton->nShoulderFrames = SWING_SHOULDER_FRAMES;
     }
     info    = SW_vGetStickInfo(PlayerID, controllerNumber);
     iStickX = SW_vGetStickX(PlayerID, info);
@@ -692,7 +693,7 @@ static u8 SW_vStateDownSwing(int PlayerID) {
     pCharacter       = pPlayer->pCharacterAnim;
     controllerNumber = pPlayer->Controller;
     if (pCharacter->pModel->pIKSkeleton != NULL) {
-        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
+        pCharacter->pModel->pIKSkeleton->nShoulderFrames = SWING_SHOULDER_FRAMES;
     }
     if (!PLR_IsAIController(controllerNumber) && GM_GetModeType() != GM_Replay_mode) {
         int nOffsetX, nOffsetY;
@@ -1640,7 +1641,8 @@ static void SW_vCalculateSpinFactor(int PlayerID) {
 
 // Forgives part of a human's miss. A miss inside the window of the attribute the shot depends on is cut
 // down to a share of itself, and a bigger one stays as it is; a better golfer has a wider window and a
-// smaller share. A putt from under two yards never misses.
+// smaller share. A putt from under two yards never misses, unless it is from sand or rough (but not thick
+// rough).
 static void SW_vAdjustMishitFromAttribute(int PlayerID) {
     f32 fMishitAngle;
     int eScaleAttribute, eWindowAttribute;

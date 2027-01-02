@@ -388,7 +388,7 @@ static u8 SKALIB_IsDoubleBuffered(void) {
 // take turns, otherwise the male one if it has overlays, else the female one.
 static u32 SKALIB_SelectNextSlot(void) {
     if (SKALIB_IsDoubleBuffered()) {
-        gCurLibSlot = (gCurLibSlot == 0);
+        gCurLibSlot = (gCurLibSlot == ANIM_SLOT_MALE);
     } else if (Skalib_HasOverlays(ANIM_SLOT_MALE)) {
         gCurLibSlot = ANIM_SLOT_MALE;
     } else {
@@ -1551,7 +1551,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             // fake match: += (nRet is still 0 here); with = the first scheduling pass issues the
             // store's li before the size's slwi, which changes the registers
             nRet += 0x2800;
-            Mem_cpy(pNew, pSrc, 21 * 4);
+            Mem_cpy(pNew, pSrc, IGSKA_NUM * sizeof(s32));
             pNew->nUnread      = pSrc->nUnread;
             pNew->nDefault  = pSrc->nDefault;
             pNew->pTree     = (u8*)pNew + sizeof(TSKALibrary);

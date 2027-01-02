@@ -21,8 +21,8 @@ typedef struct TIKBone {
     u8   nBone;                 // 0x01  the model's bone index (SKEL_GetBoneIDSwapIfLefty)
     u8   unk2[2];
     f32  fTurnShare;            // 0x04  the share of each turn toward the target it takes
-                                //       (SKEL_ItterateIKChain); only links above 0 turn and are
-                                //       posed (SKEL_SetIKChainRotations, SKEL_ResetIKChain)
+                                //       (SKEL_ItterateIKChain); a link at 0 never turns, and gets no IK
+                                //       rotation (SKEL_InitIKChain, SKEL_SetIKChainRotations)
     s32  nLockedAxis;           // 0x08  an axis (0-2) its turns never go about, -1 none
     f32  fUnread1;              // 0x0C  } copied from the chain's setup; not read
     f32  fUnread2;              // 0x10  }
@@ -163,12 +163,12 @@ LAYOUT_ASSERT(TIKSkeleton, 0x1134);
 
 // A bone of a character's model (TSkeleton.pBones).
 typedef struct TBone {
-    u64  uId;                   // 0x00  SKEL_GetBoneIDFromNameID finds a bone by it
+    u64  uId;                   // 0x00  its name's 8 bytes (SKEL_GetBoneIDFromNameID finds a bone by it)
     s8   nParent;               // 0x08  its parent bone (DynChain_Create walks a chain down by it)
     u8   unk9[3];
     f32  qLocalRot[4];          // 0x0C  relative to its parent (quaternion)
-    f32  vLocalPos[4];          // 0x1C  relative to its parent; the root bone's is the character's position
-                                //       (Character_SetPosition)
+    f32  vLocalPos[4];          // 0x1C  relative to its parent; the first bone's (SKEL_BONE_ORIGIN) is the
+                                //       character's position (Character_SetPosition)
     u8   unk2C[0x30 - 0x2C];
 } TBone;
 LAYOUT_ASSERT(TBone, 0x30);
@@ -393,8 +393,10 @@ typedef enum ReferencedBoneID {
     SKEL_BONE_RBOOB = 0x57, SKEL_BONE_LBOOB
 } ReferencedBoneID;
 // Skeleton.c: the names of the club models' bones ("IGDriver", "IGputter", "IGiron3", "IGiron7",
-// "IGwedge"); SKEL_GenerateBoneLookupTable gives a model bone with one of them SKEL_BONE_IGDRIVER's index.
-extern char* gSkelClubBoneNames[5];
+// "IGwedge"); SKEL_GenerateBoneLookupTable makes the first bone with one of them, of those no bone id
+// matches, the model's SKEL_BONE_IGDRIVER.
+#define SKEL_NUM_CLUB_BONE_NAMES  5
+extern char* gSkelClubBoneNames[SKEL_NUM_CLUB_BONE_NAMES];
 extern struct Character* gSkelIKCharacter;  // Skeleton.c: the character the IK was last set up for
 extern u8 gSkelPantBones[DYNCHAIN_NUM_PANTS];       // Skeleton.c: the top bone's id of each trouser chain
 extern u8 gSkelSleeveBones[DYNCHAIN_NUM_SLEEVES];   // Skeleton.c: and of each sleeve chain

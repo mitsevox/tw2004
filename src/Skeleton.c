@@ -27,7 +27,9 @@ static TIKSkeleton* SKEL_CreateIKSkeleton(TSkeleton* pSkeleton, TIKInit* pIKInit
 #define SKEL_MAX_UNKNOWN_BONES  30      // unmatched bones SKEL_GenerateBoneLookupTable keeps
 
 // Names the club bone (SKEL_BONE_IGDRIVER) can go by in a model (SKEL_GenerateBoneLookupTable).
-char* gSkelClubBoneNames[5] = { "IGDriver", "IGputter", "IGiron3", "IGiron7", "IGwedge" };
+char* gSkelClubBoneNames[SKEL_NUM_CLUB_BONE_NAMES] = {
+    "IGDriver", "IGputter", "IGiron3", "IGiron7", "IGwedge"
+};
 
 // The bones of each arm, hand and leg, each with its partner on the other side, both ways round. A
 // left-handed golfer's pose puts each bone's rotation on its partner (SKEL_GenerateLeftHandedTable).
@@ -75,7 +77,7 @@ u8 gSkelLeftHandedPairs[SKEL_NUM_LEFT_HANDED_PAIRS][2] = {
     { SKEL_BONE_RTOE, SKEL_BONE_LTOE },
 };
 
-// The top bones of the model's dynamic chains (SKEL_LoadFromMem): the trouser legs (rbpnt1,
+// The top bones of the model's trouser and sleeve chains (SKEL_LoadFromMem): the trouser legs (rbpnt1,
 // rfpnt1, ropnt1, lbpnt1, lfpnt1, lopnt1, in DynChainPant order) and the sleeves (rslvBjnt,
 // rslvFjnt, rslvHjnt and the left ones).
 u8 gSkelPantBones[DYNCHAIN_NUM_PANTS] = {
