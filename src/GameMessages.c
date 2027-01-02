@@ -16,69 +16,6 @@ static void  GameMsg_TogglePending(int uBits);
 static void  GameMsg_OnSend_Empty(int nMsg);
 static u8    GUI_GetFadeToBlack(void);
 
-void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3) {
-    GameMsg_Send3(nMsg, 0, &nValue1, &nValue2, &nValue3);
-}
-
-void GUI_UpdateCourseUIData(void) {
-    GameMsg_Send(GAMEMSG_UPDATE_COURSE);
-}
-
-void GUI_UpdateGolferUIData(void) {
-    GameMsg_Send(GAMEMSG_UPDATE_GOLFER);
-}
-
-// Shows or hides the tap-in prompt.
-void GUI_ToggleTapin(int show) {
-    GameMsg_SendInt(GAMEMSG_TOGGLE_TAPIN, (show & 0xFF));
-}
-
-// The functions below show one queued message (GUI_CheckMessageQue).
-
-void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_LADDER, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_EVENT_WON, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_QUEUE9, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_QUEUE8, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_MEDAL, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_TOUR_AWARD, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_GOLFER_UNLOCK, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_UNLOCK, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_RECORD, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_TROPHY, nMessage, nValue, nProfile);
-}
-
-void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile) {
-    GameMsg_Send3Ints(GAMEMSG_PRIZE, nMessage, nValue, nProfile);
-}
-
 // As the UI module starts.
 void GameMsg_ClearPending(void) {
     gGameMsgPending = 0;
@@ -88,7 +25,7 @@ void GameMsg_SetPending(int uBits) {
     gGameMsgPending |= uBits;
 }
 
-// There is one value for every pending message: the last one set goes with them all.
+// The three pending messages that carry a value share this one: the last value set goes with each of them.
 void GameMsg_SetPendingValue(int nValue) {
     gGameMsgPendingValue = nValue;
 }
@@ -261,8 +198,8 @@ u8 GUI_IsFadingToBlack(void) {
 }
 
 // The long-drive modes' score panel: the score, the last drive's length and kind, and the points it scored.
-// In the two-player race each player has a panel; otherwise the player up uses panel 0. nValue5, fValue6 and
-// nValue7 are 0 from every caller.
+// In the two-player race each player has a panel; otherwise the player up's score goes to panel 0. Clearing
+// the scores sends 0 to a panel for every player slot. nValue5, fValue6 and nValue7 are 0 from every caller.
 void GUI_UpdateLongDriveScore(int nPanel, int nScore, int nLength, int nKind, int nValue5, int nValue7,
                               int nPoints, f32 fValue6) {
     MsgArg args[8];

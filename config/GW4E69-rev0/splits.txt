@@ -1127,7 +1127,7 @@ GameRound.c:
 	.sdata2     start:0x80284610 end:0x80284628
 
 GameUI.c:
-	.text       start:0x800E3B28 end:0x800E53F0
+	.text       start:0x800E3B28 end:0x800E5708
 	.rodata     start:0x80184D90 end:0x80184DA0
 	.data       start:0x80192558 end:0x80192588
 	.bss        start:0x80202B88 end:0x80203138
@@ -1136,7 +1136,7 @@ GameUI.c:
 	.sdata2     start:0x80284628 end:0x80284630
 
 GameMessages.c:
-	.text       start:0x800E53F0 end:0x800E5DA0
+	.text       start:0x800E5708 end:0x800E5DA0
 	.sbss       start:0x802822E0 end:0x802822E8
 	.sdata2     start:0x80284630 end:0x80284638
 

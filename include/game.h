@@ -731,6 +731,21 @@ void GUI_StartAwardUI(void);
 u8   GUI_IsAwardUIAnimating(void);
 void GUI_ScorecardForced(void);
 void GUI_EnableKeyPop(u8 bOn);
+void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3);
+void GUI_UpdateCourseUIData(void);
+void GUI_UpdateGolferUIData(void);
+void GUI_ToggleTapin(int show);
+void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile);
+void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile);
+void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile);
+void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile);
 
 // A queued message. What the values mean depends on the queue.
 typedef struct GUI_MessageQueueElement {
@@ -829,21 +844,6 @@ typedef enum GameMessage {
 // For the senders' uFloats: value i is a float, not an int.
 #define GAMEMSG_FLOAT(i) (1 << (i))
 
-void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3);
-void GUI_UpdateCourseUIData(void);
-void GUI_UpdateGolferUIData(void);
-void GUI_ToggleTapin(int show);
-void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile);
-void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile);
-void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile);
 // Messages held for the UI's next update (GameMsg_SetPending). Three send the value
 // GameMsg_SetPendingValue keeps.
 #define GAMEMSG_PENDING_CONCEDED          0x1   // value: the player
