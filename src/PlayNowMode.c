@@ -641,15 +641,17 @@ static void PlayNow_EndGame(void) {
                     && EarningsManager_CheckTrackingTigerStats(0, AWARD_SPECIAL_CHALLENGE)
                     && GM_Earnings_AwardTrophyBall(0, AWARD_SPECIAL_CHALLENGE)) {
                     GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, AWARD_SPECIAL_CHALLENGE,
-                                            gEarningsTable.nSpecialChallengePrize, nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.nSpecialChallengePrize, NULL);
-                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nSpecialChallengePrize;
+                                            gEarningsTable.aAwardPrizes[AWARD_SPECIAL_CHALLENGE], nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.aAwardPrizes[AWARD_SPECIAL_CHALLENGE], NULL);
+                    gPlayers[0].money.trophyBallMoneyThisCourse +=
+                            gEarningsTable.aAwardPrizes[AWARD_SPECIAL_CHALLENGE];
                 }
                 if (PlayNow_HasAllMedals(nProfile) && GM_Earnings_AwardTrophyBall(0, AWARD_ALL_MEDALS)) {
                     GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, AWARD_ALL_MEDALS,
-                                            gEarningsTable.nAllMedalsPrize, nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.nAllMedalsPrize, NULL);
-                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nAllMedalsPrize;
+                                            gEarningsTable.aAwardPrizes[AWARD_ALL_MEDALS], nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.aAwardPrizes[AWARD_ALL_MEDALS], NULL);
+                    gPlayers[0].money.trophyBallMoneyThisCourse +=
+                            gEarningsTable.aAwardPrizes[AWARD_ALL_MEDALS];
                 }
             }
         }

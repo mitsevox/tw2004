@@ -1,6 +1,6 @@
-// Earnings.c: the money, trophy balls, records and statistics the save profiles keep. It loads the prize
-// table ('ERN '), works out and pays each mode's prizes, checks the shot, hole and game rules that earn
-// money or a trophy ball, and offers a player's results to the record tables.
+// Earnings.c: the money, trophy balls and statistics a player's profile gets from a round. It loads the prize
+// table ('ERN '), pays the prizes the modes give, checks the shot, hole and game rules that earn money or a
+// trophy ball, and enters a player's results in the record tables.
 
 #include "golfer.h"
 #include "game.h"
@@ -100,7 +100,7 @@ static u8    GM_Earnings_AwardShotBonusToUser(int PlayerID);
 static u8    GM_Earnings_AwardThisTrophyBallToUser(int PlayerID, TrophyBall_t trophy);
 static int   HighScoreRecords_GetEndOfGameRecord(int PlayerID, int setrecord, u8 predicted,
                                                   u8 firstPlaceOnly);
-static s32   Earnings_GetAwardMessageId(s32 i);
+static s32   Earnings_GetAwardMessageId(s32 trophy);
 
 // Copies what the last check of the rules found to the lists the prizes are paid from.
 static void EarningsManager_CopyCalculatedAwardsToCurrent(void) {
@@ -1787,8 +1787,9 @@ int HighScoreRecords_GetEndOfHoleRecord(int PlayerID, Ball* ball, int setrecord,
 }
 
 // Offers the finished round to the records, listing the places it takes in gGameRecordResults: a long-drive
-// contest and a target game to their own, any other round but Random 18 to the strokes, greens, fairways,
-// birdies, eagles and putts. Parameters and answer as HighScoreRecords_GetEndOfShotRecord.
+// contest and a target game to their own, a full round scored by strokes to the strokes, greens, fairways,
+// birdies, eagles and putts, unless it is Random 18 or played in GM_StrokePoints_mode. Parameters and answer
+// as HighScoreRecords_GetEndOfShotRecord.
 static int HighScoreRecords_GetEndOfGameRecord(int PlayerID, int setrecord, u8 predicted,
                                                u8 firstPlaceOnly) {
     char userName[32];
@@ -2477,8 +2478,8 @@ s32 EarningsManager_GetGameTrophyIndex(s32 i) {
 }
 
 // Whether the player has done what a PGA TOUR or career award is for; any other trophy ball gives 0, as does
-// a round that allows mulligans. What counts a whole season is looked at only in the last round of its last
-// tournament, and needs PGA_FULL_SEASON_EVENTS of them started.
+// a round that allows mulligans. Places, scores, averages and statistics led over a season are looked at only
+// in the last round of its last tournament, and only if PGA_FULL_SEASON_EVENTS of them have been started.
 u8 EarningsManager_CheckTrackingTigerStats(int PlayerID, TrophyBall_t trophy) {
     SaveProfile* userInfo;
     u8 bLastRoundOfSeason;

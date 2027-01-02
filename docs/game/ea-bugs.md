@@ -517,7 +517,6 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | FE_CrAPDB.c FE_CrAP_GetPartVariantName (menu messages 474 and 730) | no test for an animation that is not there: the asset is NULL, and the name comes from the low memory where its swap nodes would be, 32 bytes that are byte-swapped in place for it and swapped back | whether the menus ask about a place past the end of a subcategory's animations |
 | FE_CrAPDB.c FE_CrAP_GetPartValue, FE_CrAP_GetPartColorRGBA (menu messages 382 and 383) | take the number of the value or color with no test against the asset's six | the disc's UI script: the numbers it asks for |
 | Earnings.c HighScoreRecords_CheckRecord | copies the record holders' names with sprintf, the name as the format: a % in a name would be read as a conversion | whether the menus' keyboard offers a % |
-| Earnings.c GM_RecordIndividualShotStats | a new longest putt is stored in the profile without bChanged, where a new longest drive sets it. GM_RecordIndividualHoleStats sets it for the same putt, but not in a Play Now challenge | whether the profile can go unmarked to the end of a challenge: any tee shot on a par 4 or 5, prize or award marks it too |
 | GameModeDriver_PGATour.c GameModeDriverPGATour_EndHole | a hole of exactly 10 putts (HOLE_PUTTS_NOT_COUNTED) counts in the tour's putting statistics; the profile's (Earnings.c GM_RecordIndividualHoleStats) and the HUD's (SpudUI.c) leave it out | whether a hole can have 10 putts: with the stroke limit at 10, every stroke must be a putt, the tee shot too |
 | FE_CrAPDB.c FE_CrAP_TryClubSwappingAsset | the inner loop reuses the outer loop's i and goes over all six club skins, and the list FE_CrAP_GetClubSkinsForAsset made for the asset's category is never read: a driver's asset is put on the other clubs' skins too | the 'CR_A' data and the club models: whether an asset names a part or set that a club of another category has |
 | FE_PGATourMessages.c PGASponsor_SignNext, FE_CrAPDB.c FE_CrAP_CollectSponsorshipItems | the sponsor drawn is compared only with the slots before the one signed, so a slot signed after a later one can take the same sponsor. Each worn item of that sponsor is then listed and paid once per slot, and the list of 64 items has no test of its size | the 'PGAp' data: whether the game progress the 11 offers ask for ever goes down from one to the next |
@@ -688,7 +687,9 @@ AnimStream_AssignSlots / StartRead (streaming is never on: AnimStream_Init clear
 HwsBurn_CopySetOptions round-up (no effect on behaviour); GM_ShowPostShotAnimation's NULL test (pSurf
 cannot be NULL there);
 PlayNow_GameFinished predict (only caller passes 0); Earnings gpSaveData by player number
-(Player.PlayerID always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
+(Player.PlayerID always equals the slot);
+Earnings.c GM_RecordIndividualShotStats storing a longest putt without bChanged (PlayNow_StartChallenge
+and GM_RecordIndividualHoleStats set it); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
 GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and
 GUI_SPUD_NO_STAT (never shown, nothing breaks);

@@ -1091,7 +1091,7 @@ void GM_SimulateBallMovement(int PlayerID) {
                     if (!gPlayers[PlayerID].tapInFound && distToPin < 5.5f && distToPin > 2.0f &&
                         distToPin - gPlayers[PlayerID].ball.fClosest < 0.3f) {
                         if (gPlayers[PlayerID].estimatedBall.nLie == LIE_INCUP_e &&
-                            GameAnalysis_IsPuttFor(PlayerID) <= 0) {
+                            GameAnalysis_IsPuttFor(PlayerID) <= RELATIVESCORE_PAR) {
                             if (Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50) {
                                 gPlayers[PlayerID].replayFlags |= REPLAYFLAG_EARLY_REACTION;
                                 gPlayers[PlayerID].timedReactionDist = distToPin;

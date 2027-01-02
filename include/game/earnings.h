@@ -43,7 +43,7 @@ typedef struct BioAccomplishment {
 } BioAccomplishment;
 
 #define AWARD_MONEY_PRIZE SAVE_NUM_AWARDS   // a rule's nAward: it pays money, no award
-#define NUM_BIO_ACCOMPLISHMENTS 49  // 0xA54..0x181C: the shot rules start at 0x1860
+#define NUM_BIO_ACCOMPLISHMENTS 49
 
 // The kinds of ground a bonus rule can ask for: bits of its uLies and uBallLies.
 typedef enum t_BonusShot_Lies {
@@ -179,8 +179,8 @@ typedef struct t_Earnings_BonusGame_Rule {
     s32  nId;                   // 0x00  rules with the same nonzero id compete: the biggest nValue is kept
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
     s8   bEachHole;             // 0x08  checked after each hole (else only when the round is over)
-    s8   aToPar[5];             // 0x09  holes finished at par, -1, -2 and -3 or better, and in one
-                                //       (GameAnalysis_CountTotalHoleScores)
+    s8   aToPar[5];             // 0x09  holes finished in par, birdie, eagle and albatross or better, and in
+                                //       one (GameAnalysis_CountTotalHoleScores)
     s8   aRun[5];               // 0x0E  the same as runs of holes in a row
                                 //       (GameAnalysis_CountStreakHoleScores)
     s8   nFairways;             // 0x13  holes counted by GameAnalysis_CountTotalFairways (at most the
@@ -236,9 +236,8 @@ typedef struct t_CASH_CourseUnlockCost {
 #define COURSE_PRICE_TIGERS_DREAM_18 21
 #define COURSE_PRICE_SLOT_21         23     // course slot 21 (COURSE_NA)
 
-// The payout multipliers are one table of 29 (EarningsTable.aMult; GameUICommands.c's GM_vGetWrapupData
-// indexes it across the groups). Where each group starts:
-#define EARN_MULT_COURSE 0      // 16: the course multiplier (x1..x4) per course, in the order of
+// The payout multipliers are one table (EarningsTable.aMult). Where each group starts, and how many it has:
+#define EARN_MULT_COURSE 0      // 16: the course multiplier per course, in the order of
                                 //     GM_Earnings_GetCourseModifier
 #define EARN_MULT_TEE    16     // 3: the tee percentage, as [2 - nTeeSet] (tee set 3 pays as 1)
 #define EARN_MULT_PINSET 19     // 4: the percentage for the hole's pin set (gpGame->nPinSet) 0..3
@@ -264,14 +263,10 @@ typedef struct EarningsTable {
     MatchPrize aLadderPrize[LADDER_NUM_EVENTS];     // 0x5E4  per ladder event
     t_CASH_MiniGameEarnings aMini[NUM_MINI_PRIZES]; // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
-    s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
-                                //        it
-    s32  nAllMedalsPrize;       // 0x9E4  paid with AWARD_ALL_MEDALS (PlayNowMode.c)
-    u8   unk9E8[0x9F0 - 0x9E8];
-    s32  nLadderDone;           // 0x9F0  paid with AWARD_WORLD_FINAL (LadderedMode.c)
-    u8   unk9F4[0xA24 - 0x9F4];
-    s32  nSpecialChallengePrize; // 0xA24  paid with AWARD_SPECIAL_CHALLENGE (PlayNowMode.c)
-    u8   unkA28[0xA54 - 0xA28];
+    s32  aAwardPrizes[SAVE_NUM_AWARDS]; // 0x9B4  the prize money per trophy ball (TrophyBall_t): the menus
+                                //        show it, and PlayNowMode.c and LadderedMode.c pay it with theirs.
+                                //        One won by a bonus rule pays the rule's nValue instead
+    u8   unkA50[0xA54 - 0xA50];
     BioAccomplishment aBio[NUM_BIO_ACCOMPLISHMENTS];    // 0xA54
     u8   unk181C[0x1860 - 0x181C];
     t_Earnings_BonusShot_Rule aShotRule[NUM_SHOT_RULES];    // 0x1860

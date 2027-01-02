@@ -753,7 +753,7 @@ f32 GameAnalysis_GetPuttBreakAngle(int PlayerID) {
     return angle;
 }
 
-// The player's score against par for this hole if this ball drops: -1 for a birdie putt, 0 for par.
+// The player's score against par for this hole if this ball drops: RELATIVESCORE_BIRDIE for a birdie putt.
 int GameAnalysis_IsPuttFor(int playerID) {
     return gPlayers[playerID].strokes[GM_GetCurrentHoleIndex()] + 1 - GM_GetCurrentHolePar();
 }
@@ -861,7 +861,7 @@ int GameAnalysis_CountBogeysOrWorse(int PlayerID) {
     int i;
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) >= 1) {
+            if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) >= RELATIVESCORE_BOGEY) {
                 scorecount++;
             }
         }

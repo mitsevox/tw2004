@@ -124,7 +124,7 @@ static int _NumPuttsSoFarThisRound(int playerID) {
     return putts;
 }
 
-// Holes scored at exactly par + add (-1 for birdies).
+// Holes scored at exactly par + add (RELATIVESCORE_BIRDIE for birdies).
 static int _CountHoleScores(int playerID, int add) {
     int i;
     int numCount = 0;

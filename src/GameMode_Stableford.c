@@ -207,8 +207,9 @@ static void GameModeStableford_EndHole(void) {
             gPlayers[(u32)i].strokes[currHole] = par + 2;
         }
         delta = gPlayers[(u32)i].strokes[currHole] - par;
-        delta = (delta < -3) ? -3 : ((delta > 2) ? 2 : delta);
-        gPlayers[(u32)i].modepoints[currHole] = stablefordPointTable[delta + 3];
+        delta = (delta < RELATIVESCORE_ALBATROSS) ? RELATIVESCORE_ALBATROSS
+                : ((delta > RELATIVESCORE_DOUBLE_BOGEY) ? RELATIVESCORE_DOUBLE_BOGEY : delta);
+        gPlayers[(u32)i].modepoints[currHole] = stablefordPointTable[delta - RELATIVESCORE_ALBATROSS];
     }
 }
 
