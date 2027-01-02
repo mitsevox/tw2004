@@ -77,8 +77,8 @@ void Grass_InitModule(void) {
     gpGrassMgr->nUnread1 = 10;
     gpGrassMgr->fRowOffsetRange = 2.5914f;
     gpGrassMgr->fLastRowOffsetRange = 2.5914f;
-    gpGrassMgr->fUnreadCellSizeX = 2.5f;
-    gpGrassMgr->fUnreadCellSizeZ = 2.5f;
+    gpGrassMgr->fUnreadCellSizeX = GRASS_CELL_SIZE;
+    gpGrassMgr->fUnreadCellSizeZ = GRASS_CELL_SIZE;
     gpGrassMgr->fTopCameraHeight = 500.0f;
     gpGrassMgr->fBladeTexWidth = 0.6f;
     gpGrassMgr->fBladeHeight = 0.13f;
