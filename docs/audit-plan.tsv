@@ -54,8 +54,8 @@ order	area	file	task	scope	state
 51	The course	GoDynObjBase.c	pass	the whole file	done
 52	The course	UKernel.c	pass	the whole file	done
 53	The course	GoAnimalActors.c	pass	the whole file	done
-54	The course	GoDynObj.c	chunk 1/2	DynObj_LoadTeoModel .. DynObj_DrawGolfBalls	open
-55	The course	GoDynObj.c	chunk 2/2	DynObj_GetBallPixels .. DynObj_CloseModule_Empty	open
+54	The course	GoDynObj.c	chunk 1/2	DynObj_LoadPropModelfromStream .. DynObj_DrawGolfBalls	done
+55	The course	GoDynObj.c	chunk 2/2	DynObj_GetBallPixels .. DynObj_CloseModule_Empty	done
 56	The course	GoDynObj.c	whole-file review	the whole file	open
 57	Audio	AudLock.c	pass	the whole file	done
 58	Audio	UAudVector.c	pass	the whole file	done

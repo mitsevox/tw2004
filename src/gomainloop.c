@@ -639,7 +639,8 @@ static void GO_vRenderInGame(void) {
         }
         // hide this view's golfer while the view is drawn
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags |= 1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags
+                |= CHARACTER_HIDDEN;
         }
         for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
             Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
@@ -651,14 +652,15 @@ static void GO_vRenderInGame(void) {
         GO_RunViewResumeHooks();
         Character_PreRenderAll();
         SKN_DrawBoneTris(viewport);
-        // the shadow of each golfer whose shadow is in view and who is neither asleep (0x40) nor hidden (1)
+        // the shadow of each golfer whose shadow is in view and who is neither CHARACTER_NOT_DRAWN nor
+        // CHARACTER_HIDDEN
         if (!gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
                 if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_HIDDEN)) {
                     Shadow_DrawCharacterIntoTexture(gPlayers[playerNum].pCharacterAnim,
                                                     SHADOW_MESH_GOLFERS, 0);
                 }
@@ -674,8 +676,8 @@ static void GO_vRenderInGame(void) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
                 if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & CHARACTER_HIDDEN)) {
                     Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, SHADOW_MESH_GOLFERS, 0);
                 }
             }
@@ -691,7 +693,8 @@ static void GO_vRenderInGame(void) {
             SW_vUIRender3D(ViewController_GetActivePlayerNumber(viewport));
         }
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &= ~1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags
+                &= ~CHARACTER_HIDDEN;
         }
         if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Grass_Draw();

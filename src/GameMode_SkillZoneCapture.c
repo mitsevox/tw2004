@@ -454,16 +454,19 @@ static void GameModeSkillZoneCapture_EndGame(void) {
     }
 }
 
-// Which marker model a target shows: 1 when it is locked by a bullseye, 2 when player 0 holds it, 3 when
-// player 1 does, 0 when it is free.
+// A target's TargetType: closed when it is locked by a bullseye, else which player holds it, open when
+// neither does.
 static s32 GameModeSkillZoneCapture_GreenType(int PlayerID, int iGreenIndex) {
     if (gCaptureClaims[iGreenIndex].nRing == SKILLZONE_RING_BULLSEYE) {
-        return 1;
+        return TARGETTYPE_CLOSED;
     }
     if (gCaptureClaims[iGreenIndex].nOwner == 0) {
-        return 2;
+        return TARGETTYPE_PLAYER_0;
     }
-    return gCaptureClaims[iGreenIndex].nOwner == 1 ? 3 : 0;
+    if (gCaptureClaims[iGreenIndex].nOwner == 1) {
+        return TARGETTYPE_PLAYER_1;
+    }
+    return TARGETTYPE_OPEN;
 }
 
 void GameMsg_Send5Ints(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE) {

@@ -444,7 +444,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         pChar->bPosed = 0;
         return;
     }
-    if (pChar->uCharFlags & 1) {
+    if (pChar->uCharFlags & CHARACTER_HIDDEN) {
         return;
     }
     if (!bForce) {
@@ -1524,9 +1524,9 @@ static void CharacterTex_PreHoleInit(void) {
 }
 
 // With more than two players, the dynamic textures go to player nPlayer (up now) and the next to
-// play (GM_GetSecondHonors). nPlayer's character loses bit 0x40 of uCharFlags; after the display
+// play (GM_GetSecondHonors). nPlayer's character loses CHARACTER_NOT_DRAWN; after the display
 // finishes drawing (DL_vWaitForEndOfDrawing), every other character holding pool entries (except
-// the one being loaded, the pool's pLoadingChar) gives them back and gets bit 0x40 (not drawn).
+// the one being loaded, the pool's pLoadingChar) gives them back and gets CHARACTER_NOT_DRAWN.
 // Unless nPlayer's textures are loaded (bTexLoaded), it takes the entries (the character being
 // loaded giving its back first) and its textures are loaded now (DynTex_WaitEndOfTextureLoad); when
 // it is the one being loaded, the loader is just run to the end. The next player's character is
@@ -1537,7 +1537,7 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     Character* pQueued;
 
     if (gSession.nNumPlayers > 2) {
-        gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~0x40;
+        gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~CHARACTER_NOT_DRAWN;
         DL_vWaitForEndOfDrawing();
         pChar = gPlayers[nPlayer].pCharacterAnim;
         for (i = 0; i < gSession.nNumPlayers; i++) {
@@ -1547,7 +1547,7 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
                 CharacterTex_PreReleasePoolEntries(gPlayers[i].pCharacterAnim);
                 CharacterTex_ReleasePoolEntries(gPlayers[i].pCharacterAnim);
                 gPlayers[i].pCharacterAnim->bTexLoaded = 0;
-                gPlayers[i].pCharacterAnim->uCharFlags |= 0x40;
+                gPlayers[i].pCharacterAnim->uCharFlags |= CHARACTER_NOT_DRAWN;
             }
         }
         if (!pChar->bTexLoaded) {
@@ -1558,7 +1558,7 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
                     CharacterTex_PreReleasePoolEntries(pQueued);
                     CharacterTex_ReleasePoolEntries(pQueued);
                     pQueued->bTexLoaded = 0;
-                    pQueued->uCharFlags |= 0x40;
+                    pQueued->uCharFlags |= CHARACTER_NOT_DRAWN;
                 }
                 CharacterTex_TakePoolEntries(pChar);
                 Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
@@ -2063,12 +2063,12 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     }
 }
 
-// Each frame before drawing: every character loses bit 0x1000 of uCharFlags, and one with bit 2
-// (the flagstick, GoDynObj.c) gets bit 1 (hidden) while the current view has the flag out. Then
+// Each frame before drawing: every character loses bit 0x1000 of uCharFlags, and the flag
+// (CHARACTER_HIDE_WITH_FLAG_OUT) is CHARACTER_HIDDEN while the current view has the flag out. Then
 // every character whose body or shadow is in view (nClipResult or nShadowClipResult not
 // CLIP_OUT_OF_VIEW), that is not the player CameraController_GetClippedGolfer names, has none of
-// bits 0x1000, 0x40 and 1 of uCharFlags and is not posed yet (bPosed 0) gets its skins posed on its
-// model (SKN_PoseCharacter).
+// bit 0x1000, CHARACTER_NOT_DRAWN and CHARACTER_HIDDEN in uCharFlags and is not posed yet (bPosed 0)
+// gets its skins posed on its model (SKN_PoseCharacter).
 void Character_PreRenderAll(void) {
     int i;
     int iPlayer2Clip;
@@ -2080,17 +2080,18 @@ void Character_PreRenderAll(void) {
     for (i = 0; i < gNumCharacters; i++) {
         iPlayer2Clip = CameraController_GetClippedGolfer();
         gCharacters[i]->uCharFlags &= ~0x1000;
-        if (gCharacters[i]->uCharFlags & 2) {
+        if (gCharacters[i]->uCharFlags & CHARACTER_HIDE_WITH_FLAG_OUT) {
             if (ViewController_GetCurrentViewController()->bFlagOut) {
-                gCharacters[i]->uCharFlags |= 1;
+                gCharacters[i]->uCharFlags |= CHARACTER_HIDDEN;
             } else {
-                gCharacters[i]->uCharFlags &= ~1;
+                gCharacters[i]->uCharFlags &= ~CHARACTER_HIDDEN;
             }
         }
         bState = Character_GetClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW;
         bPreRender = bState || Character_GetShadowClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW;
         bPreRender = bPreRender && iPlayer2Clip != gCharacters[i]->nPlayer;
-        bPreRender = bPreRender && !(gCharacters[i]->uCharFlags & 0x1041);
+        bPreRender = bPreRender && !(gCharacters[i]->uCharFlags
+                                     & (0x1000 | CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN));
         // fake match: the original turns bPreRender into 0/1 again (neg; or; srwi)
         bPreRender = bPreRender != 0;
         if (bPreRender && gCharacters[i]->bPosed == 0) {
@@ -2100,9 +2101,9 @@ void Character_PreRenderAll(void) {
 }
 
 // Draws every character (SKN_DrawCharacter with uFlags) that is in view (nClipResult not
-// CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, is neither hidden
-// (bit 1 of uCharFlags) nor without its textures (bit 0x40), and, when uFlags has bit 4, is a
-// golfer. CharacterRender_RenderSetup first; nothing when no character is made.
+// CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, is neither
+// CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN, and, when uFlags has bit 4, is a golfer.
+// CharacterRender_RenderSetup first; nothing when no character is made.
 void Character_RenderAll(u32 uFlags) {
     int i;
     int iPlayer2Clip;
@@ -2113,7 +2114,7 @@ void Character_RenderAll(u32 uFlags) {
             iPlayer2Clip = CameraController_GetClippedGolfer();
             if (Character_GetClipResult(gCharacters[i]) != CLIP_OUT_OF_VIEW
                 && iPlayer2Clip != gCharacters[i]->nPlayer &&
-                !(gCharacters[i]->uCharFlags & 0x41) &&
+                !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN)) &&
                 (Character_IsGolfer(gCharacters[i]) || (uFlags & 4) == 0)) {
                 SKN_DrawCharacter(gCharacters[i], uFlags);
             }
@@ -2803,7 +2804,7 @@ void Character_UnregisterGolferStreamClient(void) {
 }
 
 // Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
-// 'SKLO' object, such as the flag) that is not hidden (uCharFlags bits 0x01 and 0x40) and whose
+// 'SKLO' object, such as the flag) that is neither CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN and whose
 // shadow is in view (nShadowClipResult not CLIP_OUT_OF_VIEW): into the shadow texture
 // (Shadow_DrawCharacterIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
 // single view only.
@@ -2812,7 +2813,7 @@ void SkeletalObject_RenderShadowsAll(void) {
 
     for (i = 0; i < gNumCharacters; i++) {
         if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
-            !(gCharacters[i]->uCharFlags & 0x41)) {
+            !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
             Shadow_DrawCharacterIntoTexture(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
             Shadow_DrawOnGround(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
         }
@@ -2947,11 +2948,12 @@ void Character_UpdateClothesIG(void) {
 
 // Puts a golfer to sleep at the end of its turn (GM_EndOfGolferTurn): its animation blending reset
 // (Character_ResetBlenders), the shot set-up requests (uCharFlags bits 4, 8 and 0x200) dropped, and
-// bit 0x40 set, so neither it nor its shadow is drawn until Character_PrepareForRendering wakes it.
+// CHARACTER_NOT_DRAWN set, so neither it nor its shadow is drawn until Character_PrepareForRendering
+// wakes it.
 void Character_Sleep(Character* pChar) {
     Character_ResetBlenders(pChar);
     pChar->uCharFlags = pChar->uCharFlags & ~0x20C;
-    pChar->uCharFlags = pChar->uCharFlags | 0x40;
+    pChar->uCharFlags = pChar->uCharFlags | CHARACTER_NOT_DRAWN;
 }
 
 // Resets the character's animation blending: each of its two blend trees (blend, morphBlend) is
@@ -2981,13 +2983,13 @@ static void Character_ResetBlenders(Character* pChar) {
 }
 
 // Wakes the player's golfer for its turn (stateFunc's PreShot, InitialFlyBy and PlaceBall):
-// uCharFlags bit 0x40 cleared so it is drawn again (Character_Sleep set it), its body skin made the
+// CHARACTER_NOT_DRAWN cleared so it is drawn again (Character_Sleep set it), its body skin made the
 // only one with render data in single view (CharacterSkin_LoadOnlyPlayer) and its textures streamed
 // (CharacterTex_StartStreamingPlayers). In single view, when it is not the golfer last prepared
 // (gCharTexStreamedPlayer), it is also flagged to be dressed again
 // (Character_RequestClothesUpdateIG).
 void Character_PrepareForRendering(int nPlayer) {
-    gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~0x40;
+    gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~CHARACTER_NOT_DRAWN;
     CharacterSkin_LoadOnlyPlayer(nPlayer);
     CharacterTex_StartStreamingPlayers(nPlayer);
     if (!gSession.nSplitScreen && gCharTexStreamedPlayer != nPlayer) {
