@@ -36,11 +36,11 @@ static inline u16 ShaderData_ReadHalfword(u16* pCmd, int nIndex) {
 static int ShaderData_FindPairedTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex);
 static void ShaderData_SetTwoTextures(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex,
                                       TX_STextureGroup* pBank2, TX_STextureGroupTexture* pTex2);
-static u16* ShaderData_ProcessPrimitiveCmd(u16* p, u16* pEnd);
-static u16* ShaderData_ProcessTextureCmd(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst);
-static u16* ShaderData_ProcessTexAnimCmd(u16* p, u16* pEnd);
-static u16* ShaderData_ProcessSkippedCmd(u16* p, u16* pEnd);
-static u16* ShaderData_ProcessBlendModeCmd(u16* p, u16* pEnd);
+static u16* ShaderData_ProcessPrimitiveCmd(u16* pCmd, u16* pEnd);
+static u16* ShaderData_ProcessTextureCmd(u16* pCmd, u16* pEnd, u8 bSecond, u8* pbFirst);
+static u16* ShaderData_ProcessTexAnimCmd(u16* pCmd, u16* pEnd);
+static u16* ShaderData_ProcessSkippedCmd(u16* pCmd, u16* pEnd);
+static u16* ShaderData_ProcessBlendModeCmd(u16* pCmd, u16* pEnd);
 static void ShaderData_GXTexCoord1x16(u16 nIndex);
 static void ShaderData_GXColor1x16(u16 nIndex);
 static void ShaderData_GXNormal1x16(u16 nIndex);
@@ -61,8 +61,8 @@ static int ShaderData_FindPairedTexture(TX_STextureGroup* pBank, TX_STextureGrou
 // is loaded with the one it goes with, which gives the alpha, unless pTex is the GX_TF_I4 one of the two:
 // then pTex does. Alone, a GX_TF_I4 or GX_TF_I8 texture gives only alpha, a GX_TF_C8 one is drawn blended,
 // and any other gives color and alpha. Stages set up while *gpConstantAlphaActive is set use the constant
-// color's alpha, not the vertices'. A texture whose nGXObj is past its bank's textures draws the vertex
-// color alone.
+// color's alpha, not the vertices', except a GX_TF_C8 texture's. A texture whose nGXObj is past its bank's
+// textures draws the vertex color alone.
 void ShaderData_SetTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex, u8 bFirst) {
     char szName[20];
     TX_STextureGroupTextureExtra* pObj;
@@ -236,7 +236,8 @@ void ShaderData_SetTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTe
 // Sets up the texture stages for two textures, each with its own texture coordinates: the second drawn over
 // the first by its alpha or, when it is TX_TEXTURE_PAIRED, by the alpha of the GX object after its own. The
 // result's alpha is the first's times the constant color's. With either texture missing, or a first one that
-// is TX_TEXTURE_PAIRED, the vertex color alone is drawn.
+// is TX_TEXTURE_PAIRED, the vertex color alone is drawn, with the constant color's alpha while
+// *gpConstantAlphaActive is set.
 static void ShaderData_SetTwoTextures(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex,
                                       TX_STextureGroup* pBank2, TX_STextureGroupTexture* pTex2) {
     TX_STextureGroupTextureExtra* pObj;
