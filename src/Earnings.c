@@ -152,7 +152,7 @@ static void EarningsInfo_LoadERNFromStream(TStreamData* pObject) {
 }
 
 // fake match: stands in for a function EA's linker stripped; it puts 0.5f before 0.1f in .sdata2
-static f32 Earnings_StrippedFn2(f32 x) {
+static f32 Earnings_StrippedFn(f32 x) {
     return x + 0.5f;
 }
 

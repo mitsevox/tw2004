@@ -335,7 +335,7 @@ void UI_InitForHole(void) {
 // fake match: stands in for a function the original linker stripped. The pool has 512.0f and
 // 448.0f (the screen size UI_DrawFullScreenPicture uses) before UI_InitLoadingBarTilePos's
 // constants; its body is unknown.
-static f32 fe_movies_StrippedFn2(f32 x) {
+static f32 fe_movies_StrippedFn(f32 x) {
     return x + 448.0f + 512.0f;
 }
 

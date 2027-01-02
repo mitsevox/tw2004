@@ -137,9 +137,8 @@ CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTe
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
 f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, 2^30, 0.0f, -60000.0f and 3.0f; 1.0f and 3.0f come before their first users
-// below. Its body is unknown, this one only reproduces the order.
+// fake match: never called. Stands in for a function the original linker stripped: 2^30, 0.0f,
+// -60000.0f and 3.0f come next in the file's constants, 3.0f before its first user below.
 static void char_StrippedFn(void) {
     sinf(1073741824.0f);
     sinf(0.0f);

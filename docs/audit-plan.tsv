@@ -76,7 +76,7 @@ order	area	file	task	scope	state
 73	Audio	hlaudtrack.c	pass	the whole file	done
 74	Audio	hlaudsession.c	pass	the whole file	done
 75	Audio	hlaudtrackstm.c	pass	the whole file	open
-76	Audio	GameAudio.c	chunk 1/3	GameAudio_StrippedFn .. Gaud_ExitFE	open
+76	Audio	GameAudio.c	chunk 1/3	Aud_InitOnce .. Gaud_ExitFE	open
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
 78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Aud_SesTmplOvrTrackRvbMode	open
 79	Audio	GameAudio.c	whole-file review	the whole file	open
@@ -262,7 +262,7 @@ order	area	file	task	scope	state
 258	Boot and game flow	globals.c	pass	the whole file	done
 259	Boot and game flow	Demo.c	pass	the whole file	done
 260	Boot and game flow	GoEntry.c	pass	the whole file	done
-261	Boot and game flow	gomainloop.c	chunk 1/2	gomainloop_StrippedFn .. GO_vInitIG	open
+261	Boot and game flow	gomainloop.c	chunk 1/2	Weather_GetRainStrength .. GO_vInitIG	open
 262	Boot and game flow	gomainloop.c	chunk 2/2	GO_vCloseIG .. TI_fConvertTimeDifToSeconds	open
 263	Boot and game flow	gomainloop.c	whole-file review	the whole file	open
 264	Boot and game flow	unsorted/sweep_80005580.c	fold	prove its file and fold it in	done
@@ -370,14 +370,14 @@ order	area	file	task	scope	state
 362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	open
 363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	open
 364	Front end and UI	uiProcessPolygon.c	pass	the whole file	open
-365	Front end and UI	FEgolferanim.c	chunk 1/3	FEgolferanim_StrippedFn .. FE_vUpdateGolferAll	open
+365	Front end and UI	FEgolferanim.c	chunk 1/3	FE_CharMgrInit .. FE_vUpdateGolferAll	open
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	open
 367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. FE_Vec4Sub	open
 368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	open
 369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
 370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open
 371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	open
-372	Front end and UI	FE_Manager.c	chunk 1/2	FE_Manager_StrippedFn .. FE_CrAP_IsItemLocked	open
+372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	open
 373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	open
 374	Front end and UI	FE_Manager.c	whole-file review	the whole file	open
 375	Front end and UI	FE_MessageTable.c	chunk 1/8	FE_RunGameMessage .. FE_InitGameMessages	open
