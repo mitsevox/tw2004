@@ -1424,7 +1424,7 @@ static u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
     pProfile = &gpSaveData[nProfile];
     if (!bPreview) {
         bAll = 1;
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (!pProfile->aTourWins[i].award.bWon) {
                 bAll = 0;
             }
@@ -1432,12 +1432,15 @@ static u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
         return bAll;
     }
     n = 0;
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (pProfile->aTourWins[i].award.bWon) {
             n++;
         }
     }
-    if (GM_GetModeType() == GM_PgaTour_mode && n == 30 && GameAnalysis_IsPuttForWin(nPlayer)) return 1;
+    if (GM_GetModeType() == GM_PgaTour_mode && n == PGA_NUM_TOURNAMENTS - 1 &&
+        GameAnalysis_IsPuttForWin(nPlayer)) {
+        return 1;
+    }
     return 0;
 }
 
@@ -1455,7 +1458,7 @@ static u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
     pProfile = &gpSaveData[nProfile];
     if (!bPreview) {
         bAny = 0;
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pProfile->aTourWins[i].award.bWon) {
                 bAny = 1;
             }
@@ -2599,7 +2602,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         bSeasonEnd = 0;
     }
     // fake match: the (int) changes nothing in C, but gives EA's signed compare (srawi; subfc; adde)
-    bFullSeason = (int)pStats->nEvents >= 15;
+    bFullSeason = (int)pStats->nEvents >= PGA_FULL_SEASON_EVENTS;
 
     switch (nAward) {
     case 23:
@@ -2608,8 +2611,8 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Top 25 in every tournament played.
         if (bSeasonEnd && bFullSeason) {
             for (i = 0; i < GM_PgaTourMode_GetNEvents(); i++) {
-                if (pProfile->tour.aEvent[i].nUserRankType == 0) continue;
-                if (pProfile->tour.aEvent[i].nUserRankType == 2 &&
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
                     pProfile->tour.aEvent[i].nUserRank <= 25) continue;
                 return 0;
             }
@@ -2651,8 +2654,8 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Under par in every tournament played.
         if (bSeasonEnd && bFullSeason) {
             for (i = 0; i < GM_PgaTourMode_GetNEvents(); i++) {
-                if (pProfile->tour.aEvent[i].nUserRankType == 0) continue;
-                if (pProfile->tour.aEvent[i].nUserRankType == 2 &&
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
                     pProfile->tour.aEvent[i].nUserScore < pProfile->tour.aEvent[i].nEventPar) continue;
                 return 0;
             }

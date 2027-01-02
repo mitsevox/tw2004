@@ -1438,7 +1438,7 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (pProfile->aTourWins[i].award.bWon) {
             f += 1.0f;
         }

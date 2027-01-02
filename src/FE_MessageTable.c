@@ -940,7 +940,7 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[520] = PGATourMsg_GetLastEventLine;
     gFEMessageHandlers[551] = PGATourMsg_IsSeasonOver;
     gFEMessageHandlers[552] = PGASeasonWrapUp_GetLine;
-    gFEMessageHandlers[553] = (MsgHandler)PGADriver_ShowCalendar_AdvanceSeason;
+    gFEMessageHandlers[553] = PGADriver_ShowCalendar_AdvanceSeason;
     gFEMessageHandlers[559] = PGATourMsg_GetTestText;
     gFEMessageHandlers[560] = GM_vFEMessage560_Return25;
     gFEMessageHandlers[563] = PGASponsor_SignNext;
@@ -3044,7 +3044,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     *pnLadder = n;
 
     n = 0;
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (gpSaveData[nProfile].aTourWins[i].award.bWon) {
             n++;
         }
@@ -3070,7 +3070,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     *pnRTE = n;
 
     n = 0;
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (gpSaveData[nProfile].aSponsor[i].bSigned) {
             n++;
         }

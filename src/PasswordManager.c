@@ -207,7 +207,7 @@ void PasswordManager_SetDefaults(void) {
     for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         gpPasswordUnlocks->aLadderAward[i].bWon = 0;
     }
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         gpPasswordUnlocks->aTourWins[i].award.bWon = 0;
     }
     for (i = 0; i < 16; i++) {
@@ -292,7 +292,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < FIRST_CREATED_GOLFER; i++) {
         pProfile->aGolferUnlocked[i] = 0;
     }
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         pProfile->aSponsor[i].bSigned = 0;
         pProfile->aSponsor[i].nSponsor = 0;
     }
@@ -343,7 +343,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
     for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         pProfile->aLadderAward[i].bWon = 0;
     }
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         pProfile->aTourWins[i].award.bWon = 0;
     }
     for (i = 0; i < 16; i++) {

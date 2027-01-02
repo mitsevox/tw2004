@@ -624,7 +624,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 8:
         bLocked = 1;
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pProfile->aTourWins[i].award.bWon) {
                 nCount++;
             }
@@ -641,7 +641,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         if (PasswordManager_IsSponsorshipPasswordEntered(n)) {
             bLocked = 0;
         }
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
             if (pProfile->aSponsor[i].bSigned && pProfile->aSponsor[i].nSponsor == n) {
                 bLocked = 0;
             }
@@ -649,7 +649,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 11:
         bLocked = 1;
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
             if (pProfile->aSponsor[i].bSigned) {
                 nCount++;
             }

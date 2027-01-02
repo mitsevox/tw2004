@@ -1849,7 +1849,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
         }
     }
     gNumCrAPSponsorshipItems = 0;
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (pProfile->aSponsor[i].bSigned) {
             for (j = 0; j < nAssets; j++) {
                 if (pProfile->aSponsor[i].nSponsor == gpCrAPDB->pAssets[pBase[j]].sponsorID) {

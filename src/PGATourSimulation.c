@@ -98,7 +98,7 @@ void GM_PgaTourSim_ClearAllSeasons(TourSeason* pTour) {
     int i;
 
     Mem_set(pTour, 0, sizeof(*pTour));
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         strcpy(pTour->aEvent[i].szChampName, GameModeDriverPGATour_GetInitialChampName(i));
         pTour->aEvent[i].nChampScore = GameModeDriverPGATour_GetInitialChampScore(i);
     }
@@ -402,7 +402,7 @@ static void GM_PgaTourSim_CheckEndOfTournamentAward(int nPlayer, u8 bUser, u8 bF
                 PlayPGAAwardVideo(2, 1);
             }
         }
-        if (pStats->nEvents >= 15
+        if (pStats->nEvents >= PGA_FULL_SEASON_EVENTS
             && GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, GM_PGA_STAT_SCORING)
             && GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nPlayer].aTourAward[15])) {
             PlayPGAAwardVideo(6, 2);
@@ -579,7 +579,7 @@ static void GM_PgaTourSim_DetermineTargetScores(int nPlayer, int n) {
             aOrder[i] = nEntrant;
         }
     }
-    nRoundPar = GM_GetCurrentCourseTotalPar(gSession.nTeeSet[0]) * 4;
+    nRoundPar = GM_GetCurrentCourseTotalPar(gSession.nTeeSet[0]) * PGA_MAX_ROUNDS;
     nPar = nRoundPar + n;
     for (i = 0; i < nEntrants; i++) {
         nTarget = 8.0f * Misc_RandFuncg(RANDOM_GAME) + (18.0f + nPar);
@@ -725,14 +725,14 @@ s32 GM_PgaTourSim_GetTotalScoreFromEntrantID(int nPlayer, int nEntrant, u8 b) {
     pEntrant = GetEntrantNonMCPtr(nEntrant);
     nStrokes = 0;
     if (gSession.nGameType == GAMESTATE_FE_RUN && gpSaveData[nPlayer].tour.nRound == 0) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < PGA_MAX_ROUNDS; i++) {
             nStrokes += GM_PgaTourSim_GetRoundScoreFromEntrantID(nPlayer, nEntrant, i);
         }
     } else {
         for (i = 0; i < gpSaveData[nPlayer].tour.nRound; i++) {
             nStrokes += GM_PgaTourSim_GetRoundScoreFromEntrantID(nPlayer, nEntrant, i);
         }
-        if (gpSaveData[nPlayer].tour.nRound < 4) {
+        if (gpSaveData[nPlayer].tour.nRound < PGA_MAX_ROUNDS) {
             nHoles = GetLastHoleToScore(nPlayer, nEntrant, b);
             for (i = 0; i < nHoles; i++) {
                 nStrokes += pEntrant->aHoleStrokes[i];
@@ -749,7 +749,7 @@ s32 GM_PgaTourSim_GetTotalScoreFromEntrantID(int nPlayer, int nEntrant, u8 b) {
 // take each hole's course and hole number from the compilation table. The tournament is the
 // current one, or the season's last once the season is over (nEvent -1).
 int GM_PgaTourSim_GetRelativeScoreFromEntrantID(int nPlayer, int nEntrant, u8 b) {
-    s32 aCourses[4];
+    s32 aCourses[PGA_MAX_ROUNDS];
     s32 nEvent;
     s32 nScore;
     s32 nHoles;
@@ -765,14 +765,14 @@ int GM_PgaTourSim_GetRelativeScoreFromEntrantID(int nPlayer, int nEntrant, u8 b)
     GetEntrantNonMCPtr(nEntrant);
     nScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, nEntrant, b);
     if (gSession.nGameType == GAMESTATE_FE_RUN && gpSaveData[nPlayer].tour.nRound == 0) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < PGA_MAX_ROUNDS; i++) {
             nScore -= GM_GetTotalPar(aCourses[i], 0);
         }
     } else {
         for (i = 0; i < gpSaveData[nPlayer].tour.nRound; i++) {
             nScore -= GM_GetTotalPar(aCourses[i], 0);
         }
-        if (gpSaveData[nPlayer].tour.nRound < 4) {
+        if (gpSaveData[nPlayer].tour.nRound < PGA_MAX_ROUNDS) {
             nHoles = GetLastHoleToScore(nPlayer, nEntrant, b);
             for (i = 0; i < nHoles; i++) {
                 if (aCourses[gpSaveData[nPlayer].tour.nRound] == COURSE_TIGERS_DREAM_18) {
@@ -1023,7 +1023,7 @@ static void GM_PgaTourSim_SimAdjustEntrantScores(int nPlayer, int nEntrant, int 
 
     gbStatsDirty = 1;
     gbScoresDirty = 1;
-    if (nRound < 3) {
+    if (nRound < PGA_MAX_ROUNDS - 1) {
         fTarget = 0.25f * pEntrantMC->nTargetScore;
         fScore = fTarget + Misc_RandFuncg(RANDOM_GAME);
         fScore = fScore <= fTarget - 3.0f ? fTarget - 3.0f : fScore;

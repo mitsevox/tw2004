@@ -39,6 +39,18 @@ typedef struct Award {
     u16  nDate;                 // 0x2  the day it was won (CalDate_GetToday)
 } Award;
 
+#define PGA_NUM_TOURNAMENTS 31      // a PGA TOUR season's tournaments; a season need not hold them all
+#define PGA_MAX_ROUNDS      4       // the most rounds a tournament has
+#define PGA_FULL_SEASON_EVENTS 15   // tournaments to start before the season's scoring lead and season
+                                    // awards count
+
+// How the player ended a tournament (SeasonEvent.nUserRankType).
+typedef enum GM_PgaRankType_e {
+    GM_PGA_RANKTYPE_DID_NOT_PLAY = 0,
+    GM_PGA_RANKTYPE_CUT = 1,
+    GM_PGA_RANKTYPE_PLACED = 2          // nUserRank is the place
+} GM_PgaRankType_e;
+
 // A tournament of the season in a save profile.
 typedef struct SeasonEvent {
     char szChampName[0x10];     // 0x00  the tournament's champion
@@ -47,7 +59,7 @@ typedef struct SeasonEvent {
     u16  nUserBracket;          // 0x16  the player's bracket when it was played
     s32  nUserScore;            // 0x18
     s32  nUserRank;             // 0x1C  the player's finishing place
-    s32  nUserRankType;         // 0x20  0 did not play, 1 missed the cut, 2 placed
+    s32  nUserRankType;         // 0x20  GM_PgaRankType_e
 } SeasonEvent;
 
 // The tour golfers: 174 pros (the table the 'PGST' stream object fills) and the player.
@@ -112,7 +124,7 @@ LAYOUT_ASSERT(PgaStatCounts, 0x58);
 typedef struct PgaEntrantMC {
     s16  nGolfer;               // 0x00  golfer id (PGA_USER_GOLFER: the player)
     s16  nTargetScore;          // 0x02  the four-round total the simulation aims at
-    s32  aRoundStrokes[4];      // 0x04  per round
+    s32  aRoundStrokes[PGA_MAX_ROUNDS]; // 0x04  per round
     s32  bWasCut;               // 0x14  set with the golfer's consecutive-cuts count cleared
     s32  nWinnings;             // 0x18  its share of the purse (SplitWinnings)
 } PgaEntrantMC;
@@ -132,7 +144,7 @@ typedef struct TourSeason {
     s32  nSeason;               // 0x0000  0 = 2004
     s32  nEvent;                // 0x0004  the current tournament
     s32  nRound;                // 0x0008  its round
-    SeasonEvent aEvent[31];     // 0x000C
+    SeasonEvent aEvent[PGA_NUM_TOURNAMENTS];    // 0x000C
     PgaStatCounts aStats[PGA_NUM_GOLFERS];      // 0x0468  per golfer id
     PgaField field;             // 0x4090
     u16  nEventsStarted;        // 0x4E94  tournaments started (counted in a first round,
@@ -178,11 +190,12 @@ typedef struct TourWin {
 // slot's bonus cash (FE_CrAP_CollectSponsorshipItems). gStartingSponsor is one more, outside the
 // profiles: the sponsor a new profile starts with (UserManager_OpenOnce clears it;
 // SaveProfile_InitNew copies it into slot 0).
+#define PGA_NUM_SPONSORSHIPS 11
 typedef struct SponsorSlot {
     u8   bSigned;               // 0x0  the slot is signed
     u8   unk1;
     s16  nSponsor;              // 0x2  the sponsor: a Create-A-Player asset's sponsorID (one of
-                                //      lbl_80193CFC's 11)
+                                //      gPgaSponsorChoices)
 } SponsorSlot;
 LAYOUT_ASSERT(SponsorSlot, 4);
 
@@ -363,7 +376,7 @@ typedef struct SaveProfile {
     s32  nPars;                 // 0x000BC
     s32  nBogeys;               // 0x000C0  1 over
     s32  nDoubleBogeys;         // 0x000C4  2 or more over
-    TourWin aTourWins[31];      // 0x000C8  one per PGA TOUR tournament
+    TourWin aTourWins[PGA_NUM_TOURNAMENTS];     // 0x000C8  one per PGA TOUR tournament
     Award aTourAward[16];       // 0x001C0  the won ones count for GM_GetBonusProgress. 0..11: Player
                                 //          of the Month, per month (the tour's month money leader,
                                 //          nMonthWinnings; FE_PGATourMessages.c
@@ -438,9 +451,9 @@ typedef struct SaveProfile {
                                 //          a month
     u8   unk10546[0x10548 - 0x10546];
     u32  aUserFlags[1];         // 0x10548  USERFLAG_* bits; the menus set and read bits by number too
-    SponsorSlot aSponsor[11];   // 0x1054C  the sponsorship slots; cleared by the profile setup;
-                                //          FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor signed) and 11
-                                //          (so many slots signed) read them
+    SponsorSlot aSponsor[PGA_NUM_SPONSORSHIPS];     // 0x1054C  the sponsorship slots; cleared by the
+                                //          profile setup; FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor
+                                //          signed) and 11 (so many slots signed) read them
     u8   bPar5EagledExtra[SAVE_NUM_EXTRA_PAR5S];    // 0x10578  } the last par 5s, as bPar5Eagled and
     s32  nPar5EagleDateExtra[SAVE_NUM_EXTRA_PAR5S]; // 0x1057C  } nPar5EagleDate
     u8   unk1058C[0x10600 - 0x1058C];

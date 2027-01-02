@@ -828,7 +828,7 @@ void PGASchedule_Build(MsgArg* pArgs, MsgArg* pResult);
 void PGATourMsg_GetLastEventLine(MsgArg* pArgs, MsgArg* pResult);
 void PGATourMsg_IsSeasonOver(MsgArg* pArgs, MsgArg* pResult);
 void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult);
-void PGADriver_ShowCalendar_AdvanceSeason(void);
+void PGADriver_ShowCalendar_AdvanceSeason(MsgArg* pArgs, MsgArg* pResult);
 void PGATourMsg_GetTestText(MsgArg* pArgs, MsgArg* pResult);
 void GM_vFEMessage560_Return25(MsgArg* pArgs, MsgArg* pResult);
 void PGASponsor_SignNext(MsgArg* pArgs, MsgArg* pResult);

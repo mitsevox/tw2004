@@ -252,11 +252,11 @@ static void GameModeDriverPGATour_EndGame(void) {
     if (gpSaveData[nPlayer].tour.nRound == 0) {
         Tour_Profile(nPlayer)->tour.nEventsStarted++;
     }
-    if (GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent) >= 4 &&
+    if (GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent) >= PGA_MAX_ROUNDS &&
         gpSaveData[nPlayer].tour.nRound == 1) {
         GM_PgaTourSim_CutBadGolfers(0);
         if (GM_PgaTourSim_GetWasCutFromEntrantID(0, 0)) {
-            Tour_CurrentEvent(nPlayer)->nUserRankType = 1;
+            Tour_CurrentEvent(nPlayer)->nUserRankType = GM_PGA_RANKTYPE_CUT;
         }
     }
     gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent].nUserScore = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, 0, 1);
@@ -403,16 +403,16 @@ static void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
         if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, 0)) {
             p->nUserRank = 0;
             p->nUserScore = 0;
-            p->nUserRankType = 1;
+            p->nUserRankType = GM_PGA_RANKTYPE_CUT;
         } else {
             p->nUserRank = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0);
             p->nUserScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, 0, 1);
-            p->nUserRankType = 2;
+            p->nUserRankType = GM_PGA_RANKTYPE_PLACED;
         }
     } else {
         p->nUserRank = 0;
         p->nUserScore = 0;
-        p->nUserRankType = 0;
+        p->nUserRankType = GM_PGA_RANKTYPE_DID_NOT_PLAY;
     }
     gpSaveData[nPlayer].tour.nRound = 0;
     gpSaveData[nPlayer].tour.nEvent =
@@ -506,7 +506,7 @@ void GameModeDriverPGATour_AwardMoney(int nPlayer, s32 nCash) {
 // most 9. It picks the prize column (Tournament.aPrize) and the field's strength
 // (TourEvent.aFieldLowScore). Profile 0's wins; nPlayer is not read.
 s32 GameModeDriverPGATour_GetCurrentBracket(int nPlayer) {
-    s32 n = GameModeDriverPGATour_GetNumEventsWon() * 10 / 31;
+    s32 n = GameModeDriverPGATour_GetNumEventsWon() * 10 / PGA_NUM_TOURNAMENTS;
     return n > 9 ? 9 : n;
 }
 
@@ -714,7 +714,7 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
 
 // The number of tournaments in a season (31).
 s32 GM_PgaTourMode_GetNEvents(void) {
-    return 31;
+    return PGA_NUM_TOURNAMENTS;
 }
 
 // Which tournament is played on a date and which of its rounds: each tournament starts on its
@@ -732,7 +732,7 @@ u8 GameModeDriverPGATour_GetEventByDate(u16 nDate, s32* pId, s32* pRound) {
     bFound = 0;
     nSeason = nYear - 2004;
     if (nSeason >= 0 && nSeason < 10) {
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             d = nDate - gPgaData.aTournament[i].aStartDate[nSeason];
             if (d >= 0 && d < GameModeDriverPGATour_GetRounds(i)) {
                 *pId = i;
@@ -792,7 +792,7 @@ void GameModeDriverPGATour_SkipToEvent(s32 nEvent) {
 
 // Tournament i's data (gPgaData.aTournament[i]), or NULL for -1 or i past the last (31).
 Tournament* GameModeDriverPGATour_GetEventInfo(s32 i) {
-    if (i != -1 && i < 31) {
+    if (i != -1 && i < PGA_NUM_TOURNAMENTS) {
         return &gPgaData.aTournament[i];
     }
     return 0;
@@ -1008,13 +1008,13 @@ int GameModeDriverPGATour_GetUserScore(s32 nEvent) {
 // a number (pDst is left as it is for any other result kind).
 void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst) {
     switch (gpSaveData->tour.aEvent[i].nUserRankType) {
-    case 0:
+    case GM_PGA_RANKTYPE_DID_NOT_PLAY:
         strcpy(pDst, "Did Not Play");
         return;
-    case 1:
+    case GM_PGA_RANKTYPE_CUT:
         strcpy(pDst, "Cut");
         return;
-    case 2:
+    case GM_PGA_RANKTYPE_PLACED:
         sprintf(pDst, "%d", gpSaveData->tour.aEvent[i].nUserRank);
         return;
     }
@@ -1037,7 +1037,7 @@ s32 GameModeDriverPGATour_GetChampScore(s32 i) {
 static s32 GameModeDriverPGATour_GetNumEventsWon(void) {
     s32 n = 0;
     s32 i;
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (gpSaveData->aTourWins[i].award.bWon == 1) {
             n++;
         }
