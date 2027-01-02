@@ -20,8 +20,8 @@ static u8   GR_PlayerIsTargetingGreen(int PlayerID);
 
 GreenGrid gGreenGrid;
 GreenGrid* gpGreenGrid = &gGreenGrid;
-TexBank*  gpGreenGridTexBank;   // } the "gridpt" texture
-TexEntry* gpGreenGridTex;       // }
+TX_STextureGroup*  gpGreenGridTexBank;   // } the "gridpt" texture
+TX_STextureGroupTexture* gpGreenGridTex;       // }
 
 // fake match: never called, orders the float constants
 static f32 GR_OrderConstants(f32 x) {
@@ -445,7 +445,7 @@ void GR_DrawGreenGrid(s32 viewport) {
         }
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         // The grid's matrices are made with the far clip distance pushed out.
-        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        pLens = (*gppCurrentRenderCtx)->pLens;
         fFarZ = CA_fGetCameraFarZ(pLens);
         CA_vSetCameraFarZ(pLens, 500.0f + fFarZ);
         RC_UpdateCurrentScreenMatrices();

@@ -354,7 +354,7 @@ static void Grass_CopyTopTexture(void) {
 // into a corner of the frame, copies that to the top texture, and puts the view's camera and screen back.
 static void Grass_UpdateTopTexture(void) {
     u8 bOldManageZUpdate;
-    void* pViewCamera;
+    struct RC_SRenderCtx* pViewCamera;
 
     pViewCamera = RC_spGetCurrentRenderCtx();
     RC_vSetCurrentRenderCtx(gpGrassMgr->pCamera);
@@ -372,9 +372,9 @@ static void Grass_UpdateTopTexture(void) {
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
     RenderState_Flush();
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(0);
-    RenderView_SetColor(gGrassTopClearColor);
+    PR_vSetCurrentColor(gGrassTopClearColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
@@ -402,9 +402,9 @@ static void Grass_UpdateTopTexture(void) {
 // Shows the top texture in the top right quarter of the screen, for debugging; never called in play, since
 // bDebugTopTexture is never set.
 static void Grass_DrawTopTextureDebug(void) {
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
-    RenderView_SetColor(gGrassDebugColor);
+    PR_vSetCurrentColor(gGrassDebugColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     GXLoadTexObj(&gGrassTopTexObj, GX_TEXMAP0);
@@ -650,8 +650,8 @@ static void Grass_BuildVisibleList(void) {
     gpGrassMgr->nUnreadPlaced = 0;
     gpGrassMgr->nUnreadPlacedOther = 0;
     nRadius = 1.0f + gpGrassMgr->fDrawRadius / GRASS_CELL_SIZE;
-    Vec3Copy(pLens->mViewToWorld[2], vLook);
-    Vec3Copy(vLook, vFlat);
+    vec4flt_Copy3(pLens->mViewToWorld[2], vLook);
+    vec4flt_Copy3(vLook, vFlat);
     if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
         LLMath_Normalize3(vLook, vLook);
     }
@@ -707,7 +707,7 @@ static void Grass_BuildVisibleList(void) {
             if (eClip == CLIP_OUT_OF_VIEW) {
                 continue;
             }
-            Vec3Copy(&pSphere->x, vSphere);
+            vec4flt_Copy3(&pSphere->x, vSphere);
             Grass_PlaceCell(nX, nZ, eClip, LLMath_SquareDistanceBetween3(vSphere, vPos));
         }
     }

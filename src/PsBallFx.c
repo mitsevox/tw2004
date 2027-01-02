@@ -350,13 +350,13 @@ void fn_800A2FFC(int nPlayer, int bOn) {
         return;
     }
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, vPos);
-    Vec3Copy(vPos, gPsBallFxEmitterParams[9].vPos);
+    vec4flt_Copy3(vPos, gPsBallFxEmitterParams[9].vPos);
     pEmitter = fn_80099758(&gPsBallFxEmitterParams[9]);
     if (pEmitter != NULL) {
         fn_80099EA4(pEmitter);
     }
     pDef = &gPsBallFxEmitterParams[10];
-    Vec3Copy(vPos, pDef->vPos);
+    vec4flt_Copy3(vPos, pDef->vPos);
     nView = gPlayers[nPlayer].viewControllerID[0];
     gpPsBallFxState->pBallTrailEmitter[nView] = fn_80099758(pDef);
     if (gpPsBallFxState->pBallTrailEmitter[nView] != NULL) {
@@ -376,7 +376,7 @@ void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fV
         if (gPsBallFxEffectEmitters[nKind][i].nDef != -1 && fValue
             >= gPsBallFxEffectEmitters[nKind][i].fMin) {
             pDef = &gPsBallFxEmitterParams[gPsBallFxEffectEmitters[nKind][i].nDef];
-            Vec3Copy(pBall->vPos, pDef->vPos);
+            vec4flt_Copy3(pBall->vPos, pDef->vPos);
             if (bFlight) {
                 pDef->fYaw = -atan2f(-gPlayers[nPlayer].ball.vVel[0], gPlayers[nPlayer].ball.vVel[2]);
             } else {
@@ -486,7 +486,7 @@ static void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir) {
     if (LLMath_SquareDistanceBetween3(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]) < 0.001f) {
         return;
     }
-    Vec3Copy(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]);
+    vec4flt_Copy3(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]);
     if (nVert + 2 <= 200) {
         nCur = nVert;
         nPrev = (nVert != 0) ? nVert - 2 : 198;
@@ -521,7 +521,7 @@ static void fn_800A34C0(int nTrail, Ball* pBall, f32* pDir) {
     } else {
         fDot = 1.0f;
     }
-    Vec3Copy(pDir, gpPsBallFxState->aLastDirections[nTrail]);
+    vec4flt_Copy3(pDir, gpPsBallFxState->aLastDirections[nTrail]);
     if (fGap > 0.1f || fDot < 0.0f) {
         if (nIndex + 2 <= 600) {
             gpPsBallFxState->apIndices[nTrail][nIndex] = nPrev + 1;
@@ -670,8 +670,8 @@ void fn_800A3CB0(f32* pPos, int nPlayer) {
 
     Wind_GetPhysicsWindVelocity(vWind);
     LLMath_Scale(0.1f, vWind, vWind);
-    Vec3Copy(pPos, gPsBallFxEmitterParams[15].vPos);
-    Vec3Copy(vWind, gPsBallFxEmitterParams[15].vWindVelocity);
+    vec4flt_Copy3(pPos, gPsBallFxEmitterParams[15].vPos);
+    vec4flt_Copy3(vWind, gPsBallFxEmitterParams[15].vWindVelocity);
     gpPsBallFxState->pGrassSprinkleEmitter[nView] = fn_80099758(&gPsBallFxEmitterParams[15]);
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL) {
         fn_80099EA4(gpPsBallFxState->pGrassSprinkleEmitter[nView]);

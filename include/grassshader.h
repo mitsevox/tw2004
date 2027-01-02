@@ -146,8 +146,8 @@ LAYOUT_ASSERT(GrassBufferDesc, 0x18);
 
 // GoGrass.c's state.
 typedef struct GrassManager {
-    TexEntry* pTex;             // 0x000  } the blades' texture
-    TexBank*  pBank;            // 0x004  }
+    TX_STextureGroupTexture* pTex;             // 0x000  } the blades' texture
+    TX_STextureGroup*  pBank;            // 0x004  }
     s16* pCellTiles;            // 0x008  each grid cell's row of pTiles, or GRASS_NO_TILE
     GrassTile* pTiles;          // 0x00C
     s32  nTiles;                // 0x010
@@ -158,7 +158,7 @@ typedef struct GrassManager {
     s32  nNetworks;             // 0x01C  the hole's grass networks loaded so far
     GrassNetworkData* apNetworkData[GRASS_MAX_NETWORKS];    // 0x020
     struct TNetwork* apNetworks[GRASS_MAX_NETWORKS];        // 0x048
-    void* pCamera;              // 0x070  the top camera, looking straight down, made of the next three
+    struct RC_SRenderCtx* pCamera;  // 0x070  the top camera, looking straight down, made of the next three
     CA_SCamera* pLens;          // 0x074  flat, 20 x 20 yards
     FB_SFrameBuffer* pFrameBuf; // 0x078  GRASS_TOP_TEXTURE_SIZE square
     VM_SViewport* pViewport;    // 0x07C

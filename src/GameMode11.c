@@ -566,7 +566,7 @@ static inline int Hint(void) {
 // and downswing hints take turns every 59 frames; in lessons 6 and 7 HUD items 4..7 are highlighted
 // in turn every 83 frames); 8..11 play the line for a missed, short, faulty or much-faulted try and
 // start another; 12 goes on to the next lesson (through 19 after lesson 7 and after the last one).
-// 1 waits for the line being spoken, 18 for the fade-out and 0 for button 0 (nothing sets it), each
+// 1 waits for the line being spoken, 18 for the fade-out and 0 for any button (nothing sets it), each
 // then going to gLessonNextStep; 14 waits for the line and then ends the turn; 15 and 16 end the
 // turn (then 3 or 6); 13 quits (event 5). 19 waits for the camera, then after lesson 7 gives
 // profile 0 its first TOUR card level and asks whether to go on (17: on to lesson 8 or quit), and
@@ -581,7 +581,7 @@ static void Lessons_Update(void) {
     }
     switch (gLessonStep) {
     case 0:
-        if (Input_ReadControlPad(gPlayers[0].Controller) & Input_uiMap(0, 0)) {
+        if (Input_ReadControlPad(gPlayers[0].Controller) & Input_uiMap(INPUT_ANY, 0)) {
             gLessonStep = gLessonNextStep;
         }
         break;

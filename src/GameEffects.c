@@ -590,7 +590,7 @@ static void GameEffects_DrawLetterBoxes(f32 fHeight) {
     f32 colour[4];
     f32 xy[8];
     f32 uv[8];
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -600,11 +600,11 @@ static void GameEffects_DrawLetterBoxes(f32 fHeight) {
     colour[1] = 0.0f;
     colour[2] = 0.0f;
     colour[3] = 0.5f;
-    RenderView_MakeQuad(xy, uv, 0.0f, 0.0f, 1.0f, fHeight);
-    RenderView_SetColor(colour);
+    PR_vFillVerticesWith2DRect(xy, uv, 0.0f, 0.0f, 1.0f, fHeight);
+    PR_vSetCurrentColor(colour);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
-    RenderView_MakeQuad(xy, uv, 0.0f, 1.0f - fHeight, 1.0f, 1.0f);
-    RenderView_SetColor(colour);
+    PR_vFillVerticesWith2DRect(xy, uv, 0.0f, 1.0f - fHeight, 1.0f, 1.0f);
+    PR_vSetCurrentColor(colour);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
     DS_vEnableZBufferUpdate(1);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);

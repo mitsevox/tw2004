@@ -10,10 +10,10 @@
 TPlaceNode gPlaceBallNodes[85];
 TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS];
 s32 gNumPlaceBallNodes;
-TexEntry* gpTargetBallTex;
-TexBank* gpTargetBallTexBank;
-TexEntry* gpTargetShadowTex;
-TexBank* gpTargetShadowTexBank;
+TX_STextureGroupTexture* gpTargetBallTex;
+TX_STextureGroup* gpTargetBallTexBank;
+TX_STextureGroupTexture* gpTargetShadowTex;
+TX_STextureGroup* gpTargetShadowTexBank;
 TNetwork* gpPlaceBallNetwork;
 
 static void TARGET_RenderBallTarget(int nPlayer);
@@ -118,7 +118,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     f32*  pCamPos;
     f32*  pLook;
     View* pView;
-    void* pCamera;
+    struct RC_SRenderCtx* pCamera;
     int   nX;
     int   nY;
     int   nFrame;
@@ -220,7 +220,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
     RenderState_SetBankTexture(gpTargetBallTexBank, gpTargetBallTex);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     RenderState_Flush();
-    RenderView_SetUseCurrentMatrices(1);
+    PR_vSetCurrentUsage(PR_USAGE_3D);
     fScale = 8.0f * fCamDist + 1.0f;
     for (i = 0; i < 4; i++) {
         aMarker[i][2] = fScale * (fCos * aMarkerQuad[i][0]) + fScale * (fSin * aMarkerQuad[i][2]);
@@ -278,17 +278,17 @@ static void TARGET_RenderBallTarget(int nPlayer) {
             aMarker[i][1] = aY0[i];
         }
         if (bOnScreen && gPlayers[nPlayer].targetedSurfaceID != -1) {
-            RenderView_SetColor(vFaint);
+            PR_vSetCurrentColor(vFaint);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
             for (i = 0; i < 4; i++) {
                 aMarker[i][1] = aY1[i];
             }
-            RenderView_SetColor(vLight);
+            PR_vSetCurrentColor(vLight);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
             for (i = 0; i < 4; i++) {
                 aMarker[i][1] = aY2[i];
             }
-            RenderView_SetColor(vSolid);
+            PR_vSetCurrentColor(vSolid);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
         }
     } else {
@@ -298,7 +298,7 @@ static void TARGET_RenderBallTarget(int nPlayer) {
         aMarker[2][1] -= fBob;
         aMarker[3][1] -= fBob;
         if (bOnScreen && gPlayers[nPlayer].targetedSurfaceID != -1) {
-            RenderView_SetColor(vSolid);
+            PR_vSetCurrentColor(vSolid);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
         }
     }
@@ -386,7 +386,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     fStep = 0.5f;
     bInRange = 0;
     bMoved = 0;
-    Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
+    vec4flt_Copy3(gPlayers[nPlayer].targetPos, vSaved);
     fZoom = Camera_GetLensFovScale(
             RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])));
 
@@ -435,7 +435,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         GUI_UpdateWindUIData();
     }
 
-    Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
+    vec4flt_Copy3(gPlayers[nPlayer].targetPos, vSaved);
     if (1000.0f == fabsf(gPlayers[nPlayer].distanceTargetMomentum)) {
         return bMoved;
     }
@@ -515,7 +515,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             } else {
                 gPlayers[nPlayer].distanceTargetMomentum = 1000.0f;
             }
-            Vec3Copy(vSaved, gPlayers[nPlayer].targetPos);
+            vec4flt_Copy3(vSaved, gPlayers[nPlayer].targetPos);
         }
     }
     return bMoved;
@@ -921,7 +921,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     View* pView;
     f32*  pCamPos;
     f32*  pLook;
-    void* pCamera;
+    struct RC_SRenderCtx* pCamera;
     int   i;
     u8    bInBounds;
     u8    bBall;
@@ -999,7 +999,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(0);
     RenderState_Flush();
-    RenderView_SetUseCurrentMatrices(1);
+    PR_vSetCurrentUsage(PR_USAGE_3D);
     for (i = 0; i < 4; i++) {
         aMarker[i][2] = fCos * aMarkerQuad[i][0] + fSin * aMarkerQuad[i][2];
         aMarker[i][0] = -fSin * aMarkerQuad[i][0] + fCos * aMarkerQuad[i][2];
@@ -1074,7 +1074,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
         gTargetMarkers[nPlayer].fShadowSize = 0.07f * -gTargetMarkers[nPlayer].fBobSpeed
                                               + gTargetMarkers[nPlayer].fShadowSize;
     }
-    RenderView_SetColor(gPlaceBallMarkerColor);
+    PR_vSetCurrentColor(gPlaceBallMarkerColor);
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aMarker[0], NULL, aUV, 4);
     RenderState_SetBankTexture(gpTargetShadowTexBank, gpTargetShadowTex);
     RenderState_Flush();
@@ -1082,7 +1082,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
-    RenderView_SetColor(gPlaceBallTextColor);
+    PR_vSetCurrentColor(gPlaceBallTextColor);
     RenderState_Flush();
 
     if (!bBall) {
@@ -1171,7 +1171,7 @@ void GUI_UpdateWindUIData(void) {
 }
 
 // A point given as fractions of the camera's view (0..1) into the view's screen rectangle.
-void RC_vCoordPrimitiveToFrame(void* pCamera, f32* pX, f32* pY) {
+void RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* pCamera, f32* pX, f32* pY) {
     VM_SViewport* pRect = RC_spGetRenderCtxViewport(pCamera);
 
     *pX = VM_fGetViewportLeft(pRect) + *pX * VM_fGetViewportWidth(pRect);

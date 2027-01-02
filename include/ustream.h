@@ -55,7 +55,7 @@ typedef struct StreamChunkS {
     int  nScriptLen;            // 0x34  SHDR: the first script's length; a 'Csac' runs no scripts
                                 //       and keeps nScriptLen + nKeepLen bytes of the header's tail
     int  nKeepLen;              // 0x38  SHDR of a 'Csac': the rest of the tail it keeps
-    u8   aScripts[4];           // 0x3C  SHDR: two LLTex scripts (RPN_RunScript), the first nScriptLen
+    u8   aScripts[4];           // 0x3C  SHDR: two byte-code scripts (RPN_RunScript), the first nScriptLen
                                 //       bytes long (they run on past the header)
 } StreamChunk;
 

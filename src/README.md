@@ -114,8 +114,11 @@ early in link order (0x80005628-0x80013720), between the LL rendering files.
 | URes.c | EA | the resource list: the stream objects kept once delivered, found by type and id |
 | FETextureMgr.c | EA | the front end's `'txf2'` texture banks, found by a texture's name; the loading bar's texture and the loading screen's picture (`'load'`); `GM_GetModeType`, `FEtm_PackName` |
 | UStream.c | EA | the streaming asset loader (CTRL/SHOC/SONO chunk files `.hog`/`.gcb`), async DVD reads into 18 buffers |
+| ObjCounter.c | ours | counters of the live course objects made from an actor; nothing makes one, so they never count *(unverified which file)* |
+| RPN.c | ours | the interpreter of the byte-code scripts in stream files: which objects to load, what a hit or released course object does *(unverified which file)* |
 | StreamManager.c | T6 | the stream manager: a file list per kind of stream (round, front end, loading screen, menu golfer, global data, start-up, hole), the chunk handlers each kind registers, and streaming a list behind the loading screen |
 | LLInput_Gc.c | ours (after TW06 `llinput_xbox.c`) | the four controllers: buttons, sticks, triggers, rumble |
+| LLInput.c | T7 | the game's own buttons and the pad button each one is |
 | UByteSwap.c | T7 | copies little-endian disc data while swapping byte order |
 | LLTime.c | T7 | the clock and its stopwatch counters (`TI_*`) the main loop times frames with |
 | LLMath_Gc.c | ours (after TW07 `LLMath_PS3.c`) | paired-single vector and matrix helpers used everywhere |
@@ -132,13 +135,13 @@ files in [Characters](#characters).
 | File | Name | What it is |
 |---|---|---|
 | LLDisp_Gc.c | EA | the display: video mode, image buffer, CPU/GPU sync, copying each frame out |
-| LLObj_Gc.c | EA | a model's mesh tree from its stream data; bounding-sphere visibility tests; the parts' type-function dispatch and the camera getters *(from 0x800080D0 on: file unverified)* |
-| LLTex.c | EA | texture banks from `'txf '` objects; byte-code scripts that drive texture items |
+| LLObj_Gc.c | EA | a model's mesh tree from its stream data; bounding-sphere visibility tests; the parts' type-function dispatch and the camera getters *(its last two functions: file unverified)* |
+| LLTex.c | EA | texture banks from `'txf '` objects; the GPU stages that draw with a bank's texture |
 | LLTexGrp.c | EA | the list of loaded texture banks; find a texture by its packed name |
-| LLFont.c | EA | the font renderer (`'sfn '` fonts) |
+| LLFont.c | EA | the font renderer (`'sfn '` fonts); the wrappers for `GXBegin` and `GXEnd` |
 | UFont.c | EA | the text layer over LLFont.c: six font slots, queued or immediate text |
 | RenderAccessors.c | ours | a viewport's rectangle, a render context's viewport; the depth and alpha test setters and the flush that hands them to GX *(unverified which file)* |
-| GoRenderCtx_Gc.c | EA | the render camera (lens, frame buffer, screen rectangle, matrices) and screen state |
+| GoRenderCtx_Gc.c | EA | the render contexts: a lens, a frame buffer and the part of it drawn into, with their matrices; the 2D view's color and quad helpers |
 | LLDisSt_Gc.c | ours (after TW06 `lldisst_xbox.c`) | the display state: depth, blending, fog, matrices and texture, sent to the GPU when they change; a pool of display-list buffers |
 | LLPrims_Gc.c | ours (after TW06 `llprims_xbox.c`) | the 2D view (viewport, screen size, scale) and the primitives drawn in it |
 | GxUtil.c | ours | the alpha mask (a half-size copy of the screen's alpha), rectangle alpha clear, texture object set-up |

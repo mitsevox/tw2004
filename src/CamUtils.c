@@ -42,7 +42,7 @@ void CamScript_SplineCamerasByPositionAndLook(f32* pos0, f32* pos1, f32* pos2, f
     paramVec.w = param * (param * param);
     CamScript_SplineCamerasByPosition(pos0, pos1, pos2, pos3, finalPos, param);
 
-    Vec3Copy(look1, &adjustedLook1.x);
+    vec4flt_Copy3(look1, &adjustedLook1.x);
     while (adjustedLook1.x - look0[0] > halfCircle) {
         adjustedLook1.x -= completeCircle;
     }
@@ -62,7 +62,7 @@ void CamScript_SplineCamerasByPositionAndLook(f32* pos0, f32* pos1, f32* pos2, f
         adjustedLook1.z += completeCircle;
     }
 
-    Vec3Copy(look2, &adjustedLook2.x);
+    vec4flt_Copy3(look2, &adjustedLook2.x);
     while (adjustedLook2.x - adjustedLook1.x > halfCircle) {
         adjustedLook2.x -= completeCircle;
     }
@@ -82,7 +82,7 @@ void CamScript_SplineCamerasByPositionAndLook(f32* pos0, f32* pos1, f32* pos2, f
         adjustedLook2.z += completeCircle;
     }
 
-    Vec3Copy(look3, &adjustedLook3.x);
+    vec4flt_Copy3(look3, &adjustedLook3.x);
     while (adjustedLook3.x - adjustedLook2.x > halfCircle) {
         adjustedLook3.x -= completeCircle;
     }
@@ -102,17 +102,17 @@ void CamScript_SplineCamerasByPositionAndLook(f32* pos0, f32* pos1, f32* pos2, f
         adjustedLook3.z += completeCircle;
     }
 
-    Vec3Copy(look0, pointMatrix[0]);
-    Vec3Copy(&adjustedLook1.x, pointMatrix[1]);
-    Vec3Copy(&adjustedLook2.x, pointMatrix[2]);
-    Vec3Copy(&adjustedLook3.x, pointMatrix[3]);
+    vec4flt_Copy3(look0, pointMatrix[0]);
+    vec4flt_Copy3(&adjustedLook1.x, pointMatrix[1]);
+    vec4flt_Copy3(&adjustedLook2.x, pointMatrix[2]);
+    vec4flt_Copy3(&adjustedLook3.x, pointMatrix[3]);
     pointMatrix[0][3] = 0.0f;
     pointMatrix[1][3] = 0.0f;
     pointMatrix[2][3] = 0.0f;
     pointMatrix[3][3] = 0.0f;
     LLMath_mat44fltMultiply(gCatmullRomBasis, &paramVec, &paramMultCatmulVec);
     LLMath_mat44fltMultiply(pointMatrix, &paramMultCatmulVec, &resultVec);
-    Vec3Copy(&resultVec.x, finalLook);
+    vec4flt_Copy3(&resultVec.x, finalLook);
     *finalFOV = param * (fov1 - fov0) + fov0;
 }
 
@@ -128,17 +128,17 @@ void CamScript_SplineCamerasByPosition(f32* pos0, f32* pos1, f32* pos2, f32* pos
     paramVec.x = 1.0f;
     paramVec.z = param * param;
     paramVec.w = param * (param * param);
-    Vec3Copy(pos0, pointMatrix[0]);
-    Vec3Copy(pos1, pointMatrix[1]);
-    Vec3Copy(pos2, pointMatrix[2]);
-    Vec3Copy(pos3, pointMatrix[3]);
+    vec4flt_Copy3(pos0, pointMatrix[0]);
+    vec4flt_Copy3(pos1, pointMatrix[1]);
+    vec4flt_Copy3(pos2, pointMatrix[2]);
+    vec4flt_Copy3(pos3, pointMatrix[3]);
     pointMatrix[0][3] = 0.0f;
     pointMatrix[1][3] = 0.0f;
     pointMatrix[2][3] = 0.0f;
     pointMatrix[3][3] = 0.0f;
     LLMath_mat44fltMultiply(gCatmullRomBasis, &paramVec, &paramMultCatmulVec);
     LLMath_mat44fltMultiply(pointMatrix, &paramMultCatmulVec, &resultVec);
-    Vec3Copy(&resultVec.x, finalPos);
+    vec4flt_Copy3(&resultVec.x, finalPos);
 }
 
 // A fly-by's time step while it speeds up: over the first accelParam share of time1 the rate goes
@@ -180,14 +180,14 @@ f32 CamScript_fGetDistanceBetweenSplinePoints(f32* pos0, f32* pos1, f32* pos2, f
     sampleParam = 1.0f / 32.0f;
     distance = 0.0f;
     curParam = 0.0f;
-    Vec3Copy(pos1, &prevLocation.x);
+    vec4flt_Copy3(pos1, &prevLocation.x);
     for (i = 0; i < 32; i++) {
         curParam += sampleParam;
         CamScript_SplineCamerasByPosition(pos0, pos1, pos2, pos3, &newLocation.x, curParam);
         LLMath_Subtract3(&newLocation.x, &prevLocation.x, &newToPrev.x);
         newToPrevDist = Math_Sqrt(LLMath_LengthSquared3(&newToPrev.x));
         distance += newToPrevDist;
-        Vec3Copy(&newLocation.x, &prevLocation.x);
+        vec4flt_Copy3(&newLocation.x, &prevLocation.x);
     }
     return distance;
 }

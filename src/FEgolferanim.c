@@ -748,15 +748,15 @@ void FE_vUpdateGolferAll(void) {
         gpCrAPState->bNextClipStarted = 1;
         FE_vLoadNextCrAPAnim(1);
     }
-    // Screen kind 3: the pad turns the golfer (buttons 0x33 and 0x34) and button 0x35 does
-    // FE_ZoomCrAPModel.
+    // Screen kind 3: the pad turns the golfer (the INPUT_GOLFER_TURN_ buttons) and
+    // INPUT_GOLFER_ZOOM does FE_ZoomCrAPModel.
     if (gpCrAPState->pShown->pChar != NULL && gpCrAPState->nScreenKind == 3) {
         if (gpCrAPState->bPadLocked == 0) {
-            if (Input_AnyPadPressed(Input_uiMap(0x33, 0))
-                || Input_AnyPadPressed(Input_uiMap(0x33, 1))) {
+            if (Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_TURN_PLUS, 0))
+                || Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_TURN_PLUS, 1))) {
                 FE_RotateCrAPModel(0.05f);
-            } else if (Input_AnyPadPressed(Input_uiMap(0x34, 0))
-                       || Input_AnyPadPressed(Input_uiMap(0x34, 1))) {
+            } else if (Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_TURN_MINUS, 0))
+                       || Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_TURN_MINUS, 1))) {
                 FE_RotateCrAPModel(-0.05f);
             } else {
                 FE_RotateCrAPModel(0.0f);
@@ -765,8 +765,8 @@ void FE_vUpdateGolferAll(void) {
             FE_RotateCrAPModel(0.0f);
         }
         if (gpCrAPState->bPadLocked == 0 && gpCrAPState->nRenderState == 0
-            && (Input_AnyPadPressed(Input_uiMap(0x35, 0))
-                || Input_AnyPadPressed(Input_uiMap(0x35, 1)))) {
+            && (Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_ZOOM, 0))
+                || Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_ZOOM, 1)))) {
             FE_ZoomCrAPModel(1);
         } else {
             FE_ZoomCrAPModel(0);
@@ -876,7 +876,7 @@ void FE_vUpdateGolferAll(void) {
                 LF_vSetLightModifiers(pLight);
             }
         }
-        LF_LoadCurrentLights();
+        LF_vApplyLightingEnvironment();
     }
     LF_UseCurrentFogSettings();
 }
@@ -933,8 +933,8 @@ static void FE_ClearGolferFrame(void) {
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    RenderView_SetUseCurrentMatrices(0);
-    RenderView_SetColor(colour);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
+    PR_vSetCurrentColor(colour);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
@@ -961,9 +961,9 @@ static void FE_DrawGolferTexture(void) {
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     colour[3] = gpCrAPState->fAlpha;
-    RenderView_SetColor(colour);
+    PR_vSetCurrentColor(colour);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_SetTexture(&gFEScreenCopyTex);
     RenderState_Flush();
@@ -990,12 +990,12 @@ static void FE_DrawGolferAlphaMask(void) {
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_ALPHA, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
-    RenderView_SetUseCurrentMatrices(0);
-    RenderView_SetColor(colour1);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
+    PR_vSetCurrentColor(colour1);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, NULL, NULL, 2);
-    RenderView_SetColor(colour2);
+    PR_vSetCurrentColor(colour2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, NULL, NULL, 2);

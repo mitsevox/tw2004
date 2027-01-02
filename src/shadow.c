@@ -191,7 +191,7 @@ static void Shadow_ClearDrawArea(void) {
     RenderView_SetScreenSize(gpShadow->nWidth, gpShadow->nHeight, 1.0f, 1.0f);
     RenderView_SetFullViewport();
     RenderView_UpdateViewport();
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     RenderState_Flush();
@@ -199,10 +199,10 @@ static void Shadow_ClearDrawArea(void) {
     vColor[1] = 0.0f;
     vColor[2] = 0.0f;
     vColor[3] = 0.0f;
-    RenderView_MakeQuad(aVerts, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vFillVerticesWith2DRect(aVerts, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
     aVerts[2] = 0.0f;
     aVerts[6] = 0.0f;
-    RenderView_SetColor(vColor);
+    PR_vSetCurrentColor(vColor);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, NULL, 2);
 }
 
@@ -227,7 +227,7 @@ void Shadow_DrawCharacterIntoTexture(Character* pChar, int nMesh, u8 bFlat) {
     f32         fGroundBelow;
     f32         fGroundAbove;
     SH_SShadowMgr* pShadow = gpShadow;
-    void*       pOldCamera;
+    struct RC_SRenderCtx* pOldCamera;
     TGD_TerrainInfo* pCourse;
     f32         fMinX;
     f32         fMinZ;

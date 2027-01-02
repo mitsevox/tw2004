@@ -38,7 +38,7 @@
 static CA_SCamera*      gpGOCamera;
 static FB_SFrameBuffer* gpGOFrameBuffer;
 static VM_SViewport*    gpGOViewport;
-static void*            gpGORenderCtx;
+static RC_SRenderCtx*   gpGORenderCtx;
 
 static u8 gbGOFEFrameDrawn;     // the front end has drawn a frame: its interface is drawn from the
                                 // second one on

@@ -40,7 +40,7 @@ typedef struct SH_SShadowMgr {
     CA_SCamera* pLens;          // 0x404  } what the render camera is made from
     VM_SViewport* pRect;        // 0x408  }
     FB_SFrameBuffer* pFrameBuf; // 0x40C  }
-    void*       pCamera;        // 0x410  the render camera
+    struct RC_SRenderCtx* pCamera;  // 0x410  the render camera
     f32         vCenter[4];     // 0x414  } the rectangle of ground the last shadow drawn covers: its
     f32         fHalfX;         // 0x424  }   center and half its size
     f32         fHalfZ;         // 0x428  }   (Shadow_DrawCharacterIntoTexture)
