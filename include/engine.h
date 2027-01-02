@@ -2100,8 +2100,6 @@ void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitter
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
-// char.c: has the player's golfer set up for its shot on its next update
-void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK);
 void Character_PrepareForRendering(int nPlayer);
 void LLMath_Scale3(f32 f, f32* pIn, f32* pOut); // scale a vector (paired singles)
 

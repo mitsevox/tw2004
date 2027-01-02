@@ -325,7 +325,7 @@ void PLR_CreatePlayer(int plrID, int who, int Controller, u32 clubSelection, int
             ViewController_SetActivePlayerNumber(pPlayer->viewControllerID[1], plrID);
         }
     }
-    pPlayer->pCharacterAnim = gViewSlots[plrID].pChar;
+    pPlayer->pCharacterAnim = gPlayerChars[plrID].pChar;
     if (pPlayer->pCharacterAnim != NULL) {
         pPlayer->pCharacterAnim->nPlayer = plrID;
         if (gSession.nSplitScreen == 2) {

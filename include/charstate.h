@@ -711,15 +711,16 @@ LAYOUT_ASSERT(CharPool, 0x3C);
 extern f32        gCharCoveringNormal[4];       // } the normals of the ground above and below a test point
 extern f32        gCharSupportingNormal[4];     // }   (Character_GetTerrainHeightAndNormal)
 extern CharPool   gCharDynTexPool;
-extern TCharacter* gCharacters[5];    // the characters made so far (Character_Add)
+#define MAX_CHARACTERS 5
+extern TCharacter* gCharacters[MAX_CHARACTERS];   // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
 extern s32        gCharTexStreamedPlayer; // the player Character_PrepareForRendering dressed last; -1 none
 extern s32        gShotKindClipKeys[SHOT_TYPES_MAX_e]; // the clip key for each shot kind
                                             // (Character_SelectGameShotType)
 extern s32        gMaxBlendClips;         // set to 6 (4 in split screen) by Character_InitIG, 3 by Character_InitFE
-extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per
-                                        // view in split screen (TCharacter.pClubSet;
-                                        // Character_FreeClubSkinSets frees them)
+// What Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per view in split screen
+// (TCharacter.pClubSet; Character_FreeClubSkinSets frees them).
+extern CharSkinSet* gClubSkinSets[VIEWCONTROLLER_NUM_COURSE_VIEWS];
 
 // ---- making a skin, posing it and freeing it (Skin.c) ----
 Skin* SKN_Create(u8* pData, u8 bHighMem);               // from its file
