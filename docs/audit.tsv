@@ -248,7 +248,7 @@ mtalib.c	done	53d31e1d	claude-review
 rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	done	64657b20	claude-review
 ska_shared.c	done	c8969e8d	claude-review
-skalib.c	open		
+skalib.c	done	a557767d	claude-review
 startUp.c	open		
 stateFunc.c	done	6166f8a9	claude-review
 statemain.c	done	eee7aafb	claude-review
