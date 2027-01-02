@@ -1782,7 +1782,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
-    if (gFEState.aLoaded[nProfile] == 0) {
+    if (gFEState.bLoaded[nProfile] == 0) {
         sprintf(szName, "User %d", nProfile + 1);
     } else {
         strcpy(szName, gpSaveData[nProfile].szName);
@@ -1839,7 +1839,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
-    if (gFEState.aLoaded[nProfile] == 0) {
+    if (gFEState.bLoaded[nProfile] == 0) {
         sprintf(szName, "User %d", nProfile + 1);
     } else {
         strcpy(szName, gpSaveData[nProfile].szName);
@@ -1890,7 +1890,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
-    if (gFEState.aLoaded[nProfile] == 0) {
+    if (gFEState.bLoaded[nProfile] == 0) {
         sprintf(szName, "User %d", nProfile + 1);
     } else {
         strcpy(szName, gpSaveData[nProfile].szName);
