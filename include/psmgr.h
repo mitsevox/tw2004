@@ -145,55 +145,81 @@ void FstPart_AddEmitter(PsEmitter* pEmitter);
 
 // ---- PsBallFx.c: the ball's particle effects ----------------------
 
-// PsBallFx.c's state (gPsBallFxState, 0x88 bytes), reached through gpPsBallFxState. The sand trail's
-// fields (0x28-0x74) are arrays of one, indexed by the trail number (fn_800A34C0).
+// The sand trail: a ribbon of pairs of vertices, one triangle strip, in two rings.
+#define PSBALLFX_NUM_TRAILS         1
+#define PSBALLFX_MAX_TRAIL_VERTS    200
+#define PSBALLFX_MAX_TRAIL_INDICES  600
+
 typedef struct PsBallFxState {
-    ShaderObject mesh[1];       // 0x00  an SD_TYPE_PRELIT_TEXTURED shader object
-    f32* apPositions[1];        // 0x28  } freed by PsBallFx_CloseModule; PsBallFx_InitModule allocates 0x960,
-    f32* apTexCoords[1];        // 0x2C  } 0x640 and 0x320 bytes: 200 vertices' positions (x, y, z),
-    u8*  apColors[1];           // 0x30  } texture corners (0,0) (1,0) (0,1) (1,1) of 50 quads, colours
-    s32  aNextVerts[1];         // 0x34  } the next vertex (ring of 200); cleared by PsBallFx_InitForHole
-    s32  aNextIndices[1];       // 0x38  } the next index (ring of 600)
-    s32  aOldestVerts[1];       // 0x3C  } the oldest vertex once the ring is full
-    s32  aFirstIndices[1];      // 0x40  } the first index drawn
-    s32  aVertCounts[1];        // 0x44  } the vertices in use (up to 200)
-    TexBank*  pBank;            // 0x48  the "sandtrl" texture's bank (PsBallFx_InitModule)
-    TexEntry* pTex;             // 0x4C  and the texture
-    u16* apIndices[1];          // 0x50  the indices; freed by PsBallFx_CloseModule (0x4B0 bytes)
-    f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by
-                                //       PsBallFx_InitForHole
-    f32  aLastDirections[1][4]; // 0x64  the direction it last went
-    PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.viewControllerID[0]); fn_800A2FFC
-    PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.viewControllerID[0])
+    // the sand trail, by trail number
+    ShaderObject aTrails[PSBALLFX_NUM_TRAILS];  // 0x00  SD_TYPE_PRELIT_TEXTURED
+    f32* apPositions[PSBALLFX_NUM_TRAILS];      // 0x28  three for each vertex
+    f32* apTexCoords[PSBALLFX_NUM_TRAILS];      // 0x2C  two for each, the texture's corners; never change
+    u8*  apColors[PSBALLFX_NUM_TRAILS];         // 0x30  four for each
+    s32  aNextVerts[PSBALLFX_NUM_TRAILS];       // 0x34  where the next pair of vertices goes
+    s32  aNextIndices[PSBALLFX_NUM_TRAILS];     // 0x38  where the next pair of indices goes
+    s32  aOldestVerts[PSBALLFX_NUM_TRAILS];     // 0x3C  the next pair to be replaced, when all are in use
+    s32  aFirstIndices[PSBALLFX_NUM_TRAILS];    // 0x40  where the strip starts
+    s32  aVertCounts[PSBALLFX_NUM_TRAILS];      // 0x44  the vertices in use
+    TexBank*  pBank;            // 0x48  } its texture
+    TexEntry* pTex;             // 0x4C  }
+    u16* apIndices[PSBALLFX_NUM_TRAILS];        // 0x50
+    f32  aLastPositions[PSBALLFX_NUM_TRAILS][4];    // 0x54  where the ball was at the last pair
+    f32  aLastDirections[PSBALLFX_NUM_TRAILS][4];   // 0x64  and the way it was going
+    // the emitters that are moved while they run, by view
+    PsEmitter* pBallTrailEmitter[2];            // 0x74  behind a special shot's ball
+    PsEmitter* pGrassSprinkleEmitter[2];        // 0x7C  at the golfer's hand
 } PsBallFxState;
-LAYOUT_ASSERT(PsBallFxState, 0x88);
+LAYOUT_ASSERT(PsBallFxState, 0x84);
 
-// gPsBallFxEffectEmitters[14][5]: for each kind of ball effect, up to five emitters (PsBallFx_PlayEffect).
+// The ball effects' emitters, each with its settings (gPsBallFxEmitterParams).
+typedef enum BallEmitter {
+    BALLEMITTER_NONE = -1,
+    BALLEMITTER_SAND_SPRAY = 0,
+    BALLEMITTER_GRASS_SPRAY = 1,
+    BALLEMITTER_WATER_1 = 2,
+    BALLEMITTER_WATER_2 = 3,
+    BALLEMITTER_DARK_SAND_SPRAY = 4,
+    BALLEMITTER_DARK_SAND_SPRAY_2 = 5,
+    BALLEMITTER_SAND_SPLASH = 6,
+    BALLEMITTER_DUST = 7,
+    BALLEMITTER_DARK_SAND_SPLASH = 8,
+    BALLEMITTER_EXPLOSION_1 = 9,        // a special shot's
+    BALLEMITTER_BALL_TRAIL = 10,        // behind a special shot's ball
+    BALLEMITTER_EXPLOSION_2 = 11,       // unused
+    BALLEMITTER_EXPLOSION_3 = 12,       // unused
+    BALLEMITTER_BIG_GRASS_SPRAY = 13,
+    BALLEMITTER_SAND_SPRAY_2 = 14,
+    BALLEMITTER_GRASS_SPRINKLE = 15,    // the grass a golfer drops to test the wind
+    BALLEMITTER_BONUS_X2 = 16,
+    BALLEMITTER_BONUS_X3 = 17,
+    BALLEMITTER_BONUS_X4 = 18,
+    BALLEMITTER_BONUS_X5 = 19,
+    BALLEMITTER_FIREWORKS_1 = 20,
+    BALLEMITTER_FIREWORKS_2 = 21,
+    BALLEMITTER_FIREWORKS_3 = 22,
+    BALLEMITTER_FIREWORKS_4 = 23,
+    BALLEMITTER_FIREWORKS_5 = 24,
+    BALLEMITTER_NUM = 25
+} BallEmitter;
+
+// One of the emitters a ball effect (CollisionEffect_t) starts.
+#define PSBALLFX_MAX_EFFECT_EMITTERS 5
 typedef struct PsBallFxEmit {
-    s32  nDef;                  // 0x0  the emitter (gPsBallFxEmitterParams index); -1: none
-    f32  fMin;                  // 0x4  started only when the caller's value is at least this
+    s32  nEmitter;              // 0x0  BALLEMITTER_*
+    f32  fMinStrength;          // 0x4  it starts only when the effect is played at least this strong
 } PsBallFxEmit;
-extern PsBallFxEmit gPsBallFxEffectEmitters[14][5];
 
-// Two vectors per course for emitters 0, 6 and 14 (PsBallFx_InitForHole); gPsBallFxWallabyCreekSandColors
-// replaces them on course 18 in some modes.
-extern f32 gPsBallFxSandColors[21][2][4];  // 21: NUM_COURSE_DATA (game.h)
-extern f32 gPsBallFxWallabyCreekSandColors[2][4];
-
-extern PsBallFxState* gpPsBallFxState;
-extern ParticleParams gPsBallFxEmitterParams[25]; // the ball effects' emitter settings
-
-void fn_800A3D6C(f32* pPos, int nPlayer);
-void fn_800A3DF4(int nPlayer);
-
-void PsBallFx_InitForHole(void);
 void PsBallFx_InitModule(void);
 void PsBallFx_CloseModule(void);
-void fn_800A2FFC(int nPlayer, int bOn);
-void fn_800A31E0(struct Ball* pBall, int nPlayer);
-void fn_800A3348(struct Ball* pBall, int nPlayer);
+void PsBallFx_InitForHole(void);
+void PsBallFx_StartSpecialShotTrail(int nPlayer, int bOn);
+void PsBallFx_HitBall(struct Ball* pBall, int nPlayer);
+void PsBallFx_BallCollision(struct Ball* pBall, int nPlayer);
 void PsBallFx_TriggerTrail(struct Ball* pBall, int nPlayer);
 void PsBallFx_Draw(void);
-void fn_800A3CB0(f32* pPos, int nPlayer);
+void PsBallFx_StartGrassSprinkle(f32* pPos, int nPlayer);
+void PsBallFx_MoveGrassSprinkle(f32* pPos, int nPlayer);
+void PsBallFx_StopGrassSprinkle(int nPlayer);
 
 #endif

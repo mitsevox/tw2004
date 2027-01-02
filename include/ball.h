@@ -453,10 +453,9 @@ void Physics_InitOnce(void);
 void Physics_InitModule(void);
 void Physics_CloseModule(void);
 
-// PsBallFx.c: the ball effects the target games play, rows of gPsBallFxEffectEmitters
-#define PSBALLFX_BULLSEYE 8                         // also for hitting a bonus object
-#define PSBALLFX_MULTIPLIER(nMult) ((nMult) + 7)    // for a shot multiplier of 2, 3 or 5
-void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
+// PsBallFx.c: plays a ball effect (CollisionEffect_t, materialtypes.h) at the ball
+#define PSBALLFX_MULTIPLIER(nMult) ((nMult) + (PSBALLFX_BONUS_X2 - 2))  // a shot multiplier's: 2, 3 or 5
+void PsBallFx_PlayEffect(int nEffect, Ball* pBall, int nPlayer, u8 bFaceVelocity, f32 fStrength);
 
 // goballfx.c: the ball markers
 void BFX_vInit(void);

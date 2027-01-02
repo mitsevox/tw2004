@@ -229,7 +229,8 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
 // State 1 update: addressing the ball. The game's 0x238 hook can skip to state 2 (unless the
 // camera is 0 or 11). The golfer's animation places the ball: while its event 3 is pending the ball
 // rides in the hand, and once it fires the ball is set down (on the tee: 2 units up and teed);
-// events 0x10 and 0x11 drive fn_800A3CB0/fn_800A3D6C/fn_800A3DF4. A ball still moving is stepped.
+// events 0x10 and 0x11 are the golfer dropping grass to test the wind (PsBallFx_StartGrassSprinkle).
+// A ball still moving is stepped.
 // Button 0 (any pad for a CPU) starts a fade out; a CPU also rehearses here once its ball is still.
 // Once CameraController_IsFadeOutDone(view) holds (and the camera allows) the ball is put in place
 // and it is state 2; after 10 s on a camera it is state 2 anyway.
@@ -263,15 +264,15 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         if (fn_80062BB0(gPlayers[nPlayer].pCharacterAnim, 0x10)) {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, vHand);
             fn_80062B98(gPlayers[nPlayer].pCharacterAnim, 0x10);
-            fn_800A3CB0(vHand, nPlayer);
+            PsBallFx_StartGrassSprinkle(vHand, nPlayer);
         }
     } else if (Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 0x11)) {
         if (fn_80062BB0(gPlayers[nPlayer].pCharacterAnim, 0x11)) {
             fn_80062B98(gPlayers[nPlayer].pCharacterAnim, 0x11);
-            fn_800A3DF4(nPlayer);
+            PsBallFx_StopGrassSprinkle(nPlayer);
         } else {
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, vHand);
-            fn_800A3D6C(vHand, nPlayer);
+            PsBallFx_MoveGrassSprinkle(vHand, nPlayer);
         }
     }
     if (gPlayers[nPlayer].ball.nLie == 0 && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 3)) {
