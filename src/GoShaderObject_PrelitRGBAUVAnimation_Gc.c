@@ -5,7 +5,7 @@
 #include "shaderdata.h"
 #include "terrain.h"
 
-// Move every texture animation to the frame count Ter_BeginRender hands in; the four waves beside
+// Move every texture animation to the frame count Ter_SetDrawState hands in; the four waves beside
 // it are not read.
 void SD_vShaderObject_PrelitRGBAUVAnimation_Type_SetParameters(TerWaveData* pWave) {
     TexAnim_Update(pWave->nFrame);

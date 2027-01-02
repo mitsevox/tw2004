@@ -153,6 +153,14 @@ typedef struct DynObjPair {
 #define DYNOBJ_NUM_PAIRS 4          // the pairs recorded on an object
 #define DYNOBJPAIR_NOT_POSTED 126   // an nFirst Kernel_PostPairByActorId does not post
 
+// The upright cylinder around a course object (Ter_AddPatchObjects).
+typedef struct UObjMeshBounds {
+    f32  vCenter[3];            // 0x00
+    f32  fRadius;               // 0x0C
+    u8   unk10[0x1C - 0x10];
+    f32  fHalfHeight;           // 0x1C
+} UObjMeshBounds;
+
 // The header of a mesh's data (UObjMesh.pInfo).
 typedef struct UObjMeshInfo {
     s16  nChildren;             // 0x00  how many child meshes it has
@@ -162,13 +170,11 @@ typedef struct UObjMeshInfo {
     u8   unk8[0x24 - 0x8];
     s8   aFlags[0x54 - 0x24];   // 0x24  the mesh's flag bytes, read one at a time
                                 //       (Object_GetMeshFlags, GoTerrain.c Ter_GetMeshFlags). Bytes
-                                //       0 and 2 of an object's mesh: UOBJMESH_F0_*, UOBJMESH_F2_*
+                                //       0 to 3 of an object's mesh: UOBJMESH_F0_* to UOBJMESH_F3_*
     f32  fMipmapBiasScale;      // 0x54  scales a terrain object's mipmap bias
     f32  vCenter[3];            // 0x58  } its bounding sphere, in model space
     f32  fRadius;               // 0x64  }
-    f32  aBounds[8];            // 0x68  a terrain object's bounds (GoTerrain.c Ter_GetMeshBounds,
-                                //       Ter_AddPatchObjects): its center [0..2], a radius [3] and a height
-                                //       [7]
+    UObjMeshBounds bounds;      // 0x68  a course object's bounds
     s16  nPartType;             // 0x88  the shader object type of its parts
     u8   unk8A[0x8B - 0x8A];
     u8   uDrawFlags;            // 0x8B  UOBJMESH_DRAW_CONSTANT_ALPHA; bit 1: a terrain object drawn
@@ -185,13 +191,31 @@ typedef struct UObjMeshInfo {
                                     // sway, a crowd's or an animal's pose blend)
 #define UOBJMESH_F0_POSES      0x02 // with UOBJMESH_F0_ANIMATED, by poses: a child mesh is drawn in
                                     // its place (the crowd, an animal's ANIMAL_POSES_STAND_MOVE)
+#define UOBJMESH_F0_CROWD      0x20 // a course object that fades near the camera over the crowd's
+                                    // distances (GoTerrain.c Ter_BuildObjectDrawLists)
 #define UOBJMESH_F0_NO_FADE    0x40 // a course object that stays solid near the camera instead of
                                     // fading (GoTerrain.c Ter_BuildObjectDrawLists)
+// UObjMeshInfo.aFlags[1] of a crowd object's mesh: the crowd around the tee of one tee set, drawn only
+// while the view's player plays that set and has the ball on the tee (GoTerrain.c Ter_AddPatchObjects).
+#define UOBJMESH_F1_TEE_SET_0  0x01
+#define UOBJMESH_F1_TEE_SET_1  0x02
+#define UOBJMESH_F1_TEE_SET_2  0x04
 // UObjMeshInfo.aFlags[2] of an object's mesh (a terrain patch's ground uses the byte otherwise).
 #define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses:
 #define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
                                     // }   A child mesh is drawn too
 #define UOBJMESH_F2_LIT        0x04 // lit by the light set (Object_Render)
+// The next three are a course object's (GoTerrain.c).
+#define UOBJMESH_F2_NOT_IN_SPLIT_SCREEN 0x08
+#define UOBJMESH_F2_ONE_LOD    0x40 // it has one level of detail
+#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view (Ter_DrawPostDrawObjects), and
+                                    // only up to Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
+// UObjMeshInfo.aFlags[3] of a course object's mesh: the three kinds of crowd. Kinds 1 and 2 have one
+// level of detail, fade as UOBJMESH_F0_CROWD and are drawn with the rest of the view even with
+// UOBJMESH_F2_POST_DRAW.
+#define UOBJMESH_F3_CROWD_KIND0 0x04
+#define UOBJMESH_F3_CROWD_KIND1 0x10
+#define UOBJMESH_F3_CROWD_KIND2 0x20
 
 #define UOBJ_NUM_ARRAY_SETS 4   // array sets in a model, and the most parts a mesh has
 
@@ -637,7 +661,7 @@ int  ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 typedef enum DC_EClippingMethod {
     DC_CLIP_PARTLY_IN_VIEW = 0, // crosses the view's edge: drawn with GX clipping
     DC_CLIP_UNTESTED = 1,       // never culled, drawn without GX clipping: GoTerrain.c's patch in
-                                // object-test mode
+                                // object-test mode, which nothing turns on
     DC_CLIP_IN_VIEW = 2,        // wholly in view: drawn without GX clipping
     DC_CLIP_OUT_OF_VIEW = 3     // not drawn
 } DC_EClippingMethod;
