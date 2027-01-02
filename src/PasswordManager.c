@@ -409,27 +409,27 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 }
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
-// bag 0x02A7FC44 and every attribute 10 (105 in the demo set-up, SESSION_DEMO_SETUP).
+// bag BAG_STANDARD and every attribute 10 (ATTR_DEMO_SETUP in the demo set-up, which no code turns on).
 static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 
-    memset(&pProfile->createdGolfer, 0, sizeof(GolferRecord));
-    pProfile->createdGolfer.bAvailable = 1;
-    pProfile->createdGolfer.nModelID = 0;
-    strcpy(pProfile->createdGolfer.szLast, "NoName");
-    strcpy(pProfile->createdGolfer.szFirst, "");
-    strcpy(pProfile->createdGolfer.szNick, "NA");
-    pProfile->createdGolfer.uBagMask = 0x02A7FC44;
+    memset(&pProfile->createdGolfer, 0, sizeof(GolferData_t));
+    pProfile->createdGolfer.available = 1;
+    pProfile->createdGolfer.modelID = 0;
+    strcpy(pProfile->createdGolfer.lname, "NoName");
+    strcpy(pProfile->createdGolfer.fname, "");
+    strcpy(pProfile->createdGolfer.nname, "NA");
+    pProfile->createdGolfer.clubAvailable = BAG_STANDARD;
     for (i = 0; i < NUM_ATTRS; i++) {
-        pProfile->createdGolfer.attr[i] = 10;
+        pProfile->createdGolfer.baseStats[i] = 10;
         if (gSession.uFlags & SESSION_DEMO_SETUP) {
-            pProfile->createdGolfer.attr[i] = 105;
+            pProfile->createdGolfer.baseStats[i] = ATTR_DEMO_SETUP;
         }
     }
 }
 
 // Names the profile: its name and its created golfer's last name.
 void SaveProfile_SetName(SaveProfile* pProfile, const char* pName) {
-    strcpy(pProfile->createdGolfer.szLast, pName);
+    strcpy(pProfile->createdGolfer.lname, pName);
     strcpy(pProfile->szName, pName);
 }

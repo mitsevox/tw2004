@@ -76,10 +76,10 @@ void GameModeSkillZoneBase_SetCup(int PlayerID, s8 cupID) {
 void GameModeSkillZoneBase_SetCup_AlignGolfer(int PlayerID, s8 cupID) {
     GameModeSkillZoneBase_SetCup(PlayerID, cupID);
     AI_DefaultTarget(PlayerID);
-    Shot_Prepare(PlayerID, 1);
+    AIBrain_SetupShot(PlayerID, 1);
     Character_AlignShotWithTarget(PlayerID, 1, 1);
-    CharacterState_ResetSKAState(gPlayers[PlayerID].pChar);
-    CharacterState_SetSKAState(gPlayers[PlayerID].pChar, CHARANIM_ADDRESS);
+    CharacterState_ResetSKAState(gPlayers[PlayerID].pCharacterAnim);
+    CharacterState_SetSKAState(gPlayers[PlayerID].pCharacterAnim, CHARANIM_ADDRESS);
     GUI_UpdateShotUIData();
 }
 

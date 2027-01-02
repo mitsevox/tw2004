@@ -28,7 +28,7 @@ u8 SitDev_ConditionsMatch(Situation* s, SitDevData* pData, int playerID) {
         for (nBit = 0; nBit < 32; nBit++, conditionNumber++) {
             if (s->aTestBits[nWord] & (1 << nBit)) {
                 if (conditionNumber == SITDEV_VALUE_LAST_CLIP) {
-                    match = strcmp(gPlayers[playerID].pChar->szLastClip,
+                    match = strcmp(gPlayers[playerID].pCharacterAnim->szLastClip,
                                    (char*)gpSitDevScripts->pNames +
                                        s->aArguments[conditionIndex++] * SITDEV_NAME_SIZE) == 0;
                 } else {
@@ -112,7 +112,7 @@ static inline int SurfaceType_IsValid(int nSurface) {
 void SitDev_SetupStateVector(int playerID, u8 situation) {
     Player* plr = &gPlayers[playerID];
     Ball* ball = &plr->ball;
-    Ball* estBall = &plr->ballBefore;
+    Ball* estBall = &plr->estimatedBall;
     int ballSurfaceID = ball->nSurface;
     int estBallSurfaceID = estBall->nSurface;
     u16* pStateValues = gpSitDevData->aValues;
@@ -171,7 +171,7 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_TEE_SET, gSession.nTeeSet[playerID], pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_WIND_OPTION, gSession.options.nWind, pConditions);
     case SITDEV_EVENT_BEGIN_TURN:
-        value = currentRound != 0 ? plr->nRoundScore[currentRound - 1] : 0;
+        value = currentRound != 0 ? plr->roundscore[currentRound - 1] : 0;
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_LAST_ROUND_SCORE, value, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_BIRDIE_STREAK,
                                  GameAnalysis_CurrentBirdieStreak(playerID, 0), pConditions);
@@ -189,9 +189,10 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
                                  GameAnalysis_CountTotalFairways(playerID), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_GREENS_HIT,
                                  GameAnalysis_CountTotalGIRs(playerID, 0), pConditions);
-        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ANIM_SLOT, plr->pChar->nSlot, pConditions);
+        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ANIM_SLOT, plr->pCharacterAnim->nSlot,
+                                 pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_HUMAN_PLAYER,
-                                 PLR_IsHumanController(plr->nController), pConditions);
+                                 PLR_IsHumanController(plr->Controller), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_CREATED_GOLFER,
                                  gSession.nGolfer[playerID] >= FIRST_CREATED_GOLFER, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_GOLFER, gSession.nGolfer[playerID], pConditions);
@@ -205,24 +206,24 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
             }
         }
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_POWER,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_POWER, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_POWER, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_POWER_BOOST,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_POWER_BOOST, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_POWER_BOOST, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_BALL_STRIKING,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_BALL_STRIKING, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_BALL_STRIKING, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_DRIVING_ACCURACY,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_DRIVING_ACCURACY, ATTR_TOTAL),
+                                 (s16)PLR_GetStat(plr, ATTR_DRIVING_ACCURACY, ATTR_TOTAL),
                                  pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_APPROACH,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_APPROACH, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_APPROACH, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_PUTTING,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_PUTTING, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_PUTTING, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_RECOVERY,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_RECOVERY, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_RECOVERY, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_SPIN,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_SPIN, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_SPIN, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_ATTR_LUCK,
-                                 (s16)Golfer_GetAttribute(plr, ATTR_LUCK, ATTR_TOTAL), pConditions);
+                                 (s16)PLR_GetStat(plr, ATTR_LUCK, ATTR_TOTAL), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_CLUB_LOST,
                                  GameModeBattle_GetClubLostOnLastHole(playerID), pConditions);
     case SITDEV_EVENT_SHOT_SETUP:
@@ -240,9 +241,9 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
     case SITDEV_EVENT_CUP_BEVEL:
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_CUP_BEVEL, SitDev_GetCupBevelFlag(), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_BUNKER_THIS_HOLE,
-                                 plr->bBunkerThisHole && !plr->bMulliganUsed, pConditions);
+                                 plr->hitSandThisHole && !plr->mulligan, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_WATER_THIS_HOLE,
-                                 plr->hitWaterThisHole && !plr->bMulliganUsed, pConditions);
+                                 plr->hitWaterThisHole && !plr->mulligan, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PUTT_FOR_WIN, GM_IsPuttForWin(playerID),
                                  pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_LEAD, GM_GetCurrentEventLead(playerID),
@@ -267,7 +268,7 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_SIDEHILL_ANGLE,
                                  GameAnalysis_GetSidehillLie(playerID), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_HOLED_4_FOOT_PUTT,
-                                 (f32)plr->nLongestPutt >= 10.0f / 3.0f, pConditions);
+                                 (f32)plr->longestputt >= 10.0f / 3.0f, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_WATER_THIS_ROUND,
                                  plr->roundEventFlag & ROUNDEVENT_HIT_WATER, pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_DROVE_GREEN,
@@ -284,7 +285,7 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
     case SITDEV_EVENT_HIT_TREE:
     case SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE:
     case SITDEV_EVENT_BALL_HIT_DELAYED:
-        holeIndex = Game_CurHoleIndex();
+        holeIndex = GM_GetCurrentHoleIndex();
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_RECORDS_IN_REACH,
                                  GameAnalysis_IsShotForRecord(playerID), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_POTENTIAL_HOLE_RESULT,
@@ -300,8 +301,8 @@ void SitDev_SetupStateVector(int playerID, u8 situation) {
         }
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_POTENTIAL_ROUND_PAR_SCORE,
                                  GameAnalysis_GetPotentailRoundParScore(playerID), pConditions);
-        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_STROKES, plr->nStrokes[holeIndex], pConditions);
-        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PUTTS, plr->nPutts[holeIndex], pConditions);
+        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_STROKES, plr->strokes[holeIndex], pConditions);
+        _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_PUTTS, plr->putts[holeIndex], pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_WEATHER_CHANGE,
                                  SitDev_GetWeatherChangeCondition(), pConditions);
         _SetStateVecAndCondition(pStateValues, SITDEV_VALUE_WEATHER_OPTION, gSession.options.nWeather,

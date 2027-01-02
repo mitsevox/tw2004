@@ -144,7 +144,7 @@ typedef struct TGD_TerrainInfo {
 #define TER_TRI_HIGHEST_CORNER(uFlags) (((uFlags) >> TER_TRI_HIGHEST_SHIFT) & 3)
 #define TER_TRI_LOWEST_CORNER(uFlags)  (((uFlags) >> TER_TRI_LOWEST_SHIFT) & 3)
 
-// A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.ballBefore hold one each.
+// A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.estimatedBall hold one each.
 typedef struct Ball {
     f32  vPos[3];               // 0x00  where the ball is
     u8   unkC[4];

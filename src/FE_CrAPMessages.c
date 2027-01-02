@@ -851,8 +851,8 @@ void GM_vSaveLogo(MsgArg* pArgs, MsgArg* pResult) {
 // Menu message 515: golfer pArgs[0]'s equipment tier for attribute pArgs[1] (a created golfer's
 // comes from what it wears, FE_CrAP_UpdateUserAttributeMods).
 void GM_vGetGolferAttributeTier(MsgArg* pArgs, MsgArg* pResult) {
-    GolferRecord* pRecord = FE_spGetGolfer(pArgs[0].i);
-    pResult->i = pRecord->tier[pArgs[1].i];
+    GolferData_t* pRecord = FE_spGetGolfer(pArgs[0].i);
+    pResult->i = pRecord->modLevel[pArgs[1].i];
 }
 
 // Menu message 527: the name of entry pArgs[1] of part pArgs[0]'s list into the string pArgs[2]

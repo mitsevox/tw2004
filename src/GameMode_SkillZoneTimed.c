@@ -130,7 +130,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
     int n;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] != 0) {
             bFirst = 0;
         }
     }
@@ -143,7 +143,7 @@ static s32 GameModeSkillZoneTimed_GetHonors(int nPlayer) {
         if (n >= gNumPlayersSetUp) {
             n = 0;
         }
-        if (n != nPlayer && gPlayers[n].timetaken[Game_CurHoleIndex()] != 0) {
+        if (n != nPlayer && gPlayers[n].timetaken[GM_GetCurrentHoleIndex()] != 0) {
             return n;
         }
     }
@@ -222,7 +222,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 gTimedShotPoints = GM_Earnings_ComputeBonusModifiers(gTimedShotPoints, nPlayer, 1, 1, 1, 0);
                 gTimedShotPoints = GM_Earnings_ComputeTOURCardModifiers(gTimedShotPoints, nPlayer, 0);
                 GM_Earnings_AwardMoney(nPlayer, gTimedShotPoints, 0);
-                gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].holeCollisions[GM_GetCurrentHoleIndex()]++;
                 gTimedShotSeconds = 0;
                 gPlayers[nPlayer].totalMoney += gTimedShotPoints;
                 GameMsg_Send5Ints(0x33, gTimedShotPoints, 0, 0, SKILLZONE_TEXT_ALL_TARGETS, 1);
@@ -246,12 +246,12 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
                 GM_Earnings_AwardMoney(nPlayer, gTimedShotPoints, 0);
                 gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = nSurface;
                 gPlayers[nPlayer].collisionCount++;
-                gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].holeCollisions[GM_GetCurrentHoleIndex()]++;
                 gPlayers[nPlayer].totalMoney += gTimedShotPoints;
                 gTimedShotSeconds += 5;
                 gPlayers[nPlayer].bonusTimeEarned += gTimedShotSeconds * 60;
                 PlayNow_SendMessage18(nPlayer);
-                GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
+                GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[GM_GetCurrentHoleIndex()]
                                                    + gTimedShotSeconds
                                                    * 60);
                 nAdded = gTimedShotSeconds;
@@ -353,7 +353,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         gTimedShotSeconds = gTimedShotSeconds * fScale;
         gPlayers[nPlayer].bonusTimeEarned += gTimedShotSeconds * 60;
         PlayNow_SendMessage18(nPlayer);
-        GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[Game_CurHoleIndex()]
+        GameModeSkillZoneTimed_SetHudClock(gPlayers[nPlayer].timetaken[GM_GetCurrentHoleIndex()]
                                            + gTimedShotSeconds
                                            * 60);
         nAdded = gTimedShotSeconds;
@@ -392,7 +392,7 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
         }
         gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = nSurface;
         gPlayers[nPlayer].collisionCount++;
-        gPlayers[nPlayer].holeCollisions[Game_CurHoleIndex()]++;
+        gPlayers[nPlayer].holeCollisions[GM_GetCurrentHoleIndex()]++;
         if (gTimedShotPoints + gPlayers[nPlayer].totalMoney < 0) {
             GM_Earnings_AwardMoney(nPlayer, -gPlayers[nPlayer].totalMoney, 0);
         } else {
@@ -437,11 +437,11 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int nPlayer) {
     if (nMsg != -1) {
         GameModeSkillZoneBase_StartComment(nMsg);
     }
-    if (gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] + (nAddedFrames = nAdded * 60) > 600 &&
-        gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] <= 600) {
+    if (gPlayers[nPlayer].timetaken[GM_GetCurrentHoleIndex()] + (nAddedFrames = nAdded * 60) > 600 &&
+        gPlayers[nPlayer].timetaken[GM_GetCurrentHoleIndex()] <= 600) {
         Gaud_StopShotClock();
     }
-    if (gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] <= 0 && nAddedFrames <= 600 && nAdded > 0) {
+    if (gPlayers[nPlayer].timetaken[GM_GetCurrentHoleIndex()] <= 0 && nAddedFrames <= 600 && nAdded > 0) {
         Gaud_StartShotClock();
     }
     GameModeSkillZoneBase_PostShotAwards1_Empty(nPlayer);
@@ -477,7 +477,7 @@ static void GameModeSkillZoneTimed_SetupNextGolfer(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
             GameModeSkillZoneBase_SetupBonusBall(i);
-            GameModeSkillZoneTimed_SetHudClock(PLAYER(i)->timetaken[Game_CurHoleIndex()]);
+            GameModeSkillZoneTimed_SetHudClock(PLAYER(i)->timetaken[GM_GetCurrentHoleIndex()]);
             if (PLAYER(i)->ballsHit == 0) {
                 GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->currentCup);
             }
@@ -499,7 +499,7 @@ static void GameModeSkillZoneTimed_InitialFlyByDone(int nPlayer) {
     int i;
     GameModeSkillZoneTimed_SetHudClock(5400);
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        PLAYER(i)->timetaken[Game_CurHoleIndex()] = 5400;
+        PLAYER(i)->timetaken[GM_GetCurrentHoleIndex()] = 5400;
     }
 }
 
@@ -519,7 +519,7 @@ static void GameModeSkillZoneTimed_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        PLAYER(i)->timetaken[Game_CurHoleIndex()] = 5400;
+        PLAYER(i)->timetaken[GM_GetCurrentHoleIndex()] = 5400;
     }
 }
 
@@ -595,7 +595,7 @@ static void GameModeSkillZoneTimed_Mulligan(int nPlayer) {
 // Sets the player's time left on the current hole (timetaken), in frames (pfnSetTimer, from a UI
 // command).
 static void GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime) {
-    gPlayers[nPlayer].timetaken[Game_CurHoleIndex()] = nTime;
+    gPlayers[nPlayer].timetaken[GM_GetCurrentHoleIndex()] = nTime;
 }
 
 // The hole (and so the game) is over once every player's time (timetaken) is 0; nPlayer and bCheck are
@@ -603,7 +603,7 @@ static void GameModeSkillZoneTimed_SetTimer(int nPlayer, int nTime) {
 static u8 GameModeSkillZoneTimed_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->timetaken[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->timetaken[GM_GetCurrentHoleIndex()] != 0) {
             return 0;
         }
     }

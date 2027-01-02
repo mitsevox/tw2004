@@ -122,9 +122,9 @@ u8 UserInfo_IsGolferAvailable(int nProfile, int golferID) {
         if (gpSaveData[nProfile].aGolferUnlocked[golferID]) {
             return 1;
         }
-        return (s8)gGolferTable[golferID].bAvailable == 1;
+        return (s8)gGolferTable[golferID].available == 1;
     }
-    return (s8)gGolferTable[golferID].bAvailable == 1;
+    return (s8)gGolferTable[golferID].available == 1;
 }
 
 // Unlocks a course and lets the commentary know.

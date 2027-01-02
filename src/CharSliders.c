@@ -439,7 +439,7 @@ static void CharSlider_SetBoneModifiers(CharSlider_SliderDefinitions_t* pSliderD
 // Weights the skin's morph targets: each slider weights the targets of the ranges its value is in.
 // The pose morphs with the same numbers as the targets it sets are unmarked in the blend tree at pNode.
 static void CharSlider_SetMorphTargets(CharSlider_SliderDefinitions_t* pSliderDefs, Skin* pSkin,
-                                       SKABlendNode* pNode) {
+                                       TSKABlendData* pNode) {
     int i;
     int morphRange;
     int morphDef;
@@ -482,7 +482,7 @@ static void CharSlider_SetMorphTargets(CharSlider_SliderDefinitions_t* pSliderDe
 // golfer's SkinChoices.aSliders).
 void CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
                                                    CharModel* pModel, Skin* pSkin, int numSliders,
-                                                   s8* sliderValues, SKABlendNode* pNode) {
+                                                   s8* sliderValues, TSKABlendData* pNode) {
     if (pModel == NULL || pSkin == NULL || sliderValues == NULL || pSliderDefs == NULL) {
         return;
     }

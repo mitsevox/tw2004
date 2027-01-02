@@ -55,10 +55,10 @@ static int GameModeMatch_GetTeeHonors(int ignore) {
     if (gpGame->bInPlayoff && ignore != gMatchPlayoffHonors) {
         return gMatchPlayoffHonors;
     }
-    for (j = Game_CurHoleIndex() - 1; j >= 0; j--) {
+    for (j = GM_GetCurrentHoleIndex() - 1; j >= 0; j--) {
         if (gpGame->bHoleSelected[j]) {
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (i != ignore && gPlayers[(u32)i].nModePoints[j] != 0) {
+                if (i != ignore && gPlayers[(u32)i].modepoints[j] != 0) {
                     return i;
                 }
             }
@@ -86,12 +86,12 @@ s32 GameModeMatch_GetHonors(int ignore) {
     f32 dist;
     int teePlayer;
     teePlayer = GameModeMatch_GetTeeHonors(ignore);
-    if (teePlayer != PLAYER_NONE && Player_OnTee(teePlayer)) {
+    if (teePlayer != PLAYER_NONE && PLR_OnTee(teePlayer)) {
         return teePlayer;
     }
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i)) {
+        if (i != ignore && !PLR_HoledOut(i)) {
             furthest = i;
             break;
         }
@@ -104,7 +104,7 @@ s32 GameModeMatch_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && PLAYER(i)->ball.nLie != LIE_GREEN_e) {
+        if (i != ignore && !PLR_HoledOut(i) && PLAYER(i)->ball.nLie != LIE_GREEN_e) {
             x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
             y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
             dist = Math_Sqrt(x * x + y * y);
@@ -118,7 +118,7 @@ s32 GameModeMatch_GetHonors(int ignore) {
         farthestDist = 0.0f;
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != ignore && !Player_IsHoled(i)) {
+            if (i != ignore && !PLR_HoledOut(i)) {
                 x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
                 y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
@@ -143,45 +143,47 @@ s32 GameModeMatch_GetHonors(int ignore) {
 u8 GameModeMatch_HoleFinished(int PlayerID, u8 predict) {
     int holecount;
     int i;
-    if (Player_IsHoled(0) && Player_IsHoled(1)) {
+    if (PLR_HoledOut(0) && PLR_HoledOut(1)) {
         return 1;
     }
-    if (Player_IsHoled(0) && (!gbTestingHoleEnd || PlayerID != 0)) {
-        if (gPlayers[0].nStrokes[Game_CurHoleIndex()] <= gPlayers[1].nStrokes[Game_CurHoleIndex()]) {
+    if (PLR_HoledOut(0) && (!gbTestingHoleEnd || PlayerID != 0)) {
+        if (gPlayers[0].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[1].strokes[GM_GetCurrentHoleIndex()]) {
             if (!predict) {
-                gPlayers[1].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[1].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
     }
-    if (Player_IsHoled(1) && (!gbTestingHoleEnd || PlayerID != 1)) {
-        if (gPlayers[1].nStrokes[Game_CurHoleIndex()] <= gPlayers[0].nStrokes[Game_CurHoleIndex()]) {
+    if (PLR_HoledOut(1) && (!gbTestingHoleEnd || PlayerID != 1)) {
+        if (gPlayers[1].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[0].strokes[GM_GetCurrentHoleIndex()]) {
             if (!predict) {
-                gPlayers[0].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[0].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
     }
     holecount = 0;
-    for (i = Game_CurHoleIndex(); i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex(); i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             holecount++;
         }
     }
-    if (Player_IsHoled(0) && (!gbTestingHoleEnd || PlayerID != 0) &&
-        gPlayers[0].nHolesWon == gPlayers[1].nHolesWon + holecount) {
-        if (gPlayers[0].nStrokes[Game_CurHoleIndex()] <= gPlayers[1].nStrokes[Game_CurHoleIndex()] + 1) {
+    if (PLR_HoledOut(0) && (!gbTestingHoleEnd || PlayerID != 0) &&
+        gPlayers[0].matchwins == gPlayers[1].matchwins + holecount) {
+        if (gPlayers[0].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[1].strokes[GM_GetCurrentHoleIndex()]
+            + 1) {
             if (!predict) {
-                gPlayers[1].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[1].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
     }
-    if (Player_IsHoled(1) && (!gbTestingHoleEnd || PlayerID != 1) &&
-        gPlayers[1].nHolesWon == gPlayers[0].nHolesWon + holecount) {
-        if (gPlayers[1].nStrokes[Game_CurHoleIndex()] <= gPlayers[0].nStrokes[Game_CurHoleIndex()] + 1) {
+    if (PLR_HoledOut(1) && (!gbTestingHoleEnd || PlayerID != 1) &&
+        gPlayers[1].matchwins == gPlayers[0].matchwins + holecount) {
+        if (gPlayers[1].strokes[GM_GetCurrentHoleIndex()] <= gPlayers[0].strokes[GM_GetCurrentHoleIndex()]
+            + 1) {
             if (!predict) {
-                gPlayers[0].nStrokes[Game_CurHoleIndex()]++;
+                gPlayers[0].strokes[GM_GetCurrentHoleIndex()]++;
             }
             return 1;
         }
@@ -197,7 +199,7 @@ u8 GameModeMatch_GameFinished(u8 predict) {
     int j;
     int i;
     if (gpGame->bInPlayoff) {
-        if (gPlayers[0].nHolesWon != gPlayers[1].nHolesWon) {
+        if (gPlayers[0].matchwins != gPlayers[1].matchwins) {
             return 1;
         }
         if (!predict) {
@@ -206,24 +208,24 @@ u8 GameModeMatch_GameFinished(u8 predict) {
             // Every player's round starts again; the holes won stay, and stay level.
             for (i = 0; i < gNumPlayersSetUp; i++) {
                 for (j = 0; j < 18; j++) {
-                    gPlayers[i].nStrokes[j] = 0;
-                    gPlayers[i].nPutts[j] = 0;
-                    gPlayers[i].nModePoints[j] = 0;
-                    gPlayers[i].nSkinsWon[j] = 0;
+                    gPlayers[i].strokes[j] = 0;
+                    gPlayers[i].putts[j] = 0;
+                    gPlayers[i].modepoints[j] = 0;
+                    gPlayers[i].skinwin[j] = 0;
                     gPlayers[i].timetaken[j] = 0;
-                    gPlayers[i].bGreenInReg[j] = 0;
-                    gPlayers[i].bFairwayHit[j] = 0;
+                    gPlayers[i].gir[j] = 0;
+                    gPlayers[i].fairways[j] = 0;
                 }
                 gPlayers[i].playoffrelscore = 0;
-                gPlayers[i].nLongestDrive = 0;
-                gPlayers[i].nLongestPutt = 0;
+                gPlayers[i].longestdrive = 0;
+                gPlayers[i].longestputt = 0;
                 gPlayers[i].roundEventFlag = 0;
             }
             GUI_GolfersTiedUIMessage();
         }
     } else {
         holecount = 0;
-        for (j = Game_CurHoleIndex() + 1; j < 18; j++) {
+        for (j = GM_GetCurrentHoleIndex() + 1; j < 18; j++) {
             if (gpGame->bHoleSelected[j]) {
                 holecount++;
             }
@@ -231,8 +233,8 @@ u8 GameModeMatch_GameFinished(u8 predict) {
         if (holecount == 0) {
             return !GameModeMatch_GoToPlayoff(predict);
         }
-        if (gPlayers[1].nHolesWon + holecount < gPlayers[0].nHolesWon ||
-            gPlayers[0].nHolesWon + holecount < gPlayers[1].nHolesWon) {
+        if (gPlayers[1].matchwins + holecount < gPlayers[0].matchwins ||
+            gPlayers[0].matchwins + holecount < gPlayers[1].matchwins) {
             return 1;
         }
     }
@@ -244,12 +246,12 @@ u8 GameModeMatch_GameFinished(u8 predict) {
 u8 GameModeMatch_GoToPlayoff(u8 predict) {
     int j;
     int i;
-    for (j = Game_CurHoleIndex() + 1; j < 18; j++) {
+    for (j = GM_GetCurrentHoleIndex() + 1; j < 18; j++) {
         if (gpGame->bHoleSelected[j]) {
             return 0;
         }
     }
-    if (gPlayers[0].nHolesWon == gPlayers[1].nHolesWon) {
+    if (gPlayers[0].matchwins == gPlayers[1].matchwins) {
         if (predict) {
             return 1;
         }
@@ -267,17 +269,17 @@ u8 GameModeMatch_GoToPlayoff(u8 predict) {
         // Every player's round starts again; the holes won stay, and stay level.
         for (i = 0; i < gNumPlayersSetUp; i++) {
             for (j = 0; j < 18; j++) {
-                PLAYER(i)->nStrokes[j] = 0;
-                PLAYER(i)->nPutts[j] = 0;
-                PLAYER(i)->nModePoints[j] = 0;
-                PLAYER(i)->nSkinsWon[j] = 0;
+                PLAYER(i)->strokes[j] = 0;
+                PLAYER(i)->putts[j] = 0;
+                PLAYER(i)->modepoints[j] = 0;
+                PLAYER(i)->skinwin[j] = 0;
                 PLAYER(i)->timetaken[j] = 0;
-                PLAYER(i)->bGreenInReg[j] = 0;
-                PLAYER(i)->bFairwayHit[j] = 0;
+                PLAYER(i)->gir[j] = 0;
+                PLAYER(i)->fairways[j] = 0;
             }
             PLAYER(i)->playoffrelscore = 0;
-            PLAYER(i)->nLongestDrive = 0;
-            PLAYER(i)->nLongestPutt = 0;
+            PLAYER(i)->longestdrive = 0;
+            PLAYER(i)->longestputt = 0;
             PLAYER(i)->roundEventFlag = 0;
         }
         gpGame->bInPlayoff = 1;
@@ -289,17 +291,17 @@ u8 GameModeMatch_GoToPlayoff(u8 predict) {
 }
 
 // Scores the hole: the player who holed out in fewer strokes wins it, and a tie halves it. In this
-// mode nModePoints marks a hole won.
+// mode modepoints marks a hole won.
 void GameModeMatch_EndHole(void) {
-    if (Player_IsHoled(0) &&
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] < gPlayers[1].nStrokes[Game_CurHoleIndex()]) {
-        gPlayers[0].nModePoints[Game_CurHoleIndex()] = 1;
-        gPlayers[0].nHolesWon++;
+    if (PLR_HoledOut(0) &&
+        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] < gPlayers[1].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] = 1;
+        gPlayers[0].matchwins++;
     }
-    if (Player_IsHoled(1) &&
-        gPlayers[1].nStrokes[Game_CurHoleIndex()] < gPlayers[0].nStrokes[Game_CurHoleIndex()]) {
-        gPlayers[1].nModePoints[Game_CurHoleIndex()] = 1;
-        gPlayers[1].nHolesWon++;
+    if (PLR_HoledOut(1) &&
+        gPlayers[1].strokes[GM_GetCurrentHoleIndex()] < gPlayers[0].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
+        gPlayers[1].matchwins++;
     }
 }
 
@@ -320,18 +322,18 @@ static void GameModeMatch_EndGame(void) {
         default:
             return;
         }
-        if (gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
-            pointsAhead = gPlayers[0].nHolesWon - gPlayers[1].nHolesWon;
+        if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
+            pointsAhead = gPlayers[0].matchwins - gPlayers[1].matchwins;
             winner = 0;
             loser = 1;
         } else {
-            pointsAhead = gPlayers[1].nHolesWon - gPlayers[0].nHolesWon;
+            pointsAhead = gPlayers[1].matchwins - gPlayers[0].matchwins;
             winner = 1;
             loser = 0;
         }
         totalearned = GM_Earnings_GetStrokeWinnings(winner, loser, pointsAhead, &baseearned);
-        if (!Player_IsCPU(winner)) {
-            userID = gPlayers[winner].nIndex;
+        if (!PLR_IsAIPlayer(winner)) {
+            userID = gPlayers[winner].PlayerID;
             if (gpSaveData[userID].bActive) {
                 EASBio_SetCurrentGameWon(1);
                 if (totalearned) {

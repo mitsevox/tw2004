@@ -81,28 +81,29 @@ static s32 GameModeSkins_GetHonors(int ignore) {
     f32 dist;
     bestScoreInHole = 999;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < bestScoreInHole) {
-            bestScoreInHole = PLAYER(i)->nStrokes[Game_CurHoleIndex()];
+        if (PLR_HoledOut(i) && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
+            bestScoreInHole = PLAYER(i)->strokes[GM_GetCurrentHoleIndex()];
         }
     }
-    for (j = Game_CurHoleIndex() - 1; j >= 0; j--) {
+    for (j = GM_GetCurrentHoleIndex() - 1; j >= 0; j--) {
         if (gpGame->bHoleSelected[j]) {
             for (i = 0; i < gNumPlayersSetUp; i++) {
-                if (i != ignore && Player_OnTee(i) && gPlayers[(u32)i].nSkinsWon[j] != 0 &&
-                    PLAYER(i)->nStrokes[Game_CurHoleIndex()] < bestScoreInHole) {
+                if (i != ignore && PLR_OnTee(i) && gPlayers[(u32)i].skinwin[j] != 0 &&
+                    PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
                     return i;
                 }
             }
         }
     }
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && Player_OnTee(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < bestScoreInHole) {
+        if (i != ignore && PLR_OnTee(i) && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
             return i;
         }
     }
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] < bestScoreInHole) {
+        if (i != ignore && !PLR_HoledOut(i) &&
+            PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
             furthest = i;
             break;
         }
@@ -115,8 +116,8 @@ static s32 GameModeSkins_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !Player_IsHoled(i) && PLAYER(i)->ball.nLie != LIE_GREEN_e &&
-            PLAYER(i)->nStrokes[Game_CurHoleIndex()] < bestScoreInHole) {
+        if (i != ignore && !PLR_HoledOut(i) && PLAYER(i)->ball.nLie != LIE_GREEN_e &&
+            PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
             x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
             y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
             dist = Math_Sqrt(x * x + y * y);
@@ -130,8 +131,8 @@ static s32 GameModeSkins_GetHonors(int ignore) {
         farthestDist = 0.0f;
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (i != ignore && !Player_IsHoled(i) &&
-                PLAYER(i)->nStrokes[Game_CurHoleIndex()] < bestScoreInHole) {
+            if (i != ignore && !PLR_HoledOut(i) &&
+                PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
                 x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
                 y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
@@ -155,16 +156,16 @@ static u8 GameModeSkins_HoleFinished(int PlayerID, u8 predict) {
     int bestscore = PLAYER_NONE;
     int secondbest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (Player_IsHoled(i)) {
+        if (PLR_HoledOut(i)) {
             if (bestscore == PLAYER_NONE ||
-                bestscore != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                            gPlayers[bestscore].nStrokes[Game_CurHoleIndex()]) {
+                bestscore != PLAYER_NONE && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] <
+                                            gPlayers[bestscore].strokes[GM_GetCurrentHoleIndex()]) {
                 bestscore = i;
             }
             if (bestscore != i &&
                 (secondbest == PLAYER_NONE ||
-                 secondbest != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                               gPlayers[secondbest].nStrokes[Game_CurHoleIndex()])) {
+                 secondbest != PLAYER_NONE && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] <
+                                               gPlayers[secondbest].strokes[GM_GetCurrentHoleIndex()])) {
                 secondbest = i;
             }
         }
@@ -173,18 +174,18 @@ static u8 GameModeSkins_HoleFinished(int PlayerID, u8 predict) {
         return 0;
     }
     if (secondbest == PLAYER_NONE ||
-        secondbest != PLAYER_NONE && gPlayers[secondbest].nStrokes[Game_CurHoleIndex()] >
-                                      gPlayers[bestscore].nStrokes[Game_CurHoleIndex()]) {
+        secondbest != PLAYER_NONE && gPlayers[secondbest].strokes[GM_GetCurrentHoleIndex()] >
+                                      gPlayers[bestscore].strokes[GM_GetCurrentHoleIndex()]) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] + 1 <=
-                                      gPlayers[bestscore].nStrokes[Game_CurHoleIndex()]) {
+            if (!PLR_HoledOut(i) && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] + 1 <=
+                                      gPlayers[bestscore].strokes[GM_GetCurrentHoleIndex()]) {
                 return 0;
             }
         }
     } else {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsHoled(i) && PLAYER(i)->nStrokes[Game_CurHoleIndex()] + 1 <
-                                      gPlayers[bestscore].nStrokes[Game_CurHoleIndex()]) {
+            if (!PLR_HoledOut(i) && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] + 1 <
+                                      gPlayers[bestscore].strokes[GM_GetCurrentHoleIndex()]) {
                 return 0;
             }
         }
@@ -211,27 +212,27 @@ static u8 GameModeSkins_GameFinished(u8 predict) {
         for (j = 0; j < 18; j++) {
             gpGame->bHoleSelected[j] = 0;
         }
-        nHole = Game_CurHoleIndex();
-        while (nHole == Game_CurHoleIndex()) {
+        nHole = GM_GetCurrentHoleIndex();
+        while (nHole == GM_GetCurrentHoleIndex()) {
             GM_SetCurrentHole(Misc_RandFunc(RANDOM_GAME) % 18);
         }
-        gpGame->bHoleSelected[Game_CurHoleIndex()] = 1;
-        // Every player's scores are cleared; the money won (nSkinsTotal) stays.
+        gpGame->bHoleSelected[GM_GetCurrentHoleIndex()] = 1;
+        // Every player's scores are cleared; the money won (skinwins) stays.
         for (i = 0; i < gNumPlayersSetUp; i++) {
             for (j = 0; j < 18; j++) {
-                gPlayers[i].bFairwayHit[j] = gPlayers[i].bGreenInReg[j] = gPlayers[i].timetaken[j] =
-                    gPlayers[i].nSkinsWon[j] = gPlayers[i].nModePoints[j] = gPlayers[i].nPutts[j] =
-                    gPlayers[i].nStrokes[j] = 0;
+                gPlayers[i].fairways[j] = gPlayers[i].gir[j] = gPlayers[i].timetaken[j] =
+                    gPlayers[i].skinwin[j] = gPlayers[i].modepoints[j] = gPlayers[i].putts[j] =
+                    gPlayers[i].strokes[j] = 0;
             }
             gPlayers[i].playoffrelscore = 0;
-            gPlayers[i].nLongestDrive = 0;
-            gPlayers[i].nLongestPutt = 0;
+            gPlayers[i].longestdrive = 0;
+            gPlayers[i].longestputt = 0;
             gPlayers[i].roundEventFlag = 0;
         }
         GUI_GolfersTiedUIMessage();
     } else {
         holecount = 0;
-        for (j = Game_CurHoleIndex() + 1; j < 18; j++) {
+        for (j = GM_GetCurrentHoleIndex() + 1; j < 18; j++) {
             if (gpGame->bHoleSelected[j]) {
                 holecount++;
             }
@@ -249,13 +250,13 @@ static u8 GameModeSkins_GoToPlayoff(u8 predict) {
     int j;
     int i;
     int nHole;
-    for (j = Game_CurHoleIndex() + 1; j < 18; j++) {
+    for (j = GM_GetCurrentHoleIndex() + 1; j < 18; j++) {
         if (gpGame->bHoleSelected[j]) {
             return 0;
         }
     }
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nSkinsWon[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->skinwin[GM_GetCurrentHoleIndex()] != 0) {
             return 0;
         }
     }
@@ -272,25 +273,25 @@ static u8 GameModeSkins_GoToPlayoff(u8 predict) {
     while (j < 18) {
         gpGame->bHoleSelected[j++] = 0;
     }
-    nHole = Game_CurHoleIndex();
-    while (nHole == Game_CurHoleIndex()) {
+    nHole = GM_GetCurrentHoleIndex();
+    while (nHole == GM_GetCurrentHoleIndex()) {
         GM_SetCurrentHole(Misc_RandFunc(RANDOM_GAME) % 18);
     }
-    gpGame->bHoleSelected[Game_CurHoleIndex()] = 1;
-    // Every player's scores are cleared; the money won (nSkinsTotal) stays.
+    gpGame->bHoleSelected[GM_GetCurrentHoleIndex()] = 1;
+    // Every player's scores are cleared; the money won (skinwins) stays.
     for (i = 0; i < gNumPlayersSetUp; i++) {
         for (j = 0; j < 18; j++) {
-            PLAYER(i)->nStrokes[j] = 0;
-            PLAYER(i)->nPutts[j] = 0;
-            PLAYER(i)->nModePoints[j] = 0;
-            PLAYER(i)->nSkinsWon[j] = 0;
+            PLAYER(i)->strokes[j] = 0;
+            PLAYER(i)->putts[j] = 0;
+            PLAYER(i)->modepoints[j] = 0;
+            PLAYER(i)->skinwin[j] = 0;
             PLAYER(i)->timetaken[j] = 0;
-            PLAYER(i)->bGreenInReg[j] = 0;
-            PLAYER(i)->bFairwayHit[j] = 0;
+            PLAYER(i)->gir[j] = 0;
+            PLAYER(i)->fairways[j] = 0;
         }
         PLAYER(i)->playoffrelscore = 0;
-        PLAYER(i)->nLongestDrive = 0;
-        PLAYER(i)->nLongestPutt = 0;
+        PLAYER(i)->longestdrive = 0;
+        PLAYER(i)->longestputt = 0;
         PLAYER(i)->roundEventFlag = 0;
     }
     gpGame->bInPlayoff = 1;
@@ -301,37 +302,38 @@ static u8 GameModeSkins_GoToPlayoff(u8 predict) {
 
 // Scores the hole: the lowest score, if nobody ties it, wins all that is at stake. A tie carries the
 // hole's money and its skin over; in the playoff it leaves the carry-over as it is. In this mode
-// nModePoints marks a hole won.
+// modepoints marks a hole won.
 static void GameModeSkins_EndHole(void) {
     int i;
     int bestscore = PLAYER_NONE;
     int secondbest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (Player_IsHoled(i)) {
+        if (PLR_HoledOut(i)) {
             if (bestscore == PLAYER_NONE ||
-                bestscore != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                            gPlayers[bestscore].nStrokes[Game_CurHoleIndex()]) {
+                bestscore != PLAYER_NONE && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] <
+                                            gPlayers[bestscore].strokes[GM_GetCurrentHoleIndex()]) {
                 bestscore = i;
             }
             if (bestscore != i &&
                 (secondbest == PLAYER_NONE ||
-                 secondbest != PLAYER_NONE && PLAYER(i)->nStrokes[Game_CurHoleIndex()] <
-                                               gPlayers[secondbest].nStrokes[Game_CurHoleIndex()])) {
+                 secondbest != PLAYER_NONE && PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] <
+                                               gPlayers[secondbest].strokes[GM_GetCurrentHoleIndex()])) {
                 secondbest = i;
             }
         }
     }
-    if (secondbest != PLAYER_NONE && gPlayers[bestscore].nStrokes[Game_CurHoleIndex()] ==
-                                      gPlayers[secondbest].nStrokes[Game_CurHoleIndex()]) {
+    if (secondbest != PLAYER_NONE && gPlayers[bestscore].strokes[GM_GetCurrentHoleIndex()] ==
+                                      gPlayers[secondbest].strokes[GM_GetCurrentHoleIndex()]) {
         if (!gpGame->bInPlayoff) {
-            gSkinsCarryOver += GM_Earnings_GetSkinsHoleValue(GM_GetHighestRatedGolfer(), Game_CurHoleIndex());
+            gSkinsCarryOver += GM_Earnings_GetSkinsHoleValue(GM_GetHighestRatedGolfer(),
+                    GM_GetCurrentHoleIndex());
             gSkinsNumCarryOver++;
         }
     } else {
-        gPlayers[bestscore].nSkinsWon[Game_CurHoleIndex()] = GameModeSkins_CurrentHoleValue();
-        gPlayers[bestscore].nSkinsTotal += gPlayers[bestscore].nSkinsWon[Game_CurHoleIndex()];
-        gPlayers[bestscore].nModePoints[Game_CurHoleIndex()] = 1;
-        gPlayers[bestscore].nHolesWon += GameModeSkins_CurrentHoleNumberSkins();
+        gPlayers[bestscore].skinwin[GM_GetCurrentHoleIndex()] = GameModeSkins_CurrentHoleValue();
+        gPlayers[bestscore].skinwins += gPlayers[bestscore].skinwin[GM_GetCurrentHoleIndex()];
+        gPlayers[bestscore].modepoints[GM_GetCurrentHoleIndex()] = 1;
+        gPlayers[bestscore].matchwins += GameModeSkins_CurrentHoleNumberSkins();
         gSkinsCarryOver = 0;
         gSkinsNumCarryOver = 0;
     }
@@ -347,25 +349,25 @@ static void GameModeSkins_EndGame(void) {
     s32 bWon;
     if (!PlayNow_IsChallengeRunning() || GameMode4_IsEventRunning()) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            if (!Player_IsCPU(i)) {
-                userID = PLAYER(i)->nIndex;
+            if (!PLR_IsAIPlayer(i)) {
+                userID = PLAYER(i)->PlayerID;
                 if (gpSaveData[userID].bActive) {
-                    if (PLAYER(i)->nSkinsTotal != 0) {
+                    if (PLAYER(i)->skinwins != 0) {
                         if (bFirstWinner) {
                             EASBio_IncrementGamesWon(1);
                             bFirstWinner = 0;
                         }
-                        GUI_QueueMessage(0, 0x6C, PLAYER(i)->nSkinsTotal, userID);
+                        GUI_QueueMessage(0, 0x6C, PLAYER(i)->skinwins, userID);
                     }
-                    GM_Earnings_AwardMoney(i, PLAYER(i)->nSkinsTotal, NULL);
-                    PLAYER(i)->money.skinsMoneyThisCourse += PLAYER(i)->nSkinsTotal;
+                    GM_Earnings_AwardMoney(i, PLAYER(i)->skinwins, NULL);
+                    PLAYER(i)->money.skinsMoneyThisCourse += PLAYER(i)->skinwins;
                 }
             }
         }
         if (GameMode4_IsEventRunning()) {
             bWon = 1;
             for (i = 1; i < gNumPlayersSetUp; i++) {
-                if (gPlayers[0].nSkinsTotal <= gPlayers[i].nSkinsTotal) {
+                if (gPlayers[0].skinwins <= gPlayers[i].skinwins) {
                     bWon = 0;
                 }
             }
@@ -387,13 +389,13 @@ s32 GameModeSkins_CurrentHoleValue(void) {
         return gSkinsCarryOver;
     }
     if (GUI_ScoreCardUp()) {
-        for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
+        for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
             if (gpGame->bHoleSelected[i]) {
                 return gSkinsCarryOver + GM_Earnings_GetSkinsHoleValue(GM_GetHighestRatedGolfer(), i);
             }
         }
     }
-    i = Game_CurHoleIndex();
+    i = GM_GetCurrentHoleIndex();
     return gSkinsCarryOver + GM_Earnings_GetSkinsHoleValue(GM_GetHighestRatedGolfer(), i);
 }
 

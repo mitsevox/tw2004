@@ -118,26 +118,26 @@ static void HoleContest_DrawHoles(void) {
 
 // With the calendar screen's Play Now flag on, the 18th always is, except in a playoff.
 u8 HoleContest_IsLongestDriveHole(void) {
-    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 17 && !gpGame->bInPlayoff) {
+    if (PlayNow_GetCalendarFlag() && GM_GetCurrentHoleIndex() == 17 && !gpGame->bInPlayoff) {
         return 1;
     }
-    return gHoleContestLongestDriveHole == Game_CurHoleIndex();
+    return gHoleContestLongestDriveHole == GM_GetCurrentHoleIndex();
 }
 
 // With the calendar screen's Play Now flag on, the 17th always is, except in a playoff.
 u8 HoleContest_IsClosestToPinHole(void) {
-    if (PlayNow_GetCalendarFlag() && Game_CurHoleIndex() == 16 && !gpGame->bInPlayoff) {
+    if (PlayNow_GetCalendarFlag() && GM_GetCurrentHoleIndex() == 16 && !gpGame->bInPlayoff) {
         return 1;
     }
-    return gHoleContestClosestToPinHole == Game_CurHoleIndex();
+    return gHoleContestClosestToPinHole == GM_GetCurrentHoleIndex();
 }
 
 u8 HoleContest_IsHoleInOneHole(void) {
-    return Game_CurHoleIndex() == gHoleContestHoleInOneHole;
+    return GM_GetCurrentHoleIndex() == gHoleContestHoleInOneHole;
 }
 
 u8 HoleContest_IsCurrentPlayerOnTee(void) {
-    return gPlayers[gCurrentPlayer].nStrokes[Game_CurHoleIndex()] == 0;
+    return gPlayers[gCurrentPlayer].strokes[GM_GetCurrentHoleIndex()] == 0;
 }
 
 // Whether every player has teed off on a longest drive or closest to the pin hole that is not decided yet.
@@ -149,7 +149,7 @@ u8 HoleContest_IsReadyToDecide(void) {
     if (gbHoleContestDecided) return 0;
     bDone = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] == 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] == 0) {
             bDone = 0;
         }
     }
@@ -186,26 +186,26 @@ void HoleContest_PlayerTookShot(int nPlayer) {
     s32 nProfile;
 
     if (HoleContest_IsLongestDriveHole()) {
-        if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 && GameAnalysis_GetFairwayDrive(nPlayer) &&
-            !gPlayers[nPlayer].bUsedMulliganThisHole) {
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 &&
+            GameAnalysis_GetFairwayDrive(nPlayer) && !gPlayers[nPlayer].usedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = GameAnalysis_GetCurrentBallFlightDistance(nPlayer);
         }
         HoleContest_RankResults();
     }
     if (HoleContest_IsClosestToPinHole()) {
-        if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 &&
-            gPlayers[nPlayer].ball.nLie == LIE_GREEN_e && !gPlayers[nPlayer].bUsedMulliganThisHole) {
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 &&
+            gPlayers[nPlayer].ball.nLie == LIE_GREEN_e && !gPlayers[nPlayer].usedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = 3.0f * GameAnalysis_GetCurrentDistanceToPin(nPlayer);
         }
-        if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 &&
-            gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && !gPlayers[nPlayer].bUsedMulliganThisHole) {
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 &&
+            gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && !gPlayers[nPlayer].usedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = 0.0f;
         }
         HoleContest_RankResults();
     }
     if (HoleContest_IsHoleInOneHole()) {
-        if (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] == 1 && GM_CheckForBallInHole(nPlayer) &&
-            !gPlayers[nPlayer].bUsedMulliganThisHole) {
+        if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 && GM_CheckForBallInHole(nPlayer) &&
+            !gPlayers[nPlayer].usedMulliganThisHole) {
             gbHoleContestWon = 1;
             gbHoleContestEverWon = 1;
             Mem_set(&money, 0, sizeof(money));
@@ -213,7 +213,7 @@ void HoleContest_PlayerTookShot(int nPlayer) {
             money.totalBonusMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
             money.sideGamesMoneyThisCourse = HOLECONTEST_HOLE_IN_ONE_PRIZE;
             GM_Earnings_AwardMoney(nPlayer, HOLECONTEST_HOLE_IN_ONE_PRIZE, &money);
-            nProfile = gPlayers[nPlayer].nIndex;
+            nProfile = gPlayers[nPlayer].PlayerID;
             if (gpSaveData[nProfile].bActive) {
                 GUI_QueueMessage(0, 0x74, HOLECONTEST_HOLE_IN_ONE_PRIZE, nProfile);
             }
@@ -256,14 +256,14 @@ static void HoleContest_RankResults(void) {
                 }
             }
             if (nBest != PLAYER_NONE) {
-                if (Player_IsCPU(nBest)) {
-                    if (strcmp(gPlayers[nBest].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szNick);
+                if (PLR_IsAIPlayer(nBest)) {
+                    if (strcmp(gPlayers[nBest].data.nname, "NA") != 0) {
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].data.nname);
                     } else {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].data.lname);
                     }
                 } else {
-                    nProfile = gPlayers[nBest].nIndex;
+                    nProfile = gPlayers[nBest].PlayerID;
                     if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", nBest + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
@@ -281,14 +281,14 @@ static void HoleContest_RankResults(void) {
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (gHoleContestPlayerResult[i] == HOLECONTEST_NO_RESULT) {
-                if (Player_IsCPU(i)) {
-                    if (strcmp(gPlayers[i].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szNick);
+                if (PLR_IsAIPlayer(i)) {
+                    if (strcmp(gPlayers[i].data.nname, "NA") != 0) {
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].data.nname);
                     } else {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].data.lname);
                     }
                 } else {
-                    nProfile = gPlayers[i].nIndex;
+                    nProfile = gPlayers[i].PlayerID;
                     if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", i + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
@@ -314,14 +314,14 @@ static void HoleContest_RankResults(void) {
                 }
             }
             if (nBest != PLAYER_NONE) {
-                if (Player_IsCPU(nBest)) {
-                    if (strcmp(gPlayers[nBest].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szNick);
+                if (PLR_IsAIPlayer(nBest)) {
+                    if (strcmp(gPlayers[nBest].data.nname, "NA") != 0) {
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].data.nname);
                     } else {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[nBest].data.lname);
                     }
                 } else {
-                    nProfile = gPlayers[nBest].nIndex;
+                    nProfile = gPlayers[nBest].PlayerID;
                     if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", nBest + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
@@ -339,14 +339,14 @@ static void HoleContest_RankResults(void) {
         }
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (gHoleContestPlayerResult[i] == HOLECONTEST_NO_RESULT) {
-                if (Player_IsCPU(i)) {
-                    if (strcmp(gPlayers[i].golfer.szNick, "NA") != 0) {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szNick);
+                if (PLR_IsAIPlayer(i)) {
+                    if (strcmp(gPlayers[i].data.nname, "NA") != 0) {
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].data.nname);
                     } else {
-                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].golfer.szLast);
+                        strcpy(gHoleContestPlaceName[nPlace], gPlayers[i].data.lname);
                     }
                 } else {
-                    nProfile = gPlayers[i].nIndex;
+                    nProfile = gPlayers[i].PlayerID;
                     if (gFEState.aLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", i + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
@@ -399,7 +399,7 @@ void HoleContest_PayWinner(void) {
 s32 HoleContest_GetWinnerShotKind(void) {
     if (gbHoleContestWon) {
         if (gPlayers[gHoleContestWinner].ball.nLie == LIE_INCUP_e
-            && !gPlayers[gHoleContestWinner].bPlanReady) {
+            && !gPlayers[gHoleContestWinner].tapInCheat) {
             return HOLECONTEST_SHOT_HOLED;
         }
         if (3.0f * GameAnalysis_GetCurrentDistanceToPin(gHoleContestWinner) < 1.0f) {

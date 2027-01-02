@@ -92,7 +92,7 @@ void BreakLine_Update(int viewport) {
     if (fDist <= 1.0f &&
         gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e && gPlayers[PlayerID].swing.nState == SW_IDLE_SWING &&
         gPlayers[PlayerID].targetDistance < BREAKLINE_MAX_TARGET_DISTANCE &&
-        !Player_IsCPU(PlayerID) && gbBreakLineOn) {
+        !PLR_IsAIPlayer(PlayerID) && gbBreakLineOn) {
         if (!gpBreakLine->bSkip[viewport]) {
             BreakLine_Render(viewport);
             return;
@@ -331,7 +331,7 @@ void BreakLine_GetCaddyTipInfo(int viewport, f32* pForwardBack, f32* pRightLeft)
         *pRightLeft = 0.0f;
         return;
     }
-    nTip = Caddie_GetTip(PlayerID, perfectLoc);
+    nTip = AICore_PhantomPuttMe(PlayerID, perfectLoc);
     if (nTip == CADDIE_AIM_NONE) {
         *pForwardBack = -999.0f;
         *pRightLeft = -999.0f;

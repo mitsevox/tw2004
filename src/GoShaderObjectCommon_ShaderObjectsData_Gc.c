@@ -10,8 +10,8 @@
 u8 lbl_80281EB5;
 u8 lbl_80281EB4;
 u8 lbl_80281EB3;
-// fn_800738DC's state: the texture map a palettized texture loads into (always 0), the texture
-// last set up, and which stage setup is loaded (EB2 two-texture or palettized, EB1 one texture,
+// ShaderData_SetTexture's state: the texture map a palettized texture loads into (always 0), the
+// texture last set up, and which stage setup is loaded (EB2 two-texture or palettized, EB1 one texture,
 // EB0 with it the one for formats 0 and 1).
 u8 lbl_80281EB2;
 u8 lbl_80281EB1;
@@ -62,7 +62,7 @@ static int fn_80073878(TexBank* pBank, TexEntry* pTex) {
 // both, in the order its nFormat says; GX_TF_C8 is palettized (its palette loaded, alpha-tested and blended),
 // 0 and 1 and the others each have their own stage setup. A texture outside its bank decodes its
 // name, which nothing uses, and draws untextured.
-void fn_800738DC(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
+void ShaderData_SetTexture(TexBank* pBank, TexEntry* pTex, u8 bFirst) {
     char szName[20];
     TexGXObj* pObj;
     int nPair;
@@ -464,7 +464,8 @@ static u16* fn_80074628(u16* p, u16* pEnd) {
 
 // A command of the display list: a texture by its 64-bit id (four u16s, high first), with
 // bSecond a second one; both found (TG_iFindTextureGroupAndTexture) set up the texture stages
-// (fn_800740F4 for two, fn_800738DC for one, which also gets *pbFirst). A NULL p sets up no texture.
+// (fn_800740F4 for two, ShaderData_SetTexture for one, which also gets *pbFirst). A NULL p sets up
+// no texture.
 static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
     u64 uId;
     u64 uId2;
@@ -500,10 +501,10 @@ static u16* fn_80074A24(u16* p, u16* pEnd, u8 bSecond, u8* pbFirst) {
             fn_800740F4(pBank, pTex, pBank2, pTex2);
         } else {
             TG_iFindTextureGroupAndTexture(uId, &pBank, &pTex);
-            fn_800738DC(pBank, pTex, *pbFirst);
+            ShaderData_SetTexture(pBank, pTex, *pbFirst);
         }
     } else {
-        fn_800738DC(NULL, NULL, *pbFirst);
+        ShaderData_SetTexture(NULL, NULL, *pbFirst);
     }
     *pbFirst = 0;
     return p;

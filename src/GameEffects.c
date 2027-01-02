@@ -81,7 +81,7 @@ void GameEffects_ResetGameEffectSettings(void) {
     gGameEffects.bBallHit = 0;
     gGameEffects.bPostGBLine = 0;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if (fn_8002E898_IsPad(gSession.nController[i])) {
+        if (PLR_IsLocalHumanController(gSession.nController[i])) {
             Input_vStopVibration(gSession.nController[i]);
         }
     }
@@ -207,7 +207,7 @@ void GameEffects_ScriptedGameBreakerTrigger(int nPlayer, int nReason) {
         gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
-    if (gGameEffects.bGameBreaker != 1 && !Player_IsCPU(nPlayer)) {
+    if (gGameEffects.bGameBreaker != 1 && !PLR_IsAIPlayer(nPlayer)) {
         if (nReason == 12) {
             if (GM_GetPlayerRoundStrokes(nPlayer) + 1
                 >= gSession.aCourseRecord[Game_GetCourse()].aRecord[0][0].nValue) {
@@ -298,7 +298,7 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
         fDist *= SW_vGetShotPower(nPlayer);
         GameEffects_SetHalfTime(0, nPlayer);
         GameEffects_SetDoubleTime(0, nPlayer);
-        pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
+        pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
         pView->pSequence = DynamicCam_ChooseSequence(nPlayer, nLie, SURFCLASS_GREEN_e,
                                                      CAMSTATE_GAMEBREAKER_HIT, 1,
                                                fDist);
@@ -309,10 +309,11 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int nPlayer) {
     }
 }
 
-// Whether the putt about to be played earns a scripted GameBreaker (emotion.c asks, fn_8006B0B8).
-// Needs a course loaded, a mode that allows GameBreakers (gpGame->bAllowGameBreakers), ground under
-// the aim point and the ball on the green; then any of: a putt that would score an eagle or better,
-// a distance to the pin (GameAnalysis_GetCurrentDistanceToPin) that makes record kind 2's list
+// Whether the putt about to be played earns a scripted GameBreaker (emotion.c asks,
+// Emotion_SwingEmotionUpdate). Needs a course loaded, a mode that allows GameBreakers
+// (gpGame->bAllowGameBreakers), ground under the aim point and the ball on the green; then any of:
+// a putt that would score an eagle or better, a distance to the pin
+// (GameAnalysis_GetCurrentDistanceToPin) that makes record kind 2's list
 // (HighScoreRecords_CheckRecord), a putt for the lead (GM_IsPuttForLead) or for the win
 // (GM_IsPuttForWin, the mode's pfnIsPuttForWin), a birdie putt when
 // GameAnalysis_NumBirdiesSoFarThisRound gives 11, or an eagle putt when
@@ -332,7 +333,7 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
         return 0;
     }
     nPar = GM_GetCurrentHolePar();
-    nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1;
+    nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1;
     pSurface = Ter_GetSupportingGroundMaterial(pCourse, gPlayers[nPlayer].originalTargetPos);
     fDist = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
     if (!pSurface) {
@@ -363,7 +364,7 @@ int GameEffects_IsScriptedGameBreaker(int nPlayer) {
 // (not on a tap-in), none up yet; never in the demo, a replay or split screen, with
 // gSession.bDemo set, or when the mode allows no GameBreakers (gpGame->bAllowGameBreakers clear).
 // The ball must still be at least 1 (club 25, the putter), 10 (a full swing) or 5 (any other shot)
-// from the look-ahead ball across the ground, bHitPin clear and a course loaded. Half and double
+// from the look-ahead ball across the ground, hitFlag clear and a course loaded. Half and double
 // time go off, and the player's view gets a CAMSTATE_GAMEBREAKER_FLIGHT camera sequence
 // (DynamicCam_ChooseSequence) for the shot's length to the look-ahead ball, by the ball's lie and
 // the surface class where the look-ahead ball lies. When the shot it picks tracks the golfer (kind
@@ -387,9 +388,9 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
         gSession.bReplay || gSession.nSplitScreen || gSession.bDemo || !gpGame->bAllowGameBreakers) {
         return;
     }
-    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !Player_IsCPU(nPlayer) &&
+    if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && !PLR_IsAIPlayer(nPlayer) &&
         gGameEffects.bGameBreaker != 1) {
-        GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].ballBefore.vPos, v);
+        GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].estimatedBall.vPos, v);
         v[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(v));
         if (gPlayers[nPlayer].club == 25) {
@@ -403,13 +404,13 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
         } else if (fDist < 5.0f) {
             return;
         }
-        if (!gPlayers[nPlayer].bHitPin && Ter_GetTGD()) {
-            GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vStart, gPlayers[nPlayer].ballBefore.vPos, v2);
+        if (!gPlayers[nPlayer].hitFlag && Ter_GetTGD()) {
+            GameEffects_Vec3Sub(gPlayers[nPlayer].ball.vStart, gPlayers[nPlayer].estimatedBall.vPos, v2);
             v2[1] = 0.0f;
             fDist = Math_Sqrt(LLMath_LengthSquared3(v2));
             nLie = gPlayers[nPlayer].ball.nLie;
-            if (gPlayers[nPlayer].ballBefore.nSurface >= 0) {
-                nClass = gSurfaceTypes[gPlayers[nPlayer].ballBefore.nSurface].lieID;
+            if (gPlayers[nPlayer].estimatedBall.nSurface >= 0) {
+                nClass = gSurfaceTypes[gPlayers[nPlayer].estimatedBall.nSurface].lieID;
             } else {
                 nClass = SURFCLASS_OTHER_e;
             }
@@ -423,15 +424,16 @@ void GameEffects_InFlightGameBreakerTrigger(int nPlayer) {
             gGameEffects.nHeartbeats = 0;
             GameEffects_SetHalfTime(0, nPlayer);
             GameEffects_SetDoubleTime(0, nPlayer);
-            pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
+            pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
             pSeq = DynamicCam_ChooseSequence(nPlayer, nLie, nClass, CAMSTATE_GAMEBREAKER_FLIGHT, 1, fDist);
             pShot = DynamicCam_ChooseScriptInSequence(pSeq, 0, &nKind, &fTime, &f2, &nB, &f3, nPlayer);
             if (pShot != NULL && pView->script.pShot != pShot && pView->script.pNextShot != pShot &&
                 !CamScript_SkipLookBackCam(&pView->script, pShot, nPlayer)) {
                 if (nKind == 5 && CamScript_DoesScriptTrackGolfer(pShot)) {
                     if (gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e &&
-                        CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) != CHARANIM_REACTION) {
-                        CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_WATCH_BALL);
+                        CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim)
+                                != CHARANIM_REACTION) {
+                        CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_WATCH_BALL);
                         if (0.0f == fTime) {
                             fTime = FRAME_TIME;
                         }
@@ -520,10 +522,10 @@ static void GameEffects_RenderPredictedGB(void) {
         fHeight = 0.15f;
     }
     pGE = &gGameEffects;       // fake match: steers the register choice
-    GameEffects_Vec3Sub(gPlayers[pGE->nPlayer].ball.vPos, gPlayers[pGE->nPlayer].ballBefore.vPos, v);
+    GameEffects_Vec3Sub(gPlayers[pGE->nPlayer].ball.vPos, gPlayers[pGE->nPlayer].estimatedBall.vPos, v);
     v[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));
-    if (!Player_IsCPU(gGameEffects.nPlayer)) {
+    if (!PLR_IsAIPlayer(gGameEffects.nPlayer)) {
         if (gPlayers[gGameEffects.nPlayer].type == SHOT_TYPE_PUTT_e) {
             if (fDist < 2.0f && !gGameEffects.bClosing) {
                 GameEffects_SetHalfTime(1, gGameEffects.nPlayer);
@@ -656,9 +658,9 @@ u8 GameEffects_SimulateBall(int nPlayer) {
 // GameEffects_SimulateBall says yes.
 void GameEffects_SpinWindowDone(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
-    if (!gSession.bReplay || p->ballBefore.nState != 0) {
-        Mem_cpy(&p->ballBefore, &p->ball, sizeof(Ball));
-        p->ballBefore.nPlayer = -1;
+    if (!gSession.bReplay || p->estimatedBall.nState != 0) {
+        Mem_cpy(&p->estimatedBall, &p->ball, sizeof(Ball));
+        p->estimatedBall.nPlayer = -1;
     }
     gGameEffects.bSpinWindowDone = 1;
 }
@@ -701,11 +703,11 @@ void GameEffects_SetSuperSlowMo(u8 bOn, int nPlayer, f32 fRate) {
 // Each frame (the main loop, GO_vRenderInGame): a heartbeat rumble stops after 5 frames (vibration 0 on
 // the player's pad).
 void GameEffects_UpdateGameEffects(int nPlayer) {
-    int nController = gPlayers[nPlayer].nController;
+    int nController = gPlayers[nPlayer].Controller;
     if (gGameEffects.bRumble) {
         if (++gGameEffects.nRumbleFrames == 5) {
             gGameEffects.bRumble = 0;
-            if (fn_8002E898_IsPad(nController)) {
+            if (PLR_IsLocalHumanController(nController)) {
                 Input_vVibrateWave(nController, 0);
             }
         }
@@ -719,9 +721,9 @@ void GameEffects_VibrateControllerForHeartbeat(int nPlayer) {
     int nController;
     if (gGameEffects.nHeartbeats < 40) {
         gGameEffects.nHeartbeats++;
-        nController = gPlayers[nPlayer].nController;
+        nController = gPlayers[nPlayer].Controller;
         if (!gGameEffects.bRumble) {
-            if (fn_8002E898_IsPad(nController)) {
+            if (PLR_IsLocalHumanController(nController)) {
                 Input_vVibrateWave(nController, 0xFF);
             }
             gGameEffects.bRumble = 1;
@@ -761,9 +763,9 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
         bPar5In2 = 0;
     } else if (GM_GetCurrentHolePar() != 5) {
         bPar5In2 = 0;
-    } else if (bNext && gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != 1) {
+    } else if (bNext && gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != 1) {
         bPar5In2 = 0;
-    } else if (!bNext && gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] != 2) {
+    } else if (!bNext && gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] != 2) {
         bPar5In2 = 0;
     } else {
         bPar5In2 = 1;
@@ -774,9 +776,9 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
         if (nRecordBall == 0 && nTrophyBall == 0) {
             nRecordBall = GUI_AreTrophysOrRecordsQueued();
         }
-        nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+        nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     } else {
-        nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1;
+        nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1;
     }
     if ((pBall->nLie == LIE_INCUP_e && !GM_IsShotOverLimit(nPlayer, nStrokes - 1)) || bPar5In2 ||
         nRecordBall || nTrophyBall) {

@@ -38,7 +38,7 @@ see [Game modes](#game-modes).
 | `Go` | EA's prefix on the golf engine's files (`GoEntry`, `gomainloop`'s `GO_vInitIG`, `GoTerrain`, `GoCamera`...; TW06 keeps them under `golf/`). The meaning of the letters is *(unverified)* |
 | `GoShaderObject*` | the "shader objects": course geometry drawn by type through a table of hooks (`gSDShaderObjectInterfaces`, engine.h), one row per type (prelit/UV-animated, particles, glows, rain, grass...) |
 | `hws` | EA's prefix on the skin-description files (`hwsBurn`, `hwsRender_Gc`...); meaning *(unverified)* |
-| `ska` / `SKA` | the skeletal animation code (`skalib.c`, `ska_shared.c`, `SKABlendNode`) |
+| `ska` / `SKA` | the skeletal animation code (`skalib.c`, `ska_shared.c`, `TSKABlendData`) |
 | CrAP | Create-A-Player, the golfer editor (`FE_CrAP*`, `fe_craputils.c`) |
 | SitDev | the situation scripts: commentary, sounds and music triggered by what happens in a shot (`SitDev*.c`) |
 | UIS / UI Studio | EA Tiburon's IStudio menu library (`UIS*.c`, `UIStudio.c`) |
@@ -252,16 +252,16 @@ ball placement, and the golfer state engine that steps each player through a sho
 
 | File | Name | What it is |
 |---|---|---|
-| ai_brain.c | T6 | the CPU's shot rehearsal (`AI_RehearseShot`, TW06's `AIBrain_Think`) |
+| ai_brain.c | T6 | planning a shot (`AIBrain_*`): the club, kind and power for a target; a CPU's attributes for the shot, its rehearsal (`AIBrain_Think`) and the error its skill adds (`AIBrain_ScrewItUp`) |
 | AI_Core.c | T7 | where a golfer aims: the hole's aim points (`AI_Targets*`), the CPU's choice among them (`AI_ChooseTarget`), setting and nudging a target |
 | Expert.c | T7 | planning a shot (`EXPERT_*`): the clubs for a shot kind and their reach, the kind, club, stance, power and aim; the lucky-shot odds (`EXPERT_Perfect`) |
-| Code8002DB80.c | ph | the caddie's putt tip, the golfer table, players and bags |
+| GamePlayer.c | T7 *(unverified)* | the golfers' table and the round's players (`PLR_*`): who controls them, their bags; the phantom (`AICore_Phantom*`), the CPU's try at a human's shot behind the caddie's putt tip and the lucky shot |
 | Swing.c | EA | the stick swing: phases, miss, power, attributes; club trail, boost display |
 | StateGolfer.c | T7 | the golfer state engine: each player's state stack (`GOLFERSTATE_*`) |
 | statemain.c | T7 | the main state machine (`STATEMAIN_*`): front end or in-game; in-game runs `GOLFERSTATE_Update` |
 | stateFunc.c | T7 | the golfer states' enter/update/exit callbacks (`STATEFUNC_*`, 27 states) |
 | target.c | T6 | the aim marker, aim-point and ball-placement controls, where a ball may be dropped |
-| emotion.c | T6 | the golfers' emotions after a shot, picking the reaction they play |
+| emotion.c | T6 | the golfers' emotions, from setting up a shot to the reaction they play after it, and the crowd's suspense meter |
 | Replay.c | EA | shot replay / take-back: saves player and conditions before a shot |
 | CaddieTips.c | T7 | tips shown as a swing starts |
 
@@ -282,8 +282,8 @@ choice, and the golfer's streamed textures and clothes.
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |
 | Skin.c | EA | a skinned model: bone matrices, morph weights, drawing |
 | SkinUtil.c | ours | a skin's rest pose and default world-to-bone matrices, the body skin's morph weights from the animation, freeing a skin; the screen copy's globals *(which file holds them is unverified)* |
-| animblender.c | T6 *(name unproven)* | blend trees (`SKABlendNode`) and the animation player (`TSKATime`) |
-| CharAnim.c | ours (TW06: `char_state.c`) | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
+| AnimBlender.c | EA | blend trees (`TSKABlendData`) and the animation player (`TSKATime`) |
+| char_state.c | T6 | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |
 | AnimStream.c | EA | clip streaming for groups 1 and 5 (turned off in every case); base-40 name codes |
 | SkinPart.c | EA | a skin's parts (e.g. the glove), variants, options and sets |

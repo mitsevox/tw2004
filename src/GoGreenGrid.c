@@ -429,7 +429,7 @@ void GR_DrawGreenGrid(int nView) {
     if (nState == GS_WAIT) {
         return;
     }
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return;
     }
     if (GUI_IsPauseMenuOpen()) {

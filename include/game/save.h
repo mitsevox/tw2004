@@ -19,6 +19,7 @@ typedef enum GM_CourseType_t {
     COURSE_BLACK_ROCK_COVE = 3,
     COURSE_PENGUIN_FALLS = 4,
     COURSE_ROYAL_BIRKDALE = 6,
+    COURSE_TORREY_PINES = 14,
     COURSE_SAINTANDREWS = 15,
     COURSE_NA = 21,                 // "NA": no course; its unlock is GM_vIsCourseChoiceUnlocked's choice 2
     COURSE_TIGERS_DREAM_18 = 22,    // "Tiger's Dream 18": row 0 of the compilation table
@@ -349,9 +350,9 @@ typedef struct SaveProfile {
                                 //          box)
     s32  nDriveDistance;        // 0x0008C  their yards together
     s32  nFairways;             // 0x00090  par 4 and 5 holes counted
-    s32  nFairwaysHit;          // 0x00094  those where the player's bFairwayHit was set
+    s32  nFairwaysHit;          // 0x00094  those where the player's fairways was set
     s32  nHoles;                // 0x00098  every hole counted
-    s32  nGreensHit;            // 0x0009C  those where the player's bGreenInReg was set
+    s32  nGreensHit;            // 0x0009C  those where the player's gir was set
     s32  nLongestDrive;         // 0x000A0  the longest of those drives, in yards
     s32  nLongestPutt;          // 0x000A4  the longest putt holed, in feet
     s32  nBestRound;            // 0x000A8  the best stroke-play round (0: none yet)
@@ -395,7 +396,7 @@ typedef struct SaveProfile {
                                 //          GM_vDisableCaddieTips): CTIP_ShowCaddieTip only shows
                                 //          short tips
     SavedRound aSavedRound[NUM_SAVED_ROUNDS];   // 0x05230
-    GolferRecord createdGolfer; // 0x05380  the created golfer's record (FE_spGetGolfer: golfers
+    GolferData_t createdGolfer; // 0x05380  the created golfer's record (FE_spGetGolfer: golfers
                                 //          from FIRST_CREATED_GOLFER on are read here)
     u8   aUnread[0x54C2 - 0x54C0]; // 0x054C0
     // The created golfer kept in this slot (golfer FIRST_CREATED_GOLFER + the slot), copied into

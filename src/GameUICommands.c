@@ -489,7 +489,7 @@ static u8 IG_IsControllerInPlay(int nController) {
     }
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (((s8)GOLFERSTATE_GetCurrentState(i) != GS_WAIT || GM_GetModeType() == GM_SpeedGolfPoints_mode) &&
-            (nController == PLAYER(i)->nController || Player_IsCPU(i))) {
+            (nController == PLAYER(i)->Controller || PLR_IsAIPlayer(i))) {
             return 1;
         }
     }
@@ -521,18 +521,18 @@ static void GM_vGetPlayerName(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfer = gSession.nGolfer[pArgs[0].i];
 
     if (nGolfer >= FIRST_CREATED_GOLFER) {
-        strcpy(((MsgString*)pArgs[1].p)->pStr, gGolferTable[nGolfer].szLast);
+        strcpy(((MsgString*)pArgs[1].p)->pStr, gGolferTable[nGolfer].lname);
         return;
     }
-    if (strcmp(gPlayers[pArgs[0].i].golfer.szNick, "NA") != 0) {
-        strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].golfer.szNick);
+    if (strcmp(gPlayers[pArgs[0].i].data.nname, "NA") != 0) {
+        strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.nname);
         return;
     }
-    if (stricmp(gPlayers[pArgs[0].i].golfer.szLast, "the entertainer") == 0) {
+    if (stricmp(gPlayers[pArgs[0].i].data.lname, "the entertainer") == 0) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "CEDRIC");
         return;
     }
-    strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].golfer.szLast);
+    strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.lname);
 }
 
 // Message 152: GM_vGetPlayerName without the "CEDRIC" case; a last name longer than 10 letters is
@@ -542,20 +542,20 @@ static void GM_vGetPlayerShortName(MsgArg* pArgs, MsgArg* pResult) {
     char szName[32];
 
     if (nGolfer >= FIRST_CREATED_GOLFER) {
-        strcpy(((MsgString*)pArgs[1].p)->pStr, gGolferTable[nGolfer].szLast);
+        strcpy(((MsgString*)pArgs[1].p)->pStr, gGolferTable[nGolfer].lname);
         return;
     }
-    if (strcmp(gPlayers[pArgs[0].i].golfer.szNick, "NA") != 0) {
-        strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].golfer.szNick);
+    if (strcmp(gPlayers[pArgs[0].i].data.nname, "NA") != 0) {
+        strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.nname);
         return;
     }
-    if (strlen(gPlayers[pArgs[0].i].golfer.szLast) > 10) {
-        strcpy(szName, gPlayers[pArgs[0].i].golfer.szLast);
+    if (strlen(gPlayers[pArgs[0].i].data.lname) > 10) {
+        strcpy(szName, gPlayers[pArgs[0].i].data.lname);
         szName[4] = '\0';
         strcpy(((MsgString*)pArgs[1].p)->pStr, szName);
         return;
     }
-    strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].golfer.szLast);
+    strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.lname);
 }
 
 // Message 174: player pArgs[0]'s first name (a created golfer's from the golfer table) into the
@@ -564,10 +564,10 @@ static void GM_vGetPlayerFirstName(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfer = gSession.nGolfer[pArgs[0].i];
 
     if (nGolfer >= FIRST_CREATED_GOLFER) {
-        strcpy(((MsgString*)pArgs[1].p)->pStr, gGolferTable[nGolfer].szFirst);
+        strcpy(((MsgString*)pArgs[1].p)->pStr, gGolferTable[nGolfer].fname);
         return;
     }
-    strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].golfer.szFirst);
+    strcpy(((MsgString*)pArgs[1].p)->pStr, gPlayers[pArgs[0].i].data.fname);
 }
 
 // Message 3: player pArgs[0]'s strokes on hole pArgs[1] (0..17); "hole" 18 is the front nine, 19
@@ -582,12 +582,12 @@ static void GM_vGetPlayerHoleScore(MsgArg* pArgs, MsgArg* pResult) {
     } else if (GM_GetModeType() == GM_BestBall_mode) {
         pResult->i = GM_BestBallMode_GetTeamHoleScore((u8)pArgs[0].i, pArgs[1].i);
     } else {
-        pResult->i = gPlayers[pArgs[0].i].nStrokes[pArgs[1].i];
+        pResult->i = gPlayers[pArgs[0].i].strokes[pArgs[1].i];
     }
 }
 
 // Message 182: the same as GM_vGetPlayerHoleScore, but a single hole answers the mode's points on
-// it (nModePoints); the 18/19/20 totals are still strokes.
+// it (modepoints); the 18/19/20 totals are still strokes.
 static void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[1].i == 18) {
         pResult->i = GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
@@ -596,7 +596,7 @@ static void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
     } else if (pArgs[1].i == 20) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
     } else {
-        pResult->i = gPlayers[pArgs[0].i].nModePoints[pArgs[1].i];
+        pResult->i = gPlayers[pArgs[0].i].modepoints[pArgs[1].i];
     }
 }
 
@@ -614,9 +614,9 @@ static void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Game_GetCourse();
 }
 
-// Message 5: the current hole, 0..17 in the round (Game_CurHoleIndex).
+// Message 5: the current hole, 0..17 in the round (GM_GetCurrentHoleIndex).
 static void GM_vGetCurrentHoleIndex(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = Game_CurHoleIndex();
+    pResult->i = GM_GetCurrentHoleIndex();
 }
 
 // Message 6: the player whose turn it is (gCurrentPlayer); in mode 26 (two-player long drive) the
@@ -764,10 +764,10 @@ static void GM_vGetElapsedTimeSeconds(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetElapsedHoleTime();
 }
 
-// Message 24: player pArgs[0]'s mode points on hole pArgs[1] (nModePoints; in match play 1 = hole
+// Message 24: player pArgs[0]'s mode points on hole pArgs[1] (modepoints; in match play 1 = hole
 // won).
 static void GM_vGetNumberMatchWins(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nModePoints[pArgs[1].i];
+    pResult->i = gPlayers[pArgs[0].i].modepoints[pArgs[1].i];
 }
 
 // Message 25: restart the hole: replay off, event 2 for the player up, GM_RestartHole; a PlayNow
@@ -791,11 +791,11 @@ static void GM_vIGMessage131_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 26: the money in player pArgs[0]'s save profile (nCurrentCash), 0 when the profile is not active.
 static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
-    if (gpSaveData[gPlayers[pArgs[0].i].nIndex].bActive != 1) {
+    if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
         pResult->i = 0;
         return;
     }
-    pResult->i = gpSaveData[gPlayers[pArgs[0].i].nIndex].nCurrentCash;
+    pResult->i = gpSaveData[gPlayers[pArgs[0].i].PlayerID].nCurrentCash;
 }
 
 // Message 27: whether the post-shot camera is done with player pArgs[0] (1; always for players 5
@@ -815,14 +815,14 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     bPostShotCamDone = GolfCamera_IsPostShotCamDone(
-            ViewController_GetCameraControl(gPlayers[pArgs[0].i].nView[0]));
+            ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
     bCamTrackingPlayer = GolfCamera_IsCameraTrackingPlayer(
-            ViewController_GetCameraControl(gPlayers[pArgs[0].i].nView[0]));
-    bAnimPaused = fn_80062C1C(gPlayers[pArgs[0].i].pChar);
-    bNotReactionAnim = gPlayers[pArgs[0].i].pChar->nCurState != CHARANIM_REACTION &&
-                       gPlayers[pArgs[0].i].pChar->nCurState != CHARANIM_TAP_IN &&
-                       gPlayers[pArgs[0].i].pChar->nCurState != CHARANIM_REMOVE_BALL;
-    bAnimAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pChar) < gpCamTuning->fFadeTime;
+            ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
+    bAnimPaused = fn_80062C1C(gPlayers[pArgs[0].i].pCharacterAnim);
+    bNotReactionAnim = gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REACTION &&
+                       gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_TAP_IN &&
+                       gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REMOVE_BALL;
+    bAnimAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pCharacterAnim) < gpCamTuning->fFadeTime;
     if ((bPostShotCamDone && (!bCamTrackingPlayer || bAnimPaused || bAnimAlmostDone)) || bNotReactionAnim) {
         pResult->i = 1;
         return;
@@ -851,12 +851,12 @@ static void GM_vHoleSelected(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 30: the holes player pArgs[0] has won (match play).
 static void GM_vGetMatchWins(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nHolesWon;
+    pResult->i = gPlayers[pArgs[0].i].matchwins;
 }
 
-// Message 31: the skins player pArgs[0] has won (Player.nSkinsTotal).
+// Message 31: the skins player pArgs[0] has won (Player.skinwins).
 static void GM_vGetSkinWins(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nSkinsTotal;
+    pResult->i = gPlayers[pArgs[0].i].skinwins;
 }
 
 // Message 32: the game mode (GM_GetModeType).
@@ -970,7 +970,7 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetLiePercentage(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 100.0f *
                  (0.01f * (gPlayers[pArgs[0].i].ball.fLieModifier *
-                           Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
+                           PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL)) +
                   gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV);
 }
 
@@ -1012,7 +1012,7 @@ static void GM_vGetCurrentSkinNum(MsgArg* pArgs, MsgArg* pResult) {
 // (impactV_Modifier) times (100 - RECOVERY).
 static void GM_vGetLieModifier(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV_Modifier *
-                 (100.0f - Golfer_GetAttribute(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
+                 (100.0f - PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
 }
 
 // Message 41: player pArgs[0]'s score, as the mode counts it: in Stableford (18)
@@ -1036,14 +1036,14 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 42: player pArgs[0]'s score in round pArgs[1] of the event (the PGA TOUR, mode 23: from
-// the simulation; else Player.nRoundScore).
+// the simulation; else Player.roundscore).
 static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     switch (GM_GetModeType()) {
     case GM_PgaTour_mode:
         pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(pArgs[0].i, 0, pArgs[1].i);
         return;
     }
-    pResult->i = gPlayers[pArgs[0].i].nRoundScore[pArgs[1].i];
+    pResult->i = gPlayers[pArgs[0].i].roundscore[pArgs[1].i];
 }
 
 // Message 43: the PGA TOUR leaderboard: the name of the golfer on row pArgs[0], into the string
@@ -1118,7 +1118,7 @@ static void GM_vGetSpeedGolfHoleScore(MsgArg* pArgs, MsgArg* pResult) {
 // Message 53: the name of player pArgs[0]'s save profile into the string pArgs[1], or "User <n>"
 // when none is loaded in his slot.
 static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
-    int nSlot = gPlayers[pArgs[0].i].nIndex;
+    int nSlot = gPlayers[pArgs[0].i].PlayerID;
     char szName[32];
 
     if (gFEState.aLoaded[nSlot] == 0) {
@@ -1131,7 +1131,7 @@ static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 54: whether player pArgs[0] is a CPU (1 or 0).
 static void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
-    if (Player_IsCPU(pArgs[0].i)) {
+    if (PLR_IsAIPlayer(pArgs[0].i)) {
         pResult->i = 1;
         return;
     }
@@ -1141,7 +1141,7 @@ static void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
 // Message 55: the caddie's putt read for player pArgs[0]'s view (BreakLine_GetCaddyTipInfo): how far past or
 // short, and how far to the side, into the floats pArgs[1] and pArgs[2] point to.
 static void GM_vGetPuttHelp(MsgArg* pArgs, MsgArg* pResult) {
-    BreakLine_GetCaddyTipInfo(gPlayers[pArgs[0].i].nView[0], (f32*)pArgs[1].i, (f32*)pArgs[2].i);
+    BreakLine_GetCaddyTipInfo(gPlayers[pArgs[0].i].viewControllerID[0], (f32*)pArgs[1].i, (f32*)pArgs[2].i);
 }
 
 // A tournament entrant in a profile.
@@ -1422,8 +1422,8 @@ static void GM_vReportCaddieTipWindow(MsgArg* pArgs, MsgArg* pResult) {
 // profile's bCaddieTipsOff, when the profile is in use, and CTIP_ShowCaddieTip then shows only
 // short tips.
 static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
-    if (gpSaveData[gPlayers[gCurrentPlayer].nIndex].bActive != 0) {
-        gpSaveData[gPlayers[gCurrentPlayer].nIndex].bCaddieTipsOff = 1;
+    if (gpSaveData[gPlayers[gCurrentPlayer].PlayerID].bActive != 0) {
+        gpSaveData[gPlayers[gCurrentPlayer].PlayerID].bCaddieTipsOff = 1;
     }
 }
 
@@ -1597,9 +1597,9 @@ static void GM_vLessonsContinue(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseContinue();
 }
 
-// Who controls the player (CONTROLLER_CPU for the AI).
+// Who controls the player (PLR_CONTROLLER_AI_e for the AI).
 static void GM_vGetGolferController(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gPlayers[pArgs[0].i].nController;
+    pResult->i = gPlayers[pArgs[0].i].Controller;
 }
 
 // The HUD clock ran out (command 97): a target mode's timer (GameModeSkillZoneBase_TimerOut), else
@@ -1791,7 +1791,7 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].holeCollisions[Game_CurHoleIndex()];
+        pResult->i = gPlayers[pArgs[0].i].holeCollisions[GM_GetCurrentHoleIndex()];
         return;
     }
 }
@@ -1982,12 +1982,12 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gPlayers[pArgs[0].i].money.specialsMoneyThisCourse;
         return;
     case 16:
-        if (gpSaveData[gPlayers[pArgs[0].i].nIndex].bActive != 1) {
+        if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
             pResult->i = 0;
             return;
         }
         // fake match: the (int) keeps CW from reusing the first gPlayers index, as the original does
-        pResult->i = gpSaveData[gPlayers[pArgs[0].i].nIndex].nCurrentCash
+        pResult->i = gpSaveData[gPlayers[pArgs[0].i].PlayerID].nCurrentCash
                 - gPlayers[(int)pArgs[0].i].money.totalMoneyThisCourse;
         return;
     case 100:
@@ -2010,7 +2010,7 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         }
         break;
     case 101:
-        switch (gpGame->nPinSet[Game_CurHoleIndex()]) {
+        switch (gpGame->nPinSet[GM_GetCurrentHoleIndex()]) {
         case 0:
             pResult->i = 0;
             return;
@@ -2026,12 +2026,12 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         }
         break;
     case 103:
-        if (gpSaveData[gPlayers[pArgs[0].i].nIndex].bActive != 1) {
+        if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
             pResult->i = 0;
             return;
         }
         // nMult is the index into the whole multiplier table (23..28: the TOUR card group).
-        switch (gpSaveData[gPlayers[pArgs[0].i].nIndex].nTourCardLevel) {
+        switch (gpSaveData[gPlayers[pArgs[0].i].PlayerID].nTourCardLevel) {
         case 0:
         case 1:
             nMult = EARN_MULT_TOUR;
@@ -2056,11 +2056,11 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gEarningsTable.aMult[nMult];
         return;
     case 104:
-        if (gpSaveData[gPlayers[pArgs[0].i].nIndex].bActive != 1) {
+        if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
             pResult->i = 0;
             return;
         }
-        switch (gpSaveData[gPlayers[pArgs[0].i].nIndex].nTourCardLevel) {
+        switch (gpSaveData[gPlayers[pArgs[0].i].PlayerID].nTourCardLevel) {
         case 0:
         case 1:
             nMult = 1;
@@ -2256,7 +2256,7 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
-        if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
+        if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
             return;
         }
@@ -2302,7 +2302,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    if (gpGame->nCurCourse == 7 || Game_CurHoleIndex() >= 15) {
+    if (gpGame->nCurCourse == 7 || GM_GetCurrentHoleIndex() >= 15) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "Sherwood CC");
         return;
     }
@@ -2421,9 +2421,9 @@ static void IG_vPlayTextFall(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_TextFall();
 }
 
-// Command 161: whether player pArgs[0] missed the cut (Player.bPlayerCut).
+// Command 161: whether player pArgs[0] missed the cut (Player.playercut).
 static void GM_vGetPlayerCut(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].bPlayerCut != 0) {
+    if (gPlayers[pArgs[0].i].playercut != 0) {
         pResult->i = 1;
         return;
     }
@@ -2527,12 +2527,12 @@ static void GM_vIGMessage175_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 176: how many clubs player pArgs[0] has in the bag.
 static void GM_vGetNumberClubs(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = Bag_CountClubs(pArgs[0].i);
+    pResult->i = PLR_CountClubs(pArgs[0].i);
 }
 
 // Command 177: whether club pArgs[1] is in player pArgs[0]'s bag.
 static void GM_vGetClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
-    if (Bag_HasClub(pArgs[0].i, pArgs[1].i)) {
+    if (PLR_HasClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
         return;
     }
@@ -2555,7 +2555,7 @@ static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
 // a hole load is requested (HoleLoader_QueueNextHole) and the view's camera script goes back to 0.
 // The result is always 0.
 static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
-    View* pView = ViewController_GetCameraControl(gPlayers[0].nView[0]);
+    View* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
     f32 vZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     pResult->i = 0;
@@ -2953,7 +2953,7 @@ static void IG_vGetCurrentPlayerNumberStrokes(MsgArg* pArgs, MsgArg* pResult) {
     } else if (pArgs[1].i == 20) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
     } else {
-        pResult->i = gPlayers[pArgs[0].i].nStrokes[pArgs[1].i];
+        pResult->i = gPlayers[pArgs[0].i].strokes[pArgs[1].i];
     }
 }
 

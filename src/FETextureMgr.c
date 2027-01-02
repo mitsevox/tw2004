@@ -110,7 +110,7 @@ void FEtm_StreamLoadScreen(void) {
         case 12: nFile = 9;  break;     // The Highlands
         case 13: nFile = 10; break;     // TPC of Scottsdale
         case COURSE_SAINTANDREWS: nFile = 11; break;
-        case 14: nFile = 12; break;     // Torrey Pines
+        case COURSE_TORREY_PINES: nFile = 12; break;
         case 9:  nFile = 13; break;     // The Predator
         case COURSE_PENGUIN_FALLS: nFile = 20; break;
         case 5:  nFile = 22; break;     // Bethpage Black

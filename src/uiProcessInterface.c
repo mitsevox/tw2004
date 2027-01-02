@@ -230,7 +230,7 @@ static void UI_ReadControllers(void) {
     if (gSession.nGameType >= GAMESTATE_IG_SETUP && gSession.nGameType <= GAMESTATE_IG_SHUTDOWN
         && gSession.nPaused == 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            pView = ViewController_GetCameraControl(gPlayers[i].nView[0]);
+            pView = ViewController_GetCameraControl(gPlayers[i].viewControllerID[0]);
             if ((CameraController_IsFadeOn(pView) || pView->script.nFade == CAMFADE_HOLD)
                 && pView->nCurCamera != 0x15) {
                 return;

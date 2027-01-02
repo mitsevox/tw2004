@@ -84,7 +84,7 @@ void REPLAY_RecordStop(void);
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
 void Signature_CheckFile(void);                 // GoSignature.c: waits for the disc's signature file
 int  Game_GetCourse(void);
-int  Game_CurHoleIndex(void);           // 0..17 in the round (ai_brain.c)
+int  GM_GetCurrentHoleIndex(void);      // 0..17 in the round (ai_brain.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (AI_Core.c)
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------
@@ -505,6 +505,7 @@ void GameEffects_SpinWindowDone(int nPlayer);
 void GameEffects_UpdateGameEffects(int nPlayer);
 void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
 u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c: the letterbox is up
+u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
 void GameEffects_SendMessage50(void);
@@ -1064,7 +1065,7 @@ u8   GameModeStroke_GoToPlayoff(u8 predict);
 // GetHonors' tee-order sort (GameMode_Stroke.c, GameMode_Stableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.
 static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, s32 nScore) {
-    if (gPlayers[nPlayer].nStrokes[nHole] == nScore) {
+    if (gPlayers[nPlayer].strokes[nHole] == nScore) {
         aList[*pnCount] = nPlayer;
         (*pnCount)++;
     }

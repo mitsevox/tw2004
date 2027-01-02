@@ -128,7 +128,7 @@ static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
     int n;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] != 0) {
             bFirst = 0;
         }
     }
@@ -211,10 +211,11 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                 }
                 if (!gSession.bReplay) {
                     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                                 gPlayers[nPlayer].ball.vPrev, &x, &y,
                                 0);
-                    RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                    RC_vCoordPrimitiveToFrame(
+                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                                               &x, &y);
                     GameMsg_Send5Ints(0x33, gHorseShotPoints, SCREEN_WIDTH * x, SCREEN_HEIGHT * y, nSurface,
                                       1);

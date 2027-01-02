@@ -357,7 +357,7 @@ void fn_800A2FFC(int nPlayer, int bOn) {
     }
     pDef = &gPsBallFxEmitterParams[10];
     Vec3Copy(vPos, pDef->vPos);
-    nView = gPlayers[nPlayer].nView[0];
+    nView = gPlayers[nPlayer].viewControllerID[0];
     gpPsBallFxState->pBallTrailEmitter[nView] = fn_80099758(pDef);
     if (gpPsBallFxState->pBallTrailEmitter[nView] != NULL) {
         fn_80099EA4(gpPsBallFxState->pBallTrailEmitter[nView]);
@@ -448,7 +448,7 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
             return;
         }
         if (pSurface->lieID == SURFCLASS_SAND_e) {
-            gPlayers[nPlayer].bBunkerThisShot = 1;
+            gPlayers[nPlayer].hitSandThisShot = 1;
         }
         if (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e) {
             gPlayers[nPlayer].hitWaterThisShot = 1;
@@ -666,7 +666,7 @@ void PsBallFx_Draw(void) {
 // Start emitter 15 at pPos for nPlayer's view, drifting with a tenth of the wind.
 void fn_800A3CB0(f32* pPos, int nPlayer) {
     f32 vWind[4];
-    int nView = gPlayers[nPlayer].nView[0];
+    int nView = gPlayers[nPlayer].viewControllerID[0];
 
     Wind_GetPhysicsWindVelocity(vWind);
     LLMath_Scale(0.1f, vWind, vWind);
@@ -680,7 +680,7 @@ void fn_800A3CB0(f32* pPos, int nPlayer) {
 
 // Move the emitter of nPlayer's view to pPos.
 void fn_800A3D6C(f32* pPos, int nPlayer) {
-    int nView = gPlayers[nPlayer].nView[0];
+    int nView = gPlayers[nPlayer].viewControllerID[0];
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL
         && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & 0x20000)) {
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.vPos);
@@ -689,7 +689,7 @@ void fn_800A3D6C(f32* pPos, int nPlayer) {
 }
 
 void fn_800A3DF4(int nPlayer) {
-    PsEmitter* pEmitter = gpPsBallFxState->pGrassSprinkleEmitter[gPlayers[nPlayer].nView[0]];
+    PsEmitter* pEmitter = gpPsBallFxState->pGrassSprinkleEmitter[gPlayers[nPlayer].viewControllerID[0]];
     if (pEmitter != NULL && (pEmitter->params.uFlags & 0x20000)) {
         pEmitter->nEmitted = 1000000;
     }

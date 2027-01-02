@@ -43,7 +43,7 @@ u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
 f32            gSlot0BankShare;
 u32            gAnimLibClearedInMenus;
-char (*gLastReactionClips)[2][8][6][16];
+char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];
 u32            gLentBankAramSizes[2];
 u32            gLentBankAram[2];
 s16*           gBuildClubNode;
@@ -62,7 +62,7 @@ u8             gSlotsDoubleBuffered;
 void* AnimLib_FindByName(AnimLib* pLib, const char* pName) {
     int i;
     for (i = 0; i < pLib->nClips; i++) {
-        if (pLib->ppClips[i] != NULL && strcmp(((Clip*)pLib->ppClips[i])->name, pName) == 0) {
+        if (pLib->ppClips[i] != NULL && strcmp(((TSkeletonAnimation*)pLib->ppClips[i])->szName, pName) == 0) {
             return pLib->ppClips[i];
         }
     }
@@ -106,14 +106,14 @@ void SKALIB_InitModule(void) {
     gLastReactionClips =
         Circular_MemAllocFunc(4 * sizeof(*gLastReactionClips), MEMTYPE_LOW, 0, "skalib.c", 508);
     Mem_set(gLastReactionClips, 0, 4 * sizeof(*gLastReactionClips));
-    gSKAAram8BitFrame = gSkaFrame2Space;
-    gSKAAram8BitFrame = (u8*)((((uptr)gSKAAram8BitFrame >> 5) + 1) << 5);
-    gSKAAram16BitFrame = gSkaFrame1Space;
-    gSKAAram16BitFrame = (u8*)((((uptr)gSKAAram16BitFrame >> 5) + 1) << 5);
-    gSKAAramRanges = gSkaRangeSpace;
-    gSKAAramRanges = (u8*)((((uptr)gSKAAramRanges >> 5) + 1) << 5);
-    gSKAAramKeys = gSkaKeySpace;
-    gSKAAramKeys = (u8*)((((uptr)gSKAAramKeys >> 5) + 1) << 5);
+    gpSKAAram8BitFrame = gSkaFrame2Space;
+    gpSKAAram8BitFrame = (u8*)((((uptr)gpSKAAram8BitFrame >> 5) + 1) << 5);
+    gpSKAAram16BitFrame = gSkaFrame1Space;
+    gpSKAAram16BitFrame = (u8*)((((uptr)gpSKAAram16BitFrame >> 5) + 1) << 5);
+    gpSKAAramRanges = gSkaRangeSpace;
+    gpSKAAramRanges = (u8*)((((uptr)gpSKAAramRanges >> 5) + 1) << 5);
+    gpSKAAramKeys = gSkaKeySpace;
+    gpSKAAramKeys = (u8*)((((uptr)gpSKAAramKeys >> 5) + 1) << 5);
 }
 
 static void ClipBank_Free(ClipBank* pBank);
@@ -172,12 +172,12 @@ void AnimLib_Free(AnimLib* pLib) {
 // Frees a bank, and the ARAM of any of its clips that live there.
 static void ClipBank_Free(ClipBank* pBank) {
     u32   i;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     for (i = 0; i < pBank->nClips; i++) {
         pClip = pBank->ppClips[i];
-        if (pClip != NULL && (pClip->uFlags & 4)) {
-            GoARAM_Free(pClip->uAram);
+        if (pClip != NULL && (pClip->uFlags & SKA_IN_ARAM)) {
+            GoARAM_Free((uptr)pClip->p16BitFrames);
         }
     }
     if (pBank->pFile != NULL) {
@@ -250,7 +250,7 @@ static int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* p
         pLeafB = fn_80021F50_Read(pB, pGroupB, 0);
         nRet = pfn(pA, pB, pLeafA, pLeafB, pCtx, 1, nGroup);
         if (nRet > 0) return nRet;
-        for (nStyle = 0; nStyle < 8; nStyle++) {
+        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
             gWalkStyle = nStyle;
             gWalkClub = -1;
             pStyleA = fn_80021F50_Read(pA, pGroupA, 1 + nStyle);
@@ -847,7 +847,7 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
         } else {
             gBuildGroupNode[0] = -1;
         }
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < SKAEMOTION_NUM; i++) {
             gBuildGroupNode[1 + i] = -1;
         }
         break;
@@ -1385,7 +1385,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
     LibOverlay* pOv;
     ClipBank*   pBank;
     AnimLib*    pSrc;
-    Clip*       pHdr;
+    TSkeletonAnimation* pHdr;
     u32         uAram;
     u32         nStride1;
     u32         nStride2;
@@ -1442,7 +1442,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
         u32 aPad[4] = {0, 0, 0, 0};
 
         pBank = gClipBanks[k];
-        pHdr  = (Clip*)pSlot->pEnd;
+        pHdr  = (TSkeletonAnimation*)pSlot->pEnd;
         for (i = 0; i < pSrc->nRecords; i++) {
             s32 n50Al;
 
@@ -1452,14 +1452,15 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             // a clip of an overlay library ('SAL '/'SAC ') is little-endian on disc
             SKA_SwapClip(pData + (uptr)pSrc->pRecords[i].pClip);
             pClipSrc = pData + (uptr)pSrc->pRecords[i].pClip;
-            nHdr     = ((Clip*)pClipSrc)->pTracks - pClipSrc;
+            nHdr     = (u8*)((TSkeletonAnimation*)pClipSrc)->pTracks - pClipSrc;
             Mem_cpy(pHdr, pClipSrc, nHdr);
             nCopied = nHdr;
             pOut    = (u8*)pHdr + nHdr;
-            if (((Clip*)pClipSrc)->nTrackBytes != 0) {
-                Mem_cpy(pOut, ((Clip*)pClipSrc)->pTracks, ((Clip*)pClipSrc)->nTrackBytes);
-                pOut += ((Clip*)pClipSrc)->nTrackBytes;
-                nCopied = nHdr + ((Clip*)pClipSrc)->nTrackBytes;
+            if (((TSkeletonAnimation*)pClipSrc)->nTrackBytes != 0) {
+                Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->pTracks,
+                        ((TSkeletonAnimation*)pClipSrc)->nTrackBytes);
+                pOut += ((TSkeletonAnimation*)pClipSrc)->nTrackBytes;
+                nCopied = nHdr + ((TSkeletonAnimation*)pClipSrc)->nTrackBytes;
             }
             uPad = 16 - ((uptr)pOut & 15);
             if (uPad == 16) {
@@ -1470,12 +1471,13 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
                 pOut += uPad;
                 nCopied += uPad;
             }
-            n = ((Clip*)pClipSrc)->nFixedRotBytes + ((Clip*)pClipSrc)->nBaseAngleBytes;
-            Mem_cpy(pOut, (u8*)((Clip*)pClipSrc)->uAram - n, n);
+            n = ((TSkeletonAnimation*)pClipSrc)->nFixedRotBytes +
+                ((TSkeletonAnimation*)pClipSrc)->nBaseAngleBytes;
+            Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->p16BitFrames - n, n);
             pOut += n;
             nCopied += n;
-            if (((Clip*)pClipSrc)->nMtaLibBytes != 0) {
-                Mem_cpy(pOut, ((Clip*)pClipSrc)->pMtaLib, pHdr->nMtaLibBytes);
+            if (((TSkeletonAnimation*)pClipSrc)->nMtaLibBytes != 0) {
+                Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->pMtaLib, pHdr->nMtaLibBytes);
                 pHdr->pMtaLib = (MtaLib*)pOut;
                 pOut += pHdr->nMtaLibBytes;
                 nCopied += pHdr->nMtaLibBytes;
@@ -1483,12 +1485,12 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
                 pHdr->pMtaLib = NULL;
             }
             n = (pHdr->nTracks * 2 + 31) / 32 * 4;
-            Mem_cpy(pOut, ((Clip*)pClipSrc)->p8BitAxes, n);
-            pHdr->p8BitAxes = pOut;
+            Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->p8BitAxes, n);
+            pHdr->p8BitAxes = (u32*)pOut;
             pOut += n;
             nCopied += n;
-            Mem_cpy(pOut, ((Clip*)pClipSrc)->p16BitAxes, n);
-            pHdr->p16BitAxes = pOut;
+            Mem_cpy(pOut, ((TSkeletonAnimation*)pClipSrc)->p16BitAxes, n);
+            pHdr->p16BitAxes = (u32*)pOut;
             nCopied += n;
             // fake match: the four sizes are rounded up to 32 through one u32 scratch, tested and
             // rounded from the size itself (a local per size, or rounding the local in place, gives
@@ -1503,8 +1505,8 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
                 uAl = ((pHdr->n8BitStride >> 5) + 1) << 5;
             }
             nStride2   = uAl;
-            pSrc1      = (u8*)((Clip*)pClipSrc)->uAram;
-            pSrc2      = ((Clip*)pClipSrc)->p8BitFrames;
+            pSrc1      = ((TSkeletonAnimation*)pClipSrc)->p16BitFrames;
+            pSrc2      = ((TSkeletonAnimation*)pClipSrc)->p8BitFrames;
             pHdr->n16BitBytes = nStride1 * pHdr->nFrames;
             pHdr->n8BitBytes = nStride2 * pHdr->nFrames;
             nSize      = pHdr->n16BitBytes + pHdr->n8BitBytes;
@@ -1524,16 +1526,16 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             uAramStart = uAram;
             if (pHdr->n16BitBytes != 0) {
                 for (f = 0; f < pHdr->nFrames; f++) {
-                    Mem_cpy(gSKAAram16BitFrame, pSrc1, pHdr->n16BitStride * 2);
-                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAram16BitFrame, uAram, nStride1));
+                    Mem_cpy(gpSKAAram16BitFrame, pSrc1, pHdr->n16BitStride * 2);
+                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAram16BitFrame, uAram, nStride1));
                     uAram += nStride1;
                     pSrc1 += pHdr->n16BitStride * 2;
                 }
             }
             if (pHdr->n8BitBytes != 0) {
                 for (f = 0; f < pHdr->nFrames; f++) {
-                    Mem_cpy(gSKAAram8BitFrame, pSrc2, pHdr->n8BitStride);
-                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAram8BitFrame, uAram, nStride2));
+                    Mem_cpy(gpSKAAram8BitFrame, pSrc2, pHdr->n8BitStride);
+                    GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAram8BitFrame, uAram, nStride2));
                     uAram += nStride2;
                     pSrc2 += pHdr->n8BitStride;
                 }
@@ -1543,19 +1545,19 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
             pHdr->n16BitStride = (s32)nStride1 / 2;
             pHdr->n8BitStride = nStride2;
             if (n50 != 0) {
-                Mem_cpy(gSKAAramRanges, ((Clip*)pClipSrc)->pRanges, pHdr->nRangeBytes);
-                GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAramRanges, uAram, n50Al));
+                Mem_cpy(gpSKAAramRanges, ((TSkeletonAnimation*)pClipSrc)->pRanges, pHdr->nRangeBytes);
+                GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAramRanges, uAram, n50Al));
                 uAram += n50Al;
             }
             pHdr->nRangeBytes = n50Al;
             if (n4C != 0) {
-                Mem_cpy(gSKAAramKeys, ((Clip*)pClipSrc)->pKeys, pHdr->nKeyBytes);
-                GoARAM_WaitTransfer(GoARAM_CopyToAram(gSKAAramKeys, uAram, n4CAl));
+                Mem_cpy(gpSKAAramKeys, ((TSkeletonAnimation*)pClipSrc)->pKeys, pHdr->nKeyBytes);
+                GoARAM_WaitTransfer(GoARAM_CopyToAram(gpSKAAramKeys, uAram, n4CAl));
             }
             pHdr->nKeyBytes = n4CAl;
             SKA_PatchMemory(pHdr, uAramStart);
             pBank->uId += nCopied;
-            pHdr = (Clip*)((u8*)pHdr + nCopied);
+            pHdr = (TSkeletonAnimation*)((u8*)pHdr + nCopied);
             gClipBankStats[k].nUnreadCopiedBytes += nCopied;
             pSrc->pRecords[i].pClip = pBank->ppClips[pSlot->nCopied];
             pSrc->pRecords[i].uFlags |= 8;
@@ -1601,7 +1603,7 @@ s32 AnimLib_MergeOverlay(u8* pData, int nSlot) {
                     if (bFound) break;
                     pSlot = &gLibSlots[k];
                     for (o = 0; o < pSlot->nOverlays; o++) {
-                        if (pSlot->overlays[o].pChar == gPlayers[p].pChar) {
+                        if (pSlot->overlays[o].pChar == gPlayers[p].pCharacterAnim) {
                             bFound = 1;
                             break;
                         }
@@ -1714,13 +1716,13 @@ void AnimLib_ReloadSlot(void) {
     LibSlot*    pSlot;
     int         j;
     LibOverlay* pOv;
-    Clip*       pClip;
+    TSkeletonAnimation* pClip;
     AnimLib*    pLib;
 
     for (i = 0; i < gClipBanks[nSlot]->nClips; i++) {
         pClip = gClipBanks[nSlot]->ppClips[i];
-        if (pClip != NULL && (pClip->uFlags & 4)) {
-            GoARAM_Free(pClip->uAram);
+        if (pClip != NULL && (pClip->uFlags & SKA_IN_ARAM)) {
+            GoARAM_Free((uptr)pClip->p16BitFrames);
         }
     }
     pSlot = &gLibSlots[nSlot];
@@ -1742,12 +1744,13 @@ void AnimLib_ReloadSlot(void) {
     AnimLib_PlanBank(nSlot);
 }
 
-// The clips of a library for an animation group (0..20), style (0..7), club class (0..5) and key
+// The clips of a library for an animation group (0..20), style (eSkaEmotionState), club class (0..5) and key
 // (0..10): returns the leaf's first entry in ppClips, with its clip count in *pCount, its played
 // mask in *ppUsed and its first index in *pFirst (each when given). A missing style tries style 0;
 // a missing group, style or club falls back to the group's default leaf, then the library's, and
-// sets flag 1 in *pFlags; a missing key falls back to the club's default leaf, then the group's,
-// then the library's, and sets flag 2. NULL for arguments out of range or when no default is left.
+// sets ANIMLIB_NO_CLIPS in *pFlags; a missing key falls back to the club's default leaf, then the group's,
+// then the library's, and sets ANIMLIB_NO_KEY_CLIPS. NULL for arguments out of range or when no
+// default is left.
 void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
                     u32* pFlags, u32** ppUsed, s32* pFirst) {
     s16* pNode;
@@ -1758,21 +1761,21 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
     if (ppUsed != NULL) {
         *ppUsed = NULL;
     }
-    if (nGroup >= 0 && nGroup < 21 && nStyle >= 0 && nStyle < 8 && nClub >= 0 && nClub < 6 && nKey >= 0 &&
-        nKey < 11) {
+    if (nGroup >= 0 && nGroup < 21 && nStyle >= 0 && nStyle < SKAEMOTION_NUM &&
+        nClub >= 0 && nClub < 6 && nKey >= 0 && nKey < 11) {
         *pCount = 1;
         nOff = pLib->groups[nGroup];
         if (nOff < 0) {
-            *pFlags |= 1;
+            *pFlags |= ANIMLIB_NO_CLIPS;
             nOff = pLib->nDefault;
         } else {
             pNode = (s16*)(pLib->pTree + nOff);
             nOff  = pNode[1 + nStyle];
-            if (nOff < 0 && nStyle != 0) {
+            if (nOff < 0 && nStyle != SKAEMOTION_NEUTRAL) {
                 nOff = pNode[1];
             }
             if (nOff < 0) {
-                *pFlags |= 1;
+                *pFlags |= ANIMLIB_NO_CLIPS;
                 nOff = pNode[0];
                 if (nOff < 0) {
                     nOff = pLib->nDefault;
@@ -1781,7 +1784,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
             } else {
                 nOff = *(s16*)(pLib->pTree + nOff + nClub * 2);
                 if (nOff < 0) {
-                    *pFlags |= 1;
+                    *pFlags |= ANIMLIB_NO_CLIPS;
                     nOff = pNode[0];
                     if (nOff < 0) {
                         nOff = pLib->nDefault;
@@ -1791,7 +1794,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
                     pClub = (s16*)(pLib->pTree + nOff);
                     nOff  = pClub[2 + nKey];
                     if (nOff < 0) {
-                        *pFlags |= 2;
+                        *pFlags |= ANIMLIB_NO_KEY_CLIPS;
                         nOff = pClub[1];
                         if (nOff < 0) {
                             nOff = pNode[0];
@@ -1867,7 +1870,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
     void*  pClip;
 
     AnimLib_Find(pLib, nGroup, nStyle, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
-    if (AnimStream_IsStreamed(nGroup, nStyle, nClub, (*pFlags & 2) ? -1 : nKey)) {
+    if (AnimStream_IsStreamed(nGroup, nStyle, nClub, (*pFlags & ANIMLIB_NO_KEY_CLIPS) ? -1 : nKey)) {
         pClip = AnimStream_GetClip(nPlayer, nGroup, nStyle, nClub);
         if (pClip != NULL) return pClip;
     }
@@ -1877,7 +1880,8 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
             if (pName == NULL) {
                 pSlot = NULL;
                 nPick = AnimLib_RandomIndex(*pUsed, nCount);
-                if (nCount > 1 && AnimLib_WasLastPlayed(nPlayer, ((Clip*)ppClips[nPick])->name, &pSlot,
+                if (nCount > 1
+                    && AnimLib_WasLastPlayed(nPlayer, ((TSkeletonAnimation*)ppClips[nPick])->szName, &pSlot,
                                                         nGroup, nStyle, nClub)) {
                     if (++nPick >= nCount) {
                         nPick = 0;
@@ -1902,7 +1906,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
                         }
                     }
                     if (pSlot != NULL) {
-                        strcpy(pSlot, ((Clip*)ppClips[nPick])->name);
+                        strcpy(pSlot, ((TSkeletonAnimation*)ppClips[nPick])->szName);
                     }
                     *pUsed |= uUsed;
                 }
@@ -1984,7 +1988,7 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
         if (pNode[0] >= 0) {
             AnimLib_SwapLeaf(pSrc + pNode[0], pDst + pNode[0]);
         }
-        for (nStyle = 0; nStyle < 8; nStyle++) {
+        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
             nOff = pNode[1 + nStyle];
             if (nOff <= 0) continue;
             pStyle = (s16*)(pDst + nOff);
@@ -2342,11 +2346,11 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
 // Puts player n's custom animations (SaveProfile.choices, chosen in Create-A-Player) in place of the
 // overlay's own: two of the reactions to a putt, and the swing with the driver and the fairway woods.
 static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, 7, -1,
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_BEST, -1,
                                gpSaveData[n].choices.aGoodPuttAnims[0], gpSaveData[n].choices.nGoodPuttAnims);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, 1, -1,
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_VERY_BAD, -1,
                                gpSaveData[n].choices.aBadPuttAnims[0], gpSaveData[n].choices.nBadPuttAnims);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, 0, 0,
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, SKAEMOTION_NEUTRAL, 0,
                                gpSaveData[n].choices.szSwingAnim, gpSaveData[n].choices.nSwingAnims);
 }
 

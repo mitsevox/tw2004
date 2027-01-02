@@ -1,5 +1,6 @@
 file	state	commit	reviewer
 AI_Core.c	done	b95df6aa	claude-review
+AnimBlender.c	done	8f7eaf89	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
@@ -9,9 +10,7 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
-CharAnim.c	open		
 CharSliders.c	done	5c42e219	claude-review
-Code8002DB80.c	open		
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
@@ -71,6 +70,7 @@ GameMode_SkillZoneTimed.c	open
 GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
+GamePlayer.c	done	0b1b9a1a	claude-review
 GameRound.c	open		
 GameUI.c	open		
 GameUICommands.c	open		
@@ -206,12 +206,12 @@ UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	done	c0e2ffa0	claude-review
-ai_brain.c	open		
-animblender.c	open		
+ai_brain.c	done	221ee4d8	claude-review
 char.c	open		
 char_skin.c	done	57a8c291	claude-review
+char_state.c	done	a7ab4f58	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
-emotion.c	open		
+emotion.c	done	fa8a22df	claude-review
 event.c	open		
 fe_craputils.c	done	9b39ea5d	claude-review
 fe_stats.c	done	1d600d1f	claude-review
@@ -229,17 +229,17 @@ hlaudtrack.c	done	41931745	claude-review
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
 hlaudvoice.c	done	603f76ea	claude-review
-hwsBurn.c	open		
+hwsBurn.c	done	3d239c4e	claude-review
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
 hwsOverride_Gc.c	done	8d9e66aa	claude-review
-hwsRender_Gc.c	open		
+hwsRender_Gc.c	done	9f0238a1	claude-review
 maddec.c	open		
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review
 mtalib.c	done	a75d7ec7	claude-review
 rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	open		
-ska_shared.c	open		
+ska_shared.c	done	966dcf8e	claude-review
 skalib.c	open		
 startUp.c	open		
 stateFunc.c	open		

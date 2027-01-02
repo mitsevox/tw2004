@@ -76,7 +76,8 @@ u8 ComicCam_UpdateComicCam(View* pCameraController, int ePlayerID, f32 fTimeStep
     VM_SViewport* viewport_p;
     sComicCamFrame* curFrame = &gpComicCam->aPanels[gpComicCam->nPanel];
 
-    viewport_p = RC_spGetRenderCtxViewport(ViewController_GetRenderContext(gPlayers[ePlayerID].nView[0]));
+    viewport_p = RC_spGetRenderCtxViewport(
+        ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0]));
     if (gSession.nPaused != 0) {
         gpComicCam->nBackdropFrames = -2;
     }
@@ -202,14 +203,14 @@ static void ComicCam_ModeSpecificUpdate(sComicCamFrame* curFrame, VM_SViewport* 
 static u8 ComicCam_IsFrameOver(sComicCamFrame* curFrame, int ePlayerID) {
     switch (curFrame->nEndEvent) {
     case COMICCAM_EVENT_SWING_TOP:
-        if (Character_GetTagTime(gPlayers[ePlayerID].pChar, SKATAG_SWING_TOP) <
-            gPlayers[ePlayerID].pChar->fAnimTime) {
+        if (Character_GetTagTime(gPlayers[ePlayerID].pCharacterAnim, SKATAG_SWING_TOP) <
+            gPlayers[ePlayerID].pCharacterAnim->anim.fTime) {
             return 1;
         }
         return 0;
     case COMICCAM_EVENT_BALL_HIT:
-        if (Character_GetTagTime(gPlayers[ePlayerID].pChar, SKATAG_BALL_HIT) <
-            gPlayers[ePlayerID].pChar->fAnimTime) {
+        if (Character_GetTagTime(gPlayers[ePlayerID].pCharacterAnim, SKATAG_BALL_HIT) <
+            gPlayers[ePlayerID].pCharacterAnim->anim.fTime) {
             return 1;
         }
         return 0;
@@ -419,8 +420,8 @@ static u8 ComicCam_IsComicCamOver(VM_SViewport* viewport_p, int ePlayerID) {
     case COMICCAM_3SCREEN:
         return gpComicCam->bDone != 0;
     case COMICCAM_9SCREEN_RAPID:
-        if (0.5f + Character_GetTagTime(gPlayers[ePlayerID].pChar, SKATAG_BALL_HIT) <
-            gPlayers[ePlayerID].pChar->fAnimTime) {
+        if (0.5f + Character_GetTagTime(gPlayers[ePlayerID].pCharacterAnim, SKATAG_BALL_HIT) <
+            gPlayers[ePlayerID].pCharacterAnim->anim.fTime) {
             if (0.0f == viewport_p->fLeft && 0.0f == viewport_p->fTop && 1.0f == viewport_p->fWidth
                 && 1.0f == viewport_p->fHeight) {
                 return 1;
@@ -493,8 +494,8 @@ static void ComicCam_CheckForCameraSwitch(View* pCameraController, int ePlayerID
 // Has the comic camera's golfer hit the ball? Until then GameEffects_AdjustTimeRate slows the game to
 // three quarters of its speed.
 u8 ComicCam_HasBallBeenHit(void) {
-    if (Character_GetTagTime(gPlayers[gpComicCam->nPlayer].pChar, SKATAG_BALL_HIT) <
-        gPlayers[gpComicCam->nPlayer].pChar->fAnimTime) {
+    if (Character_GetTagTime(gPlayers[gpComicCam->nPlayer].pCharacterAnim, SKATAG_BALL_HIT) <
+        gPlayers[gpComicCam->nPlayer].pCharacterAnim->anim.fTime) {
         return 1;
     }
     return 0;

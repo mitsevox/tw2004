@@ -425,7 +425,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
 
 // A landing: a player's ball fires 0x25 on part of a tree, then 0x26 on the flagstick
 // (SURFACE_FLAGSTICK), 0x24 on an object, 0x23 on the ground; a look-ahead ball's first landing
-// (Player.ballBefore) tells its player (0x49).
+// (Player.estimatedBall) tells its player (0x49).
 #define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                 \
     if ((pBall)->nPlayer >= 0) {                                                                   \
         if ((pSurface)->flags & MATERIAL_TREE) {                                                   \
@@ -441,7 +441,7 @@ static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
     } else if ((pBall)->nCollideCount == 0) {                                                                \
         int nOwner;                                                                                \
         for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                    \
-            if ((pBall) == &PLAYER(nOwner)->ballBefore) break;                                     \
+            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                     \
         }                                                                                          \
         EVENT_Trigger(nOwner, 0x49, (pBall), 1);                                                     \
     }
@@ -692,7 +692,7 @@ static f32 Physics_GetFeetAngle_ForwardBackward(Ball* pBall, f32 fAim, f32* pNor
 //   and turns pA into the spin axis;
 // - a sidehill lie (Physics_GetFeetAngle_RightLeft, +-44 degrees) turns that axis by 0.2 of the
 // slope - not for
-//   slot 4 or a perfect shot;
+//   the phantom or a perfect shot;
 // - the lie (sand 6/7/8, rough 3/4) or the surface sets how much of the speed survives and
 //   how much spin; the club step adds 1.25% of the loss back per step; a chip from lie 3..5
 //   loses another 0.1;
@@ -815,7 +815,7 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     Vec3Copy(pA, vAxis);
     vAxis[3] = 0.0f;
     Ball_RotatePair(&vAxis[2], &vAxis[1], fSin, fCos);
-    if (pBall->nPlayer == CADDIE_SLOT ||
+    if (pBall->nPlayer == PHANTOM_SLOT ||
         (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
         fSide = 0.0f;
     } else {
@@ -995,7 +995,7 @@ static void Physics_BallFlying(Ball* pBall, f32 fTicks) {
     f32 fDrag, fSpeed2, fSpin, fSpeed, fLift, fLen, fInto, fExtra, fHeight, fK, fX, fZ;
 
     Wind_GetPhysicsWindVelocity(vWind);
-    if (Player_IsCPU(pBall->nPlayer)) {
+    if (PLR_IsAIPlayer(pBall->nPlayer)) {
         vWind[0] = Ball_Clamp(vWind[0], -15.0f, 15.0f);
         vWind[1] = Ball_Clamp(vWind[1], -15.0f, 15.0f);
         vWind[2] = Ball_Clamp(vWind[2], -15.0f, 15.0f);
@@ -1332,10 +1332,10 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
         fRest = 0.5f;
     }
     if (fRest < 0.0f) {
-        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == CADDIE_SLOT ||
+        if (!(gSimulating || gNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
               (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect))) {
             fK = 1.0f - 2.0f * Misc_RandFuncf(RANDOM_GAME);
-            fK -= 0.005f * Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
+            fK -= 0.005f * PLR_GetStat(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
             if (fK < -1.0f) {
                 fK = -1.0f;
             }
@@ -1533,7 +1533,7 @@ static void Physics_SetLie(Ball* pBall, const TGD_MaterialInfo* pSurface) {
     pBall->nSurface = MaterialTypes_getMaterialID(pSurface);
     uLuck = 0;
     if (pBall->nPlayer >= 0 && pBall->nPlayer <= 3) {
-        nLuck = Golfer_GetAttribute(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
+        nLuck = PLR_GetStat(&gPlayers[pBall->nPlayer], ATTR_LUCK, ATTR_TOTAL);
         if (nLuck < 0) {
             uLuck = 0;
         } else {
@@ -1687,7 +1687,7 @@ static inline f32 Ball_SpinKeep(Ball* pBall) {
 
 // The ball has hit something (a surface, or an object as SURFACE_OBJECT). A tree (SURFCLASS_TREE_e)
 // tilts the hit normal by 12..19 degrees on two axes - negative unless the roll's low 5 bits are 0,
-// so almost always negative; a sim, gNoRandomRolls, slot 4 or a perfect shot rolls 0 (+12, +12).
+// so almost always negative; a sim, gNoRandomRolls, the phantom or a perfect shot rolls 0 (+12, +12).
 // The ball is put at the hit point (backed off along its velocity on a solid surface), a fraction
 // of the tick used is returned in *pFrac, a hit on SURFACE_OUT_OF_BOUNDS is a hazard, and gravity
 // is given back for the part of the tick not flown. First bounce of a shot in flight: event 0x1D,
@@ -1701,7 +1701,7 @@ static u8 Physics_ProcessCollision(Ball* pBall, f32* pHit, f32* pNormal, const T
     int nA, nB;
     f32 fPrev, fNow, fBack, fAngle, fS, fC;
     if (pSurface->lieID == SURFCLASS_TREE_e) {
-        if (gSimulating || gNoRandomRolls || pBall->nPlayer == CADDIE_SLOT ||
+        if (gSimulating || gNoRandomRolls || pBall->nPlayer == PHANTOM_SLOT ||
             (pBall->nPlayer >= 0 && pBall->nPlayer <= 3 && gPlayers[pBall->nPlayer].perfect)) {
             r = 0;
         } else {

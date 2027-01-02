@@ -108,7 +108,7 @@ void AICore_SetTarget(int nPlayer, f32* target) {
     } else {
         gPlayers[nPlayer].targetDistance = Math_Sqrt(fDX * fDX + fDZ * fDZ);
     }
-    if (!Player_IsCPU(nPlayer)) {
+    if (!PLR_IsAIPlayer(nPlayer)) {
         f32 fMaxClubDistance = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type,
                                                       gPlayers[nPlayer].club);
         f32 fPercentOfMaxClubDistance = gPlayers[nPlayer].targetDistance / fMaxClubDistance;
@@ -224,9 +224,9 @@ void AI_ChooseTarget(int nPlayer) {
     nPinSet = Game_CurrentPinSet();
     pCourse = Ter_GetTGD();
     pPlayer = &gPlayers[nPlayer];
-    nAggression = Golfer_GetAttribute(pPlayer, ATTR_AGGRESSION, ATTR_TOTAL);
-    nIQ = Golfer_GetAttribute(pPlayer, ATTR_IQ, ATTR_TOTAL);
-    nPower = Golfer_GetAttribute(pPlayer, ATTR_POWER, ATTR_TOTAL);
+    nAggression = PLR_GetStat(pPlayer, ATTR_AGGRESSION, ATTR_TOTAL);
+    nIQ = PLR_GetStat(pPlayer, ATTR_IQ, ATTR_TOTAL);
+    nPower = PLR_GetStat(pPlayer, ATTR_POWER, ATTR_TOTAL);
     nNearest = AI_FindNearestTarget(pPlayer->Pos, NULL);
     if (nNearest == -1) {
         AI_DefaultTarget(nPlayer);
@@ -251,7 +251,7 @@ void AI_ChooseTarget(int nPlayer) {
                 nBest = nCandidate;
                 continue;
             }
-            if (!Player_IsCPU(nPlayer)) continue;
+            if (!PLR_IsAIPlayer(nPlayer)) continue;
 
             fDX = pPlayer->Pos[0] - pTarget->pNode->vPos[0];
             fDZ = pPlayer->Pos[2] - pTarget->pNode->vPos[2];
@@ -259,11 +259,11 @@ void AI_ChooseTarget(int nPlayer) {
             nShotKind = EXPERT_ChooseShotType(nPlayer, fDist);
             nClub = EXPERT_ChooseClub(nPlayer, nShotKind, fDist, 0);
             nAttribute = EXPERT_AccuracyType(nPlayer, nClub, pPlayer->ball.nLie, nShotKind);
-            nSkill = Golfer_GetAttribute(pPlayer, nAttribute, ATTR_TOTAL);
-            if (Player_IsCPU(nPlayer)) {
+            nSkill = PLR_GetStat(pPlayer, nAttribute, ATTR_TOTAL);
+            if (PLR_IsAIPlayer(nPlayer)) {
                 // A golfer with a low IQ thinks itself better than it is, by up to 40 points, or 10
                 // after a penalty stroke.
-                if (pPlayer->bPenaltyShot) {
+                if (pPlayer->lastShotOB) {
                     nSkill += (s8)(10.0f * (powf(fOverconfidence, 2.0f) / 100.0f) / 100.0f);
                     if (nSkill > 100) {
                         nSkill = 100;

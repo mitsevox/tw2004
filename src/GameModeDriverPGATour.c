@@ -271,8 +271,8 @@ static void GameModeDriverPGATour_EndGame(void) {
 static u8 GameModeDriverPGATour_IsPuttForLead(int nPlayer) {
     int bLead;
     if (gpGame->bInPlayoff) {
-        return gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1 <
-               GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, Game_CurHoleIndex());
+        return gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1 <
+               GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, GM_GetCurrentHoleIndex());
     }
     bLead = 0;
     if (GM_GetGolferRelativeCumulativeScore(nPlayer, 0)
@@ -300,7 +300,8 @@ static u8 GameModeDriverPGATour_IsPuttForWin(s32 nPlayer) {
 // Strokes ahead of the best other player, negative when behind (in a playoff, on this hole).
 static s32 GameModeDriverPGATour_GetCurrentLead(int nPlayer) {
     if (gpGame->bInPlayoff) {
-        return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, Game_CurHoleIndex()) - gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+        return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, GM_GetCurrentHoleIndex())
+                - gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     }
     return GM_PgaTourSim_GetBestOpponentRelativeScore(nPlayer, 1)
             - GM_GetGolferRelativeCumulativeScore(nPlayer, 0);
@@ -310,8 +311,8 @@ static s32 GameModeDriverPGATour_GetCurrentLead(int nPlayer) {
 // other player, negative when behind (in a playoff, on this hole).
 static s32 GameModeDriverPGATour_GetPotentialLead(int nPlayer) {
     if (gpGame->bInPlayoff) {
-        return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, Game_CurHoleIndex()) -
-               (gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()] + 1);
+        return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, GM_GetCurrentHoleIndex()) -
+               (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1);
     }
     return GM_PgaTourSim_GetBestOpponentRelativeScore(nPlayer, 1)
             - (GM_GetGolferRelativeCumulativeScore(nPlayer, 1) + 1);
@@ -569,17 +570,17 @@ static void GameModeDriverPGATour_EndHole(void) {
     pRound = &gPgaRoundStats;
     nPlayer = PLR_1_e;
     p = &gPlayers[0];
-    nHole = Game_CurHoleIndex();
+    nHole = GM_GetCurrentHoleIndex();
     nPar = GM_GetCurrentHolePar();
-    nStrokes = gPlayers[0].nStrokes[nHole];
-    nPutts = gPlayers[0].nPutts[nHole];
+    nStrokes = gPlayers[0].strokes[nHole];
+    nPutts = gPlayers[0].putts[nHole];
     bUnder = nStrokes < nPar;
     if (nPutts > 10) {
         nPutts = 0;
     }
     pRound->nHoles++;
     pRound->nStrokes += (u16)nStrokes;
-    if (p->bBunkerThisHole) {
+    if (p->hitSandThisHole) {
         pRound->nBunkers++;
         if (nStrokes <= nPar) {
             pRound->nBunkerSaves++;
@@ -587,11 +588,11 @@ static void GameModeDriverPGATour_EndHole(void) {
     }
     if (nPar >= 4) {
         pRound->nFairways++;
-        if (p->bFairwayHit[nHole]) {
+        if (p->fairways[nHole]) {
             pRound->nFairwaysHit++;
         }
     }
-    if (p->bGreenInReg[nHole]) {
+    if (p->gir[nHole]) {
         pRound->nGreensHit++;
         pRound->nGIRPutts += (u16)nPutts;
         if (bUnder) {
@@ -634,7 +635,7 @@ static void GameModeDriverPGATour_EndHole(void) {
     }
     if (nHole >= 1 && bUnder) {
         nPrev = nHole - 1;
-        if (p->nStrokes[nPrev] > GM_GetHoleIndexPar(nPrev)) {
+        if (p->strokes[nPrev] > GM_GetHoleIndexPar(nPrev)) {
             pRound->nBirdiesAfterBogey++;
         }
     }
@@ -643,9 +644,9 @@ static void GameModeDriverPGATour_EndHole(void) {
         pRound->nDriveDistance += p->driveDist;
     }
     pRound->nLongestDrive =
-        pRound->nLongestDrive <= (u16)p->nLongestDrive ? (u16)p->nLongestDrive : pRound->nLongestDrive;
+        pRound->nLongestDrive <= (u16)p->longestdrive ? (u16)p->longestdrive : pRound->nLongestDrive;
     pRound->nLongestPutt =
-        pRound->nLongestPutt <= (u16)p->nLongestPutt ? (u16)p->nLongestPutt : pRound->nLongestPutt;
+        pRound->nLongestPutt <= (u16)p->longestputt ? (u16)p->longestputt : pRound->nLongestPutt;
     if (nHole == 17) {
         n = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, 0, gpSaveData[nPlayer].tour.nRound);
         if (n <= GM_GetCurrentCourseTotalPar(gSession.nTeeSet[0])) {
@@ -665,10 +666,10 @@ static void GameModeDriverPGATour_EndHole(void) {
 static u8 GameModeDriverPGATour_GameFinished(u8 bCheck) {
     s32 i;
     if (gpGame->bInPlayoff) {
-        GM_PgaTourSim_UpdatePlayoffs(0, Game_CurHoleIndex());
+        GM_PgaTourSim_UpdatePlayoffs(0, GM_GetCurrentHoleIndex());
         return GameModeDriverPGATour_GoToPlayoff(bCheck) == 0;
     }
-    for (i = Game_CurHoleIndex() + 1; i < 18; i++) {
+    for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             return 0;
         }
@@ -695,8 +696,8 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
         gpGame->bPlayoffFullRound = 1;
         for (i = 0; i < gNumPlayersSetUp; i++) {
             for (h = 0; h < 18; h++) {
-                PLAYER(i)->nStrokes[h] = 0;
-                PLAYER(i)->nModePoints[h] = 0;
+                PLAYER(i)->strokes[h] = 0;
+                PLAYER(i)->modepoints[h] = 0;
             }
         }
         gPgaPlayoffHole++;

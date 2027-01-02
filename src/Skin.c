@@ -407,9 +407,9 @@ static void SKN_GetCharPosition(Character* pChar, f32* pOut) {
     }
 }
 
-// Blends two format 1 poses' morph weights into pOut, fWeight of the way from pA to pB (an
-// animation blend node): in each of the three blocks, each of the 20 morphs set in either pose is
-// blended and set in pOut (one set in only one pose blends with the other's value as it stands);
+// Blends two SKABLENDFORMAT_MORPHS poses' morph weights into pOut, fWeight of the way from pA to pB
+// (an animation blend node): in each of the three blocks, each of the 20 morphs set in either pose
+// is blended and set in pOut (one set in only one pose blends with the other's value as it stands);
 // then both inputs' bits are cleared.
 void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight) {
     u32 aBits[4];   // only 20 bits are used; the size is not known
@@ -419,7 +419,7 @@ void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fW
     SkelPoseBlock* pBlockB;
     SkelPoseBlock* pBlockOut;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < SKELPOSE_NUM_BLOCKS; i++) {
         pBlockA = &pA->aBlocks[i];
         pBlockB = &pB->aBlocks[i];
         pBlockOut = &pOut->aBlocks[i];
@@ -1059,10 +1059,10 @@ Skin* SKN_Create(u8* pData, u8 bHighMem) {
     pSkin->bFootPoints = 0;
     pBones = pModel->pPoses;
     SKN_SwapBonePoses(pBones, pModel->nBones);
-    BitArray_FillArray(pSkin->pose.aRotBits, 0x80);
-    BitArray_FillArray(pSkin->pose.aPosBits, 0x80);
-    BitArray_FillArray(pSkin->pose.aPosBlendBits, 0x80);
-    BitArray_FillArray(pSkin->pose.aRotBlendBits, 0x80);
+    BitArray_FillArray(pSkin->pose.aRotBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkin->pose.aPosBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkin->pose.aPosBlendBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkin->pose.aRotBlendBits, SKEL_MAX_BONES);
     for (i = 0; i < pModel->nBones; i++) {
         Quat_Copy(pBones[i].qRot, pSkin->pose.aBones[i].qRot);
         Quat_Copy(pBones[i].vPos, pSkin->pose.aBones[i].vPos);

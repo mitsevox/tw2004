@@ -146,8 +146,8 @@ typedef struct PsBallFxState {
     f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by
                                 //       PsBallFx_InitForHole
     f32  aLastDirections[1][4]; // 0x64  the direction it last went
-    PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.nView[0]); fn_800A2FFC
-    PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.nView[0])
+    PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.viewControllerID[0]); fn_800A2FFC
+    PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.viewControllerID[0])
 } PsBallFxState;
 LAYOUT_ASSERT(PsBallFxState, 0x88);
 

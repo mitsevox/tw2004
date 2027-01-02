@@ -187,11 +187,11 @@ void CameraController_Idle(View* pView, int nPlayer) {
         }
         break;
     }
-    if (gPlayers[nPlayer].pChar != NULL && gSession.nGameType != GAMESTATE_FE_RUN) {
+    if (gPlayers[nPlayer].pCharacterAnim != NULL && gSession.nGameType != GAMESTATE_FE_RUN) {
         for (i = 0; i <= 9; i++) {
-            if (Character_IsTagSet(gPlayers[nPlayer].pChar, i + 5)
-                && fn_80062BB0(gPlayers[nPlayer].pChar, i + 5)) {
-                fn_80062B98(gPlayers[nPlayer].pChar, i + 5);
+            if (Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, i + 5)
+                && fn_80062BB0(gPlayers[nPlayer].pCharacterAnim, i + 5)) {
+                fn_80062B98(gPlayers[nPlayer].pCharacterAnim, i + 5);
                 CameraController_SetShakeAmount(pView, gpCamTuning->fSwingShakeTime,
                                                 gpCamTuning->fSwingShakeAmount);
                 Gaud_CameraShake(nPlayer, 0);
@@ -356,7 +356,7 @@ static u8 CameraController_PointIsOnScreen(int nPlayer, f32* pPos, f32 fMargin) 
     f32 fZ;
 
     if (RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
-            ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]), pPos, &fX, &fY, &fZ)) {
+            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]), pPos, &fX, &fY, &fZ)) {
         if (fX < 1.0f - fMargin && fX > fMargin && fY < 1.0f - fMargin && fY > fMargin) {
             return 1;
         }
@@ -399,16 +399,17 @@ int CameraController_GetClippedShadow(void) {
     return -2;
 }
 
-// Whether view nView hides the player's golfer: the view is the player's own (his nView[0], and
-// ViewController_GetActivePlayerNumber gives it to him) and either its current shot does not show
+// Whether view nView hides the player's golfer: the view is the player's own (his viewControllerID[0],
+// and ViewController_GetActivePlayerNumber gives it to him) and either its current shot does not show
 // the golfer (bShowGolfer 0) and neither does the next shot it blends to (unless interp type 5), or the
 // camera is in mode 15 or 16 and GolfCamera_IsGolferDoneAnimating holds; with no shot, only in the
 // green camera (CAMMODE_GREEN).
 static u8 CameraController_HideGolfer(int nPlayer, int nView) {
     View* pView;
 
-    if (gPlayers[nPlayer].nView[0] == nView && ViewController_GetActivePlayerNumber(nView) == nPlayer) {
-        pView = ViewController_GetCameraControl(gPlayers[nPlayer].nView[0]);
+    if (gPlayers[nPlayer].viewControllerID[0] == nView && ViewController_GetActivePlayerNumber(nView)
+        == nPlayer) {
+        pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
         if (pView->script.pShot != NULL) {
             if ((pView->nCurCamera == 15 || pView->nCurCamera == 16)
                 && GolfCamera_IsGolferDoneAnimating(pView)) {

@@ -84,7 +84,7 @@ void GameMode4_CloseFE_Empty(void) {
 
 // How many events player 0's profile has won.
 int GameMode4_GetNumEventsWon(void) {
-    return UserInfo_GetNumLadderEventsWon(gPlayers[0].nIndex);
+    return UserInfo_GetNumLadderEventsWon(gPlayers[0].PlayerID);
 }
 
 int GameMode4_GetEventOpponent(int nEvent) {
@@ -218,7 +218,7 @@ void GameMode4_StartEvent(void) {
             gpGame->nMinGolfers = 2;
             Session_SetNumberOfPlayers(2);
             Session_SetGolfer(gLadderEvents[nEvent].nGolfer, 1);
-            gSession.nController[1] = CONTROLLER_CPU;
+            gSession.nController[1] = PLR_CONTROLLER_AI_e;
             GM_SetCurrentCourse(gLadderEvents[nEvent].nCourse);
             GM_SelectHoleSet(gLadderEvents[nEvent].nHoles);
             nPins = gLadderEvents[nEvent].nPins;
@@ -243,13 +243,13 @@ static void GameMode4_EndGame(void) {
     int nProfile;
     int nEvent;
     s32 nPrize;
-    if (gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
-        nMargin = gPlayers[0].nHolesWon - gPlayers[1].nHolesWon;
+    if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
+        nMargin = gPlayers[0].matchwins - gPlayers[1].matchwins;
         if (nMargin > 5) {
             nMargin = 5;
         }
         nMoney = GM_Earnings_GetLadderWinnings(0, 1, nMargin, &nPrize);
-        nProfile = gPlayers[0].nIndex;
+        nProfile = gPlayers[0].PlayerID;
         if (gpSaveData[nProfile].bActive) {
             EASBio_SetCurrentGameWon(1);
             GUI_QueueMessage(0, 0x6E, nPrize, nProfile);
@@ -268,7 +268,7 @@ void GameMode4_WinSkinsEvent(void) {
     s32 nPrize;
     int nMoney = GM_Earnings_GetLadderWinnings(0, 1, 0, &nPrize);
     if (nMoney != 0) {
-        int nProfile = gPlayers[0].nIndex;
+        int nProfile = gPlayers[0].PlayerID;
         if (gpSaveData[nProfile].bActive) {
             GUI_QueueMessage(0, 0x6E, nPrize, nProfile);
             GM_Earnings_AwardMoney(0, nMoney, NULL);
@@ -305,7 +305,7 @@ static void GameMode4_QueueRegionFinalMessage(void) {
 // Marks the current event won in player 0's profile and gives what winning it unlocks. Winning the World
 // final also earns a trophy ball and its money, once.
 void GameMode4_WinEvent(void) {
-    int nProfile = gPlayers[0].nIndex;
+    int nProfile = gPlayers[0].PlayerID;
     int nEvent;
     u8 bWorldFinal;
     if (gpSaveData[nProfile].bActive) {

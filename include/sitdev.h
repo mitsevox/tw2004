@@ -34,7 +34,7 @@ enum SitDevEventType {
     SITDEV_EVENT_HIT_OBJECT = 16,          // the ball hits a course object or a tree
     SITDEV_EVENT_IDLE_10_SECONDS = 18,     // every 10 seconds of play but each 60th
     SITDEV_EVENT_IDLE_60_SECONDS = 19,     // every 60 seconds of play
-    SITDEV_EVENT_BALL_PREDICTION_DONE = 20,    // the look-ahead ball (Player.ballBefore) worked out
+    SITDEV_EVENT_BALL_PREDICTION_DONE = 20,    // the look-ahead ball (Player.estimatedBall) worked out
     SITDEV_EVENT_HIT_PIN = 21,
     SITDEV_EVENT_LEADERBOARD = 22,         // the leaderboard is shown
     SITDEV_EVENT_UNLOCKED_CHARACTER = 23,
@@ -46,7 +46,7 @@ enum SitDevEventType {
     SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE = 29,    // the look-ahead ball's first bounce
     SITDEV_EVENT_FLY_BY = 30,              // a hole flyover starts
     SITDEV_EVENT_BALL_HIT_DELAYED = 31,    // 48 frames after the hit, the ball still moving
-    SITDEV_EVENT_NEW_ANIMATION = 32,       // the golfer starts a clip of group 5
+    SITDEV_EVENT_NEW_ANIMATION = 32,       // the golfer starts an IGSKA_REACTION clip
     SITDEV_EVENT_SHOT_OVER = 33,           // the golfer reacts: the ball is holed or has come to rest
     SITDEV_EVENT_CUP_BEVEL = 34            // the cup's bevel is under the struck ball, even in flight, for
                                            // the first time this shot
@@ -54,7 +54,7 @@ enum SitDevEventType {
 
 // The state values the scripts test (SitDevData.aValues), filled in by SitDev_SetupStateVector. A surface
 // class is a SurfaceClass_t; with no surface it is 0xFFFF, or SURFCLASS_NONE_e for the two hit classes.
-// The look-ahead ball is Player.ballBefore; before a shot and once it is over that is a copy of the ball.
+// The look-ahead ball is Player.estimatedBall; before a shot and once it is over that is a copy of the ball.
 // With the mulligan rule on, no shot statistics are kept (GM_RecordIndividualShotStats,
 // GM_RecordBonusShotStats): _LONGEST_FAIRWAY_RUN, _LONGEST_GREEN_RUN, _FAIRWAYS_HIT to _WATER_THIS_HOLE and
 // _HOLED_4_FOOT_PUTT to _DROVE_GREEN stay 0.
@@ -74,7 +74,7 @@ enum SitDevValue {
     SITDEV_VALUE_WEATHER_OPTION = 11,      // a WEATHER_OPTION_*
     SITDEV_VALUE_WIND_SPEED = 12,          // in mph
     SITDEV_VALUE_HUMAN_PLAYER = 13,        // whether the player is human
-    SITDEV_VALUE_LAST_ROUND_SCORE = 14,    // Player.nRoundScore of a tour event's round before; 0 in the
+    SITDEV_VALUE_LAST_ROUND_SCORE = 14,    // Player.roundscore of a tour event's round before; 0 in the
                                            // first round and outside the tour. Nothing stores a score
                                            // there, so always 0
     SITDEV_VALUE_TARGET_CLASS = 15,        // the surface class under the aim point
@@ -143,7 +143,7 @@ enum SitDevValue {
                                            // 4; 0 in a light wind (GameAnalysis_vGetPlayerWindDirection)
     SITDEV_VALUE_SIDEHILL_ANGLE = 67,      // the slope across the player's aim in degrees
                                            // (GameAnalysis_GetSidehillLie)
-    // The player's attributes, modifiers included (Golfer_GetAttribute).
+    // The player's attributes, modifiers included (PLR_GetStat).
     SITDEV_VALUE_ATTR_POWER = 68,
     SITDEV_VALUE_ATTR_POWER_BOOST = 69,
     SITDEV_VALUE_ATTR_BALL_STRIKING = 70,
@@ -155,7 +155,7 @@ enum SitDevValue {
     SITDEV_VALUE_SPIN_BOOST = 76,          // how much spin was asked for, 0 to 20
     SITDEV_VALUE_ATTR_SPIN = 77,           // these two belong with the attributes from 68 on
     SITDEV_VALUE_ATTR_LUCK = 78,
-    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's ballBefore copy
+    SITDEV_VALUE_COMMENTARY_ZONES = 79,    // the bits of the commentary zones the player's estimatedBall copy
                                            // is in (SitDev_GetCommentaryZones)
     SITDEV_VALUE_HOLED_4_FOOT_PUTT = 80,   // whether the player has holed a putt of 4 feet or more this
                                            // round

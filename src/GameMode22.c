@@ -508,7 +508,7 @@ static s32 GameMode22_GetLieGroup(int nLie) {
 
 // A drive is over (pfnCheckShotAwards; GameMode22_BallOutOfBounds for one out of bounds). It counts
 // as a drive (nDrivesTaken) and scores by where the ball ended: SURFACE_FAIRWAY_BONUS kind 1, the
-// length plus 20%; SURFACE_WATER_2 or SURFACE_WATER_OOB kind 4, -100 (with a sound); bPenaltyShot
+// length plus 20%; SURFACE_WATER_2 or SURFACE_WATER_OOB kind 4, -100 (with a sound); lastShotOB
 // set kind 5, -100; else by GameMode22_GetLieGroup: the tee or the rough kind 2, 0 points; the
 // fairway, green or cup kind 0, the length; sand kind 3, -50. Kinds 0 and 1 are fair drives:
 // counted (nFairDrives), their total (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or
@@ -542,7 +542,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         nKind = 4;
         break;
     default:
-        if (pPlayer->bPenaltyShot) {
+        if (pPlayer->lastShotOB) {
             nKind = 5;
             break;
         }
