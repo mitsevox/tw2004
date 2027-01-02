@@ -17,7 +17,7 @@ typedef struct CameraEventTrigger_t {
                                 //       GolfCamera_ProcessBallFlightCamera takes
                                 //       the one with the largest share below how far the ball's flight
                                 //       has run (CamScript_EstimateBallFlightPercent)
-    CamShot* pShot;             // 0x10  the shot it plays (an index in the file)
+    CameraChainLink* pShot;     // 0x10  the shot it plays (an index in the file)
     u8   nEvent;                // 0x14  the camera event it answers (CameraEvent_e; CAMEVENT_ANY: any
                                 //       event but CAMEVENT_PRESHOT_TIMED)
     u8   nInterpType;           // 0x15  how the script blends into the shot (CameraInterpType_e)
@@ -41,7 +41,7 @@ typedef enum CamAnimPairKind {
 // pointer, negative for none.
 typedef struct CameraAnimPairs_t {
     char szName[0x10];          // 0x00  the animation's name (matched with case ignored)
-    CamShot* pShot;             // 0x10  CAMPAIR_SHOT: the pair gives this shot
+    CameraChainLink* pShot;     // 0x10  CAMPAIR_SHOT: the pair gives this shot
     CameraSequence_t* pRandomSeq1;  // 0x14  } CAMPAIR_RANDOM_SEQUENCE: the pair gives one of these three
     CameraSequence_t* pRandomSeq2;  // 0x18  } at random (pRandomSeq3 when the one picked is missing)
     CameraSequence_t* pRandomSeq3;  // 0x1C  }
@@ -54,7 +54,7 @@ LAYOUT_ASSERT(CameraAnimPairs_t, 0x28);
 // The dynamic cameras' tables (0x28 bytes, allocated by DynamicCam_Init): what the camera files
 // brought, and the block the sequences' shot choices sit in.
 typedef struct DynamicCamManager_t {
-    CamShot*              pShots;       // 0x00  the shots ('CAMV')
+    CameraChainLink*      pShots;       // 0x00  the shots ('CAMV')
     CameraSequence_t*     pSequences;   // 0x04  the sequences ('CAMS')
     CameraAnimPairs_t*    pAnimPairs;   // 0x08  the anim pairs ('CAMA')
     CameraEventTrigger_t* pChoices;     // 0x0C  every sequence's shot choices, in sequence order

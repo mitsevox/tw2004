@@ -490,7 +490,7 @@ FE_eCharStreamState FE_StreamGetCurrentState(void) {
 // Runs the menus' camera for a frame and resets the golfer's model matrix, after
 // FE_vUpdateGolferAll. Nothing reads the camera's place or the screen vectors kept here.
 void FE_SetupCamera(void) {
-    View* pView;
+    CameraController_t* pView;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     ViewController_Update(ViewController_GetCurrentViewControllerID());
@@ -522,7 +522,7 @@ void FE_vUpdateGolferAll(void) {
     f32 defaultPos[4];
     LightParams unlit;
     LightParams* pLight;
-    View* pView;
+    CameraController_t* pView;
     Character* pChar;
     f32 endTime;
     f32 currTime;
@@ -825,11 +825,11 @@ void FE_vUpdateGolferAll(void) {
         CharacterRender_StartNewFrame();
         Character_UpdateAnimation(gpCrAPState->pShown->pChar, 1, 1.0f / 60.0f);
         if (gpCrAPState->pShown->pChar->bPosed == 0) {
-            SKN_PoseCharacter(gpCrAPState->pShown->pChar, 0);
+            CharacterRender_PreRender(gpCrAPState->pShown->pChar, 0);
         }
         LF_vSetCurrentLightFogEnvironment(LF_ENV_CHARACTERS);
         if (gpCrAPState->pShown->pChar->pCourseLights != NULL) {
-            pLight = &gpCrAPState->pShown->pChar->pCourseLights[COURSE_NA];
+            pLight = &gpCrAPState->pShown->pChar->pCourseLights[LIGHTPARAMS_FRONT_END];
             if (gpCrAPState->nScreenKind == CRAP_SCREEN_DIMMABLE && gpCrAPState->bDimmed) {
                 Mem_set(&unlit, 0, sizeof(unlit));
                 LF_vSetLightModifiers(&unlit);
@@ -998,9 +998,9 @@ static void FE_RenderGolfer(u8 bOffscreen) {
         }
         RenderState_Flush();
         if (gpCrAPState->nRenderState == CRAP_RENDER_GOLFER) {
-            SKN_DrawCharacterParts(gpCrAPState->pShown->pChar);
+            CharacterRender_DrawParts(gpCrAPState->pShown->pChar);
         } else if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
-            SKN_DrawClubParts(gpCrAPState->pShown->pChar);
+            CharacterRender_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
         RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
@@ -1323,7 +1323,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // in the face shot he turns to the front for it and the pad is locked. Swings are played in the
 // profile's hand, all else right-handed.
 static void FE_vLoadNextCrAPAnim(u8 blend) {
-    View* pView;
+    CameraController_t* pView;
     TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
@@ -1440,7 +1440,7 @@ void FE_ResetCrAPZoom(void) {
 
 // Moves the camera in on the golfer or back out, when that is a change.
 static void FE_ZoomCrAPModel(u8 zoom) {
-    View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
+    CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
 
     if (zoom) {
         if (gpCrAPState->bZoom != 1) {
@@ -1517,7 +1517,7 @@ u8 FE_IsGolferReady(void) {
 // Returns 1 when it started. While asset animations are off the camera is left alone too.
 u8 FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend) {
     char szName[0x20];
-    View* pView;
+    CameraController_t* pView;
     TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());

@@ -36,7 +36,7 @@ void SitDev_ClearCupBevelFlag(void) {
     gbSitDevBallOverCupBevel = 0;
 }
 
-// Each frame of play, for the watched ball: triggers EVENT_BALL_HIT_DELAYED 48 frames after the
+// Each frame of play, for the watched ball: triggers kEventID_BallHitDelayed 48 frames after the
 // hit if the ball is flying or rolling then, and queues a situation event the first time the cup's
 // bevel is under the ball, even while it flies.
 void SitDev_ThrowBallHitDelayedEvent(void) {
@@ -46,7 +46,7 @@ void SitDev_ThrowBallHitDelayedEvent(void) {
     case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
     case PHYSICS_BALLSTATE_BallPureRolling_e:
         if (48.0f == (f32)(gSession.nFrameCount - gSitDevBallHitTime)) {
-            EVENT_Trigger(gpSitDevBallThatWasHit->nPlayer, EVENT_BALL_HIT_DELAYED, NULL, -1);
+            EVENT_Trigger(gpSitDevBallThatWasHit->nPlayer, kEventID_BallHitDelayed, NULL, -1);
         }
         break;
     }
@@ -117,14 +117,17 @@ int SitDev_NumEntriesUnused(u16* pArray, int numChoices) {
 }
 
 // Draws an entry: of those not drawn yet, the one at place random_num (from 0). Marks it drawn and
-// returns it without the mark; random_num itself when there are not that many. numUnused is not read.
-u32 SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num) {
+// returns it without the mark. Its one caller keeps random_num under their number, except with an empty
+// list: then the answer is never set. numUnused is not read.
+u16 SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num) {
     int i;
     int index = 0;
+    u16 audioID;
+
     for (i = 0; i < numChoices; i++) {
         if (!(*responses & SITDEV_ENTRY_DRAWN)) {
             if (random_num == index) {
-                random_num = *responses;
+                audioID = *responses;
                 *responses |= SITDEV_ENTRY_DRAWN;
                 break;
             }
@@ -132,7 +135,7 @@ u32 SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numU
         }
         responses++;
     }
-    return random_num;
+    return audioID;
 }
 
 // ---- values the scripts test ---------------------------------------------------------------

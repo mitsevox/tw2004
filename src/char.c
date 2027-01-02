@@ -1,5 +1,5 @@
 // char.c: the character object (character.h): the golfers and the other skinned characters ('SKLO',
-// player 1000). Building one from its 'CHR ' object, its animation, bones, ground placement and leg
+// CHARACTER_NO_PLAYER). Building one from its 'CHR ' object, its animation, bones, ground placement and leg
 // IK, the set-up for a shot, clipping and drawing every character, its clubs, clothes and streamed
 // textures, and the stream handlers that make them. At the end, small helpers (bit arrays, the bone
 // getters, paired-single vector sums) and the animation library byte-swap (MtaLib_SwapAndLink).
@@ -148,11 +148,11 @@ f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's
 f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
 
 // fake match: never called. Stands in for a function the original linker stripped: 2^30, 0.0f,
-// -60000.0f and 3.0f come next in the file's constants, 3.0f before its first user below.
+// TER_MIN_GROUND_HEIGHT and 3.0f come next in the file's constants, 3.0f before its first user below.
 static void char_StrippedFn(void) {
     sinf(1073741824.0f);
     sinf(0.0f);
-    sinf(-60000.0f);
+    sinf(TER_MIN_GROUND_HEIGHT);
     sinf(3.0f);
 }
 
@@ -278,11 +278,11 @@ void Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals) {
             fHeight = Character_GetTerrainHeightAndNormal(pChar,
                                                           pChar->aTestPoints[i + pChar->nFootPointStart],
                                                           &pNormal);
-            if (!(fHeight < -60000.0f)) {
+            if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
                 pChar->afGroundHeight[i + pChar->nFootPointStart] = fHeight;
             }
             if (bNormals) {
-                if (fHeight < -60000.0f) {
+                if (fHeight < TER_MIN_GROUND_HEIGHT) {
                     pChar->aGroundNormal[i + pChar->nFootPointStart][0] = 0.0f;
                     pChar->aGroundNormal[i + pChar->nFootPointStart][1] = 1.0f;
                     pChar->aGroundNormal[i + pChar->nFootPointStart][2] = 0.0f;
@@ -319,8 +319,9 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
             Ter_GetEnclosingGroundData(pCourse, vPos, &fSupportingHeight, &pSupportingSurface,
                                        gCharSupportingNormal, &fCoveringHeight, &pCoveringSurface,
                                        gCharCoveringNormal);
-            if (!(fCoveringHeight < -60000.0f)) {
-                if (fSupportingHeight < -60000.0f || pSupportingSurface->lieID == SURFCLASS_WATER_e ||
+            if (!(fCoveringHeight < TER_MIN_GROUND_HEIGHT)) {
+                if (fSupportingHeight < TER_MIN_GROUND_HEIGHT ||
+                    pSupportingSurface->lieID == SURFCLASS_WATER_e ||
                     pSupportingSurface->lieID == SURFCLASS_NOT_PLAYABLE_e || fCoveringHeight
                             - fSupportingHeight < 0.05f ||
                     fCoveringHeight < 1.0f + pPos[1]) {
@@ -331,7 +332,7 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
                     *ppNormal = gCharCoveringNormal;
                     return fCoveringHeight;
                 }
-            } else if (fSupportingHeight < -60000.0f) {
+            } else if (fSupportingHeight < TER_MIN_GROUND_HEIGHT) {
                 goto none;      // fake match: the original puts this return after the supporting height
             }
             if (pSupportingSurface->lieID == SURFCLASS_CUP_e
@@ -414,8 +415,8 @@ static void Character_KeepClubOutOfGround(Character* pChar) {
         if (pMtx != NULL && (pCourse = Ter_GetTGD()) != NULL) {
             fHeight = Ter_GetCoveringGroundHeightAndNormal(pCourse, pChar->aTestPoints[4], vNormal);
             // the else's return is the dead second `b` after the fUnder return; !(<) keeps the
-            // NaN case of `fHeight < -60000.0f`
-            if (!(fHeight < -60000.0f)) {
+            // NaN case of `fHeight < TER_MIN_GROUND_HEIGHT`
+            if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
                 fUnder = fHeight - pChar->aTestPoints[4][1];
                 if (fUnder < 0.0f) {
                     return;
@@ -720,7 +721,7 @@ void Character_PlaceFeetOnGround(Character* pChar) {
             }
         }
         LLMath_Normalize3(pChar->vAvgGroundNormal, pChar->vAvgGroundNormal);
-        if (fLowest < -60000.0f) {
+        if (fLowest < TER_MIN_GROUND_HEIGHT) {
             return;
         }
         fY = fLowest - 0.01f;
@@ -737,9 +738,9 @@ void Character_PlaceFeetOnGround(Character* pChar) {
     Ter_GetEnclosingGroundData(pCourse, pPos, &fSupportingHeight, &pSupportingSurface, vSupportingNormal,
                                &fCoveringHeight, &pCoveringSurface, vCoveringNormal);
     fH = fCoveringHeight;
-    if (fCoveringHeight < -60000.0f || fCoveringHeight > 1.0f + pPos[1]) {
+    if (fCoveringHeight < TER_MIN_GROUND_HEIGHT || fCoveringHeight > 1.0f + pPos[1]) {
         fH = fSupportingHeight;
-        if (fH < -60000.0f) {
+        if (fH < TER_MIN_GROUND_HEIGHT) {
             fH = pPos[1];
         }
     }
@@ -2019,7 +2020,7 @@ static void Character_CalculateClipPoints(Character* pChar) {
 }
 
 // Tests the character against the current camera. Only for the active player of the current view
-// (nPlayer 1000: any character); for another player both answers are CLIP_OUT_OF_VIEW. nClipResult
+// (CHARACTER_NO_PLAYER: any character); for another player both answers are CLIP_OUT_OF_VIEW. nClipResult
 // is LLObj_ClipSphere's answer for its bounding sphere (vSphereCentre, fSphereRadius) and
 // nShadowClipResult the same for a 3-unit sphere (its shadow); each is CLIP_OUT_OF_VIEW as well
 // past its distance along the lens (Character_ComputeMaxVisableDistance,
@@ -2036,7 +2037,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     f32 vDir[4];
 
     pMat = Character_GetRootMatrix(pChar);
-    if (nPlayer != 1000 && nPlayer
+    if (nPlayer != CHARACTER_NO_PLAYER && nPlayer
         != ViewController_GetActivePlayerNumber(ViewController_GetCurrentViewControllerID())) {
         pChar->nClipResult = pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
         return;
@@ -2080,7 +2081,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
 // every character whose body or shadow is in view (nClipResult or nShadowClipResult not
 // CLIP_OUT_OF_VIEW), that is not the player CameraController_GetClippedGolfer names, has none of
 // bit 0x1000, CHARACTER_NOT_DRAWN and CHARACTER_HIDDEN in uCharFlags and is not posed yet (bPosed 0)
-// gets its skins posed on its model (SKN_PoseCharacter).
+// gets its skins posed on its model (CharacterRender_PreRender).
 void Character_PreRenderAll(void) {
     int i;
     int iPlayer2Clip;
@@ -2107,12 +2108,12 @@ void Character_PreRenderAll(void) {
         // fake match: the original turns bPreRender into 0/1 again (neg; or; srwi)
         bPreRender = bPreRender != 0;
         if (bPreRender && gCharacters[i]->bPosed == 0) {
-            SKN_PoseCharacter(gCharacters[i], 0);
+            CharacterRender_PreRender(gCharacters[i], 0);
         }
     }
 }
 
-// Draws every character (SKN_DrawCharacter with uFlags) that is in view (nClipResult not
+// Draws every character (CharacterRender_Render with uFlags) that is in view (nClipResult not
 // CLIP_OUT_OF_VIEW), is not the player CameraController_GetClippedGolfer names, has neither
 // CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN, and, when uFlags has SKIN_DRAW_LIGHT_SET_3, is a
 // golfer. CharacterRender_RenderSetup first; nothing when no character is made.
@@ -2128,7 +2129,7 @@ void Character_RenderAll(u32 uFlags) {
                 && iPlayer2Clip != gCharacters[i]->nPlayer &&
                 !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN)) &&
                 (Character_IsGolfer(gCharacters[i]) || (uFlags & SKIN_DRAW_LIGHT_SET_3) == 0)) {
-                SKN_DrawCharacter(gCharacters[i], uFlags);
+                CharacterRender_Render(gCharacters[i], uFlags);
             }
         }
     }
@@ -2308,7 +2309,7 @@ static Character* Character_Add(Character* pChar) {
 
 // Starts the characters for a round (GO_vInitIG): the dynamic texture pool, IK on, blend trees of
 // up to six clips (four in split screen, gMaxBlendClips), the animation stream, the skin parts (every
-// copy changed together) and the skin meshes of each view (SKN_InitTris).
+// copy changed together) and the bone lines' meshes (CharacterRender_InitModule).
 void Character_InitIG(void) {
     int n;
     CharacterSkin_Init();
@@ -2322,13 +2323,13 @@ void Character_InitIG(void) {
     AnimStream_Init();
     SkinPart_Init();
     SkinPart_SetChangeAllCopies(1);
-    SKN_InitTris();
+    CharacterRender_InitModule();
 }
 
-// Shuts down what Character_InitIG started: the skin meshes, the skin parts, the animation stream
+// Shuts down what Character_InitIG started: the bone lines' meshes, the skin parts, the animation stream
 // and the dynamic texture pool.
 void Character_CloseIG(void) {
-    SKN_ShutdownTris();
+    CharacterRender_CloseModule();
     SkinPart_Shutdown_Empty();
     AnimStream_Close();
     CharacterSkin_Close();
@@ -2816,7 +2817,7 @@ void Character_UnregisterGolferStreamClient(void) {
     Stream_UnregisterLoadChunkCallback('CHR ');
 }
 
-// Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
+// Draws the shadow of every skeletal object (CHARACTER_NO_PLAYER, built from a
 // 'SKLO' object, such as the flag) that is neither CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN and whose
 // shadow is in view (nShadowClipResult not CLIP_OUT_OF_VIEW): into the shadow texture
 // (Shadow_DrawCharacterIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
@@ -2825,7 +2826,8 @@ void SkeletalObject_RenderShadowsAll(void) {
     int i;
 
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
+        if (gCharacters[i]->nPlayer == CHARACTER_NO_PLAYER &&
+            gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
             !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
             Shadow_DrawCharacterIntoTexture(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
             Shadow_DrawOnGround(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
@@ -2833,12 +2835,12 @@ void SkeletalObject_RenderShadowsAll(void) {
     }
 }
 
-// The skeletal object (a character with no player, nPlayer 1000) built from the 'SKLO' object with
+// The skeletal object (CHARACTER_NO_PLAYER) built from the 'SKLO' object with
 // this id, or NULL.
 Character* SkeletalObject_FindObject(int nId) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->uId == nId) {
+        if (gCharacters[i]->nPlayer == CHARACTER_NO_PLAYER && gCharacters[i]->uId == nId) {
             return gCharacters[i];
         }
     }
@@ -2849,18 +2851,18 @@ Character* SkeletalObject_FindObject(int nId) {
 void SkeletalObject_ClipTestAll(void) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000) {
-            Character_ClipTest(gCharacters[i], 1000);
+        if (gCharacters[i]->nPlayer == CHARACTER_NO_PLAYER) {
+            Character_ClipTest(gCharacters[i], CHARACTER_NO_PLAYER);
         }
     }
 }
 
-// The 'SKLO' handler: a character built from the object with no player (1000), keyed by the
+// The 'SKLO' handler: a character built from the object with CHARACTER_NO_PLAYER, keyed by the
 // object's id.
 static void SkeletalObject_StreamCallback(TStreamData* pObject) {
     Character* pChar =
         Character_Add(Character_CreateFromMem(pObject->pData, 0, 0, pObject->uId, 0, NULL));
-    pChar->nPlayer = 1000;
+    pChar->nPlayer = CHARACTER_NO_PLAYER;
     pChar->uId     = pObject->uId;
     Circular_MemFreeFunc(pObject);
 }

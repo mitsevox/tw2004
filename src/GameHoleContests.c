@@ -262,7 +262,7 @@ static void HoleContest_RankResults(void) {
                     }
                 } else {
                     nProfile = gPlayers[nBest].PlayerID;
-                    if (gFEState.aLoaded[nProfile] == 0) {
+                    if (gFEState.bLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", nBest + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
@@ -287,7 +287,7 @@ static void HoleContest_RankResults(void) {
                     }
                 } else {
                     nProfile = gPlayers[i].PlayerID;
-                    if (gFEState.aLoaded[nProfile] == 0) {
+                    if (gFEState.bLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", i + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
@@ -320,7 +320,7 @@ static void HoleContest_RankResults(void) {
                     }
                 } else {
                     nProfile = gPlayers[nBest].PlayerID;
-                    if (gFEState.aLoaded[nProfile] == 0) {
+                    if (gFEState.bLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", nBest + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {
@@ -345,7 +345,7 @@ static void HoleContest_RankResults(void) {
                     }
                 } else {
                     nProfile = gPlayers[i].PlayerID;
-                    if (gFEState.aLoaded[nProfile] == 0) {
+                    if (gFEState.bLoaded[nProfile] == 0) {
                         sprintf(szName, "User %d", i + 1);
                         strcpy(gHoleContestPlaceName[nPlace], szName);
                     } else {

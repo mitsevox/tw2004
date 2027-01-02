@@ -227,7 +227,7 @@ static void  SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir);
 static void  SpeedGolf_ShowGo(void);
 static void  SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints);
 static void  SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints);
-static void  SpeedGolf_StartComment(s32 nLine, TCommentPlayMode nMode);
+static void  SpeedGolf_StartComment(u16 nLine, TCommentPlayMode nMode);
 static void  SpeedGolf_Vec4Sub(f32* pA, f32* pB, f32* pOut);
 
 // Mode 8's setup: one player, no stroke limit, gimmes, mulligans, flyovers or GameBreakers.
@@ -1753,14 +1753,14 @@ s32 SpeedGolfPoints_GetNamesAndPoints(char* szName1, s32* pPoints1, char* szName
     int nHole = GM_GetCurrentHoleIndex();
     int nProfile;
     nProfile = gPlayers[0].PlayerID;
-    if (!gFEState.aLoaded[nProfile]) {
+    if (!gFEState.bLoaded[nProfile]) {
         sprintf(szUser, "User %d", nProfile + 1);
         strcpy(szName1, szUser);
     } else {
         strcpy(szName1, gpSaveData[nProfile].szName);
     }
     nProfile = gPlayers[1].PlayerID;
-    if (!gFEState.aLoaded[nProfile]) {
+    if (!gFEState.bLoaded[nProfile]) {
         sprintf(szUser, "User %d", nProfile + 1);
         strcpy(szName2, szUser);
     } else {
@@ -1973,7 +1973,7 @@ static void SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints) {
 }
 
 // Plays a line of playlist 4, speed golf's commentary.
-static void SpeedGolf_StartComment(s32 nLine, TCommentPlayMode nMode) {
+static void SpeedGolf_StartComment(u16 nLine, TCommentPlayMode nMode) {
     Gaud_StartComment(4, nLine, nMode);
 }
 

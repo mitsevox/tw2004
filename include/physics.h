@@ -26,7 +26,7 @@ typedef enum Lie_t {
     LIE_MAX_e = 18
 } Lie_t;
 
-// Ball->nState. State 5 is also where water leaves the ball.
+// Ball->nState. PHYSICS_BALLSTATE_BallOutOfBounds_e is also where water leaves the ball.
 typedef enum physicsBallState_t {
     PHYSICS_BALLSTATE_BallDead_e = 0,
     PHYSICS_BALLSTATE_BallWaiting_e = 1,
@@ -63,11 +63,12 @@ typedef enum ShotType_t {
     SHOT_TYPES_MAX_e = 8
 } ShotType_t;
 
-// Player.stance: the trajectory of the shot (gTrajLoft, Ball.c, has each one's extra loft).
+// Player.stance: the trajectory of the shot (gStanceLoft, Physics.c, has each one's extra loft).
 typedef enum ShotStance_t {
     STANCE_LOW = 0,
     STANCE_NORMAL = 1,
-    STANCE_HIGH = 2
+    STANCE_HIGH = 2,
+    STANCE_NUM_STANCES
 } ShotStance_t;
 
 typedef enum PhysicsMishitType {

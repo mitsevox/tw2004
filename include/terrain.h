@@ -1,6 +1,5 @@
 // terrain.h: the terrain renderer of GoTerrain.c: the current hole's ground and objects as they are
-// loaded from the 'ter ' chunk, the lists they are sorted into and drawn from, and the
-// renderer-state setters that share the file. ball.h includes it.
+// loaded from the 'ter ' chunk, and the lists they are sorted into and drawn from. ball.h includes it.
 
 #ifndef TERRAIN_H
 #define TERRAIN_H
@@ -230,11 +229,11 @@ typedef struct Ter_TerrainRendererMgr {
     f32          fXZDistanceToClosestBallSquared;   // 0x1108  from the camera, across the ground
     f32          fCameraMinHalfFieldOfViewTan;  // 0x110C  of the smaller of the view's two angles
     Ter_LODPlane LODPlanes[TER_NUM_LODS];       // 0x1110  filled by Ter_SetLODPlanes
-    s32          iLOD0End;                      // 0x1128
+    s32          iLOD0End;                      // 0x1128  nothing uses these four
     s32          iLOD1Begin;                    // 0x112C
     s32          iLOD1End;                      // 0x1130
     s32          iLOD2Begin;                    // 0x1134
-    f32          fDetailMipmapBias;             // 0x1138
+    f32          fDetailMipmapBias;             // 0x1138  nothing reads it
     f32          fLakeSurfaceMipmapBias;        // 0x113C
     f32          fDefaultObjectMipmapBias[TER_NUM_LODS];    // 0x1140  a row of gTerCourseMipmapBias
                                                 //         (Ter_SetCourseMipmapBias)
@@ -251,7 +250,7 @@ typedef struct Ter_TerrainRendererMgr {
     f32          fTreeNoisePeriodScale;         // 0x1164
     f32          fTreeNoiseAmplitudeScale;      // 0x1168
     f32          fCrowdAnimationDelayedStartTimer;      // 0x116C  0 or less: no cheer is waiting to start
-    f32          fCrowdAnimationDelayedStartPercentage; // 0x1170  the last cheer's too: 1 once one started
+    f32          fCrowdAnimationDelayedStartPercentage; // 0x1170  always 1 once a cheer was asked for
     f32          fCrowdAnimationDelayedStartDuration;   // 0x1174
     f32          fCrowdAnimationCountdown;      // 0x1178  the seconds the cheer still has to go
     f32          fCrowdFadeDistanceMin;         // 0x117C

@@ -392,7 +392,7 @@ void FE_GetNextRealtimeEventInfo(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(szDate, "Start Date");
     CalDate_ToString(nDate, szDate);
     bNear = 0;
-    if (nDate - CalDate_GetToday() < 2 && gFEState.aLoaded[0]) {
+    if (nDate - CalDate_GetToday() < 2 && gFEState.bLoaded[0]) {
         bNear = 1;
     }
     bSoon = bNear;

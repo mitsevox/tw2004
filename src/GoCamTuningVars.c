@@ -59,7 +59,7 @@ void CameraTuning_Init(void) {
     gpCamTuning->fSwingCamLowChance = 10.0f;
     gpCamTuning->fSwingCamMidChance = 35.0f;
     gpCamTuning->fSwingCamHighChance = 100.0f;
-    gpCamTuning->fSwingCamShortClubPower = 1.15f;
+    gpCamTuning->fSwingCamWoodPower = 1.15f;
     gpCamTuning->fPostShotSandWait = 0.65f;
     gpCamTuning->nBeats = 4;
     gpCamTuning->nBeatFrames = 2;

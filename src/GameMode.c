@@ -897,7 +897,7 @@ void GM_CheckForShotChanges(int PlayerID) {
 // shot are up any button moves them on, and on an unsplit screen a human player can take a mulligan or watch
 // the replay, where that is allowed. Once they are done the view fades to half black and the turn ends.
 void GM_DoPostShotInHoleUI(int PlayerID) {
-    View* pCameraController = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
+    CameraController_t* pCameraController = ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]);
     f32   vFadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     if ((gPlayers[PlayerID].replayFlags & REPLAYFLAG_TAP_IN) &&
         CameraController_IsFadeOutDone(pCameraController)) {
@@ -1036,7 +1036,7 @@ void GM_SimulateBallMovement(int PlayerID) {
         physicsTimes = 0;
     }
     for (i = 0; i < physicsTimes; i++) {
-        Physics_Simulate(&gPlayers[PlayerID].ball, 20);
+        Physics_Simulate(&gPlayers[PlayerID].ball, BALL_STEP_SIMU_TICKS);
     }
     fMilliseconds = 1000.0f * TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME),
                                                           startOfPhysicsTime);
@@ -1052,7 +1052,7 @@ void GM_SimulateBallMovement(int PlayerID) {
                gPlayers[PlayerID].estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e &&
                millisecondsLeft > 0.1f) {
             startOfPhysicsTime = TI_sReadCounter(TI_COUNTER_REALTIME);
-            Physics_Simulate(&gPlayers[PlayerID].estimatedBall, 20);
+            Physics_Simulate(&gPlayers[PlayerID].estimatedBall, BALL_STEP_SIMU_TICKS);
             fMilliseconds = 1000.0f * TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME),
                                                                   startOfPhysicsTime);
             numEstimates++;

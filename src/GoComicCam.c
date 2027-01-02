@@ -11,14 +11,15 @@ sComicCamMgr* gpComicCam;  // the comic camera's state (ComicCam_InitComicCam)
 static void ComicCam_ModeSpecificUpdate(sComicCamFrame* curFrame, VM_SViewport* pViewport, int ePlayerID,
                                         f32 fTimeStep);
 static u8   ComicCam_IsFrameOver(sComicCamFrame* curFrame, int ePlayerID);
-static void ComicCam_PerformTransition(sComicCamFrame* curFrame, View* pCameraController, f32 fTimeStep);
+static void ComicCam_PerformTransition(sComicCamFrame* curFrame, CameraController_t* pCameraController,
+                                       f32 fTimeStep);
 static void ComicCam_PerformFadeOuts(sComicCamFrame* curFrame, VM_SViewport* pViewport, f32 fTimeStep);
 static void ComicCam_SetViewportToSize(VM_SViewport* pViewport, f32 fTop, f32 fLeft, f32 fWidth,
                                        f32 fHeight);
 static void ComicCam_Init3ScreenMode(void);
 static void ComicCam_Init9ScreenRapidMode(void);
 static u8   ComicCam_IsComicCamOver(VM_SViewport* viewport_p, int ePlayerID);
-static void ComicCam_CheckForCameraSwitch(View* pCameraController, int ePlayerID);
+static void ComicCam_CheckForCameraSwitch(CameraController_t* pCameraController, int ePlayerID);
 
 // Allocates the comic camera's state when a round's systems start (GO_vInitIG).
 void ComicCam_InitComicCam(void) {
@@ -32,12 +33,12 @@ void ComicCam_CloseComicCam(void) {
 
 // Starts the comic camera for ePlayerID's view: no panel is fading, the panels are laid out for eMode,
 // and the view cuts to a random shot for the first one unless it would hide the golfer.
-void ComicCam_StartComicCam(eComicCamModes eMode, View* pCameraController, int ePlayerID) {
+void ComicCam_StartComicCam(eComicCamModes eMode, CameraController_t* pCameraController, int ePlayerID) {
     f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     f32* pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
     int i;
     int eStartCamera;
-    CamShot* pLink;
+    CameraChainLink* pLink;
 
     for (i = 0; i < COMICCAM_MAX_PANELS; i++) {
         gpComicCam->aFadeTimesLeft[i] = gpComicCam->aFadeTimes[i] = -1.0f;
@@ -71,7 +72,7 @@ void ComicCam_StartComicCam(eComicCamModes eMode, View* pCameraController, int e
 // screen behind the panels is darkened on the first frames, on every paused frame and on the first
 // frames after a pause; during a pause the view has the whole screen. When a panel's turn is
 // over the screen freezes for three frames, and then the next panel takes over.
-u8 ComicCam_UpdateComicCam(View* pCameraController, int ePlayerID, f32 fTimeStep) {
+u8 ComicCam_UpdateComicCam(CameraController_t* pCameraController, int ePlayerID, f32 fTimeStep) {
     f32 blackColor[4] = { 0.0f, 0.0f, 0.0f, 0.5f };
     VM_SViewport* viewport_p;
     sComicCamFrame* curFrame = &gpComicCam->aPanels[gpComicCam->nPanel];
@@ -222,7 +223,8 @@ static u8 ComicCam_IsFrameOver(sComicCamFrame* curFrame, int ePlayerID) {
 }
 
 // Empty: ComicCam_UpdateComicCam calls it for the current panel each frame the screen is not frozen.
-static void ComicCam_PerformTransition(sComicCamFrame* curFrame, View* pCameraController, f32 fTimeStep) {
+static void ComicCam_PerformTransition(sComicCamFrame* curFrame, CameraController_t* pCameraController,
+                                       f32 fTimeStep) {
 }
 
 // Darkens the panels whose turn is over, for their fFadeTime: a black tint over the picture each frame,
@@ -444,13 +446,13 @@ u8 ComicCam_IsScreenFrozen(void) {
 // panel's sound (by its column; 3 for the grid's last panel). Each of the three panels has its own
 // shot state; the grid changes shot only when a new run through it starts, to the state after the
 // current shot's.
-static void ComicCam_CheckForCameraSwitch(View* pCameraController, int ePlayerID) {
+static void ComicCam_CheckForCameraSwitch(CameraController_t* pCameraController, int ePlayerID) {
     f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     f32* pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
     int nPanel = gpComicCam->nPanel;
     sComicCamFrame* curFrame = &gpComicCam->aPanels[nPanel];
     u8 frameID = (int)(curFrame->fLeft * 3.0f);
-    CamShot* pLink;
+    CameraChainLink* pLink;
     int nextCamType;
 
     switch (gpComicCam->nMode) {

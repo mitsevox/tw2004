@@ -260,7 +260,7 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int playerID) {
     int startLie;
     f32 shotDist;
-    View* pCameraController;
+    CameraController_t* pCameraController;
     if ((!(gSession.uFlags & SESSION_DEMO_SETUP) || !(gSession.uFlags & SESSION_DEMO_STAGED))
         && gGameEffects.bGameBreaker) {
         if (Game_GetCourse() == COURSE_SKILLZ) {
@@ -333,9 +333,9 @@ u8 GameEffects_IsScriptedGameBreaker(int playerID) {
 void GameEffects_InFlightGameBreakerTrigger(int playerID) {
     int endLie;
     int startLie;
-    View* pCameraController;
+    CameraController_t* pCameraController;
     CameraSequence_t* pCameraSeq;
-    CamShot* newLink;
+    CameraChainLink* newLink;
     f32 shotDistance;
     f32 actualDistanceLeft;
     f32 interpTime;
@@ -430,7 +430,7 @@ void GameEffects_EndGameBreaker(int playerID) {
                 Gaud_StartRegularComment(gGameEffects.nPostGBLine, COMMENT_PLAY_NEXT);
                 gGameEffects.bPostGBLine = 0;
             }
-            Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, 1);
+            Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, CROWD_REACSIT_STOP_FOLLOWING);
             return;
         case GB_SCRIPTED:
             EVENT_Trigger(gGameEffects.nPlayer, kEventID_ScriptedGameBreakerEnd, 0, -1);
@@ -439,12 +439,12 @@ void GameEffects_EndGameBreaker(int playerID) {
                     Gaud_StartRegularComment(gGameEffects.nPostGBLine, COMMENT_PLAY_NEXT);
                     gGameEffects.bPostGBLine = 0;
                 }
-                Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, 1);
+                Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, CROWD_REACSIT_STOP_FOLLOWING);
             } else {
                 if (gGameEffects.bPostGBNegLine) {
                     Gaud_StartRegularComment(gGameEffects.nPostGBNegLine, COMMENT_PLAY_NEXT);
                 }
-                Gaud_InitCrowdReactionSound(gGameEffects.nPostGBCrowdLevel, 1);
+                Gaud_InitCrowdReactionSound(gGameEffects.nPostGBCrowdLevel, CROWD_REACSIT_STOP_FOLLOWING);
                 gGameEffects.bPostGBCrowdLevel = 0;
             }
             gGameEffects.bPostGBNegLine = 0;
@@ -605,7 +605,7 @@ u8 GameEffects_SimulateBall(int playerID) {
 // The player can no longer put spin on the ball, so the predicted ball starts over from the real one.
 void GameEffects_SpinWindowDone(int playerID) {
     Player* pPlayer = &gPlayers[playerID];
-    if (!gSession.bReplay || pPlayer->estimatedBall.nState != 0) {
+    if (!gSession.bReplay || pPlayer->estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e) {
         Mem_cpy(&pPlayer->estimatedBall, &pPlayer->ball, sizeof(Ball));
         pPlayer->estimatedBall.nPlayer = -1;
     }

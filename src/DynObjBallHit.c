@@ -1,4 +1,4 @@
-// DynObjBallHit.c: the ball against the course's dynamic objects. Ball.c asks which object the
+// DynObjBallHit.c: the ball against the course's dynamic objects. Physics.c asks which object the
 // ball has gone into this tick (DynObj_FindBallHit) and how big an animal it hit is
 // (DynObj_GetBoundingSphere).
 

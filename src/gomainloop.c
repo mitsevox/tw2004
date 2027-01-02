@@ -19,6 +19,7 @@
 #include "core/gbacable.h"
 #include "core/goaram.h"
 #include "core/audcontainers.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "core/easb.h"
 #include "game/frontend.h"
@@ -656,7 +657,7 @@ static void GO_vRenderInGame(void) {
         }
         GO_RunViewResumeHooks();
         Character_PreRenderAll();
-        SKN_DrawBoneTris(viewport);
+        CharacterRender_DrawBoneLines(viewport);
         // The shadow of the golfer the view follows is drawn into the shadow texture here, and laid on the
         // ground once the characters are drawn, when it is in view, unless the golfer is hidden or not drawn
         // or the view's camera leaves the golfer out. Character_ClipTest puts every other golfer out of view.
@@ -855,7 +856,7 @@ void GO_vRunMainLoop(void) {
             CharacterTex_TextureLoader();
         }
         if (gSession.nGameType == GAMESTATE_STARTUP) {
-            Startup_Update();
+            Startup_Update_Empty();
         } else {
             STATEMAIN_Update();
         }

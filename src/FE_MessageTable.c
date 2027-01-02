@@ -41,7 +41,7 @@ static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetGolferAttribute(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult);
-static void GetGolferName(int nGolfer, char* szName);
+static void GetGolferName(int golfer, char* name);
 static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult);
@@ -1185,18 +1185,18 @@ static void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult) {
     GetGolferName(pArgs[0].i, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// The golfer's full name into szName: First "Nick" Last, or First Last when his nickname is "NA" or
+// The golfer's full name into name: First "Nick" Last, or First Last when his nickname is "NA" or
 // shorter than two characters. Golfer 18's nickname is left out.
-static void GetGolferName(int nGolfer, char* szName) {
+static void GetGolferName(int golfer, char* name) {
     BOOL bHasNickname;
-    GolferData_t* pGolfer;
+    GolferData_t* golferData;
 
-    pGolfer = FE_spGetGolfer(nGolfer);
-    bHasNickname = strcmp(pGolfer->nname, "NA") != 0 && strlen(pGolfer->nname) > 1 && nGolfer != 18;
+    golferData = FE_spGetGolfer(golfer);
+    bHasNickname = strcmp(golferData->nname, "NA") != 0 && strlen(golferData->nname) > 1 && golfer != 18;
     if (bHasNickname) {
-        sprintf(szName, "%s \"%s\" %s", pGolfer->fname, pGolfer->nname, pGolfer->lname);
+        sprintf(name, "%s \"%s\" %s", golferData->fname, golferData->nname, golferData->lname);
     } else {
-        sprintf(szName, "%s %s", pGolfer->fname, pGolfer->lname);
+        sprintf(name, "%s %s", golferData->fname, golferData->lname);
     }
 }
 
@@ -1205,8 +1205,8 @@ static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 18: a custom round of four holes: Bay Hill's 17th, Bethpage Black's 4th, Emerald Dragon's 2nd
-// and Wallaby Creek's 9th. In the demo of Pebble Beach's 18th all 18 holes are that one instead, with the
-// commentary off.
+// and Wallaby Creek's 9th. The other case, all 18 holes Pebble Beach's 18th, is for a staged demo that no
+// code turns on.
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     s32 i;
 
@@ -1236,7 +1236,7 @@ static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = 1;
 }
 
-// FE message 19: 1 in the demo set-up, else 0.
+// FE message 19: whether this is the demo set-up: always 0, as no code turns it on.
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (gSession.uFlags & SESSION_DEMO_SETUP) != 0;
 }
@@ -1282,7 +1282,7 @@ static void GM_vFEMessage25_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// FE message 26: hides the golfer the menus show (pArgs[0] not 0), or shows him again (0).
+// FE message 26: hides the menu golfer (pArgs[0] not 0), or shows him again (0).
 static void GM_vHideCharacter(MsgArg* pArgs, MsgArg* pResult) {
     u8 bWasHidden = gpCrAPState->bHidden;
 
@@ -1316,7 +1316,7 @@ static void GM_vGetGolferLastName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pResult->p)->pStr, FE_spGetGolfer(pArgs[0].i)->lname);
 }
 
-// FE message 29: the name of profile pArgs[3] (0..3) saved on the memory card in port pArgs[1], slot
+// FE message 29: the name of profile pArgs[3] (0 to 3) saved on the memory card in port pArgs[1], slot
 // pArgs[2], into the text pArgs[0].
 static void GM_vMCGetUserName(MsgArg* pArgs, MsgArg* pResult) {
     GolfMemCard_t state;
@@ -1365,7 +1365,7 @@ static void GM_vMCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // FE message 35: loads the profile named pArgs[3] from the memory card in port pArgs[0], slot pArgs[1],
-// into profile slot pArgs[2]. Answers 1, or the card error; the slot counts as loaded either way.
+// into player slot pArgs[2]. Answers 1, or the card error; the slot counts as loaded either way.
 static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     MC_ArgsLoadT args;
     s32 nError;
@@ -1378,12 +1378,12 @@ static void GM_vMCLoadUser(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = nError != 0 ? nError : 1;
     if (pResult->i != 0) {
         FE_BackupProfileClaimRow(pArgs[2].i);
-        gFEState.aLoaded[pArgs[2].i] = 1;
+        gFEState.bLoaded[pArgs[2].i] = 1;
     }
 }
 
-// FE message 36: saves profile slot pArgs[2] to the memory card in port pArgs[0], slot pArgs[1]. Answers
-// 1, or the card error.
+// FE message 36: saves player slot pArgs[2]'s profile to the memory card in port pArgs[0], slot pArgs[1].
+// Answers 1, or the card error.
 static void GM_vMCSaveUser(MsgArg* pArgs, MsgArg* pResult) {
     MC_ArgsSaveT args;
     s32 nError;
@@ -1780,8 +1780,8 @@ static void GM_vGetBioLines(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 69: the profile being worked on gives its created golfer model pArgs[1], and its player plays
-// him. pArgs[0] is not read.
+// FE message 69: the current profile's created golfer gets model pArgs[1], and its player plays him.
+// pArgs[0] is not read.
 static void GM_vSaveGolferModel(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int playerID = gpFEProfile->nSlot;
@@ -2064,8 +2064,8 @@ static void GM_vAddHoleToRound(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage89_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// FE message 90: the menus now work on profile slot pArgs[0]. When the golfer shown has the
-// one of the two models that wear a created golfer's look, he takes that profile's.
+// FE message 90: the menus now work on player slot pArgs[0]'s profile. When the menu golfer has one of the
+// two models that wear a created golfer's look, he takes that profile's.
 static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nSlot = pArgs[0].i;
     if (gpCrAPState->pShown->pChar != NULL &&
@@ -2075,7 +2075,7 @@ static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 91: the profile slot the menus work on.
+// FE message 91: the player slot whose profile the menus work on.
 static void GM_vGetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->nSlot;
 }
@@ -2118,7 +2118,7 @@ static void GM_vIsControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gUIState.aPadsAssigned[pArgs[0].i];
 }
 
-// FE message 97: controller pArgs[0] (0..3) is free again: no player has it.
+// FE message 97: controller pArgs[0] (0 to 3) is free again: no player has it.
 static void GM_vClearControllerAssigned(MsgArg* pArgs, MsgArg* pResult) {
     s32 nController = pArgs[0].i;
 
@@ -2253,9 +2253,8 @@ static void GM_vGetProfileDoubleBogeys(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].nDoubleBogeys;
 }
 
-// FE message 118: the player of the profile being worked on changes to the next of the four shirts that
-// neither he nor a player before him with the same golfer model wears, and the golfer shown is dressed
-// again.
+// FE message 118: the current profile's player changes to the next of the four shirts that neither he nor a
+// player before him with the same golfer model wears, and the menu golfer is dressed again.
 static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
     u8 shirtsAvailable[NUM_SHIRTS] = {1, 1, 1, 1};
     int i;
@@ -2285,7 +2284,7 @@ static void GM_vNextShirt(MsgArg* pArgs, MsgArg* pResult) {
     Character_RequestClothesUpdateFE(gpCrAPState->pShown->nIndex);
 }
 
-// FE message 119: the pin position of every hole is pArgs[0] (0..3); -1 is position 0.
+// FE message 119: the pin position of every hole is pArgs[0] (0 to 3); -1 is position 0.
 static void GM_vSetPinSet(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nPinSet = pArgs[0].i;
 }
@@ -2347,8 +2346,8 @@ static void GM_vGetGolferClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage126_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// FE message 127: puts club pArgs[1] into player pArgs[0]'s bag, or takes it out; not in the demo set-up.
-// A created golfer keeps the new bag, and so does any golfer on the ladder.
+// FE message 127: puts club pArgs[1] into player pArgs[0]'s bag, or takes it out. A created golfer keeps the
+// new bag, and so does any golfer on the ladder.
 static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult) {
     GolferData_t* pGolfer;
     s32 nClub;
@@ -2473,7 +2472,7 @@ static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
     args.nIndex = pArgs[2].i;
     pResult->i = MC_LoadReplay(&args) == 0;
     if (pResult->i != 0) {
-        if (gFEState.aLoaded[0] == 1) {
+        if (gFEState.bLoaded[0] == 1) {
             Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
         } else if (gReplayData.player.data.ID >= FIRST_CREATED_GOLFER) {
             Session_SetGolfer(GOLFER_WOODS_e, 0);
@@ -2553,7 +2552,7 @@ static void GM_vFEMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 148: 1 when player slot pArgs[0] has a profile loaded.
 static void GM_vIsProfileLoaded(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gFEState.aLoaded[pArgs[0].i];
+    pResult->i = gFEState.bLoaded[pArgs[0].i];
 }
 
 // FE message 149: 1 while the menus count as starting for the first time: they then open with the intro
@@ -2788,13 +2787,13 @@ static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
-    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.aLoaded[nSlot] == 0) {
+    if (!(gSession.uFlags & SESSION_DEMO_SETUP) || gFEState.bLoaded[nSlot] == 0) {
         Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
         gpSaveData[nSlot].bActive = 1;
         if (gpSaveData[nSlot].nTourCardLevel == 0 && gFEState.bTourCardWithheld == 0) {
             gpSaveData[nSlot].nTourCardLevel = 1;
         }
-        gFEState.aLoaded[nSlot] = 1;
+        gFEState.bLoaded[nSlot] = 1;
         FE_BackupProfileClaimRow(nSlot);
     }
 }
@@ -3095,7 +3094,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
 
     nMoney = 0;
     nSlot = pArgs[0].i;
-    if (!gFEState.aLoaded[nSlot]) {
+    if (!gFEState.bLoaded[nSlot]) {
         nMoney = gpSaveData[nSlot].nCurrentCash;
     }
     strcpy(szOldName, gpSaveData[nSlot].szName);
@@ -3105,7 +3104,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
            offsetof(SaveProfile, choices) - offsetof(SaveProfile, aUnread));
     memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices,
            offsetof(SaveProfile, tour) - offsetof(SaveProfile, choices));
-    if (!gFEState.aLoaded[nSlot]) {
+    if (!gFEState.bLoaded[nSlot]) {
         nMoney = gFEState.nMCRewardMoney + nMoney;
         gpSaveData[nSlot].nCurrentCash = nMoney + SAVE_START_CASH;
     }
@@ -3113,7 +3112,7 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[nSlot].nTourCardLevel == 0) {
         gpSaveData[nSlot].nTourCardLevel = 1;
     }
-    gFEState.aLoaded[nSlot] = 1;
+    gFEState.bLoaded[nSlot] = 1;
     FE_BackupProfileClaimRow(nSlot);
 
     for (k = 0; k < SAVE_NUM_TROPHY_REPLAYS; k++) {
@@ -3233,14 +3232,14 @@ static void GM_vSaveProfileWithDefaultName(MsgArg* pArgs, MsgArg* pResult) {
 
     sprintf(szName, "USER%d", nSlot + 1);
     UserInfo_SetUserName(&gpFEProfile->profile, szName);
-    if (gFEState.aLoaded[nSlot] == 0) {
+    if (gFEState.bLoaded[nSlot] == 0) {
         gpFEProfile->profile.nCurrentCash += gFEState.nMCRewardMoney + SAVE_START_CASH;
     }
     gpFEProfile->profile.bActive = 1;
     if (gpFEProfile->profile.nTourCardLevel == 0) {
         gpFEProfile->profile.nTourCardLevel = 1;
     }
-    gFEState.aLoaded[nSlot] = 1;
+    gFEState.bLoaded[nSlot] = 1;
     Mem_cpy(&gpSaveData[nSlot], &gpFEProfile->profile, sizeof(SaveProfile));
     FE_BackupProfileClaimRow(nSlot);
 }
@@ -3609,12 +3608,12 @@ retry:
 
 // FE message 229: whether the computer plays player slot pArgs[0], pArgs[1].
 static void GM_vSetPlayerIsCPU(MsgArg* pArgs, MsgArg* pResult) {
-    gFEState.aCPU[pArgs[0].i] = pArgs[1].i;
+    gFEState.bCPU[pArgs[0].i] = pArgs[1].i;
 }
 
 // FE message 230: 1 when the computer plays player slot pArgs[0].
 static void GM_vGetPlayerIsCPU(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gFEState.aCPU[pArgs[0].i];
+    pResult->i = gFEState.bCPU[pArgs[0].i];
 }
 
 // FE message 231: an option with three choices, pArgs[0]: 1 to 3. The menus keep it, but nothing in the
@@ -3763,7 +3762,7 @@ static void GM_vSetNoWindyTeePreshotOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 239: the club's trail during the swing, pArgs[0]: 1 on, 2 off.
+// FE message 239: the swing aid, the club's trail during the swing, pArgs[0]: 1 on, 2 off.
 static void GM_vSetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -3905,7 +3904,7 @@ static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 246: the line that shows a putt's break: 1 on, 2 off.
+// FE message 246: the putt's break line: 1 on, 2 off.
 static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
     case 1:
@@ -4001,7 +4000,7 @@ static void GM_vGetSpinControlOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// FE message 254: the level message 242 sets: 1 for level 5, 2 to 6 for levels 0 to 4.
+// FE message 254: the level message 242 sets: 1 the highest, 2 the lowest, 3 to 6 from low to high.
 static void GM_vGetMenuOnlyLevel(MsgArg* pArgs, MsgArg* pResult) {
     switch ((s8)gSession.options.nMenuOnlyLevel) {
     case 5:
@@ -4043,7 +4042,7 @@ static void GM_vIsBackupProfileUnused(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     for (i = 0; i < 4; i++) {
-        if (gFEState.aBackup[i] == pArgs[0].i) {
+        if (gFEState.nBackupRow[i] == pArgs[0].i) {
             bUsed = 1;
         }
     }
@@ -4065,12 +4064,12 @@ static void GM_vLoadBackupProfile(MsgArg* pArgs, MsgArg* pResult) {
     s32 nRow = pArgs[0].i;
     s32 nSlot = pArgs[1].i;
 
-    gFEState.aLoaded[nSlot] = 1;
+    gFEState.bLoaded[nSlot] = 1;
     if (nSlot != nRow) {
         FE_SwapBackupRows(nSlot, nRow);
     }
     Mem_cpy(&gpSaveData[nSlot], &gFEState.pProfileBackups[nSlot], sizeof(SaveProfile));
-    gFEState.aBackup[nSlot] = nSlot;
+    gFEState.nBackupRow[nSlot] = nSlot;
 }
 
 // FE message 259: backs up every loaded profile, each into the row with its player slot's number.
@@ -4495,7 +4494,7 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 306: takes the profile out of player slot pArgs[0].
 static void GM_vEmptyProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].bActive = 0;
-    gFEState.aLoaded[pArgs[0].i] = 0;
+    gFEState.bLoaded[pArgs[0].i] = 0;
 }
 
 // FE message 307: does nothing.
@@ -4516,13 +4515,13 @@ static void GM_vFEGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
 // FE message 310: whether EA Trax song pArgs[1] is played in music list pArgs[0], pArgs[2]. List 0 is for
 // the menus, 1 to 3 are for the rounds, by game mode.
 static void GM_vSetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
-    gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i] = pArgs[2].i;
+    gSession.options.aTracksOn[pArgs[0].i][pArgs[1].i] = pArgs[2].i;
 }
 
 // FE message 311: whether EA Trax song pArgs[1] is played in music list pArgs[0]. The texts pArgs[2] and
 // pArgs[3] become its artist and title.
 static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i];
+    pResult->i = gSession.options.aTracksOn[pArgs[0].i][pArgs[1].i];
     ((MsgString*)pArgs[2].p)->pStr = gEATraxSongs[pArgs[1].i].szArtist;
     ((MsgString*)pArgs[3].p)->pStr = gEATraxSongs[pArgs[1].i].szTitle;
 }
@@ -4568,7 +4567,7 @@ static void GM_vGetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     for (i = 0; i < NUM_MUSIC_ROWS; i++) {
-        switch (gSession.options.abRowOn[i]) {
+        switch (gSession.options.aRowsOn[i]) {
         case 1:
             *(s32*)pArgs[i].p = 1;
             break;
@@ -4589,16 +4588,16 @@ static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     for (i = 0; i < NUM_MUSIC_ROWS; i++) {
         switch (pArgs[i].i) {
         case 1:
-            gSession.options.abRowOn[i] = 1;
+            gSession.options.aRowsOn[i] = 1;
             break;
         case 2:
-            gSession.options.abRowOn[i] = 0;
+            gSession.options.aRowsOn[i] = 0;
             break;
         }
     }
     gSession.options.bEATraxOption = pArgs[4].i == 1;
     gSession.options.nEATraxOption = pArgs[5].i;
-    Gaud_SetStreamingContext();
+    SetStreamingContext();
 }
 
 // FE message 321: whether choice pArgs[0] of the course menu is open: always for 1, and for 2 and 3
@@ -4732,15 +4731,15 @@ static void GM_vSetPlayerCreatedGolfer(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 330: player slots 0 to 3 give up their rows in the backups.
 static void GM_vClearBackupRows(MsgArg* pArgs, MsgArg* pResult) {
-    gFEState.aBackup[0] = -1;
-    gFEState.aBackup[1] = -1;
-    gFEState.aBackup[2] = -1;
-    gFEState.aBackup[3] = -1;
+    gFEState.nBackupRow[0] = -1;
+    gFEState.nBackupRow[1] = -1;
+    gFEState.nBackupRow[2] = -1;
+    gFEState.nBackupRow[3] = -1;
 }
 
 // FE message 331: player slot pArgs[0] gives up its row in the backups.
 static void GM_vClearBackupRow(MsgArg* pArgs, MsgArg* pResult) {
-    gFEState.aBackup[pArgs[0].i] = -1;
+    gFEState.nBackupRow[pArgs[0].i] = -1;
 }
 
 // FE message 332: 1 when the controller in port pArgs[0] is a WaveBird, else 0.
@@ -5017,7 +5016,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_Lessons_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
             if (gpSaveData[0].bActive) {
-                gFEState.aBackup[0] = 0;
+                gFEState.nBackupRow[0] = 0;
                 if (gpFEProfile->bGolferPicked == 0) {
                     Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
                 }
@@ -5030,7 +5029,7 @@ static void GM_vStartEventCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     } else if (GM_GetModeType() == GM_PlayNow_mode) {
         if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
             if (gpSaveData[0].bActive) {
-                gFEState.aBackup[0] = 0;
+                gFEState.nBackupRow[0] = 0;
                 if (gpFEProfile->bGolferPicked == 0) {
                     Session_SetGolfer(FIRST_CREATED_GOLFER, 0);
                 }
@@ -5110,8 +5109,8 @@ static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_FAILED);
 }
 
-// FE message 629: gives the profile what linking a Game Boy Advance unlocks, the first 18 rewards and some
-// create-a-player items. 1, or 0 when it has them already.
+// FE message 629: gives the current profile what linking a Game Boy Advance unlocks: Tiger's Dream 18, all
+// 18 rewards and some create-a-player items. 1, or 0 when it has them already.
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
@@ -5234,8 +5233,6 @@ static void GM_vGbaIsLinkFailed(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGbaResumeLink(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_IDLE);
 }
-
-// ---- the EA Sports Bio screens ----
 
 // FE message 614: asks for the EA Sports Bio's games, from number pArgs[0] on, and picks game pArgs[1].
 // The list comes on the next frame.
@@ -5616,11 +5613,11 @@ static void GM_vFEMessage715_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        gSession.options.abRowOn[0] = 1;
-        gSession.options.abTrackOn[0][pArgs[1].i] = 1;
+        gSession.options.aRowsOn[MUSIC_ROW_FRONT_END] = 1;
+        gSession.options.aTracksOn[MUSIC_ROW_FRONT_END][pArgs[1].i] = 1;
         Gaud_StopMusic();
-        Gaud_SetStreamingContext();
-        Gaud_StartMusic(13, (u16)pArgs[1].i);
+        SetStreamingContext();
+        Gaud_StartMusic(AUD_PLAYLIST_MUSIC, pArgs[1].i);
         break;
     case 1:
         Gaud_StopMusic();

@@ -298,7 +298,7 @@ static void GameModeSkillZoneCapture_SetupNextGolfer(void) {
         }
     }
     if (commentID != -1) {
-        GameModeSkillZoneBase_PlayComment((u16)commentID, COMMENT_PLAY_NEXT);
+        GameModeSkillZoneBase_PlayComment(commentID, COMMENT_PLAY_NEXT);
     }
 }
 
@@ -451,7 +451,7 @@ static void GameModeSkillZoneCapture_EndGame(void) {
         }
     }
     if (commentID != -1) {
-        GameModeSkillZoneBase_PlayComment((u16)commentID, COMMENT_PLAY_NEXT);
+        GameModeSkillZoneBase_PlayComment(commentID, COMMENT_PLAY_NEXT);
     }
 }
 

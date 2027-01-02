@@ -459,7 +459,7 @@ typedef struct DynObjAnimal {
     f32  fRoutePosition;        // 0x194  how far round its route it is, 0..1
     f32  fHeightOffset;         // 0x198  how high it stands above its position, route or the ground
     f32  fSpinSpeed;            // 0x19C  radians a second, 0 when it isn't spinning: a ball that hits it
-                                //        sets it (Ball.c Physics_CheckAnimalHit)
+                                //        sets it (Physics.c Physics_CheckAnimalHit)
     f32  fSpinAngle;            // 0x1A0  which way it faces while it spins
     s32  nPoseKind;             // 0x1A4  an AnimalPoseKind
     struct TNetwork* pRoute;    // 0x1A8  its nodes in a ring, each one's first link the next; NULL: it
@@ -676,8 +676,8 @@ int  ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 // answers DC_CLIP_UNTESTED). The drawing code turns GX clipping on only for DC_CLIP_PARTLY_IN_VIEW.
 typedef enum DC_EClippingMethod {
     DC_CLIP_PARTLY_IN_VIEW = 0, // crosses the view's edge: drawn with GX clipping
-    DC_CLIP_UNTESTED = 1,       // never culled, drawn without GX clipping: GoTerrain.c's patch in
-                                // object-test mode, which nothing turns on
+    DC_CLIP_UNTESTED = 1,       // drawn without GX clipping: a character not wholly in view (CharRend.c),
+                                // and GoTerrain.c's patch in object-test mode, which nothing turns on
     DC_CLIP_IN_VIEW = 2,        // wholly in view: drawn without GX clipping
     DC_CLIP_OUT_OF_VIEW = 3     // not drawn
 } DC_EClippingMethod;

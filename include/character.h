@@ -840,11 +840,14 @@ typedef enum CharMorphState {
 #define ANIMTIME_SWING_TOP       (-70000.0f)  // where its downswing starts (swingTop.fDownswingTime)
 #define ANIMTIME_HALFWAY_TO_HIT  (-90000.0f)  // halfway from the backswing's end to the ball hit
 
+// Character.nPlayer of a character that is no player's: the skeletal objects ('SKLO'), such as the flag.
+#define CHARACTER_NO_PLAYER 1000
+
 // The golfer's character object (0x1798 bytes or more).
 typedef struct Character {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
-    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer); 1000 for the
-                                //        characters SkeletalObject_FindObject finds by id
+    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer), or
+                                //        CHARACTER_NO_PLAYER
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from (SkeletalObject_StreamCallback);
                                 //        SkeletalObject_FindObject finds it by this
     s32   nGolferId;            // 0x00C  its golfer's id (Character_CreateFromMem; its texture
@@ -875,8 +878,8 @@ typedef struct Character {
     TSkeleton* pModel;          // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
     s32   nCourseLights;        // 0x040  entries in pCourseLights
-    struct LightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
-                                       //        the character (Character_Free)
+    struct LightParams* pCourseLights; // 0x044  its light settings, by course, then LIGHTPARAMS_*
+                                //        (CharacterRender_GetLightEntry); freed with it (Character_Free)
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
@@ -948,8 +951,8 @@ typedef struct Character {
                                 //         vSphereCentre and fSphereRadius are its centre and half
                                 //         its diagonal
     u8    unk1694[0x1698 - 0x1694];
-    s32   bPosed;               // 0x1698  1 once SKN_PoseCharacter has posed its skins (0 for a
-                                //         character found by id); cleared when an update is skipped
+    s32   bPosed;               // 0x1698  1 once CharacterRender_PreRender has posed its skins (stays 0
+                                //        for CHARACTER_NO_PLAYER); cleared when an update is skipped
     s32   nClubClass;           // 0x169C  the club class for clip lookups (Char_SetClip; 1 looks up as 0)
     s32   nClubHeadBone;        // 0x16A0  SKEL_BONE_CLUBHEAD's index (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
@@ -1479,7 +1482,7 @@ void      ClipBank_Restore(int nSlot);
 f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag of its animation
 int   Character_ResetTag(Character* pChar, u64 tag);
 int   Character_CheckTag(Character* pChar, u64 tag); // the tag is set and its time has come
-int   fn_80062C10(Character* pChar);    // uFlags & 4
+int   Character_IsAnimationDone(Character* pChar);    // uFlags & 4
 int   Character_IsAnimationPaused(Character* pChar); // held where it is (SKATIME_HELD)
 f32   Character_GetAnimationTimeLeft(Character* pChar); // how far the animation still has to run
 
