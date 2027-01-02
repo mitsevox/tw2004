@@ -1,13 +1,6 @@
-// PlayNowMode.c: game mode 5, the Play Now challenges. Its data is the 'PLY ' stream object,
-// DATA\PLAYNOW_GC.BIN: 83 challenges of 0x80 bytes (Challenge, include/game/modes/challenge.h),
-// with their names and descriptions in 'PLYs' (PLAYNOW.STR) and their ball spots in the course's
-// objects. The challenges come in 29 groups, one per entry of the Play Now menu ("Lucky 7", "2 Down
-// Comeback"); a group is played as one or more challenges in a row, each a round set up in another
-// game mode (stroke, match, skins, speed golf, a target game) with a target score, and it earns one
-// of three medals, the best kept per group in the save profile, with money and trophy balls. Mode 5
-// runs the played mode with its own callbacks wrapped around that mode's. The ladder
-// (LadderedMode.c) plays some of these challenges as events, and the real-time events (mode 24,
-// GameModeDriver_RealTimeEvents.c) play their own list of 111 through this code.
+// PlayNowMode.c: game mode 5, the Play Now challenges. A challenge is a round set up in another game mode,
+// with three medals to win; the menu lists them by group, and a group's are played in a row. The ladder
+// (LadderedMode.c) and the real-time events (GameModeDriver_RealTimeEvents.c) play challenges too.
 
 #include "golfer.h"
 #include "ball.h"
@@ -17,63 +10,71 @@
 #include "game/modes/challenge.h"
 #include "game/earnings.h"
 
-// gSession.options.nWeather saved while a challenge runs
-s32 gPlayNowSavedOptionC = WEATHER_OPTION_MODE_CLEAR;
-Challenge* gChallengeList = gPlayNowChallenges; // the list being played (mode 24 swaps in its own)
-s32 gNumChallenges = 83;                // its length
+// Where a challenge places the ball.
+typedef struct ChallengeSpot {
+    f32 vPos[3];
+} ChallengeSpot;
 
-Challenge  gPlayNowChallenges[83];      // mode 5's own challenges ('PLY ')
-ChallengeSpot gPlayNowBallSpots[83];    // where each places the ball (DYNOBJ_TYPE_BALL_SPOT)
+// A DYNOBJ_TYPE_BALL_SPOT actor: a challenge's ball spot, in the data of the hole.
+typedef struct ChallengeSpotRecord {
+    u8  unk0[0x10];
+    f32 vPos[3];                // 0x10
+    u8  nChallenge;             // 0x1C  from 1
+} ChallengeSpotRecord;
 
-// The played mode's own callbacks, kept by PlayNow_StartChallenge while mode 5's stand in for them.
-void (*gPlayNowModeShutdown)(void);                             // pfnShutdown (called once)
-void (*gPlayNowModeEndGame)(void);                              // pfnEndGame
-void (*gPlayNowModeHoleStart)(void);                            // pfnLoadHole
-u8  (*gPlayNowModeGameFinished)(u8 bCheck);                     // pfnGameFinished
-u8 (*gPlayNowModeHoleFinished)(int nPlayer, u8 bCheck);         // pfnHoleFinished
-void (*gPlayNowModeHoleOver)(int nPlayer);                      // pfnEndTurnEndHoleNotGame
-u8 gPlayNowIntroPending;                // the group's intro message is still to be shown
-char* gPlayNowText;                     // the 'PLYs' text block (group names and descriptions)
-// The group's totals over the challenges played so far (PlayNow_GetMedal judges them).
-s32 gPlayNowGroupStrokes;               // strokes
-s32 gPlayNowGroupPar;                   // par of the holes played
-s32 gPlayNowGroupHoles;                 // holes played
-s32 gPlayNowGroupTime;                  // Player.timetaken summed: speed golf's hole times
-u8 gPlayNowRestarting;                  // a restart is pending (PlayNow_Restart .. PlayNow_HoleOver)
-u8 gPlayNowCalendarFlag;                // set by the calendar screen (PlayNow_GetCalendarFlag)
-u8 gPlayNowChallengeRunning;            // PlayNow_IsChallengeRunning
-s32 gPlayNowSelectedChallenge;          // the challenge a restart goes back to
-s32 gCurChallenge;                      // the current challenge, an index into gChallengeList
-s32 gPlayNowSavedWind;                  // gSession.options.nWind saved while a challenge runs
+static Challenge gPlayNowChallenges[PLAYNOW_NUM_CHALLENGES];    // the mode's own challenges
+static ChallengeSpot gPlayNowBallSpots[PLAYNOW_NUM_CHALLENGES];
 
-static void PlayNow_LoadPLYFromStream(TStreamData* pObject);
+static s32 gPlayNowSavedWeather = WEATHER_OPTION_MODE_CLEAR;    // the player's weather option, put back later
+static Challenge* gpChallengeList = gPlayNowChallenges;     // the challenges being played
+static s32 gNumChallenges = PLAYNOW_NUM_CHALLENGES;         // how many there are in it
 
-static int   PlayNow_GetChallengeTarget(int i);
-static void  PlayNow_ApplyChallengeSetup(void);
-static void  PlayNow_Shutdown(void);
-static void  PlayNow_HoleStart(void);
-static void  PlayNow_EndGame(void);
-static void  PlayNow_HoleOver(int nPlayer);
-static void  PlayNow_LoadPLYsFromStream(TStreamData* pObject);
-static int   PlayNow_GetGroupTarget(int iUnused);
-static void  PlayNow_QueueMedalMessage(int nMedal);
-static u8    PlayNow_HasAllMedals(int nProfile);
-static u8    PlayNow_GameFinished(u8 bCheck);
-static int   PlayNow_CountGroupChallenges(int nGroup);
-static u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck);
+// The played mode's own callbacks, which this file's call in turn.
+static void (*gpfnPlayNowModeShutdown)(void);
+static void (*gpfnPlayNowModeEndGame)(void);
+static void (*gpfnPlayNowModeLoadHole)(void);
+static u8   (*gpfnPlayNowModeGameFinished)(u8 predict);
+static u8   (*gpfnPlayNowModeHoleFinished)(int PlayerID, u8 predict);
+static void (*gpfnPlayNowModeEndTurnEndHoleNotGame)(int PlayerID);
 
-// The group of the current challenge.
+static u8  gbPlayNowIntroPending;           // the group's intro is still to be shown
+static char* gpPlayNowText;                 // the groups' names and descriptions, one after another
+static s32 gPlayNowGroupStrokes;            // } the group's totals: the holes of each challenge, added as it
+static s32 gPlayNowGroupPar;                // } ends, and the scores one-hole challenges start with
+static s32 gPlayNowGroupHoles;              // }
+static s32 gPlayNowGroupTime;               // }
+static u8  gbPlayNowRestarting;             // the hole now ending is thrown away: the challenge has restarted
+static u8  gbPlayNowSpecialChallenge;       // see PlayNow_IsSpecialChallenge
+static u8  gbPlayNowChallengeRunning;
+static s32 gPlayNowSelectedChallenge;       // the challenge picked, where a restart goes back to
+static s32 gCurrentChallenge;               // the challenge being played, an index into gpChallengeList
+static s32 gPlayNowSavedWind;               // the player's wind option, put back too
+
+static void PlayNow_Shutdown(void);
+static void Locale_PlayNowMode_LoadPLYfromStream(TStreamData* pStreamData);
+static void Locale_PlayNowMode_LoadPLYsfromStream(TStreamData* pStreamData);
+static void PlayNow_LoadHole(void);
+static u8   PlayNow_GameFinished(u8 predict);
+static void PlayNow_ApplyChallengeSetup(void);
+static void PlayNow_QueueMedalMessage(int nMedal);
+static void PlayNow_EndGame(void);
+static u8   PlayNow_HasAllMedals(int nProfile);
+static int  PlayNow_GetGroupTarget(int iUnused);
+static int  PlayNow_GetChallengeTarget(int i);
+static int  PlayNow_CountGroupChallenges(int nGroup);
+static u8   PlayNow_HoleFinished(int PlayerID, u8 predict);
+static void PlayNow_EndTurnEndHoleNotGame(int PlayerID);
+
 s32 PlayNow_GetCurrentGroup(void) {
-    return gChallengeList[gCurChallenge].nGroup;
+    return gpChallengeList[gCurrentChallenge].nGroup;
 }
 
-// The index in the list being played of group nGroup's first challenge; 0, not -1, when the list has
-// no such group.
+// Answers 0, not -1, for a group with no challenge in the list.
 int PlayNow_GetGroupFirstChallenge(int nGroup) {
     int i;
     int nFirst = 0;
     for (i = 0; i < gNumChallenges; i++) {
-        if (nGroup == gChallengeList[i].nGroup) {
+        if (nGroup == gpChallengeList[i].nGroup) {
             nFirst = i;
             break;
         }
@@ -81,84 +82,67 @@ int PlayNow_GetGroupFirstChallenge(int nGroup) {
     return nFirst;
 }
 
-// Game mode 5 (the Play Now challenges) starts, from GM_SetModeType: its own shutdown, hole-start,
-// end-game, hole-finished and hole-over callbacks go in, nMaxGolfers and nMinGolfers become 1, no restart is
-// pending, and the challenge list goes back to the mode's own 83 (gPlayNowChallenges; mode 24 swaps
-// in its own with PlayNow_SetChallengeList).
+// The callbacks until a challenge starts, and the mode's own challenges as the list to play.
 void PlayNow_Init(void) {
     gpGame->pfnInit = PlayNow_Init;
     gpGame->pfnShutdown = PlayNow_Shutdown;
-    gpGame->pfnLoadHole = PlayNow_HoleStart;
+    gpGame->pfnLoadHole = PlayNow_LoadHole;
     gpGame->pfnEndGame = PlayNow_EndGame;
     gpGame->pfnHoleFinished = PlayNow_HoleFinished;
-    gpGame->pfnEndTurnEndHoleNotGame = PlayNow_HoleOver;
+    gpGame->pfnEndTurnEndHoleNotGame = PlayNow_EndTurnEndHoleNotGame;
     gpGame->nMaxGolfers = 1;
     gpGame->nMinGolfers = 1;
-    gPlayNowRestarting = 0;
-    gChallengeList = gPlayNowChallenges;
-    gNumChallenges = 83;
+    gbPlayNowRestarting = 0;
+    gpChallengeList = gPlayNowChallenges;
+    gNumChallenges = PLAYNOW_NUM_CHALLENGES;
 }
 
-// Mode 5's shutdown (pfnShutdown): the played mode's own shutdown runs once (then it is forgotten),
-// nMaxGolfers and nMinGolfers go back to 1, the options nWeather and wind that PlayNow_StartChallenge saved
-// are put back, and no challenge is running any more (PlayNow_IsChallengeRunning).
 static void PlayNow_Shutdown(void) {
-    if (gPlayNowModeShutdown) {
-        gPlayNowModeShutdown();
-        gPlayNowModeShutdown = NULL;
+    if (gpfnPlayNowModeShutdown) {
+        gpfnPlayNowModeShutdown();
+        gpfnPlayNowModeShutdown = NULL;
     }
     gpGame->nMaxGolfers = 1;
     gpGame->nMinGolfers = 1;
-    gSession.options.nWeather = gPlayNowSavedOptionC;
+    gSession.options.nWeather = gPlayNowSavedWeather;
     gSession.options.nWind = gPlayNowSavedWind;
-    gPlayNowChallengeRunning = 0;
+    gbPlayNowChallengeRunning = 0;
 }
 
-// Mode 5's part of a round's teardown (GM_DeInitModule, after the mode's shutdown); empty in this
-// build.
-void PlayNow_DeInit(void) {
+void PlayNow_DeInit_Empty(void) {
 }
 
-// A DYNOBJ_TYPE_BALL_SPOT actor, from the 'Cact' handler (Kernel_DownloadActors): the spot where
-// challenge nChallenge (1-based; 84 and up are ignored) places the ball is copied into
-// gPlayNowBallSpots, and the object is freed.
-void PlayNow_LoadBallSpot(void* pObj) {
-    ChallengeSpotRecord* pRecord = *(ChallengeSpotRecord**)pObj;
-    int i = pRecord->nChallenge - 1;
-    if (i < 83) {
-        gPlayNowBallSpots[i].fX = pRecord->v[0];
-        gPlayNowBallSpots[i].fY = pRecord->v[1];
-        gPlayNowBallSpots[i].fZ = pRecord->v[2];
+// Keeps a ball spot that came in with a hole's actors, and frees the actor's data.
+void PlayNow_LoadBallSpot(TStreamData* pStreamData) {
+    ChallengeSpotRecord* pRecord = (ChallengeSpotRecord*)pStreamData->pData;
+    int nChallenge = pRecord->nChallenge - 1;
+    if (nChallenge < PLAYNOW_NUM_CHALLENGES) {
+        gPlayNowBallSpots[nChallenge].vPos[0] = pRecord->vPos[0];
+        gPlayNowBallSpots[nChallenge].vPos[1] = pRecord->vPos[1];
+        gPlayNowBallSpots[nChallenge].vPos[2] = pRecord->vPos[2];
     }
-    Circular_MemFreeFunc(pObj);
+    Circular_MemFreeFunc(pStreamData);
 }
 
-// Selects challenge nChallenge (a 0-based index into gChallengeList) as the current one and as the
-// one a restart goes back to (PlayNow_Restart). The menu (FE_MessageTable.c), the ladder
-// (GameMode4_StartEvent) and the real-time events (GameModeDriverRTE_StartEvent) call it.
 void PlayNow_SelectChallenge(s32 nChallenge) {
-    gCurChallenge = nChallenge;
+    gCurrentChallenge = nChallenge;
     gPlayNowSelectedChallenge = nChallenge;
 }
 
-// Selects the first challenge of group nGroup (challenge 0 when no challenge has that group) as
-// current and as the restart point, as PlayNow_SelectChallenge does. A group is one entry of the
-// Play Now menu, played as one or more challenges in a row; the menu's FE message passes its
-// 1-based choice minus one.
+// Selects the group's first challenge.
 void PlayNow_SelectGroup(int nGroup) {
-    int i = PlayNow_GetGroupFirstChallenge(nGroup);
-    gCurChallenge = i;
-    gPlayNowSelectedChallenge = i;
+    int nChallenge = PlayNow_GetGroupFirstChallenge(nGroup);
+    gCurrentChallenge = nChallenge;
+    gPlayNowSelectedChallenge = nChallenge;
 }
 
-// The number of challenge groups the menu lists.
 s32 PlayNow_GetNumGroups(void) {
     return SAVE_NUM_CHALLENGE_GROUPS;
 }
 
 void PlayNow_RegisterStreamClients(void) {
-    Stream_RegisterLoadChunkCallback('PLY ', PlayNow_LoadPLYFromStream);
-    Stream_RegisterLoadChunkCallback('PLYs', PlayNow_LoadPLYsFromStream);
+    Stream_RegisterLoadChunkCallback('PLY ', Locale_PlayNowMode_LoadPLYfromStream);
+    Stream_RegisterLoadChunkCallback('PLYs', Locale_PlayNowMode_LoadPLYsfromStream);
 }
 
 void PlayNow_UnregisterStreamClients(void) {
@@ -166,95 +150,75 @@ void PlayNow_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('PLYs');
 }
 
-// The 'PLY ' stream object (DATA\PLAYNOW_GC.BIN): the 83 challenges, copied into
-// gPlayNowChallenges.
-static void PlayNow_LoadPLYFromStream(TStreamData* pObject) {
-    Stream_StreamLoadFixedSize(pObject, sizeof(gPlayNowChallenges), gPlayNowChallenges);
+static void Locale_PlayNowMode_LoadPLYfromStream(TStreamData* pStreamData) {
+    Stream_StreamLoadFixedSize(pStreamData, sizeof(gPlayNowChallenges), gPlayNowChallenges);
 }
 
-// The 'PLYs' stream object (PLAYNOW.STR): the groups' names and descriptions, the text block
-// Challenge.nGroupName and nGroupDesc are offsets into, copied into a new 16-byte aligned block at
-// gPlayNowText; the stream's copy is freed. An empty object leaves gPlayNowText as it was.
-static void PlayNow_LoadPLYsFromStream(TStreamData* pObject) {
-    void* pData;
-    u32 nSize = Stream_StreamLoadVariableSize(pObject, &pData);
+static void Locale_PlayNowMode_LoadPLYsfromStream(TStreamData* pStreamData) {
+    void* pText;
+    u32 nSize = Stream_StreamLoadVariableSize(pStreamData, &pText);
     if (nSize) {
-        gPlayNowText = Mem_AllocFunc(nSize, 0x10, 1);
-        Mem_cpy(gPlayNowText, pData, nSize);
-        Circular_MemFreeFunc(pObject);
+        gpPlayNowText = Mem_AllocFunc(nSize, 0x10, 1);
+        Mem_cpy(gpPlayNowText, pText, nSize);
+        Circular_MemFreeFunc(pStreamData);
     }
 }
 
-// The current challenge (gCurChallenge) starts. The options nWeather and wind are saved
-// (gPlayNowSavedOptionC, gPlayNowSavedWind), the new-game data cleared, player 0's active profile
-// gets bChanged set, and the challenge's game mode is set (GM_SetModeType fills that mode's
-// callbacks); the challenge now counts as running. Then its course, hole set and hole (1-based; a
-// one-hole challenge selects it alone; not set for the par-5/4/3 and GM_HOLES_ALL_ALT hole sets), the holes
-// before it deselected, its tee set for everyone, its pin set (nPins - 1; nPins 0 gives nPinSet -1
-// and pin set 0), and player 0 plus up to three CPU opponents (one playing player 0's golfer in the
-// same look gets the next of four looks). The holes before the challenge hole get player 0's scores
-// by nTargetKind: 0 none; 1 a one-hole challenge carries nTargetBase as strokes, else pars nudged
-// at random to total nTargetBase; 2 pars nudged at random to nTargetBase over par (a one-hole
-// challenge carries it, counting one hole); 3/4/5 birdie/par/bogey on each; 7 with match scoring
-// (gpGame->nScoringType GM_SCORING_HOLES_WON) holes won at random until the margin is nTargetBase
-// (negative: the opponent's), with stroke scoring everyone on par and player 0 nudged to
-// nTargetBase over. The challenge hole starts at a score by nHoleKind: 0 none, 1 nHoleExtra, 2 par
-// plus nHoleExtra, 3/4/5 birdie/par/bogey. Options nWeather becomes 3 when bForceWeather is set,
-// else 0; no mulligans; the challenge's wind. The first challenge of its group starts the group
-// totals (gPlayNowGroupStrokes, Par, Holes, Time) and flags the group's intro
-// (gPlayNowIntroPending); a later one adds to them. Last, the played mode's shutdown, end game,
-// hole start, game finished, hole finished and hole-over callbacks are kept (gPlayNowMode*) and
-// mode 5's go in their place.
+// Sets the session up for the current challenge: the mode it is played in, its holes, tees, pins, players,
+// weather and wind, and the score player 0 starts with. Then this file's callbacks go over the mode's.
 void PlayNow_StartChallenge(void) {
-    int h;
-    int nSum;
-    int nSum0;
-    int nDiff;
+    int nHole;
+    int nTotal;
+    int nParTotal;
+    int nStillToAdd;
     int i;
     int nStrokes;
     int nPar;
     int nHoles;
-    u8 bFound;
-    gPlayNowSavedOptionC = gSession.options.nWeather;
+    u8  bGroupStarted;
+    PlayerNumber_t nPlayer;
+    gPlayNowSavedWeather = gSession.options.nWeather;
     gPlayNowSavedWind = gSession.options.nWind;
     GM_ClearDataForNewGame();
     if (gpSaveData[gPlayers[0].PlayerID].bActive) {
         gpSaveData[gPlayers[0].PlayerID].bChanged = 1;
     }
-    GM_SetModeType(gChallengeList[gCurChallenge].nMode);
-    gPlayNowChallengeRunning = 1;
-    GM_SetCurrentCourse(gChallengeList[gCurChallenge].nCourse);
-    GM_SelectHoleSet(gChallengeList[gCurChallenge].nType);
-    if (gChallengeList[gCurChallenge].nType == GM_HOLES_NONE) {
-        GM_SelectSingleHole(gChallengeList[gCurChallenge].nHole - 1);
+    GM_SetModeType(gpChallengeList[gCurrentChallenge].nMode);
+    gbPlayNowChallengeRunning = 1;
+    GM_SetCurrentCourse(gpChallengeList[gCurrentChallenge].nCourse);
+    GM_SelectHoleSet(gpChallengeList[gCurrentChallenge].nHoles);
+    if (gpChallengeList[gCurrentChallenge].nHoles == GM_HOLES_NONE) {
+        GM_SelectSingleHole(gpChallengeList[gCurrentChallenge].nHole - 1);
     }
-    if (gChallengeList[gCurChallenge].nType != GM_HOLES_PAR5S &&
-        gChallengeList[gCurChallenge].nType != GM_HOLES_PAR4S &&
-        gChallengeList[gCurChallenge].nType != GM_HOLES_PAR3S &&
-        gChallengeList[gCurChallenge].nType != GM_HOLES_ALL_ALT) {
-        GM_SetCurrentHole(gChallengeList[gCurChallenge].nHole - 1);
+    if (gpChallengeList[gCurrentChallenge].nHoles != GM_HOLES_PAR5S &&
+        gpChallengeList[gCurrentChallenge].nHoles != GM_HOLES_PAR4S &&
+        gpChallengeList[gCurrentChallenge].nHoles != GM_HOLES_PAR3S &&
+        gpChallengeList[gCurrentChallenge].nHoles != GM_HOLES_ALL_ALT) {
+        GM_SetCurrentHole(gpChallengeList[gCurrentChallenge].nHole - 1);
     }
-    for (h = 0; h < gChallengeList[gCurChallenge].nHole - 1; h++) {
-        gpGame->bHoleSelected[h] = 0;
+    for (nHole = 0; nHole < gpChallengeList[gCurrentChallenge].nHole - 1; nHole++) {
+        gpGame->bHoleSelected[nHole] = 0;
     }
-    gSession.nTeeSet[0] = gChallengeList[gCurChallenge].nTeeSet;
-    if (gChallengeList[gCurChallenge].nPins) {
-        gSession.nPinSet = gChallengeList[gCurChallenge].nPins - 1;
-        for (h = 0; h < 18; h++) {
-            gpGame->nPinSet[h] = gSession.nPinSet;
+    gSession.nTeeSet[0] = gpChallengeList[gCurrentChallenge].nTeeSet;
+    if (gpChallengeList[gCurrentChallenge].nPins) {
+        gSession.nPinSet = gpChallengeList[gCurrentChallenge].nPins - 1;
+        for (nHole = 0; nHole < 18; nHole++) {
+            gpGame->nPinSet[nHole] = gSession.nPinSet;
         }
     } else {
         gSession.nPinSet = PIN_SET_NONE;
-        for (h = 0; h < 18; h++) {
-            gpGame->nPinSet[h] = 0;
+        for (nHole = 0; nHole < 18; nHole++) {
+            gpGame->nPinSet[nHole] = 0;
         }
     }
+
+    // A computer player with player 0's golfer and shirt gets the next shirt.
     gNumPlayersSetUp = 1;
-    Session_SetNumberOfPlayers(gChallengeList[gCurChallenge].nOpponents + 1);
-    if (gChallengeList[gCurChallenge].nOpponents > 0) {
-        Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[0], 1);
+    Session_SetNumberOfPlayers(gpChallengeList[gCurrentChallenge].nOpponents + 1);
+    if (gpChallengeList[gCurrentChallenge].nOpponents > 0) {
+        Session_SetGolfer(gpChallengeList[gCurrentChallenge].aOpponents[0], 1);
         gSession.nController[1] = PLR_CONTROLLER_AI_e;
-        gSession.nTeeSet[1] = gChallengeList[gCurChallenge].nTeeSet;
+        gSession.nTeeSet[1] = gpChallengeList[gCurrentChallenge].nTeeSet;
         gNumPlayersSetUp = 2;
         if (gSession.nGolfer[0] == gSession.nGolfer[1] &&
             gSession.aCharacterStyles[0].nShirt == gSession.aCharacterStyles[1].nShirt) {
@@ -264,10 +228,10 @@ void PlayNow_StartChallenge(void) {
             }
         }
     }
-    if (gChallengeList[gCurChallenge].nOpponents > 1) {
-        Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[1], 2);
+    if (gpChallengeList[gCurrentChallenge].nOpponents > 1) {
+        Session_SetGolfer(gpChallengeList[gCurrentChallenge].aOpponents[1], 2);
         gSession.nController[2] = PLR_CONTROLLER_AI_e;
-        gSession.nTeeSet[2] = gChallengeList[gCurChallenge].nTeeSet;
+        gSession.nTeeSet[2] = gpChallengeList[gCurrentChallenge].nTeeSet;
         gNumPlayersSetUp = 3;
         if (gSession.nGolfer[0] == gSession.nGolfer[2] &&
             gSession.aCharacterStyles[0].nShirt == gSession.aCharacterStyles[2].nShirt) {
@@ -277,10 +241,10 @@ void PlayNow_StartChallenge(void) {
             }
         }
     }
-    if (gChallengeList[gCurChallenge].nOpponents > 2) {
-        Session_SetGolfer(gChallengeList[gCurChallenge].aOpponent[2], 3);
+    if (gpChallengeList[gCurrentChallenge].nOpponents > 2) {
+        Session_SetGolfer(gpChallengeList[gCurrentChallenge].aOpponents[2], 3);
         gSession.nController[3] = PLR_CONTROLLER_AI_e;
-        gSession.nTeeSet[3] = gChallengeList[gCurChallenge].nTeeSet;
+        gSession.nTeeSet[3] = gpChallengeList[gCurrentChallenge].nTeeSet;
         gNumPlayersSetUp = 4;
         if (gSession.nGolfer[0] == gSession.nGolfer[3] &&
             gSession.aCharacterStyles[0].nShirt == gSession.aCharacterStyles[3].nShirt) {
@@ -290,240 +254,244 @@ void PlayNow_StartChallenge(void) {
             }
         }
     }
+
+    // Player 0's score on the holes before the challenge's. As strokes or strokes over par, a one-hole
+    // challenge's goes straight into the group's totals, and any other is made up on the card: from pars, a
+    // stroke at a time on holes picked at random, none more than one from par. A lead at match play is made
+    // up of holes won, picked at random too.
     nStrokes = 0;
     nPar = 0;
     nHoles = 0;
-    switch (gChallengeList[gCurChallenge].nTargetKind) {
-    case 0:
-        for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-            gPlayers[0].strokes[h] = 0;
+    switch (gpChallengeList[gCurrentChallenge].nStartKind) {
+    case CHALLENGESCORE_NONE:
+        for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+            gPlayers[0].strokes[nHole] = 0;
         }
         break;
-    case 1:
-        if (gChallengeList[gCurChallenge].nType == GM_HOLES_NONE) {
-            for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                gPlayers[0].strokes[h] = 0;
+    case CHALLENGESCORE_STROKES:
+        if (gpChallengeList[gCurrentChallenge].nHoles == GM_HOLES_NONE) {
+            for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                gPlayers[0].strokes[nHole] = 0;
             }
             nPar = 0;
             nHoles = 0;
-            nStrokes = gChallengeList[gCurChallenge].nTargetBase;
+            nStrokes = gpChallengeList[gCurrentChallenge].nStartScore;
         } else {
-            nSum0 = 0;
-            for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
-                nSum0 += gPlayers[0].strokes[h];
+            nParTotal = 0;
+            for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                gPlayers[0].strokes[nHole] = GM_GetHoleIndexPar(nHole);
+                nParTotal += gPlayers[0].strokes[nHole];
             }
-            nDiff = gChallengeList[gCurChallenge].nTargetBase - nSum0;
-            while (nDiff != 0) {
-                h = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
-                if (nDiff < 0) {
-                    if (gPlayers[0].strokes[h] > GM_GetHoleIndexPar(h) - 1) {
-                        gPlayers[0].strokes[h]--;
+            nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore - nParTotal;
+            while (nStillToAdd != 0) {
+                nHole = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
+                if (nStillToAdd < 0) {
+                    if (gPlayers[0].strokes[nHole] > GM_GetHoleIndexPar(nHole) - 1) {
+                        gPlayers[0].strokes[nHole]--;
                     }
-                } else if (gPlayers[0].strokes[h] < GM_GetHoleIndexPar(h) + 1) {
-                    gPlayers[0].strokes[h]++;
+                } else if (gPlayers[0].strokes[nHole] < GM_GetHoleIndexPar(nHole) + 1) {
+                    gPlayers[0].strokes[nHole]++;
                 }
-                nSum = 0;
-                for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                    nSum += gPlayers[0].strokes[h];
+                nTotal = 0;
+                for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                    nTotal += gPlayers[0].strokes[nHole];
                 }
-                nDiff = gChallengeList[gCurChallenge].nTargetBase - nSum;
+                nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore - nTotal;
             }
         }
         break;
-    case 2:
-        if (gChallengeList[gCurChallenge].nType == GM_HOLES_NONE) {
-            for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                gPlayers[0].strokes[h] = 0;
+    case CHALLENGESCORE_TO_PAR:
+        if (gpChallengeList[gCurrentChallenge].nHoles == GM_HOLES_NONE) {
+            for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                gPlayers[0].strokes[nHole] = 0;
             }
             nPar = 0;
             nHoles = 1;
-            nStrokes = gChallengeList[gCurChallenge].nTargetBase;
+            nStrokes = gpChallengeList[gCurrentChallenge].nStartScore;
         } else {
-            nSum0 = 0;
-            for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
-                nSum0 += gPlayers[0].strokes[h];
+            nParTotal = 0;
+            for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                gPlayers[0].strokes[nHole] = GM_GetHoleIndexPar(nHole);
+                nParTotal += gPlayers[0].strokes[nHole];
             }
-            nDiff = gChallengeList[gCurChallenge].nTargetBase;
-            while (nDiff != 0) {
-                h = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
-                if (nDiff < 0) {
-                    if (gPlayers[0].strokes[h] > GM_GetHoleIndexPar(h) - 1) {
-                        gPlayers[0].strokes[h]--;
+            nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore;
+            while (nStillToAdd != 0) {
+                nHole = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
+                if (nStillToAdd < 0) {
+                    if (gPlayers[0].strokes[nHole] > GM_GetHoleIndexPar(nHole) - 1) {
+                        gPlayers[0].strokes[nHole]--;
                     }
-                } else if (gPlayers[0].strokes[h] < GM_GetHoleIndexPar(h) + 1) {
-                    gPlayers[0].strokes[h]++;
+                } else if (gPlayers[0].strokes[nHole] < GM_GetHoleIndexPar(nHole) + 1) {
+                    gPlayers[0].strokes[nHole]++;
                 }
-                nSum = 0;
-                for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                    nSum += gPlayers[0].strokes[h];
+                nTotal = 0;
+                for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                    nTotal += gPlayers[0].strokes[nHole];
                 }
-                nDiff = gChallengeList[gCurChallenge].nTargetBase - (nSum - nSum0);
+                nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore - (nTotal - nParTotal);
             }
         }
         break;
-    case 3:
-        for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-            gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h) - 1;
+    case CHALLENGESCORE_BIRDIES:
+        for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+            gPlayers[0].strokes[nHole] = GM_GetHoleIndexPar(nHole) - 1;
         }
         break;
-    case 4:
-        for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-            gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
+    case CHALLENGESCORE_PARS:
+        for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+            gPlayers[0].strokes[nHole] = GM_GetHoleIndexPar(nHole);
         }
         break;
-    case 5:
-        for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-            gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h) + 1;
+    case CHALLENGESCORE_BOGEYS:
+        for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+            gPlayers[0].strokes[nHole] = GM_GetHoleIndexPar(nHole) + 1;
         }
         break;
-    case 7:
+    case CHALLENGESCORE_LEAD:
         if (gpGame->nScoringType == GM_SCORING_HOLES_WON) {
-            nDiff = gChallengeList[gCurChallenge].nTargetBase;
-            while (nDiff != 0) {
-                h = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
-                if (nDiff < 0) {
-                    if (gPlayers[0].modepoints[h] == 0 && gPlayers[1].modepoints[h] == 0) {
-                        nDiff++;
-                        gPlayers[1].modepoints[h] = 1;
+            nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore;
+            while (nStillToAdd != 0) {
+                nHole = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
+                if (nStillToAdd < 0) {
+                    if (gPlayers[0].modepoints[nHole] == 0 && gPlayers[1].modepoints[nHole] == 0) {
+                        nStillToAdd++;
+                        gPlayers[1].modepoints[nHole] = 1;
                         gPlayers[1].matchwins++;
                     }
-                } else if (gPlayers[0].modepoints[h] == 0 && gPlayers[1].modepoints[h] == 0) {
-                    nDiff--;
-                    gPlayers[0].modepoints[h] = 1;
+                } else if (gPlayers[0].modepoints[nHole] == 0 && gPlayers[1].modepoints[nHole] == 0) {
+                    nStillToAdd--;
+                    gPlayers[0].modepoints[nHole] = 1;
                     gPlayers[0].matchwins++;
                 }
             }
         }
         if (gpGame->nScoringType == GM_SCORING_STROKES) {
-            nSum0 = 0;
-            for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                gPlayers[0].strokes[h] = GM_GetHoleIndexPar(h);
-                nSum0 += gPlayers[0].strokes[h];
-                for (i = 1; i < gNumPlayersSetUp; i++) {
-                    gPlayers[(u32)i].strokes[h] = GM_GetHoleIndexPar(h);
+            nParTotal = 0;
+            for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                gPlayers[0].strokes[nHole] = GM_GetHoleIndexPar(nHole);
+                nParTotal += gPlayers[0].strokes[nHole];
+                for (nPlayer = PLR_2_e; nPlayer < gNumPlayersSetUp; nPlayer++) {
+                    gPlayers[nPlayer].strokes[nHole] = GM_GetHoleIndexPar(nHole);
                 }
             }
-            nDiff = gChallengeList[gCurChallenge].nTargetBase;
-            while (nDiff != 0) {
+            nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore;
+            while (nStillToAdd != 0) {
                 i = Misc_RandFunc(RANDOM_GAME) % (GM_GetCurrentHoleIndex() + 1);
-                if (nDiff < 0) {
+                if (nStillToAdd < 0) {
                     if (gPlayers[0].strokes[i] > GM_GetHoleIndexPar(i) - 1) {
                         gPlayers[0].strokes[i]--;
                     }
                 } else if (gPlayers[0].strokes[i] < GM_GetHoleIndexPar(i) + 1) {
                     gPlayers[0].strokes[i]++;
                 }
-                nSum = 0;
-                for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
-                    nSum += gPlayers[0].strokes[h];
+                nTotal = 0;
+                for (nHole = 0; nHole < GM_GetCurrentHoleIndex(); nHole++) {
+                    nTotal += gPlayers[0].strokes[nHole];
                 }
-                nDiff = gChallengeList[gCurChallenge].nTargetBase - (nSum - nSum0);
+                nStillToAdd = gpChallengeList[gCurrentChallenge].nStartScore - (nTotal - nParTotal);
             }
         }
         break;
     }
-    switch (gChallengeList[gCurChallenge].nHoleKind) {
-    case 0:
+
+    // And the strokes it has already taken on the challenge's hole.
+    switch (gpChallengeList[gCurrentChallenge].nHoleStartKind) {
+    case CHALLENGESCORE_NONE:
         gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = 0;
         break;
-    case 1:
-        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = gChallengeList[gCurChallenge].nHoleExtra;
+    case CHALLENGESCORE_STROKES:
+        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = gpChallengeList[gCurrentChallenge].nHoleStartScore;
         break;
-    case 2:
-        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = gChallengeList[gCurChallenge].nHoleExtra
+    case CHALLENGESCORE_TO_PAR:
+        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = gpChallengeList[gCurrentChallenge].nHoleStartScore
                 + GM_GetCurrentHolePar();
         break;
-    case 3:
+    case CHALLENGESCORE_BIRDIES:
         gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = GM_GetCurrentHolePar() - 1;
         break;
-    case 4:
+    case CHALLENGESCORE_PARS:
         gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = GM_GetCurrentHolePar();
         break;
-    case 5:
+    case CHALLENGESCORE_BOGEYS:
         gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = GM_GetCurrentHolePar() + 1;
         break;
     }
-    if (gChallengeList[gCurChallenge].bForceWeather) {
+
+    if (gpChallengeList[gCurrentChallenge].bRain) {
         gSession.options.nWeather = WEATHER_OPTION_RAIN;
     } else {
         gSession.options.nWeather = WEATHER_OPTION_CLEAR;
     }
     gpGame->nMulligans = GM_MULLIGANS_NONE;
-    gSession.options.nWind = gChallengeList[gCurChallenge].nWind;
-    bFound = 0;
-    for (i = gCurChallenge - 1; i >= 0; i--) {
-        if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
-            bFound = 1;
+    gSession.options.nWind = gpChallengeList[gCurrentChallenge].nWind;
+
+    // The group's first challenge starts its totals and shows its intro; a later one adds to them.
+    bGroupStarted = 0;
+    for (i = gCurrentChallenge - 1; i >= 0; i--) {
+        if (gpChallengeList[i].nGroup == gpChallengeList[gCurrentChallenge].nGroup) {
+            bGroupStarted = 1;
         }
     }
-    if (!bFound) {
+    if (!bGroupStarted) {
         gPlayNowGroupStrokes = nStrokes;
         gPlayNowGroupPar = nPar;
         gPlayNowGroupHoles = nHoles;
         gPlayNowGroupTime = 0;
-        gPlayNowIntroPending = 1;
+        gbPlayNowIntroPending = 1;
     } else {
         gPlayNowGroupStrokes += nStrokes;
         gPlayNowGroupPar += nPar;
         gPlayNowGroupHoles += nHoles;
     }
-    gPlayNowModeShutdown = gpGame->pfnShutdown;
-    gPlayNowModeEndGame = gpGame->pfnEndGame;
-    gPlayNowModeHoleStart = gpGame->pfnLoadHole;
-    gPlayNowModeGameFinished = gpGame->pfnGameFinished;
-    gPlayNowModeHoleFinished = gpGame->pfnHoleFinished;
-    gPlayNowModeHoleOver = gpGame->pfnEndTurnEndHoleNotGame;
+
+    gpfnPlayNowModeShutdown = gpGame->pfnShutdown;
+    gpfnPlayNowModeEndGame = gpGame->pfnEndGame;
+    gpfnPlayNowModeLoadHole = gpGame->pfnLoadHole;
+    gpfnPlayNowModeGameFinished = gpGame->pfnGameFinished;
+    gpfnPlayNowModeHoleFinished = gpGame->pfnHoleFinished;
+    gpfnPlayNowModeEndTurnEndHoleNotGame = gpGame->pfnEndTurnEndHoleNotGame;
     gpGame->pfnShutdown = PlayNow_Shutdown;
     gpGame->pfnEndGame = PlayNow_EndGame;
-    gpGame->pfnLoadHole = PlayNow_HoleStart;
+    gpGame->pfnLoadHole = PlayNow_LoadHole;
     gpGame->pfnGameFinished = PlayNow_GameFinished;
     gpGame->pfnHoleFinished = PlayNow_HoleFinished;
-    gpGame->pfnEndTurnEndHoleNotGame = PlayNow_HoleOver;
+    gpGame->pfnEndTurnEndHoleNotGame = PlayNow_EndTurnEndHoleNotGame;
 }
 
-// Mode 5's hole start (pfnLoadHole, from GM_InitForHole): the between-holes scorecard is turned on
-// (bDisplayScorecard), the played mode's own hole start runs, then the challenge's ball spot, bag
-// and weather go in (PlayNow_ApplyChallengeSetup).
-static void PlayNow_HoleStart(void) {
+// A hole starts: the played mode's part, then the challenge's.
+static void PlayNow_LoadHole(void) {
     gpGame->bDisplayScorecard = 1;
-    gPlayNowModeHoleStart();
+    gpfnPlayNowModeLoadHole();
     PlayNow_ApplyChallengeSetup();
 }
 
-// Mode 5's game-over test (pfnGameFinished; bCheck 1 only asks). Never over while a restart is
-// pending. When the played mode says its game is over, the round's selected holes are added to the
-// group totals (strokes, par, hole count, time timetaken), the hole set goes back to none, and if a later
-// challenge in the list has the same group, the game is not over: with bCheck that is all,
-// otherwise that challenge becomes current and starts (in a real-time event as mode 24 through
-// GameModeDriverRTE_StartNextChallenge, else as mode 5 through PlayNow_StartChallenge) and bNextHoleSet is
-// set. 1 only after the group's last challenge. The totals are added even when bCheck only asks.
-static u8 PlayNow_GameFinished(u8 bCheck) {
-    int h;
+// When the played mode's game is over, its holes are added to the group's totals. The group's next
+// challenge, if there is one, then starts and the game goes on.
+static u8 PlayNow_GameFinished(u8 predict) {
+    int nHole;
     int nStrokes;
     int i;
-    if (gPlayNowRestarting) {
+    if (gbPlayNowRestarting) {
         return 0;
     }
-    if (gPlayNowModeGameFinished(bCheck)) {
+    if (gpfnPlayNowModeGameFinished(predict)) {
         nStrokes = 0;
-        for (h = 0; h < 18; h++) {
-            if (gpGame->bHoleSelected[h]) {
-                nStrokes += gPlayers[0].strokes[h];
-                gPlayNowGroupPar += GM_GetHoleIndexPar(h);
+        for (nHole = 0; nHole < 18; nHole++) {
+            if (gpGame->bHoleSelected[nHole]) {
+                nStrokes += gPlayers[0].strokes[nHole];
+                gPlayNowGroupPar += GM_GetHoleIndexPar(nHole);
                 gPlayNowGroupHoles++;
-                gPlayNowGroupTime += gPlayers[0].timetaken[h];
+                gPlayNowGroupTime += gPlayers[0].timetaken[nHole];
             }
         }
         gPlayNowGroupStrokes += nStrokes;
         GM_SelectHoleSet(GM_HOLES_NONE);
-        for (i = gCurChallenge + 1; i < gNumChallenges; i++) {
-            if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
-                if (bCheck) {
+        for (i = gCurrentChallenge + 1; i < gNumChallenges; i++) {
+            if (gpChallengeList[i].nGroup == gpChallengeList[gCurrentChallenge].nGroup) {
+                if (predict) {
                     return 0;
                 }
-                gCurChallenge = i;
+                gCurrentChallenge = i;
                 if (GM_Currently_RealtimeMode()) {
                     GM_SetModeType(GM_Realtime_mode);
                     GameModeDriverRTE_StartNextChallenge();
@@ -540,111 +508,99 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
     return 0;
 }
 
-// The current challenge's hole setup (PlayNow_HoleStart): with bPlaceBall, player 0's ball starts
-// at the challenge's spot (gPlayNowBallSpots), dropped to the ground; a nonzero nClubBits replaces
-// player 0's bag (clubAvailable): the putter always, then a club a bit, from bit 0: the first driver,
-// the 3-, 5- and 7-woods, the 1- to 9-irons, the pitching, approach, sand and lob wedges; with
-// bForceWeather the weather amount fWeatherAmount is forced (PlayNow_ForceWeather).
+// What the challenge changes as a hole starts: where player 0's ball is, its clubs, and how hard it rains.
 static void PlayNow_ApplyChallengeSetup(void) {
-    f32 v[4];
-    if (gChallengeList[gCurChallenge].bPlaceBall) {
-        v[0] = gPlayNowBallSpots[gCurChallenge].fX;
-        v[1] = gPlayNowBallSpots[gCurChallenge].fY;
-        v[2] = gPlayNowBallSpots[gCurChallenge].fZ;
-        v[3] = 1.0f;
-        Physics_InitBall(&gPlayers[0].ball, v, 0);
-        Physics_DropBall(&gPlayers[0].ball, v);
-        LLMath_CopyVec(v, gPlayers[0].Pos);
+    f32 vBallPos[4];
+    if (gpChallengeList[gCurrentChallenge].bPlaceBall) {
+        vBallPos[0] = gPlayNowBallSpots[gCurrentChallenge].vPos[0];
+        vBallPos[1] = gPlayNowBallSpots[gCurrentChallenge].vPos[1];
+        vBallPos[2] = gPlayNowBallSpots[gCurrentChallenge].vPos[2];
+        vBallPos[3] = 1.0f;
+        Physics_InitBall(&gPlayers[0].ball, vBallPos, 0);
+        Physics_DropBall(&gPlayers[0].ball, vBallPos);
+        LLMath_CopyVec(vBallPos, gPlayers[0].Pos);
     }
-    if (gChallengeList[gCurChallenge].nClubBits) {
+    if (gpChallengeList[gCurrentChallenge].uClubs) {
         gPlayers[0].data.clubAvailable = 1 << CLUB_PUTTER_e;
-        if (gChallengeList[gCurChallenge].nClubBits & 1) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_DRIVER) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_DRIVER1_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 2) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_3WOOD) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_3WOOD_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 4) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_5WOOD) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_5WOOD_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 8) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_7WOOD) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_7WOOD_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x10) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_1IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_1IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x20) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_2IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_2IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x40) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_3IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_3IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x80) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_4IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_4IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x100) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_5IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_5IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x200) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_6IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_6IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x400) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_7IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_7IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x800) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_8IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_8IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x1000) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_9IRON) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_9IRON_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x2000) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_PITCHINGWEDGE) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_PITCHINGWEDGE_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x4000) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_APPROACHWEDGE) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_APPROACHWEDGE_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x8000) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_SANDWEDGE) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_SANDWEDGE_e;
         }
-        if (gChallengeList[gCurChallenge].nClubBits & 0x10000) {
+        if (gpChallengeList[gCurrentChallenge].uClubs & CHALLENGECLUB_LOBWEDGE) {
             gPlayers[0].data.clubAvailable |= 1 << CLUB_LOBWEDGE_e;
         }
     }
-    if (gChallengeList[gCurChallenge].bForceWeather) {
-        PlayNow_ForceWeather(gChallengeList[gCurChallenge].fWeatherAmount);
+    if (gpChallengeList[gCurrentChallenge].bRain) {
+        PlayNow_ForceWeather(gpChallengeList[gCurrentChallenge].fRainStrength);
     }
 }
 
-// Per medal (0..2): three messages to pick from.
-s32 gPlayNowMedalMessages[3][3] = {
+// The medals' messages, by MedalType: one of three is picked.
+static s32 gPlayNowMedalMessages[CHALLENGE_NUM_MEDALS][3] = {
     {0, 1, 2},
     {3, 4, 5},
     {6, 7, 8},
 };
 
-// Queues a message for medal nMedal (0 best .. 2): one of its three in gPlayNowMedalMessages, picked at
-// random.
 static void PlayNow_QueueMedalMessage(int nMedal) {
-    s32 nMsg = gPlayNowMedalMessages[nMedal][Misc_RandFunc(RANDOM_GAME) % 3];
-    GUI_QueUIMessageMessage(GUI_QUEUE_MEDAL, nMsg, 0, 0);
+    s32 nMessage = gPlayNowMedalMessages[nMedal][Misc_RandFunc(RANDOM_GAME) % 3];
+    GUI_QueUIMessageMessage(GUI_QUEUE_MEDAL, nMessage, 0, 0);
 }
 
-// Mode 5's end of game (pfnEndGame): the played mode's own end game runs first. Then, outside a
-// real-time event and a ladder event, when a medal is earned (PlayNow_GetMedal, not 3): it is saved
-// with today's date if it beats the profile's best for the group, and the medal's message is
-// queued; for an active profile the medal's reward goes through
-// GM_Earnings_ComputeTOURCardModifiers, its payout message (0x6F, 0x70, 0x71 by medal) is queued
-// when it is not 0, and it is paid. Then two trophy balls, each paid (message, money, and counted
-// in money.trophyBallMoneyThisCourse) only when newly given: 0x1C when the calendar flag is set and
-// award 0x1C is earned (a best medal, Earnings.c), and 0xC once the profile has a medal in every
-// group (PlayNow_HasAllMedals).
+// The group is over. A medal goes into player 0's profile, with the day, when it is the group's best so far.
+// An active profile is paid for it, and may win two trophy balls: one for gold in the special challenge, one
+// for a medal in every group. The real-time events and the ladder have rewards of their own.
 static void PlayNow_EndGame(void) {
-    s32 aOut[18];               // the payout's breakdown, handed on as a CourseMoneyTracking
+    CourseMoneyTracking money;
     int nReward;
     int nMedal;
     int nProfile;
     int nMoney;
-    gPlayNowModeEndGame();
+    gpfnPlayNowModeEndGame();
     if (!GM_Currently_RealtimeMode()) {
         nMedal = PlayNow_GetMedal();
         if (!GameMode4_IsEventRunning() && nMedal != CHALLENGE_MEDAL_NONE) {
@@ -653,44 +609,45 @@ static void PlayNow_EndGame(void) {
                 gpSaveData[gPlayers[0].PlayerID].aMedalDate[PlayNow_GetCurrentGroup()] = CalDate_GetToday();
             }
             switch (nMedal) {
-            case 0:
-                nReward = gChallengeList[gCurChallenge].aMedal[0].nReward;
+            case CHALLENGE_MEDAL_GOLD:
+                nReward = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_GOLD].nReward;
                 break;
-            case 1:
-                nReward = gChallengeList[gCurChallenge].aMedal[1].nReward;
+            case CHALLENGE_MEDAL_SILVER:
+                nReward = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_SILVER].nReward;
                 break;
-            case 2:
-                nReward = gChallengeList[gCurChallenge].aMedal[2].nReward;
+            case CHALLENGE_MEDAL_BRONZE:
+                nReward = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_BRONZE].nReward;
                 break;
             }
             PlayNow_QueueMedalMessage(nMedal);
             nProfile = gPlayers[0].PlayerID;
             if (gpSaveData[nProfile].bActive) {
-                nMoney = GM_Earnings_ComputeTOURCardModifiers(nReward, 0, (CourseMoneyTracking*)aOut);
+                nMoney = GM_Earnings_ComputeTOURCardModifiers(nReward, 0, &money);
                 if (nMoney) {
                     switch (nMedal) {
-                    case 0:
+                    case CHALLENGE_MEDAL_GOLD:
                         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_GOLD_MEDAL, nMoney, nProfile);
                         break;
-                    case 1:
+                    case CHALLENGE_MEDAL_SILVER:
                         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_SILVER_MEDAL, nMoney, nProfile);
                         break;
-                    case 2:
+                    case CHALLENGE_MEDAL_BRONZE:
                         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_BRONZE_MEDAL, nMoney, nProfile);
                         break;
                     }
                 }
-                GM_Earnings_AwardMoney(0, nMoney, (CourseMoneyTracking*)aOut);
-                if (PlayNow_GetCalendarFlag() && Earnings_IsTourAwardEarned(0, 0x1C)
-                    && GM_Earnings_AwardTrophyBall(0, 0x1C)) {
-                    GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, 0x1C, gEarningsTable.nCalendarMedalPrize,
-                                            nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.nCalendarMedalPrize, 0);
-                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nCalendarMedalPrize;
+                GM_Earnings_AwardMoney(0, nMoney, &money);
+                if (PlayNow_IsSpecialChallenge() && Earnings_IsTourAwardEarned(0, AWARD_SPECIAL_CHALLENGE)
+                    && GM_Earnings_AwardTrophyBall(0, AWARD_SPECIAL_CHALLENGE)) {
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, AWARD_SPECIAL_CHALLENGE,
+                                            gEarningsTable.nSpecialChallengePrize, nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.nSpecialChallengePrize, NULL);
+                    gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nSpecialChallengePrize;
                 }
-                if (PlayNow_HasAllMedals(nProfile) && GM_Earnings_AwardTrophyBall(0, 0xC)) {
-                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, 0xC, gEarningsTable.nAllMedalsPrize, nProfile);
-                    GM_Earnings_AwardMoney(0, gEarningsTable.nAllMedalsPrize, 0);
+                if (PlayNow_HasAllMedals(nProfile) && GM_Earnings_AwardTrophyBall(0, AWARD_ALL_MEDALS)) {
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, AWARD_ALL_MEDALS,
+                                            gEarningsTable.nAllMedalsPrize, nProfile);
+                    GM_Earnings_AwardMoney(0, gEarningsTable.nAllMedalsPrize, NULL);
                     gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nAllMedalsPrize;
                 }
             }
@@ -698,208 +655,195 @@ static void PlayNow_EndGame(void) {
     }
 }
 
-// Whether profile nProfile has a medal in every challenge group (no aMedal is 3) and a TOUR card
-// (level 1 or more).
+// Whether the profile has a medal in every group, and a TOUR card.
 static u8 PlayNow_HasAllMedals(int nProfile) {
-    SaveProfile* p = &gpSaveData[nProfile];
+    SaveProfile* pProfile = &gpSaveData[nProfile];
     int i;
-    if (p->nTourCardLevel < 1) {
+    if (pProfile->nTourCardLevel < 1) {
         return 0;
     }
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (p->aMedal[i] == CHALLENGE_MEDAL_NONE) {
+        if (pProfile->aMedal[i] == CHALLENGE_MEDAL_NONE) {
             return 0;
         }
     }
     return 1;
 }
 
-// Plays challenges from another list of nCount: mode 24 passes its 111 (gRTEs.aChallenges);
-// PlayNow_Init puts the mode's own 83 back.
-void PlayNow_SetChallengeList(Challenge* pList, s32 nCount) {
-    gChallengeList = pList;
-    gNumChallenges = nCount;
+// Plays from another list of challenges until PlayNow_Init puts the mode's own back.
+void PlayNow_SetChallengeList(Challenge* pChallenges, s32 nNumChallenges) {
+    gpChallengeList = pChallenges;
+    gNumChallenges = nNumChallenges;
 }
 
-// Whether one of the mode's challenges is being played (set when it starts, cleared when it ends).
 u8 PlayNow_IsChallengeRunning(void) {
-    return gPlayNowChallengeRunning;
+    return gbPlayNowChallengeRunning;
 }
 
-// The medal the current challenge has earned: the first of 0 (best), 1, 2 whose rule
-// (aMedal[m].nRule; 0 never passes) holds against its mark, else 3 (none). With nScoring 0 the
-// group's totals so far are judged: 1 strokes plus nTargetBase at most the mark; 2 strokes over par
-// at most the mark; 3/4/5 birdie, par or bogey golf over the holes played; 6 the total time (timetaken)
-// under the mark; 7 in match scoring (gpGame->nScoringType GM_SCORING_HOLES_WON) a margin of holes
-// won of at least the mark (with the calendar flag a playoff gives 1 if player 0 has won more
-// holes, else 2; without it a playoff counts only for mark 0 and a lead), in stroke scoring player
-// 1's strokes minus player 0's at most the mark; 8 more skins than every opponent and at most the
-// mark in playoff holes (nPlayoffHoles); 9 in a skill zone game at least the mark in points
-// (totalMoney). With nScoring 1 this hole alone: 1 strokes at most the mark, 2 over par at
-// most the mark, 3/4/5 birdie, par or bogey or better, 6 as above, 7 a playoff player 0 leads gives
-// 2, else the margin, 9 as above.
+// The best medal (MedalType) whose score player 0 has reached; some playoffs have a medal of their own.
 int PlayNow_GetMedal(void) {
-    int m;
-    int nRule;
+    int nMedal;
+    int nScoreKind;
     int nMark;
     int nStrokes;
     int nTime;
-    int nSum;
+    int nOpponentStrokes;
     int nPar;
     int nHoles;
-    u8 bBest;
+    u8  bMostSkins;
     int i;
-    int nPlayoff;
-    for (m = 0; m < 3; m++) {
-        switch (m) {
-        case 0:
-            nRule = gChallengeList[gCurChallenge].aMedal[0].nRule;
-            nMark = gChallengeList[gCurChallenge].aMedal[0].nMark;
+    int nPlayoffMedal;
+    for (nMedal = 0; nMedal < CHALLENGE_NUM_MEDALS; nMedal++) {
+        switch (nMedal) {
+        case CHALLENGE_MEDAL_GOLD:
+            nScoreKind = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_GOLD].nScoreKind;
+            nMark = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_GOLD].nMark;
             break;
-        case 1:
-            nRule = gChallengeList[gCurChallenge].aMedal[1].nRule;
-            nMark = gChallengeList[gCurChallenge].aMedal[1].nMark;
+        case CHALLENGE_MEDAL_SILVER:
+            nScoreKind = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_SILVER].nScoreKind;
+            nMark = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_SILVER].nMark;
             break;
-        case 2:
-            nRule = gChallengeList[gCurChallenge].aMedal[2].nRule;
-            nMark = gChallengeList[gCurChallenge].aMedal[2].nMark;
+        case CHALLENGE_MEDAL_BRONZE:
+            nScoreKind = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_BRONZE].nScoreKind;
+            nMark = gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_BRONZE].nMark;
             break;
         }
-        switch (gChallengeList[gCurChallenge].nScoring) {
-        case 0:
+        switch (gpChallengeList[gCurrentChallenge].nMedalScope) {
+        case CHALLENGESCOPE_GROUP:
             nStrokes = gPlayNowGroupStrokes;
             nPar = gPlayNowGroupPar;
             nHoles = gPlayNowGroupHoles;
             nTime = gPlayNowGroupTime;
-            switch (nRule) {
-            case 1:
-                if (nStrokes + gChallengeList[gCurChallenge].nTargetBase <= nMark) {
-                    return m;
+            switch (nScoreKind) {
+            case CHALLENGESCORE_STROKES:
+                if (nStrokes + gpChallengeList[gCurrentChallenge].nStartScore <= nMark) {
+                    return nMedal;
                 }
                 break;
-            case 2:
+            case CHALLENGESCORE_TO_PAR:
                 if (nStrokes - nPar <= nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 3:
+            case CHALLENGESCORE_BIRDIES:
                 if (nStrokes <= nPar - nHoles) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 4:
+            case CHALLENGESCORE_PARS:
                 if (nStrokes <= nPar) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 5:
+            case CHALLENGESCORE_BOGEYS:
                 if (nStrokes <= nPar + nHoles) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 6:
+            case CHALLENGESCORE_TIME:
                 if (nTime < nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 7:
+            case CHALLENGESCORE_LEAD:
                 if (gpGame->nScoringType == GM_SCORING_HOLES_WON) {
-                    if (PlayNow_GetCalendarFlag()) {
+                    if (PlayNow_IsSpecialChallenge()) {
+                        // Won in a playoff it is silver, lost bronze.
                         if (gpGame->bInPlayoff) {
-                            nPlayoff = 2;
+                            nPlayoffMedal = CHALLENGE_MEDAL_BRONZE;
                             if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                                nPlayoff = 1;
+                                nPlayoffMedal = CHALLENGE_MEDAL_SILVER;
                             }
-                            return nPlayoff;
+                            return nPlayoffMedal;
                         }
                         if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
-                            return m;
+                            return nMedal;
                         }
                     } else if (gpGame->bInPlayoff) {
                         if (nMark == 0 && gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                            return m;
+                            return nMedal;
                         }
                     } else if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
-                        return m;
+                        return nMedal;
                     }
                 }
                 if (gpGame->nScoringType == GM_SCORING_STROKES) {
                     if (gSession.nNumPlayers > 1) {
-                        nSum = 0;
+                        nOpponentStrokes = 0;
                         for (i = 0; i < 18; i++) {
                             if (gpGame->bHoleSelected[i]) {
-                                nSum += gPlayers[1].strokes[i];
+                                nOpponentStrokes += gPlayers[1].strokes[i];
                             }
                         }
                     }
-                    if (nSum - nStrokes <= nMark) {
-                        return m;
+                    if (nOpponentStrokes - nStrokes <= nMark) {
+                        return nMedal;
                     }
                 }
                 break;
-            case 8:
-                bBest = 1;
+            case CHALLENGESCORE_SKINS:
+                bMostSkins = 1;
                 for (i = 1; i < gNumPlayersSetUp; i++) {
                     if (gPlayers[0].skinwins <= PLAYER(i)->skinwins) {
-                        bBest = 0;
+                        bMostSkins = 0;
                     }
                 }
-                if (bBest && gpGame->nPlayoffHoles <= nMark) {
-                    return m;
+                if (bMostSkins && gpGame->nPlayoffHoles <= nMark) {
+                    return nMedal;
                 }
                 break;
-            case 9:
+            case CHALLENGESCORE_POINTS:
                 if (GM_Currently_SkillZoneMode() && gPlayers[0].totalMoney >= nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
             }
             break;
-        case 1:
+        case CHALLENGESCOPE_HOLE:
             nStrokes = gPlayers[0].strokes[GM_GetCurrentHoleIndex()];
             nPar = GM_GetCurrentHolePar();
-            switch (nRule) {
-            case 1:
+            switch (nScoreKind) {
+            case CHALLENGESCORE_STROKES:
                 if (nStrokes <= nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 2:
+            case CHALLENGESCORE_TO_PAR:
                 if (nStrokes - nPar <= nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 3:
+            case CHALLENGESCORE_BIRDIES:
                 if (nStrokes <= nPar - 1) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 4:
+            case CHALLENGESCORE_PARS:
                 if (nStrokes <= nPar) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 5:
+            case CHALLENGESCORE_BOGEYS:
                 if (nStrokes <= nPar + 1) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 6:
+            case CHALLENGESCORE_TIME:
                 if (nTime < nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 7:
+            case CHALLENGESCORE_LEAD:
                 if (gpGame->bInPlayoff && gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                    return 2;
+                    return CHALLENGE_MEDAL_BRONZE;
                 }
                 if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
-            case 9:
+            case CHALLENGESCORE_POINTS:
                 if (GM_Currently_SkillZoneMode() && gPlayers[0].totalMoney >= nMark) {
-                    return m;
+                    return nMedal;
                 }
                 break;
             }
@@ -914,42 +858,46 @@ u8 PlayNow_IsSpeedGolf(void) {
     return GM_GetModeType() == GM_SpeedGolf_mode;
 }
 
-// The mark for medal k as the UI shows it, counted from the lowest (k 0 is aMedal[2], 2 the best,
-// aMedal[0]): the group's last challenge's mark minus the group's target (PlayNow_GetGroupTarget;
-// taken as 0 for target kind 1, and for kind 7 in stroke play, mode 0). -1 when the current
-// challenge has no such medal (its rule 0); 0 for any other k.
+// The mark for a medal as the UI shows it, by k: 0 bronze, 1 silver, 2 gold. It is the group's last
+// challenge's mark minus the group's target (PlayNow_GetGroupTarget; taken as 0 for
+// CHALLENGESCORE_STROKES, and for CHALLENGESCORE_LEAD in stroke play). -1 when the current challenge has
+// no such medal; 0 for any other k.
 s32 PlayNow_GetMedalMark(int k) {
     int i;
-    int nLast = gCurChallenge;
+    int nLast = gCurrentChallenge;
     int nTarget;
     for (i = 0; i < gNumChallenges; i++) {
-        if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup && i > nLast) {
+        if (gpChallengeList[i].nGroup == gpChallengeList[gCurrentChallenge].nGroup && i > nLast) {
             nLast = i;
         }
     }
-    nTarget = PlayNow_GetGroupTarget(gCurChallenge);
-    if ((gChallengeList[gCurChallenge].nTargetKind == 7 && GM_GetModeType() == GM_Stroke_mode) ||
-        gChallengeList[gCurChallenge].nTargetKind == 1) {
+    nTarget = PlayNow_GetGroupTarget(gCurrentChallenge);
+    if ((gpChallengeList[gCurrentChallenge].nStartKind == CHALLENGESCORE_LEAD &&
+         GM_GetModeType() == GM_Stroke_mode) ||
+        gpChallengeList[gCurrentChallenge].nStartKind == CHALLENGESCORE_STROKES) {
         nTarget = 0;
     }
     switch (k) {
     case 0:
-        if (gChallengeList[gCurChallenge].aMedal[2].nRule == 0) {
+        if (gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_BRONZE].nScoreKind
+            == CHALLENGESCORE_NONE) {
             return -1;
         } else {
-            return gChallengeList[nLast].aMedal[2].nMark - nTarget;
+            return gpChallengeList[nLast].aMedals[CHALLENGE_MEDAL_BRONZE].nMark - nTarget;
         }
     case 1:
-        if (gChallengeList[gCurChallenge].aMedal[1].nRule == 0) {
+        if (gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_SILVER].nScoreKind
+            == CHALLENGESCORE_NONE) {
             return -1;
         } else {
-            return gChallengeList[nLast].aMedal[1].nMark - nTarget;
+            return gpChallengeList[nLast].aMedals[CHALLENGE_MEDAL_SILVER].nMark - nTarget;
         }
     case 2:
-        if (gChallengeList[gCurChallenge].aMedal[0].nRule == 0) {
+        if (gpChallengeList[gCurrentChallenge].aMedals[CHALLENGE_MEDAL_GOLD].nScoreKind
+            == CHALLENGESCORE_NONE) {
             return -1;
         } else {
-            return gChallengeList[nLast].aMedal[0].nMark - nTarget;
+            return gpChallengeList[nLast].aMedals[CHALLENGE_MEDAL_GOLD].nMark - nTarget;
         }
     default:
         return 0;
@@ -967,10 +915,10 @@ void PlayNow_OnPause(void) {
 // The number shown against the challenge's target. In match play (mode 1) the margin of holes won
 // (0 in a playoff); speed golf (8) the total time (timetaken) of the selected holes; skins (2) the
 // playoff holes (nPlayoffHoles); a skill zone game the points (totalMoney). Otherwise the
-// group's strokes so far (not for target kind 1) plus this round's (in stroke play, mode 0, with
-// target kind 7 the holes before the current one, and the current one once the scorecard is up;
-// else every selected hole, or all 18 for kind 1), minus the group's targets up to this challenge
-// (PlayNow_GetChallengeTarget; 0 for kind 1).
+// group's strokes so far (not for CHALLENGESCORE_STROKES) plus this round's (in stroke play with
+// CHALLENGESCORE_LEAD the holes before the current one, and the current one once the scorecard is up;
+// else every selected hole, or all 18 for CHALLENGESCORE_STROKES), minus the group's targets up to this
+// challenge (PlayNow_GetChallengeTarget; 0 for CHALLENGESCORE_STROKES).
 int PlayNow_GetScoreToTarget(void) {
     int nTarget;
     int nScore;
@@ -1001,14 +949,16 @@ int PlayNow_GetScoreToTarget(void) {
     }
     i = 0;
     nTarget = 0;
-    for (; i <= gCurChallenge; i++) {
-        if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
+    for (; i <= gCurrentChallenge; i++) {
+        if (gpChallengeList[i].nGroup == gpChallengeList[gCurrentChallenge].nGroup) {
             nTarget += PlayNow_GetChallengeTarget(i);
         }
     }
     k = 0;
-    nScore = gChallengeList[gCurChallenge].nTargetKind != 1 ? gPlayNowGroupStrokes : 0;
-    if (GM_GetModeType() == GM_Stroke_mode && gChallengeList[gCurChallenge].nTargetKind == 7) {
+    nScore = gpChallengeList[gCurrentChallenge].nStartKind != CHALLENGESCORE_STROKES ? gPlayNowGroupStrokes
+                                                                                     : 0;
+    if (GM_GetModeType() == GM_Stroke_mode
+        && gpChallengeList[gCurrentChallenge].nStartKind == CHALLENGESCORE_LEAD) {
         if (GUI_ScoreCardUp()) {
             k = 1;
         }
@@ -1019,12 +969,13 @@ int PlayNow_GetScoreToTarget(void) {
         }
     } else {
         for (h = 0; h < 18; h++) {
-            if (gpGame->bHoleSelected[h] || gChallengeList[gCurChallenge].nTargetKind == 1) {
+            if (gpGame->bHoleSelected[h]
+                || gpChallengeList[gCurrentChallenge].nStartKind == CHALLENGESCORE_STROKES) {
                 nScore += gPlayers[0].strokes[h];
             }
         }
     }
-    if (gChallengeList[gCurChallenge].nTargetKind == 1) {
+    if (gpChallengeList[gCurrentChallenge].nStartKind == CHALLENGESCORE_STROKES) {
         nTarget = 0;
     }
     return nScore - nTarget;
@@ -1036,51 +987,49 @@ static int PlayNow_GetGroupTarget(int iUnused) {
     int n = 0;
     int i;
     for (i = 0; i < gNumChallenges; i++) {
-        if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
+        if (gpChallengeList[i].nGroup == gpChallengeList[gCurrentChallenge].nGroup) {
             n += PlayNow_GetChallengeTarget(i);
         }
     }
     return n;
 }
 
-// Challenge i's target score, in stroke play (game mode 0) only, else 0. For the holes before the
-// challenge hole, by nTargetKind: 1 nTargetBase; 2 their par plus nTargetBase; 3/4/5 birdie, par or
-// bogey on each; 7 player 1's strokes on the selected holes played so far (the current one too once
-// the scorecard is up). The challenge hole adds, by nHoleKind: 1 nHoleExtra, 2 its par plus
-// nHoleExtra, 3/4/5 birdie, par or bogey.
+// Challenge i's target score, in stroke play only, else 0: the score it starts with (nStartKind for the
+// holes before the challenge hole, nHoleStartKind for that hole). For CHALLENGESCORE_LEAD it is player 1's
+// strokes on the selected holes played so far, the current one too once the scorecard is up.
 static int PlayNow_GetChallengeTarget(int i) {
     int nTarget = 0;
-    int nHole = gChallengeList[i].nHole - 1;
-    int k;               // a loop counter, and in case 7 the current hole once it is over
+    int nHole = gpChallengeList[i].nHole - 1;
+    int k;               // a loop counter, and for CHALLENGESCORE_LEAD 1 once the current hole counts
     int h;
     h = GM_GetModeType();   // h is the mode here, a hole number below
     if (h == GM_Stroke_mode) {
-        switch (gChallengeList[i].nTargetKind) {
-        case 1:
-            nTarget = gChallengeList[i].nTargetBase;
+        switch (gpChallengeList[i].nStartKind) {
+        case CHALLENGESCORE_STROKES:
+            nTarget = gpChallengeList[i].nStartScore;
             break;
-        case 2:
+        case CHALLENGESCORE_TO_PAR:
             for (k = 0; k < nHole; k++) {
-                nTarget += GM_GetHolePar(gChallengeList[i].nCourse, k);
+                nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, k);
             }
-            nTarget += gChallengeList[i].nTargetBase;
+            nTarget += gpChallengeList[i].nStartScore;
             break;
-        case 3:
+        case CHALLENGESCORE_BIRDIES:
             for (h = 0; h < nHole; h++) {
-                nTarget += GM_GetHolePar(gChallengeList[i].nCourse, h) - 1;
+                nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, h) - 1;
             }
             break;
-        case 4:
+        case CHALLENGESCORE_PARS:
             for (h = 0; h < nHole; h++) {
-                nTarget += GM_GetHolePar(gChallengeList[i].nCourse, h);
+                nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, h);
             }
             break;
-        case 5:
+        case CHALLENGESCORE_BOGEYS:
             for (h = 0; h < nHole; h++) {
-                nTarget += GM_GetHolePar(gChallengeList[i].nCourse, h) + 1;
+                nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, h) + 1;
             }
             break;
-        case 7:
+        case CHALLENGESCORE_LEAD:
             k = 0;
             if (GUI_ScoreCardUp()) {
                 k = 1;
@@ -1092,21 +1041,21 @@ static int PlayNow_GetChallengeTarget(int i) {
             }
             break;
         }
-        switch (gChallengeList[i].nHoleKind) {
-        case 1:
-            nTarget += gChallengeList[i].nHoleExtra;
+        switch (gpChallengeList[i].nHoleStartKind) {
+        case CHALLENGESCORE_STROKES:
+            nTarget += gpChallengeList[i].nHoleStartScore;
             break;
-        case 2:
-            nTarget += GM_GetHolePar(gChallengeList[i].nCourse, nHole) + gChallengeList[i].nHoleExtra;
+        case CHALLENGESCORE_TO_PAR:
+            nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, nHole) + gpChallengeList[i].nHoleStartScore;
             break;
-        case 3:
-            nTarget += GM_GetHolePar(gChallengeList[i].nCourse, nHole) - 1;
+        case CHALLENGESCORE_BIRDIES:
+            nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, nHole) - 1;
             break;
-        case 4:
-            nTarget += GM_GetHolePar(gChallengeList[i].nCourse, nHole);
+        case CHALLENGESCORE_PARS:
+            nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, nHole);
             break;
-        case 5:
-            nTarget += GM_GetHolePar(gChallengeList[i].nCourse, nHole) + 1;
+        case CHALLENGESCORE_BOGEYS:
+            nTarget += GM_GetHolePar(gpChallengeList[i].nCourse, nHole) + 1;
             break;
         }
     }
@@ -1123,10 +1072,10 @@ char* PlayNow_GetGroupName(int nGroup) {
     if (i == -1) {
         return 0;
     }
-    return gPlayNowText + gPlayNowChallenges[i].nGroupName;
+    return gpPlayNowText + gPlayNowChallenges[i].nGroupName;
 }
 
-// Group nGroup's description: the text at its first challenge's nGroupDesc in the 'PLYs' block, as
+// Group nGroup's description: the text at its first challenge's nGroupDescription in the 'PLYs' block, as
 // PlayNow_GetGroupName reads the name.
 char* PlayNow_GetGroupDescription(int nGroup) {
     int i = PlayNow_GetGroupFirstChallenge(nGroup);
@@ -1134,12 +1083,12 @@ char* PlayNow_GetGroupDescription(int nGroup) {
     if (i == -1) {
         return 0;
     }
-    return gPlayNowText + gPlayNowChallenges[i].nGroupDesc;
+    return gpPlayNowText + gPlayNowChallenges[i].nGroupDescription;
 }
 
 // The holes left in the challenge group: the selected holes after the current one, plus, when the
 // group has more than one challenge, the holes of each challenge after the current one (from the
-// current one itself once PlayNow_HoleFinished says the hole is over) by nType: one, 18, a nine, or
+// current one itself once PlayNow_HoleFinished says the hole is over) by nHoles: one, 18, a nine, or
 // the par 5s, 4s or 3s of its course (GM_HOLES_ALL_ALT none). 0 while the end-of-round screen is up
 // (GUI_IsEndGameUiShowing).
 int PlayNow_GetHolesLeft(void) {
@@ -1152,10 +1101,10 @@ int PlayNow_GetHolesLeft(void) {
         }
     }
     i = !PlayNow_HoleFinished(0, 1);
-    if (PlayNow_CountGroupChallenges(gChallengeList[gCurChallenge].nGroup) > 1) {
-        for (i = gCurChallenge + i; i < gNumChallenges; i++) {
-            if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
-                switch (gChallengeList[i].nType) {
+    if (PlayNow_CountGroupChallenges(gpChallengeList[gCurrentChallenge].nGroup) > 1) {
+        for (i = gCurrentChallenge + i; i < gNumChallenges; i++) {
+            if (gpChallengeList[i].nGroup == gpChallengeList[gCurrentChallenge].nGroup) {
+                switch (gpChallengeList[i].nHoles) {
                 case GM_HOLES_NONE:
                     n += 1;
                     break;
@@ -1170,21 +1119,21 @@ int PlayNow_GetHolesLeft(void) {
                     break;
                 case GM_HOLES_PAR5S:
                     for (h = 0; h < 18; h++) {
-                        if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 5) {
+                        if (GM_GetHolePar(gpChallengeList[i].nCourse, h) == 5) {
                             n++;
                         }
                     }
                     break;
                 case GM_HOLES_PAR4S:
                     for (h = 0; h < 18; h++) {
-                        if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 4) {
+                        if (GM_GetHolePar(gpChallengeList[i].nCourse, h) == 4) {
                             n++;
                         }
                     }
                     break;
                 case GM_HOLES_PAR3S:
                     for (h = 0; h < 18; h++) {
-                        if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 3) {
+                        if (GM_GetHolePar(gpChallengeList[i].nCourse, h) == 3) {
                             n++;
                         }
                     }
@@ -1211,7 +1160,7 @@ static int PlayNow_CountGroupChallenges(int nGroup) {
     int n = 0;
     int i;
     for (i = 0; i < gNumChallenges; i++) {
-        if (nGroup == gChallengeList[i].nGroup) {
+        if (nGroup == gpChallengeList[i].nGroup) {
             n++;
         }
     }
@@ -1222,23 +1171,23 @@ static int PlayNow_CountGroupChallenges(int nGroup) {
 // starts (PlayNow_StartChallenge); at the first swing (STATEFUNC_SwingInit) a human player gets the
 // group's message and PlayNow_ClearIntroPending clears it.
 u8 PlayNow_IsIntroPending(void) {
-    return gPlayNowIntroPending;
+    return gbPlayNowIntroPending;
 }
 
 void PlayNow_ClearIntroPending(void) {
-    gPlayNowIntroPending = 0;
+    gbPlayNowIntroPending = 0;
 }
 
 // The challenge restarts (the restart command, after GM_RestartHole): a restart is flagged
-// (gPlayNowRestarting: the hole counts as finished and the game as not, until PlayNow_HoleOver),
-// bNextHoleSet is set, the current challenge goes back to the selected one (the group's first), the
-// golfer's turn is ended, the mode's hole-restart hook runs, UI message flag 2 is set, the new-game
-// data is cleared and the challenge starts again (in a real-time event through
+// (gbPlayNowRestarting: the hole counts as finished and the game as not, until
+// PlayNow_EndTurnEndHoleNotGame), bNextHoleSet is set, the current challenge goes back to the selected
+// one, the golfer's turn is ended, the mode's hole-restart hook runs, GAMEMSG_PENDING_HOLE_RESTARTED is
+// set, the new-game data is cleared and the challenge starts again (in a real-time event through
 // GameModeDriverRTE_StartEvent, else PlayNow_StartChallenge); then Character_PreHoleInit.
 void PlayNow_Restart(void) {
-    gPlayNowRestarting = 1;
+    gbPlayNowRestarting = 1;
     gpGame->bNextHoleSet = 1;
-    gCurChallenge = gPlayNowSelectedChallenge;
+    gCurrentChallenge = gPlayNowSelectedChallenge;
     GM_EndOfGolferTurn(0);
     gpGame->pfnRestartHole();
     GameMsg_SetPending(GAMEMSG_PENDING_HOLE_RESTARTED);
@@ -1251,68 +1200,66 @@ void PlayNow_Restart(void) {
     Character_PreHoleInit();
 }
 
-// Mode 5's hole-finished test (pfnHoleFinished; bCheck 1 only asks): always over while a restart is
+// Mode 5's hole-finished test (pfnHoleFinished; predict 1 only asks): always over while a restart is
 // pending (PlayNow_Restart), otherwise the played mode's own test.
-static u8 PlayNow_HoleFinished(int nPlayer, u8 bCheck) {
-    if (gPlayNowRestarting) {
+static u8 PlayNow_HoleFinished(int PlayerID, u8 predict) {
+    if (gbPlayNowRestarting) {
         return 1;
     }
-    return gPlayNowModeHoleFinished(nPlayer, bCheck);
+    return gpfnPlayNowModeHoleFinished(PlayerID, predict);
 }
 
 // Mode 5's hook for a hole that is over while the game goes on (pfnEndTurnEndHoleNotGame): after a
 // restart the end-of-hole screen is flagged pending (GUI_SetEndOfHolePending) and the restart flag
 // and bDisplayScorecard (the between-holes scorecard) are cleared; otherwise the played mode's own hook runs.
-static void PlayNow_HoleOver(int nPlayer) {
-    if (gPlayNowRestarting) {
+static void PlayNow_EndTurnEndHoleNotGame(int PlayerID) {
+    if (gbPlayNowRestarting) {
         GUI_SetEndOfHolePending();
-        gPlayNowRestarting = 0;
+        gbPlayNowRestarting = 0;
         gpGame->bDisplayScorecard = 0;
         return;
     }
-    gPlayNowModeHoleOver(nPlayer);
+    gpfnPlayNowModeEndTurnEndHoleNotGame(PlayerID);
 }
 
-// Challenge i's three medal rewards, the lowest medal's (aMedal[2]) first and the best's
-// (aMedal[0]) last.
+// Challenge i's three medal rewards, bronze first.
 void PlayNow_GetRewards(int i, s32* pThird, s32* pSecond, s32* pBest) {
-    *pThird = gChallengeList[i].aMedal[2].nReward;
-    *pSecond = gChallengeList[i].aMedal[1].nReward;
-    *pBest = gChallengeList[i].aMedal[0].nReward;
+    *pThird = gpChallengeList[i].aMedals[CHALLENGE_MEDAL_BRONZE].nReward;
+    *pSecond = gpChallengeList[i].aMedals[CHALLENGE_MEDAL_SILVER].nReward;
+    *pBest = gpChallengeList[i].aMedals[CHALLENGE_MEDAL_GOLD].nReward;
 }
 
 s32 PlayNow_GetNumOpponents(int i) {
-    return gChallengeList[i].nOpponents;
+    return gpChallengeList[i].nOpponents;
 }
 
 // The golfer of challenge i's CPU opponent k (0, 1; any other k gives the third).
 s32 PlayNow_GetOpponent(int i, int k) {
     if (k == 0) {
-        return gChallengeList[i].aOpponent[0];
+        return gpChallengeList[i].aOpponents[0];
     }
     if (k == 1) {
-        return gChallengeList[i].aOpponent[1];
+        return gpChallengeList[i].aOpponents[1];
     }
-    return gChallengeList[i].aOpponent[2];
+    return gpChallengeList[i].aOpponents[2];
 }
 
-// Sets the flag the calendar screen controls (FE message 694, CalendarScreen.c; see
-// PlayNow_GetCalendarFlag for what it changes).
-void PlayNow_SetCalendarFlag(u8 bOn) {
-    gPlayNowCalendarFlag = bOn;
+// The menus set it (FE message 694, CalendarScreen.c).
+void PlayNow_SetSpecialChallenge(u8 bOn) {
+    gbPlayNowSpecialChallenge = bOn;
 }
 
-// The flag the calendar screen sets (PlayNow_SetCalendarFlag; FE message 695 reads it). While it is
-// set the loading screen uses file 2 (FEtm_StreamLoadScreen), the hole contests change (GameHoleContests.c:
+// Whether the menus have set up the special challenge (PlayNow_SetSpecialChallenge). While it is set the
+// loading screen uses file 2 (FEtm_StreamLoadScreen), the hole contests change (GameHoleContests.c:
 // the round counts as having none, but the long drive and closest to the pin are on holes 18 and 17
-// outside a playoff), a match-play challenge's playoff decides medal 1 or 2 (PlayNow_GetMedal), and
-// a best medal earns award 0x1C, a trophy ball PlayNow_EndGame pays.
-u8 PlayNow_GetCalendarFlag(void) {
-    return gPlayNowCalendarFlag;
+// outside a playoff), a match-play challenge's playoff decides silver or bronze (PlayNow_GetMedal),
+// and gold earns AWARD_SPECIAL_CHALLENGE, a trophy ball PlayNow_EndGame pays.
+u8 PlayNow_IsSpecialChallenge(void) {
+    return gbPlayNowSpecialChallenge;
 }
 
 // Makes the next hole rainy at strength fAmount (kept to 0.1..1 when applied), whatever the weather
-// option. A challenge with bForceWeather passes its fWeatherAmount (PlayNow_ApplyChallengeSetup); a
+// option. A challenge with bRain passes its fRainStrength (PlayNow_ApplyChallengeSetup); a
 // replay passes its saved amount (GameMode_Replay.c).
 void PlayNow_ForceWeather(f32 fAmount) {
     gpWeatherMgr->bForceRain = 1;

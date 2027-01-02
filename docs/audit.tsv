@@ -47,7 +47,7 @@ GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	done	38653f9f	claude-review
 GameMode.c	open		
-GameMode11.c	open		
+GameMode11.c	done	80e3c3cb	claude-review
 GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	done	3f3b0512	claude-review
 GameMode26.c	done	f864457b	claude-review

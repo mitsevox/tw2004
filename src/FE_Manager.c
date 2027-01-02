@@ -582,8 +582,8 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
 //   11 n sponsors signed                  12 an EA Sports Bio of level n or more
 //   14 ladder award n; 15 n of the 25     16 game progress n (GM_GetGameProgress)
 //   17 real-time event award n; 18 n of the 75
-//   19 the best medal (0) in challenge group n
-//   20 n challenge groups whose aMedal is not 0 (a TOUR card counts as one more)
+//   19 gold in challenge group n
+//   20 n challenge groups whose aMedal is not CHALLENGE_MEDAL_GOLD (a TOUR card counts as one more)
 //   21 award n; 22 n of the first 23      23 award 23 + n (a bonus trophy ball)
 //   24 n bonus trophy balls, but the count never runs
 //   25 the PGA TOUR season's trophy n; 26 n of the four      27 TOUR card level n
@@ -700,16 +700,16 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         }
         break;
     case 19:
-        bLocked = pProfile->aMedal[n] != 0;
+        bLocked = pProfile->aMedal[n] != CHALLENGE_MEDAL_GOLD;
         break;
     case 20:
         bLocked = 1;
         if (pProfile->nTourCardLevel >= 1) {
             nCount = 1;
         }
-        // aMedal: 0 the best medal, 3 none (UserInfo_ResetUserInfo sets all of them to 3)
+        // counts the groups without a medal too: UserInfo_ResetUserInfo sets all to CHALLENGE_MEDAL_NONE
         for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-            if (pProfile->aMedal[i]) {
+            if (pProfile->aMedal[i] != CHALLENGE_MEDAL_GOLD) {
                 nCount++;
             }
         }

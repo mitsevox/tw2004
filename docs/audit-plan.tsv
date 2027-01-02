@@ -167,7 +167,7 @@ order	area	file	task	scope	state
 165	Game modes	GameModeDriverPGATour.c	whole-file review	the whole file	open
 166	Game modes	GameMode11.c	chunk 1/2	Lessons_Init .. Lessons_Update	done
 167	Game modes	GameMode11.c	chunk 2/2	Lessons_AllowFlightCamera .. Lessons_StartLine	done
-168	Game modes	GameMode11.c	whole-file review	the whole file	open
+168	Game modes	GameMode11.c	whole-file review	the whole file	done
 169	Game modes	GameMode7.c	pass	the whole file	done
 170	Game modes	GameMode_Replay.c	pass	the whole file	done
 171	Game modes	GameMode_Stroke.c	pass	the whole file	done
@@ -185,7 +185,7 @@ order	area	file	task	scope	state
 183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	done
 184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	done
 185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	done
-186	Game modes	PlayNowMode.c	chunk 1/2	PlayNow_Init .. PlayNow_GetMedal	open
+186	Game modes	PlayNowMode.c	chunk 1/2	PlayNow_GetCurrentGroup .. PlayNow_GetMedal	done
 187	Game modes	PlayNowMode.c	chunk 2/2	PlayNow_IsSpeedGolf .. PlayNow_SendMessage18	open
 188	Game modes	PlayNowMode.c	whole-file review	the whole file	open
 189	Game modes	GameMode8.c	chunk 1/3	SpeedGolf_Init .. SpeedGolf_OnBallAtRest	open

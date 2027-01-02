@@ -64,7 +64,7 @@ void GM_DeInitModule(void) {
     gpGame->pfnShutdown();
     GUI_DeInit();
     GameModeDriverPGATour_FreeStreamMemory();
-    PlayNow_DeInit();
+    PlayNow_DeInit_Empty();
     GM_Earnings_FreeStreamMemory();
     GM_CourseInfo_DeInit();
 }
