@@ -13,7 +13,7 @@
 #include "engine.h"
 #include "dynobj.h"
 #include "charstate.h"
-#include "uiobject.h"
+#include "uiObject.h"
 #include "unsorted/cull.h"
 
 // The swing module's data (gpSwing): the trail textures, meshes and buffers and the tuning
@@ -153,7 +153,7 @@ const s32 gClubCurve[CLUB_MAX_e] = {
 
 SwingState* gpSwing = &gSwingState;
 
-s32 gBoostSteps[8] = {1, 2, 4, 6, 9, 12, 16, 20};  // power boost per level
+s32 gBoostSteps[SWING_MAX_POWER_BOOST] = {1, 2, 4, 6, 9, 12, 16, 20};  // power boost per level
 
 // values that follow a golfer attribute, one column per ROW_ (threshold and scale
 // pairs for the miss and the power lost to it, then the power boost, rumble and spin scales); the
@@ -186,7 +186,7 @@ f32 gBackswingTime[SHOT_TYPES_MAX_e] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0
 // the power boost display's colour per level (RGB; the fourth value is not read):
 // grey for levels 1..3, then redder, plain (half-bright) red from level 6 (uiObject.c
 // UI_Obj_RenderBoostUI)
-f32 gBoostLevelColours[8][4] = {
+f32 gBoostLevelColors[SWING_MAX_POWER_BOOST][4] = {
     {0.5f, 0.5f, 0.5f, 0.5f},
     {0.5f, 0.5f, 0.5f, 0.5f},
     {0.5f, 0.5f, 0.5f, 0.5f},
@@ -1560,7 +1560,7 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     nX   = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     fMag = (f32)Math_Sqrt((nX - 128) * (nX - 128) + (nY - 128) * (nY - 128));
     if ((uButtons & Input_uiMap(0x1F, 0)) && fMag > 93.0f) {
-        if (gPlayers[nPlayer].swing.nPowerBoost < 8) {
+        if (gPlayers[nPlayer].swing.nPowerBoost < SWING_MAX_POWER_BOOST) {
             (gPlayers[nPlayer].swing.nPowerBoost)++;
             EVENT_Trigger(nPlayer, 0x2D, 0, 0);
         }

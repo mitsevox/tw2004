@@ -195,6 +195,8 @@ enum {
     SW_CANCEL_SWING     = 6
 };
 
+#define SWING_MAX_POWER_BOOST 8
+
 // The swing meter's per-player state, embedded in Player at 0x3D4 (offsets below are within this
 // struct; add 0x3D4 for the player offset).
 typedef struct SwingData {
@@ -246,7 +248,7 @@ typedef struct SwingData {
     f32  fRedColor;             // 0x488    centre, red + green (yellow) when right
     f32  fGreenColor;           // 0x48C
     f32  fAlpha;                // 0x490
-    s32  nPowerBoost;           // 0x494  (0x868) power boost level pressed, 0..8
+    s32  nPowerBoost;           // 0x494  (0x868) power boost level pressed, up to SWING_MAX_POWER_BOOST
     f32  fPowerBoostDieTime;    // 0x498  1/12 s once the stick backs down; at 0 the boost is lost
     u8   unk49C[0x604 - 0x49C]; // 0x49C
     f32  fTimeSinceContact;     // 0x604
