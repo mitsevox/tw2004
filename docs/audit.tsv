@@ -1,6 +1,6 @@
 file	state	commit	reviewer
 AI_Core.c	done	b95df6aa	claude-review
-AnimBlender.c	open		
+AnimBlender.c	done	8f7eaf89	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
@@ -209,7 +209,7 @@ Wind.c	done	c0e2ffa0	claude-review
 ai_brain.c	done	221ee4d8	claude-review
 char.c	open		
 char_skin.c	done	57a8c291	claude-review
-char_state.c	open		
+char_state.c	done	a7ab4f58	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	done	fa8a22df	claude-review
 event.c	open		
@@ -239,7 +239,7 @@ madidct.c	done	f9d97c21	claude-review
 mtalib.c	done	a75d7ec7	claude-review
 rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	open		
-ska_shared.c	open		
+ska_shared.c	done	966dcf8e	claude-review
 skalib.c	open		
 startUp.c	open		
 stateFunc.c	open		
