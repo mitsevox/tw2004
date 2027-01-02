@@ -1944,9 +1944,10 @@ LAYOUT_ASSERT(PADStatus, 0xC);
 
 #define INPUT_NUM_PADS 4          // the controller ports
 
+#define INPUT_STICK_CENTER 0x80   // a stick axis at rest (Controller_StickInfo)
+
 // A pad's sticks and triggers rescaled to 0-255 with a dead zone of 15 (Input_vUpdate). A stick's y
 // grows as it is pulled back.
-#define INPUT_STICK_CENTER 0x80   // a stick axis at rest
 typedef struct Controller_StickInfo {
     u8  nSubStickX;               // 0x00  the C stick
     u8  nSubStickY;               // 0x01

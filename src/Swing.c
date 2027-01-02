@@ -18,6 +18,10 @@
 #define SWING_STICK_DEAD_MIN  96
 #define SWING_STICK_DEAD_MAX  160
 
+// How far sideways the stick may be and still count as let go, in the fidget.
+#define SWING_STICK_LET_GO_MIN  64
+#define SWING_STICK_LET_GO_MAX  192
+
 // The swing module's data (gpSwing): the club trail's textures, meshes and vertex buffers, and the
 // tuning values.
 typedef struct SW_sSwingMgr {
@@ -33,9 +37,9 @@ typedef struct SW_sSwingMgr {
     f32  fCurveMin;             // 0x0AC  } how far the clubface can turn: the club's place between the
     f32  fCurveMax;             // 0x0B0  }   two is in gClubCurve
     f32  fUnread1;              // 0x0B4
-    f32  fKnot1Y;               // 0x0B8  } two points of the curve from the stick's angle (X) to the
-    f32  fKnot1X;               // 0x0BC  }   clubface's (Y), both as shares of a quarter turn
-    f32  fKnot2Y;               // 0x0C0  }   (SW_fCalculateSliceAmount)
+    f32  fKnot1Y;               // 0x0B8  } two points of the curve from the stick's angle (X, a share of a
+    f32  fKnot1X;               // 0x0BC  }   quarter turn) to the clubface's (Y, a share of the most that
+    f32  fKnot2Y;               // 0x0C0  }   club's can turn) (SW_fCalculateSliceAmount)
     f32  fKnot2X;               // 0x0C4  }
     f32  fTeeBonus;             // 0x0C8  the most power a draw adds to a drive (SW_fPowerAdjustForDraw)
     f32  fUnread2;              // 0x0CC
@@ -57,7 +61,7 @@ typedef struct SW_sSwingMgr {
     f32  fUnread6;              // 0x10C
     f32  fUnread7;              // 0x110
     f32  fMaxError;             // 0x114  the largest miss, in radians
-    f32  fPuttFullPower;        // 0x118  a putt's swing further back than this counts as a full one
+    f32  fPuttFullPower;        // 0x118  a putt swung with more strength than this counts as a full one
     u8   unk11C[0x128 - 0x11C];
 } SW_sSwingMgr;
 LAYOUT_ASSERT(SW_sSwingMgr, 0x128);
@@ -293,13 +297,13 @@ static f32 SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo) {
     return 0.0076f + pSwingInfo->time_swingStart;
 }
 
-// What a pad that cannot be read counts as: both sticks centered.
+// Both sticks centered. Never used: SW_vGetStickInfo always has a pad's sticks to give.
 Controller_StickInfo gNeutralStickInfo = {
     INPUT_STICK_CENTER, INPUT_STICK_CENTER, INPUT_STICK_CENTER, INPUT_STICK_CENTER
 };
 
-// The sticks of pad joyPad, or centered ones when it has none to give or the lessons ask for that
-// (Lessons_UseNeutralPad, which never does).
+// The sticks of pad joyPad. An unplugged pad's are already centered (Input_vUpdate). gNeutralStickInfo is
+// never given: a pad always has an entry, and Lessons_UseNeutralPad always answers 0.
 static Controller_StickInfo* SW_vGetStickInfo(int PlayerID, int joyPad) {
     Controller_StickInfo* info = Input_sGetStickInfo(joyPad);
 
@@ -648,8 +652,8 @@ static u8 SW_vStateBackSwingFigit(int PlayerID) {
                || fTime > fTop) {
         pSwingInfo->fFigitTargetTime = pSwingInfo->fFigitPauseTime - 0.0076f;
         pCharacter->anim.uFlags |= SKATIME_BACKWARD;
-    } else if (pSwingInfo->iFigitControllerPauseVal <= SWING_STICK_DEAD_MAX && iStickX <= 192
-               && iStickX >= 64) {
+    } else if (pSwingInfo->iFigitControllerPauseVal <= SWING_STICK_DEAD_MAX
+               && iStickX <= SWING_STICK_LET_GO_MAX && iStickX >= SWING_STICK_LET_GO_MIN) {
         pSwingInfo->fFigitWaitToIdleReturn += gSession.fFrameTime;
         if (pSwingInfo->fFigitWaitToIdleReturn > 0.1f) {
             pSwingInfo->state = SW_IDLE_SWING;
@@ -720,7 +724,7 @@ void SW_KillVibration(int PlayerID) {
     int temp;
 
     if (PLR_IsLocalHumanPlayer(PlayerID)) {
-        // fake match: EA's local, set and not read; what it was set to is a guess
+        // fake match: a dead store, only changes the registers and the stack frame
         temp = gPlayers[PlayerID].swing.iVibrateCount > 0 ? 1 : 0;
         Input_vVibrateBuzz(gPlayers[PlayerID].Controller, 0);
         Input_vVibrateWave(gPlayers[PlayerID].Controller, 0);
