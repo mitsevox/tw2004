@@ -698,7 +698,7 @@ static void CameraController_SetShakeAmount(View* pCameraController, f32 length,
 
 // Whether the last frame's picture is kept under the new one: while the comic camera is on, its other
 // panels must stay on the screen.
-u8 CameraController_bDontClearFrameBuffer(void) {
+s32 CameraController_bDontClearFrameBuffer(void) {
     return GolfCamera_bIs3ScreenCamOn();
 }
 

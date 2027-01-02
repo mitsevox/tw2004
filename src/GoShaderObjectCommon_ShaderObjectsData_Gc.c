@@ -227,7 +227,7 @@ static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntr
             GXSetNumTevStages(3);
             GXSetTevOrder(0, 0, 0, 4);
             GXSetTevOrder(1, 1, 1, 4);
-            GXSetTevOrder(2, 0xFF, 0xFF, 4);
+            GXSetTevOrder(GX_TEVSTAGE2, 0xFF, 0xFF, 4);
             GXSetTevColorIn(0, 0xF, 8, 0xA, 0xF);
             GXSetTevColorOp(0, 0, 0, 1, 1, 1);
             GXSetTevAlphaIn(0, 7, 4, 5, 7);
@@ -236,10 +236,10 @@ static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntr
             GXSetTevColorOp(1, 0, 0, 1, 1, 2);
             GXSetTevAlphaIn(1, 7, 4, 5, 7);
             GXSetTevAlphaOp(1, 0, 0, 1, 1, 2);
-            GXSetTevColorIn(2, 2, 4, 5, 0xF);
-            GXSetTevColorOp(2, 0, 0, 0, 1, 0);
-            GXSetTevAlphaIn(2, 7, 6, 1, 7);
-            GXSetTevAlphaOp(2, 0, 0, 0, 1, 0);
+            GXSetTevColorIn(GX_TEVSTAGE2, 2, 4, 5, 0xF);
+            GXSetTevColorOp(GX_TEVSTAGE2, 0, 0, 0, 1, 0);
+            GXSetTevAlphaIn(GX_TEVSTAGE2, 7, 6, 1, 7);
+            GXSetTevAlphaOp(GX_TEVSTAGE2, 0, 0, 0, 1, 0);
         } else {
             GXLoadTexObj((GXTexObj*)pObj, 0);
             GXLoadTexObj((GXTexObj*)pObj2, 1);
@@ -248,7 +248,7 @@ static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntr
             GXSetNumTevStages(4);
             GXSetTevOrder(0, 1, 2, 4);
             GXSetTevOrder(1, 1, 1, 4);
-            GXSetTevOrder(2, 0, 0, 4);
+            GXSetTevOrder(GX_TEVSTAGE2, 0, 0, 4);
             GXSetTevOrder(3, 0xFF, 0xFF, 4);
             GXSetTevColorIn(0, 0xF, 0xF, 0xF, 0xF);
             GXSetTevColorOp(0, 0, 0, 0, 1, 1);
@@ -258,10 +258,10 @@ static void fn_800740F4(TexBank* pBank, TexEntry* pTex, TexBank* pBank2, TexEntr
             GXSetTevColorOp(1, 0, 0, 1, 1, 2);
             GXSetTevAlphaIn(1, 7, 6, 6, 7);
             GXSetTevAlphaOp(1, 0, 0, 0, 1, 2);
-            GXSetTevColorIn(2, 0xF, 8, 0xA, 0xF);
-            GXSetTevColorOp(2, 0, 0, 1, 1, 3);
-            GXSetTevAlphaIn(2, 7, 4, 5, 7);
-            GXSetTevAlphaOp(2, 0, 0, 1, 1, 3);
+            GXSetTevColorIn(GX_TEVSTAGE2, 0xF, 8, 0xA, 0xF);
+            GXSetTevColorOp(GX_TEVSTAGE2, 0, 0, 1, 1, 3);
+            GXSetTevAlphaIn(GX_TEVSTAGE2, 7, 4, 5, 7);
+            GXSetTevAlphaOp(GX_TEVSTAGE2, 0, 0, 1, 1, 3);
             GXSetTevColorIn(3, 6, 4, 3, 0xF);
             GXSetTevColorOp(3, 0, 0, 0, 1, 0);
             GXSetTevAlphaIn(3, 7, 6, 3, 7);

@@ -1,13 +1,6 @@
-// GoGrass.c: the grass manager, the tufts of
-// grass drawn near the camera. It loads the hole's grass file (the 'gras' stream chunk: a grid of
-// 2.5 x 2.5 cells over the hole, each cell pointing at a record of shell rows) and keeps 16 vertex
-// buffers of built grass. Each frame, per view (gomainloop, one full-screen view only), before the
-// hole is drawn: the grid cells around the point ahead of the camera that are in view get a buffer,
-// built by the grass shader object (GoShaderObject_Grass_Gc.c, SD_TYPE_GRASS) and sorted farthest
-// first, and the terrain's grass is rendered from above into a 256 x 256 texture (Ter_RenderGrass)
-// that colours the blades. After the hole is drawn the buffers are drawn with the shader's
-// parameters (sway, fade with distance). HwsRender_IsGrassAllowed turns the grass off in split
-// screen and with four players (three on Torrey Pines' 12th hole).
+// GoGrass.c: the grass around the camera in a single view. Each frame it picks the cells of the hole's grass
+// grid that are near and in view, has the grass shader object build their blades in buffers, and draws them,
+// colored by a picture of the ground taken from above (the top texture).
 
 #include "game_types.h"
 #include "platform.h"
@@ -18,30 +11,28 @@
 #include "charstate.h"
 #include "shaderdata.h"
 
-// fake match: EA's .bss has 4 zero bytes before gGrassMgr and 0x10 after gGrassCellMeshInfo's 0x90
-// (gGrassCellMesh on a 32-byte boundary), which these types alone do not make; the aligned
-// attributes stand in for them (a larger EA type, or objects no code uses).
-GrassManager gGrassMgr __attribute__((aligned(8)));    // the grass manager
-GXTexObj gGrassTopTexObj;                                // the top texture (Grass_CreateTopTexture)
-UObjMesh gGrassCellMesh __attribute__((aligned(32)));   // culls each grid cell's bounding sphere
-UObjMeshInfo gGrassCellMeshInfo;                         // gGrassCellMesh's info (the sphere)
+// fake match: the aligned attributes here and on gGrassCellMesh make gaps the types alone do not
+static GrassManager gGrassMgr __attribute__((aligned(8)));
+static GXTexObj gGrassTopTexObj;
+static UObjMesh gGrassCellMesh __attribute__((aligned(32)));
+static UObjMeshInfo gGrassCellMeshInfo;    // holds a grid cell's bounding sphere, to test if it is in view
 
-GrassManager* gpGrassMgr = &gGrassMgr;
+static GrassManager* gpGrassMgr = &gGrassMgr;
 
-s32   gbGrassFrameSkipped;  // set once Grass_UpdateView has skipped the first frame after load
-void* gpGrassTopTexBuf;     // the 256 x 256 top texture's pixels (Grass_CreateTopTexture)
+static s32   gbGrassFrameSkipped;  // the first update after the hole's load has been skipped
+static void* gpGrassTopTexPixels;  // gGrassTopTexObj's
 
-static void Grass_RenderTopTexture(void);
+static void Grass_UpdateTopTexture(void);
 static void Grass_BuildVisibleList(void);
 static void Grass_DrawTopTextureDebug(void);
-static void Grass_BeginRender(void);
-static void Grass_EndRender(void);
+static void Grass_BeginDraw(void);
+static void Grass_EndDraw(void);
 static void Grass_DrawBuffers(void);
-static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f);
-static f32 Grass_Fmod(f32 fX, f32 fM);
-static void Grass_Vec3Add(f32* pA, f32* pB, f32* pOut);
+static void Grass_PlaceCell(int nX, int nZ, int eClip, f32 fDistanceSquared);
+static f32 Grass_Fmod(f32 x, f32 y);
+static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 static Sphere* Grass_GetObjBoundingSphere(UObjMesh* pObj);
-static void Grass_ReleaseTopCamera(void);
+static void Grass_DestroyTopCamera(void);
 static void Grass_CopyTopTexture(void);
 static void GrassRender_vBuildAndUploadOneTimeData(void);
 static void Grass_QueueRelease(GrassBuffer* pBuffer);
@@ -50,33 +41,26 @@ static void Grass_CreateTopCamera(void);
 static void Grass_AimTopCamera(void);
 static s32 Grass_AllocBuffers(void);
 static void Grass_LoadStreamFile(TStreamData* pObject);
-static int  Grass_CompareFarthestFirst(f32** ppA, f32** ppB);
+static int  Grass_CompareFarthestFirst(GrassBuffer** ppA, GrassBuffer** ppB);
 static void Grass_AddFreeBuffer(GrassBuffer* pBuffer);
-static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize);
+static GrassBuffer* Grass_TakeFreeBuffer(s32 nVerts);
 static void Grass_ReleaseQueued(void);
 static void Grass_FreeBuffers(void);
 
-// The grass's draw data: the blade textures, picked by nTexture
-// (GrassRender_vBuildAndUploadOneTimeData)
-char gGrassTextureNames[4][8] = {"akgras1", "akgras2", "akgras3", "akgras4"};
-// the top texture's background colour (Grass_RenderTopTexture)
-f32 gGrassTopClearColor[4] = {0.21f, 0.31f, 0.1f, 1.0f};
-// the full-view quad's corners, its positions and texture coordinates (Grass_RenderTopTexture)
+char gGrassTextureNames[GRASS_NUM_TEXTURES][8] = {"akgras1", "akgras2", "akgras3", "akgras4"};
+f32 gGrassTopClearColor[4] = {0.21f, 0.31f, 0.1f, 1.0f};    // the ground's color where no grass patch is
+// A rectangle over the whole view: its top left and bottom right corners, and its texture coordinates.
 f32 gGrassTopQuad[8] = {0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-// Grass_DrawTopTextureDebug's colour, the quad's positions and its texture coordinates
 f32 gGrassDebugColor[4] = {0.5f, 0.5f, 0.5f, 0.5f};
 f32 gGrassDebugQuadPos[8] = {0.5f, 0.0f, 1.0f, 1.0f, 1.0f, 0.5f, 1.0f, 1.0f};
 f32 gGrassDebugQuadUV[8] = {0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 4.9f Grass_InitModule uses first; its body is unknown.
-static f32 GoGrass_StrippedFn(f32 x) {
+// fake match: never called, orders the float constants
+static f32 Grass_OrderConstants(f32 x) {
     return x + 1.0f;
 }
 
-// The grass's start, once per round (gomainloop's round set-up): Grass_LoadNetworkData is registered
-// for NETWORK_TYPE_GRASS, the manager's settings get their defaults (sway, fade, grid, the eight row
-// offsets in aRowOffsets), its 256 x 256 texture is set up, and gbGrassFrameSkipped is cleared.
+// Sets the grass up for a round: the loader of its networks, and its settings.
 void Grass_InitModule(void) {
     gpGrassMgr->pStreamData = NULL;
     gpGrassMgr->nNetworks = 0;
@@ -129,14 +113,10 @@ void Grass_InitModule(void) {
     gbGrassFrameSkipped = 0;
 }
 
-// Empty: the round's shutdown (GO_vCloseIG) calls it, the partner of
-// Grass_InitModule.
-void Grass_CloseModule(void) {
+void Grass_CloseModule_Empty(void) {
 }
 
-// The hole's grass goes (hole unload, beside Ter_UnloadHole): when a grass file is loaded, the
-// buffers in use are queued and released, the file's stream memory, the buffers and the top camera
-// are freed and gbGrassFrameSkipped cleared. The network chunk count is reset either way.
+// Frees the hole's grass, when it has any: its buffers, its file and the top camera.
 void Grass_DeInitForHole(void) {
     int i;
     if (gpGrassMgr->pStreamData != NULL) {
@@ -148,62 +128,57 @@ void Grass_DeInitForHole(void) {
         Circular_MemFreeFunc(gpGrassMgr->pStreamData);
         gpGrassMgr->pStreamData = NULL;
         Grass_FreeBuffers();
-        Grass_ReleaseTopCamera();
+        Grass_DestroyTopCamera();
         gbGrassFrameSkipped = 0;
     }
     gpGrassMgr->nNetworks = 0;
 }
 
-// The 'gras' stream chunk gets its loader (Grass_LoadStreamFile), only when HwsRender_IsGrassAllowed says the
-// grass is on (one view, at most three players).
+// Takes the grass file of a hole that is about to stream in, if the hole may have grass.
 void Grass_RegisterStreamClients(void) {
-    if (HwsRender_IsGrassAllowed() != 0) {
+    if (HwsRender_IsGrassAllowed()) {
         Stream_RegisterLoadChunkCallback('gras', Grass_LoadStreamFile);
     }
 }
 
-// The partner of Grass_RegisterStreamClients: the 'gras' loader is removed, under the same
-// HwsRender_IsGrassAllowed test.
 void Grass_UnRegisterStreamClients(void) {
-    if (HwsRender_IsGrassAllowed() != 0) {
-        Stream_UnregisterLoadChunkCallback(0x67726173);
+    if (HwsRender_IsGrassAllowed()) {
+        Stream_UnregisterLoadChunkCallback('gras');
     }
 }
 
-// The grass network's loader (registered by Grass_InitModule): the network and its data (after its
-// last node) are kept in the next of the apNetworks/apNetworkData slots and the data byte-swapped in
-// place. The first chunk's data gives fBladeHeight (the blade height) and nTexture (which akgras
-// texture).
+// Takes in a grass network. What counts is the data after its nodes, which is byte-swapped in place; the
+// first network's gives the blades' height and texture.
 static void Grass_LoadNetworkData(TNetwork* netPtr) {
     u8* pData;
     gpGrassMgr->apNetworks[gpGrassMgr->nNetworks] = netPtr;
     gpGrassMgr->apNetworkData[gpGrassMgr->nNetworks] =
-        (GrassChunkData*)((u8*)netPtr->aNodes + netPtr->nNumNodes * sizeof(TNode));
+        (GrassNetworkData*)((u8*)netPtr->aNodes + netPtr->nNumNodes * sizeof(TNode));
     pData = (u8*)gpGrassMgr->apNetworkData[gpGrassMgr->nNetworks];
-    BYTESWAP_SWAPDATA(&pData, pData, 8, 4);
+    BYTESWAP_SWAPDATA(&pData, pData, sizeof(GrassNetworkData), sizeof(u32));
     gpGrassMgr->fBladeHeight = gpGrassMgr->apNetworkData[0]->fBladeHeight;
     gpGrassMgr->nTexture = gpGrassMgr->apNetworkData[0]->nTexture;
-    gpGrassMgr->nNetworks = gpGrassMgr->nNetworks + 1;
+    gpGrassMgr->nNetworks++;
 }
 
-// The 'gras' stream handler: the hole's grass file is loaded. Its header gives the grid (defaults
-// when its version is not 100); the records' two offsets become addresses.
+// Takes in the hole's grass file: makes the buffers and the top camera, and finds the grid's cells and the
+// tiles in the file. A file of another version has its grid placed by the defaults.
 static void Grass_LoadStreamFile(TStreamData* pObject) {
     u8* pCur;
-    u8* pBase;
-    s32 nSkip;
-    s32 n;
+    u8* pRows;
+    s32 nRowsSize;
+    s32 nCells;
     int i;
 
     gpGrassMgr->pStreamData = pObject;
     pCur = pObject->pData;
     Grass_AllocBuffers();
     Grass_CreateTopCamera();
-    nSkip = *(s32*)pCur;
-    pCur += 0x10;
-    pBase = pCur;
-    pCur += nSkip;
-    if (((GrassFileHeader*)pCur)->uVersion == 100) {
+    nRowsSize = ((GrassFileBlock*)pCur)->nSize;
+    pCur += sizeof(GrassFileBlock);
+    pRows = pCur;
+    pCur += nRowsSize;
+    if (((GrassFileHeader*)pCur)->nVersion == GRASS_FILE_VERSION) {
         gpGrassMgr->nGridMinX = ((GrassFileHeader*)pCur)->nGridMinX;
         gpGrassMgr->nGridMinZ = ((GrassFileHeader*)pCur)->nGridMinZ;
         gpGrassMgr->nGridWidth = ((GrassFileHeader*)pCur)->nGridWidth;
@@ -212,25 +187,24 @@ static void Grass_LoadStreamFile(TStreamData* pObject) {
         gpGrassMgr->nGridMinZ = -500;
         gpGrassMgr->nGridWidth = 400;
     }
-    n = ((GrassFileHeader*)pCur)->nCells;
+    nCells = ((GrassFileHeader*)pCur)->nCells;
     pCur += sizeof(GrassFileHeader);
-    gpGrassMgr->nGridLength = n / gpGrassMgr->nGridWidth;
+    gpGrassMgr->nGridLength = nCells / gpGrassMgr->nGridWidth;
     gpGrassMgr->pCellTiles = (s16*)pCur;
-    pCur += n * 2;
-    gpGrassMgr->nTiles = *(s32*)pCur;
-    gpGrassMgr->pTiles = (GrassTile*)(pCur + 0x10);
-    // the file's offsets are made into addresses in place
+    pCur += nCells * sizeof(s16);
+    gpGrassMgr->nTiles = ((GrassFileBlock*)pCur)->nSize;
+    gpGrassMgr->pTiles = (GrassTile*)(pCur + sizeof(GrassFileBlock));
     for (i = 0; i < gpGrassMgr->nTiles; i++) {
-        gpGrassMgr->pTiles[i].aSetData[0] += (u32)pBase;
-        gpGrassMgr->pTiles[i].aSetData[1] += (u32)pBase;
+        gpGrassMgr->pTiles[i].aSetData[0] += (u32)pRows;
+        gpGrassMgr->pTiles[i].aSetData[1] += (u32)pRows;
     }
 }
 
-// The qsort order of Grass_BuildVisibleList: by each GrassBuffer's squared distance from the
-// camera (fDistanceSquared), the farthest first, so the grass draws back to front. Equal gives -1.
-static int Grass_CompareFarthestFirst(f32** ppA, f32** ppB) {
-    f32 fA = (*ppA)[2];
-    f32 fB = (*ppB)[2];
+// Sorts the visible buffers from the farthest to the nearest, so that the nearer blend over the farther.
+static int Grass_CompareFarthestFirst(GrassBuffer** ppA, GrassBuffer** ppB) {
+    f32 fA = (*ppA)->fDistanceSquared;
+    f32 fB = (*ppB)->fDistanceSquared;
+
     if (fA < fB) {
         return 1;
     }
@@ -240,14 +214,11 @@ static int Grass_CompareFarthestFirst(f32** ppA, f32** ppB) {
     return 0;
 }
 
-// The grass's per-view update, before the hole is drawn (gomainloop, one full-screen view only; never
-// while the three-screen camera is on, and not on the first frame after load): new random row offsets
-// when fRowOffsetRange changed, the queued buffers released, the visible list rebuilt
-// (Grass_BuildVisibleList), the top camera aimed and, when bTopTextureOn is set, the top texture
-// rendered; then the 16 sway offsets around the circle and the sway phase fSwayPhase moved on by
-// fSwaySpeed per 60th of a second.
+// Readies the view's grass before the hole is drawn: picks and builds the cells to draw, takes the picture
+// of the ground below them, and moves the sway on. Not while the three-screen camera is on, nor the first
+// time after the hole's load.
 void Grass_UpdateView(void) {
-    f32 vPoint[4];
+    f32 vSway[4];
     int i;
     f32 fSin;
     f32 fCos;
@@ -255,18 +226,18 @@ void Grass_UpdateView(void) {
     if (gpGrassMgr->pStreamData == NULL) {
         return;
     }
-    if (gpGrassMgr->bUpdateOn == 0) {
+    if (!gpGrassMgr->bUpdateOn) {
         return;
     }
-    if (gbGrassFrameSkipped == 0) {
+    if (!gbGrassFrameSkipped) {
         gbGrassFrameSkipped = 1;
         return;
     }
-    if (((int (*)(void))GolfCamera_bIs3ScreenCamOn)() != 0) {
+    if (GolfCamera_bIs3ScreenCamOn()) {
         return;
     }
     if (gpGrassMgr->fRowOffsetRange != gpGrassMgr->fLastRowOffsetRange) {
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < GRASS_NUM_ROW_OFFSETS; i++) {
             gpGrassMgr->aRowOffsets[i] = gpGrassMgr->fRowOffsetRange * Misc_RandFuncf(RANDOM_PRESENTATION);
         }
         gpGrassMgr->fLastRowOffsetRange = gpGrassMgr->fRowOffsetRange;
@@ -274,19 +245,20 @@ void Grass_UpdateView(void) {
     Grass_ReleaseQueued();
     Grass_BuildVisibleList();
     Grass_AimTopCamera();
-    if (gpGrassMgr->bTopTextureOn != 0) {
-        Grass_RenderTopTexture();
+    if (gpGrassMgr->bTopTextureOn) {
+        Grass_UpdateTopTexture();
     }
+    // One wave over the sway offsets, back and forth along the line at fSwayAngle.
     fSin = sinf(gpGrassMgr->fSwayAngle);
     fCos = cosf(gpGrassMgr->fSwayAngle);
-    for (i = 0; i < 16; i++) {
-        vPoint[0] = fCos * gpGrassMgr->fSwayAmplitude *
-                    sinf(gpGrassMgr->fSwayPhase + 2.0f * PI * ((f32)i / 16.0f));
-        vPoint[1] = 0.0f;
-        vPoint[2] = fSin * gpGrassMgr->fSwayAmplitude *
-                    sinf(gpGrassMgr->fSwayPhase + 2.0f * PI * ((f32)i / 16.0f));
-        vPoint[3] = 0.0f;
-        LLMath_CopyVec(vPoint, gpGrassMgr->aSwayOffsets[i]);
+    for (i = 0; i < GRASS_NUM_SWAYS; i++) {
+        vSway[0] = fCos * gpGrassMgr->fSwayAmplitude *
+                   sinf(gpGrassMgr->fSwayPhase + 2.0f * PI * ((f32)i / (f32)GRASS_NUM_SWAYS));
+        vSway[1] = 0.0f;
+        vSway[2] = fSin * gpGrassMgr->fSwayAmplitude *
+                   sinf(gpGrassMgr->fSwayPhase + 2.0f * PI * ((f32)i / (f32)GRASS_NUM_SWAYS));
+        vSway[3] = 0.0f;
+        LLMath_CopyVec(vSway, gpGrassMgr->aSwayOffsets[i]);
     }
     gpGrassMgr->fSwayStepX = 16.0f * gpGrassMgr->fSwayStepScale * fCos;
     gpGrassMgr->fSwayStepZ = 16.0f * gpGrassMgr->fSwayStepScale * fSin;
@@ -296,106 +268,95 @@ void Grass_UpdateView(void) {
     }
 }
 
-// Draws the grass after the hole (gomainloop, one full-screen view, not with the three-screen camera):
-// render states and shader parameters (Grass_BeginRender), the buffers (Grass_DrawBuffers), states
-// back (Grass_EndRender), and the top texture's debug view when bDebugTopTexture is set (never).
-void Grass_Render(void) {
-    if (gpGrassMgr->pStreamData != NULL && gpGrassMgr->bDrawOn != 0 &&
-        ((int (*)(void))GolfCamera_bIs3ScreenCamOn)() == 0) {
-        Grass_BeginRender();
+// Draws the view's grass, after the hole; not while the three-screen camera is on.
+void Grass_Draw(void) {
+    if (gpGrassMgr->pStreamData != NULL && gpGrassMgr->bDrawOn && !GolfCamera_bIs3ScreenCamOn()) {
+        Grass_BeginDraw();
         Grass_DrawBuffers();
-        Grass_EndRender();
-        if (gpGrassMgr->bDebugTopTexture != 0) {
+        Grass_EndDraw();
+        if (gpGrassMgr->bDebugTopTexture) {
             Grass_DrawTopTextureDebug();
         }
     }
 }
 
-// The grass's overhead camera (at load, Grass_LoadStreamFile): a flat 20 x 20 lens drawing into a
-// 256 x 256 frame buffer, for the top texture.
+// Makes the top camera: 20 x 20 yards of ground, without perspective, on a frame buffer as big as the top
+// texture.
 static void Grass_CreateTopCamera(void) {
     gpGrassMgr->pLens = CA_spCreateCamera();
     gpGrassMgr->pFrameBuf = FB_spCreateFrameBuffer();
-    gpGrassMgr->pRect = VM_spCreateViewport();
+    gpGrassMgr->pViewport = VM_spCreateViewport();
     FB_vSetFrameBuffer(gpGrassMgr->pFrameBuf, 0.0f, 0.0f, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE,
                        1.0f, 1.0f);
-    VM_vSetViewportRect(gpGrassMgr->pRect, 0.0f, 0.0f, 1.0f, 1.0f);
-    VM_vSetViewportRatios(gpGrassMgr->pRect, 1.0f, 1.0f);
+    VM_vSetViewportRect(gpGrassMgr->pViewport, 0.0f, 0.0f, 1.0f, 1.0f);
+    VM_vSetViewportRatios(gpGrassMgr->pViewport, 1.0f, 1.0f);
     CA_vSetDefaultCamera(gpGrassMgr->pLens);
     CA_vSetCameraProjectionMode(gpGrassMgr->pLens, CA_PROJECTION_FLAT);
     CA_vSetCameraFlatSize(gpGrassMgr->pLens, 20.0f, 20.0f);
     gpGrassMgr->pCamera =
-        RC_spCreateRenderCtx(gpGrassMgr->pLens, gpGrassMgr->pFrameBuf, gpGrassMgr->pRect);
+        RC_spCreateRenderCtx(gpGrassMgr->pLens, gpGrassMgr->pFrameBuf, gpGrassMgr->pViewport);
 }
 
-// The partner of Grass_CreateTopCamera: its frame buffer, lens, viewport and render context are
-// released.
-static void Grass_ReleaseTopCamera(void) {
+static void Grass_DestroyTopCamera(void) {
     FB_vReleaseFrameBuffer(gpGrassMgr->pFrameBuf);
     CA_vReleaseCamera(gpGrassMgr->pLens);
-    VM_vReleaseViewport(gpGrassMgr->pRect);
+    VM_vReleaseViewport(gpGrassMgr->pViewport);
     RC_vReleaseRenderCtx(gpGrassMgr->pCamera);
 }
 
-// Points the overhead lens straight down from height fTopCameraHeight (500) at the visible grass: over
-// the list's minimum x, z corner plus half the lens's view size.
+// Points the top camera straight down, the corner of its view over the placed cells' least x and z.
 static void Grass_AimTopCamera(void) {
-    f32 aEye[4];
-    f32 aAt[4];
+    f32 vEye[4];
+    f32 vLookPoint[4];
     f32 fX;
     f32 fZ;
 
     Camera_GetCurrentLens();
     fX = 0.5f * gpGrassMgr->pLens->fFlatWidth + gpGrassMgr->fMinX;
     fZ = 0.5f * gpGrassMgr->pLens->fFlatHeight + gpGrassMgr->fMinZ;
-    aEye[0] = fX;
-    aEye[1] = gpGrassMgr->fTopCameraHeight;
-    aEye[2] = fZ;
-    aEye[3] = 1.0f;
-    aAt[0] = fX;
-    aAt[1] = gpGrassMgr->fTopCameraHeight - 1.0f;
-    aAt[2] = fZ;
-    aAt[3] = 1.0f;
-    Camera_SetCameraPositionAndTarget(gpGrassMgr->pLens, aEye, aAt);
+    vEye[0] = fX;
+    vEye[1] = gpGrassMgr->fTopCameraHeight;
+    vEye[2] = fZ;
+    vEye[3] = 1.0f;
+    vLookPoint[0] = fX;
+    vLookPoint[1] = gpGrassMgr->fTopCameraHeight - 1.0f;
+    vLookPoint[2] = fZ;
+    vLookPoint[3] = 1.0f;
+    Camera_SetCameraPositionAndTarget(gpGrassMgr->pLens, vEye, vLookPoint);
 }
 
-// The grass's 256 x 256 top texture: its buffer (allocated here) and texture
-// object. HwsRender_InitHole calls it when the grass is on.
+// Makes the top texture, for a hole that may have grass.
 void Grass_CreateTopTexture(void) {
-    gpGrassTopTexBuf = Circular_MemAllocFunc(
-        GXGetTexBufferSize(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 4, 0, 0), MEMTYPE_LOW, 32,
-        "GoGrass.c", 1311);
-    GXInitTexObj(&gGrassTopTexObj, gpGrassTopTexBuf, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 4, 0, 0,
-                 0);
+    gpGrassTopTexPixels = Circular_MemAllocFunc(
+        GXGetTexBufferSize(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, GX_TF_RGB565, 0, 0),
+        MEMTYPE_LOW, 32, "GoGrass.c", 1311);
+    GXInitTexObj(&gGrassTopTexObj, gpGrassTopTexPixels, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE,
+                 GX_TF_RGB565, GX_CLAMP, GX_CLAMP, 0);
 }
 
-// The partner of Grass_CreateTopTexture (HwsRender_ShutdownHole): the buffer is freed if there is one.
-void Grass_FreeTopTexture(void) {
-    if (gpGrassTopTexBuf != NULL) {
-        Circular_MemFreeFunc(gpGrassTopTexBuf);
+void Grass_DestroyTopTexture(void) {
+    if (gpGrassTopTexPixels != NULL) {
+        Circular_MemFreeFunc(gpGrassTopTexPixels);
     }
-    gpGrassTopTexBuf = NULL;
+    gpGrassTopTexPixels = NULL;
 }
 
-// The embedded frame buffer's 256 x 256 corner is copied into the top texture and the texture cache
-// invalidated.
+// Copies the top left corner of the frame being drawn into the top texture.
 static void Grass_CopyTopTexture(void) {
     GXSetTexCopySrc(0, 0, GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE);
-    GXSetTexCopyDst(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, 4, 0);
-    GXCopyTex(gpGrassTopTexBuf, 0);
+    GXSetTexCopyDst(GRASS_TOP_TEXTURE_SIZE, GRASS_TOP_TEXTURE_SIZE, GX_TF_RGB565, 0);
+    GXCopyTex(gpGrassTopTexPixels, 0);
     GXPixModeSync();
     GXInvalidateTexAll();
 }
 
-// Renders the top texture: with the overhead camera current, a 256 x 256 viewport is filled with
-// gGrassTopClearColor, the terrain's grass drawn from above (Ter_RenderGrass) and copied out
-// (Grass_CopyTopTexture); then the previous camera and the full 512 x 448 screen come back.
-// Grass_BeginRender loads the texture as the blades' ground colour.
-static void Grass_RenderTopTexture(void) {
-    u8 bOld;
-    void* pCamera;
+// Takes the picture of the ground below the grass: draws the terrain's grass patches through the top camera
+// into a corner of the frame, copies that to the top texture, and puts the view's camera and screen back.
+static void Grass_UpdateTopTexture(void) {
+    u8 bOldManageZUpdate;
+    void* pViewCamera;
 
-    pCamera = RC_spGetCurrentRenderCtx();
+    pViewCamera = RC_spGetCurrentRenderCtx();
     RC_vSetCurrentRenderCtx(gpGrassMgr->pCamera);
     DS_vEnableZBufferUpdate(0);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -418,11 +379,11 @@ static void Grass_RenderTopTexture(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassTopQuad, NULL, gGrassTopQuad, 2);
-    bOld = Ter_SetManageZUpdate(0);
+    bOldManageZUpdate = Ter_SetManageZUpdate(0);
     Ter_RenderGrass();
-    Ter_SetManageZUpdate(bOld);
+    Ter_SetManageZUpdate(bOldManageZUpdate);
     Grass_CopyTopTexture();
-    RC_vSetCurrentRenderCtx(pCamera);
+    RC_vSetCurrentRenderCtx(pViewCamera);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
@@ -438,22 +399,22 @@ static void Grass_RenderTopTexture(void) {
     RenderState_Flush();
 }
 
-// A debug view: the top texture drawn on a screen rectangle at half brightness. Grass_Render calls
-// it only when bDebugTopTexture is set, which nothing does.
+// Shows the top texture in the top right quarter of the screen, for debugging; never called in play, since
+// bDebugTopTexture is never set.
 static void Grass_DrawTopTextureDebug(void) {
     RenderView_SetUseCurrentMatrices(0);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
     RenderView_SetColor(gGrassDebugColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
-    GXLoadTexObj(&gGrassTopTexObj, 0);
+    GXLoadTexObj(&gGrassTopTexObj, GX_TEXMAP0);
     GXSetNumTexGens(1);
-    GXSetTevOrder(0, 0, 0, 4);
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
     GXSetNumTevStages(1);
-    GXSetTevColorIn(0, 15, 8, 10, 15);
-    GXSetTevColorOp(0, 0, 0, 1, 1, 0);
-    GXSetTevAlphaIn(0, 7, 4, 5, 7);
-    GXSetTevAlphaOp(0, 0, 0, 1, 1, 0);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_RASC, GX_CC_ZERO);
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_TEXA, GX_CA_RASA, GX_CA_ZERO);
+    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, gGrassDebugQuadPos, NULL, gGrassDebugQuadUV, 2);
@@ -463,9 +424,7 @@ static void Grass_DrawTopTextureDebug(void) {
     RenderState_Flush();
 }
 
-// The grass's render states: the camera's matrices, no clipping, no alpha test, no z writes, draw
-// flags 80; then its texture stages and shader parameters (GrassRender_vBuildAndUploadOneTimeData).
-static void Grass_BeginRender(void) {
+static void Grass_BeginDraw(void) {
     RC_UpdateCurrentScreenMatrices();
     RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
     RenderState_SetClipMode(GX_CLIP_ENABLE);
@@ -477,40 +436,38 @@ static void Grass_BeginRender(void) {
     GrassRender_vBuildAndUploadOneTimeData();
 }
 
-// Sets up the grass's three texture stages (its blade texture by nTexture, akgras1..4, and the top
-// texture) and works out the shader parameters from the overhead lens and the settings: the top
-// texture's coordinates from x and z (aTopTexGen), the fade with distance (aFade: 1 + fFadeStart -
-// distance / fFadeLength), the colours, then hands them to SD_vSetGrassParamsOnce. Called every time
-// the grass is drawn (Grass_BeginRender), despite its name.
+// Sets up how the grass is drawn and hands the shader object what all cells share. A pixel's color is the
+// ground's from the top texture plus the blades' texture's; its opacity is twice the blades'
+// texture's times the vertex's. Runs each time the grass is drawn.
 static void GrassRender_vBuildAndUploadOneTimeData(void) {
     u64 uHash = FEtm_PackName(gGrassTextureNames[gpGrassMgr->nTexture]);
-    f32 fX;
-    f32 fZ;
+    f32 fMinX;
+    f32 fMinZ;
 
     TG_iFindTextureGroupAndTexture(uHash, &gpGrassMgr->pBank, &gpGrassMgr->pTex);
     ShaderData_SetTexture(gpGrassMgr->pBank, gpGrassMgr->pTex, 1);
-    GXLoadTexObj(&gGrassTopTexObj, 2);
+    GXLoadTexObj(&gGrassTopTexObj, GX_TEXMAP2);
     GXSetNumTexGens(2);
     GXSetNumTevStages(3);
-    GXSetTevOrder(0, 1, 2, 4);
-    GXSetTevOrder(1, 0, 0, 4);
-    GXSetTevOrder(2, 0, 1, 4);
-    GXSetTevColorIn(0, 15, 8, 12, 15);
-    GXSetTevColorOp(0, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(0, 7, 6, 6, 7);
-    GXSetTevAlphaOp(0, 0, 0, 1, 1, 0);
-    GXSetTevColorIn(1, 15, 8, 12, 0);
-    GXSetTevColorOp(1, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(1, 7, 6, 6, 7);
-    GXSetTevAlphaOp(1, 0, 0, 1, 1, 0);
-    GXSetTevColorIn(2, 15, 0, 12, 15);
-    GXSetTevColorOp(2, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(2, 7, 4, 5, 7);
-    GXSetTevAlphaOp(2, 0, 0, 1, 1, 0);
-    fX = gpGrassMgr->pLens->mViewToWorld[3][0] - 0.5f * gpGrassMgr->pLens->fFlatWidth;
-    fZ = gpGrassMgr->pLens->mViewToWorld[3][2] - 0.5f * gpGrassMgr->pLens->fFlatHeight;
-    gpGrassMgr->aTopTexGen[0][0] = 1.0f + fX / gpGrassMgr->pLens->fFlatWidth;
-    gpGrassMgr->aTopTexGen[0][1] = 1.0f + fZ / gpGrassMgr->pLens->fFlatHeight;
+    GXSetTevOrder(GX_TEVSTAGE0, GX_TEXCOORD1, GX_TEXMAP2, GX_COLOR0A0);
+    GXSetTevOrder(GX_TEVSTAGE1, GX_TEXCOORD0, GX_TEXMAP0, GX_COLOR0A0);
+    GXSetTevOrder(GX_TEVSTAGE2, GX_TEXCOORD0, GX_TEXMAP1, GX_COLOR0A0);
+    GXSetTevColorIn(GX_TEVSTAGE0, GX_CC_ZERO, GX_CC_TEXC, GX_CC_ONE, GX_CC_ZERO);
+    GXSetTevColorOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+    GXSetTevAlphaIn(GX_TEVSTAGE0, GX_CA_ZERO, GX_CA_KONST, GX_CA_KONST, GX_CA_ZERO);
+    GXSetTevAlphaOp(GX_TEVSTAGE0, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
+    GXSetTevColorIn(GX_TEVSTAGE1, GX_CC_ZERO, GX_CC_TEXC, GX_CC_ONE, GX_CC_CPREV);
+    GXSetTevColorOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+    GXSetTevAlphaIn(GX_TEVSTAGE1, GX_CA_ZERO, GX_CA_KONST, GX_CA_KONST, GX_CA_ZERO);
+    GXSetTevAlphaOp(GX_TEVSTAGE1, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
+    GXSetTevColorIn(GX_TEVSTAGE2, GX_CC_ZERO, GX_CC_CPREV, GX_CC_ONE, GX_CC_ZERO);
+    GXSetTevColorOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_1, 1, GX_TEVPREV);
+    GXSetTevAlphaIn(GX_TEVSTAGE2, GX_CA_ZERO, GX_CA_TEXA, GX_CA_RASA, GX_CA_ZERO);
+    GXSetTevAlphaOp(GX_TEVSTAGE2, GX_TEV_ADD, GX_TB_ZERO, GX_CS_SCALE_2, 1, GX_TEVPREV);
+    fMinX = gpGrassMgr->pLens->mViewToWorld[3][0] - 0.5f * gpGrassMgr->pLens->fFlatWidth;
+    fMinZ = gpGrassMgr->pLens->mViewToWorld[3][2] - 0.5f * gpGrassMgr->pLens->fFlatHeight;
+    gpGrassMgr->aTopTexGen[0][0] = 1.0f + fMinX / gpGrassMgr->pLens->fFlatWidth;
+    gpGrassMgr->aTopTexGen[0][1] = 1.0f + fMinZ / gpGrassMgr->pLens->fFlatHeight;
     gpGrassMgr->aTopTexGen[0][2] = 1.0f;
     gpGrassMgr->aTopTexGen[0][3] = 1.0f;
     gpGrassMgr->aTopTexGen[1][0] = -1.0f / gpGrassMgr->pLens->fFlatWidth;
@@ -539,63 +496,58 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     RenderState_Flush();
 }
 
-static void Grass_EndRender(void) {
+static void Grass_EndDraw(void) {
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 }
 
-// Draws the visible buffers in two passes (GrassParams.nSet: which shell set): the camera's direction,
-// flattened and normalised, picks each set's vertex run (aSetRuns) and opacity (aSetAlphas); each
-// buffer's x, z goes to the grass shader (SD_SetShaderTypeParameters, the GrassParams at
-// fUnreadDrawParam), then the buffer is drawn.
+// Draws the visible cells in two passes: all their rows along x, then all along z. A pass is the more opaque
+// the squarer its rows are to the camera, and draws them in the order that puts the far rows first.
 static void Grass_DrawBuffers(void) {
-    f32 vDir[4];
-    s32 nPass;
+    f32 vLook[4];
+    s32 nSet;
     int i;
     GrassBuffer* pBuffer;
     s32 nBuffers;
     CA_SCamera* pLens = Camera_GetCurrentLens();
 
     nBuffers = gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList];
-    LLMath_CopyVec(pLens->mViewToWorld[2], vDir);
-    vDir[1] = 0.0f;
-    if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
-        LLMath_Normalize3(vDir, vDir);
+    LLMath_CopyVec(pLens->mViewToWorld[2], vLook);
+    vLook[1] = 0.0f;
+    if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
+        LLMath_Normalize3(vLook, vLook);
     }
-    if (vDir[2] < 0.0f) {
-        gpGrassMgr->nDrawSet0Run = 0;
+    if (vLook[2] < 0.0f) {
+        gpGrassMgr->params.aSetRuns[0] = 0;
     } else {
-        gpGrassMgr->nDrawSet0Run = 1;
+        gpGrassMgr->params.aSetRuns[0] = 1;
     }
-    if (vDir[0] < 0.0f) {
-        gpGrassMgr->nDrawSet1Run = 0;
+    if (vLook[0] < 0.0f) {
+        gpGrassMgr->params.aSetRuns[1] = 0;
     } else {
-        gpGrassMgr->nDrawSet1Run = 1;
+        gpGrassMgr->params.aSetRuns[1] = 1;
     }
-    gpGrassMgr->fDrawSet0Alpha = fabs(vDir[2]);
-    gpGrassMgr->fDrawSet1Alpha = fabs(vDir[0]);
-    gpGrassMgr->fDrawTexWidth = gpGrassMgr->fBladeTexWidth;
-    gpGrassMgr->fUnreadDrawParam = gpGrassMgr->fUnreadDrawSetting;
-    gpGrassMgr->fDrawBladeHeight = gpGrassMgr->fBladeHeight;
-    for (nPass = 0; nPass < 2; nPass++) {
+    gpGrassMgr->params.aSetAlphas[0] = fabs(vLook[2]);
+    gpGrassMgr->params.aSetAlphas[1] = fabs(vLook[0]);
+    gpGrassMgr->params.aOriginAndTexWidth[2] = gpGrassMgr->fBladeTexWidth;
+    gpGrassMgr->params.fUnread = gpGrassMgr->fUnreadDrawSetting;
+    gpGrassMgr->params.fBladeHeight = gpGrassMgr->fBladeHeight;
+    for (nSet = 0; nSet < 2; nSet++) {
         for (i = 0; i < nBuffers; i++) {
             pBuffer = gpGrassMgr->apVisibleBuffers[gpGrassMgr->nCurrentList][i];
-            gpGrassMgr->fDrawX = pBuffer->fX;
-            gpGrassMgr->fDrawZ = pBuffer->fZ;
-            gpGrassMgr->nDrawSet = nPass;
-            SD_SetShaderTypeParameters(SD_TYPE_GRASS, &gpGrassMgr->fUnreadDrawParam);
-            ObjPart_Draw((UObjMeshPart*)pBuffer->aMeshPart);
+            gpGrassMgr->params.aOriginAndTexWidth[0] = pBuffer->fX;
+            gpGrassMgr->params.aOriginAndTexWidth[1] = pBuffer->fZ;
+            gpGrassMgr->params.nSet = nSet;
+            SD_SetShaderTypeParameters(SD_TYPE_GRASS, &gpGrassMgr->params);
+            ObjPart_Draw(&pBuffer->part);
         }
     }
 }
 
-// Places the grass of grid cell (nX, nZ) in the list being built, fDist its squared camera
-// distance: the buffer already made for that spot in the other list is reused, else a free one is
-// taken (Grass_TakeFreeBuffer) and built from the cell's file record (SD_TYPE_GRASS,
-// SD_vShaderObject_Grass_Static_Init). The list's bounds grow to take it in. nCull (the cell's
-// LLObj_ClipObject result) is not used.
-static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
+// Puts the grass of grid cell (nX, nZ) in the list of cells to draw. The buffer it had in the last list is
+// used again, else a free one is filled; with none free the cell goes without grass.
+static void Grass_PlaceCell(int nX, int nZ, int eClip, f32 fDistanceSquared) {
     GrassBufferDesc desc;
     int i;
     u8 bFound;
@@ -603,23 +555,25 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
     f32 fX;
     f32 fZ;
     GrassBuffer* pBuffer;
-    s32 nCur;
+    s32 nList;
     int nTile;
 
     nTile = gpGrassMgr->pCellTiles[nX + nZ * gpGrassMgr->nGridWidth];
-    fX = 2.5f * (f32)nX + (f32)gpGrassMgr->nGridMinX;
-    fZ = 2.5f * (f32)nZ + (f32)gpGrassMgr->nGridMinZ;
-    nCur = gpGrassMgr->nCurrentList;
+    fX = GRASS_CELL_SIZE * (f32)nX + (f32)gpGrassMgr->nGridMinX;
+    fZ = GRASS_CELL_SIZE * (f32)nZ + (f32)gpGrassMgr->nGridMinZ;
+    nList = gpGrassMgr->nCurrentList;
     bFound = 0;
-    for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[1 - nCur] && !bFound; i++) {
-        pOld = gpGrassMgr->apVisibleBuffers[1 - nCur][i];
+    for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[1 - nList] && !bFound; i++) {
+        pOld = gpGrassMgr->apVisibleBuffers[1 - nList][i];
         if (fX == pOld->fX && fZ == pOld->fZ) {
             pBuffer = pOld;
             bFound = 1;
         }
     }
     if (!bFound) {
-        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * 32 + 0x580) / 16);
+        // Each row is stored twice, in the two drawing orders, with 0x580 bytes to spare.
+        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * (2 * GRASS_VERT_SIZE) + 0x580) /
+                                       GRASS_VERT_SIZE);
         if (pBuffer == NULL) {
             return;
         }
@@ -632,18 +586,18 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
         desc.fX = pBuffer->fX;
         desc.fZ = pBuffer->fZ;
         desc.fBladeHeight = gpGrassMgr->fBladeHeight;
-        ObjPart_Init((UObjMeshPart*)pBuffer->aMeshPart, NULL, SD_TYPE_GRASS, &desc);
+        ObjPart_Init(&pBuffer->part, NULL, SD_TYPE_GRASS, &desc);
     }
     pBuffer->bPlaced = 1;
-    pBuffer->fDistanceSquared = f;
+    pBuffer->fDistanceSquared = fDistanceSquared;
     pBuffer->nPlacedKind = 1;
     if (pBuffer->nPlacedKind == 1) {
         gpGrassMgr->nUnreadPlaced++;
     } else {
         gpGrassMgr->nUnreadPlacedOther++;
     }
-    gpGrassMgr->apVisibleBuffers[nCur][gpGrassMgr->aNumVisibleBuffers[nCur]] = pBuffer;
-    gpGrassMgr->aNumVisibleBuffers[nCur]++;
+    gpGrassMgr->apVisibleBuffers[nList][gpGrassMgr->aNumVisibleBuffers[nList]] = pBuffer;
+    gpGrassMgr->aNumVisibleBuffers[nList]++;
     if (pBuffer->fX < gpGrassMgr->fMinX) {
         gpGrassMgr->fMinX = pBuffer->fX;
     }
@@ -658,25 +612,22 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
     }
 }
 
-// Builds the other list of grass buffers for this frame: every grid cell within fDrawRadius of the
-// point fCenterAhead ahead of the camera (snapped to the 2.5 grid) whose bounding sphere is in view
-// gets placed (Grass_PlaceCell), the list is sorted farthest first, and the old list's unplaced
-// buffers are queued for release. Also sets fLookYFraction, the camera's downward tilt between
-// fLookYMin and fLookYMax as 0..1.
+// Starts a new list of the cells to draw: those with grass around the camera that are in view, farthest
+// first. The buffers of the last list that are not in the new one are queued to be freed.
 static void Grass_BuildVisibleList(void) {
     f32 vFlat[4];
     f32 vLook[4];
     f32 vAhead[4];
     f32 vPos[4];
-    f32 vCentre[4];
+    f32 vCenter[4];
     f32 vSphere[4];
     int nX;
     int nZ;
     Sphere* pSphere;
-    int nCull;
+    int eClip;
     CA_SCamera* pLens;
     GrassTile* pTile;
-    s32 nOther;
+    s32 nOldList;
     int nRadius;
     int nCellX;
     int nCellZ;
@@ -688,17 +639,17 @@ static void Grass_BuildVisibleList(void) {
     pLens = Camera_GetCurrentLens();
     gpGrassMgr->nCurrentList = 1 - gpGrassMgr->nCurrentList;
     gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList] = 0;
-    nOther = 1 - gpGrassMgr->nCurrentList;
+    nOldList = 1 - gpGrassMgr->nCurrentList;
     gpGrassMgr->fMinX = 10000.0f;
     gpGrassMgr->fMaxX = -10000.0f;
     gpGrassMgr->fMinZ = 10000.0f;
     gpGrassMgr->fMaxZ = -10000.0f;
-    for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[nOther]; i++) {
-        gpGrassMgr->apVisibleBuffers[nOther][i]->bPlaced = 0;
+    for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[nOldList]; i++) {
+        gpGrassMgr->apVisibleBuffers[nOldList][i]->bPlaced = 0;
     }
     gpGrassMgr->nUnreadPlaced = 0;
     gpGrassMgr->nUnreadPlacedOther = 0;
-    nRadius = 1.0f + gpGrassMgr->fDrawRadius / 2.5f;
+    nRadius = 1.0f + gpGrassMgr->fDrawRadius / GRASS_CELL_SIZE;
     Vec3Copy(pLens->mViewToWorld[2], vLook);
     Vec3Copy(vLook, vFlat);
     if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
@@ -718,80 +669,76 @@ static void Grass_BuildVisibleList(void) {
     }
     LLMath_CopyVec(pLens->mViewToWorld[3], vPos);
     LLMath_Scale(gpGrassMgr->fCenterAhead, vFlat, vAhead);
-    Grass_Vec3Add(vAhead, vPos, vCentre);
-    if (vCentre[0] < 0.0f) {
-        fX = vCentre[0] - (2.5f - (f32)fabs(Grass_Fmod(vCentre[0], 2.5f)));
+    LLMath_Add3(vAhead, vPos, vCenter);
+    if (vCenter[0] < 0.0f) {
+        fX = vCenter[0] - (GRASS_CELL_SIZE - (f32)fabs(Grass_Fmod(vCenter[0], GRASS_CELL_SIZE)));
     } else {
-        fX = vCentre[0] - (f32)fabs(Grass_Fmod(vCentre[0], 2.5f));
+        fX = vCenter[0] - (f32)fabs(Grass_Fmod(vCenter[0], GRASS_CELL_SIZE));
     }
-    if (vCentre[2] < 0.0f) {
-        fZ = vCentre[2] - (2.5f - (f32)fabs(Grass_Fmod(vCentre[2], 2.5f)));
+    if (vCenter[2] < 0.0f) {
+        fZ = vCenter[2] - (GRASS_CELL_SIZE - (f32)fabs(Grass_Fmod(vCenter[2], GRASS_CELL_SIZE)));
     } else {
-        fZ = vCentre[2] - (f32)fabs(Grass_Fmod(vCentre[2], 2.5f));
+        fZ = vCenter[2] - (f32)fabs(Grass_Fmod(vCenter[2], GRASS_CELL_SIZE));
     }
-    nCellX = (fX - (f32)gpGrassMgr->nGridMinX) / 2.5f;
-    nCellZ = (fZ - (f32)gpGrassMgr->nGridMinZ) / 2.5f;
+    nCellX = (fX - (f32)gpGrassMgr->nGridMinX) / GRASS_CELL_SIZE;
+    nCellZ = (fZ - (f32)gpGrassMgr->nGridMinZ) / GRASS_CELL_SIZE;
     gGrassCellMesh.pInfo = &gGrassCellMeshInfo;
     pSphere = Grass_GetObjBoundingSphere(&gGrassCellMesh);
     for (nX = nCellX - nRadius; nX <= nCellX + nRadius; nX++) {
-        fCellX = 2.5f * (f32)nX;
+        fCellX = GRASS_CELL_SIZE * (f32)nX;
         for (nZ = nCellZ - nRadius; nZ <= nCellZ + nRadius; nZ++) {
             if (nX < 0 || nX >= gpGrassMgr->nGridWidth || nZ < 0 || nZ >= gpGrassMgr->nGridLength) {
                 continue;
             }
-            if (gpGrassMgr->pCellTiles[nX + nZ * gpGrassMgr->nGridWidth] == -1) {
+            if (gpGrassMgr->pCellTiles[nX + nZ * gpGrassMgr->nGridWidth] == GRASS_NO_TILE) {
                 continue;
             }
             pTile = &gpGrassMgr->pTiles[gpGrassMgr->pCellTiles[nX + nZ * gpGrassMgr->nGridWidth]];
-            // the cell's sphere: its centre, and the radius over half its height and the
-            // 1.25 x 1.25 half cell
+            // The sphere around the cell's grass; 3.125 is half a cell squared, along x and along z.
             pSphere->radius = Math_Sqrt(
                 3.125f + (0.5f * (pTile->fMaxHeight + gpGrassMgr->fBladeHeight - pTile->fMinHeight)) *
                              (0.5f * (pTile->fMaxHeight + gpGrassMgr->fBladeHeight - pTile->fMinHeight)));
-            pSphere->x = 1.25f + ((f32)gpGrassMgr->nGridMinX + fCellX);
+            pSphere->x = GRASS_CELL_SIZE / 2.0f + ((f32)gpGrassMgr->nGridMinX + fCellX);
             pSphere->y = 0.5f * (gpGrassMgr->fBladeHeight + (pTile->fMinHeight + pTile->fMaxHeight));
-            pSphere->z = 1.25f + (2.5f * (f32)nZ + (f32)gpGrassMgr->nGridMinZ);
-            nCull = LLObj_ClipObject(&gGrassCellMesh, RC_spGetCurrentRenderCtx(),
+            pSphere->z = GRASS_CELL_SIZE / 2.0f + (GRASS_CELL_SIZE * (f32)nZ + (f32)gpGrassMgr->nGridMinZ);
+            eClip = LLObj_ClipObject(&gGrassCellMesh, RC_spGetCurrentRenderCtx(),
                                 CLIP_TO_VIEW, ViewController_GetCameraControl(
                                         gTerRenderer.iCurrentViewContext)->vViewScale[1]);
-            if (nCull == CLIP_OUT_OF_VIEW) {
+            if (eClip == CLIP_OUT_OF_VIEW) {
                 continue;
             }
             Vec3Copy(&pSphere->x, vSphere);
-            Grass_PlaceCell(nX, nZ, nCull, LLMath_SquareDistanceBetween3(vSphere, vPos));
+            Grass_PlaceCell(nX, nZ, eClip, LLMath_SquareDistanceBetween3(vSphere, vPos));
         }
     }
     qsort(gpGrassMgr->apVisibleBuffers[gpGrassMgr->nCurrentList],
-          gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList], 4,
+          gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList], sizeof(GrassBuffer*),
           (s32 (*)(const void*, const void*))Grass_CompareFarthestFirst);
-    for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[nOther]; i++) {
-        if (gpGrassMgr->apVisibleBuffers[nOther][i]->bPlaced == 0) {
-            Grass_QueueRelease(gpGrassMgr->apVisibleBuffers[nOther][i]);
+    for (i = 0; i < gpGrassMgr->aNumVisibleBuffers[nOldList]; i++) {
+        if (!gpGrassMgr->apVisibleBuffers[nOldList][i]->bPlaced) {
+            Grass_QueueRelease(gpGrassMgr->apVisibleBuffers[nOldList][i]);
         }
     }
 }
 
-// Puts pBuffer in the first empty one of the 16 free slots (apFreeBuffers).
 static void Grass_AddFreeBuffer(GrassBuffer* pBuffer) {
     int i;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < GRASS_NUM_BUFFERS; i++) {
         if (gpGrassMgr->apFreeBuffers[i] == NULL) {
             gpGrassMgr->apFreeBuffers[i] = pBuffer;
-            gpGrassMgr->nFreeBuffers = gpGrassMgr->nFreeBuffers + 1;
+            gpGrassMgr->nFreeBuffers++;
             return;
         }
     }
 }
 
-// Pushes pBuffer on the apReleaseQueue stack.
 static void Grass_QueueRelease(GrassBuffer* pBuffer) {
     gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued] = pBuffer;
-    gpGrassMgr->nReleaseQueued = gpGrassMgr->nReleaseQueued + 1;
+    gpGrassMgr->nReleaseQueued++;
 }
 
-// Takes the smallest free buffer holding at least nSize vertices out of the free slots (NULL if
-// there is none).
-static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize) {
+// The smallest free buffer with room for nVerts vertices, no longer free; NULL when there is none.
+static GrassBuffer* Grass_TakeFreeBuffer(s32 nVerts) {
     int i;
     int nBest = -1;
     GrassBuffer* pBest = NULL;
@@ -800,9 +747,9 @@ static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize) {
     if (gpGrassMgr->nFreeBuffers == 0) {
         return NULL;
     }
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < GRASS_NUM_BUFFERS; i++) {
         pBuffer = gpGrassMgr->apFreeBuffers[i];
-        if (pBuffer != NULL && pBuffer->nVerts >= nSize
+        if (pBuffer != NULL && pBuffer->nVerts >= nVerts
             && (pBest == NULL || pBuffer->nVerts < pBest->nVerts)) {
             nBest = i;
             pBest = pBuffer;
@@ -816,19 +763,16 @@ static GrassBuffer* Grass_TakeFreeBuffer(s32 nSize) {
     return NULL;
 }
 
-// Empties the release queue: each buffer's shader object is closed (ObjPart_Shutdown) and the buffer
-// goes back to the free slots.
+// Frees the buffers queued for it.
 static void Grass_ReleaseQueued(void) {
-    while (gpGrassMgr->nReleaseQueued != 0) {
-        ObjPart_Shutdown(
-            (UObjMeshPart*)gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]->aMeshPart);
+    while (gpGrassMgr->nReleaseQueued) {
+        ObjPart_Shutdown(&gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]->part);
         Grass_AddFreeBuffer(gpGrassMgr->apReleaseQueue[gpGrassMgr->nReleaseQueued - 1]);
-        gpGrassMgr->nReleaseQueued = gpGrassMgr->nReleaseQueued - 1;
+        gpGrassMgr->nReleaseQueued--;
     }
 }
 
-// Makes the 16 grass buffers and their lists, all free: the first four hold 600 vertices, the rest
-// 450. Returns the bytes allocated.
+// Makes the grass buffers, all free. The answer, the bytes they take, is not used.
 static s32 Grass_AllocBuffers(void) {
     s32 nBytes;
     s32 nVerts;
@@ -836,28 +780,28 @@ static s32 Grass_AllocBuffers(void) {
     int i;
 
     gpGrassMgr->nReleaseQueued = 0;
-    gpGrassMgr->nFreeBuffers = 16;
-    gpGrassMgr->nBuffers = 16;
+    gpGrassMgr->nFreeBuffers = GRASS_NUM_BUFFERS;
+    gpGrassMgr->nBuffers = GRASS_NUM_BUFFERS;
     gpGrassMgr->aNumVisibleBuffers[0] = 0;
     gpGrassMgr->aNumVisibleBuffers[1] = 0;
-    gpGrassMgr->pBuffers = Circular_MemAllocFunc(16 * sizeof(GrassBuffer), MEMTYPE_LOW, 16, "GoGrass.c",
-                                                 3707);
-    gpGrassMgr->apVisibleBuffers[0] = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
-                                                "GoGrass.c", 3709);
-    gpGrassMgr->apVisibleBuffers[1] = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
-                                                "GoGrass.c", 3711);
-    gpGrassMgr->apReleaseQueue = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
-                                                       "GoGrass.c", 3714);
-    gpGrassMgr->apFreeBuffers = Circular_MemAllocFunc(16 * sizeof(GrassBuffer*), MEMTYPE_LOW, 16,
-                                                      "GoGrass.c", 3716);
-    nBytes = 16 * sizeof(GrassBuffer) + 4 * (16 * sizeof(GrassBuffer*));
+    gpGrassMgr->pBuffers = Circular_MemAllocFunc(GRASS_NUM_BUFFERS * sizeof(GrassBuffer), MEMTYPE_LOW, 16,
+                                                 "GoGrass.c", 3707);
+    gpGrassMgr->apVisibleBuffers[0] = Circular_MemAllocFunc(GRASS_NUM_BUFFERS * sizeof(GrassBuffer*),
+                                                            MEMTYPE_LOW, 16, "GoGrass.c", 3709);
+    gpGrassMgr->apVisibleBuffers[1] = Circular_MemAllocFunc(GRASS_NUM_BUFFERS * sizeof(GrassBuffer*),
+                                                            MEMTYPE_LOW, 16, "GoGrass.c", 3711);
+    gpGrassMgr->apReleaseQueue = Circular_MemAllocFunc(GRASS_NUM_BUFFERS * sizeof(GrassBuffer*), MEMTYPE_LOW,
+                                                       16, "GoGrass.c", 3714);
+    gpGrassMgr->apFreeBuffers = Circular_MemAllocFunc(GRASS_NUM_BUFFERS * sizeof(GrassBuffer*), MEMTYPE_LOW,
+                                                      16, "GoGrass.c", 3716);
+    nBytes = GRASS_NUM_BUFFERS * sizeof(GrassBuffer) + 4 * (GRASS_NUM_BUFFERS * sizeof(GrassBuffer*));
     for (i = 0; i < gpGrassMgr->nBuffers; i++) {
-        if (i < 4) {
-            nVerts = 600;
+        if (i < GRASS_NUM_LARGE_BUFFERS) {
+            nVerts = GRASS_LARGE_BUFFER_VERTS;
         } else {
-            nVerts = 450;
+            nVerts = GRASS_BUFFER_VERTS;
         }
-        nSize = nVerts * 16;
+        nSize = nVerts * GRASS_VERT_SIZE;
         gpGrassMgr->pBuffers[i].pVerts = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 16, "GoGrass.c", 3729);
         nBytes += nSize;
         gpGrassMgr->pBuffers[i].nVerts = nVerts;
@@ -868,7 +812,6 @@ static s32 Grass_AllocBuffers(void) {
     return nBytes;
 }
 
-// The partner of Grass_AllocBuffers: each buffer's vertices, then the lists and the buffers.
 static void Grass_FreeBuffers(void) {
     int i;
     for (i = 0; i < gpGrassMgr->nBuffers; i++) {
@@ -881,31 +824,28 @@ static void Grass_FreeBuffers(void) {
     Circular_MemFreeFunc(gpGrassMgr->apReleaseQueue);
 }
 
-// Whether the hole has its grass file loaded (GoGolfCam asks, for the lie-based camera height).
+// Whether the hole has grass.
 u8 Grass_IsLoaded(void) {
     return gpGrassMgr->pStreamData != NULL;
 }
 
-// fmod for floats: the remainder of fX / fM.
-static f32 Grass_Fmod(f32 fX, f32 fM) {
-    return fmod(fX, fM);
+static f32 Grass_Fmod(f32 x, f32 y) {
+    return fmod(x, y);
 }
 
-// Adds the three floats of pA and pB into pOut, with paired singles.
-static asm void Grass_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Add3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// The object's bounding sphere.
 static Sphere* Grass_GetObjBoundingSphere(UObjMesh* pObj) {
     return (Sphere*)pObj->pInfo->vCenter;
 }

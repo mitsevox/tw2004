@@ -7,6 +7,7 @@
 #include "engine.h"
 #include "breakline.h"
 #include "dynobj.h"
+#include "greengrid.h"
 #include "core/gameaudio.h"
 #include "game/earnings.h"
 #include "psmgr.h"
@@ -1231,7 +1232,7 @@ void STATEFUNC_SimulateInit(int nPlayer) {
     p->estimatedBall.nPlayer = -1;
     if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) != CHARANIM_TAP_IN &&
         Lessons_AllowFlightCamera()
-        && !GolfCamera_bIs3ScreenCamOn()) {
+        && !(u8)GolfCamera_bIs3ScreenCamOn()) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_BALL_FLIGHT, nPlayer,
                                        nView);

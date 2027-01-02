@@ -365,7 +365,7 @@ void TX_vInitModule(void) {
     *gpConstantAlphaActive = 0;
     GXSetTevKAlphaSel(0, 0x1C);
     GXSetTevKAlphaSel(1, 0x1C);
-    GXSetTevKAlphaSel(2, 0x1C);
+    GXSetTevKAlphaSel(GX_TEVSTAGE2, 0x1C);
     fn_80010114(0, 1, 4, 0x3C);
     fn_80010114(1, 1, 4, 0x3C);
     fn_80010114(2, 1, 4, 0x3C);

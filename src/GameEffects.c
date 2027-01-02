@@ -108,6 +108,7 @@ GameEffects* GameEffects_ResetGameEffectTimeSettings(void) {
 // runs (bSpeedyTime, until fSpeedyTime counts down below 0); else doubled with double time and halved
 // with half time (counting nSlowFrames). Super slow motion then multiplies it by fSlowMo.
 f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
+    u8 bComicCam;
     f32 fTicks = 1.0f;
     f32 fBest = 10000.0f;
     int i;
@@ -136,7 +137,8 @@ f32 GameEffects_AdjustTimeRate(f32 fFrameTime) {
             break;
         }
     }
-    if (GolfCamera_bIs3ScreenCamOn()) {
+    bComicCam = GolfCamera_bIs3ScreenCamOn();
+    if (bComicCam) {
         if (!ComicCam_HasBallBeenHit()) {
             fTicks *= 0.75f;
         }

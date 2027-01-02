@@ -8,6 +8,7 @@
 #include "game.h"
 #include "engine.h"
 #include "breakline.h"
+#include "greengrid.h"
 #include "game/save.h"
 #include "game/earnings.h"
 #include "game/modes/pgatoursim.h"

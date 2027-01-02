@@ -189,6 +189,7 @@ typedef struct GXTexRegion {
 #define GX_TEVREG1   2
 #define GX_TEVSTAGE0 0
 #define GX_TEVSTAGE1 1
+#define GX_TEVSTAGE2 2
 
 // A stage's color inputs (GXTevColorArg) and alpha inputs (GXTevAlphaArg).
 #define GX_CA_APREV 0

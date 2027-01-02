@@ -1396,7 +1396,7 @@ void   CameraController_HoldFadeColor(View* pCameraController, f32* color);  // 
 void   CameraController_PostEvent(View* pCameraController, int event, int ePlayerID);
 int    CameraController_GetClippedShadow(void);
 void   CameraController_ResetAimMarkerInSwingCamera(View* pCameraController, int ePlayerID);
-u8     CameraController_bDontClearFrameBuffer(void);               // GolfCamera_bIs3ScreenCamOn's answer
+s32    CameraController_bDontClearFrameBuffer(void);               // GolfCamera_bIs3ScreenCamOn's answer
                                                                    // (gomainloop tests it)
 void   CameraController_LagSideVector(f32* current, f32* desired, f32* result);  // turns View.vSide for
                                                                 // the green zoom-to-aim camera
@@ -1430,7 +1430,7 @@ void   GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer);
 int    GolfCamera_HowManyReplaySwings(View* pView);
 f32    GolfCamera_ReplaySwingSpeed(View* pView);        // the slow-motion rate for the swing camera kind
 void   GolfCamera_RestartHole(void);
-u8     GolfCamera_bIs3ScreenCamOn(void);
+s32    GolfCamera_bIs3ScreenCamOn(void);
 u8     GolfCamera_bIs3ScreenFreezeOn(void);
 u8     GolfCamera_IsMatrixCamActive(void);
 u8     GolfCamera_IsSuperZoomCamActive(void);
