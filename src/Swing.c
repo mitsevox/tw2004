@@ -1543,9 +1543,9 @@ static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 
 // ---- the power boost input --------------------------------------------------------------------
 
-// Every backswing frame, for a human with the power boost option on: while the boost button
-// (INPUT_POWER_BOOST) is held with the stick more than 93 from centre, the boost level
-// (nPowerBoost) rises one a frame up to 8, sending event 0x2D at each step. A running
+// Every backswing frame, for a human with the power boost option on: each press of the boost button
+// (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (nPowerBoost)
+// by one, up to 8, and sends event 0x2D. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
 static void SW_vCheckForSwingBoost(int nPlayer) {
@@ -1637,12 +1637,11 @@ void SW_vCloseSpinWindow(int nPlayer) {
     gPlayers[nPlayer].swing.bCanSpin = 0;
 }
 
-// Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option
-// on while the spin button (INPUT_SPIN) is held and the window is open
-// (bCanSpin): sends event 0x2E, grows the amount (nSpinBoost) one a frame up to 20 (a third of a
-// second for full spin), and takes the stick as the direction (nSpinCtrlX/Y) whenever either axis
-// is outside 96..160. The direction starts at x 128, y 255 (full y deflection) until the stick
-// leaves the dead zone.
+// Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
+// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
+// raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
+// (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
+// y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;

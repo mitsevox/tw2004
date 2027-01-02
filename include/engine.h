@@ -404,13 +404,7 @@ typedef struct TX_STextureGroup {
 LAYOUT_ASSERT(TX_STextureGroup, 0x30);
 
 // ObjCounter.c: a counter keeps how many course objects made from an actor are live.
-// What a counter is for: its actor, and the group it answers to.
-typedef struct ObjCounterDef {
-    s32  nActorId;              // 0x00  matched with DynObj.nActorId
-    u8   unk4[0x18 - 0x4];
-    u8   nGroup;                // 0x18
-} ObjCounterDef;
-
+struct DynObjDef;
 typedef struct ObjCounterState {
     u8   unk0[0x10];
     u32  nUnread;               // 0x10  set to 0 when OBJCOUNTER_MSG_SET_ON clears OBJCOUNTER_OFF
@@ -419,7 +413,7 @@ typedef struct ObjCounterState {
     s16  bCountUpAllowed;       // 0x18  0: OBJCOUNTER_MSG_COUNT_UP does nothing
     s16  nLive;                 // 0x1A  one fewer as an object goes (ObjCounter_UncountObject)
     u8   unk1C[0x2C - 0x1C];
-    ObjCounterDef* pDef;        // 0x2C
+    struct DynObjDef* pDef;     // 0x2C  its actor, and the group it answers to
 } ObjCounterState;
 
 // ObjCounterState.uFlags.
@@ -446,6 +440,7 @@ typedef enum ObjCounterMessage {
 } ObjCounterMessage;
 
 struct DynObj;
+void ObjCounter_UncountObject(struct DynObj* pObj);
 void ObjCounter_SendMessageToActor(int nActorId, int nMessage, int nValue);
 void ObjCounter_SendMessageToGroup(int nGroup, int nMessage, int nValue);
 
@@ -461,9 +456,9 @@ extern int* gpRPNLookupTable;
 extern int* gpRPNVarsTimes5;        // each five times its value
 extern int* gpRPNExtraVars;
 
-// A script's opcodes. From RPN_OP_NOT on one takes a, the top value, off the stack, from
-// RPN_OP_SET_VAR on also b, the one below it, and from RPN_OP_POST_PAIR_TO_ACTOR on also c, below b.
-// One said to push a value puts it on the stack; one that jumps adds the next byte to its place.
+// A script's opcodes. From RPN_OP_NOT on one takes the top value off the stack, from RPN_OP_SET_VAR on
+// also the second, and from RPN_OP_POST_PAIR_TO_ACTOR on also the third. One said to push a value puts it
+// on the stack; one that jumps adds the next byte to its place.
 typedef enum RPNOpcode {
     RPN_OP_END = 0,                     // the script ends
     RPN_OP_PUSH_NEGATIVE = 1,           // push -1 - the next byte
@@ -472,58 +467,59 @@ typedef enum RPNOpcode {
     RPN_OP_PUSH_LONG = 4,               // push the next four bytes
     RPN_OP_PUSH_ARGUMENT = 5,           // push the script's argument
     RPN_OP_JUMP = 8,                    // jump
-    RPN_OP_NOT = 9,                     // push whether a is 0
-    RPN_OP_KEEP1 = 10,                  // push a back
-    RPN_OP_RANDOM = 11,                 // a below 0: push a random number from 0 to -a - 1; else push
-                                        // entry a (modulo the size) of gpRPNLookupTable
-    RPN_OP_KEEP2 = 14,                  // } push a back
+    RPN_OP_NOT = 9,                     // push whether the top is 0
+    RPN_OP_KEEP1 = 10,                  // push the top back
+    RPN_OP_RANDOM = 11,                 // top below 0: push a random number from 0 to -top - 1; else
+                                        // push entry top (modulo the size) of gpRPNLookupTable
+    RPN_OP_KEEP2 = 14,                  // } push the top back
     RPN_OP_KEEP3 = 15,                  // }
-    RPN_OP_GET_VAR = 16,                // push variable a
-    RPN_OP_GET_POINTED = 17,            // push what pointer a points at
+    RPN_OP_GET_VAR = 16,                // push the variable the top gives
+    RPN_OP_GET_POINTED = 17,            // push what the pointer it gives points at
     RPN_OP_GET_VAR_TIMES5 = 18,
     RPN_OP_GET_EXTRA_VAR = 19,
-    RPN_OP_JUMP_IF_ZERO = 20,           // jump if a is 0
-    RPN_OP_INCREMENT_VAR = 21,          // } add 1 to variable a (or to the pointer itself); push a
-    RPN_OP_INCREMENT_POINTER = 22,      // }
+    RPN_OP_JUMP_IF_ZERO = 20,           // jump if the top is 0
+    RPN_OP_INCREMENT_VAR = 21,          // } add 1 to the variable the top gives (or to the pointer
+    RPN_OP_INCREMENT_POINTER = 22,      // } itself); push the top back
     RPN_OP_INCREMENT_VAR_TIMES5 = 23,   // }
     RPN_OP_INCREMENT_EXTRA_VAR = 24,    // }
-    RPN_OP_DECREMENT_VAR = 25,          // } take 1 from it; push a
+    RPN_OP_DECREMENT_VAR = 25,          // } take 1 from it; push the top back
     RPN_OP_DECREMENT_POINTER = 26,      // }
     RPN_OP_DECREMENT_VAR_TIMES5 = 27,   // }
     RPN_OP_DECREMENT_EXTRA_VAR = 28,    // }
-    RPN_OP_SET_VAR = 29,                // } set variable a (or what pointer a points at) to b
-    RPN_OP_SET_POINTED = 30,            // }
+    RPN_OP_SET_VAR = 29,                // } set the variable the top gives (or what the pointer points
+    RPN_OP_SET_POINTED = 30,            // } at) to the second
     RPN_OP_SET_VAR_TIMES5 = 31,         // }
     RPN_OP_SET_EXTRA_VAR = 32,          // }
-    RPN_OP_EQUAL = 33,                  // } push whether b compares so with a
+    RPN_OP_EQUAL = 33,                  // } push whether the second compares so with the top
     RPN_OP_NOT_EQUAL = 34,              // }
     RPN_OP_GREATER = 35,                // }
     RPN_OP_GREATER_EQUAL = 36,          // }
     RPN_OP_LESS = 37,                   // }
     RPN_OP_LESS_EQUAL = 38,             // }
-    RPN_OP_ADD = 39,                    // push b + a
-    RPN_OP_SUBTRACT = 40,               // push b - a
-    RPN_OP_MULTIPLY = 41,               // push b * a
-    RPN_OP_DIVIDE = 42,                 // push b / a
-    RPN_OP_MODULO = 43,                 // push b % a, or b & -a for an a of 0 or less
+    RPN_OP_ADD = 39,                    // push second + top
+    RPN_OP_SUBTRACT = 40,               // push second - top
+    RPN_OP_MULTIPLY = 41,               // push second * top
+    RPN_OP_DIVIDE = 42,                 // push second / top
+    RPN_OP_MODULO = 43,                 // push second % top, or second & -top for a top of 0 or less
     RPN_OP_AND = 44,                    // push whether both are not 0
     RPN_OP_OR = 45,                     // push whether either is not 0
-    RPN_OP_RETURN_IF_ZERO = 46,         // b is 0: end the script with the answer a
-    RPN_OP_GET_OBJECT_VALUE = 47,       // push value a (DynObjValue) of the script's own object when b is
-                                        // 0, of the first object made from actor b when it is above 0
-    RPN_OP_ADD_TO_VAR = 48,             // } add b to variable a (or to the pointer itself); push a
-    RPN_OP_ADD_TO_POINTER = 49,         // }
+    RPN_OP_RETURN_IF_ZERO = 46,         // the second is 0: end the script with the top as its answer
+    RPN_OP_GET_OBJECT_VALUE = 47,       // push value top (DynObjValue) of the script's own object when the
+                                        // second is 0, of the first object made from actor second when it
+                                        // is above 0
+    RPN_OP_ADD_TO_VAR = 48,             // } add the second to the variable the top gives (or to the
+    RPN_OP_ADD_TO_POINTER = 49,         // } pointer itself); push the top back
     RPN_OP_ADD_TO_VAR_TIMES5 = 50,      // }
     RPN_OP_ADD_TO_EXTRA_VAR = 51,       // }
-    RPN_OP_SUBTRACT_FROM_VAR = 52,      // } take b from it; push a
+    RPN_OP_SUBTRACT_FROM_VAR = 52,      // } take the second from it; push the top back
     RPN_OP_SUBTRACT_FROM_POINTER = 53,  // }
     RPN_OP_SUBTRACT_FROM_VAR_TIMES5 = 54,   // }
     RPN_OP_SUBTRACT_FROM_EXTRA_VAR = 55,    // }
-    RPN_OP_POST_PAIR_TO_ACTOR = 56,     // } post the pair b, a to the objects made from actor c (0: the
-    RPN_OP_POST_PAIR_TO_GROUP = 57,     // } script's own object's actor), of group c, with key c
-    RPN_OP_POST_PAIR_TO_KEY = 58,       // }
-    RPN_OP_SEND_COUNTER_MESSAGE = 60,       // } send message b with value a to the counter for actor c,
-    RPN_OP_SEND_COUNTER_GROUP_MESSAGE = 61, // } or to group c's counters
+    RPN_OP_POST_PAIR_TO_ACTOR = 56,     // } post the pair second, top to the objects made from actor
+    RPN_OP_POST_PAIR_TO_GROUP = 57,     // } third (0: the script's own object's actor), of group third,
+    RPN_OP_POST_PAIR_TO_KEY = 58,       // } with key third
+    RPN_OP_SEND_COUNTER_MESSAGE = 60,       // } send message second with value top to the counter for
+    RPN_OP_SEND_COUNTER_GROUP_MESSAGE = 61, // } actor third, or to group third's counters
     RPN_OP_PUSH_LOW_BITS = 0x80         // a bit: push the opcode's other seven bits
 } RPNOpcode;
 
@@ -551,7 +547,6 @@ void TX_vFreeTextureDataInTextureGroup(TX_STextureGroup* spTextureGroup_p);
 #define TX_NO_TEXTURE_INDEX 0x80000000
 u32  TX_uiFindTextureIndexFromID(TX_STextureGroup* spTextureGroup_p, u64 uiTextureID_p);
 void TX_vSetupTexture(TX_STextureGroup* spTextureGroup, TX_STextureGroupTexture* spTextureGroupTexture);
-void ObjCounter_UncountObject(struct DynObj* pObj);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
 void TX_vFreeTextureGroup(TX_STextureGroup* spTextureGroup_p);
@@ -1973,7 +1968,7 @@ void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 
 // LLInput.c: the game's own buttons, each with a pad button mask in gInputButtonMap (Input_uiMap). The
 // numbers missing here are in the table too, but no code asks for them. Nothing starts GS_GREEN,
 // GS_KNEE_CAM or GS_GREEN_MORPH, so the buttons marked with them do nothing in play.
-typedef enum uiMapButton {
+typedef enum InputButton {
     INPUT_ANY = 0,              // any button
     INPUT_GREEN_CAM = 2,        // } GS_GREEN: either one held keeps the green camera
     INPUT_GREEN_CAM_ALT = 3,    // }
@@ -1982,8 +1977,8 @@ typedef enum uiMapButton {
     INPUT_RESET_SHOT = 6,       // plan the shot again
     INPUT_ELEVATOR_CAM = 7,     // held: stay in the elevator camera
     INPUT_ZOOM_CAM = 8,         // held: the zoom camera; tapped: the mid-hole flyover
-    INPUT_NEXT_CLUB = 9,        // EVENT_NextClub
-    INPUT_PREV_CLUB = 10,       // EVENT_PrevClub
+    INPUT_NEXT_CLUB = 9,        // the next club
+    INPUT_PREV_CLUB = 10,       // the previous club
     INPUT_AIM_LEFT = 11,        // } move the aim point
     INPUT_AIM_RIGHT = 12,       // }
     INPUT_AIM_FORWARD = 13,     // }
@@ -1999,7 +1994,7 @@ typedef enum uiMapButton {
     INPUT_PLACE_BALL_BACK = 29, // }
     INPUT_SHOT_TYPE = 30,       // the next shot type
     INPUT_POWER_BOOST = 31,     // tapped in the backswing: more power
-    INPUT_SPIN = 32,            // after impact: more spin
+    INPUT_SPIN = 32,            // tapped after impact: more spin; held in play: GUI_SendButtonHeld
     INPUT_DROP_BALL = 35,       // place the ball; in speed golf, stop it
     INPUT_RUN_PACE = 36,        // tapped in speed golf: run faster
     INPUT_BACK_TO_TEE = 37,     // in speed golf: start the hole again
@@ -2013,10 +2008,10 @@ typedef enum uiMapButton {
     INPUT_GOLFER_TURN_MINUS = 52,   // }
     INPUT_GOLFER_ZOOM = 53,     // held: move in on the golfer
     INPUT_NUM_BUTTONS = 58
-} uiMapButton;
+} InputButton;
 
 void Input_vSelectControlSet(s8 set);                   // the row of gInputButtonMap to use
-// The pad mask of button Button (uiMapButton), for the held or the pressed half of Input_ReadControlPad.
+// The pad mask of button Button (InputButton), for the held or the pressed half of Input_ReadControlPad.
 u32  Input_uiMap(u32 Button, u8 held);
 extern s8   gInputControlSet;           // the row of gInputButtonMap in use
 extern u32  gInputButtonMap[][INPUT_NUM_BUTTONS];

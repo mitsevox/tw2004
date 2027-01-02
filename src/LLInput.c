@@ -6,7 +6,7 @@
 
 s8 gInputControlSet;    // the row of gInputButtonMap in use
 
-// The pads' button mask for each of the game's buttons (uiMapButton), a row per control set (there is
+// The pads' button mask for each of the game's buttons (InputButton), a row per control set (there is
 // only one).
 u32 gInputButtonMap[][INPUT_NUM_BUTTONS] = {
     {

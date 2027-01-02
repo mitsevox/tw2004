@@ -1,6 +1,6 @@
 // LLFont.c: the font renderer under UFont.c: loads 'sfn ' fonts, sets GX up for text and draws a
-// string's glyphs, turned, aligned, word-wrapped or with a shadow. Also GXBegin and GXEnd as the game
-// calls them (GxUtil_Begin, GxUtil_End).
+// string's glyphs, turned, aligned, word-wrapped or with a shadow. Also GxUtil_Begin and GxUtil_End, the
+// wrappers for GXBegin and GXEnd.
 
 #include "engine.h"
 #include "gx.h"
@@ -292,7 +292,7 @@ void FO_InitFontTexture(FO_SFont* pFont, UFontState* pState) {
     GXSetBlendMode(GX_BM_BLEND, GX_BL_SRCALPHA, GX_BL_INVSRCALPHA, GX_LO_SET);
 }
 
-static inline f32 FO_SameValue(f32 fValue) {    // fake match: returns its argument, orders two multiplies
+static inline f32 FO_SameValue(f32 fValue) {    // fake match: returns its argument, orders a multiply
     return fValue;
 }
 
@@ -332,6 +332,8 @@ void FO_vAddPacketToFontSequence(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p,
     f32 fMoveRatioX;
     f32 fCos;
     f32 fY3;
+    f32 fOffsetX;
+    f32 fOffsetY;
     f32 fWidthX;
     f32 fWidthY;
     f32 fTextHeight;
@@ -482,10 +484,10 @@ void FO_vAddPacketToFontSequence(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p,
                 break;
             case FO_DRAW_TURNED:
                 if (0.0f != spPacket_p->fAngle) {
-                    fStdVpOffsetX = fSin * spCharacterExtra->fOffsetY + fCos * spCharacterExtra->fOffsetX;
-                    fX0 = fStdVpOffsetX * fStdWidthScaleFactor + fCurStdVpPosX;
-                    fStdVpOffsetY = fCos * spCharacterExtra->fOffsetY - fSin * spCharacterExtra->fOffsetX;
-                    fY0 = fStdVpOffsetY * fStdHeightScaleFactor + fCurStdVpPosY;
+                    fOffsetX = fSin * spCharacterExtra->fOffsetY + fCos * spCharacterExtra->fOffsetX;
+                    fX0 = fOffsetX * fStdWidthScaleFactor + fCurStdVpPosX;
+                    fOffsetY = fCos * spCharacterExtra->fOffsetY - fSin * spCharacterExtra->fOffsetX;
+                    fY0 = fOffsetY * fStdHeightScaleFactor + fCurStdVpPosY;
                     fWidthX = fCos * spCharacterExtra->fWidth;
                     fX1 = fWidthX * fStdWidthScaleFactor + fX0;
                     fWidthY = fNegSin * spCharacterExtra->fWidth;
@@ -506,7 +508,7 @@ void FO_vAddPacketToFontSequence(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p,
                     fY3 = fY2;
                 }
                 if (spPacket_p->uGradientFlags != 0) {
-                    // The gradient's colors are worked out but not used.
+                    // No text has a gradient, and the colors worked out here are not used.
                     if (spPacket_p->uGradientFlags & FO_GRADIENT_PER_GLYPH) {
                         f32 fTextY = 0.0f;
                         fGlyphTop = fTextY + spCharacterExtra->fOffsetY;
@@ -601,11 +603,11 @@ f32 FO_fComputeStringSize(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* 
     return fCurPosX;
 }
 
-// Word-wraps szText (NULL: the packet's own text) into the packet's aWrapBox, drawing each line when
-// bDraw is set. The packet's fX, fY come in as 0..1 within the box and are turned into the text
-// area's; fY then steps down a line at a time. Lines break at spaces and '\n' ('\r' counts as a
-// space); a word wider than the box is cut where it stops fitting. Returns the number of lines
-// broken, 0 for an empty box, or -1 when not even one character fits.
+// Word-wraps szText into the packet's aWrapBox, drawing each line when bDraw is set. The packet's fX,
+// fY come in as 0..1 within the box and are turned into the text area's; fY then steps down a line at a
+// time. Lines break at spaces and '\n' ('\r' counts as a space); a word wider than the box is cut where
+// it stops fitting. Returns the number of lines broken, 0 for an empty box, or -1 when not even one
+// character fits.
 static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw, char* szText) {
     f32 fLineHeight;
     char* pLine;
@@ -728,10 +730,10 @@ static int FO_WordWrapString(FO_SFont* pFont, FO_SFontPacket* pPacket, u8 bDraw,
     return nLines;
 }
 
-// The color of a point of the text under the packet's gradients, as a GXColor's bytes. fX and fY are
-// where it is, the scales one over the text's width and height. The gradient across runs from
-// fGradientStart to fGradientEnd and repeats, blending between the two stops around the point; the
-// one down blends stop 4 into stop 5, and wins when both are on.
+// The color of a point of the text under the packet's gradients, as a GXColor's bytes (no text has
+// any). fX and fY are where it is, the scales one over the text's width and height. The gradient across
+// runs from fGradientStart to fGradientEnd and repeats, blending between the two stops around the point;
+// the one down blends stop 4 into stop 5, and wins when both are on.
 static u32 FO_CalcGradientColor(FO_SFontPacket* pPacket, f32 fXScale, f32 fYScale, f32 fX, f32 fY) {
     GXColor color;
     int r;
@@ -852,8 +854,8 @@ static void FO_GXTexCoord2f32(f32 fU, f32 fV) {
     GXWGFifo.f32 = fV;
 }
 
-static void FO_GXColor1u32(s32 nColor) {
-    GXWGFifo.u32 = nColor;
+static void FO_GXColor1u32(s32 uColor) {
+    GXWGFifo.u32 = uColor;
 }
 
 static void FO_GXPosition2f32(f32 fX, f32 fY) {

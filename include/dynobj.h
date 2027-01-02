@@ -674,8 +674,9 @@ typedef enum DC_EClippingMethod {
 } DC_EClippingMethod;
 
 // LLObj_Gc.c: how a mesh is clipped against the camera (DC_EClippingMethod).
-int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pRenderCtx, f32 fDist, f32 fHalfFovTan, f32 fScale);
-
+struct RC_SRenderCtx;
+int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, struct RC_SRenderCtx* pRenderCtx, f32 fDist, f32 fHalfFovTan,
+                             f32 fScale);
 
 // DynObjBallHit.c
 void DynObj_GetBoundingSphere(DynObj* pObj, f32* pCenter, f32* pRadius);

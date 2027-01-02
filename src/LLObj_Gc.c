@@ -241,7 +241,8 @@ static int LLObj_CreateMesh(UObjModelRoot* pRoot, UObjMesh* pMesh, int nUnused, 
 
 // How to draw a mesh whose bounding sphere, scaled by fScale, is where it is in the view. One that is
 // only a little out of view at the sides is not worth clipping. fDist and fHalfFovTan are not used.
-int LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pRenderCtx, f32 fDist, f32 fHalfFovTan, f32 fScale) {
+int LLObj_GetMeshClipMethod(UObjMesh* pMesh, RC_SRenderCtx* pRenderCtx, f32 fDist, f32 fHalfFovTan,
+                            f32 fScale) {
     int nClip;
     int nMethod;
 

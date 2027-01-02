@@ -186,7 +186,7 @@ LAYOUT_ASSERT(SkinSetVariant, 0x18);
 // One of a set variant's options.
 typedef struct SkinSetOption {
     u64  uId;                   // 0x00  its name code
-    f32  aRecolor[3][3];        // 0x08  the option's color matrix, a row per input channel
+    f32  mRecolor[3][3];        // 0x08  the option's color matrix, a row per input channel
                                 //       (LLDynTex.c recolors the texture with it; the CrAP
                                 //       screen reads its rows as RGB colors, 0..1);
                                 //       SkinPart_GetSetOptionData gives its address
@@ -644,7 +644,7 @@ LAYOUT_ASSERT(SkinIterArgs, 8);
 // An entry of the lists SkinPart_ListChosenTextures and SkinPart_ListAllTextures build: each name code once.
 typedef struct SkinListEntry {
     u64  uId;                   // 0x0
-    f32  (*pRecolor)[3];        // 0x8  its color matrix (SkinSetOption.aRecolor, from
+    f32  (*pRecolor)[3];        // 0x8  its color matrix (SkinSetOption.mRecolor, from
                                 //      SkinPart_ApplySetsToMaterialEntry), or NULL
     s32  nRecolorMode;          // 0xC  and its mode
 } SkinListEntry;
@@ -757,7 +757,7 @@ extern s32   gSkinFrameBufferSize;
 void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption);
 void  SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant);
 void  SkinPart_ChooseSet(Skin* pSkin, int nSet, int nVariant, int nOption);
-// SkinSetOption.aRecolor, or NULL
+// SkinSetOption.mRecolor, or NULL
 f32 (*SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption))[3];
 s32   SkinPart_FindPart(Skin* pSkin, u64 uId);
 s32   SkinPart_FindPartVariant(Skin* pSkin, int nPart, u64 uId);

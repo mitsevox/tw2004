@@ -121,7 +121,7 @@ void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, 
         PR_vDrawQuad(xpVertices_p, xpColors_p, xpUVs_p, iNumberOfVertices_p);
         return;
     }
-    if (!pView->nUsage) {
+    if (pView->nUsage == PR_USAGE_2D) {
         GXGetProjectionv(aProjection);
         GXGetViewportv(aViewport);
         GXSetViewport(pView->nLeft, pView->nTop, pView->nWidth, pView->nHeight, 0.0f, 1.0f);
@@ -161,7 +161,7 @@ void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, 
         }
     }
     GxUtil_End();
-    if (!pView->nUsage) {
+    if (pView->nUsage == PR_USAGE_2D) {
         GXSetProjectionv(aProjection);
         RenderView_SetGXViewport(aViewport);
         RenderState_SetCameraMatrices();

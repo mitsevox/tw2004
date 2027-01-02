@@ -418,8 +418,8 @@ void DynTex_UpdateTexturePalette(DynTexGroupT* pDynTex, int iTexture, s16* pPale
 
 // Adds a texture like spSrcTexture, with a palette like pSrcPalette (NULL: none), at the end of the
 // group's buffer. Its pixels and palette are copied from pPixels and pColors; a NULL leaves the room
-// for the loader to fill. Copied pixels go through the color matrix pRecolor (NULL: no change).
-// Returns the texture's index, or 0 when the buffer has no room for it.
+// for the loader to fill. No caller gives both pixels and a color matrix (pRecolor), so nothing is
+// recolored here. Returns the texture's index, or 0 when the buffer has no room for it.
 static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TX_STextureGroupTexture* spSrcTexture,
                              TX_STextureGroupCLUT* pSrcPalette, u8* pPixels, u8* pColors,
                              f32 (*pRecolor)[3], s32 nRecolorMode) {
