@@ -461,6 +461,72 @@ extern int* gpRPNLookupTable;
 extern int* gpRPNVarsTimes5;        // each five times its value
 extern int* gpRPNExtraVars;
 
+// A script's opcodes. From RPN_OP_NOT on one takes a, the top value, off the stack, from
+// RPN_OP_SET_VAR on also b, the one below it, and from RPN_OP_POST_PAIR_TO_ACTOR on also c, below b.
+// One said to push a value puts it on the stack; one that jumps adds the next byte to its place.
+typedef enum RPNOpcode {
+    RPN_OP_END = 0,                     // the script ends
+    RPN_OP_PUSH_NEGATIVE = 1,           // push -1 - the next byte
+    RPN_OP_PUSH_BYTE = 2,               // push 0x80 + the next byte
+    RPN_OP_PUSH_SHORT = 3,              // push the next two bytes, signed
+    RPN_OP_PUSH_LONG = 4,               // push the next four bytes
+    RPN_OP_PUSH_ARGUMENT = 5,           // push the script's argument
+    RPN_OP_JUMP = 8,                    // jump
+    RPN_OP_NOT = 9,                     // push whether a is 0
+    RPN_OP_KEEP1 = 10,                  // push a back
+    RPN_OP_RANDOM = 11,                 // a below 0: push a random number from 0 to -a - 1; else push
+                                        // entry a (modulo the size) of gpRPNLookupTable
+    RPN_OP_KEEP2 = 14,                  // } push a back
+    RPN_OP_KEEP3 = 15,                  // }
+    RPN_OP_GET_VAR = 16,                // push variable a
+    RPN_OP_GET_POINTED = 17,            // push what pointer a points at
+    RPN_OP_GET_VAR_TIMES5 = 18,
+    RPN_OP_GET_EXTRA_VAR = 19,
+    RPN_OP_JUMP_IF_ZERO = 20,           // jump if a is 0
+    RPN_OP_INCREMENT_VAR = 21,          // } add 1 to variable a (or to the pointer itself); push a
+    RPN_OP_INCREMENT_POINTER = 22,      // }
+    RPN_OP_INCREMENT_VAR_TIMES5 = 23,   // }
+    RPN_OP_INCREMENT_EXTRA_VAR = 24,    // }
+    RPN_OP_DECREMENT_VAR = 25,          // } take 1 from it; push a
+    RPN_OP_DECREMENT_POINTER = 26,      // }
+    RPN_OP_DECREMENT_VAR_TIMES5 = 27,   // }
+    RPN_OP_DECREMENT_EXTRA_VAR = 28,    // }
+    RPN_OP_SET_VAR = 29,                // } set variable a (or what pointer a points at) to b
+    RPN_OP_SET_POINTED = 30,            // }
+    RPN_OP_SET_VAR_TIMES5 = 31,         // }
+    RPN_OP_SET_EXTRA_VAR = 32,          // }
+    RPN_OP_EQUAL = 33,                  // } push whether b compares so with a
+    RPN_OP_NOT_EQUAL = 34,              // }
+    RPN_OP_GREATER = 35,                // }
+    RPN_OP_GREATER_EQUAL = 36,          // }
+    RPN_OP_LESS = 37,                   // }
+    RPN_OP_LESS_EQUAL = 38,             // }
+    RPN_OP_ADD = 39,                    // push b + a
+    RPN_OP_SUBTRACT = 40,               // push b - a
+    RPN_OP_MULTIPLY = 41,               // push b * a
+    RPN_OP_DIVIDE = 42,                 // push b / a
+    RPN_OP_MODULO = 43,                 // push b % a, or b & -a for an a of 0 or less
+    RPN_OP_AND = 44,                    // push whether both are not 0
+    RPN_OP_OR = 45,                     // push whether either is not 0
+    RPN_OP_RETURN_IF_ZERO = 46,         // b is 0: end the script with the answer a
+    RPN_OP_GET_OBJECT_VALUE = 47,       // push value a (DynObjValue) of the script's own object when b is
+                                        // 0, of the first object made from actor b when it is above 0
+    RPN_OP_ADD_TO_VAR = 48,             // } add b to variable a (or to the pointer itself); push a
+    RPN_OP_ADD_TO_POINTER = 49,         // }
+    RPN_OP_ADD_TO_VAR_TIMES5 = 50,      // }
+    RPN_OP_ADD_TO_EXTRA_VAR = 51,       // }
+    RPN_OP_SUBTRACT_FROM_VAR = 52,      // } take b from it; push a
+    RPN_OP_SUBTRACT_FROM_POINTER = 53,  // }
+    RPN_OP_SUBTRACT_FROM_VAR_TIMES5 = 54,   // }
+    RPN_OP_SUBTRACT_FROM_EXTRA_VAR = 55,    // }
+    RPN_OP_POST_PAIR_TO_ACTOR = 56,     // } post the pair b, a to the objects made from actor c (0: the
+    RPN_OP_POST_PAIR_TO_GROUP = 57,     // } script's own object's actor), of group c, with key c
+    RPN_OP_POST_PAIR_TO_KEY = 58,       // }
+    RPN_OP_SEND_COUNTER_MESSAGE = 60,       // } send message b with value a to the counter for actor c,
+    RPN_OP_SEND_COUNTER_GROUP_MESSAGE = 61, // } or to group c's counters
+    RPN_OP_PUSH_LOW_BITS = 0x80         // a bit: push the opcode's other seven bits
+} RPNOpcode;
+
 // Runs a byte-code script and returns the value left on top of the stack (1 for an empty script).
 // nFirstValue, when not negative, starts on the stack; pObj is the object the script belongs to (NULL
 // for a stream object's scripts).
