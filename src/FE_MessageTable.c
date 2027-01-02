@@ -4777,13 +4777,15 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].szName);
         break;
-    case 0:
-        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][0][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aLongDriveRecords[pArgs[0].i][0][pArgs[2].i].szName);
+    case LONGDRIVE_VARIANT_TOTAL:
+        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].szName);
         break;
-    case 1:
-        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][1][pArgs[2].i].nValue;
-        strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aLongDriveRecords[pArgs[0].i][1][pArgs[2].i].szName);
+    case LONGDRIVE_VARIANT_BEST:
+        pResult->i = gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_BEST][pArgs[2].i].nValue;
+        strcpy(((MsgString*)pArgs[3].p)->pStr,
+               gSession.aLongDriveRecords[pArgs[0].i][LONGDRIVE_VARIANT_BEST][pArgs[2].i].szName);
         break;
     }
 }
@@ -5930,15 +5932,15 @@ static void GM_vSetLongDriveOptions(MsgArg* pArgs, MsgArg* pResult) {
         case 0:
         default:
             nMode = GM_LongDriveRace_mode;
-            n = 0;
+            n = LONGDRIVE_VARIANT_TOTAL;
             break;
         case 1:
             nMode = GM_LongDrive_mode;
-            n = 0;
+            n = LONGDRIVE_VARIANT_TOTAL;
             break;
         case 2:
             nMode = GM_LongDrive_mode;
-            n = 1;
+            n = LONGDRIVE_VARIANT_BEST;
             break;
         }
         GM_SetModeType(nMode);

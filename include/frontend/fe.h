@@ -844,7 +844,7 @@ void PGATourMsg_DidUserQuit(MsgArg* pArgs, MsgArg* pResult);
 void PGASponsor_GetSlot(MsgArg* pArgs, MsgArg* pResult);
 void PGASponsor_GetTotalItemBonus(MsgArg* pArgs, MsgArg* pResult);
 
-// GameMode22.c
+// FE_TrophyRoom.c
 void TrophyRoom_GetTourTrophy(MsgArg* pArgs, MsgArg* pResult);
 void TrophyRoom_GetTourTrophyText(MsgArg* pArgs, MsgArg* pResult);
 void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult);

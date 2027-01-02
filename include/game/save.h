@@ -39,6 +39,17 @@ typedef struct Award {
     u16  nDate;                 // 0x2  the day it was won (CalDate_GetToday)
 } Award;
 
+// SaveProfile.aTourAward: the PGA TOUR season's awards (GM_PgaTourSim_CheckEndOfTournamentAward).
+typedef enum TourAward {
+    TOURAWARD_PLAYER_OF_MONTH = 0,      // one per month, January first
+    TOURAWARD_ROOKIE_OF_YEAR = 12,      // the season's four trophies from here on
+    TOURAWARD_PLAYER_OF_YEAR = 13,
+    TOURAWARD_MONEY_LEADER = 14,
+    TOURAWARD_SCORING_LEADER = 15,
+    NUM_TOUR_AWARDS = 16
+} TourAward;
+#define TOURAWARD_NUM_TROPHIES 4
+
 // A tournament of the season in a save profile.
 typedef struct SeasonEvent {
     char szChampName[0x10];     // 0x00  the tournament's champion
@@ -364,13 +375,8 @@ typedef struct SaveProfile {
     s32  nBogeys;               // 0x000C0  1 over
     s32  nDoubleBogeys;         // 0x000C4  2 or more over
     TourWin aTourWins[31];      // 0x000C8  one per PGA TOUR tournament
-    Award aTourAward[16];       // 0x001C0  the won ones count for GM_GetBonusProgress. 0..11: Player
-                                //          of the Month, per month (the tour's month money leader,
-                                //          nMonthWinnings; FE_PGATourMessages.c
-                                //          TrophyRoom_GetPlayerOfMonthStatus); 12..15: the four
-                                //          trophies (both awarded by
-                                //          GM_PgaTourSim_CheckEndOfTournamentAward;
-                                //          TrophyRoom_GetTourTrophy reads their days)
+    Award aTourAward[NUM_TOUR_AWARDS];  // 0x001C0  TourAward; the won ones count for
+                                //          GM_GetBonusProgress
     Award aMoneyListAward[3];   // 0x00200  the player's career winnings first, in the top 5 and in
                                 //          the top 25 of the tour's money list
                                 //          (GM_PgaTourSim_CheckEndOfTournamentAward)
@@ -433,9 +439,8 @@ typedef struct SaveProfile {
                                 //          GM_vClearMarkedNewCrAPItems clears both bits
     TourSeason tour;            // 0x0B634
     u8   aRTETrophyFlags[RTE_NUM_EVENTS];  // 0x104D0  per real-time event, by the ids of
-                                //          GM_RealtimeMode_GetStartDate (0..117):
-                                //          TrophyRoom_CountEventsInMonth counts the nonzero ones in
-                                //          a month
+                                //          GM_RealtimeMode_GetStartDate (0..117). No code sets one;
+                                //          TrophyRoom_CountEventsInMonth counts them in a month
     u8   unk10546[0x10548 - 0x10546];
     u32  aUserFlags[1];         // 0x10548  USERFLAG_* bits; the menus set and read bits by number too
     SponsorSlot aSponsor[11];   // 0x1054C  the sponsorship slots; cleared by the profile setup;

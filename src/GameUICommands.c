@@ -1862,16 +1862,16 @@ static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
                 gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].szName);
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 0) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                        Game_GetCurHoleNum())][0][pArgs[2].i].szName);
+                        Game_GetCurHoleNum())][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].szName);
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 1) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_BEST) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                        Game_GetCurHoleNum())][1][pArgs[2].i].szName);
+                        Game_GetCurHoleNum())][LONGDRIVE_VARIANT_BEST][pArgs[2].i].szName);
         return;
     }
     sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
@@ -1901,14 +1901,14 @@ static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].nValue;
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 0) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
         pResult->i = gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                Game_GetCurHoleNum())][0][pArgs[2].i].nValue;
+                Game_GetCurHoleNum())][LONGDRIVE_VARIANT_TOTAL][pArgs[2].i].nValue;
         return;
     }
-    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == 1) {
+    if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_BEST) {
         pResult->i = gSession.aLongDriveRecords[GameMode22_GetHoleRecordIndex(
-                Game_GetCurHoleNum())][1][pArgs[2].i].nValue;
+                Game_GetCurHoleNum())][LONGDRIVE_VARIANT_BEST][pArgs[2].i].nValue;
         return;
     }
     pResult->i = gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i].nValue;

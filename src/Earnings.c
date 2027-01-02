@@ -2075,13 +2075,13 @@ static s32 HighScoreRecords_GetSkillZoneRecordType(s32 n) {
 }
 
 // The long-drive record table (aLongDriveRecords's second index) of the long-drive contest's setting n
-// (GameMode22 GameMode22_GetVariant): 0 and 1 as they are, anything else 2 (none).
+// (GameMode22_GetVariant): the variants as they are, anything else 2 (none).
 static s32 Earnings_GetLongDriveRecordType(s32 n) {
     switch (n) {
-    case 0:
-        return 0;
-    case 1:
-        return 1;
+    case LONGDRIVE_VARIANT_TOTAL:
+        return LONGDRIVE_VARIANT_TOTAL;
+    case LONGDRIVE_VARIANT_BEST:
+        return LONGDRIVE_VARIANT_BEST;
     default:
         return 2;
     }

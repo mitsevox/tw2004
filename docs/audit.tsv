@@ -38,6 +38,7 @@ FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
 FE_MessageTable.c	open		
 FE_PGATourMessages.c	open		
+FE_TrophyRoom.c	open		
 FEgolferanim.c	open		
 GameAudio.c	open		
 GameEffects.c	open		

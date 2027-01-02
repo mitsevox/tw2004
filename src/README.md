@@ -341,7 +341,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 19 | GameMode_BestBall.c | T6 | two-against-two best ball stroke play |
 | 20 | GameMode_FourBall.c | T7 | two-against-two best ball match play |
 | 21 | GameMode_AlternateShot.c | T7 | two-against-two alternate shot |
-| 22 | GameMode22.c | ours | long-drive contest; also the trophy case's text |
+| 22 | GameMode22.c | ours | long-drive contest |
 | 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
 | 24 | GameModeDriver_RealTimeEvents.c | T6/T7 | real-time events on the calendar (see [Career](#career)) |
 | 25 | GameMode_Battle.c | T7 | two-player match play; the hole's winner takes a club |
@@ -416,6 +416,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | FE_CrAPDB.c | EA | the Create-A-Player database (`'CR_A'`, `'CR_S'`) |
 | FE_CrAPMessages.c | ours | the Create-A-Player screens' message handlers |
 | FE_PGATourMessages.c | EA | the PGA TOUR menus: leaderboard, schedule, wrap-up, wins |
+| FE_TrophyRoom.c | ours | the trophy room: which awards are won, and when; sits just before GameMode22.c |
 | FE_LogoDesign.c | EA | the logo editor, and a logo laid out as a texture |
 
 ### EA UI Studio library
