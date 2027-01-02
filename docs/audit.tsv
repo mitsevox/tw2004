@@ -161,7 +161,7 @@ NGC/EASB/llEASB.c	done	bb89cd68	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
-Physics.c	open		
+Physics.c	done	4093f989	claude-review
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
