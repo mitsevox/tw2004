@@ -278,7 +278,7 @@ less break - the +5% pace is a line error on every breaking putt. (2) The CPU's 
 at the hole that the rehearsal never counted; that only rescues putts that arrive close.
 
 **Update:** `tools/research/putt_sim.py` ports the skid, roll, break, cup
-pull and air physics from `Ball.c` and the CPU's rehearsal from `ai_brain.c`, on a flat tilted
+pull and air physics from `Physics.c` and the CPU's rehearsal from `ai_brain.c`, on a flat tilted
 green. It checks out: on a level green its roll distances match the game's own putt power
 table to within 0.6% (at green-speed setting 2). The only invented part is the
 cup's rim (the real cup is course geometry we have not decoded); the line the ball takes is the
@@ -390,7 +390,7 @@ runs another, or just watches the real ball is the question.
 
 **Where to look:** the sound or effect trigger for the heartbeat (find the sample name in the audio
 banks or a string in `main.dol`), then its callers. Also check the swing states after launch
-(`Swing.c`) and `Ball.c`.
+(`Swing.c`) and `Physics.c`.
 
 **Result (`GM_SimulateBallMovement`):** **confirmed, almost exactly as predicted.** The
 moment the ball is struck (swing state 12 starting), the game copies the launched ball into a

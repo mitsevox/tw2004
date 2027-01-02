@@ -2082,7 +2082,7 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 
 // ---- events, sound, effects ------------------------------------------------------------------
 
-// A sound session's numbers (GameAudio.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
+// A sound session's numbers (AudSession.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
 // AUD_SESSION_COURSE(0) are both 1: only the subsession tells them apart.
 #define AUD_SESSION_FRONT_END   0
 #define AUD_SESSION_ROUND       1           // a round starting, before its first hole is loaded
@@ -2091,9 +2091,8 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 #define AUD_SUBSESSION_ALL      0           // everything: starting one drops bank 0 too
 #define AUD_SUBSESSION_PART     1           // part of it (a hole): starting one keeps bank 0
 
-void Aud_ExitSession(u8 subsessID);         // GameAudio.c
 int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_ReInit; returns 1
-void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitters and the queued sound
+void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the engine and the queued commentary
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
@@ -2107,60 +2106,94 @@ void GameEffects_SetDoubleTime(u8 on, int ePlayerID);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
-    kEventID_BeginHole = 0,
-    kEventID_EndHole = 1,
-    kEventID_RestartHole = 2,       // the pause menu restarts the hole (GameUICommands.c)
-    kEventID_BeginTurn = 3,
-    kEventID_EndTurn = 4,
-    kEventID_EndGame = 5,           // the round is over
-    kEventID_ShotSetup = 6,
-    kEventID_PreSwing = 7,          // the swing state begins, before the backswing
-    kEventID_PracticeSwing = 9,     // a backswing is called off (Swing.c)
-    kEventID_HitBall = 10,
-    kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
-    kEventID_NextClub = 13,         // } the club buttons: one club longer, one shorter
-    kEventID_PrevClub = 14,         // }
+    kEventID_BeginHole = 0,                     // GM_InitForHole; for EVENT_NO_PLAYER
+    kEventID_EndHole = 1,                       // GM_EndOfGolferTurn_HoleFinished
+    kEventID_RestartHole = 2,                   // from the menu
+    kEventID_BeginTurn = 3,                     // a player steps up to the ball (STATEFUNC_PreShotInit)
+    kEventID_EndTurn = 4,                       // GM_EndOfGolferTurn
+    kEventID_EndGame = 5,                       // the game is over, or the lessons are left
+    kEventID_ShotSetup = 6,                     // STATEFUNC_ShotSetupInit
+    kEventID_PreSwing = 7,                      // STATEFUNC_SwingInit
+    kEventID_Delay = 8,                         // never fired
+    kEventID_PracticeSwing = 9,                 // a backswing is given up (Swing.c)
+    kEventID_HitBall = 10,                      // the ball is struck
+    kEventID_SwingDone = 11,                    // the golfer starts to hold a clip's last pose
+    kEventID_BallBounce = 12,                   // never fired
+    kEventID_NextClub = 13,                     // the next club, toward the driver
+    kEventID_PrevClub = 14,                     // toward the putter
     kEventID_NextShotType = 15,
-    kEventID_PrevStance = 16,       // } the trajectory, one higher and one lower; nothing fires them
-    kEventID_NextStance = 17,       // }
-    kEventID_RotateLeft = 18,       // } the aim buttons, every frame they are held
-    kEventID_RotateRight = 19,      // }
-    kEventID_MoveTargetForward = 20,    // }
-    kEventID_MoveTargetBack = 21,   // }
-    kEventID_Idle = 26,             // once a second of game time, from the main loop
-    kEventID_TopOfArc = 28,         // the ball starts to come down
-    kEventID_FirstBounce = 29,
-    kEventID_BallStop = 32,         // in the cup too
-    kEventID_OutOfBounds = 34,      // or in water
-    EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
-    EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
-    kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
-    kEventID_SpinWindowFinished = 43,   // a putt is struck (Swing.c)
-    kEventID_BeganBackswing = 44,       // a human's swing starts
-    kEventID_TappaTappaTappa = 45,      // a press for the power boost
-    kEventID_SpinnaSpinnaSpinna = 46,   // a press for spin on the ball in flight
-    kEventID_BeganDownSwing = 47,       // a human's downswing starts
-    kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
+    kEventID_PrevStance = 16,                   // never fired
+    kEventID_NextStance = 17,                   // never fired
+    kEventID_RotateLeft = 18,
+    kEventID_RotateRight = 19,
+    kEventID_MoveTargetForward = 20,
+    kEventID_MoveTargetBack = 21,
+    kEventID_PlaceBallRotateLeft = 22,          // } the ball is being placed: its point moves left,
+    kEventID_PlaceBallRotateRight = 23,         // } right,
+    kEventID_PlaceBallMoveTargetForward = 24,   // } forward
+    kEventID_PlaceBallMoveTargetBack = 25,      // } or back
+    kEventID_Idle = 26,                         // once a second of game time; for EVENT_NO_PLAYER
+    kEventID_BallMoving = 27,                   // never fired
+    kEventID_TopOfArc = 28,                     // the ball starts to come down
+    kEventID_FirstBounce = 29,                  // the first bounce of a ball in flight on a solid surface
+    kEventID_NonFirstBounce = 30,               // never fired
+    kEventID_LastBounceForSpinna = 31,          // straight after that: the player's spin is used up
+    kEventID_BallStop = 32,                     // the ball has come to rest, in the cup or not
+    kEventID_InHole = 33,                       // the ball is in the cup
+    kEventID_OutOfBounds = 34,                  // the ball is out of bounds or in water
+    kEventID_Collision = 35,                    // the ball hits the ground
+    kEventID_CollisionObject = 36,              // the ball hits a course object
+    kEventID_CollisionTree = 37,                // the ball hits part of a tree; one of the two above follows
+    kEventID_CollisionPin = 38,                 // the ball hits the flagstick
+    kEventID_CollisionActor = 39,               // the ball hits a dynamic object
+    kEventID_BreaklineDone = 40,                // the ball laying a break line has stopped or is at the pin
+    kEventID_BreaklinePassedCup = 41,           // that ball gets no nearer the pin, or has stopped
+    kEventID_PlayerEmotionUpdated = 42,         // the golfer's morph state and the crowd follow the emotion
+    kEventID_SpinWindowFinished = 43,           // a putt is struck
+    kEventID_BeganBackswing = 44,               // a human starts the backswing
+    kEventID_TappaTappaTappa = 45,              // a power boost is tapped in
+    kEventID_SpinnaSpinnaSpinna = 46,           // the spin button is tapped after the hit
+    kEventID_BeganDownSwing = 47,               // the downswing starts
+    kEventID_StartCameraZoom = 48,              // the camera zooms to the aim point
+    kEventID_EndCameraZoom = 49,                // it is there, or the zoom is over
+    kEventID_StartMatrixCam = 50,               // the golfer is frozen at impact
+    kEventID_EndMatrixCam = 51,
+    kEventID_3ShotSwingStarted = 52,            // never fired
+    kEventID_SlowMotionStart = 53,              // half time, or super slow motion at a rate below 1
     kEventID_SlowMotionEnd = 54,
-    kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above
+    kEventID_FastMotionStart = 55,              // double time, or super slow motion at 1 or above
     kEventID_FastMotionEnd = 56,
+    kEventID_StartSuperZoomCam = 57,            // the golfer is frozen at impact
+    kEventID_EndSuperZoomCam = 58,
+    kEventID_SpecialSwingEnded = 59,            // value 1: a special swing is over; 0: there was none (the
+                                                // ball is hit without, or a replay's swing is over)
+    kEventID_BallPredictionDone = 60,           // the look-ahead ball has come to the end of the shot
     kEventID_ScriptedGameBreakerStarted = 61,   // also as a pause of one ends (GameEffects.c)
     kEventID_ScriptedGameBreakerEnd = 62,       // also as it is paused
     kEventID_PredictedGameBreakerStarted = 63,
     kEventID_PredictedGameBreakerEnd = 64,
-    kEventID_LeaderboardDisplay = 65,       // a mode's own scorecard is shown (GameUI.c)
-    EVENT_UNLOCKED_NEW_CHARACTER = 66,
-    EVENT_UNLOCKED_NEW_COURSE = 67,
-    kEventID_ScoreCardDone = 70,            // the end-of-hole scorecard was closed (GameUI.c)
-    kEventID_NewAnimationPlayed = 72,   // a golfer starts a clip (char_state.c); nArg: eIGSkaStates
-    EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
+    kEventID_LeaderboardDisplay = 65,           // a mode's own scorecard is shown; for EVENT_NO_PLAYER
+    kEventID_UnlockedNewCharacter = 66,         // } for the number of the profile
+    kEventID_UnlockedNewCourse = 67,            // }
+    kEventID_SpeedgolfReady = 68,               // the countdown to speed golf starts
+    kEventID_SpeedgolfGo = 69,                  // speed golf starts
+    kEventID_ScoreCardDone = 70,                // the end-of-hole scorecard was closed
+    kEventID_AnimationSkinReset = 71,           // never fired
+    kEventID_NewAnimationPlayed = 72,           // a golfer starts a clip; value: an eIGSkaStates
+    kEventID_EstimatedBallFirstBounce = 73,     // the look-ahead ball hits something for the first time;
+                                                // value: always 1
+    kEventID_FlyByEvent = 74,                   // a flyover of the hole starts
+    kEventID_BallHitDelayed = 75,               // 48 frames after the hit, the ball still moving
+    kEventID_NUMEVENTS = 76
 } EVENTID_e;
 #define EVENT_NO_PLAYER 0xFF    // the player of an event that is no one player's (SitDev_QueueEvent takes
                                 // it as player 0)
-typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   // event.c's table
-// Through the event table gEventHandlers. pData: the ball, a position, or NULL; nArg goes to the
-// handler (the landings: 1 the real ball, else the AI's simulated one; most callers pass -1).
-void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg);
+// A row of event.c's table. position_p: the ball, a position, or NULL. value: for the events of a player's
+// ball (kEventID_HitBall, kEventID_TopOfArc to kEventID_CollisionActor) 1 in play, 0 for a ball that is only
+// simulated (Physics_SetSimulating); for other events -1 or 0, unless the event says more.
+typedef void (*EventHandler)(int PlayerID, EVENTID_e eventID, void* position_p, int value);
+// Runs the event's handler (gEventHandlers) with the same arguments.
+void EVENT_Trigger(int PlayerID, EVENTID_e eventID, void* position_p, int value);
 void EVENT_InitForGame(void);
 void GUI_ClubSelected(void);
 
@@ -2171,10 +2204,21 @@ void Gaud_MoneyAward(void);
 void Gaud_BullsEye(void);
 void Gaud_ScoreInRing(void);
 void Gaud_TargetClosedOut(void);
-void Gaud_InitCrowdReactionSound(int nMusic, int a);
-void Gaud_OnScoreCard(u8 a, u8 b);
-void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
-void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
+// Whether the crowd goes on following the ball after a reaction (Gaud_InitCrowdReactionSound), with its
+// build-up as the ball rolls near the hole.
+typedef enum ECrowdReacSit {
+    CROWD_REACSIT_KEEP_FOLLOWING = 0,   // as a hole starts or the ball is hit
+    CROWD_REACSIT_STOP_FOLLOWING = 1    // any other reaction
+} ECrowdReacSit;
+void Gaud_InitCrowdReactionSound(int varRangeID, ECrowdReacSit sit);
+void Gaud_OnScoreCard(u8 on, u8 bMusic);
+// The two kinds of sound the long-drive contests have (Gaud_LongDriveUi_Play's script).
+enum {
+    LONGDRIVEUI_TRACK = 0,      // a variation set of one of the tracks; Gaud_LongDriveUi_Stop stops it
+    LONGDRIVEUI_STEP = 1        // a step of the stepped sound
+};
+void Gaud_LongDriveUi_Play(s32 script, int track, int range, int loop, int pan);
+void Gaud_LongDriveUi_Stop(s32 script, int track, int range);
 // What a new commentary line does when one is already playing (Gaud_StartComment's mode). The sound
 // engine plays any stream by these modes, the music too.
 typedef enum TCommentPlayMode {
@@ -2183,13 +2227,13 @@ typedef enum TCommentPlayMode {
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
 typedef TCommentPlayMode EStmPlayMode;      // the same modes for any stream (Stm_SetStream)
-void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
+void Gaud_StartComment(u8 playlist, u16 commentID, TCommentPlayMode mode);
 void Gaud_StopComment(void);
-void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
-void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)
-void Gaud_SetMusicLevel(f32 f);                // }
+void Gaud_SetSfxLevel(f32 attn);            // } attn: 0.2 x the option's level
+void Gaud_SetCommentLevel(f32 attn);        // }
+void Gaud_SetMusicLevel(f32 attn);          // }
 void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
-void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
+void Gaud_StartRegularComment(u16 commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bInGamePlay);
 void EASBio_IncrementGamesWon(u32 nCount);

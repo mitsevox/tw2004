@@ -19,6 +19,7 @@
 #include "core/gbacable.h"
 #include "core/goaram.h"
 #include "core/audcontainers.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "core/easb.h"
 #include "game/frontend.h"
@@ -855,7 +856,7 @@ void GO_vRunMainLoop(void) {
             CharacterTex_TextureLoader();
         }
         if (gSession.nGameType == GAMESTATE_STARTUP) {
-            Startup_Update();
+            Startup_Update_Empty();
         } else {
             STATEMAIN_Update();
         }

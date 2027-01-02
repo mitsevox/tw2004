@@ -1037,7 +1037,7 @@ int GameAnalysis_GetSidehillLie(int PlayerID) {
     tempSin = sinf(shotDirection);
     tempCos = cosf(shotDirection);
     vec4flt_Copy3(normalAtBall, tempNormal);
-    Ball_RotatePair(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
+    RotateXY(&tempNormal[2], &tempNormal[0], tempSin, tempCos);
     epsilon = 0.000001f;
     if (tempNormal[1] < epsilon && tempNormal[1] > -epsilon) {
         if (tempNormal[0] < 0.0f) {

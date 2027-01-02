@@ -41,8 +41,8 @@ UNITS = {
 # has build/<version>/gen. fragment file -> (symbol, element size)
 FRAGMENTS = {
     "DiscError_font.inc": ("gDiscErrorFont", 4),      # DiscError.c: the disc-error screens' font
-    "startUp_sound0.inc": ("gBootSoundData0", 1),      # startUp.c: the boot sounds' ADPCM data
-    "startUp_sound1.inc": ("gBootSoundData1", 1),
+    "AudBootSound_sound0.inc": ("gBootSoundData0", 1),  # AudBootSound.c: the boot sounds' ADPCM data
+    "AudBootSound_sound1.inc": ("gBootSoundData1", 1),
 }
 
 SYMBOL_RE = re.compile(

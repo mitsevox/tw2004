@@ -3,9 +3,14 @@ AI_Core.c	done	3e22b808	claude-review
 AnalysisUtilities.c	done	e8add4c9	claude-review
 AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
+AudAram.c	done	9db6be56	claude-review
+AudBootSound.c	done	5bda3a49	claude-review
+AudHwVoice.c	done	8e029210	claude-review
+AudEngine.c	done	53562671	claude-review
 AudLock.c	done	4ed54ddb	claude-review
+AudMic.c	done	53562671	claude-review
 AudReverb.c	done	3f00e6af	claude-review
-Ball.c	open		
+AudSession.c	done	6797a139	claude-review
 BallGlow.c	done	b1ad6664	claude-review
 CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
@@ -156,6 +161,7 @@ NGC/EASB/llEASB.c	done	bb89cd68	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
+Physics.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
@@ -219,7 +225,7 @@ char_skin.c	done	57a8c291	claude-review
 char_state.c	done	0503bd7f	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	done	fa8a22df	claude-review
-event.c	open		
+event.c	done	442d116b	claude-review
 fe_craputils.c	done	9b39ea5d	claude-review
 fe_hints.c	done	cd68114e	claude-review
 fe_stats.c	done	1d600d1f	claude-review
@@ -249,7 +255,7 @@ rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	done	64657b20	claude-review
 ska_shared.c	done	c8969e8d	claude-review
 skalib.c	open		
-startUp.c	open		
+startUp.c	done	e1ff8f7f	claude-review
 stateFunc.c	open		
 statemain.c	done	eee7aafb	claude-review
 uiArc.c	done	b9bfa147	claude-review

@@ -71,7 +71,7 @@ typedef enum ViewPlacement_t {
 
 // A CPU shot's shape, from the authored aim point. The rehearsal compensates each one when it
 // fails: the curves by turning the aim 1 or 2 degrees, the trajectories by 5 yards of distance.
-// High/low pick gTrajLoft's +5 / -5 degrees (EXPERT_ChooseStance).
+// High/low pick gStanceLoft's +5 / -5 degrees (EXPERT_ChooseStance).
 typedef enum ShotShape_t {
     AI_SHOT_SHAPE_NORMAL = 0,
     AI_SHOT_SHAPE_FADE = 1,     // swing path x +0.02
@@ -361,8 +361,8 @@ typedef struct Player {
     u8   gir[18];               // 0x2F6  per hole: a green in regulation (on it in par - 2 strokes
                                 //        or fewer)
     s32  roundEventFlag;        // 0x308  ROUNDEVENT_*, this round (GM_RecordBonusShotStats)
-    u8   hitObstacle;           // 0x30C  the shot hit a course object (event 36, Collision)
-    u8   hitFlag;               // 0x30D  the shot hit the flagstick (event 38, Collision)
+    u8   hitObstacle;           // 0x30C  the shot hit a course object (kEventID_CollisionObject)
+    u8   hitFlag;               // 0x30D  the shot hit the flagstick (kEventID_CollisionPin)
     u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   hitSandThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
     u8   hitSandThisHole;       // 0x310  set from hitSandThisShot after a shot
@@ -375,7 +375,8 @@ typedef struct Player {
     CourseMoneyTracking money;  // 0x314  the round's money by kind (GM_Earnings_AwardMoney)
     // The shot being set up.
     s32  club;                  // 0x354
-    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club AIBrain_SetupShot would pick for each shot kind
+    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club for each shot kind: AIBrain_SetupShot's pick,
+                                //        then the player's (EVENT_NextClub, EVENT_PrevClub)
     f32  direction;             // 0x378  aim angle, radians
     f32  strength;              // 0x37C  0..1 (up to 1.5)
     s32  type;                  // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
@@ -558,7 +559,16 @@ typedef struct GLOBAL_RECORD_t {
 // The sizes of the session's arrays.
 #define NUM_SHIRTS       4      // TCharacterStyle.nShirt
 #define NUM_STYLE_NAMES  6      // TCharacterStyle.aUnreadNames
-#define NUM_MUSIC_ROWS   4      // the lists of EA Trax tracks, one per kind of game mode
+#define NUM_MUSIC_ROWS   4      // the lists of EA Trax tracks, MUSIC_ROW_*
+
+// The music's rows, the lists of EA Trax tracks the options switch on and off (GAME_OPTIONS_t.aRowsOn),
+// by what is being played (SetStreamingContext).
+enum {
+    MUSIC_ROW_FRONT_END = 0,
+    MUSIC_ROW_STANDARD = 1,     // stroke, match, skins, practice, Stableford and the team modes
+    MUSIC_ROW_ARCADE = 2,       // speed golf, stroke play on points, the target games, long drive, battle
+    MUSIC_ROW_OTHER = 3         // the rest: the PGA TOUR season, the ladder, the lessons, ...
+};
 
 #define PIN_SET_NONE (-1)       // GAME_GLOBALS_t.nPinSet: none chosen, every hole uses position 0
 
@@ -641,7 +651,7 @@ typedef struct GAME_OPTIONS_t {
     u8   bSpinEnabled;          // 0x2D
     u8   aTracksOn[NUM_MUSIC_ROWS][TRAX_NUM_TRACKS];   // 0x2E  the track is played in the row
                                 //       (StartBackgroundMusic; front-end messages 310, 311)
-    u8   aRowsOn[NUM_MUSIC_ROWS];   // 0x7A  the row is on (Gaud_SetStreamingContext picks
+    u8   aRowsOn[NUM_MUSIC_ROWS];   // 0x7A  the row is on (SetStreamingContext picks
                                 //       the row by game mode)
     u8   bEATraxOption;         // 0x7E  } only the EA Trax menu messages set and read them
     u8   unk7F;
@@ -987,8 +997,8 @@ typedef struct GameState {
                                 //        checked for this frame (GM_CheckControllerPulled)
     u8   (*pfnOKToShoot)(int nPlayer);  // 0x238  nonzero (the default): the pre-shot state may
                                 //        go on to the shot setup (STATEFUNC_PreShotUpdate)
-    void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball hit something (event.c, ball events
-                                //        35..38)
+    void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball in play hit something (event.c,
+                                //        kEventID_Collision to kEventID_CollisionPin)
     s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns an
                                 //        effect to play too (CollisionEffect_t)
     void (*pfnCheckShotAwards)(int nPlayer);    // 0x244  a shot is over, in bounds

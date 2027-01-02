@@ -262,7 +262,7 @@ void GameModeSkillZoneBase_SetupBonusBall(int PlayerID) {
         }
     }
     if (commentID != -1) {
-        GameModeSkillZoneBase_PlayComment((u16)commentID, COMMENT_PLAY_NEXT);
+        GameModeSkillZoneBase_PlayComment(commentID, COMMENT_PLAY_NEXT);
     }
 }
 
@@ -351,7 +351,7 @@ s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
 
 // Plays a line of the target games' commentary, unless one is already playing.
 void GameModeSkillZoneBase_StartComment(s32 commentID) {
-    GameModeSkillZoneBase_PlayComment((commentID & 0xFFFF), COMMENT_PLAY_IF_IDLE);
+    GameModeSkillZoneBase_PlayComment(commentID, COMMENT_PLAY_IF_IDLE);
 }
 
 // Modes 13, 16 and 17 call these two once a shot is scored.
@@ -429,6 +429,6 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nActorId) {
     return 4;
 }
 
-void GameModeSkillZoneBase_PlayComment(s32 commentID, TCommentPlayMode mode) {
+void GameModeSkillZoneBase_PlayComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(7, commentID, mode);
 }
