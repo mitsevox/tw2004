@@ -304,7 +304,7 @@ f32  GM_Earnings_GetCourseModifier(void);
 int  GM_Earnings_ComputeTOURCardModifiers(int bonus, int PlayerID, CourseMoneyTracking* tracking);
 u8   GM_Earnings_AwardTrophyBall(int winner, TrophyBall_t ball);    // whether the winner did not have it yet
 s32  EarningsManager_GetEndOfShotTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted);
-s32  EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted);    // ball is not used
+s32  EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, PhysicsBall_t* ball, u8 predicted);  // ball unused
 u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t PlayerID, Award* pAward);   // whether it was not won before
 // How many places in the records the ball takes. With setrecord they are entered.
 int  HighScoreRecords_GetEndOfShotRecord(int PlayerID, PhysicsBall_t* ball, int setrecord, u8 predicted,

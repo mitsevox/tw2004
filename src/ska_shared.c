@@ -61,9 +61,9 @@ u8  gbSKALeftHanded;
 // Poses pPose from a clip at fTime, blending the frames before and after it. The bones it sets are
 // marked in the pose's bit arrays, and in aBits too when that is not NULL. The character keeps the last
 // few frames decoded, so a frame is only decoded when none of them is it. When fTime reaches the tag in
-// Character.nClampTag the pose is held at the tag's time, once: that shows the exact moment the club
+// TCharacter.nClampTag the pose is held at the tag's time, once: that shows the exact moment the club
 // meets the ball.
-void SKA_Update(Character* pChar, TSkeletonAnimation* pSKA, TSkeletonState* pPose, u32* aBits, f32 fTime) {
+void SKA_Update(TCharacter* pChar, TSkeletonAnimation* pSKA, TSkeletonState* pPose, u32* aBits, f32 fTime) {
     u16* pKeys;
     f32 (*pFixedRot)[4];
     ClipTrack* pTrack;
@@ -524,7 +524,7 @@ static void SKA_SwapTracks(ClipTrack* pTracks, int nTracks) {
     ByteSwap_Records(&pSrc, &pDest, aTrack, 4, nTracks);
 }
 
-// Byte-swaps the clip at pData and everything after it in place. AnimLib_MergeOverlay then copies the
+// Byte-swaps the clip at pData and everything after it in place. SKALIB_LoadSacClips then copies the
 // clip out piece by piece, part of it to ARAM, so this points the clip only at the pieces that needs, and
 // SKA_PatchMemory finishes the copy.
 void SKA_SwapClip(u8* pData) {

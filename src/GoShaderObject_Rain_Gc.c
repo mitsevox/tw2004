@@ -233,7 +233,7 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int nU
     f32 fSize;
 
     pCamera = RC_spGetCurrentRenderCtx();
-    pLens = Camera_GetCurrentLens();
+    pLens = RC_spGetCurrentRenderCtxCamera();
     pData = &pRain->data;
     nView = gpRainBufferMgr->nView;
     nFrame = gpRainBufferMgr->nFrame;

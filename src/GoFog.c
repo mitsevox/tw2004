@@ -18,7 +18,7 @@ static asm void LLMath_Interpolate(register f32* A, register f32* B, register f3
 // comes out 0..255 for the renderer.
 void FG_BlendFogForCamera(void) {
     FG_SFogEnvironment* pFog = gpFogEnvironment;
-    CA_SCamera* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = RC_spGetCurrentRenderCtxCamera();
     f32 fX;
     f32 fZ;
     f32 fLengthSquared;
@@ -68,7 +68,7 @@ void FG_BlendFogForCamera(void) {
         fFraction = (fAngle - 1.5f * PI) * (2.0f / PI);
     }
     LLMath_Interpolate(pFrom, pTo, fFraction, pFog->vCurrent);
-    Vec3_Scale(255.0f, pFog->vCurrent, pFog->vCurrent);
+    LLMath_Scale3(255.0f, pFog->vCurrent, pFog->vCurrent);
 }
 
 // The default fog: the same gray and distance in every direction, no rotation.

@@ -771,12 +771,12 @@ static u8 Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, 
     mySinCos(shotAngle, &sinHeading, &cosHeading);
     if (shotTypeID == SHOT_TYPE_PUTT_e || clubID == CLUB_PUTTER_e) {
         shotVelocity *= 7.2f;
-        Vec3_Scale(shotVelocity, strokeDirection, ClubStroke);
+        LLMath_Scale3(shotVelocity, strokeDirection, ClubStroke);
         RotateXY(&ClubStroke[0], &ClubStroke[2], sinHeading, cosHeading);
         LLMath_Normalize3(surfaceNormal, surfaceNormal);
         LLMath_AddScale3(ClubStroke, surfaceNormal, -LLMath_DotProduct3(ClubStroke, surfaceNormal),
                          linearVelocity);
-        Vec3_Scale(1.8f, linearVelocity, linearVelocity);
+        LLMath_Scale3(1.8f, linearVelocity, linearVelocity);
         angularVelocity[0] = 0.0f;
         angularVelocity[1] = 0.0f;
         angularVelocity[2] = 0.0f;
@@ -796,7 +796,7 @@ static u8 Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, 
             mySinCos(fUphillAngle, &fSinUphill, &fCosUphill);
             RotateXY(&ClubStroke[2], &ClubStroke[1], fSinUphill, fCosUphill);
         }
-        Vec3_Scale(shotVelocity, ClubStroke, ClubStroke);
+        LLMath_Scale3(shotVelocity, ClubStroke, ClubStroke);
         if (shotTypeID == SHOT_TYPE_FLOP_e) {
             mySinCos(DEG(42.0f), &fSinLoft, &fCosLoft);
             RotateXY(&ClubStroke[2], &ClubStroke[1], fSinLoft, fCosLoft);
@@ -832,7 +832,7 @@ static u8 Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, 
         }
         LLMath_DotMul3(ClubStroke, ClubFace, Vn);
         LLMath_Subtract3(ClubStroke, Vn, Vt);
-        Vec3_Scale(1.0f - 0.9f, Vt, Vf);
+        LLMath_Scale3(1.0f - 0.9f, Vt, Vf);
         nLie = pBall->lie;
         switch (nLie) {
         case LIE_SAND_HIGH_e:
@@ -868,7 +868,7 @@ static u8 Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, 
             adjustedImpactScale -= 0.1f;
         }
         LLMath_Add3(Vn, Vf, Vn);
-        Vec3_Scale(adjustedImpactScale, Vn, linearVelocity);
+        LLMath_Scale3(adjustedImpactScale, Vn, linearVelocity);
         adjustedImpactScale = gClubSpin[clubID] * gShotTypeSpinScale[shotTypeID];
         adjustedImpactScale *= 0.85f;
         adjustedImpactSpinScale = 1.1904762f * (adjustedImpactScale * adjustedImpactSpinScale);
@@ -877,8 +877,8 @@ static u8 Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, 
             mySinCos(0.9f * sideHillAngle, &sideHillSin, &sideHillCos);
             RotateXY(&ClubFace[0], &ClubFace[1], sideHillSin, sideHillCos);
         }
-        vec4flt_CrossProduct(Vt, ClubFace, angularVelocity);
-        Vec3_Scale(adjustedImpactSpinScale, angularVelocity, angularVelocity);
+        LLMath_CrossProduct3W0(Vt, ClubFace, angularVelocity);
+        LLMath_Scale3(adjustedImpactSpinScale, angularVelocity, angularVelocity);
         RotateXY(&linearVelocity[0], &linearVelocity[2], sinHeading, cosHeading);
         RotateXY(&angularVelocity[0], &angularVelocity[2], sinHeading, cosHeading);
     }
@@ -892,7 +892,7 @@ void Physics_ThrowBall(PhysicsBall_t* pBall, f32 speed, f32* direction, f32* ini
     LLMath_CopyVec(initialLocation, pBall->initialShotPosition);
     LLMath_CopyVec(initialLocation, pBall->location);
     LLMath_CopyVec(initialLocation, pBall->lastLocation);
-    Vec3_Scale(MPH(speed), direction, pBall->linearVelocity);
+    LLMath_Scale3(MPH(speed), direction, pBall->linearVelocity);
     pBall->angularVelocity[0] = 0.0f;
     pBall->angularVelocity[1] = 0.0f;
     pBall->angularVelocity[2] = 0.0f;
@@ -993,7 +993,7 @@ static void Physics_BallFlying(PhysicsBall_t* pBall, f32 deltaTime) {
         if (ballAltitude < 0.0f) {
             ballAltitude = 0.0f;
         }
-        Vec3_Scale(0.75f * (ballAltitude / FEET(25.0f)) + 0.25f, tWind, tWind);
+        LLMath_Scale3(0.75f * (ballAltitude / FEET(25.0f)) + 0.25f, tWind, tWind);
     }
     LLMath_AddScale3(pBall->linearVelocity, tWind, -MPH_TO_INCHES_A_TICK(0.65f), Ve);
     fSpeed2 = LLMath_LengthSquared3(Ve);
@@ -1007,13 +1007,13 @@ static void Physics_BallFlying(PhysicsBall_t* pBall, f32 deltaTime) {
     } else {
         drag = 0.0f;
     }
-    Vec3_Scale(drag, Ve, Ad);
+    LLMath_Scale3(drag, Ve, Ad);
     lift = fSpeed2 * (AIR_FORCE_SCALE
                       * Physics_CalcAirCoefficient(0.0847342834f, 0.0407094695f, -0.000628289126f,
                                                    -0.000201047602f, fSpin, fSpeed));
-    vec4flt_CrossProduct(pBall->angularVelocity, Ve, Ld);
+    LLMath_CrossProduct3W0(pBall->angularVelocity, Ve, Ld);
     fLen = Math_Sqrt(LLMath_LengthSquared3(Ld));
-    Vec3_Scale(fLen != 0.0f ? lift / fLen : 0.0f, Ld, Al);
+    LLMath_Scale3(fLen != 0.0f ? lift / fLen : 0.0f, Ld, Al);
     LLMath_Add3(Ad, Al, Al);
     Al[1] -= BALL_GRAVITY;
     if (!gbSimulating || gbSimFullCup) {
@@ -1038,7 +1038,8 @@ static void Physics_BallFlying(PhysicsBall_t* pBall, f32 deltaTime) {
     } else {
         fExtra = 0.0f;
     }
-    Vec3_Scale(1.0f - deltaTime * (0.003f * (1.0f + fExtra)), pBall->angularVelocity, pBall->angularVelocity);
+    LLMath_Scale3(1.0f - deltaTime * (0.003f * (1.0f + fExtra)), pBall->angularVelocity,
+                  pBall->angularVelocity);
 }
 
 // The player a ball belongs to, PHANTOM_SLOT for a ball with none.
@@ -1135,7 +1136,7 @@ static void Physics_BallRollingandSlipping(PhysicsBall_t* pBall, f32 deltaTime) 
     LLMath_AddScale3(pBall->linearVelocity, surfaceNormal,
                      -LLMath_DotProduct3(pBall->linearVelocity, surfaceNormal), T);
     LLMath_Normalize3(T, Nt);
-    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->linearVelocity)), Nt, pBall->linearVelocity);
+    LLMath_Scale3(Math_Sqrt(LLMath_LengthSquared3(pBall->linearVelocity)), Nt, pBall->linearVelocity);
     fFriction = 1.5f * (pSurfaceInfo->transKinetic * (-BALL_GRAVITY * surfaceNormal[1]));
     if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e) {
         fFriction *= 2.0f - gGreenSpeedScale[gGreenSpeedSetting];
@@ -1151,8 +1152,8 @@ static void Physics_BallRollingandSlipping(PhysicsBall_t* pBall, f32 deltaTime) 
         fFriction *= 2.0f - gTurfSpeedScale[gTurfSetting];
     }
     fFriction = (2.5f / REAL_BALL_RADIUS) * fFriction;   // the spin it gives a solid ball
-    vec4flt_CrossProduct(Nt, surfaceNormal, Aa);
-    Vec3_Scale(fFriction, Aa, Aa);
+    LLMath_CrossProduct3W0(Nt, surfaceNormal, Aa);
+    LLMath_Scale3(fFriction, Aa, Aa);
     LLMath_AddScale3(pBall->linearVelocity, Ac, deltaTime, pBall->linearVelocity);
     LLMath_AddScale3(pBall->angularVelocity, Aa, deltaTime, pBall->angularVelocity);
     deltaTime = Math_Sqrt(LLMath_LengthSquared3(pBall->linearVelocity));   // the tick is done: now the speed
@@ -1220,7 +1221,7 @@ static f32 Physics_HandleCollision(PhysicsBall_t* pBall, f32* surfaceNormal, TGD
     // rolls the ball at 10 mph, or at its ground speed when that is 18 mph or more.
     pBall->collideCount++;
     if (pSurfaceInfo->lieID == SURFCLASS_WATER_e || pSurfaceInfo->lieID == SURFCLASS_WATER_OOB_e) {
-        Vec3_Scale(0.25f, pBall->angularVelocity, pBall->angularVelocity);
+        LLMath_Scale3(0.25f, pBall->angularVelocity, pBall->angularVelocity);
     } else {
         fRimX = REAL_BALL_RADIUS * pBall->angularVelocity[0];
         fRimZ = REAL_BALL_RADIUS * pBall->angularVelocity[2];
@@ -1231,11 +1232,11 @@ static f32 Physics_HandleCollision(PhysicsBall_t* pBall, f32* surfaceNormal, TGD
                                  + pBall->linearVelocity[2] * pBall->linearVelocity[2]);
         if (fGroundSpeed < MPH_TO_INCHES_A_TICK(18.0f)) {
             if (fRimSpeed > MPH_TO_INCHES_A_TICK(10.0f)) {
-                Vec3_Scale(MPH_TO_INCHES_A_TICK(10.0f) / fRimSpeed, pBall->angularVelocity,
-                           pBall->angularVelocity);
+                LLMath_Scale3(MPH_TO_INCHES_A_TICK(10.0f) / fRimSpeed, pBall->angularVelocity,
+                              pBall->angularVelocity);
             }
         } else if (fRimSpeed > fGroundSpeed) {
-            Vec3_Scale(fGroundSpeed / fRimSpeed, pBall->angularVelocity, pBall->angularVelocity);
+            LLMath_Scale3(fGroundSpeed / fRimSpeed, pBall->angularVelocity, pBall->angularVelocity);
         }
     }
 
@@ -1288,8 +1289,8 @@ static f32 Physics_HandleCollision(PhysicsBall_t* pBall, f32* surfaceNormal, TGD
     LLMath_Normalize3(surfaceNormal, surfaceNormal);
 
     // The slide at the point of contact.
-    Vec3_Scale(-REAL_BALL_RADIUS, surfaceNormal, R);
-    vec4flt_CrossProduct(pBall->angularVelocity, R, Vc);
+    LLMath_Scale3(-REAL_BALL_RADIUS, surfaceNormal, R);
+    LLMath_CrossProduct3W0(pBall->angularVelocity, R, Vc);
     LLMath_Add3(Vc, pBall->linearVelocity, Vc);
     LLMath_AddScale3(Vc, surfaceNormal, -LLMath_DotProduct3(Vc, surfaceNormal), Vt);
     if (LLMath_LengthSquared3(Vt) != 0.0f) {
@@ -1401,7 +1402,7 @@ static f32 Physics_HandleCollision(PhysicsBall_t* pBall, f32* surfaceNormal, TGD
         pBall->angularVelocity[2] =
             (2.5f / REAL_BALL_RADIUS / BALL_MASS) * Pnt[0] + pBall->angularVelocity[2];
     } else {
-        Vec3_Scale(1.0f + restitution, pBall->angularVelocity, pBall->angularVelocity);
+        LLMath_Scale3(1.0f + restitution, pBall->angularVelocity, pBall->angularVelocity);
     }
     if (pSurfaceInfo->lieID == SURFCLASS_ROUGH_e || pSurfaceInfo->lieID == SURFCLASS_THICK_ROUGH_e) {
         if (pSurfaceInfo->lieID == SURFCLASS_ROUGH_e) {
@@ -1409,8 +1410,8 @@ static f32 Physics_HandleCollision(PhysicsBall_t* pBall, f32* surfaceNormal, TGD
         } else {
             fKeep = 0.6f;
         }
-        Vec3_Scale(fKeep, pBall->linearVelocity, pBall->linearVelocity);
-        Vec3_Scale(fKeep, pBall->angularVelocity, pBall->angularVelocity);
+        LLMath_Scale3(fKeep, pBall->linearVelocity, pBall->linearVelocity);
+        LLMath_Scale3(fKeep, pBall->angularVelocity, pBall->angularVelocity);
     }
 
     // Little bounce left: the ball rolls. On turf that is not soaked, more than 63 yd from where it was
@@ -2158,11 +2159,11 @@ static void Physics_BallRolling(PhysicsBall_t* pBall, f32 deltaTime) {
     LLMath_AddScale3(pBall->linearVelocity, surfaceNormal,
                      -LLMath_DotProduct3(pBall->linearVelocity, surfaceNormal), T);
     LLMath_Normalize3(T, Nt);
-    Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(pBall->linearVelocity)), Nt, pBall->linearVelocity);
+    LLMath_Scale3(Math_Sqrt(LLMath_LengthSquared3(pBall->linearVelocity)), Nt, pBall->linearVelocity);
 
     // The torque of the ball's weight about the point it rolls on, its part along the path, and how far
     // that turns the spin, and the path with it, in a tick. The turn is made once, whatever deltaTime is.
-    Vec3_Scale(-REAL_BALL_RADIUS, surfaceNormal, R);
+    LLMath_Scale3(-REAL_BALL_RADIUS, surfaceNormal, R);
     torqueX = -(BALL_MASS * BALL_GRAVITY) * R[2];
     torqueZ = (BALL_MASS * BALL_GRAVITY) * R[0];
     fTorque = Math_Sqrt(torqueX * torqueX + torqueZ * torqueZ);
@@ -2174,8 +2175,8 @@ static void Physics_BallRolling(PhysicsBall_t* pBall, f32 deltaTime) {
         if (pSurfaceInfo->lieID == SURFCLASS_GREEN_e) {
             fTorque *= 0.6f;
         }
-        vec4flt_CrossProduct(pBall->linearVelocity, R, pBall->angularVelocity);
-        Vec3_Scale(1.0f / REAL_BALL_RADIUS_SQUARED, pBall->angularVelocity, pBall->angularVelocity);
+        LLMath_CrossProduct3W0(pBall->linearVelocity, R, pBall->angularVelocity);
+        LLMath_Scale3(1.0f / REAL_BALL_RADIUS_SQUARED, pBall->angularVelocity, pBall->angularVelocity);
         fMomentum = BALL_INERTIA * (f32)Math_Sqrt(LLMath_LengthSquared3(pBall->angularVelocity));
         precessionMag = 0.0f;
         if (precessionMag != fMomentum) {
@@ -2215,7 +2216,7 @@ static void Physics_BallRolling(PhysicsBall_t* pBall, f32 deltaTime) {
     }
 
     // Gravity along the path: 5/7 of it moves a ball that rolls, the rest spins it.
-    Vec3_Scale(-((5.0f / 7.0f) * (BALL_GRAVITY * Nt[1])), Nt, Ac);
+    LLMath_Scale3(-((5.0f / 7.0f) * (BALL_GRAVITY * Nt[1])), Nt, Ac);
     LLMath_AddScale3(pBall->linearVelocity, Ac, deltaTime, pBall->linearVelocity);
     if (!gbSimulating || gbSimFullCup) {
         Physics_ApplySuperSucka(pBall, deltaTime);

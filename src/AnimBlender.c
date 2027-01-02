@@ -176,7 +176,7 @@ void SKABlendData_Shutdown(TSKABlendData** ppNode, u8 bFreeAnims) {
 // blender has room for two children: when it has both, they move into a new blender that is a copy of
 // *ppNode, blend function and bFreeASAP too; the copy becomes its first child and pNew its second. pChar,
 // when given, is who a new channel's pose starts out as.
-void SKABlender_AddBlenderData(Character* pChar, TSKABlendData* pNew, TSKABlendData** ppNode,
+void SKABlender_AddBlenderData(TCharacter* pChar, TSKABlendData* pNew, TSKABlendData** ppNode,
                                TSKABlendInfo* pInfo, SKABlendFn pfnBlend, int bFreeASAP) {
     s32 iFreeNode = 0;
     u8 bFree = 0;
@@ -316,7 +316,7 @@ void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeigh
 
 // Poses the blender pNode, and everything under it, at fTime on its player's clock. Children that have
 // ended are given back on the way, if they may be and another is playing.
-void SKABlender_Update(Character* pChar, TSKABlendData* pNode, TSkeleton* pModel, f32 fTime) {
+void SKABlender_Update(TCharacter* pChar, TSKABlendData* pNode, TSkeleton* pModel, f32 fTime) {
     int nChannel;
     s32 i;
     TSKABlendData* pChild0;
@@ -676,7 +676,7 @@ void SKATime_Update(TSKATime* pTime, TSKABlendData* pBlender, f32 dt) {
 // Keeps a golfer who is holding the end of an animation from standing stock still: its time drifts back
 // from where it stopped (fIdleCenter) and forward again, in an uneven wave. The putter sways furthest,
 // except for a tap-in.
-void SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pTime, TSKABlendData* pBlender, f32 dt) {
+void SKATime_Idle(TCharacter* pChar, int nPlayer, TSKATime* pTime, TSKABlendData* pBlender, f32 dt) {
     f32 smoothRand;
     f32 fDelta;
 
@@ -797,7 +797,8 @@ static int SKABlender_NumSKAsInBlender(TSKABlendData* pNode) {
     return numBlends;
 }
 
-// Whether the tree pNode plays the clip pClip. The animation stream asks before it lets a clip go.
+// Whether the tree pNode plays the clip pClip. Only the animation stream would ask (AnimStream.c),
+// and it is always off.
 u8 SKABlender_HasClip(TSKABlendData* pNode, void* pClip) {
     int i;
     TSKABlendData* pChild;

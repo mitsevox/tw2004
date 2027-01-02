@@ -125,8 +125,8 @@ static void ActAnimal_SetWorldMatrix(DynObjAnimal* pAnimal, f32 fTime) {
         pAnimal->base.obj.mRotation[0][3] = 0.0f;
         LLMath_Normalize3(pAnimal->base.obj.mRotation[0], pAnimal->base.obj.mRotation[0]);
     }
-    vec4flt_CrossProduct(pAnimal->base.obj.mRotation[2], pAnimal->base.obj.mRotation[0],
-                         pAnimal->base.obj.mRotation[1]);
+    LLMath_CrossProduct3W0(pAnimal->base.obj.mRotation[2], pAnimal->base.obj.mRotation[0],
+                           pAnimal->base.obj.mRotation[1]);
 
     // the spin slows by a full turn a second each second, down to ANIMAL_MIN_SPIN_SPEED either way, and
     // stops once it is that slow and the angle is under 6 degrees or within 3 of 180

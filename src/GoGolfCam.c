@@ -18,7 +18,7 @@
 static void     LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 static void     LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 static void     LLMath_Negate3(const f32* src, f32* dest);
-static f32      GolfCam_GetBlendTagTime(Character* pChar, u64 tag);
+static f32      GolfCam_GetBlendTagTime(TCharacter* pChar, u64 tag);
 static void     GolfCamera_ChooseReactionCam(CameraController_t* pCameraController, int ePlayerID,
                                              int nUnreadEvent);
 static void     GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pCameraController, int ePlayerID);
@@ -212,7 +212,7 @@ void GolfCamera_InitZoomToAimCamera(CameraController_t* pCameraController, int e
         }
         LLMath_Subtract3(targetPos, pCameraOrigin, originToTarget);
         originToTargetDist = Math_Sqrt(LLMath_LengthSquared3(originToTarget));
-        Vec3_Scale(originToTargetDist, originToLook, originToLook);
+        LLMath_Scale3(originToTargetDist, originToLook, originToLook);
         LLMath_Add3(pCameraOrigin, originToLook, pCameraLookPoint);
     }
     EVENT_Trigger(ePlayerID, kEventID_StartCameraZoom, NULL, -1);
@@ -286,7 +286,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, in
             LLMath_Normalize3(posToCam, posToCam);
         }
         camToPosDist /= gpCamTuning->fZoomToAimLag;
-        Vec3_Scale(camToPosDist, posToCam, posToCam);
+        LLMath_Scale3(camToPosDist, posToCam, posToCam);
         LLMath_Add3(pCameraOrigin, posToCam, pCameraOrigin);
         curDist = 0.0f;
     } else if (curDist > gpCamTuning->fZoomArriveDist && LLMath_DotProduct3(position, playerToEndPos) > 0.0f
@@ -313,7 +313,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, in
         if (position[0] != 0.0f || position[1] != 0.0f || position[2] != 0.0f) {
             LLMath_Normalize3(position, position);
         }
-        Vec3_Scale(zoomAmount, position, position);
+        LLMath_Scale3(zoomAmount, position, position);
         LLMath_Add3(position, pCameraOrigin, pCameraOrigin);
         blurAmount = gpCamTuning->fZoomBlur * (1.0f - fBaseSpeed / zoomSpeed);
         if (blurAmount < 0.0f) {
@@ -384,7 +384,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, in
     if (pCameraController->script.fModeProgress >= 1.0f) {
         flatDist = 1.0f + gpCamTuning->fZoomToAimBack;
         flatDist *= 1.0f
-                / Camera_GetLensFovScale(
+                / CA_fGetCameraFieldOfViewRatio(
                         RC_spGetRenderCtxCamera(
                                 ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])));
     } else {
@@ -501,7 +501,7 @@ void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pCameraController, 
             }
             LLMath_Subtract3(targetPos, pCameraOrigin, originToTarget);
             originToTargetDist = Math_Sqrt(LLMath_LengthSquared3(originToTarget));
-            Vec3_Scale(originToTargetDist, originToLook, originToLook);
+            LLMath_Scale3(originToTargetDist, originToLook, originToLook);
             LLMath_Add3(pCameraOrigin, originToLook, pCameraLookPoint);
         }
         EVENT_Trigger(ePlayerID, kEventID_StartCameraZoom, NULL, -1);
@@ -579,7 +579,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraControlle
         pCam =
                 RC_spGetRenderCtxCamera(
                         ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0]));
-        fZoomHeight *= 1.0f / Camera_GetLensFovScale(pCam);
+        fZoomHeight *= 1.0f / CA_fGetCameraFieldOfViewRatio(pCam);
         // high enough to see the pin (up to 20 from the target) through the lens
         currentCup = Game_CurrentPinSet();
         LLMath_Subtract3(&pTerrainGameData->pin[currentCup].x, targetPos, cupToAim);
@@ -599,7 +599,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraControlle
                 LLMath_Normalize3(posToCam, posToCam);
             }
             camToPosDist /= gpCamTuning->fGreenZoomLag;
-            Vec3_Scale(camToPosDist, posToCam, posToCam);
+            LLMath_Scale3(camToPosDist, posToCam, posToCam);
             LLMath_Add3(pCameraOrigin, posToCam, pCameraOrigin);
             if (pCameraOrigin[1] < pCameraController->customShot.fMinHeight + fZoomHeight) {
                 pCameraOrigin[1] += gpCamTuning->fGreenZoomHeightStep;
@@ -646,7 +646,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraControlle
             if (position[0] != 0.0f || position[1] != 0.0f || position[2] != 0.0f) {
                 LLMath_Normalize3(position, position);
             }
-            Vec3_Scale(zoomAmount, position, position);
+            LLMath_Scale3(zoomAmount, position, position);
             LLMath_Add3(position, pCameraOrigin, pCameraOrigin);
             blurAmount = gpCamTuning->fZoomBlur * (1.0f - fBaseSpeed / zoomSpeed);
             if (blurAmount < 0.0f) {
@@ -1305,7 +1305,7 @@ void GolfCamera_ProcessGreenRollCamera(CameraController_t* pCameraController, in
                 LLMath_Normalize3(cupToBall, cupToBall);
             }
             fMoveLeft = 1.0f - pCameraController->script.fCamTime / fMoveTime;
-            Vec3_Scale(fStartDist * (fMoveLeft * fMoveLeft), cupToBall, cupToBall);
+            LLMath_Scale3(fStartDist * (fMoveLeft * fMoveLeft), cupToBall, cupToBall);
             LLMath_Add3(cupToBall, gPlayers[ePlayerID].estimatedBall.location, pCameraOrigin);
         } else {
             vec4flt_Copy3(gPlayers[ePlayerID].estimatedBall.location, pCameraOrigin);
@@ -2085,7 +2085,7 @@ void GolfCamera_InitBallFlightCamera(CameraController_t* pCameraController, int 
         endLie = SURFCLASS_FAIRWAY_e;
         LLMath_Subtract3(gPlayers[ePlayerID].targetPos, gPlayers[ePlayerID].Pos, shotDirection);
         LLMath_Normalize3(shotDirection, shotDirection);
-        Vec3_Scale(shotDist, shotDirection, shotDirection);
+        LLMath_Scale3(shotDist, shotDirection, shotDirection);
         LLMath_Add3(shotDirection, gPlayers[ePlayerID].Pos, pCameraController->script.vLandingEstimate);
     }
     if (pCameraController->pSequence != NULL && pCameraController->pSequence->nStateType == CAMSTATE_SWING
@@ -2858,7 +2858,7 @@ void GolfCamera_ProcessGolferBoneCamera(CameraController_t* pCameraController, i
     boneMatrix = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD);
     LLMath_CopyVec(boneMatrix[3], pCameraLookPoint);
     LLMath_AddScale3(pCameraLookPoint, boneMatrix[1], 0.1f, pCameraLookPoint);
-    Vec3_Scale(0.5f, boneMatrix[2], pCameraOrigin);
+    LLMath_Scale3(0.5f, boneMatrix[2], pCameraOrigin);
     LLMath_Add3(boneMatrix[3], pCameraOrigin, pCameraOrigin);
     LLMath_AddScale3(pCameraOrigin, boneMatrix[1], 0.1f, pCameraOrigin);
     pCameraOrigin[3] = 1.0f;
@@ -2898,7 +2898,7 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pCameraContro
     if (playerToAim[0] != 0.0f || playerToAim[1] != 0.0f || playerToAim[2] != 0.0f) {
         LLMath_Normalize3(playerToAim, playerToAim);
     }
-    Vec3_Scale(pCameraController->customShot.fDist, playerToAim, playerToAimScaled);
+    LLMath_Scale3(pCameraController->customShot.fDist, playerToAim, playerToAimScaled);
     LLMath_Add3(pPlayerPos, playerToAimScaled, startingPosition);
     startingPosition[0] += pCameraController->customShot.fSideOffset
             * -LLMath_DotProduct3(playerToAim, zVector);
@@ -2916,7 +2916,7 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pCameraContro
         zoomToAimDist = gpCamTuning->fZoomToAimPuttBack;
     }
     zoomToAimDist *= 1.0f
-            / Camera_GetLensFovScale(
+            / CA_fGetCameraFieldOfViewRatio(
                     RC_spGetRenderCtxCamera(
                             ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])));
     if (zoomToAimDist + gpCamTuning->fZoomToAimNearRange > playerToAimDist
@@ -3253,7 +3253,7 @@ static void GolfCamera_ClampLookAngle(f32* origin, f32* target, f32* newTarget) 
         rotateLookBy = angle - maxDownAngle;
     }
     if (boClampLookAngle) {
-        vec4flt_CrossProduct(lookVectNormalized, xzVectNormalized, rotationAxis);
+        LLMath_CrossProduct3W0(lookVectNormalized, xzVectNormalized, rotationAxis);
         if (rotationAxis[0] != 0.0f || rotationAxis[1] != 0.0f || rotationAxis[2] != 0.0f) {
             LLMath_Normalize3(rotationAxis, rotationAxis);
         }
@@ -3274,7 +3274,7 @@ static int GolfCamera_LimitPositionChange(f32* fromPos, f32* toPos, f32* newToPo
     LLMath_Subtract3(toPos, fromPos, diff);
     dist = Math_Sqrt(LLMath_LengthSquared3(diff));
     if (dist > maxDist && dist > 1e-6f) {
-        Vec3_Scale(maxDist / dist, diff, scaledDiff);
+        LLMath_Scale3(maxDist / dist, diff, scaledDiff);
         LLMath_Add3(fromPos, scaledDiff, newToPos);
         retValue = 1;
     } else {
@@ -4444,7 +4444,7 @@ static asm void LLMath_Negate3(register const f32* src, register f32* dest) {
 }
 
 // A tag's time in the character's blend tree (0 without a character).
-static f32 GolfCam_GetBlendTagTime(Character* pChar, u64 tag) {
+static f32 GolfCam_GetBlendTagTime(TCharacter* pChar, u64 tag) {
     if (pChar == NULL) {
         return 0.0f;
     }

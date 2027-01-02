@@ -63,7 +63,7 @@ void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void) {
 // Picks the target a player aims at, one past the last being the first. The hole's pin and flag move
 // to it.
 void GameModeSkillZoneBase_SetCup(int PlayerID, s8 cupID) {
-    Character* pFlagModel;
+    TCharacter* pFlagModel;
     gPlayers[PlayerID].currentCup = cupID % gSkillZoneNumCups;
     LLMath_CopyVec(gSkillZoneCups[gPlayers[PlayerID].currentCup], &Ter_GetTGD()->pin[0].x);
     pFlagModel = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);

@@ -311,7 +311,7 @@ static void Grass_AimTopCamera(void) {
     f32 fX;
     f32 fZ;
 
-    Camera_GetCurrentLens();
+    RC_spGetCurrentRenderCtxCamera();
     fX = 0.5f * gpGrassMgr->pLens->fFlatWidth + gpGrassMgr->fMinX;
     fZ = 0.5f * gpGrassMgr->pLens->fFlatHeight + gpGrassMgr->fMinZ;
     vEye[0] = fX;
@@ -510,7 +510,7 @@ static void Grass_DrawBuffers(void) {
     int i;
     GrassBuffer* pBuffer;
     s32 nBuffers;
-    CA_SCamera* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = RC_spGetCurrentRenderCtxCamera();
 
     nBuffers = gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList];
     LLMath_CopyVec(pLens->mViewToWorld[2], vLook);
@@ -636,7 +636,7 @@ static void Grass_BuildVisibleList(void) {
     f32 fZ;
     f32 fCellX;
 
-    pLens = Camera_GetCurrentLens();
+    pLens = RC_spGetCurrentRenderCtxCamera();
     gpGrassMgr->nCurrentList = 1 - gpGrassMgr->nCurrentList;
     gpGrassMgr->aNumVisibleBuffers[gpGrassMgr->nCurrentList] = 0;
     nOldList = 1 - gpGrassMgr->nCurrentList;

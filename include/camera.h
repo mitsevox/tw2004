@@ -180,8 +180,8 @@ typedef enum CameraTracking_e {
     CAMPOINT_GOLFER_HEAD_DIR = 17,  // } camera only: the golfer's head, chest or waist moved one unit
     CAMPOINT_GOLFER_CHEST_DIR = 18, // } along its bone's third matrix row
     CAMPOINT_GOLFER_WAIST_DIR = 19, // }
-    CAMPOINT_GOLFER_AXIS_X = 20,    // } camera only: the shot's other point (the golfer's root, bone 0,
-    CAMPOINT_GOLFER_AXIS_Z = 21,    // } when that is one of these two too) moved one unit along bone 0's
+    CAMPOINT_GOLFER_AXIS_X = 20,    // } camera only: the shot's other point (SKEL_BONE_ORIGIN,
+    CAMPOINT_GOLFER_AXIS_Z = 21,    // } when that is one of these two too) moved one unit along its
                                     //   first (20) or third (21) matrix row
     CAMPOINT_SHOT_TARGET = 22,  // look-at only: the shot's vLook, as CAMPOINT_SHOT_POINT
     CAMPOINT_BALL_AHEAD = 23,   // look-at only: ahead of the ball along its flight. The camera's
@@ -1098,7 +1098,7 @@ enum {
 typedef struct CrAPGolfer {
     struct CrAPGolfer* pPrev;   // 0x00  } the ring
     struct CrAPGolfer* pNext;   // 0x04  }
-    struct Character* pChar;    // 0x08  the golfer being edited (character.h)
+    struct TCharacter* pChar;    // 0x08  the golfer being edited (character.h)
     s32  nGolferId;             // 0x0C  the golfer (-1: none): his model number, used as his
                                 //       gGolferTable row too
     s32  nIndex;                // 0x10  its slot number (FE_CharMgrInit); the
@@ -1210,7 +1210,7 @@ typedef struct CrAPState {
 LAYOUT_ASSERT(CrAPState, 0x1E0);
 
 extern CrAPState* gpCrAPState;
-extern struct Character* gFEGolferChars[CRAP_NUM_GOLFERS];   // per golfer slot: the character it starts
+extern struct TCharacter* gFEGolferChars[CRAP_NUM_GOLFERS];  // per golfer slot: the character it starts
                                         // with (none); char.c's Character_FreeFEGolfers frees them
 
 // ---- viewports (GoViewport.c) ---------------------------------------------------------------
@@ -1315,7 +1315,7 @@ CameraChainLink* DynamicCam_ChooseScriptInSequence(CameraSequence_t* sequence, C
 CameraSequence_t* DynamicCam_ChooseSequence(int ePlayerID, int startLie, int endLie, int state,
                                             u8 allowGenericShotTypes, f32 shotDist);
 CameraSequence_t* DynamicCam_ChoosePreFlightSequence(int ePlayerID, int startLie, int state);
-// The sequence or shot paired with the golfer's clip (with checkReaction, Character.pReactionClip
+// The sequence or shot paired with the golfer's clip (with checkReaction, TCharacter.pReactionClip
 // first).
 u8       DynamicCam_ChoosePairedSequenceOrCamera(int ePlayerID, u8 checkReaction,
                                                  CameraSequence_t** pSequence, CameraChainLink** pLink);
@@ -1624,7 +1624,7 @@ void     CA_vSetCameraFlatSize(CA_SCamera* spCamera_p, f32 fFlatWidth_p, f32 fFl
 void     CA_vSetCameraProjectionMode(CA_SCamera* spCamera_p, CA_EProjectionMode nProjectionMode);
 void     CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p);     // GoTerrain.c
 void     VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeightRatio); // shadow.c
-CA_SCamera* Camera_GetCurrentLens(void);                  // char.c
+CA_SCamera* RC_spGetCurrentRenderCtxCamera(void);         // char.c
 
 // GoRenderCtx_Gc.c: a render context made from a lens, a frame buffer and a viewport.
 struct RC_SRenderCtx* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,

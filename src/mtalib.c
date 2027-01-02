@@ -78,7 +78,7 @@ static void MtaLib_ApplyEntry(MtaEntry* pEntry, SkelPoseBlock* pBlock, int nMorp
 
 // Sets every morph weight the library pLib drives to its value at fTime, in pPose. pChar is not read;
 // always returns 0.
-int MtaLib_ApplyToPose(Character* pChar, MtaLib* pLib, SkelPose1* pPose, f32 fTime) {
+int MtaLib_ApplyToPose(TCharacter* pChar, MtaLib* pLib, SkelPose1* pPose, f32 fTime) {
     int i;
     int j;
     MtaRecord* pRecord;

@@ -146,7 +146,7 @@ void StreamManagerIngame_RegisterStreamClients(void) {
     UI_RegisterStreamClients();
     DynObj_RegisterStreamClients();
     Character_RegisterClubStreamClientIG();
-    Skalib_Register();
+    SKALIB_RegisterStreamClients();
     MtaLib_Register();
     Character_RegisterGolferStreamClientIG();
     SkeletalObject_RegisterStreamClient();
@@ -161,7 +161,7 @@ void StreamManagerIngame_UnregisterStreamClients(void) {
     UI_UnregisterStreamClients();
     DynObj_UnRegisterStreamClients();
     Character_UnregisterClubStreamClient();
-    Skalib_Unregister();
+    SKALIB_UnregisterStreamClients();
     MtaLib_Unregister();
     Character_UnregisterGolferStreamClient();
     SkeletalObject_UnregisterStreamClient();
@@ -188,7 +188,7 @@ void StreamManagerIngame_StreamFiles(void) {
 void StreamManagerFrontend_RegisterStreamClients(void) {
     TG_vRegisterStreamClients();
     Character_RegisterClubStreamClientFE();
-    Skalib_Register();
+    SKALIB_RegisterStreamClients();
     MtaLib_Register();
     UI_RegisterStreamClients();
     DynamicCam_RegisterStreamClientsFE();
@@ -209,7 +209,7 @@ void StreamManagerFrontend_RegisterStreamClients(void) {
 void StreamManagerFrontend_UnregisterStreamClients(void) {
     TG_vUnregisterStreamClients();
     Character_UnregisterClubStreamClient();
-    Skalib_Unregister();
+    SKALIB_UnregisterStreamClients();
     MtaLib_Unregister();
     UI_UnregisterStreamClients();
     DynamicCam_UnRegisterStreamClientsFE();
@@ -381,7 +381,7 @@ void StreamManagerIngame_SetupFileStream(void) {
     int nPlayer;
     int i;
 
-    gSacReloading = 0;
+    gbSacReloading = 0;
     StreamManagerIngame_ClearStreamFileNames();
     StreamManagerIngame_AddStreamFileName(gszStreamGlbDataFile, StreamManagerGlobals_BeginStreamCallback,
                                           StreamManagerGlobals_EndStreamCallback);
@@ -404,11 +404,11 @@ void StreamManagerIngame_SetupSacFiles(void) {
     int nPlayer;
 
     StreamManagerIngame_ClearStreamFileNames();
-    if (Skalib_HasOverlays(ANIM_SLOT_MALE) != 0) {
+    if (SKALIB_HasOverlays(ANIM_SLOT_MALE) != 0) {
         StreamManagerIngame_AddStreamFileName(gszStreamMaleSacFile, StreamManagerGlobals_BeginStreamCallback,
                                               StreamManagerGlobals_EndStreamCallback);
     }
-    if (Skalib_HasOverlays(ANIM_SLOT_FEMALE) != 0) {
+    if (SKALIB_HasOverlays(ANIM_SLOT_FEMALE) != 0) {
         StreamManagerIngame_AddStreamFileName(gszStreamFemaleSacFile,
                                               StreamManagerGlobals_BeginStreamCallback,
                                               StreamManagerGlobals_EndStreamCallback);

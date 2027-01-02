@@ -90,8 +90,8 @@ static void LI_vBuildColoredColorMatrix(LI_SLightingEnvironment* spLightingEnvir
         xModifiedGeneralColorationColor[1] = 1.0f;
         xModifiedGeneralColorationColor[2] = 1.0f;
         xModifiedGeneralColorationColor[3] = 1.0f;
-        Vec3_Scale(spLightingEnvironment_p->aColorModifiers[0], xModifiedGeneralColorationColor,
-                   xModifiedGeneralColorationColor);
+        LLMath_Scale3(spLightingEnvironment_p->aColorModifiers[0], xModifiedGeneralColorationColor,
+                      xModifiedGeneralColorationColor);
     } else {
         xModifiedGeneralColorationColor[0] = 1.0f;
         xModifiedGeneralColorationColor[1] = 1.0f;
@@ -112,8 +112,8 @@ static void LI_vBuildColoredColorMatrix(LI_SLightingEnvironment* spLightingEnvir
         spLightingEnvironment_p->vKeyLightColor[3] = 1.0f;
         LLMath_MultiplyVec(spLightingEnvironment_p->vKeyLightColor, xModifiedGeneralColorationColor,
                            xModifiedGeneralColorationColor);
-        Vec3_Scale(spLightingEnvironment_p->aColorModifiers[0], xModifiedGeneralColorationColor,
-                   xModifiedGeneralColorationColor);
+        LLMath_Scale3(spLightingEnvironment_p->aColorModifiers[0], xModifiedGeneralColorationColor,
+                      xModifiedGeneralColorationColor);
     }
     LLMath_MultiplyVec(gpLighting->aDirectionalColors[0], xModifiedGeneralColorationColor,
                        gpLighting->aScaledDirectionalColors[0]);

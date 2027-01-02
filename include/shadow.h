@@ -77,8 +77,8 @@ void Shadow_InitTexture(void);
 void Shadow_Init(u8 bDark);
 void Shadow_StartFrame(void);
 void Shadow_Shutdown(void);
-void Shadow_DrawCharacterIntoTexture(struct Character* pChar, int nMesh, u8 bFlat);
-void Shadow_DrawOnGround(struct Character* pChar, int nMesh, u8 bFlat);
+void Shadow_DrawCharacterIntoTexture(struct TCharacter* pChar, int nMesh, u8 bFlat);
+void Shadow_DrawOnGround(struct TCharacter* pChar, int nMesh, u8 bFlat);
 
 // GoBallShadow.c: the balls' shadows
 void BS_vInit(void);

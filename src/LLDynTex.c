@@ -7,9 +7,6 @@
 #include "core/startup.h"
 #include "lldyntex.h"
 
-// The disc is read in whole sectors.
-#define DVD_SECTOR_SIZE 0x800
-
 static void DynTex_RecolorTexture(TX_STextureGroupTexture* pTexture, u8* pBuffer, f32 (*mRecolor)[3],
                                   s32 nRecolorMode);
 static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TX_STextureGroupTexture* spSrcTexture,
@@ -768,9 +765,9 @@ u8 DynTex_ProgressAsyncLoading(void) {
     if (gpDynTexState->nLoadState == DYNTEX_LOAD_IDLE) {
         if (gpDynTexState->nQueued != 0) {
             gpDynTexState->pCurRequest = DynTex_PopLoadRequestFromQueue();
-            gpDynTexState->pCurRequest->pfnBegin(gpDynTexState->pCurRequest->pChar);
+            gpDynTexState->pCurRequest->pfnBegin(gpDynTexState->pCurRequest->pCharacter);
             if (gpDynTexState->pLoadInfo->hFile < 0) {
-                gpDynTexState->pCurRequest->pfnEnd(gpDynTexState->pCurRequest->pChar);
+                gpDynTexState->pCurRequest->pfnEnd(gpDynTexState->pCurRequest->pCharacter);
                 gpDynTexState->nLoadState = DYNTEX_LOAD_IDLE;
                 gpDynTexState->pCurRequest->bUsed = 0;
                 return 0;
@@ -812,7 +809,7 @@ u8 DynTex_ProgressAsyncLoading(void) {
                     }
                 }
                 if (gpDynTexState->nNextTexture == gpDynTexState->nLoadTextures) {
-                    gpDynTexState->pCurRequest->pfnEnd(gpDynTexState->pCurRequest->pChar);
+                    gpDynTexState->pCurRequest->pfnEnd(gpDynTexState->pCurRequest->pCharacter);
                     gpDynTexState->pCurRequest->bUsed = 0;
                     gpDynTexState->nLoadState = DYNTEX_LOAD_IDLE;
                     return 0;

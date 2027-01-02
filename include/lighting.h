@@ -92,7 +92,7 @@ typedef struct LF_SLightFogEnvMgr {
 } LF_SLightFogEnvMgr;
 LAYOUT_ASSERT(LF_SLightFogEnvMgr, 0x238);
 
-// How a character is lit on one course: an entry of Character.pCourseLights, read from the CHR
+// How a character is lit on one course: an entry of TCharacter.pCourseLights, read from the CHR
 // object by Character_CreateFromMem. LF_vSetLightModifiers hands it to the current environment.
 typedef struct LightParams {
     f32  vKeyLightColor[3];     // 0x00  -> LI_SLightingEnvironment.vKeyLightColor
@@ -107,7 +107,7 @@ typedef struct LightParams {
 } LightParams;
 LAYOUT_ASSERT(LightParams, 0x30);
 
-// The entries of Character.pCourseLights past the courses' own (GM_CourseType_t, 0 to 20).
+// The entries of TCharacter.pCourseLights past the courses' own (GM_CourseType_t, 0 to 20).
 #define LIGHTPARAMS_FRONT_END           21
 #define LIGHTPARAMS_SKILLZ_HOLE_2       22  // COURSE_SKILLZ's own (CharacterRender_GetLightEntry)
 #define LIGHTPARAMS_SKILLZ_HOLE_3       23

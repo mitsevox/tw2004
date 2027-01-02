@@ -318,8 +318,8 @@ static void Ter_DrawView(UObjModelRoot* pHoleData, int nView) {
     f32 fTanHalfViewY;
 
     gTerRenderer.iCurrentViewContext = nView;
-    pLens = Camera_GetCurrentLens();
-    gTerRenderer.fFOVScale = 1.0f / Camera_GetLensFovScale(pLens);
+    pLens = RC_spGetCurrentRenderCtxCamera();
+    gTerRenderer.fFOVScale = 1.0f / CA_fGetCameraFieldOfViewRatio(pLens);
     gTerRenderer.xCameraReferencePos[0] = pLens->mViewToWorld[3][0];
     gTerRenderer.xCameraReferencePos[1] = pLens->mViewToWorld[3][1];
     gTerRenderer.xCameraReferencePos[2] = pLens->mViewToWorld[3][2];
@@ -2011,7 +2011,7 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     }
     fLength = Math_Sqrt(LLMath_LengthSquared3(gSession.vSunPos));
     if (fLength < 2000.0f && fLength > 0.0f) {
-        Vec3_Scale(2000.0f / fLength, gSession.vSunPos, gSession.vSunPos);
+        LLMath_Scale3(2000.0f / fLength, gSession.vSunPos, gSession.vSunPos);
     }
     i = Game_GetCourse();
     if (i >= TER_NUM_MIPMAP_BIAS_COURSES) {
@@ -2085,7 +2085,7 @@ u8 Ter_ParseCupActor(TStreamData* pObject) {
 void Ter_OrientFlagForWindDirection(void) {
     f32 vWind[4];
     f32 fWindSpeed = Wind_GetPhysicsWindVelocity(vWind);
-    Character* pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
+    TCharacter* pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
 
     if (pFlag != NULL) {
         const char* aClips[3] = {"flagcalm", "flagbrzy", "flagwind"};
@@ -2105,7 +2105,7 @@ void Ter_OrientFlagForWindDirection(void) {
         if (nClip < 0) {
             nClip = 0;
         }
-        Character_PlayClip(pFlag, Char_SetClip(pFlag, IGSKA_IDLE, SKAEMOTION_NEUTRAL, aClips[nClip]), 1,
+        Character_PlayClip(pFlag, Character_PickClip(pFlag, IGSKA_IDLE, SKAEMOTION_NEUTRAL, aClips[nClip]), 1,
                            0.0f);
     }
 }
@@ -2143,7 +2143,7 @@ UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList) {
 void Ter_DrawGrassGround(void) {
     int i;
     UObjModelRoot* pHoleData = gTerRenderer.pCurrentHoleData;
-    CA_SCamera* pLens = Camera_GetCurrentLens();
+    CA_SCamera* pLens = RC_spGetCurrentRenderCtxCamera();
     f32 vDiff[4];
     f32 fDistanceSquared;
     f32 fTanHalfViewX;

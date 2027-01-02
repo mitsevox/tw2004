@@ -96,14 +96,14 @@ static u8 Ter_LineTriangleIntersection(f32* pFrom, f32* pDir, f32 fMax, f32 (*pT
     vec4flt_Copy3(pTri[2], vC);
     LLMath_Subtract3(vB, vA, vE1);
     LLMath_Subtract3(vC, vA, vE2);
-    vec4flt_CrossProduct(pDir, vE2, vP);
+    LLMath_CrossProduct3W0(pDir, vE2, vP);
     fDet = LLMath_DotProduct3(vE1, vP);
     if (fDet > -0.00001f && fDet < 0.00001f) return 0;
     fInv = 1.0f / fDet;
     LLMath_Subtract3(pFrom, vA, vS);
     fU = fInv * LLMath_DotProduct3(vS, vP);
     if (fU < 0.0f || fU > 1.0f) return 0;
-    vec4flt_CrossProduct(vS, vE1, vQ);
+    LLMath_CrossProduct3W0(vS, vE1, vQ);
     fV = fInv * LLMath_DotProduct3(pDir, vQ);
     if (fV < 0.0f || fU + fV > 1.0f) return 0;
     fT = fInv * LLMath_DotProduct3(vE2, vQ);
@@ -112,7 +112,7 @@ static u8 Ter_LineTriangleIntersection(f32* pFrom, f32* pDir, f32 fMax, f32 (*pT
     pHit[0] = fT * pDir[0] + pFrom[0];
     pHit[1] = fT * pDir[1] + pFrom[1];
     pHit[2] = fT * pDir[2] + pFrom[2];
-    vec4flt_CrossProduct(vE1, vE2, pNormal);
+    LLMath_CrossProduct3W0(vE1, vE2, pNormal);
     LLMath_Normalize3(pNormal, pNormal);
     return 1;
 }
@@ -1099,7 +1099,7 @@ f32 Ter_GetCoveringGroundHeightAndNormal(TGD_TerrainInfo* pTerrainData, f32* loc
         vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
-        vec4flt_CrossProduct(edge1, edge2, normal);
+        LLMath_CrossProduct3W0(edge1, edge2, normal);
         LLMath_Normalize3(normal, normal);
         if (normal[1] < 0.0f) {
             LLMath_Negate3(normal, normal);
@@ -1130,7 +1130,7 @@ u8 Ter_GetSupportingGroundNormal(TGD_TerrainInfo* pTerrainData, f32* location, f
         vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
-        vec4flt_CrossProduct(edge1, edge2, normal);
+        LLMath_CrossProduct3W0(edge1, edge2, normal);
         LLMath_Normalize3(normal, normal);
         if (normal[1] < 0.0f) {
             LLMath_Negate3(normal, normal);
@@ -1189,7 +1189,7 @@ f32 Ter_GetSupportingGroundData(TGD_TerrainInfo* pTerrainData, f32* location,
         vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
-        vec4flt_CrossProduct(edge1, edge2, normal);
+        LLMath_CrossProduct3W0(edge1, edge2, normal);
         LLMath_Normalize3(normal, normal);
         if (normal[1] < 0.0f) {
             LLMath_Negate3(normal, normal);
@@ -1243,7 +1243,7 @@ void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f3
         vec4flt_Copy3(pSupportingVertices[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
-        vec4flt_CrossProduct(edge1, edge2, supportingNormal);
+        LLMath_CrossProduct3W0(edge1, edge2, supportingNormal);
         LLMath_Normalize3(supportingNormal, supportingNormal);
         if (supportingNormal[1] < 0.0f) {
             LLMath_Negate3(supportingNormal, supportingNormal);
@@ -1258,7 +1258,7 @@ void Ter_GetEnclosingGroundData(TGD_TerrainInfo* pTerrainData, f32* location, f3
         vec4flt_Copy3(pCoveringVertices[2], v2);
         LLMath_Subtract3(v0, v1, coveringEdge1);
         LLMath_Subtract3(v1, v2, coveringEdge2);
-        vec4flt_CrossProduct(coveringEdge1, coveringEdge2, coveringNormal);
+        LLMath_CrossProduct3W0(coveringEdge1, coveringEdge2, coveringNormal);
         LLMath_Normalize3(coveringNormal, coveringNormal);
         if (coveringNormal[1] < 0.0f) {
             LLMath_Negate3(coveringNormal, coveringNormal);
@@ -1292,7 +1292,7 @@ f32 Ter_GetSupportingWorldData(TGD_TerrainInfo* pTerrainData, f32* location,
         vec4flt_Copy3(pVertexData[2], v2);
         LLMath_Subtract3(v0, v1, edge1);
         LLMath_Subtract3(v1, v2, edge2);
-        vec4flt_CrossProduct(edge1, edge2, normal);
+        LLMath_CrossProduct3W0(edge1, edge2, normal);
         LLMath_Normalize3(normal, normal);
         if (normal[1] < 0.0f) {
             LLMath_Negate3(normal, normal);

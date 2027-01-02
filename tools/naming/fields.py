@@ -7,7 +7,7 @@ batch.tsv, tab-separated, one field per line (# lines skipped): Type.field  new_
 
 Two structs can both have an `n14`; clang (18 or later) says which one each `p->n14` is, so only the right
 ones are found and changed. An unnamed struct inside another is `Outer/member`, where member is the
-field it declares: `Character/aTags.fTime`.
+field it declares: `TCharacter/aTags.fTime`.
 
 A use marked `=` stores to the field or to a part of it, `&` takes its address or hands an array on, and the
 rest read it (`+=` and `++` do both and show as `=`). The list shows uses as reads/writes/addresses: 0/0/0 is
