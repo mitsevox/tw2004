@@ -755,8 +755,9 @@ void EVENT_Trigger(int PlayerID, EVENTID_e eventID, void* position_p, int value)
 
 // The ball has hit something. In play: the camera, the audio, the surface's effect and the golfer's emotion
 // follow, an object that moves when hit starts to, the shot is marked as having hit an object or the
-// flagstick, the commentary is told, and the mode's landing hook runs. A simulated ball only counts when it
-// hits an object: the rehearsal of a shot (AIBrain_Think) gives the ball up.
+// flagstick, the commentary is told of a tree, an object or the flagstick, and the mode's landing hook runs.
+// A simulated ball only counts when it hits an object: the rehearsal of a shot (AIBrain_Think) gives the ball
+// up.
 static void Collision(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     if (value == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]),
@@ -795,9 +796,9 @@ static void Collision(int PlayerID, EVENTID_e eventID, void* position_p, int val
 // - with the green within 1.5 yards, toward the pin: drive, punch, pitch, chip, and round again; a putt goes
 //   on to the pitch;
 // - elsewhere: drive, punch, pitch, flop, chip (not out of sand), and round again.
-// A chip, and a putt it steps to, is aimed at the pin. The aim point stops moving in or out and is put at the
-// club's distance (a chip's or a putt's only when it is out of reach), and the power, the aim marker, the HUD
-// and the golfer follow.
+// A chip, or a putt reached from another kind, is aimed at the pin. The aim point stops moving in or out and
+// is put at the club's distance (a chip's or a putt's only when it is out of reach), and the power, the aim
+// marker, the HUD and the golfer follow.
 static void NextShotType(int PlayerID) {
     Player* pPlayer = &gPlayers[PlayerID];
 
