@@ -702,11 +702,11 @@ static void EVENT_UnlockedNewCourse(int nPlayer, int nEvent, void* pData, int nA
     SitDev_QueueEvent(nPlayer, 8, SITDEV_EVENT_UNLOCKED_COURSE);
 }
 
-// Event 68 (GameMode8.c: speed golf's start countdown is running): does nothing.
+// kEventID_SpeedgolfReady (GameMode8.c: speed golf's start countdown is running): does nothing.
 static void EVENT_SpeedgolfReady(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
-// Event 69 (GameMode8.c: speed golf's "go"): does nothing.
+// kEventID_SpeedgolfGo (GameMode8.c: speed golf's "go"): does nothing.
 static void EVENT_SpeedgolfGo(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 

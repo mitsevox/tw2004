@@ -105,7 +105,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (nPart) {
     case CRAP_CATEGORY_HAIR:
-        nSlot = 16;
+        nSlot = CRAP_SLOT_HAIR;
         break;
     case 4:
         nSlot = 19;
@@ -120,13 +120,13 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
         nSlot = 24;
         break;
     case CRAP_CATEGORY_FACE:
-        nSlot = 25;
+        nSlot = CRAP_SLOT_FACE;
         break;
     case CRAP_CATEGORY_HAIR_COLOR:
-        nSlot = 22;
+        nSlot = CRAP_SLOT_HAIR_COLOR;
         break;
     case CRAP_CATEGORY_FACIAL_HAIR_COLOR:
-        nSlot = 23;
+        nSlot = CRAP_SLOT_FACIAL_HAIR_COLOR;
         break;
     case 16:
         nSlot = 20;
@@ -141,7 +141,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
         nSlot = 15;
         break;
     default:
-        nSlot = -1;
+        nSlot = CRAP_SLOT_NONE;
         break;
     }
     if (nPart == CRAP_CATEGORY_EQUIPMENT) {
@@ -172,7 +172,7 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
             break;
         }
     }
-    if (nSlot == -1) {
+    if (nSlot == CRAP_SLOT_NONE) {
         pResult->i = 0;
     } else {
         n = FE_CrAP_GetEquippedAsset(nSlot);
@@ -480,12 +480,12 @@ void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult) {
     int nSale = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
     s8 nGender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSalePart[nGender][nSale];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleChoice[nGender][nSale][0];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleChoice[nGender][nSale][1];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleChoice[nGender][nSale][2];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleChoice[nGender][nSale][3];
-    *(s32*)pArgs[6].p = gpFEProfile->aSaleChoice[nGender][nSale][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSaleAssetCategories[nGender][nSale];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntryNums[nGender][nSale][0];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntryNums[nGender][nSale][1];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntryNums[nGender][nSale][2];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntryNums[nGender][nSale][3];
+    *(s32*)pArgs[6].p = gpFEProfile->aSaleEntryNums[nGender][nSale][4];
 }
 
 // Menu message 476: the list entries (subcategories) of the five sale items
@@ -494,11 +494,11 @@ void GM_vGetCrAPSaleSubcategories(MsgArg* pArgs, MsgArg* pResult) {
     int nSale = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
     s8 nGender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSaleEntry[nGender][nSale][0];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntry[nGender][nSale][1];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntry[nGender][nSale][2];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntry[nGender][nSale][3];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntry[nGender][nSale][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSaleSubcategories[nGender][nSale][0];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleSubcategories[nGender][nSale][1];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleSubcategories[nGender][nSale][2];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleSubcategories[nGender][nSale][3];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleSubcategories[nGender][nSale][4];
 }
 
 // Menu message 477: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is one of the day's sale
@@ -519,30 +519,31 @@ void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
     case CRAP_CATEGORY_SHIRTS:
     case CRAP_CATEGORY_PANTS:
     case CRAP_CATEGORY_SHOES:
-        nSaleCategory = -1;
+        nSaleCategory = CRAP_SALE_CLOTHES;
         break;
     case CRAP_CATEGORY_EYEWEAR:
     case CRAP_CATEGORY_JEWELRY:
     case CRAP_CATEGORY_MISC:
-        nSaleCategory = -2;
+        nSaleCategory = CRAP_SALE_ACCESSORIES;
         break;
     case CRAP_CATEGORY_EQUIPMENT:
-        nSaleCategory = -3;
+        nSaleCategory = CRAP_SALE_CLUBS;
         break;
     default:
         pResult->i = 0;
         return;
     }
     nSale = FE_GetSaleIDFromSaleCategory(nSaleCategory);
-    if (gpFEProfile->aSalePart[nGender][nSale] != nPart) {
+    if (gpFEProfile->aSaleAssetCategories[nGender][nSale] != nPart) {
         pResult->i = 0;
         return;
     }
-    for (j = 0; j < 5; j++) {
+    for (j = 0; j < CRAP_NUM_SALE_ITEMS; j++) {
         if (nAsset
             == FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                    gpFEProfile->aSalePart[nGender][nSale], gpFEProfile->aSaleEntry[nGender][nSale][j],
-                    gpFEProfile->aSaleChoice[nGender][nSale][j])) {
+                    gpFEProfile->aSaleAssetCategories[nGender][nSale],
+                    gpFEProfile->aSaleSubcategories[nGender][nSale][j],
+                    gpFEProfile->aSaleEntryNums[nGender][nSale][j])) {
             pResult->i = 1;
             return;
         }
@@ -1076,14 +1077,14 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
 
     Misc_RandFunc(RANDOM_GAME);                       // drawn, not used
     FE_CrAP_SetTriggerAnims(0);
-    FE_CrAP_UnequipSlot(2);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_HEADWEAR);
     FE_CrAP_UnequipSlot(5);
     FE_CrAP_UnequipSlot(6);
     FE_CrAP_UnequipSlot(7);
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     FE_CrAP_TurnOnPart(5, 0, 0);
     FE_CrAP_TurnOnPart(6, 0, 0);
@@ -1133,14 +1134,14 @@ void GM_vRandomizeCrAPGolfer(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     FE_CrAP_SetTriggerAnims(0);
-    FE_CrAP_UnequipSlot(2);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_HEADWEAR);
     FE_CrAP_UnequipSlot(5);
     FE_CrAP_UnequipSlot(6);
     FE_CrAP_UnequipSlot(7);
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_HEADWEAR, 80);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_SHIRTS, 0);
@@ -1221,10 +1222,11 @@ void GM_vGetNumCrAPSaleItemsOwned(MsgArg* pArgs, MsgArg* pResult) {
     int nAsset;
 
     *pnBought = 0;
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < CRAP_NUM_SALE_ITEMS; i++) {
         nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                gpFEProfile->aSalePart[nGender][nSale], gpFEProfile->aSaleEntry[nGender][nSale][i],
-                gpFEProfile->aSaleChoice[nGender][nSale][i]);
+                gpFEProfile->aSaleAssetCategories[nGender][nSale],
+                gpFEProfile->aSaleSubcategories[nGender][nSale][i],
+                gpFEProfile->aSaleEntryNums[nGender][nSale][i]);
         if (BitArray_TestBit(pProfile->aAssetOwned, nAsset)) {
             (*pnBought)++;
         }

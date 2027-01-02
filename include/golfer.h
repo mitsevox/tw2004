@@ -42,10 +42,6 @@ enum {
 #define CREATED_GOLFER_MODEL_MALE   7
 #define CREATED_GOLFER_MODEL_FEMALE 29
 
-// The models (GolferData_t.modelID, TCharacter.nGolferId) that wear a created golfer's look.
-#define CREATED_GOLFER_MODEL_MALE   7
-#define CREATED_GOLFER_MODEL_FEMALE 29
-
 // Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
 typedef enum PlayerCtrl_t {
     PLR_CONTROLLER_1a_e = 0,    // the console's four controller ports
@@ -645,9 +641,9 @@ typedef struct GAME_OPTIONS_t {
     u8   aOptionFlags[OPTION_NUM_FLAGS];    // 0x24  by OptionFlags
     u8   bBoostEnabled;         // 0x2C
     u8   bSpinEnabled;          // 0x2D
-    u8   abTrackOn[NUM_MUSIC_ROWS][TRAX_NUM_TRACKS];   // 0x2E  the track is played in the row
+    u8   aTracksOn[NUM_MUSIC_ROWS][TRAX_NUM_TRACKS];   // 0x2E  the track is played in the row
                                 //       (StartBackgroundMusic; front-end messages 310, 311)
-    u8   abRowOn[NUM_MUSIC_ROWS];   // 0x7A  the row is on (Gaud_SetStreamingContext picks
+    u8   aRowsOn[NUM_MUSIC_ROWS];   // 0x7A  the row is on (Gaud_SetStreamingContext picks
                                 //       the row by game mode)
     u8   bEATraxOption;         // 0x7E  } only the EA Trax menu messages set and read them
     u8   unk7F;

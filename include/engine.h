@@ -252,7 +252,7 @@ void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 double pow(double x, double y);
 f32  powf(f32 x, f32 y);                // pow rounded to a float
-void LLMath_CrossProduct3W0(f32* pA, f32* pB, f32* pOut); // cross product
+void LLMath_CrossProduct3W0(f32* A, f32* B, f32* dest);   // dest = the cross product, dest[3] = 0
 
 // MathQuat.c: quaternions, four floats x, y, z, w. A quaternion turns a vector as Quat_RotateVector
 // does, the same as the row vector times Quat_QuatToMatrix's matrix; Q1 x Q2 turns by Q1, then Q2.
@@ -302,7 +302,9 @@ f32  LLMath_DistanceBetween3(f32* A, f32* B);         // distance between two po
 
 // ---- textures --------------------------------------------------------------------------------
 
-// One level of a texture (12 bytes; char.c Character_SwapTexEntries byte-swaps four of them).
+#define TX_TEXTURE_MAX_MIPS 4
+
+// One level of a texture (12 bytes).
 typedef struct TX_STextureGroupMipmap {
     u32  uPixels;               // 0x0  where its pixels start in the bank's pPixels
     s16  nQuadWords;            // 0x4  its size in 16-byte blocks
@@ -315,7 +317,7 @@ typedef struct TX_STextureGroupMipmap {
 typedef struct TX_STextureGroupTexture {
     u64  uName;                 // 0x00  its name, packed (FEtm_PackName; TX_uiFindTextureIndexFromID
                                 //       finds a texture by it)
-    TX_STextureGroupMipmap aMips[4]; // 0x08  its levels
+    TX_STextureGroupMipmap aMips[TX_TEXTURE_MAX_MIPS]; // 0x08  its levels
     u16  nWidth;                // 0x38  (GXInitTexObj in TX_spParseTextureGroupFromStream)
     u16  nHeight;               // 0x3A
     s16  nPalette;              // 0x3C  its row in the bank's pPalettes, -1 when it has no palette
@@ -2100,10 +2102,8 @@ void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitter
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
-// char.c: has the player's golfer set up for its shot on its next update
-void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK);
-void Character_PrepareForRendering(int nPlayer);
-void LLMath_Scale3(f32 f, f32* pIn, f32* pOut); // scale a vector (paired singles)
+void Character_PrepareForRendering(int whichPlayer);
+void LLMath_Scale3(f32 Amul, f32* A, f32* dest);    // dest = A x Amul (x, y, z)
 
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer);
 void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
@@ -2160,6 +2160,8 @@ typedef enum EVENTID_e {
     kEventID_LeaderboardDisplay = 65,       // a mode's own scorecard is shown (GameUI.c)
     EVENT_UNLOCKED_NEW_CHARACTER = 66,
     EVENT_UNLOCKED_NEW_COURSE = 67,
+    kEventID_SpeedgolfReady = 68,           // speed golf's countdown before a hole runs; does nothing
+    kEventID_SpeedgolfGo = 69,              // the countdown is over; does nothing
     kEventID_ScoreCardDone = 70,            // the end-of-hole scorecard was closed (GameUI.c)
     kEventID_NewAnimationPlayed = 72,   // a golfer starts a clip (char_state.c); nArg: eIGSkaStates
     kEventID_FlyByEvent = 74,           // a flyover of the hole starts

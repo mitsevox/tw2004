@@ -694,6 +694,7 @@ config.libs = [
         "objects": [
             Object(Matching, "Common/Checksum/ChecksumCRC32.c"),
             Object(Matching, "Common/Crypt/CryptXOR.c"),
+            Object(Matching, "NGC/EASB/llEASB.c"),
             Object(Matching, "Common/SharedFileIO/SharedFileIO.c"),
             Object(Matching, "NGC/SharedFileIO/llSharedFileIO.c"),
             Object(Matching, "Common/TagFile/TagFile.c"),
@@ -1115,6 +1116,7 @@ config.libs = [
             Object(Matching, "SitDevSignedValues.c"),
             Object(Matching, "uiArc.c"),
             Object(Matching, "FE_CrAPDB.c"),
+            Object(Matching, "fe_hints.c"),
             Object(Matching, "FE_CrAPMessages.c"),
             Object(Matching, "LLDynTex.c"),
             Object(Matching, "GameMode26.c"),

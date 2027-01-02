@@ -39,10 +39,10 @@ LAYOUT_ASSERT(FE_MovieInfoEntry, 0x108);
 
 // The front end's state (gFEState, 0x660 bytes).
 typedef struct FEState {
-    u8  aLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
-    u8  aCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
+    u8  bLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
+    u8  bCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
                                 //        PLR_CONTROLLER_AI_e and no profile)
-    s8  aBackup[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
+    s8  nBackupRow[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
                                 //        FE_vOpenONCE and front-end message 150
@@ -251,8 +251,8 @@ typedef struct AttributeLevelUp {
 // and cleared by FE_InitManager).
 typedef struct FEProfile {
     u8  bAwardReplay;           // 0x00000  the replay played is a trophy ball's
-                                //          (GM_vShowAwardReplay); with game mode 10 the menus then
-                                //          start in mode 27
+                                //          (GM_vShowAwardReplay); with GM_Replay_mode the
+                                //          menus then start in FE_MODE_AWARD_REPLAY
     s8  nMenuScriptValue1;      // 0x00001  -1 when it is set up; only menu messages 267 and 268 read and set
                                 //          it
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
@@ -270,13 +270,13 @@ typedef struct FEProfile {
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
     // The day's sale items (FE_CrAP_UpdateSaleInfo, seeded from today's date), per gender and sale category
-    // (FE_GetSaleIDFromSaleCategory): a part picked at random, then up to five of its assets as list
-    // entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
+    // (FE_GetSaleIDFromSaleCategory): an asset category picked at random, then up to five of its assets
+    // (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
     s32 nDateSeed;              // 0x10644  the seed (today's date, packed)
-    s16 aSalePart[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];     // 0x10648  the part on sale
-    s16 aSaleEntry[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];    // 0x10654  its
-                                //          items' list entries
-    s16 aSaleChoice[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];  // 0x10690  and choices
+    s16 aSaleAssetCategories[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];   // 0x10648  a CRAP_CATEGORY_*
+    // 0x10654  each item's subcategory in it, and 0x10690  its place in that
+    s16 aSaleSubcategories[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];
+    s16 aSaleEntryNums[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];
     u8  unk106CC[0x106D0 - 0x106CC];
     u64 uSquareHash;            // 0x106D0  the hash of "__LogoSquare" (the square logo's texture)
     u64 uRectHash;              // 0x106D8  the hash of "__LogoRect"
@@ -386,9 +386,30 @@ typedef enum FE_CrAP_Asset_Category_e {
 #define CRAP_SUBCATEGORY_ALL (-1)   // the one that lists the whole category (gCrAPAllSubcategoryNames)
 #define CRAP_SUBCATEGORY_NONE 0x40  // no such subcategory
 
-#define CRAP_GENDER_EITHER 2        // the gender of an asset that suits both
+// Where the golfer wears an asset (FE_CrAP_Asset_t.itemSlot), one in each: an entry of
+// SaveProfile.aEquippedAssets. 5 to 8, 11, 12 and 14 are for jewelry and the miscellaneous assets, 44 to 51
+// for the equipment.
+typedef enum FE_CrAP_Asset_Slot_e {
+    CRAP_SLOT_NONE = -1,
+    CRAP_SLOT_HEADWEAR = 2,
+    CRAP_SLOT_EYEWEAR = 13,
+    CRAP_SLOT_HAIR = 16,
+    CRAP_SLOT_HAIR_COLOR = 22,
+    CRAP_SLOT_FACIAL_HAIR_COLOR = 23,
+    CRAP_SLOT_FACE = 25
+} FE_CrAP_Asset_Slot_e;
 
-#define CRAP_SLOT_EYEWEAR 13        // the SaveProfile.aEquippedAssets entry eyewear is worn in
+// Where an asset's color comes from (FE_CrAP_GetPartColorRGBA): itself, or its first tint, by the color's
+// place in that.
+enum {
+    CRAP_COLOR_OWN = -1,        // aColor, as for any value above CRAP_COLOR_TINT_FIRST
+    CRAP_COLOR_TINT_THIRD = 0,
+    CRAP_COLOR_TINT_SECOND = 1,
+    CRAP_COLOR_TINT_FIRST = 2
+};
+
+#define CRAP_NUM_SWAPS 4            // how many skin parts, and how many skin sets, an asset can change
+#define CRAP_GENDER_EITHER 2        // the gender of an asset that suits both
 
 // A Create-A-Player asset: a hat, a shirt, a color... The 'CR_A' stream object is the array of them
 // all (FE_CrAP_LoadAssetsFromStream). Its names are offsets in the 'CR_S' strings
@@ -399,8 +420,7 @@ typedef struct FE_CrAP_Asset_t {
     s16  category;              // 0x028  an FE_CrAP_Asset_Category_e
     s16  subCategorySymbolNdx;  // 0x02A  its subcategory's name ("Hats", "Visors"), also the subcategory's ID
     s16  sponsorID;             // 0x02C  its sponsor: an index into the brand names gCrAPSponsorNames
-    s16  itemSlot;              // 0x02E  the SaveProfile.aEquippedAssets entry that holds it when worn
-                                //        (-1: none)
+    s16  itemSlot;              // 0x02E  where it is worn, an FE_CrAP_Asset_Slot_e
     s32  retailPrice;           // 0x030
     s32  salePrice;             // 0x034
     s32  level;                 // 0x038  level 0 assets are owned from the start
@@ -415,17 +435,17 @@ typedef struct FE_CrAP_Asset_t {
     s16  color2;                // 0x046  }
     s16  color3;                // 0x048  }
     s8   aPartValues[6];        // 0x04A  indexed by FE_CrAP_GetPartValue's last argument
-    s8   aColorKind[6];         // 0x050  per color: 0, 1, 2 take the third, second, first color of its
-                                //        first tint (FE_CrAP_GetPartColorRGBA); -1 and others use aColor
+    s8   aColorKind[6];         // 0x050  per color: where it comes from, a CRAP_COLOR value
     u8   unk56[2];
     u8   aColor[6][4];          // 0x058  its colors, RGBA; assets of a subcategory whose first
                                 //        color differs are different ones
                                 //        (FE_CrAP_GetNumberUniqueGeometries)
-    u64  swapParts[4];          // 0x070  } the skin parts it changes, packed names (SkinPart_FindPart),
-    u64  swapNodes[4];          // 0x090  } and the variant each one gets (FE_CrAP_ApplyAssetParts)
-    u64  swapTextures[4];       // 0x0B0  } the skin sets it changes (SkinPart_FindSet), and the variant
-    u64  swapTextureNodes[4];   // 0x0D0  } and the option, a tint, each one gets
-    u64  swapTints[4];          // 0x0F0  } (FE_CrAP_ApplyAssetSets)
+    // packed names:
+    u64  swapParts[CRAP_NUM_SWAPS];         // 0x070  } the skin parts it changes (SkinPart_FindPart)
+    u64  swapNodes[CRAP_NUM_SWAPS];         // 0x090  } and the variant of each (FE_CrAP_ApplyAssetParts)
+    u64  swapTextures[CRAP_NUM_SWAPS];      // 0x0B0  } the skin sets it changes (SkinPart_FindSet)
+    u64  swapTextureNodes[CRAP_NUM_SWAPS];  // 0x0D0  } and the variant and the tint of each
+    u64  swapTints[CRAP_NUM_SWAPS];         // 0x0F0  } (FE_CrAP_ApplyAssetSets)
     s16  unlockDescSymbolNdx;   // 0x110  its unlock text (-1: none; FE_CrAP_GetUnlockMessageFrom)
     s16  animNameSymbolNdx;     // 0x112  } the animation the menu golfer plays to show it off and that
     s16  cameraNameSymbolNdx;   // 0x114  } one's camera shot (FE_CrAP_TurnOnAsset, sApplySlider)
@@ -588,23 +608,22 @@ void FE_MakeCameoMoviePath(const char* movieName, char* moviePathOut);  // "data
 // A movie's skip test for LLVideo.c's LLVideo_PlayFile (whose arguments it ignores): any button.
 u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
-void FE_CrAP_TurnOnPart(s16 category, int subCategoryIndex, int entryNum);    // FE_CrAPDB.c
-int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor);    // FE_CrAPDB.c
-s32  FE_CrAP_CollectSponsorshipItems(void);         // FE_CrAPDB.c
 // FE_CrAPDB.c
+void FE_CrAP_TurnOnPart(s16 category, int subCategoryIndex, int entryNum);
+int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 sponsor);
+s32  FE_CrAP_CollectSponsorshipItems(void);
 void FE_CrAP_GetSponsorshipItemInfo(int itemID, s16* sponsorID, s32* cashBonus, char* itemName);
-void FE_CrAP_GetSponsorName(s16 sponsorID, char* name);      // FE_CrAPDB.c
-// FE_CrAPDB.c
+void FE_CrAP_GetSponsorName(s16 sponsorID, char* name);
 s32  FE_CrAP_GetFirstThreeItemsWithLockModeAndVal(s32 mode, s32 val, char* itemName1, char* itemName2,
                                                   char* itemName3);
-// FE_CrAPDB.c: send message nMsg with its values to the front end (the EA Sports Bio screens).
+// fe_hints.c: the EA Sports Bio screens' messages
 void FE_SendHintInt(int nMsg, s32 nA);
 void FE_SendHintIntString(int nMsg, s32 nA, char* szB);
 void FE_SendHintIntStringInt(int nMsg, s32 nA, char* szB, s32 nC);
 int  FE_SendHintString(char* sz, int nMsg);
 void FE_SendHint7Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, f32 fG);
 void FE_SendHint10Args(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE, s32 nF, s32 nG, s32 nH, s32 nI,
-                 s32 nJ);
+                       s32 nJ);
 void FE_CrAP_InitModule(void);
 void FE_CrAP_CloseModule(void);
 void FE_CrAP_SetTriggerAnims(u8 val);
@@ -622,7 +641,7 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile);
 void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesirable);
 void FE_CrAP_RandomizeFace(SaveProfile* pProfile);
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile);
-// Put a random choice on a part; they return it
+// Put on a random choice from a category; they return it
 int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 category, int defaultPercent);
 int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
                                                      int defaultPercent);
@@ -646,7 +665,6 @@ void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay);
 void FE_vInitModule(void);
 void FE_vCloseModule(void);
 void FE_CrAP_EquipDefaults(void);
-void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queueing a movie
 
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 

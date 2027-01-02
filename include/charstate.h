@@ -699,6 +699,10 @@ typedef struct CharPoolEntry {
     u8    unk5[3];
 } CharPoolEntry;
 
+// The room of each group in the pool: this many textures, in a buffer of this size (540 KB).
+#define CHARPOOL_MAX_TEXTURES  70
+#define CHARPOOL_BUFFER_BYTES  0x87000
+
 typedef struct CharPool {
     CharPoolEntry aEntries[6];  // 0x00  the first nEntries are made (CharacterTex_Init)
     TCharacter* pLoadingChar;   // 0x30  the character queued for a texture load, NULL when none
@@ -711,15 +715,18 @@ LAYOUT_ASSERT(CharPool, 0x3C);
 extern f32        gCharCoveringNormal[4];       // } the normals of the ground above and below a test point
 extern f32        gCharSupportingNormal[4];     // }   (Character_GetTerrainHeightAndNormal)
 extern CharPool   gCharDynTexPool;
-extern TCharacter* gCharacters[5];    // the characters made so far (Character_Add)
+
+#define MAX_CHARACTERS      5       // the characters there can be at once
+
+extern TCharacter* gCharacters[MAX_CHARACTERS];    // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
 extern s32        gCharTexStreamedPlayer; // the player Character_PrepareForRendering dressed last; -1 none
 extern s32        gShotKindClipKeys[SHOT_TYPES_MAX_e]; // the clip key for each shot kind
                                             // (Character_SelectGameShotType)
 extern s32        gMaxBlendClips;         // set to 6 (4 in split screen) by Character_InitIG, 3 by Character_InitFE
-extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per
-                                        // view in split screen (TCharacter.pClubSet;
-                                        // Character_FreeClubSkinSets frees them)
+// What Character_CreateClubSkinSet makes of the 'CLB ' object: one, or one per view in split screen
+// (TCharacter.pClubSet; Character_FreeClubSkinSets frees them).
+extern CharSkinSet* gClubSkinSets[VIEWCONTROLLER_NUM_COURSE_VIEWS];
 
 // ---- making a skin, posing it and freeing it (Skin.c) ----
 Skin* SKN_Create(u8* pData, u8 bHighMem);               // from its file
@@ -738,35 +745,35 @@ void  SKN_Free(Skin* pSKN);
 void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
 void  CharacterRender_StartNewFrame(void);
 void  CharacterRender_RenderSetup(u32 flags);
-void  SKN_PoseCharacter(TCharacter* pChar, int nUnused);
-void  SKN_DrawCharacter(TCharacter* pChar, u32 uFlags);  // SKIN_DRAW_*
-void  SKN_DrawCharacterParts(TCharacter* pChar);        // all but the shadow, with its club's
-void  SKN_DrawClubParts(TCharacter* pChar);
-void  SKN_InitTris(void);                               // SKN_DrawBoneTri's meshes
-void  SKN_ShutdownTris(void);
-void  SKN_DrawBoneTris(int nView);
+void  CharacterRender_PreRender(TCharacter* pCharacter, u32 flags);
+void  CharacterRender_Render(TCharacter* pCharacter, u32 flags);    // SKIN_DRAW_*
+void  CharacterRender_DrawParts(TCharacter* pChar);      // all but the shadow, with its club's
+void  CharacterRender_DrawClubParts(TCharacter* pChar);
+void  CharacterRender_InitModule(void);                 // the bone lines' mesh objects
+void  CharacterRender_CloseModule(void);
+void  CharacterRender_DrawBoneLines(int nView);
 
 // CharRend.c's render wrappers: the viewport, and the lights an environment lights the scene with.
 void  RC_ApplyCurrentViewport(void);                    // draw to the current render context's viewport
 void  LI_vApplyLightingEnvironment(struct LI_SLightingEnvironment* spLightingEnvironment_p);
 
-// SKN_DrawCharacter's uFlags.
+// CharacterRender_Render's flags.
 #define SKIN_DRAW_SHADOW       2        // only the "shadow" parts
 #define SKIN_DRAW_LIGHT_SET_3  4        // lit by LF_ENV_DEFAULT, not by the course's lighting;
                                         // Character_RenderAll then draws golfers only
 
-// SKN_DrawBoneTri's triangles: per view a mesh object and three vertices' positions, texture
-// coordinates, colors and indices.
-typedef struct SkinTris {
+// CharacterRender_DrawBoneLine's lines: per view a mesh object and three vertices' positions, texture
+// coordinates, colors and indices (the last two vertices are the same point).
+typedef struct CharBoneLines {
     ShaderObject aMesh[VIEWCONTROLLER_NUM_COURSE_VIEWS];       // 0x00
     f32  aPositions[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][3];    // 0x50
     f32  aUVs[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][2];          // 0x98
     u8   aColors[VIEWCONTROLLER_NUM_COURSE_VIEWS][3][4];       // 0xC8
     u16  aIndices[VIEWCONTROLLER_NUM_COURSE_VIEWS][3];         // 0xE0
     u8   unkEC[4];
-} SkinTris;
-LAYOUT_ASSERT(SkinTris, 0xF0);
-extern SkinTris gSkinBoneTris;
+} CharBoneLines;
+LAYOUT_ASSERT(CharBoneLines, 0xF0);
+extern CharBoneLines gCharRendBoneLines;
 
 // A buffer SKN_Shutdown frees; nothing allocates it, and its two counts are only ever cleared.
 extern void* gpSkinFrameBuffer;
@@ -910,16 +917,16 @@ SkinDesc* HwsBurn_Burn(HwsBurn* pBurn);
 // SkinBurn.c: shrinks a skin to the look chosen for it.
 void  SkinBurn_BurnSkin(Skin* pSkin, s32* aAllVariantParts, s32* aKeptMorphs);
 
-// Bit n of a bit array of 32-bit words: test, set, clear.
-void  BitArray_FillArray(u32* aBits, u32 nBits);  // sets every bit of a bit array
-void  BitArray_ClearArray(u32* aBits, u32 nBits);  // clears a bit array
-u8    BitArray_TestBit(u32* aBits, u32 n);
-void  BitArray_SetBit(u32* aBits, u32 n);
-void  BitArray_MergeArrayWithAnd(u32* aA, u32* aB, u32* aOut, u32 nBits);  // the bits set in both
-void  BitArray_ClearBit(u32* aBits, u32 n);
-u8    BitArray_Intersects(u32* aA, u32* aB, u32 nBits);  // two bit arrays share a set bit
+// char.c: bit arrays, 32 bits to a word.
+void  BitArray_FillArray(u32* bitArray, u32 numBits);   // sets every bit
+void  BitArray_ClearArray(u32* bitArray, u32 numBits);
+u8    BitArray_TestBit(u32* bitArray, u32 bit);
+void  BitArray_SetBit(u32* bitArray, u32 bit);
+void  BitArray_MergeArrayWithAnd(u32* sourceArray1, u32* sourceArray2, u32* destArray, u32 numBits);
+void  BitArray_ClearBit(u32* bitArray, u32 bit);
+u8    BitArray_Intersects(u32* sourceArray1, u32* sourceArray2, u32 numBits);   // a bit is set in both
 
 // 4-vectors (the quaternion copy, Quat_Copy, is in character.h).
-void  Vec4_CopyPoint(f32* pSrc, f32* pDst);  // a point to a 4-vector with w = 1
+void  Vec4_CopyPoint(f32* src, f32* dest);   // a point to a 4-vector with w = 1
 
 #endif

@@ -11,7 +11,7 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
-CharRend.c	open		
+CharRend.c	done	148f58d6	claude-review
 CharSliders.c	done	53d31e1d	claude-review
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
@@ -26,7 +26,7 @@ DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	done	f7d8c1b3	claude-review
 DynObjBallHit.c	done	8ca3bdd2	claude-review
 EASB.c	done	540a4041	claude-review
-EASBStorage.c	open		
+EASBStorage.c	done	e4823f76	claude-review
 EASportsBio.c	done	75e5d9b3	claude-review
 Earnings.c	open		
 Expert.c	done	3e22b808	claude-review
@@ -34,14 +34,14 @@ FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	done	63a8b193a	claude-review
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
-FE_CrAPDB.c	open		
+FE_CrAPDB.c	done	cd68114e	claude-review
 FE_CrAPMessages.c	open		
 FE_LogoDesign.c	done	a8979918	claude-review
-FE_Manager.c	open		
-FE_MessageTable.c	open		
+FE_Manager.c	done	2ea33baf3	claude-review
+FE_MessageTable.c	done	fc5e53a87	claude-review
 FE_PGATourMessages.c	done	8eea52bd6	claude-review
 FE_TrophyRoom.c	done	66dfd6ca	claude-review
-FEgolferanim.c	open		
+FEgolferanim.c	done	2675f3cb7	claude-review
 GameAudio.c	open		
 GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
@@ -76,7 +76,7 @@ GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
 GamePlayer.c	done	42793fba	claude-review
 GameUI.c	done	6b0c98c7	claude-review
-GameUICommands.c	open		
+GameUICommands.c	done	fc5e53a87	claude-review
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
 GoAnimalActors.c	done	d9298a1c	claude-review
@@ -119,7 +119,7 @@ GoShaderObject_PrelitUVAnimation_Gc.c	done	df03b4cf	claude-review
 GoShaderObject_Rain_Gc.c	done	e2ee09ab	claude-review
 GoSignature.c	done	d5de21af	claude-review
 GoStaticCam.c	done	3dfcfcd0	claude-review
-GoTerrain.c	open		
+GoTerrain.c	done	e5d86fc3	claude-review
 GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
@@ -152,6 +152,7 @@ MC_Gc.c	open
 Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
+NGC/EASB/llEASB.c	done	bb89cd68	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
@@ -220,6 +221,7 @@ char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	done	fa8a22df	claude-review
 event.c	open		
 fe_craputils.c	done	9b39ea5d	claude-review
+fe_hints.c	done	cd68114e	claude-review
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	done	9ab4c95c	claude-review
 globals.c	done	f2c298ad	claude-review

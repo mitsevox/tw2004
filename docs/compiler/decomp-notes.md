@@ -236,9 +236,10 @@ The fixes that come up most often. Each points to its full entry below.
   the unroll to the backend (srwi scheme instead of cmpwi 8). A `PlayerNumber_t` counter does the same
   without a pragma: GameMode22_DecideWinner.
 - **[verified, fake-match class] A copy in the loop condition extends a parameter's life without a
-  copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++)`, statements before the loop
-  on pArg: pArg and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
-  (char MtaLib_SwapAndLink 2 -> 0).
+  copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pData)->nRecords; i++)`, statements before the
+  loop on pData: pData and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
+  (char MtaLib_SwapAndLink 2 -> 0). Without it the nearest is a `void*` parameter with `MtaLib* pLib =
+  pData;` as the first local: only that `li` and the `addi` after it trade places.
 
 ### Registers, declaration order and the stack
 
@@ -721,7 +722,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
   EASB_MergeTotals 94.4 -> 100, EASB_MergeProduct 90.2 -> 100, EASB_AddProductToTotals 83.8 -> 100).
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
-  store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
+  store just before (fe_craputils UserInfo_UnlockGolfer, EASB_RunRecountTotalsStep, BallGlow BallGlow_Draw). Check before
   adding parameters.
 - **[verified] A caller's `extsb` on a result means the callee returns `s8`** (AICore_PhantomPuttMe); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.

@@ -37,7 +37,7 @@ static void llSFIOSetFileStatus(int iHandle, SFIODeviceE eDevice) {
     CARDSetIconSpeed(&stat, 0, CARD_STAT_SPEED_SLOW);
     CARDSetIconSpeed(&stat, 1, CARD_STAT_SPEED_END);
     CARDSetIconAnim(&stat, CARD_STAT_ANIM_LOOP);
-    stat.iconAddr = 0x40;
+    stat.iconAddr = CARD_COMMENT_SIZE;
     stat.commentAddr = 0;
     uErr = CARDSetStatus(deviceInfo.uPort, iHandle, &stat);
 #line 133

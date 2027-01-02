@@ -258,9 +258,9 @@ LAYOUT_ASSERT(CheckSumCRC32InfoT, 0x14);
 const ChecksumTypeT* ChecksumCRC32QueryType(void);
 
 // SharedFileIO.c: what TagFile.c calls.
-SFIOErrorE SFIOInit(SFIODeviceE* pDevices, const SFIOCallbacksT* pFuncs, u32 uMemID);
+SFIOErrorE SFIOInit(SFIODeviceE* pDeviceList, const SFIOCallbacksT* pCallbacks, u32 uMemID);
 SFIOErrorE SFIOShutdown(void);
-SFIOErrorE SFIOGetStorageMediaInfo(SFIOFileDescriptorT* pOut);
+SFIOErrorE SFIOGetStorageMediaInfo(SFIOFileDescriptorT* pDescriptor);
 SFIOErrorE SFIODeleteStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
 SFIOErrorE SFIOCreateStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
 SFIOErrorE SFIOOpenStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
@@ -273,8 +273,7 @@ SFIOErrorE SFIOSetSystemData(SFIOSystemDataT* pDescriptor);
 void SFIOGetSignatureMethod(const ChecksumTypeT** ppInterface);
 
 // SharedFileIO.c: what EASBStorage.c calls.
-int  fn_8016CFF8_SetSaveDescriptor(void* pHeader);
-void fn_8017124C(SFIOSystemDataT* pDescriptor, u32* pSize, u32* pEntries);
+void SFIOCalculateSaveSize(SFIOSystemDataT* pData, u32* pSize, u32* pEntries);
 
 // SharedFileIO.c: shared with the platform layer.
 BOOL SFIOIsInitialized(void);

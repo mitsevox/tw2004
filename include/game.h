@@ -157,8 +157,8 @@ void STATEFUNC_SimulateInit(int PlayerID);
 void STATEFUNC_SimulateUpdate(int PlayerID);
 void STATEFUNC_SimulateExit(int PlayerID);
 void STATEFUNC_PostShotOver3_Empty(void);
-void STATEFUNC_PostShotOver2_Empty(int nPlayer);
-void STATEFUNC_PostShotOver1_Empty(int nPlayer);
+void STATEFUNC_PostShotOver2_Empty(int PlayerID);
+void STATEFUNC_PostShotOver1_Empty(int PlayerID);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
@@ -167,7 +167,7 @@ void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
 void GameMsg_SendInt(int nMsg, int nValue);
-void STATEFUNC_NotifySkipOrQuit_Empty(int a);
+void STATEFUNC_NotifySkipOrQuit_Empty(int nReason);
 
 // The hole's weather (weather.c): a flag for each kind (0x8 is not used).
 #define WEATHER_CLEAR  0x1

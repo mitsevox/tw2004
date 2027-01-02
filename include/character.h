@@ -737,7 +737,7 @@ void SKATime_Idle(struct TCharacter* pChar, int nPlayer, TSKATime* pTime, TSKABl
 void SKATime_Pause(TSKATime* pTime);
 void SKATime_UnPause(TSKATime* pTime);
 void SKATime_SetTime(TSKATime* pTime, f32 fTime);               // fTime may be an ANIMTIME_*
-void SKATime_SetTimeScale(TSKATime* pTime, f32 fTimeScale);     // char.c
+void SKATime_SetTimeScale(TSKATime* pTime, f32 scale);          // char.c
 
 // What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
 // gIKInit, or gIKInitSplit in split screen.
@@ -763,8 +763,7 @@ typedef enum ClubClass {
     CLUBCLASS_NUM = 6
 } ClubClass;
 
-// Per club class, an offset (x, y, z) Character_SetupForShot places the golfer by (0x4C bytes: one more
-// float follows the six).
+// Per club class, how far back from the ball the golfer stands (x, y, z: Character_SetupForShot).
 extern f32 gClubStanceOffsets[CLUBCLASS_NUM][3];
 
 // The body states (TCharacter.nTargetState, nCurState): what the golfer is doing, each playing one
@@ -854,11 +853,20 @@ typedef enum CharMorphState {
 #define ANIMTIME_SWING_TOP       (-70000.0f)  // where its downswing starts (swingTop.fDownswingTime)
 #define ANIMTIME_HALFWAY_TO_HIT  (-90000.0f)  // halfway from the backswing's end to the ball hit
 
+// TCharacter.nPlayer of a character that is no player's: the skeletal objects ('SKLO'), such as the flag.
+#define CHARACTER_NO_PLAYER 1000
+
+// What TCharacter.pNeverSet would point at.
+typedef struct CharNeverSet {
+    u8    unk0[0x2C];
+    u32   uValue;               // 0x2C  6 is tested for
+} CharNeverSet;
+
 // A character: a golfer, or another skinned model such as the flag.
 typedef struct TCharacter {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
-    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer); 1000 for the
-                                //        characters SkeletalObject_FindObject finds by id
+    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer), -1 none yet, or
+                                //        CHARACTER_NO_PLAYER
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from
                                 //        (SkeletalObject_StreamCallback); SkeletalObject_FindObject
                                 //        finds it by this
@@ -885,8 +893,8 @@ typedef struct TCharacter {
     TSkeleton* pSkeleton;       // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
     s32   nCourseLights;        // 0x040  entries in pCourseLights
-    struct LightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
-                                       //        the character (Character_Free)
+    struct LightParams* pCourseLights; // 0x044  its light settings, by course, then LIGHTPARAMS_*
+                                //        (CharacterRender_GetLightEntry); freed with it (Character_Free)
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
@@ -955,10 +963,10 @@ typedef struct TCharacter {
     f32   fSphereRadius;        // 0x1674  }   (Character_ClipTest)
     f32   vMin[4];              // 0x1678  } the box around its bones
     f32   vMax[3];              // 0x1688  }   (Character_CalculateClipPoints), grown by 0.33;
-                                //         vSphereCenter and fSphereRadius are its centre and half
+                                //         vSphereCenter and fSphereRadius are its center and half
                                 //         its diagonal
     u8    unk1694[0x1698 - 0x1694];
-    s32   bPosed;               // 0x1698  1 once SKN_PoseCharacter has posed its skins (0 for a
+    s32   bPosed;               // 0x1698  1 once CharacterRender_PreRender has posed its skins (0 for a
                                 //         character found by id); cleared when an update is skipped
     s32   nClubClass;           // 0x169C  ClubClass: the club it holds (Character_SelectClub), and the class
                                 //         its clips are picked for (Character_PickClip)
@@ -994,7 +1002,7 @@ typedef struct TCharacter {
                                 //         again; cleared by STATEFUNC_ClearReactionClip
     TSkeletonAnimation* pTapInClip; // 0x1794  the same for IGSKA_TAP_IN; cleared by
                                 //         STATEFUNC_ClearTapInClip
-    TSkeletonAnimation* pNeverSet; // 0x1798  always NULL, so the tests on it never pass: with nTrackBytes 6,
+    CharNeverSet* pNeverSet;    // 0x1798  always NULL, so the tests on it never pass: with uValue 6,
                                 //         Character_SelectShotType and Character_SetupForShot would make
                                 //         CLIPKEY_DRIVE into CLIPKEY_UNUSED2
     f32   vAvgGroundNormal[4];  // 0x179C  the average ground normal under the four foot points
@@ -1036,13 +1044,14 @@ LAYOUT_ASSERT(TCharacter, 0x17BC);
                                                 // clip, not from the wrist (Character_UpdateClubAttachment)
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
 
-// The players' characters (gViewSlots): PLR_CreatePlayer takes the player's from here.
-typedef struct ViewSlot {
+// The golfer made for each player as a round loads; PLR_CreatePlayer takes it from here.
+typedef struct PlayerChar {
     void*       unk0;           // 0x0
     TCharacter* pChar;          // 0x4
-} ViewSlot;
+} PlayerChar;
+LAYOUT_ASSERT(PlayerChar, 0x8);
 
-extern ViewSlot gViewSlots[NUM_PLAYER_SLOTS]; // per player
+extern PlayerChar gPlayerChars[NUM_PLAYER_SLOTS];
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
@@ -1139,8 +1148,8 @@ void  Character_InitBoneState(TCharacter* pCharacter, TSkeletonState* pState);  
 void  Character_InitBoneStateBits(TCharacter* pCharacter, TSkeletonState* pState);  // only its bit arrays
 void  Character_SetSkeleton(TCharacter* pCharacter, TSkeleton* pSkeleton);
 u8    Character_IsHuman(TCharacter* pChar);
-void  Character_Free(TCharacter* pChar);   // frees the character
-void  Character_SelectClub(TCharacter* pChar, int n);
+void  Character_Free(TCharacter* pCharacter);
+void  Character_SelectClub(TCharacter* pCharacter, int club);
 void  Character_RegisterGolferStreamClientFE(void);
 void  Character_RegisterGolferStreamClientIG(void);
 void  Character_UnregisterGolferStreamClient(void);
@@ -1149,34 +1158,34 @@ void  Character_RegisterClubStreamClientFE(void);
 void  Character_UnregisterClubStreamClient(void);
 void  SkeletalObject_RegisterStreamClient(void);
 void  SkeletalObject_UnregisterStreamClient(void);
-void  Character_SetClubsAndClothes(TCharacter* pChar, int nSlot);   // dresses it (its skins and clubs)
-void  Character_ApplyCrAPSettings(TCharacter* pChar, struct SkinChoices* pChoices);  // applies a look (char.c)
-void  Character_SetLeftHanded(TCharacter* pChar, u8 b);   // sets the model's bLeftHanded
+void  Character_SetClubsAndClothes(TCharacter* pCharacter, int nSlot);   // dresses a slot's golfer
+void  Character_ApplyCrAPSettings(TCharacter* pCharacter, struct SkinChoices* pChoices);  // a created look
+void  Character_SetLeftHanded(TCharacter* pCharacter, u8 bLeftHanded);
 void  Character_SetPosition(TCharacter* pCharacter, f32* pos, u8 xformSkeleton);
-int   Character_GetGolferModelID(int nPlayer);          // the model id of the player's golfer
-void  Character_SelectGameShotType(TCharacter* pChar, int nKind);
-void  Character_SelectGameClub(TCharacter* pChar, int nClub);
+int   Character_GetGolferModelID(int nPlayer);
+void  Character_SelectGameShotType(TCharacter* pCharacter, int shot);
+void  Character_SelectGameClub(TCharacter* pCharacter, int clubType);
 void  Character_SetEmotion(TCharacter* pCharacter, eSkaEmotionState Emotion);
 #define SKELETALOBJECT_FLAG 100     // the flag in the cup, by its id
-TCharacter* SkeletalObject_FindObject(int nId);       // the character with this id, or NULL
-void  Character_RequestClothesUpdateFE(int n);
-void  Character_Sleep(TCharacter* pChar);
-void  Character_GetTeeInHandPositionAndRot(TCharacter* pChar, f32* pPos, f32* pAngles);  // for the tee
-void  Character_GetEndOfAnimationPosition(TCharacter* pChar, f32* pOut);   // where the clip leaves bone 0
-void  Character_ClearKeyFrameBuffers(TCharacter* pChar);   // empty the character's four data buffers
-u8    Character_IsHoldingBall(TCharacter* pChar);   // the clip has a track for SKEL_BONE_GBALL1
-void  Character_GetBallOnFingerPosition(TCharacter* pChar, f32* pPos);
-void  Character_GetBonePos(TCharacter* pChar, int nBone, f32* pPos);    // a bone's position, by bone id
-f32 (*Character_GetBoneMatrix(TCharacter* pChar, int nBone))[4];  // a bone's matrix
-u8    Character_IsLeftHanded(TCharacter* pChar);   // the model's bLeftHanded
-int   Character_GetShadowClipResult(TCharacter* pChar);   // nShadowClipResult
-int   Character_GetClipResult(TCharacter* pChar);
-int   SKEL_GetBoneIDIndex(TSkeleton* pModel, int nBone);       // a bone's index
-int   SKEL_GetBoneIDSwapIfLefty(TSkeleton* pModel, int nBone);
-f32   SKA_GetTagTime(struct TSkeletonAnimation* pClip, u64 tag); // a tag's time (by its 64-bit id), 0 none
+TCharacter* SkeletalObject_FindObject(u32 iObjectID);     // the one with this id, or NULL
+void  Character_RequestClothesUpdateFE(int nIndex);
+void  Character_Sleep(TCharacter* pCharacter);
+void  Character_GetTeeInHandPositionAndRot(TCharacter* pCharacter, f32* pos, f32* rot);
+void  Character_GetEndOfAnimationPosition(TCharacter* pCharacter, f32* pos);
+void  Character_ClearKeyFrameBuffers(TCharacter* pCharacter);
+u8    Character_IsHoldingBall(TCharacter* pCharacter);   // its clip moves the ball too
+void  Character_GetBallOnFingerPosition(TCharacter* pCharacter, f32* pos);
+void  Character_GetBonePos(TCharacter* pCharacter, ReferencedBoneID boneID, f32* pos);
+f32 (*Character_GetBoneMatrix(TCharacter* pCharacter, ReferencedBoneID boneID))[4];
+u8    Character_IsLeftHanded(TCharacter* pCharacter);
+int   Character_GetShadowClipResult(TCharacter* pCharacter);   // a CLIP_* value, as the next
+int   Character_GetClipResult(TCharacter* pCharacter);
+int   SKEL_GetBoneIDIndex(TSkeleton* pSkeleton, ReferencedBoneID refID);   // a bone's place in the model
+int   SKEL_GetBoneIDSwapIfLefty(TSkeleton* pSkeleton, ReferencedBoneID refID);
+f32   SKA_GetTagTime(struct TSkeletonAnimation* pSKA, u64 tag);   // 0 if the clip lacks the tag
 // Plays a clip on the character: blended in from the current one, or (bNoBlend) from scratch.
-void  Character_PlayClip(TCharacter* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime);
-void  Quat_Copy(f32* pSrc, f32* pDst);            // copy a quaternion
+void  Character_PlayClip(TCharacter* pCharacter, TSkeletonAnimation* pClip, int bNoBlend, f32 fBlendTime);
+void  Quat_Copy(f32* src, f32* dest);
 void  SKEL_SetIKSolutionWeight(TIKSkeleton* pIKSkeleton, f32 weight);
 void  SKEL_ResetIKSkeleton(TIKSkeleton* pIKSkeleton);
 void  SKEL_TranslateIKChainY(TSkeleton* pSkeleton, TIKChain* pChain, f32 fMoveY);
@@ -1592,8 +1601,8 @@ typedef struct MalBank {
 } MalBank;
 LAYOUT_ASSERT(MalBank, 0x1C);
 
-MtaLib* MtaLib_SwapAndLink(MtaLib* pLib, s32* pnSize);    // char.c: swap and link a library; *pnSize: its bytes
-void    MtaLib_Link(MtaLib* pLib);      // the same, for a library already in the GameCube's byte order
+MtaLib* MtaLib_SwapAndLink(MtaLib* pData, s32* pnSize);    // char.c: for a library in a file's byte order
+void    MtaLib_Link(MtaLib* pLib);      // for a library already in the GameCube's byte order
 
 MalBank* MtaLib_GetBank(int nBank);
 MtaLib*  MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnUnused, int nUnused);
@@ -1612,11 +1621,11 @@ void CharacterTex_WaitEndOfTextureLoader(void);
 void Character_ReloadSacFiles(void);
 void Character_ReopenTextureFiles(void);
 void Character_PostInit(void);
-void Character_ClipTest(TCharacter* pChar, int nPlayer);
+void Character_ClipTest(TCharacter* pCharacter, int PlayerID);
 void Character_PreRenderAll(void);
-void Character_RenderAll(u32 uFlags);
-void Character_UpdateAll(f32 fTime);
-int  Character_UpdateClubAttachment(TCharacter* pChar, TSkeletonAnimation* pClip);
+void Character_RenderAll(u32 flags);
+void Character_UpdateAll(f32 dt);
+int  Character_UpdateClubAttachment(TCharacter* pCharacter, TSkeletonAnimation* pClip);
 void Character_InitIG(void);
 void Character_CloseIG(void);
 void Character_ExitHole(void);
@@ -1625,13 +1634,14 @@ void Character_CloseFE(void);
 void Legacy_Character_InitModule(void);
 void Legacy_Character_CloseModule(void);
 void Character_FreeFEGolfers(void);
-void Character_InitNewClubAndShotType(int nPlayer);
+void Character_InitNewClubAndShotType(int PlayerID);
+void Character_AlignShotWithTarget(int PlayerID, u8 resetPos, u8 initIK);
 void SkeletalObject_RenderShadowsAll(void);
 void SkeletalObject_ClipTestAll(void);
 void Character_UpdateClothesFE(void);
 void Character_UpdateClothesIG(void);
 void Character_ResetTimeScalesOnCombo(void);
-f32  CA_fGetCameraFieldOfViewRatio(struct CA_SCamera* pLens);
+f32  CA_fGetCameraFieldOfViewRatio(struct CA_SCamera* spCamera_p);
 
 // char_skin.c: which golfers' body skins have their render data, in a single view; and the skin's
 // steps in the characters' set-up, frame, hole exit and shutdown, which are empty.

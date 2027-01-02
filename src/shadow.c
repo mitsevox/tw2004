@@ -353,7 +353,7 @@ void Shadow_DrawCharacterIntoTexture(TCharacter* pChar, int nMesh, u8 bFlat) {
     RenderState_SetScissor(1, 1, pShadow->nWidth - 1, pShadow->nHeight - 1);
     RenderState_Flush();
     CharacterRender_RenderSetup(SKIN_DRAW_SHADOW);
-    SKN_DrawCharacter(pChar, SKIN_DRAW_SHADOW);
+    CharacterRender_Render(pChar, SKIN_DRAW_SHADOW);
     Shadow_CopyToTexture();
     RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     DS_vEnableZBufferUpdate(1);

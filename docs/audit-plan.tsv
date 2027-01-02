@@ -106,7 +106,7 @@ order	area	file	task	scope	state
 104	Golfers	Target.c	whole-file review	the whole file	done
 105	Golfers	stateFunc.c	chunk 1/3	stateFunc_StrippedFn .. STATEFUNC_ReplaySwingUpdate	done
 106	Golfers	stateFunc.c	chunk 2/3	STATEFUNC_ReplaySwingExit .. STATEFUNC_FadeToTapInInit	done
-107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. fn_80062DDC	open
+107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. LLMath_Subtract3	open
 108	Golfers	stateFunc.c	whole-file review	the whole file	open
 109	Characters	hwsMaterial_Gc.c	pass	the whole file	done
 110	Characters	hwsOverride_Gc.c	pass	the whole file	done
@@ -136,7 +136,7 @@ order	area	file	task	scope	state
 134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	done
 135	Characters	SkinPart.c	whole-file review	the whole file	done
 136	Characters	char_state.c	pass	the whole file	done
-137	Characters	CharRend.c	pass	the whole file	open
+137	Characters	CharRend.c	pass	the whole file	done
 138	Characters	Skin.c	pass	the whole file	done
 140	Characters	char.c	chunk 1/5	char_StrippedFn .. Character_SetPreferedPos	done
 141	Characters	char.c	chunk 2/5	Character_PlaceFeetOnGround .. Character_BeginLoadTexturesCallbackIG	open
@@ -233,17 +233,17 @@ order	area	file	task	scope	state
 232	Save data	MC.c	chunk 1/2	MC_IsMultitapPluggedIn .. MC_SaveUser	done
 233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	done
 234	Save data	MC.c	whole-file review	the whole file	done
-235	Save data	MC_Gc.c	chunk 1/2	fn_8009CB9C .. fn_8009E360	open
+235	Save data	MC_Gc.c	chunk 1/2	MC_RecordOperationStart .. MC_CardSetStatus	done
 236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open
 237	Save data	MC_Gc.c	whole-file review	the whole file	open
 238	Save data	EASportsBio.c	pass	the whole file	done
-239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	fn_8016CFF8_SetSaveDescriptor .. SFIOGetStorageMediaInfo	open
+239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	SFIOGetFirstDevice .. SFIOGetStorageMediaInfo	done
 240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetHeaderSize	open
 241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	open
 242	Save data	EASBStorage.c	chunk 1/3	EASB_CompareProducts .. EASB_GameLevelToBioLevel	done
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. EASB_RunWriteProductStep	done
-244	Save data	EASBStorage.c	chunk 3/3	fn_8012B27C .. fn_8012CCCC	open
-245	Save data	EASBStorage.c	whole-file review	the whole file	open
+244	Save data	EASBStorage.c	chunk 3/3	EASB_RunCreateStep .. EASB_SetFileHandle	done
+245	Save data	EASBStorage.c	whole-file review	the whole file	done
 246	Disc	SwapDisc.c	pass	the whole file	done
 247	Disc	DiscError.c	pass	the whole file	done
 248	Disc	DiscErrorMessages.c	pass	the whole file	done
@@ -331,7 +331,7 @@ order	area	file	task	scope	state
 324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_OrderConstants4 .. Ter_SetObjectRenderState	done
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdCheerAnimation .. Ter_DrawGrassGroundLayer3	done
 326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. SF_vSetSunColor	done
-327	Rendering	GoTerrain.c	whole-file review	the whole file	open
+327	Rendering	GoTerrain.c	whole-file review	the whole file	done
 328	Rendering	GoGrass.c	pass	the whole file	done
 329	Rendering	unsorted/sweep_8009B314.c	fold	prove its file and fold it in	done
 330	Rendering	unsorted/code_800080D0.c	fold	prove its file and fold it in	done
@@ -360,25 +360,25 @@ order	area	file	task	scope	state
 353	Front end and UI	GameUICommands.c	chunk 1/4	IG_RunGameMessage .. GM_vClosePauseMenu	done
 354	Front end and UI	GameUICommands.c	chunk 2/4	GM_vPauseGame .. GM_vConcede_Hole	done
 355	Front end and UI	GameUICommands.c	chunk 3/4	GM_vReportCaddieTipWindow .. GM_vGetHoleContestWon	done
-356	Front end and UI	GameUICommands.c	chunk 4/4	GM_vIsLadderEvent .. Gaud_StartPlaylist18Comment	done
-357	Front end and UI	GameUICommands.c	whole-file review	the whole file	open
+356	Front end and UI	GameUICommands.c	chunk 4/4	GM_vIsLadderEvent .. Gaud_StartTourAwardComment	done
+357	Front end and UI	GameUICommands.c	whole-file review	the whole file	done
 358	Front end and UI	uiArc.c	pass	the whole file	done
 359	Front end and UI	FE_CrAPDB.c	chunk 1/3	FE_CrAP_InitModule .. FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID	done
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	done
-361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open
-362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	open
+361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_CrAP_IsAssetRemovable	done
+362	Front end and UI	FE_CrAPDB.c	whole-file review	the whole file	done
 363	Front end and UI	FE_PGATourMessages.c	pass	the whole file	done
 364	Front end and UI	uiProcessPolygon.c	pass	the whole file	done
 365	Front end and UI	FEgolferanim.c	chunk 1/3	FE_CharMgrInit .. FE_vUpdateGolferAll	done
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	done
 367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. LLMath_Subtract	done
-368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	open
+368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	done
 369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
 370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open
 371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	open
 372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	done
 373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	done
-374	Front end and UI	FE_Manager.c	whole-file review	the whole file	open
+374	Front end and UI	FE_Manager.c	whole-file review	the whole file	done
 375	Front end and UI	FE_MessageTable.c	chunk 1/8	FE_RunGameMessage .. FE_InitGameMessages	done
 376	Front end and UI	FE_MessageTable.c	chunk 2/8	GM_vGetMinPlayersForMode .. GM_vGetBioLines	done
 377	Front end and UI	FE_MessageTable.c	chunk 3/8	GM_vSaveGolferModel .. GM_vSetVibration	done
@@ -387,7 +387,7 @@ order	area	file	task	scope	state
 380	Front end and UI	FE_MessageTable.c	chunk 6/8	GM_vGetMenuOnlyChoice .. GM_vGetEATraxTrack	done
 381	Front end and UI	FE_MessageTable.c	chunk 7/8	GM_vSetCustomRoundSlot .. GM_vGbaIsLinkFailed	done
 382	Front end and UI	FE_MessageTable.c	chunk 8/8	GM_vGbaResumeLink .. MC_CallActionFnSave	done
-383	Front end and UI	FE_MessageTable.c	whole-file review	the whole file	open
+383	Front end and UI	FE_MessageTable.c	whole-file review	the whole file	done
 384	Front end and UI	uiProcessInterface.c	pass	the whole file	done
 391	Front end and UI	FE_TrophyRoom.c	pass	the whole file	done
 385	Unplaced	unsorted/sweep_8003944C.c	fold	prove its file and fold it in	done
@@ -399,3 +399,5 @@ order	area	file	task	scope	state
 391	Core services	LLInput.c	pass	the whole file	done
 392	Core services	ObjCounter.c	pass	the whole file	done
 393	Core services	RPN.c	pass	the whole file	done
+395	Front end and UI	fe_hints.c	pass	the whole file	done
+394	Save data	NGC/EASB/llEASB.c	pass	the whole file	done
