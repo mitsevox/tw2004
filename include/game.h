@@ -1033,7 +1033,12 @@ s32  GetCellIndexFromDate(u16 nDate);
 
 #define SKILLZONE_MAX_TARGET_HITS         4     // modes 13 and 16: how often a target scores
 #define SKILLZONETARGET_NUM_BALLS         20    // mode 16: the balls a player starts with
-#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17
+#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17: the same
+#define SKILLZONECAPTURE_TARGETS_TO_WIN   5     // mode 14: the targets a player must hold
+#define SKILLZONEHORSE_NUM_LETTERS        5     // mode 15: this many put a player out
+#define SKILLZONETIMED_START_TIME         5400  // mode 13: a player's time at the start, 90 s in frames
+#define SKILLZONETIMED_TICKING_TIME       600   // mode 13: the last 10 s, when the clock ticks
+#define SKILLZONE_SHOT_CLOCK              900   // modes 14 and 15: where a turn's clock starts
 
 // Which part of a target a surface is (GameModeSkillZoneBase_GetBullsEyeColor).
 typedef enum SZ_BullsEyeColors_t {
@@ -1051,6 +1056,16 @@ enum {
     SKILLZONE_TEXT_NEW_TARGET = 201,    // mode 13: a target not hit before
     SKILLZONE_TEXT_ALL_TARGETS = 202,   // the prize for hitting every target
     SKILLZONE_TEXT_SHORT_DRIVE = 203,   // a drive shorter than the player's longest
+    SKILLZONE_TEXT_NOT_CLOSER = 204,    // mode 14: the target is held with a ring as close or closer
+    SKILLZONE_TEXT_LOCKED = 205,        // mode 14: the target is held with a bullseye
+    SKILLZONE_TEXT_MISSED = 206,        // mode 15: off the targets, or too far out on the right one
+    SKILLZONE_TEXT_LEAD_TAKEN = 207,    // mode 15: a closer ring than the leader's
+    SKILLZONE_TEXT_WRONG_TARGET = 208,  // modes 15 and 17: not the target the player had to hit
+    SKILLZONE_TEXT_SHOT_CLOCK_OUT = 209,    // modes 14 and 15
+    SKILLZONE_TEXT_BULLSEYE_CLAIM = 210,    // mode 14: a target claimed with a bullseye
+    SKILLZONE_TEXT_CLAIMED = 211,       // mode 14: one claimed without, but not stolen
+    SKILLZONE_TEXT_STOLEN = 212,        // mode 14: one taken from the other player
+    SKILLZONE_TEXT_BULLSEYE_STEAL = 213,    // mode 14: one taken with a bullseye
     SKILLZONE_TEXT_LONG_DRIVE = 214     // past the drive line
 };
 
@@ -1088,24 +1103,24 @@ s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID);
 // The modes' own getters behind the dispatchers GameModeSkillZoneBase_GetShotEarned ..
 // GameModeSkillZoneBase_GetExtraBallsEarned, which pass their argument on; the getters ignore it
 // (not GameModeSkillZoneCapture_GetTotalTargetsHit: it is called directly, per player).
-int  GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer);         // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer);              // GameMode_SkillZoneCapture.c
+int  GameModeSkillZoneCapture_GetTotalTargetsHit(int PlayerID);        // GameMode_SkillZoneCapture.c
+s32  GameModeSkillZoneCapture_GetShotEarned(s32 PlayerID);             // GameMode_SkillZoneCapture.c
 s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
-s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer);       // GameMode_SkillZoneTargetToTarget.c
-s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 nPlayer); // GameMode_SkillZoneTargetToTarget.c
-s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
-s32  GameModeSkillZoneTimed_GetTimeEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
-s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 nPlayer);           // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 PlayerID);      // GameMode_SkillZoneTargetToTarget.c
+s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 PlayerID); // GameMode_SkillZoneTargetToTarget.c
+s32  GameModeSkillZoneTimed_GetShotEarned(s32 PlayerID);               // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetTimeEarned(s32 PlayerID);               // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 PlayerID);          // GameMode_SkillZoneTimed.c
 
 void GameModeSkillZoneCapture_ShotClockOut(void);                    // GameMode_SkillZoneCapture.c
-void GameMsg_Send5Ints(int nMsg, s32 a, s32 b, s32 c, s32 d, s32 e); // GameMode_SkillZoneCapture.c
+void GameMsg_Send5Ints(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE);    // GameMode_SkillZoneCapture.c
 void GameModeSkillZoneCapture_SetShotClock(s32 nClock);              // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneCapture_GetTargettedRingOwner(int nPlayer);
-s32  GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer);
-s32  GameModeSkillZoneCapture_GetRingOwnerFromIndex(int nTarget);
-s32  GameModeSkillZoneCapture_GetCapturedRingFromIndex(s32 nTarget);
-s32  GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget);
+s32  GameModeSkillZoneCapture_GetTargettedRingOwner(int PlayerID);
+s32  GameModeSkillZoneCapture_GetTargettedCapturedRing(int PlayerID);
+s32  GameModeSkillZoneCapture_GetRingOwnerFromIndex(int greenIndex);
+s32  GameModeSkillZoneCapture_GetCapturedRingFromIndex(int greenIndex);
+s32  GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int greenIndex);
 void GameModeSkillZoneHorse_ShotClockOut(void);                      // GameMode_SkillZoneHorse.c
 s8   GameModeSkillZoneHorse_GetCurrentLeaderRing(void);
 s32  GameModeSkillZoneHorse_GetLastShotExceeded(void);

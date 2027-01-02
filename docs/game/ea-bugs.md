@@ -104,6 +104,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | hlaudemitter.c Emi_UpdInstance | hands the controllers on (PreprocessControllers) only when track 0, 1 or 2's changed (`uChanged & 7`): a new controller value for track 3-7 alone waits until one of those changes too | whether any sound has a streamed track past its third, or EA meant all eight bits |
 | Earnings.c last hole | hole goals checked twice (PayHoledGoals, then PayRoundGoals): a money goal (nAward 39) with bEachHole would pay twice | the 'ERN ' table: any enabled bEachHole money goal |
 | GameMode12.c GameMode12_Init | the mode allows any number of mulligans, but GM_Earnings_PayShotGoals returns before its pfnCheckShotAwards hook when a round allows them, and GM_Earnings_AwardMoney pays nothing: no shot's points reach the hole and the round earns no money | whether the menus set the rule to none (menu message 123) before a mode 12 round |
+| GameMode_SkillZoneTimed.c GameModeSkillZoneTimed_Init | allows any number of mulligans, as mode 12 does, so unless the rule is changed before the game no shot is scored on landing (only out-of-bounds shots, through pfnBallOOB) and no money is paid | whether the front end sets the rule to none (menu message 123) before a mode 13 game; PlayNowMode.c does for challenges |
 | GameMode_Stroke.c GameModeStroke_EndGame, GameMode_Stableford.c GameModeStableford_EndGame, GameMode_BestBall.c GameModeBestBall_EndGame | announce the prize (messages 0x6A, 0x75, 0x76 with the base prize) without testing the mulligan rule, which these modes set to one per nine; GM_Earnings_AwardMoney then pays nothing | whether the menus set the rule to none (menu message 123) before these rounds |
 | GameMode12.c GameMode12_BallLanded | writes collision[collisionCount] with no test for its 20 entries: a 21st scoring landing in one shot writes over nBonusMeter | whether a shot can score 21 times: it takes at least five surfaces with points |
 | GameMode26.c GameMode26_Update | both players share the track of the growing-drive sound, and it is switched off when either ball stops: the other ball, still moving, is silent for the rest of its drive | whether the sound is long enough to still be playing (the sound data) |
@@ -121,7 +122,8 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | GameEffects.c GameEffects_TargetGameBreakerTrigger | tests mode 16 twice; if 13 was meant, mode 13 never gets the scripted GameBreaker | intent only (TW07 has names, no bodies) |
 | GameMessages.c GameMsg_SendPending | the conceded hole's message sends the player from 0 (GUI_StartPostShotUI from 1) | the disc's UI script for message 5 (GAMEMSG_POST_SHOT) type 15 |
 | GameMessages.c gGameMsgPendingValue | one value shared by three pending messages | a frame setting two of GAMEMSG_PENDING_CONCEDED, ZOOM_CAMERA_OFF and SPECIAL_HUD; message 98's (GAMEMSG_ZOOM_CAMERA) use in the UI |
-| GameMode_SkillZoneTarget.c / GameMode_SkillZoneTargetToTarget.c | the all-targets prize pays again on every later hit (mode 13 pays once) | intent only |
+| GameMode_SkillZoneTarget.c / GameMode_SkillZoneTargetToTarget.c | the all-targets prize pays again on every later hit (mode 13 pays once); in mode 17 only for players 1 to 3, as the hole ends when player 0 has hit them all | intent only |
+| GameMode_SkillZoneTimed.c GameModeSkillZoneTimed_CheckShotAwards | whether a shot saves a player whose time ran out is read from the surface's own seconds before the target rules change them: a closed-out target, the all-targets prize or a short drive clears timerOut and plays the "saved" comment with no time added, and a first hit on a surface with no seconds of its own adds 5 but is not "saved" | the seconds in the prize table's target rows |
 | GameMode_SkillZoneTargetToTarget.c HoleFinished | checks only player 0's targets | whether the front end can start mode 17 with 2+ players |
 | GameMode6.c | no first-hole tips, no restart hook, stroke limit on (modes 7 / 8 differ) | intent only |
 | GameUICommands.c GM_vGetOption / GM_vSetOption | option numbers differ past 4; set 5 stores the music level without the volume | the disc's UI script (which numbers the in-round menu sends) |
@@ -401,7 +403,7 @@ PlayNow_GameFinished bCheck (only caller passes 0); Earnings gpSaveData by playe
 (Player.PlayerID always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
 GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and
-GUI_SPUD_NO_STAT (never shown, nothing breaks); GameModeSkillZoneHorse_HoleFinished u8 cast;
+GUI_SPUD_NO_STAT (never shown, nothing breaks);
 gSpeedGolfLogCycle
 (overwritten before read); GoARAM_HeapWalk and GoARAM_HeapFree reading through an empty used list
 (pUsed NULL: both heaps hold blocks from start-up on, the sound heap in the main heap and the

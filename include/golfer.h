@@ -293,6 +293,9 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
+// A bit of Player.nSGFlags that mode 13 sets too.
+#define PLAYER_SG_TIME_OUT 0x4000000    // the hole's time ran out before the shot
+
 // Player.roundEventFlag.
 #define ROUNDEVENT_DROVE_GREEN 0x1  // drove the green of a par 4 or longer
 #define ROUNDEVENT_HIT_WATER   0x2
@@ -462,18 +465,18 @@ typedef struct Player {
     s32  totalMoney;            // 0xDD8  the score, in money, never below 0; a challenge medal can ask for
                                 //        so much (PlayNowMode.c)
     s32  longestDrive;          // 0xDDC  modes 13 and 16: the longest drive
-    s32  bullsEyes;             // 0xDE0  hits on a target's center (SURFACE_TARGET*_BULLSEYE; not
-                                //        counted in mode 15)
+    s32  bullsEyes;             // 0xDE0  hits on a target's center that counted
+                                //        (SURFACE_TARGET*_BULLSEYE; never in mode 15)
     s32  greensHit[SKILLZONE_MAX_TARGETS];  // 0xDE4  hits per target
     s8   currentCup;            // 0xE84  the target the player aims at (GameModeSkillZoneBase_SetCup)
     u8   unkE85[3];
-    s32  horseLetters;          // 0xE88  mode 15 (HORSE): a letter per miss; out at 5
+    s32  horseLetters;          // 0xE88  mode 15 (HORSE): out at SKILLZONEHORSE_NUM_LETTERS
     s32  bestStreak;            // 0xE8C  the longest run of target hits
     s32  currentStreak;         // 0xE90  the current run
-    s32  targetsStolen;         // 0xE94  mode 14: hits on a target another player held
+    s32  targetsStolen;         // 0xE94  mode 14: targets taken from the other player
     s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
     s8   currentGreenIndex;     // 0xE9C  mode 17: the next target to hit, in order
-    s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
+    s8   timerOut;              // 0xE9D  mode 13: the time ran out with a shot under way
     s8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
     u8   unkE9F;
     // The long-drive modes (22 and 26). A drive's LongDriveKind (game/modes/longdrive.h) says whether it

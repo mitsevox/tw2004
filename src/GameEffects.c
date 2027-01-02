@@ -215,14 +215,15 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
         }
         if (gGameEffects.bGameBreaker != 1) {
             if (GM_GetModeType() == GM_SkillZoneCapture_mode) {
-                if (GameModeSkillZoneCapture_GetTotalTargetsHit(nPlayer) == 4) {
+                if (GameModeSkillZoneCapture_GetTotalTargetsHit(nPlayer)
+                    == SKILLZONECAPTURE_TARGETS_TO_WIN - 1) {
                     bStart = 1;
                     nTrigger = GB_TRIGGER_LAST_CAPTURE;
                 }
             } else if (GM_GetModeType() == GM_SkillZoneHorse_mode) {
                 nStillIn = 0;
                 for (i = 0; i < gNumPlayersSetUp; i++) {
-                    if (i != nPlayer && gPlayers[i].horseLetters < 5) {
+                    if (i != nPlayer && gPlayers[i].horseLetters < SKILLZONEHORSE_NUM_LETTERS) {
                         nStillIn++;
                     }
                 }
