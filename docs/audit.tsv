@@ -224,7 +224,7 @@ fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
 globals.c	done	f2c298ad	claude-review
 goballfx.c	done	3b0c3b81	claude-review
-gocamscripts.c	open		
+GoCamScripts.c	open		
 gomainloop.c	done	6aae39b5	claude-review
 hlaudemitter.c	done	6e08fca1b823	claude-review
 hlaudemitterpool.c	done	5747231d	claude-review

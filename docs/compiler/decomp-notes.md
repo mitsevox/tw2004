@@ -1026,7 +1026,7 @@ The fixes that come up most often. Each points to its full entry below.
   alone; leversweep.py has them as levers and finds the combination.
 - **[verified, EA form] A float join set by if/else into a named block local**, then stored and
   clamped in place (`{ f32 f; if (c) f = E; else f = 0.0f; v[3] = f; } v[3] = v[3] < 0.0f ? ..`):
-  gocamscripts CamScript_Fade 8 -> 0 (store-to-load forwarding gives EA's `frsp`).
+  GoCamScripts CamScript_Fade 8 -> 0 (store-to-load forwarding gives EA's `frsp`).
 - **[verified] `x / c` becomes `x * (1/c)` only for positive powers of two from 2.0 to 1024.0**
   (2048, 4096, 16384, 0.5, 0.25, -128 stay `fdivs`), in every spelling and every compiler 1.0 -
   3.0a5.2. The frontend always hoists a loop test's load; `#pragma opt_loop_invariants off` on the

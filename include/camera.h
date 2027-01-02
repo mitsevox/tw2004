@@ -36,8 +36,28 @@ f32 CA_fGetCameraFarZ(CA_SCamera* spCamera_p);           // GoRenderCtx_Gc.c: it
 // How the camera script moves into a shot (CameraChainLink.nInterpType, the script's nInterpType;
 // CamScript_RunScript).
 typedef enum CameraInterpType_e {
+    CAMINTERP_LERP = 0,         // straight to it (CamScript_LerpCameras)
+    CAMINTERP_LERP_FIXED_TARGET = 1,    // straight, the look direction turning from the one shot's to
+                                // the other's (CamScript_LerpFixedTargetCameras)
+    CAMINTERP_ARC = 2,          // on an arc round the target (CamScript_ArcCameras)
     CAMINTERP_SPLINE = 3,       // along the spline through the shots around it (CamScript_SplineCameras)
-    CAMINTERP_CUT = 5           // no move: the camera stays on the shot, then cuts to the next
+    CAMINTERP_EASE_IN = 4,      // no blend: the new shot starts at once, and a camera trailing the ball
+                                // closes in at fInterpTime times its usual rate
+                                // (DynamicCam_TrackBallVelocityLag)
+    CAMINTERP_CUT = 5,          // no move: the camera stays on the shot, then cuts to the next
+    CAMINTERP_LERP_IN_FLIGHT = 6,   // CAMINTERP_LERP once the ball flies (GolfCamera_InitBallFlightCamera)
+    CAMINTERP_CIRCLE = 7,       // round the target and back to the same shot (CamScript_CircleCameras)
+    CAMINTERP_ARC_IN_FLIGHT = 8,    // CAMINTERP_ARC once the ball flies
+    CAMINTERP_LERP_ON_DOWNSWING = 9,    // CAMINTERP_LERP on the downswing (GolfCamera_ProcessSwingCamera)
+    CAMINTERP_ARC_ON_DOWNSWING = 10,    // CAMINTERP_ARC on the downswing
+    CAMINTERP_ARC_ANGLE_UP = 11,    // } an arc whose angle goes up or down (CameraArcMode_e), the other
+    CAMINTERP_ARC_ANGLE_DOWN = 12,  // } way for a left-handed golfer (CamScript_PickArcDirection)
+    CAMINTERP_PERCENT_OF_FLIGHT = 13,   // straight, by the share of its flight the ball has covered
+                                // (CamScript_LerpPercentOfFlightCameras)
+    CAMINTERP_SWING_TO_BALL_FLIGHT = 14,    // straight, from the swing's camera to the flight's
+                                // (CamScript_LerpSwingToBallFlightCameras)
+    CAMINTERP_PERCENT_TO_PIN = 15   // straight, by the share of the way to the pin the ball has covered
+                                // (CamScript_LerpPercentToPinCameras)
 } CameraInterpType_e;
 
 // The script state a shot serves (CameraChainLink.nStateType, CameraSequence_t.nStateType): the golf camera
@@ -254,9 +274,8 @@ typedef struct CameraChainLink {
                                 //       or route (DynamicCam_ChooseScript never picks it;
                                 //       StaticCam_GetFlyByCam)
     u8   bShowGolfer;           // 0xAA  the golfer is drawn in this shot
-    u8   nInterpType;           // 0xAB  how the script moves into it (CameraInterpType_e: 0 a plain
-                                //       blend, 1 fixed target, 13 share of the flight, 15 share
-                                //       to the pin, ...; CamScript_RunScript)
+    u8   nInterpType;           // 0xAB  how the script moves into it (CameraInterpType_e;
+                                //       CamScript_RunScript)
     u8   nLookAtKind;           // 0xAC  the point it looks at (CameraTracking_e; CamScript_GetLookAtPoint)
     u8   nStateType;            // 0xAD  the script state it serves (CameraShotState_e;
                                 //       DynamicCam_MatchScriptStateType)
@@ -497,15 +516,15 @@ typedef enum CameraFadeType_e {
 } CameraFadeType_e;
 
 // A view's camera script (0x118 bytes at CameraController_t + 0x84): the shot the camera plays, the one
-// after it, and the move it makes between them. The camera script functions (gocamscripts.c) and the
-// dynamic camera's (GoDynamicCam.c) take it; every caller passes &pView->script.
+// after it, and the move it makes between them. The camera script functions (GoCamScripts.c) and the
+// dynamic camera's (GoDynamicCam.c) take it.
 typedef struct CameraScriptSettings_t {
     f32  vCamPos[4];            // 0x00  the current shot's camera position (the green camera keeps the
                                 //       ball here)
     f32  vNextCamPos[4];        // 0x10  the next shot's, blended to (the green camera keeps the pin
                                 //       here)
-    f32  aLookAt[8];            // 0x20  where the camera looks: [0..3] for the current shot,
-                                //       [4..7] for the next (CamScript_GetLookAtPoint)
+    f32  vLookAt[4];            // 0x20  where the current shot's camera looks (CamScript_GetLookAtPoint)
+    f32  vNextLookAt[4];        // 0x30  where the next shot's looks
     f32  vFadeColor[4];         // 0x40  the screen fade's color, its alpha [3] the most it reaches
     f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land (the aim, at
                                 //       the club's full distance)
@@ -520,7 +539,7 @@ typedef struct CameraScriptSettings_t {
     f32  fCamTime;              // 0x80  time on this camera
     f32  fPrevCamTime;          // 0x84  fCamTime before this frame's step (CamScript_RunScript)
     f32  fCutEaseTime;          // 0x88  a second clock, stepped with fCamTime: the time since the move
-                                //       out of the default swing camera (interp type 4), over which
+                                //       out of the default swing camera (CAMINTERP_EASE_IN), over which
                                 //       the following cameras ease in (the tuning's fCutEaseInTime and
                                 //       fCutHeightEaseTime); most other moves start it at
                                 //       fCutHeightEaseTime, past the ease (CameraScript_GoToNewScript,
@@ -553,7 +572,7 @@ typedef struct CameraScriptSettings_t {
                                 //       CameraController_PostEvent)
     s32  nHandledEvent;         // 0xC8  the last nRequestedEvent acted on; a new request differs from it
     u8   bBlendPending;         // 0xCC  a blend into a new shot started and has not stepped a frame yet
-    u8   bUnreadBallCut;        // 0xCD  set for a cut (interp type 5) to a shot looking at the ball;
+    u8   bUnreadBallCut;        // 0xCD  set for a CAMINTERP_CUT to a shot looking at the ball;
                                 //       nothing reads it
     u8   bSmoothBlend;          // 0xCE  the whole blend is eased, not only past half way
                                 //       (CameraScript_GetSmoothTimeParam); set by every new script, never
@@ -569,8 +588,8 @@ typedef struct CameraScriptSettings_t {
                                 //       CamScript_SmoothTerrainHeight, set by some golf cameras
     f32  fLagAngle;             // 0xDC  how far the look direction may trail its target
                                 //       (CameraScript_KeepPointInView)
-    s32  nTriggerKind;          // 0xE0  } the camera event (CameraEvent_e) asked for once fScriptTime
-    f32  fTriggerTime;          // 0xE4  } passes fTriggerTime: a shot choice's time trigger
+    s32  nTimeTrigger;          // 0xE0  } the camera event (CameraEvent_e) asked for once fScriptTime
+    f32  fTimeTriggerTime;      // 0xE4  } passes fTimeTriggerTime: a shot choice's time trigger
                                 //         (DynamicCam_ChooseScriptInSequence; CAMEVENT_NONE: none)
     u8   bNoGround;             // 0xE8  no ground was found under the camera
                                 //       (CamScript_SmoothTerrainHeight)
@@ -580,8 +599,8 @@ typedef struct CameraScriptSettings_t {
                                 //       fBallUpdatesStep
     f32  fShakeTime;            // 0xF0  } the camera shake: time left and how far
     f32  fShakeAmount;          // 0xF4  } (CameraController_SetShakeAmount)
-    f32  fBlendShare;           // 0xF8  the blend's share so far (never goes back; 1 ends interp
-                                //       types 13 and 15)
+    f32  fBlendShare;           // 0xF8  the blend's share so far (never goes back); 1 ends
+                                //       CAMINTERP_PERCENT_OF_FLIGHT and CAMINTERP_PERCENT_TO_PIN
     u8   unkFC[0x100 - 0xFC];
     f32  fMaxBallToPin;         // 0x100  CAMTRACK_OFFSET_TO_PIN: the largest CamScript_GetBallToPinPercent
                                 //        so far
@@ -1236,18 +1255,19 @@ void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, Camera
 // (Player.pCharacterAnim) as a flag; the shot is not read.
 u8     CameraScript_FlipCameraForLefty(int nPlayer, CameraChainLink* pShot);
 
-// ---- the camera scripts (gocamscripts.c) ----------------------------------------
+// ---- the camera scripts (GoCamScripts.c) ----------------------------------------
 
 f32      CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript);
-// pCam and pSub are the view's camera position and where it looks
-// (CameraController_GetCameraOrigin, CameraController_GetCameraLookPoint).
-void     CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                             CameraChainLink* pShot, u8 b, f32 fTime);
-void     CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                               CameraChainLink* pShot, int a, f32 fTime);
-void     CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                                  CameraChainLink* pShot, u8 b, f32 fTime);
-void     CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime);
+// cameraOrigin and lookAt are the camera's position and the point it looks at, moved in place.
+void     CamScript_RunScript(int ePlayerID, f32* cameraOrigin, f32* lookAt, CameraScriptSettings_t* settings,
+                             CameraChainLink* linkStorage, u8 forceReset, f32 timeStep);
+void     CamScript_RunFEScript(int ePlayerID, f32* cameraOrigin, f32* lookAt,
+                               CameraScriptSettings_t* settings,
+                               CameraChainLink* linkStorage, int forceReset, f32 timeStep);
+void     CamScript_RunFlybyCamera(int ePlayerID, f32* cameraOrigin, f32* lookAt,
+                                  CameraScriptSettings_t* settings, CameraChainLink* linkStorage,
+                                  u8 forceReset, f32 timeStep);
+void     CamScript_Fade(CameraScriptSettings_t* settings, f32 timeStep);
 void     CameraScript_RecordCurrentCam(CameraChainLink* pShot, f32* pCam, f32* pSub, int nPlayer,
                                        CameraScriptSettings_t* pScript, u8 bView1);
 void     CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
@@ -1277,7 +1297,7 @@ u8       CamScript_DoesScriptTrackBall(CameraChainLink* pShot);     // the shot'
 
 // ---- the camera paths' maths (CamUtils.c) -----------------------------------------------------
 
-// CamUtils_vCalcArcPosition's arcMode, the way the camera swings round the centre
+// CamUtils_vCalcArcPosition's arcMode, the way the camera swings round the center
 // (CameraScriptSettings_t.nArcDir).
 // The angle is measured in the flat x-z plane, from x towards z.
 typedef enum CameraArcMode_e {

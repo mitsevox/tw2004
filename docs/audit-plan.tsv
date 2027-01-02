@@ -9,11 +9,11 @@ order	area	file	task	scope	state
 8	Cameras	GoDynamicCam.c	whole-file review	the whole file	done
 9	Cameras	GoComicCam.c	pass	the whole file	done
 10	Cameras	GoCamCont.c	pass	the whole file	done
-11	Cameras	gocamscripts.c	chunk 1/4	gocamscripts_StrippedFn .. CamScript_LerpCameras	open
-12	Cameras	gocamscripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	open
-13	Cameras	gocamscripts.c	chunk 3/4	CameraScript_CalculateShoulderShake .. CameraScript_KeepPointInView	open
-14	Cameras	gocamscripts.c	chunk 4/4	CameraScript_IsDefaultSwingCam .. CamScript_DoesScriptTrackBall	open
-15	Cameras	gocamscripts.c	whole-file review	the whole file	open
+11	Cameras	GoCamScripts.c	chunk 1/4	CamScript_OrderConstants .. CamScript_LerpCameras	open
+12	Cameras	GoCamScripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	open
+13	Cameras	GoCamScripts.c	chunk 3/4	CameraScript_CalculateShoulderShake .. CameraScript_KeepPointInView	open
+14	Cameras	GoCamScripts.c	chunk 4/4	CameraScript_IsDefaultSwingCam .. CamScript_DoesScriptTrackBall	open
+15	Cameras	GoCamScripts.c	whole-file review	the whole file	open
 16	Cameras	GoGolfCam.c	chunk 1/6	GoGolfCam_StrippedFn .. GolfCamera_ProcessPlaceBallCamera	open
 17	Cameras	GoGolfCam.c	chunk 2/6	GolfCamera_InitSpeedGolfRunCamera .. GolfCamera_InitSwingCamera	open
 18	Cameras	GoGolfCam.c	chunk 3/6	GolfCamera_ProcessSwingCamera .. GolfCamera_ProcessInHoleCamera	open

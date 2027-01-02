@@ -67,8 +67,11 @@ void CameraController_InitOneCamera(CameraController_t* pCameraController) {
     for (i = 0; i < 4; i++) {
         pCameraController->script.vNextCamPos[i] = 0.0f;
     }
-    for (i = 0; i < 8; i++) {
-        pCameraController->script.aLookAt[i] = 0.0f;
+    for (i = 0; i < 4; i++) {
+        pCameraController->script.vLookAt[i] = 0.0f;
+    }
+    for (i = 0; i < 4; i++) {
+        pCameraController->script.vNextLookAt[i] = 0.0f;
     }
     pCameraController->script.vLastBallPos[0] = 0.0f;
     pCameraController->script.vLastBallPos[1] = 0.0f;

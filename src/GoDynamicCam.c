@@ -875,8 +875,8 @@ static void DynamicCam_TrackOffset(CameraChainLink* link, int ePlayerID, CameraS
 // fTrackTurnRate, shares a frame (timeStep in NTSC frames), each scaled: while the settings'
 // fScriptTime is under the tuning's fTrackEaseInTime by ((fTrackEaseInTime - fCamTime) /
 // fTrackEaseInTime) squared over fTrackCloseRate; by the settings' fInterpTime when its nInterpType is
-// 4; by (the ball's speed / the tuning's fTrackMinBallSpeed) to the fourth for a slower ball; and
-// while the settings' fCutEaseTime is under the tuning's fCutEaseInTime by fCutEaseTime /
+// CAMINTERP_EASE_IN; by (the ball's speed / the tuning's fTrackMinBallSpeed) to the fourth for a
+// slower ball; and while the settings' fCutEaseTime is under the tuning's fCutEaseInTime by fCutEaseTime /
 // fCutEaseInTime. While fCutEaseTime is under the tuning's fCutHeightEaseTime the target's height is
 // taken from the camera's only (fCutEaseTime / fCutHeightEaseTime) to the power fCutHeightEasePower,
 // times the frames, of the way.
@@ -953,7 +953,7 @@ static void DynamicCam_TrackBallVelocityLag(CameraChainLink* link, int ePlayerID
         translationScaleAmount *= easeLagAmount;
         rotationScaleAmount *= easeLagAmount;
     }
-    if (settings->nInterpType == 4) {
+    if (settings->nInterpType == CAMINTERP_EASE_IN) {
         translationScaleAmount *= settings->fInterpTime;
         rotationScaleAmount *= settings->fInterpTime;
     }
@@ -2060,7 +2060,7 @@ static asm void LLMath_Subtract3(register const f32* src1, register const f32* s
 
 // The shot looks at the golfer: its look-at kind (nLookAtKind) is the ball's spot
 // (CAMPOINT_BALL_SPOT) or one of his points, CAMPOINT_GOLFER_FEET..CAMPOINT_GOLFER_HEAD_LAGGED.
-// gocamscripts.c, GoGolfCam.c and GameEffects.c call it too.
+// GoCamScripts.c, GoGolfCam.c and GameEffects.c call it too.
 u8 CamScript_DoesScriptTrackGolfer(CameraChainLink* script) {
     u8 nKind = script->nLookAtKind;
 

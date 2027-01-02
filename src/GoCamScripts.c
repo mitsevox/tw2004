@@ -1,19 +1,14 @@
-// gocamscripts.c: the camera scripts. A view's script (CameraScriptSettings_t) plays a camera shot
-// (CameraChainLink; the shots and sequences GoDynamicCam.c picks) and blends into the next one (straight,
-// turning, splined, arced or circling moves, picked by the next shot's interp type); it aims the
-// camera at the ball, the golfer, the pin or the aim marker with lag and shoulder shake, keeps it
-// above the ground, off the flagstick and on the fairway, and runs the view's colour fade.
-// The file ends with small helpers: Vec3_Sub and Vec3_Add (paired singles), the lens's field-of-view
-// setter, the GameEffects_ half-time, double-time and GameBreaker switches, and the test for a shot
-// that looks at the ball (CamScript_DoesScriptTrackBall).
+// GoCamScripts.c: the camera scripts. A view's script (CameraScriptSettings_t) plays a camera shot, blends
+// into the next one, aims at the ball, the golfer or the pin, keeps the camera above the ground and off the
+// flagstick, and runs the view's color fade.
 
 #include "golfer.h"
 #include "game.h"
 #include "camera.h"
 #include "unsorted/cull.h"
 
-static void Vec3_Sub(f32* pA, f32* pB, f32* pOut);  // pOut = pA - pB (paired singles)
-static void Vec3_Add(f32* pA, f32* pB, f32* pOut);  // pOut = pA + pB (paired singles)
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
+static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 static void CameraScript_CalculateShoulderShake(CameraChainLink* pShot, f32* pOut, f32 f1, f32 f2);
 static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, CameraChainLink* pShot,
                                        CameraScriptSettings_t* pScript, f32* pVec, f32 fTime);
@@ -26,11 +21,11 @@ static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32*
                                          CameraScriptSettings_t* pScript, f32 fLag);
 static void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 fSide);
 static u8   CamScript_IsSecondViewShot(CameraChainLink* pShot);
-static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* pScript, f32* pCam, u8 b, int nPlayer,
-                                          f32 fMaxStep);
-static f32  CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime);
-static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                                  f32* pPrev, f32 fTime);
+static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* settings, f32* cameraOrigin, u8 upOnly,
+                                          int playerID, f32 maxHeightDiff);
+static f32  CamScript_AccelerateTime(CameraScriptSettings_t* settings, f32 timeStep);
+static void CamScript_LerpCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
+                                  CameraScriptSettings_t* settings, f32* origPos, f32 timeStep);
 static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pSub,
                                                  CameraScriptSettings_t* pScript, f32* pPrev,
                                                  f32 fTime);
@@ -63,666 +58,682 @@ static f32  CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* pScript);
 static u8   GameEffects_IsDoubleTimeOn(void);
 static u8   CamScript_IngoreCameraCollisionSurface(int n);
 static u8   CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface);
-static f32  CamScript_GetFlybyCamRate(CameraChainLink* pShot, f32 fA, f32 fB, f32 fTime);
+static f32  CamScript_GetFlybyCamRate(CameraChainLink* link, f32 param0, f32 param1, f32 timeStep);
 static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSub, int nPlayer, f32* pPrev,
                                        f32 fTime);
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the constants CamScript_RunScript uses first; its body is unknown.
-static f32 gocamscripts_StrippedFn(f32 x) {
+static f32 CamScript_OrderConstants(f32 x) {    // fake match: never called, puts 1.0f first in the constants
     return x + 1.0f;
 }
 
-// The camera script's frame for the golf cameras (pScript is a view's &CameraController_t.script, pSaved
-// its hand-built customShot, used when the camera is put back on the fairway). While paused or without time
-// (b forces the frame) or while the ball holds still in slow motion
-// (CameraScript_DontUpdateCameraDuringSlowMo) only the colour fade runs; otherwise it eases the ball-update
-// rate fBallUpdates (1..2), places the cameras of the current and next shots (DynamicCam_ProcessScript for
-// shots of bDynamic 1, else the static camera, StaticCam_ProcessScript), and either plays the current shot
-// (its look-at point, field of view from fFovStart to fFovEnd over fInterpTime, depth of field
-// fDepthOfField, blur fBlur and fScreenShake, roll fRoll) or blends into the next one by its interp type
-// nInterpType (0, 1, 2/11/12, 3, 7, 13, 14, 15). For shots of bDynamic 1 it keeps the camera above the
-// ground, on the fairway and off the flagstick; then it eases the ground height fGroundHeight, runs the
-// colour fade, steps the script's clocks (CamScript_AccelerateTime), and moves on to the next shot
-// (CameraScript_GoToNewScript) when the blend has run its length fInterpTime (kinds 13 and 15: when their
-// share fBlendShare reaches 1).
-void CamScript_RunScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                         CameraChainLink* pShot, u8 b, f32 fTime) {
-    f32 vPrev[4];
-    f32 vMove[4];
-    f32 vBall[4];
-    f32 fFov;
-    f32 fStep;
-    f32 f88;
-    f32 f8C;
-    f32 f90;
-    int nUpdates;
-    u8 bFirstFrame;
+// Places a shot's camera (position) for this frame: the dynamic camera for a shot of bDynamic 1, else the
+// static one.
+static inline void CamScript_ProcessScript(CameraChainLink* link, int ePlayerID,
+                                           CameraScriptSettings_t* settings, f32* position, f32* lookAt,
+                                           f32* origCamPos, f32 timeStep) {
+    if (link->bDynamic == 1) {
+        DynamicCam_ProcessScript(link, ePlayerID, settings, position, lookAt, origCamPos, timeStep);
+    } else {
+        StaticCam_ProcessScript(link, ePlayerID, position);
+    }
+}
 
-    if (pScript->pShot == NULL) return;
+// Runs a camera script for a frame (a camera put back on the fairway has its shot built in linkStorage: the
+// view's customShot, or a spare one for a trial run): plays the current shot or blends into the next one
+// (CameraInterpType_e), steps the script's clocks, and moves on to the next shot when the blend is done. A
+// dynamic shot's camera is also kept above the ground, on the fairway and off the flagstick. While the game
+// is paused or no time passes (unless it is the shot's first frame, or forceReset asks for it), and while
+// the ball makes no step and the shot or the one blended to looks at it, only the color fade runs.
+void CamScript_RunScript(int ePlayerID, f32* cameraOrigin, f32* lookAt, CameraScriptSettings_t* settings,
+                         CameraChainLink* linkStorage, u8 forceReset, f32 timeStep) {
+    f32 origPos[4];
+    f32 posDiff[4];
+    f32 smoothBallPos[4];
+    f32 posDiffLength;
+    f32 fieldOfView;
+    f32 dof;
+    f32 blur;
+    f32 shake;
+    u8 snapToScript;
+    int iBallUpdatesThisFrame;
+
+    if (settings->pShot == NULL) return;
     if (GolfCamera_IsScriptMatrixModeOn()) {
-        fTime = FRAME_TIME;
+        timeStep = FRAME_TIME;
     }
     Ter_GetTGD();  // the result is not used
-    if (!b && !CameraScript_SnapToScript(pScript, pScript->pShot)
-        && (gSession.nPaused != 0 || (0.0f == gSession.fFrameTime && 0.0f == fTime))) {
-        if (pScript->nFade != CAMFADE_NONE) {
-            CamScript_Fade(pScript, fTime);
+    if (!forceReset && !CameraScript_SnapToScript(settings, settings->pShot)
+        && (gSession.nPaused != 0 || (0.0f == gSession.fFrameTime && 0.0f == timeStep))) {
+        if (settings->nFade != CAMFADE_NONE) {
+            CamScript_Fade(settings, timeStep);
         }
         return;
     }
-    if (CameraScript_DontUpdateCameraDuringSlowMo(pScript, nPlayer)) {
-        if (pScript->nFade != CAMFADE_NONE) {
-            CamScript_Fade(pScript, fTime);
+    if (CameraScript_DontUpdateCameraDuringSlowMo(settings, ePlayerID)) {
+        if (settings->nFade != CAMFADE_NONE) {
+            CamScript_Fade(settings, timeStep);
         }
         return;
     }
-    LLMath_CopyVec(pCam, vPrev);
-    nUpdates = GameEffects_BallUpdatesThisFrame(nPlayer);
-    if (nUpdates > 0 && (f32)nUpdates != pScript->fBallUpdates) {
-        if (pScript->fBallUpdates < (f32)nUpdates) {
-            pScript->fBallUpdates += gpCamTuning->fBallUpdatesStep;
-            if (pScript->fBallUpdates > (f32)nUpdates) {
-                pScript->fBallUpdates = nUpdates;
+    LLMath_CopyVec(cameraOrigin, origPos);
+    iBallUpdatesThisFrame = GameEffects_BallUpdatesThisFrame(ePlayerID);
+    if (iBallUpdatesThisFrame > 0 && (f32)iBallUpdatesThisFrame != settings->fBallUpdates) {
+        if (settings->fBallUpdates < (f32)iBallUpdatesThisFrame) {
+            settings->fBallUpdates += gpCamTuning->fBallUpdatesStep;
+            if (settings->fBallUpdates > (f32)iBallUpdatesThisFrame) {
+                settings->fBallUpdates = iBallUpdatesThisFrame;
             }
         } else {
-            pScript->fBallUpdates -= gpCamTuning->fBallUpdatesStep;
-            if (pScript->fBallUpdates < (f32)nUpdates) {
-                pScript->fBallUpdates = nUpdates;
+            settings->fBallUpdates -= gpCamTuning->fBallUpdatesStep;
+            if (settings->fBallUpdates < (f32)iBallUpdatesThisFrame) {
+                settings->fBallUpdates = iBallUpdatesThisFrame;
             }
         }
     }
-    pScript->fBallUpdates = pScript->fBallUpdates
-            < 1.0f ? 1.0f : (pScript->fBallUpdates > 2.0f ? 2.0f : pScript->fBallUpdates);
-    if (pScript->pShot->bDynamic == 1) {
-        DynamicCam_ProcessScript(pScript->pShot, nPlayer, pScript, pScript->vCamPos, pSub, vPrev, fTime);
-    } else {
-        StaticCam_ProcessScript(pScript->pShot, nPlayer, pScript->vCamPos);
+    settings->fBallUpdates = settings->fBallUpdates < 1.0f ? 1.0f
+                           : (settings->fBallUpdates > 2.0f ? 2.0f : settings->fBallUpdates);
+    CamScript_ProcessScript(settings->pShot, ePlayerID, settings, settings->vCamPos, lookAt, origPos,
+                            timeStep);
+    if (settings->pNextShot != NULL) {
+        CamScript_ProcessScript(settings->pNextShot, ePlayerID, settings, settings->vNextCamPos, lookAt,
+                                origPos, timeStep);
     }
-    if (pScript->pNextShot != NULL) {
-        if (pScript->pNextShot->bDynamic == 1) {
-            DynamicCam_ProcessScript(pScript->pNextShot, nPlayer, pScript, pScript->vNextCamPos, pSub, vPrev,
-                                     fTime);
+    if (settings->pNextShot == NULL || settings->nInterpType == CAMINTERP_CUT
+        || settings->nInterpType == CAMINTERP_LERP_IN_FLIGHT
+        || settings->nInterpType == CAMINTERP_ARC_IN_FLIGHT
+        || settings->nInterpType == CAMINTERP_LERP_ON_DOWNSWING
+        || settings->nInterpType == CAMINTERP_ARC_ON_DOWNSWING
+        || settings->nInterpType == CAMINTERP_EASE_IN) {
+        vec4flt_Copy3(settings->vCamPos, cameraOrigin);
+        CamScript_GetLookAtPoint(settings->pShot, ePlayerID, settings->vLookAt, cameraOrigin, settings,
+                                 origPos, timeStep);
+        vec4flt_Copy3(settings->vLookAt, lookAt);
+        if (settings->pShot->fFovStart == settings->pShot->fFovEnd) {
+            fieldOfView = settings->pShot->fFovStart;
+        } else if (settings->fCamTime < settings->pShot->fInterpTime) {
+            fieldOfView = settings->fCamTime / settings->pShot->fInterpTime
+                          * (settings->pShot->fFovEnd - settings->pShot->fFovStart)
+                          + settings->pShot->fFovStart;
         } else {
-            StaticCam_ProcessScript(pScript->pNextShot, nPlayer, pScript->vNextCamPos);
+            fieldOfView = settings->pShot->fFovEnd;
         }
-    }
-    if (pScript->pNextShot == NULL || pScript->nInterpType == CAMINTERP_CUT || pScript->nInterpType == 6
-        || pScript->nInterpType == 8
-        || pScript->nInterpType == 9 || pScript->nInterpType == 10 || pScript->nInterpType == 4) {
-        vec4flt_Copy3(pScript->vCamPos, pCam);
-        CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pScript->aLookAt, pCam, pScript, vPrev, fTime);
-        vec4flt_Copy3(pScript->aLookAt, pSub);
-        if (pScript->pShot->fFovStart == pScript->pShot->fFovEnd) {
-            fFov = pScript->pShot->fFovStart;
-        } else if (pScript->fCamTime < pScript->pShot->fInterpTime) {
-            fFov = pScript->fCamTime / pScript->pShot->fInterpTime
-                    * (pScript->pShot->fFovEnd - pScript->pShot->fFovStart)
-                   + pScript->pShot->fFovStart;
-        } else {
-            fFov = pScript->pShot->fFovEnd;
-        }
-        fFov += GameEffects_FieldOfViewChange();
-        if (CamScript_IsSecondViewShot(pScript->pShot)) {
+        fieldOfView += GameEffects_FieldOfViewChange();
+        if (CamScript_IsSecondViewShot(settings->pShot)) {
             CA_vSetCameraFieldOfView(
                     RC_spGetRenderCtxCamera(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[1])), fFov);
+                            ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[1])),
+                    fieldOfView);
         } else {
             CA_vSetCameraFieldOfView(
                     RC_spGetRenderCtxCamera(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])), fFov);
+                            ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
+                    fieldOfView);
         }
-        f88 = pScript->pShot->fDepthOfField;
-        DF_SetAmount(nPlayer, f88 + GameEffects_DepthOfFieldChange(f88));
-        f8C = pScript->pShot->fBlur;
-        f90 = pScript->pShot->fScreenShake;
-        if (f8C > 0.0f || f90 > 0.0f) {
-            if (CamScript_IsSecondViewShot(pScript->pShot)) {
-                PostFx_SetBlur(1, gPlayers[nPlayer].viewControllerID[1], f90, f8C);
+        dof = settings->pShot->fDepthOfField;
+        DF_SetAmount(ePlayerID, dof + GameEffects_DepthOfFieldChange(dof));
+        blur = settings->pShot->fBlur;
+        shake = settings->pShot->fScreenShake;
+        if (blur > 0.0f || shake > 0.0f) {
+            if (CamScript_IsSecondViewShot(settings->pShot)) {
+                PostFx_SetBlur(1, gPlayers[ePlayerID].viewControllerID[1], shake, blur);
             } else {
-                PostFx_SetBlur(1, gPlayers[nPlayer].viewControllerID[0], f90, f8C);
+                PostFx_SetBlur(1, gPlayers[ePlayerID].viewControllerID[0], shake, blur);
             }
         }
-        pScript->fRoll = pScript->pShot->fRoll;
+        settings->fRoll = settings->pShot->fRoll;
     } else {
-        switch (pScript->nInterpType) {
-        case 0:
-            CamScript_LerpCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        switch (settings->nInterpType) {
+        case CAMINTERP_LERP:
+            CamScript_LerpCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 13:
-            CamScript_LerpPercentOfFlightCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_PERCENT_OF_FLIGHT:
+            CamScript_LerpPercentOfFlightCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos,
+                                                 timeStep);
             break;
-        case 15:
-            CamScript_LerpPercentToPinCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_PERCENT_TO_PIN:
+            CamScript_LerpPercentToPinCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 1:
-            CamScript_LerpFixedTargetCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_LERP_FIXED_TARGET:
+            CamScript_LerpFixedTargetCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 14:
-            CamScript_LerpSwingToBallFlightCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_SWING_TO_BALL_FLIGHT:
+            CamScript_LerpSwingToBallFlightCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos,
+                                                   timeStep);
             break;
-        case 2:
-        case 11:
-        case 12:
-            CamScript_ArcCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_ARC:
+        case CAMINTERP_ARC_ANGLE_UP:
+        case CAMINTERP_ARC_ANGLE_DOWN:
+            CamScript_ArcCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 7:
-            CamScript_CircleCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_CIRCLE:
+            CamScript_CircleCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
         case CAMINTERP_SPLINE:
-            CamScript_SplineCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+            CamScript_SplineCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
         }
     }
-    if (pScript->pShot->bDynamic == 1 || (pScript->pNextShot != NULL && pScript->pNextShot->bDynamic == 1)) {
-        if (pScript->pShot->nStateType != CAMSTATE_FLYBY
-            && CamScript_KeepAboveGround(nPlayer, pCam, vPrev, CameraScript_SnapToScript(pScript, pScript->pShot) == 0,
+    if (settings->pShot->bDynamic == 1
+        || (settings->pNextShot != NULL && settings->pNextShot->bDynamic == 1)) {
+        if (settings->pShot->nStateType != CAMSTATE_FLYBY
+            && CamScript_KeepAboveGround(ePlayerID, cameraOrigin, origPos,
+                                         !CameraScript_SnapToScript(settings, settings->pShot),
                                          NULL, NULL, NULL, gpCamTuning->fGroundClearance)
-            && (s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_SIMULATE && pScript->pShot->nStateType
-                    != CAMSTATE_SWING) {
-            CamScript_PutBackOnFairway(pScript, pCam, pSub, nPlayer, pShot, vPrev);
+            && (s8)GOLFERSTATE_GetCurrentState(ePlayerID) == GS_SIMULATE
+            && settings->pShot->nStateType != CAMSTATE_SWING) {
+            CamScript_PutBackOnFairway(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos);
         }
-        if (pScript->bFairwayFix) {
-            if (pScript->pShot != NULL && pScript->pShot->nStateType == CAMSTATE_BALL_FLIGHT) {
-                CamScript_UpdateFairwayCam(pScript, pCam, pSub, nPlayer);
+        if (settings->bFairwayFix) {
+            if (settings->pShot != NULL && settings->pShot->nStateType == CAMSTATE_BALL_FLIGHT) {
+                CamScript_UpdateFairwayCam(settings, cameraOrigin, lookAt, ePlayerID);
             }
         }
-        if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_SIMULATE && CameraScript_SnapToScript(pScript, pScript->pShot)
-            && pScript->pShot->nStateType != CAMSTATE_SWING && !pScript->bFairwayFix
-                    && CamScript_CheckObstructedCamera(pCam, nPlayer)
-                    && !GM_Currently_SkillZoneMode()) {
-            CamScript_PutBackOnFairway(pScript, pCam, pSub, nPlayer, pShot, vPrev);
+        if ((s8)GOLFERSTATE_GetCurrentState(ePlayerID) == GS_SIMULATE
+            && CameraScript_SnapToScript(settings, settings->pShot)
+            && settings->pShot->nStateType != CAMSTATE_SWING && !settings->bFairwayFix
+            && CamScript_CheckObstructedCamera(cameraOrigin, ePlayerID) && !GM_Currently_SkillZoneMode()) {
+            CamScript_PutBackOnFairway(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos);
         }
-        if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_SIMULATE
-            && !DynamicCam_bIsSwingCamera(pScript->pShot)) {
-            CamScript_CheckFlagCollision(pScript, pCam, pSub, nPlayer, pShot, vPrev);
+        if ((s8)GOLFERSTATE_GetCurrentState(ePlayerID) == GS_SIMULATE
+            && !DynamicCam_bIsSwingCamera(settings->pShot)) {
+            CamScript_CheckFlagCollision(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos);
         }
     }
-    CamScript_SmoothTerrainHeight(pScript, pCam, 1, nPlayer, -1.0f);
-    if (pScript->nFade != CAMFADE_NONE) {
-        CamScript_Fade(pScript, fTime);
+    CamScript_SmoothTerrainHeight(settings, cameraOrigin, 1, ePlayerID, -1.0f);
+    if (settings->nFade != CAMFADE_NONE) {
+        CamScript_Fade(settings, timeStep);
     }
-    if (CameraScript_SnapToScript(pScript, pScript->pShot)) {
-        pScript->vCamMove[0] = 0.0f;
-        pScript->vCamMove[1] = 0.0f;
-        pScript->vCamMove[2] = 0.0f;
+    if (CameraScript_SnapToScript(settings, settings->pShot)) {
+        settings->vCamMove[0] = 0.0f;
+        settings->vCamMove[1] = 0.0f;
+        settings->vCamMove[2] = 0.0f;
     } else {
-        Vec3_Sub(pCam, vPrev, pScript->vCamMove);
+        LLMath_Subtract3(cameraOrigin, origPos, settings->vCamMove);
     }
-    bFirstFrame = CameraScript_SnapToScript(pScript, pScript->pShot);
-    fStep = CamScript_AccelerateTime(pScript, fTime);
-    pScript->fPrevCamTime = pScript->fCamTime;
-    pScript->fCamTime += fStep;
-    pScript->fFadeTime += fStep;
-    pScript->fCutEaseTime += fStep;
-    pScript->fPrevScriptTime = pScript->fScriptTime;
-    pScript->fScriptTime += fStep;
-    DynamicCam_GetSmoothBallLocation(pScript, pScript->pShot, nPlayer, vBall, 1);
-    if (pScript->nTriggerKind != CAMEVENT_NONE && pScript->fScriptTime > pScript->fTriggerTime) {
-        pScript->nRequestedEvent = pScript->nTriggerKind;
+    snapToScript = CameraScript_SnapToScript(settings, settings->pShot);
+    timeStep = CamScript_AccelerateTime(settings, timeStep);
+    settings->fPrevCamTime = settings->fCamTime;
+    settings->fCamTime += timeStep;
+    settings->fFadeTime += timeStep;
+    settings->fCutEaseTime += timeStep;
+    settings->fPrevScriptTime = settings->fScriptTime;
+    settings->fScriptTime += timeStep;
+    DynamicCam_GetSmoothBallLocation(settings, settings->pShot, ePlayerID, smoothBallPos, 1);
+    if (settings->nTimeTrigger != CAMEVENT_NONE && settings->fScriptTime > settings->fTimeTriggerTime) {
+        settings->nRequestedEvent = settings->nTimeTrigger;
     }
-    if (0.0f != fStep) {
-        pScript->bBlendPending = 0;
+    if (0.0f != timeStep) {
+        settings->bBlendPending = 0;
     }
-    if (pScript->pNextShot != NULL) {
-        if (((pScript->nInterpType == 13 || pScript->nInterpType == 15) && pScript->fBlendShare >= 1.0f)
-            || (pScript->nInterpType != 13 && pScript->nInterpType != 15
-                && pScript->fCamTime > pScript->fInterpTime)) {
-            if (pScript->nInterpType == 7) {
-                pScript->pNextShot = NULL;
-                pScript->nInterpType = CAMINTERP_CUT;
+    if (settings->pNextShot != NULL) {
+        if (((settings->nInterpType == CAMINTERP_PERCENT_OF_FLIGHT
+              || settings->nInterpType == CAMINTERP_PERCENT_TO_PIN)
+             && settings->fBlendShare >= 1.0f)
+            || (settings->nInterpType != CAMINTERP_PERCENT_OF_FLIGHT
+                && settings->nInterpType != CAMINTERP_PERCENT_TO_PIN
+                && settings->fCamTime > settings->fInterpTime)) {
+            if (settings->nInterpType == CAMINTERP_CIRCLE) {
+                settings->pNextShot = NULL;
+                settings->nInterpType = CAMINTERP_CUT;
             } else {
-                CameraScript_GoToNewScript(pScript, pScript->pNextShot, nPlayer, pCam, pSub, pShot);
-                bFirstFrame = CameraScript_SnapToScript(pScript, pScript->pShot);
+                CameraScript_GoToNewScript(settings, settings->pNextShot, ePlayerID, cameraOrigin, lookAt,
+                                           linkStorage);
+                snapToScript = CameraScript_SnapToScript(settings, settings->pShot);
             }
-            if (fStep > 0.0f) {
-                Vec3_Sub(vPrev, pCam, vMove);
-                pScript->fEntrySpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fStep;
+            if (timeStep > 0.0f) {
+                LLMath_Subtract3(origPos, cameraOrigin, posDiff);
+                posDiffLength = Math_Sqrt(LLMath_LengthSquared3(posDiff));
+                settings->fEntrySpeed = posDiffLength / timeStep;
             }
         }
     }
-    if (pScript->pShot->bDynamic == 1) {
-        CamScript_CheckOutOfBounds(pScript, pCam, pSub, nPlayer, pShot, vPrev, bFirstFrame);
+    if (settings->pShot->bDynamic == 1) {
+        CamScript_CheckOutOfBounds(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos,
+                                   snapToScript);
     }
 }
 
-// The camera script's frame for the front-end cameras (GolfCamera_ProcessFECamera, the CrAP
-// screen): as CamScript_RunScript but plainer. a is not read; no pause or slow-motion test, no
-// ball-rate easing, no ground, fairway or colour-fade handling, and a shot played outright sets no
-// depth of field or blur; the look-at point goes straight to pSub and the ground height fGroundHeight is
-// cleared.
-void CamScript_RunFEScript(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                           CameraChainLink* pShot, int a, f32 fTime) {
-    f32 vPrev[4];
-    f32 vMove[4];
-    f32 fFov;
+// Runs the camera script for a frame in the front end (GolfCamera_ProcessFECamera,
+// GolfCamera_SwitchCrAPCamera): plays the current shot or blends into the next one, with no test for the
+// pause, no ground or fairway checks and no color fade. forceReset is not read.
+void CamScript_RunFEScript(int ePlayerID, f32* cameraOrigin, f32* lookAt, CameraScriptSettings_t* settings,
+                           CameraChainLink* linkStorage, int forceReset, f32 timeStep) {
+    f32 origPos[4];
+    f32 posDiff[4];
+    f32 posDiffLength;
+    f32 fieldOfView;
+    u8 snapToScript;
 
-    if (pScript->pShot == NULL) return;
-    pScript->fGroundHeight = 0.0f;
-    LLMath_CopyVec(pCam, vPrev);
-    if (pScript->pShot->bDynamic == 1) {
-        DynamicCam_ProcessScript(pScript->pShot, nPlayer, pScript, pScript->vCamPos, pSub, vPrev, fTime);
-    } else {
-        StaticCam_ProcessScript(pScript->pShot, nPlayer, pScript->vCamPos);
+    if (settings->pShot == NULL) return;
+    settings->fGroundHeight = 0.0f;
+    LLMath_CopyVec(cameraOrigin, origPos);
+    CamScript_ProcessScript(settings->pShot, ePlayerID, settings, settings->vCamPos, lookAt, origPos,
+                            timeStep);
+    if (settings->pNextShot != NULL) {
+        CamScript_ProcessScript(settings->pNextShot, ePlayerID, settings, settings->vNextCamPos, lookAt,
+                                origPos, timeStep);
     }
-    if (pScript->pNextShot != NULL) {
-        if (pScript->pNextShot->bDynamic == 1) {
-            DynamicCam_ProcessScript(pScript->pNextShot, nPlayer, pScript, pScript->vNextCamPos, pSub, vPrev,
-                                     fTime);
+    if (settings->pNextShot == NULL || settings->nInterpType == CAMINTERP_CUT
+        || settings->nInterpType == CAMINTERP_EASE_IN) {
+        vec4flt_Copy3(settings->vCamPos, cameraOrigin);
+        CamScript_GetLookAtPoint(settings->pShot, ePlayerID, lookAt, cameraOrigin, settings, origPos,
+                                 timeStep);
+        if (settings->pShot->fFovStart == settings->pShot->fFovEnd) {
+            fieldOfView = settings->pShot->fFovStart;
+        } else if (settings->fCamTime < settings->pShot->fInterpTime) {
+            fieldOfView = settings->fCamTime / settings->pShot->fInterpTime
+                          * (settings->pShot->fFovEnd - settings->pShot->fFovStart)
+                          + settings->pShot->fFovStart;
         } else {
-            StaticCam_ProcessScript(pScript->pNextShot, nPlayer, pScript->vNextCamPos);
+            fieldOfView = settings->pShot->fFovEnd;
         }
-    }
-    if (pScript->pNextShot == NULL || pScript->nInterpType == CAMINTERP_CUT || pScript->nInterpType == 4) {
-        vec4flt_Copy3(pScript->vCamPos, pCam);
-        CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pSub, pCam, pScript, vPrev, fTime);
-        if (pScript->pShot->fFovStart == pScript->pShot->fFovEnd) {
-            fFov = pScript->pShot->fFovStart;
-        } else if (pScript->fCamTime < pScript->pShot->fInterpTime) {
-            fFov = pScript->fCamTime / pScript->pShot->fInterpTime
-                    * (pScript->pShot->fFovEnd - pScript->pShot->fFovStart)
-                   + pScript->pShot->fFovStart;
-        } else {
-            fFov = pScript->pShot->fFovEnd;
-        }
-        fFov += GameEffects_FieldOfViewChange();
-        if (CamScript_IsSecondViewShot(pScript->pShot)) {
+        fieldOfView += GameEffects_FieldOfViewChange();
+        if (CamScript_IsSecondViewShot(settings->pShot)) {
             CA_vSetCameraFieldOfView(
                     RC_spGetRenderCtxCamera(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[1])), fFov);
+                            ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[1])),
+                    fieldOfView);
         } else {
             CA_vSetCameraFieldOfView(
                     RC_spGetRenderCtxCamera(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])), fFov);
+                            ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
+                    fieldOfView);
         }
-        pScript->fRoll = pScript->pShot->fRoll;
+        settings->fRoll = settings->pShot->fRoll;
     } else {
-        switch (pScript->nInterpType) {
-        case 0:
-            CamScript_LerpCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        switch (settings->nInterpType) {
+        case CAMINTERP_LERP:
+            CamScript_LerpCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 13:
-            CamScript_LerpPercentOfFlightCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_PERCENT_OF_FLIGHT:
+            CamScript_LerpPercentOfFlightCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos,
+                                                 timeStep);
             break;
-        case 15:
-            CamScript_LerpPercentToPinCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_PERCENT_TO_PIN:
+            CamScript_LerpPercentToPinCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 1:
-            CamScript_LerpFixedTargetCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_LERP_FIXED_TARGET:
+            CamScript_LerpFixedTargetCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 14:
-            CamScript_LerpSwingToBallFlightCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_SWING_TO_BALL_FLIGHT:
+            CamScript_LerpSwingToBallFlightCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos,
+                                                   timeStep);
             break;
-        case 2:
-        case 11:
-        case 12:
-            CamScript_ArcCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_ARC:
+        case CAMINTERP_ARC_ANGLE_UP:
+        case CAMINTERP_ARC_ANGLE_DOWN:
+            CamScript_ArcCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
-        case 7:
-            CamScript_CircleCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        case CAMINTERP_CIRCLE:
+            CamScript_CircleCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
         case CAMINTERP_SPLINE:
-            CamScript_SplineCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+            CamScript_SplineCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
             break;
         }
     }
-    CameraScript_SnapToScript(pScript, pScript->pShot);   // its answer is not used
-    pScript->fPrevCamTime = pScript->fCamTime;
-    pScript->fCamTime += fTime;
-    pScript->fFadeTime += fTime;
-    pScript->fCutEaseTime += fTime;
-    pScript->fPrevScriptTime = pScript->fScriptTime;
-    pScript->fScriptTime += fTime;
-    if (pScript->nTriggerKind != CAMEVENT_NONE && pScript->fScriptTime > pScript->fTriggerTime) {
-        pScript->nRequestedEvent = pScript->nTriggerKind;
+    snapToScript = CameraScript_SnapToScript(settings, settings->pShot);
+    settings->fPrevCamTime = settings->fCamTime;
+    settings->fCamTime += timeStep;
+    settings->fFadeTime += timeStep;
+    settings->fCutEaseTime += timeStep;
+    settings->fPrevScriptTime = settings->fScriptTime;
+    settings->fScriptTime += timeStep;
+    if (settings->nTimeTrigger != CAMEVENT_NONE && settings->fScriptTime > settings->fTimeTriggerTime) {
+        settings->nRequestedEvent = settings->nTimeTrigger;
     }
-    if (0.0f != fTime) {
-        pScript->bBlendPending = 0;
+    if (0.0f != timeStep) {
+        settings->bBlendPending = 0;
     }
-    if (pScript->pNextShot != NULL && pScript->fCamTime > pScript->fInterpTime) {
-        if (pScript->nInterpType == 7) {
-            pScript->pNextShot = NULL;
-            pScript->nInterpType = CAMINTERP_CUT;
+    if (settings->pNextShot != NULL && settings->fCamTime > settings->fInterpTime) {
+        if (settings->nInterpType == CAMINTERP_CIRCLE) {
+            settings->pNextShot = NULL;
+            settings->nInterpType = CAMINTERP_CUT;
         } else {
-            CameraScript_GoToNewScript(pScript, pScript->pNextShot, nPlayer, pCam, pSub, pShot);
-            CameraScript_SnapToScript(pScript, pScript->pShot);   // its answer is not used
+            CameraScript_GoToNewScript(settings, settings->pNextShot, ePlayerID, cameraOrigin, lookAt,
+                                       linkStorage);
+            snapToScript = CameraScript_SnapToScript(settings, settings->pShot);
         }
-        if (fTime > 0.0f) {
-            Vec3_Sub(vPrev, pCam, vMove);
-            pScript->fEntrySpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fTime;
+        if (timeStep > 0.0f) {
+            LLMath_Subtract3(origPos, cameraOrigin, posDiff);
+            posDiffLength = Math_Sqrt(LLMath_LengthSquared3(posDiff));
+            settings->fEntrySpeed = posDiffLength / timeStep;
         }
     }
 }
 
-// The script frame of a fly-by camera (GolfCamera_ProcessFlyByCamera and the post-shot camera;
-// GoStaticCam.c's routes). When the current shot's route has a timing curve
-// (StaticCam_GetFlybyTimeCurve), the camera flies along the route (StaticCam_GetFlybyInformation)
-// to the point the curve (CamScript_fEvaluateCurve) gives for the share of its fDuration the time
-// has reached; at the end it goes on to the next shot and its follow-on with a colour fade from the
-// tuning's vFlyByFadeColor over fFlyByFadeTime, or clears the script when there is none. Without a
-// curve the camera plays the shot or
-// moves on the spline between the shots (CamScript_SplineCameras). Unless b, nothing moves while
-// paused or without time.
-void CamScript_RunFlybyCamera(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                              CameraChainLink* pShot, u8 b, f32 fTime) {
-    f32 vPrev[4];
-    f32 vMove[4];
-    f32 vMoveTo[4];
-    f32 fFov;
-    Curve* pPath;
-    f32 fShare;
-    f32 fStep;
-    f32 fMoveTime = gpCamTuning->fFlyByFadeTime;
+// Runs the camera script of a fly-by for a frame (GolfCamera_ProcessFlyByCamera and the post-shot camera). A
+// shot whose route has a timing curve flies along the route by it, then goes on to the next shot with a color
+// fade, or ends the script when no shot follows that one. A shot without a curve stays at its own position or
+// moves on the spline to the next shot. While the game is paused or no time passes (unless it is the shot's
+// first frame, or forceReset asks for it) only the color fade runs.
+void CamScript_RunFlybyCamera(int ePlayerID, f32* cameraOrigin, f32* lookAt,
+                              CameraScriptSettings_t* settings, CameraChainLink* linkStorage,
+                              u8 forceReset, f32 timeStep) {
+    f32 origPos[4];
+    f32 posDiff[4];
+    f32 posDiffLength;
+    f32 fieldOfView;
+    u8 snapToScript;
+    Curve* flybyCurve;
+    f32 curvePosition;
+    f32 time;
+    f32 fadeColor[4];
+    f32 fadeLength = gpCamTuning->fFlyByFadeTime;
 
-    if (pScript->pShot == NULL) return;
-    LLMath_CopyVec(gpCamTuning->vFlyByFadeColor, vMoveTo);
-    if (!b && !CameraScript_SnapToScript(pScript, pScript->pShot)
-        && (gSession.nPaused != 0 || (0.0f == gSession.fFrameTime && 0.0f == fTime))) {
-        if (pScript->nFade != CAMFADE_NONE) {
-            CamScript_Fade(pScript, fTime);
+    if (settings->pShot == NULL) return;
+    LLMath_CopyVec(gpCamTuning->vFlyByFadeColor, fadeColor);
+    if (!forceReset && !CameraScript_SnapToScript(settings, settings->pShot)
+        && (gSession.nPaused != 0 || (0.0f == gSession.fFrameTime && 0.0f == timeStep))) {
+        if (settings->nFade != CAMFADE_NONE) {
+            CamScript_Fade(settings, timeStep);
         }
         return;
     }
-    pPath = StaticCam_GetFlybyTimeCurve(pScript->pShot->pick.nRoute);
-    if (pPath != NULL) {
-        fShare = pScript->fCamTime / pPath->fDuration;
-        if (fShare > 1.0f) {
-            fShare = 1.0f;
+    flybyCurve = StaticCam_GetFlybyTimeCurve(settings->pShot->pick.nRoute);
+    if (flybyCurve != NULL) {
+        time = settings->fCamTime / flybyCurve->fDuration;
+        if (time > 1.0f) {
+            time = 1.0f;
         }
-        StaticCam_GetFlybyInformation(pScript, pScript->pShot->pick.nRoute, pCam, pSub, &fFov, nPlayer,
-                                      CamScript_fEvaluateCurve(pPath, fShare));
+        curvePosition = CamScript_fEvaluateCurve(flybyCurve, time);
+        StaticCam_GetFlybyInformation(settings, settings->pShot->pick.nRoute, cameraOrigin, lookAt,
+                                      &fieldOfView, ePlayerID, curvePosition);
         CA_vSetCameraFieldOfView(
                 RC_spGetRenderCtxCamera(
-                        ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])),
-                                 fFov);
-        if (pScript->nFade != CAMFADE_NONE) {
-            CamScript_Fade(pScript, fTime);
+                        ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
+                fieldOfView);
+        if (settings->nFade != CAMFADE_NONE) {
+            CamScript_Fade(settings, timeStep);
         }
-        if (fShare >= 1.0f) {
-            if (pScript->pNextShot != NULL && pScript->pNextShot->pNext != NULL) {
-                pScript->pShot = pScript->pNextShot;
-                pScript->pNextShot = pScript->pNextShot->pNext;
-                pScript->fCamTime = 0.0f;
-                pScript->nFade = CAMFADE_IN;
-                LLMath_CopyVec(vMoveTo, pScript->vFadeColor);
-                pScript->fFadeTime = 0.0f;
-                pScript->fFadeLength = fMoveTime;
-                pScript->fSegmentShare = 0.0f;
-                pScript->fFlyByDist = 0.0f;
+        if (time >= 1.0f) {
+            if (settings->pNextShot != NULL && settings->pNextShot->pNext != NULL) {
+                settings->pShot = settings->pNextShot;
+                settings->pNextShot = settings->pNextShot->pNext;
+                settings->fCamTime = 0.0f;
+                settings->nFade = CAMFADE_IN;
+                LLMath_CopyVec(fadeColor, settings->vFadeColor);
+                settings->fFadeTime = 0.0f;
+                settings->fFadeLength = fadeLength;
+                settings->fSegmentShare = 0.0f;
+                settings->fFlyByDist = 0.0f;
                 return;
             }
-            pScript->pShot = NULL;
-            pScript->pNextShot = NULL;
+            settings->pShot = NULL;
+            settings->pNextShot = NULL;
             return;
         }
-        pScript->fPrevCamTime = pScript->fCamTime;
-        pScript->fCamTime += fTime;
-        pScript->fFadeTime += fTime;
-        pScript->fInterpTime = pPath->fDuration;
+        settings->fPrevCamTime = settings->fCamTime;
+        settings->fCamTime += timeStep;
+        settings->fFadeTime += timeStep;
+        settings->fInterpTime = flybyCurve->fDuration;
         return;
     }
-    LLMath_CopyVec(pCam, vPrev);
-    StaticCam_ProcessScript(pScript->pShot, nPlayer, pScript->vCamPos);
-    if (pScript->pNextShot != NULL) {
-        StaticCam_ProcessScript(pScript->pNextShot, nPlayer, pScript->vNextCamPos);
+    LLMath_CopyVec(cameraOrigin, origPos);
+    StaticCam_ProcessScript(settings->pShot, ePlayerID, settings->vCamPos);
+    if (settings->pNextShot != NULL) {
+        StaticCam_ProcessScript(settings->pNextShot, ePlayerID, settings->vNextCamPos);
     }
-    if (pScript->pNextShot == NULL || pScript->nInterpType == CAMINTERP_CUT || pScript->nInterpType == 4) {
-        vec4flt_Copy3(pScript->vCamPos, pCam);
-        CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pSub, pCam, pScript, vPrev, fTime);
-        fFov = pScript->pShot->fFovStart;
+    if (settings->pNextShot == NULL || settings->nInterpType == CAMINTERP_CUT
+        || settings->nInterpType == CAMINTERP_EASE_IN) {
+        vec4flt_Copy3(settings->vCamPos, cameraOrigin);
+        CamScript_GetLookAtPoint(settings->pShot, ePlayerID, lookAt, cameraOrigin, settings, origPos,
+                                 timeStep);
+        fieldOfView = settings->pShot->fFovStart;
         CA_vSetCameraFieldOfView(
                 RC_spGetRenderCtxCamera(
-                        ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])),
-                                 fFov);
+                        ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
+                fieldOfView);
     } else {
-        CamScript_SplineCameras(nPlayer, pCam, pSub, pScript, vPrev, fTime);
+        CamScript_SplineCameras(ePlayerID, cameraOrigin, lookAt, settings, origPos, timeStep);
     }
-    if (pScript->nFade != CAMFADE_NONE) {
-        CamScript_Fade(pScript, fTime);
+    if (settings->nFade != CAMFADE_NONE) {
+        CamScript_Fade(settings, timeStep);
     }
-    if (CameraScript_SnapToScript(pScript, pScript->pShot)) {
-        pScript->vCamMove[0] = 0.0f;
-        pScript->vCamMove[1] = 0.0f;
-        pScript->vCamMove[2] = 0.0f;
+    if (CameraScript_SnapToScript(settings, settings->pShot)) {
+        settings->vCamMove[0] = 0.0f;
+        settings->vCamMove[1] = 0.0f;
+        settings->vCamMove[2] = 0.0f;
     } else {
-        Vec3_Sub(pCam, vPrev, pScript->vCamMove);
+        LLMath_Subtract3(cameraOrigin, origPos, settings->vCamMove);
     }
-    CameraScript_SnapToScript(pScript, pScript->pShot);   // its answer is not used
-    fStep = CamScript_AccelerateTime(pScript, fTime);
-    pScript->fPrevCamTime = pScript->fCamTime;
-    pScript->fCamTime += fStep;
-    pScript->fFadeTime += fStep;
-    if (0.0f != fStep) {
-        pScript->bBlendPending = 0;
+    snapToScript = CameraScript_SnapToScript(settings, settings->pShot);
+    timeStep = CamScript_AccelerateTime(settings, timeStep);
+    settings->fPrevCamTime = settings->fCamTime;
+    settings->fCamTime += timeStep;
+    settings->fFadeTime += timeStep;
+    if (0.0f != timeStep) {
+        settings->bBlendPending = 0;
     }
-    if (pScript->pNextShot != NULL && pScript->fCamTime > pScript->fInterpTime) {
-        CameraScript_GoToNewScript(pScript, pScript->pNextShot, nPlayer, pCam, pSub, pShot);
-        CameraScript_SnapToScript(pScript, pScript->pShot);   // its answer is not used
-        if (fStep > 0.0f) {
-            Vec3_Sub(vPrev, pCam, vMove);
-            pScript->fEntrySpeed = (f32)Math_Sqrt(LLMath_LengthSquared3(vMove)) / fStep;
+    if (settings->pNextShot != NULL && settings->fCamTime > settings->fInterpTime) {
+        CameraScript_GoToNewScript(settings, settings->pNextShot, ePlayerID, cameraOrigin, lookAt,
+                                   linkStorage);
+        snapToScript = CameraScript_SnapToScript(settings, settings->pShot);
+        if (timeStep > 0.0f) {
+            LLMath_Subtract3(origPos, cameraOrigin, posDiff);
+            posDiffLength = Math_Sqrt(LLMath_LengthSquared3(posDiff));
+            settings->fEntrySpeed = posDiffLength / timeStep;
         }
     }
 }
 
-// Eases the script's ground height fGroundHeight towards the ground under pCam (by the tuning's
-// fGroundHeightShare a frame; with no ground found, fGroundHeight stays and bNoGround asks for the fairway
-// fix). With fMaxStep 0 or more, fGroundHeight is kept within it of the ground; never below the course's
-// floor. Not on the first frame (CameraScript_SnapToScript) of a shot of bDynamic 1.
-static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* pScript, f32* pCam, u8 b, int nPlayer,
-                                          f32 fMaxStep) {
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    f32 fGround;
-    f32 fRate;
-    f32 fStep;
+// Eases the script's ground height (fGroundHeight) a share of the way to the ground under the camera, never
+// below the course's floor; with no ground there it stays and bNoGround is set. Not on a dynamic shot's first
+// frame. upOnly makes no difference. maxHeightDiff caps how far it may be from the ground; below 0: no cap.
+static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* settings, f32* cameraOrigin, u8 upOnly,
+                                          int playerID, f32 maxHeightDiff) {
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    f32 fGroundHeight;
+    f32 fSmoothAmount;
+    f32 fHeightDiff;
 
-    pScript->bNoGround = 0;
-    if (!CameraScript_SnapToScript(pScript, pScript->pShot) || pScript->pShot->bDynamic != 1) {
-        if (pCourse != NULL) {
-            fGround = Ter_GetSupportingGroundHeight(pCourse, pCam);
+    settings->bNoGround = 0;
+    if (!CameraScript_SnapToScript(settings, settings->pShot) || settings->pShot->bDynamic != 1) {
+        if (pTerrainGameData != NULL) {
+            fGroundHeight = Ter_GetSupportingGroundHeight(pTerrainGameData, cameraOrigin);
         } else {
-            fGround = pScript->fGroundHeight;
+            fGroundHeight = settings->fGroundHeight;
         }
-        if (fGround < -60000.0f) {
-            fGround = Ter_GetLowestGroundHeight(pCourse, pCam);
-            if (fGround < -60000.0f) {
-                fGround = pScript->fGroundHeight;
-                pScript->bNoGround = 1;
+        if (fGroundHeight < -60000.0f) {
+            fGroundHeight = Ter_GetLowestGroundHeight(pTerrainGameData, cameraOrigin);
+            if (fGroundHeight < -60000.0f) {
+                fGroundHeight = settings->fGroundHeight;
+                settings->bNoGround = 1;
             }
         }
-        fRate = gpCamTuning->fGroundHeightShare;
-        // All three cases ease the same way (only a level fGroundHeight is left alone in golfer state 12).
-        if (!b || gPlayers[nPlayer].ball.nCollideCount > 0
-            || (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SIMULATE) {
-            fStep = fGround - pScript->fGroundHeight;
-            fStep *= fRate;
-            pScript->fGroundHeight += fStep;
-        } else if (fGround > pScript->fGroundHeight) {
-            fStep = fGround - pScript->fGroundHeight;
-            fStep *= fRate;
-            pScript->fGroundHeight += fStep;
-        } else if (fGround < pScript->fGroundHeight) {
-            fStep = fGround - pScript->fGroundHeight;
-            fStep *= fRate;
-            pScript->fGroundHeight += fStep;
+        fSmoothAmount = gpCamTuning->fGroundHeightShare;
+        if (!upOnly || gPlayers[playerID].ball.nCollideCount > 0
+            || (s8)GOLFERSTATE_GetCurrentState(playerID) != GS_SIMULATE) {
+            fHeightDiff = fGroundHeight - settings->fGroundHeight;
+            fHeightDiff *= fSmoothAmount;
+            settings->fGroundHeight += fHeightDiff;
+        } else if (fGroundHeight > settings->fGroundHeight) {
+            fHeightDiff = fGroundHeight - settings->fGroundHeight;
+            fHeightDiff *= fSmoothAmount;
+            settings->fGroundHeight += fHeightDiff;
+        } else if (fGroundHeight < settings->fGroundHeight) {
+            fHeightDiff = fGroundHeight - settings->fGroundHeight;
+            fHeightDiff *= fSmoothAmount;
+            settings->fGroundHeight += fHeightDiff;
         }
-        if (fMaxStep >= 0.0f) {
-            if (fGround > pScript->fGroundHeight && fGround - pScript->fGroundHeight > fMaxStep) {
-                pScript->fGroundHeight = fGround - fMaxStep;
-            } else if (fGround < pScript->fGroundHeight && pScript->fGroundHeight - fGround > fMaxStep) {
-                pScript->fGroundHeight = fGround + fMaxStep;
+        if (maxHeightDiff >= 0.0f) {
+            if (fGroundHeight > settings->fGroundHeight
+                && fGroundHeight - settings->fGroundHeight > maxHeightDiff) {
+                settings->fGroundHeight = fGroundHeight - maxHeightDiff;
+            } else if (fGroundHeight < settings->fGroundHeight && settings->fGroundHeight - fGroundHeight
+                       > maxHeightDiff) {
+                settings->fGroundHeight = fGroundHeight + maxHeightDiff;
             }
         }
-        if (pScript->fGroundHeight < -60000.0f || pScript->fGroundHeight < Ter_GetTGD()->fFloor) {
-            pScript->fGroundHeight = Ter_GetTGD()->fFloor;
+        if (settings->fGroundHeight < -60000.0f || settings->fGroundHeight < Ter_GetTGD()->fFloor) {
+            settings->fGroundHeight = Ter_GetTGD()->fFloor;
         }
     }
 }
 
-// The script's time step this frame: fTime, except on a fly-by shot (nStateType 0) with shots before
-// and after it (pPrev, pNext) when the camera's speed fEntrySpeed is not between the spline speeds
-// (CamScript_GetFlybyCamRate) at the start of the move and this frame; then CamScript_GetFlybyTimeStep
-// gives a step that eases the speed from fEntrySpeed towards the spline's (with the shot's fInterpTime
-// and fLength).
-static f32 CamScript_AccelerateTime(CameraScriptSettings_t* pScript, f32 fTime) {
-    f32 fSpeed;
-    f32 fNow;
-    f32 fStart;
+// The script's time step this frame: timeStep, but on a fly-by shot with shots before and after it, whose
+// entry speed (fEntrySpeed) is not between the spline's speeds at the start of the move and now, a step
+// that eases the speed from the entry speed to the spline's (CamScript_GetFlybyTimeStep).
+static f32 CamScript_AccelerateTime(CameraScriptSettings_t* settings, f32 timeStep) {
+    f32 prevCamRate;
+    f32 curCamRate;
+    f32 origCurCamRate;
 
-    if (pScript == NULL || pScript->pShot == NULL
-        || pScript->pShot->nStateType != CAMSTATE_FLYBY) return fTime;
-    if (pScript->pShot->pPrev == NULL || pScript->pShot->pNext == NULL) return fTime;
-    fSpeed = pScript->fEntrySpeed;
-    fNow = CamScript_GetFlybyCamRate(pScript->pShot, pScript->fCamTime / pScript->fInterpTime,
-                       (pScript->fCamTime + fTime) / pScript->fInterpTime, fTime);
-    fStart = CamScript_GetFlybyCamRate(pScript->pShot, 0.0f, fTime / pScript->fInterpTime, fTime);
-    if (fSpeed < fStart && fSpeed > fNow) return fTime;
-    if (fSpeed > fStart && fSpeed < fNow) return fTime;
-    return CamScript_GetFlybyTimeStep(fSpeed, fNow, pScript->pShot->fInterpTime, pScript->pShot->fLength,
-                                      pScript->fCamTime, fTime);
+    if (settings == NULL || settings->pShot == NULL
+        || settings->pShot->nStateType != CAMSTATE_FLYBY) return timeStep;
+    if (settings->pShot->pPrev == NULL || settings->pShot->pNext == NULL) return timeStep;
+    prevCamRate = settings->fEntrySpeed;
+    curCamRate = CamScript_GetFlybyCamRate(settings->pShot, settings->fCamTime / settings->fInterpTime,
+                                           (settings->fCamTime + timeStep) / settings->fInterpTime,
+                                           timeStep);
+    origCurCamRate = CamScript_GetFlybyCamRate(settings->pShot, 0.0f, timeStep / settings->fInterpTime,
+                                               timeStep);
+    if (prevCamRate < origCurCamRate && prevCamRate > curCamRate) return timeStep;
+    if (prevCamRate > origCurCamRate && prevCamRate < curCamRate) return timeStep;
+    return CamScript_GetFlybyTimeStep(prevCamRate, curCamRate, settings->pShot->fInterpTime,
+                                      settings->pShot->fLength, settings->fCamTime, timeStep);
 }
 
-// The camera's speed along the spline through a fly-by shot's chain (the shot before, pPrev; the
-// shot; its pNext; and that one's pNext, a missing end repeating its neighbour) between the shares fA
-// and fB of the way to the next shot, over fTime. 0 when the shot has no next shot.
-static f32 CamScript_GetFlybyCamRate(CameraChainLink* pShot, f32 fA, f32 fB, f32 fTime) {
-    f32 vPrev[4];
-    f32 vFrom[4];
-    f32 vTo[4];
-    f32 vNext[4];
-    f32 vA[4];
-    f32 vB[4];
-    f32 vDiff[4];
-    CameraChainLink* pNext = pShot->pNext;
+// The camera's speed along the spline from a fly-by shot to the next one, between the shares param0 and
+// param1 of the way, over timeStep; 0 when there is no next shot. The shots before and after the two bend
+// the spline, a missing one's place taken by its neighbor.
+static f32 CamScript_GetFlybyCamRate(CameraChainLink* link, f32 param0, f32 param1, f32 timeStep) {
+    f32 pos0[4];
+    f32 pos1[4];
+    f32 pos2[4];
+    f32 pos3[4];
+    f32 finalPos0[4];
+    f32 finalPos1[4];
+    f32 posDiff[4];
+    f32 posDiffLength;
+    CameraChainLink* nextLink = link->pNext;
 
-    if (pNext == NULL) return 0.0f;
-    vec4flt_Copy3(pShot->vPos, vFrom);
-    vec4flt_Copy3(pShot->pNext->vPos, vTo);
-    if (pShot->pPrev == NULL) {
-        vec4flt_Copy3(pShot->vPos, vPrev);
+    if (nextLink == NULL) return 0.0f;
+    vec4flt_Copy3(link->vPos, pos1);
+    vec4flt_Copy3(link->pNext->vPos, pos2);
+    if (link->pPrev == NULL) {
+        vec4flt_Copy3(link->vPos, pos0);
     } else {
-        vec4flt_Copy3(pShot->pPrev->vPos, vPrev);
+        vec4flt_Copy3(link->pPrev->vPos, pos0);
     }
-    if (pNext->pNext == NULL) {
-        vec4flt_Copy3(pShot->pNext->vPos, vNext);
+    if (nextLink->pNext == NULL) {
+        vec4flt_Copy3(link->pNext->vPos, pos3);
     } else {
-        vec4flt_Copy3(pNext->pNext->vPos, vNext);
+        vec4flt_Copy3(nextLink->pNext->vPos, pos3);
     }
-    CamScript_SplineCamerasByPosition(vPrev, vFrom, vTo, vNext, vA, fA);
-    CamScript_SplineCamerasByPosition(vPrev, vFrom, vTo, vNext, vB, fB);
-    Vec3_Sub(vB, vA, vDiff);
-    return (f32)Math_Sqrt(LLMath_LengthSquared3(vDiff)) / fTime;
+    CamScript_SplineCamerasByPosition(pos0, pos1, pos2, pos3, finalPos0, param0);
+    CamScript_SplineCamerasByPosition(pos0, pos1, pos2, pos3, finalPos1, param1);
+    LLMath_Subtract3(finalPos1, finalPos0, posDiff);
+    posDiffLength = Math_Sqrt(LLMath_LengthSquared3(posDiff));
+    return posDiffLength / timeStep;
 }
 
-// The script's colour fade over the view (nFade; CameraController_FadeIn and
-// CameraController_FadeOut start it), drawn as the view's colour (GoPostFx.c PostFx_SetFade):
-// vFadeColor with its alpha rising from 0 to vFadeColor[3] over fFadeLength (1), falling from it to
-// 0 (2), held at it (3), or the view's current colour kept (4, PostFx_GetFadeColor); 5 draws nothing. Once
-// fFadeTime passes fFadeLength, 1 turns into 4 and 2 into 5; 4 and 5 end (0) on the next frame that
-// has time in it.
-void CamScript_Fade(CameraScriptSettings_t* pScript, f32 fTime) {
-    f32 v[4];
+// Draws the script's color fade (nFade, a CameraFadeType_e) over the view and, when time passes, steps it: a
+// fade out or in past its length (fFadeLength) is done, and a done one ends at the next step.
+void CamScript_Fade(CameraScriptSettings_t* settings, f32 timeStep) {
+    f32 color[4];
+    f32 fAlpha;
 
-    vec4flt_Copy3(pScript->vFadeColor, v);
-    switch (pScript->nFade) {
+    vec4flt_Copy3(settings->vFadeColor, color);
+    switch (settings->nFade) {
     case CAMFADE_OUT:
-        v[3] = pScript->vFadeColor[3] * (pScript->fFadeTime / pScript->fFadeLength);
-        v[3] = v[3] < 0.0f ? 0.0f : (v[3] > pScript->vFadeColor[3] ? pScript->vFadeColor[3] : v[3]);
-        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), v);
+        color[3] = settings->vFadeColor[3] * (settings->fFadeTime / settings->fFadeLength);
+        color[3] = color[3] < 0.0f ? 0.0f
+                 : (color[3] > settings->vFadeColor[3] ? settings->vFadeColor[3] : color[3]);
+        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), color);
         break;
     case CAMFADE_IN:
-        {
-            f32 f;
-
-            if (pScript->fFadeLength > 0.0f) {
-                f = pScript->vFadeColor[3] - pScript->vFadeColor[3]
-                        * (pScript->fFadeTime / pScript->fFadeLength);
-            } else {
-                f = 0.0f;
-            }
-            v[3] = f;
+        if (settings->fFadeLength > 0.0f) {
+            fAlpha = settings->vFadeColor[3]
+                     - settings->vFadeColor[3] * (settings->fFadeTime / settings->fFadeLength);
+        } else {
+            fAlpha = 0.0f;
         }
-        v[3] = v[3] < 0.0f ? 0.0f : (v[3] > pScript->vFadeColor[3] ? pScript->vFadeColor[3] : v[3]);
-        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), v);
+        color[3] = fAlpha;
+        color[3] = color[3] < 0.0f ? 0.0f
+                 : (color[3] > settings->vFadeColor[3] ? settings->vFadeColor[3] : color[3]);
+        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), color);
         break;
     case CAMFADE_HOLD:
-        v[3] = pScript->vFadeColor[3];
-        v[3] = v[3] < 0.0f ? 0.0f : (v[3] > pScript->vFadeColor[3] ? pScript->vFadeColor[3] : v[3]);
-        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), v);
+        color[3] = settings->vFadeColor[3];
+        color[3] = color[3] < 0.0f ? 0.0f
+                 : (color[3] > settings->vFadeColor[3] ? settings->vFadeColor[3] : color[3]);
+        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), color);
         break;
     case CAMFADE_OUT_DONE:
-        PostFx_GetFadeColor(ViewController_GetCurrentViewControllerID(), v);
-        {
-            f32 f = v[3];
-            v[3] = f < 0.0f ? 0.0f : (f > pScript->vFadeColor[3] ? pScript->vFadeColor[3] : f);
-        }
-        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), v);
+        PostFx_GetFadeColor(ViewController_GetCurrentViewControllerID(), color);
+        fAlpha = color[3];
+        color[3] = fAlpha < 0.0f ? 0.0f
+                 : (fAlpha > settings->vFadeColor[3] ? settings->vFadeColor[3] : fAlpha);
+        PostFx_SetFade(1, ViewController_GetCurrentViewControllerID(), color);
         break;
     case CAMFADE_IN_DONE:
         break;
     }
-    if (fTime > 0.0f) {
-        if (pScript->nFade == CAMFADE_OUT_DONE || pScript->nFade == CAMFADE_IN_DONE) {
-            pScript->nFade = CAMFADE_NONE;
-        } else if (pScript->nFade == CAMFADE_IN && pScript->fFadeTime > pScript->fFadeLength) {
-            pScript->nFade = CAMFADE_IN_DONE;
-        } else if (pScript->nFade == CAMFADE_OUT && pScript->fFadeTime > pScript->fFadeLength) {
-            pScript->nFade = CAMFADE_OUT_DONE;
+    if (timeStep > 0.0f) {
+        if (settings->nFade == CAMFADE_OUT_DONE || settings->nFade == CAMFADE_IN_DONE) {
+            settings->nFade = CAMFADE_NONE;
+        } else if (settings->nFade == CAMFADE_IN && settings->fFadeTime > settings->fFadeLength) {
+            settings->nFade = CAMFADE_IN_DONE;
+        } else if (settings->nFade == CAMFADE_OUT && settings->fFadeTime > settings->fFadeLength) {
+            settings->nFade = CAMFADE_OUT_DONE;
         }
     }
 }
 
-// Interp type 0: the camera and the point it looks at move on straight lines from the current shot's
-// to the next one's, by CameraScript_GetSmoothTimeParam's share; the field of view (fFovStart), the
-// depth of field (fDepthOfField, DepthField.c DF_SetAmount), the blur (fBlur and fScreenShake,
-// GoPostFx.c PostFx_SetBlur) and the roll (fRoll, into the script's fRoll) blend the same.
-static void CamScript_LerpCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
-                                  f32* pPrev, f32 fTime) {
-    f32 vMove[4];
-    f32 vPos[4];
-    CameraChainLink* pShot = pScript->pShot;
-    CameraChainLink* pNext = pScript->pNextShot;
-    f32 fT = CameraScript_GetSmoothTimeParam(pScript);
-    f32 f;
-    f32 f90;
+// CAMINTERP_LERP: the camera and the point it looks at move on straight lines from the current shot's to the
+// next one's, by CameraScript_GetSmoothTimeParam's share; the field of view, depth of field, blur, shake and
+// roll blend by the same share.
+static void CamScript_LerpCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
+                                  CameraScriptSettings_t* settings, f32* origPos, f32 timeStep) {
+    f32 lerpVector[4];
+    f32 posAlongLerpVector[4];
+    CameraChainLink* script = settings->pShot;
+    CameraChainLink* nextScript = settings->pNextShot;
+    f32 timeParam = CameraScript_GetSmoothTimeParam(settings);
+    f32 fieldOfView;
+    f32 dof;
+    f32 blur;
+    f32 shake;
 
-    Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
-    Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->vCamPos, vPos);
-    vec4flt_Copy3(vPos, pCam);
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
-                             fTime);
-    Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
-    Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->aLookAt, vPos);
-    vec4flt_Copy3(vPos, pSub);
-    f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
-    f += GameEffects_FieldOfViewChange();
-    if (CamScript_IsSecondViewShot(pScript->pShot)) {
+    LLMath_Subtract3(settings->vNextCamPos, settings->vCamPos, lerpVector);
+    Vec3_Scale(timeParam, lerpVector, posAlongLerpVector);
+    LLMath_Add3(posAlongLerpVector, settings->vCamPos, posAlongLerpVector);
+    vec4flt_Copy3(posAlongLerpVector, cameraOrigin);
+    CamScript_GetLookAtPoint(script, ePlayerID, settings->vLookAt, settings->vCamPos, settings, origPos,
+                             timeStep);
+    CamScript_GetLookAtPoint(nextScript, ePlayerID, settings->vNextLookAt, settings->vNextCamPos, settings,
+                             origPos, timeStep);
+    LLMath_Subtract3(settings->vNextLookAt, settings->vLookAt, lerpVector);
+    Vec3_Scale(timeParam, lerpVector, posAlongLerpVector);
+    LLMath_Add3(posAlongLerpVector, settings->vLookAt, posAlongLerpVector);
+    vec4flt_Copy3(posAlongLerpVector, lookAt);
+    fieldOfView = timeParam * (nextScript->fFovStart - script->fFovStart) + script->fFovStart;
+    fieldOfView += GameEffects_FieldOfViewChange();
+    if (CamScript_IsSecondViewShot(settings->pShot)) {
         CA_vSetCameraFieldOfView(
                 RC_spGetRenderCtxCamera(
-                        ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[1])),
-                                 f);
+                        ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[1])),
+                fieldOfView);
     } else {
         CA_vSetCameraFieldOfView(
                 RC_spGetRenderCtxCamera(
-                        ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])),
-                                 f);
+                        ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
+                fieldOfView);
     }
-    f = fT * (pNext->fDepthOfField - pShot->fDepthOfField) + pShot->fDepthOfField;
-    f += GameEffects_DepthOfFieldChange(f);
-    DF_SetAmount(nPlayer, f);
-    f = fT * (pNext->fBlur - pShot->fBlur) + pShot->fBlur;
-    f90 = fT * (pNext->fScreenShake - pShot->fScreenShake) + pShot->fScreenShake;
-    if (f > 0.0f || f90 > 0.0f) {
-        if (CamScript_IsSecondViewShot(pShot)) {
-            PostFx_SetBlur(1, gPlayers[nPlayer].viewControllerID[1], f90, f);
+    dof = timeParam * (nextScript->fDepthOfField - script->fDepthOfField) + script->fDepthOfField;
+    dof += GameEffects_DepthOfFieldChange(dof);
+    DF_SetAmount(ePlayerID, dof);
+    blur = timeParam * (nextScript->fBlur - script->fBlur) + script->fBlur;
+    shake = timeParam * (nextScript->fScreenShake - script->fScreenShake) + script->fScreenShake;
+    if (blur > 0.0f || shake > 0.0f) {
+        if (CamScript_IsSecondViewShot(script)) {
+            PostFx_SetBlur(1, gPlayers[ePlayerID].viewControllerID[1], shake, blur);
         } else {
-            PostFx_SetBlur(1, gPlayers[nPlayer].viewControllerID[0], f90, f);
+            PostFx_SetBlur(1, gPlayers[ePlayerID].viewControllerID[0], shake, blur);
         }
     }
-    pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
+    settings->fRoll = timeParam * (nextScript->fRoll - script->fRoll) + script->fRoll;
 }
 
 // The blend's share so far: fCamTime over the blend's length fInterpTime, eased to (1 - cos(pi t)) / 2 when
@@ -736,9 +747,9 @@ static f32 CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* pScript) {
     return fT;
 }
 
-// Interp type 13: as CamScript_LerpCameras, but the share is how much of its flight the ball has
-// covered (CamScript_EstimateBallFlightPercent) over the blend's length fInterpTime, kept to 0..1 and never
-// going back (kept in fBlendShare).
+// CAMINTERP_PERCENT_OF_FLIGHT: as CamScript_LerpCameras, but the share is how much of its flight the ball
+// has covered (CamScript_EstimateBallFlightPercent) over the blend's length fInterpTime, kept to 0..1 and
+// never going back (kept in fBlendShare).
 static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pSub,
                                                  CameraScriptSettings_t* pScript, f32* pPrev,
                                                  f32 fTime) {
@@ -759,16 +770,16 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
         fT = pScript->fBlendShare;
     }
     pScript->fBlendShare = fT;
-    Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
+    LLMath_Subtract3(pScript->vNextCamPos, pScript->vCamPos, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->vCamPos, vPos);
+    LLMath_Add3(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
+    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->vLookAt, pScript->vCamPos, pScript, pPrev, fTime);
+    CamScript_GetLookAtPoint(pNext, nPlayer, pScript->vNextLookAt, pScript->vNextCamPos, pScript, pPrev,
                              fTime);
-    Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
+    LLMath_Subtract3(pScript->vNextLookAt, pScript->vLookAt, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->aLookAt, vPos);
+    LLMath_Add3(vPos, pScript->vLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
@@ -798,8 +809,8 @@ static void CamScript_LerpPercentOfFlightCameras(int nPlayer, f32* pCam, f32* pS
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Interp type 15: as CamScript_LerpPercentOfFlightCameras, with the share of the way to the pin the
-// ball has covered (CamScript_GetBallToPinPercent).
+// CAMINTERP_PERCENT_TO_PIN: as CamScript_LerpPercentOfFlightCameras, with the share of the way to the pin
+// the ball has covered (CamScript_GetBallToPinPercent).
 static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
                                               CameraScriptSettings_t* pScript, f32* pPrev, f32 fTime) {
     f32 vMove[4];
@@ -819,16 +830,16 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
         fT = pScript->fBlendShare;
     }
     pScript->fBlendShare = fT;
-    Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
+    LLMath_Subtract3(pScript->vNextCamPos, pScript->vCamPos, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->vCamPos, vPos);
+    LLMath_Add3(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
+    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->vLookAt, pScript->vCamPos, pScript, pPrev, fTime);
+    CamScript_GetLookAtPoint(pNext, nPlayer, pScript->vNextLookAt, pScript->vNextCamPos, pScript, pPrev,
                              fTime);
-    Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
+    LLMath_Subtract3(pScript->vNextLookAt, pScript->vLookAt, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->aLookAt, vPos);
+    LLMath_Add3(vPos, pScript->vLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
@@ -858,11 +869,10 @@ static void CamScript_LerpPercentToPinCameras(int nPlayer, f32* pCam, f32* pSub,
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Interp type 1: the camera moves on the straight line from the current shot's position to the next
-// one's (by CameraScript_GetSmoothTimeParam's share); its view direction turns from the one shot's
-// to the other's about their common axis, and the distance to the point looked at blends between
-// the two shots' (as they were before this frame); field of view, depth of field, blur and roll
-// blend the same.
+// CAMINTERP_LERP_FIXED_TARGET: the camera moves on the straight line from the current shot's position to
+// the next one's (by CameraScript_GetSmoothTimeParam's share); its view direction turns from the one shot's
+// to the other's about their common axis, and the distance to the point looked at blends between the two
+// shots' (as they were before this frame); field of view, depth of field, blur and roll blend the same.
 static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
                                              CameraScriptSettings_t* pScript, f32* pPrev, f32 fTime) {
     f32 vDir0[4];
@@ -882,20 +892,20 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     f32 f;
     f32 f90;
 
-    Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
+    LLMath_Subtract3(pScript->vNextCamPos, pScript->vCamPos, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->vCamPos, vPos);
+    LLMath_Add3(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
-    Vec3_Sub(pScript->vCamPos, pScript->aLookAt, vFromAim);
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    Vec3_Sub(pScript->aLookAt, pScript->vCamPos, vDir0);
+    LLMath_Subtract3(pScript->vCamPos, pScript->vLookAt, vFromAim);
+    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->vLookAt, pScript->vCamPos, pScript, pPrev, fTime);
+    LLMath_Subtract3(pScript->vLookAt, pScript->vCamPos, vDir0);
     if (0.0f != vDir0[0] || 0.0f != vDir0[1] || 0.0f != vDir0[2]) {
         LLMath_Normalize3(vDir0, vDir0);
     }
-    Vec3_Sub(pScript->vNextCamPos, &pScript->aLookAt[4], vToAim);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
+    LLMath_Subtract3(pScript->vNextCamPos, pScript->vNextLookAt, vToAim);
+    CamScript_GetLookAtPoint(pNext, nPlayer, pScript->vNextLookAt, pScript->vNextCamPos, pScript, pPrev,
                              fTime);
-    Vec3_Sub(&pScript->aLookAt[4], pScript->vNextCamPos, vDir1);
+    LLMath_Subtract3(pScript->vNextLookAt, pScript->vNextCamPos, vDir1);
     if (0.0f != vDir1[0] || 0.0f != vDir1[1] || 0.0f != vDir1[2]) {
         LLMath_Normalize3(vDir1, vDir1);
     }
@@ -917,7 +927,7 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     }
     fDist = Math_Sqrt(LLMath_LengthSquared3(vFromAim));
     Vec3_Scale(fT * ((f32)Math_Sqrt(LLMath_LengthSquared3(vToAim)) - fDist) + fDist, pSub, pSub);
-    Vec3_Add(pCam, pSub, pSub);
+    LLMath_Add3(pCam, pSub, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
     if (CamScript_IsSecondViewShot(pScript->pShot)) {
@@ -946,11 +956,11 @@ static void CamScript_LerpFixedTargetCameras(int nPlayer, f32* pCam, f32* pSub,
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Interp type 14, from the swing camera to the ball-flight camera: the camera moves on the straight
-// line between the two shots' positions. The point it looks at is the current shot's look-at point
-// plus the share of the way from a point along the current view direction (at the ball's level
-// distance from the camera) to the next shot's look-at point; field of view, depth of field, blur
-// and roll blend by the share (CameraScript_GetSmoothTimeParam).
+// CAMINTERP_SWING_TO_BALL_FLIGHT, from the swing camera to the ball-flight camera: the camera moves on the
+// straight line between the two shots' positions. The point it looks at is the current shot's look-at point
+// plus the share of the way from a point along the current view direction (at the ball's level distance
+// from the camera) to the next shot's look-at point; field of view, depth of field, blur and roll blend by
+// the share (CameraScript_GetSmoothTimeParam).
 static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* pSub,
                                                    CameraScriptSettings_t* pScript, f32* pPrev, f32 fTime) {
     f32 vDir[4];
@@ -964,25 +974,25 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     f32 f;
     f32 f90;
 
-    Vec3_Sub(pScript->vNextCamPos, pScript->vCamPos, vMove);
+    LLMath_Subtract3(pScript->vNextCamPos, pScript->vCamPos, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->vCamPos, vPos);
+    LLMath_Add3(vPos, pScript->vCamPos, vPos);
     vec4flt_Copy3(vPos, pCam);
-    Vec3_Sub(pScript->vCamPos, pScript->aLookAt, vFromAim);
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    Vec3_Sub(pScript->aLookAt, pScript->vCamPos, vDir);
+    LLMath_Subtract3(pScript->vCamPos, pScript->vLookAt, vFromAim);
+    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->vLookAt, pScript->vCamPos, pScript, pPrev, fTime);
+    LLMath_Subtract3(pScript->vLookAt, pScript->vCamPos, vDir);
     if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
         LLMath_Normalize3(vDir, vDir);
     }
-    Vec3_Sub(gPlayers[nPlayer].ball.vPos, pScript->vCamPos, vBall);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, pScript->vCamPos, vBall);
     vBall[1] = 0.0f;
     Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(vBall)), vDir, vDir);
-    Vec3_Add(vDir, pScript->vCamPos, vDir);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
+    LLMath_Add3(vDir, pScript->vCamPos, vDir);
+    CamScript_GetLookAtPoint(pNext, nPlayer, pScript->vNextLookAt, pScript->vNextCamPos, pScript, pPrev,
                              fTime);
-    Vec3_Sub(&pScript->aLookAt[4], vDir, vMove);
+    LLMath_Subtract3(pScript->vNextLookAt, vDir, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->aLookAt, vPos);
+    LLMath_Add3(vPos, pScript->vLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     f = fT * (pNext->fFovStart - pShot->fFovStart) + pShot->fFovStart;
     f += GameEffects_FieldOfViewChange();
@@ -1012,11 +1022,10 @@ static void CamScript_LerpSwingToBallFlightCameras(int nPlayer, f32* pCam, f32* 
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Interp type 3: the camera, the point it looks at and the field of view follow splines
-// (CamScript_SplineCamerasByPositionAndLook) through the current and next shots, with the shot
-// before the current one (pPrev) and the one after the next (pNext) as the outer points (the shots' own
-// when there are none); depth of field, blur and roll blend by the camera's time over the blend's length
-// fInterpTime.
+// CAMINTERP_SPLINE: the camera, the point it looks at and the field of view follow splines
+// (CamScript_SplineCamerasByPositionAndLook) through the current and next shots, with the shot before the
+// current one (pPrev) and the one after the next (pNext) as the outer points (the shots' own when there are
+// none); depth of field, blur and roll blend by the camera's time over the blend's length fInterpTime.
 static void CamScript_SplineCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
                                     f32* pPrev, f32 fTime) {
     f32 vPrevPos[4];
@@ -1092,9 +1101,9 @@ static void CamScript_SplineCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Interp types 2, 11 and 12: the point looked at moves on the straight line between the two shots'
-// look-at points; the camera swings round it from the one position to the other
-// (CamUtils_vCalcArcPosition, the way round nArcDir that CamScript_PickArcDirection picks on the
+// CAMINTERP_ARC, CAMINTERP_ARC_ANGLE_UP and CAMINTERP_ARC_ANGLE_DOWN: the point looked at moves on the
+// straight line between the two shots' look-at points; the camera swings round it from the one position to
+// the other (CamUtils_vCalcArcPosition, the way round nArcDir that CamScript_PickArcDirection picks on the
 // blend's first frame); field of view, depth of field, blur and roll blend by the share
 // (CameraScript_GetSmoothTimeParam).
 static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
@@ -1107,12 +1116,12 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
     f32 f;
     f32 f90;
 
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
+    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->vLookAt, pScript->vCamPos, pScript, pPrev, fTime);
+    CamScript_GetLookAtPoint(pNext, nPlayer, pScript->vNextLookAt, pScript->vNextCamPos, pScript, pPrev,
                              fTime);
-    Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
+    LLMath_Subtract3(pScript->vNextLookAt, pScript->vLookAt, vMove);
     Vec3_Scale(fT, vMove, vPos);
-    Vec3_Add(vPos, pScript->aLookAt, vPos);
+    LLMath_Add3(vPos, pScript->vLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     if (0.0f == pScript->fCamTime) {
         CamScript_PickArcDirection(pScript, pSub, nPlayer, pPrev, fTime);
@@ -1146,10 +1155,10 @@ static void CamScript_ArcCameras(int nPlayer, f32* pCam, f32* pSub, CameraScript
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Interp type 7: there and back. The share runs to 1 at the blend's middle and back to 0; the point
-// looked at, the camera's swing (CamUtils_vCalcArcPosition, way round nArcDir: CAMERA_ARC_ANGLE_DOWN
-// going, CAMERA_ARC_ANGLE_UP coming back), the field of view, depth of field and blur follow it; the
-// roll (fRoll) blends by the doubled share instead.
+// CAMINTERP_CIRCLE: there and back. The share runs to 1 at the blend's middle and back to 0; the point
+// looked at, the camera's swing (CamUtils_vCalcArcPosition, way round nArcDir: CAMERA_ARC_ANGLE_DOWN going,
+// CAMERA_ARC_ANGLE_UP coming back), the field of view, depth of field and blur follow it; the roll (fRoll)
+// blends by the doubled share instead.
 static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScriptSettings_t* pScript,
                                     f32* pPrev, f32 fTime) {
     f32 vMove[4];
@@ -1167,12 +1176,12 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     } else {
         fShare = fT;
     }
-    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->aLookAt, pScript->vCamPos, pScript, pPrev, fTime);
-    CamScript_GetLookAtPoint(pNext, nPlayer, &pScript->aLookAt[4], pScript->vNextCamPos, pScript, pPrev,
+    CamScript_GetLookAtPoint(pShot, nPlayer, pScript->vLookAt, pScript->vCamPos, pScript, pPrev, fTime);
+    CamScript_GetLookAtPoint(pNext, nPlayer, pScript->vNextLookAt, pScript->vNextCamPos, pScript, pPrev,
                              fTime);
-    Vec3_Sub(&pScript->aLookAt[4], pScript->aLookAt, vMove);
+    LLMath_Subtract3(pScript->vNextLookAt, pScript->vLookAt, vMove);
     Vec3_Scale(fShare, vMove, vPos);
-    Vec3_Add(vPos, pScript->aLookAt, vPos);
+    LLMath_Add3(vPos, pScript->vLookAt, vPos);
     vec4flt_Copy3(vPos, pSub);
     if (fT < 1.0f) {
         pScript->nArcDir = CAMERA_ARC_ANGLE_DOWN;
@@ -1209,12 +1218,12 @@ static void CamScript_CircleCameras(int nPlayer, f32* pCam, f32* pSub, CameraScr
     pScript->fRoll = fT * (pNext->fRoll - pShot->fRoll) + pShot->fRoll;
 }
 
-// Picks the way round (nArcDir, a CameraArcMode_e) of an arced move between the two shots. For blend
-// kind 12 it is CAMERA_ARC_ANGLE_UP for a left-handed golfer (CameraScript_FlipCameraForLefty), else
-// CAMERA_ARC_ANGLE_DOWN; kind 11 the other way. Otherwise each way's curve midpoint
-// (CamUtils_vCalcArcPosition, round the halfway point of the two look-at points) is tested against
-// the in-bounds outlines (Ter_PointInOOBNetwork), and the way whose point alone is inside is taken;
-// when both or neither are, CAMERA_ARC_EITHER_WAY.
+// Picks the way round (nArcDir, a CameraArcMode_e) of an arced move between the two shots. For
+// CAMINTERP_ARC_ANGLE_DOWN it is CAMERA_ARC_ANGLE_UP for a left-handed golfer
+// (CameraScript_FlipCameraForLefty), else CAMERA_ARC_ANGLE_DOWN; for CAMINTERP_ARC_ANGLE_UP the other way.
+// Otherwise each way's curve midpoint (CamUtils_vCalcArcPosition, round the halfway point of the two
+// look-at points) is tested against the in-bounds outlines (Ter_PointInOOBNetwork), and the way whose point
+// alone is inside is taken; when both or neither are, CAMERA_ARC_EITHER_WAY.
 static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSub, int nPlayer, f32* pPrev,
                                        f32 fTime) {
     f32 vSide1[4];
@@ -1227,13 +1236,13 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
     u8 bIn1;
     u8 bIn2;
 
-    if (pScript->nInterpType == 12) {
+    if (pScript->nInterpType == CAMINTERP_ARC_ANGLE_DOWN) {
         if (CameraScript_FlipCameraForLefty(nPlayer, NULL)) {
             pScript->nArcDir = CAMERA_ARC_ANGLE_UP;
         } else {
             pScript->nArcDir = CAMERA_ARC_ANGLE_DOWN;
         }
-    } else if (pScript->nInterpType == 11) {
+    } else if (pScript->nInterpType == CAMINTERP_ARC_ANGLE_UP) {
         if (CameraScript_FlipCameraForLefty(nPlayer, NULL)) {
             pScript->nArcDir = CAMERA_ARC_ANGLE_DOWN;
         } else {
@@ -1245,9 +1254,9 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
         vec4flt_Copy3(pSub, vNextLook);
         CamScript_GetLookAtPoint(pScript->pNextShot, nPlayer, vNextLook, pScript->vNextCamPos, pScript,
                                  pPrev, fTime);
-        Vec3_Sub(vNextLook, vLook, vHalf);
+        LLMath_Subtract3(vNextLook, vLook, vHalf);
         Vec3_Scale(0.5f, vHalf, vPoint);
-        Vec3_Add(vPoint, vLook, vPoint);
+        LLMath_Add3(vPoint, vLook, vPoint);
         vec4flt_Copy3(vPoint, vMid);
         pScript->nArcDir = CAMERA_ARC_ANGLE_DOWN;
         CamUtils_vCalcArcPosition(pScript->vCamPos, pScript->vNextCamPos, vMid, CAMERA_ARC_ANGLE_DOWN,
@@ -1305,7 +1314,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* p
 
     if (!CameraScript_SnapToScript(pScript, pShot)) {
         CameraScript_CalculateShoulderShake(pShot, vOffset, pScript->fPrevScriptTime, pShot->fShakeSpeed);
-        Vec3_Sub(pOut, vOffset, pOut);
+        LLMath_Subtract3(pOut, vOffset, pOut);
     }
     switch (pShot->nLookAtKind) {
     case CAMPOINT_BALL:
@@ -1317,7 +1326,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* p
             DynamicCam_GetSmoothBallLocation(pScript, pShot, nPlayer, vPos, 0);
             if (pScript->bFairwayFix) {
                 // not steeper than 1 in 5 down to the camera, once it is far enough out
-                Vec3_Sub(vPos, pCam, vDiff);
+                LLMath_Subtract3(vPos, pCam, vDiff);
                 fY = vDiff[1];
                 vDiff[1] = 0.0f;
                 fLen = Math_Sqrt(LLMath_LengthSquared3(vDiff));
@@ -1338,7 +1347,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* p
         vVel[1] = 0.0f;
         Vec3_Scale(pShot->fLookSideOffset, vVel, vVel);
         vVel[1] = pShot->fLookUpOffset * gPlayers[nPlayer].ball.vVel[1];
-        Vec3_Add(gPlayers[nPlayer].ball.vPos, vVel, vAim);
+        LLMath_Add3(gPlayers[nPlayer].ball.vPos, vVel, vAim);
         if (CameraScript_SnapToScript(pScript, pShot)) {
             vec4flt_Copy3(vAim, pOut);
         } else {
@@ -1379,7 +1388,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* p
     case CAMPOINT_GOLFER_FEET:
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_RANKL, vBone39);
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_LANKL, vBone47);
-        Vec3_Add(vBone39, vBone47, vMid);
+        LLMath_Add3(vBone39, vBone47, vMid);
         Vec3_Scale(0.5f, vMid, vMid);
         vec4flt_Copy3(vMid, pOut);
         if (CameraScript_FlipCameraForLefty(nPlayer, pShot)) {
@@ -1391,7 +1400,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* p
     case CAMPOINT_GOLFER_FEET_LAGGED:
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_RANKL, vBone39);
         Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_LANKL, vBone47);
-        Vec3_Add(vBone39, vBone47, vMid);
+        LLMath_Add3(vBone39, vBone47, vMid);
         Vec3_Scale(0.5f, vMid, vMid);
         if (CameraScript_SnapToScript(pScript, pShot)) {
             vec4flt_Copy3(vMid, pOut);
@@ -1485,7 +1494,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* pShot, int nPlayer, f32* p
     }
     CameraScript_SnapToScript(pScript, pShot);    // its answer is not used
     CameraScript_CalculateShoulderShake(pShot, vOffset, pScript->fScriptTime, pShot->fShakeSpeed);
-    Vec3_Add(pOut, vOffset, pOut);
+    LLMath_Add3(pOut, vOffset, pOut);
 }
 
 // The shot's wobble at time fTime (at speed fSpeed, 0.1 at least): three sums of cosines at
@@ -1562,7 +1571,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CameraChainLin
         if (pShot != NULL) {
             CameraScript_OffsetLookVector(vGoal, pCam, pShot->fLookUpOffset, pShot->fLookSideOffset);
         }
-        Vec3_Sub(vGoal, pCam, vDir);
+        LLMath_Subtract3(vGoal, pCam, vDir);
         fMin = gpCamTuning->fAimMarkerMinDist;
         fB = 1.0f / Camera_GetLensFovScale(
                         RC_spGetRenderCtxCamera(
@@ -1579,22 +1588,22 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CameraChainLin
             fAimY = vAim[1];
             vDir[1] = (vGoal[1] - fAimY) * ((f32)Math_Sqrt(LLMath_LengthSquared3(vDir)) / fMin) + fAimY
                     - pCam[1];
-            Vec3_Add(vDir, pCam, vGoal);
+            LLMath_Add3(vDir, pCam, vGoal);
         }
         if (bLimit) {
-            Vec3_Sub(vGoal, pCam, vFlat);
+            LLMath_Subtract3(vGoal, pCam, vFlat);
             vFlat[1] = 0.0f;
             if ((f32)Math_Sqrt(LLMath_LengthSquared3(vFlat)) > fMinDist
                 && pCam[1] - vGoal[1] > gpCamTuning->fAimMarkerMaxDrop) {
                 vGoal[1] = pCam[1] - gpCamTuning->fAimMarkerMaxDrop;
             }
         }
-        Vec3_Sub(pSub, pCam, vCur);
+        LLMath_Subtract3(pSub, pCam, vCur);
         vCur[1] = 0.0f;
-        Vec3_Sub(vGoal, pCam, vDir);
+        LLMath_Subtract3(vGoal, pCam, vDir);
         vDir[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vDir));
-        Vec3_Sub(vGoal, pSub, vToGoal);  // vToGoal is not read
+        LLMath_Subtract3(vGoal, pSub, vToGoal);  // vToGoal is not read
         if (0.0f != vCur[0] || 0.0f != vCur[1] || 0.0f != vCur[2]) {
             LLMath_Normalize3(vCur, vCur);
         }
@@ -1617,7 +1626,7 @@ void CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CameraChainLin
             LLMath_Normalize3(vDir, vDir);
         }
         Vec3_Scale(fDist, vDir, vDir);
-        Vec3_Add(pCam, vDir, pSub);
+        LLMath_Add3(pCam, vDir, pSub);
         pSub[1] = fYShare * (vGoal[1] - fOldY) + fOldY;
     }
 }
@@ -1654,13 +1663,13 @@ static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, Camera
     if (nUpdates == 0) return;
     DynamicCam_GetSmoothBallLocation(pScript, pShot, nPlayer, vBall, 0);
     for (i = 0; i < nUpdates; i++) {
-        Vec3_Sub(vBall, pScript->vLastBallPos, vStep);
+        LLMath_Subtract3(vBall, pScript->vLastBallPos, vStep);
         Vec3_Scale((f32)(i + 1) / (f32)nUpdates, vStep, vStep);
-        Vec3_Add(pScript->vLastBallPos, vStep, vAim);
+        LLMath_Add3(pScript->vLastBallPos, vStep, vAim);
         vAim[1] = CameraScript_GetBallHeightWithMaxHeight(nPlayer, pScript, vAim, pCam, pShot);
         CameraScript_OffsetLookVector(vAim, pCam, pShot->fLookUpOffset, pShot->fLookSideOffset);
         if (pScript->bFairwayFix) {
-            Vec3_Sub(vAim, pCam, vDir);
+            LLMath_Subtract3(vAim, pCam, vDir);
             fBase = pCam[1];
             if (pScript->pShot != NULL) {
                 fDrop = vDir[1] + pScript->pShot->fMinHeight;
@@ -1677,7 +1686,7 @@ static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, Camera
                 }
             }
         }
-        Vec3_Sub(vAim, pOut, vMove);
+        LLMath_Subtract3(vAim, pOut, vMove);
         fRate = Math_Sqrt(LLMath_LengthSquared3(vMove));
         fRate = gpCamTuning->fBallLagMaxShare * (fRate / gpCamTuning->fBallLagFullDist);
         fShare = fRate < 0.0f ? 0.0f : (fRate > 1.0f ? 1.0f : fRate);
@@ -1709,7 +1718,7 @@ static void CameraScript_LagBallFlight(int nPlayer, f32* pOut, f32* pCam, Camera
             }
         }
         Vec3_Scale(fRate, vMove, vMove);
-        Vec3_Add(vMove, pOut, pOut);
+        LLMath_Add3(vMove, pOut, pOut);
         vec4flt_Copy3(pOut, vLast);
     }
     if (pScript->bFairwayFix) {
@@ -1746,12 +1755,12 @@ static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* 
         } else {
             CameraScript_OffsetLookVector(vAim, pCam, pShot->fLookUpOffset, pShot->fLookSideOffset);
         }
-        Vec3_Sub(vAim, pOut, vMove);
+        LLMath_Subtract3(vAim, pOut, vMove);
         vMove[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vMove));
         fFrames = fTime / (1.0f / FRAME_RATE);
         fRate = gpCamTuning->fLookLevelShare * fFrames;
-        Vec3_Sub(vAim, pCam, vSpan);
+        LLMath_Subtract3(vAim, pCam, vSpan);
         fRange = Math_Sqrt(LLMath_LengthSquared3(vSpan));
         fRange *= pShot->fFovStart / DEG(60.0f);
         fNear = gpCamTuning->fLookNearScale * fRange;
@@ -1763,8 +1772,8 @@ static void CameraScript_LagTargetPoint(int nPlayer, f32* pOut, f32* pCam, f32* 
             fRate = 1.0f;
         }
         Vec3_Scale(fRate, vMove, vMove);
-        Vec3_Add(vMove, pOut, pOut);
-        Vec3_Sub(vAim, pOut, vMove);
+        LLMath_Add3(vMove, pOut, pOut);
+        LLMath_Subtract3(vAim, pOut, vMove);
         fDy = vAim[1] - pOut[1];
         fRate = gpCamTuning->fLookHeightShare * fFrames;
         if (fabsf(fDy) < fNear) {
@@ -1787,7 +1796,7 @@ static void CameraScript_OffsetLookVector(f32* pPos, f32* pTarget, f32 fUp, f32 
     f32 vDir[4];
 
     pPos[1] += fUp;
-    Vec3_Sub(pPos, pTarget, vDir);
+    LLMath_Subtract3(pPos, pTarget, vDir);
     if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
         LLMath_Normalize3(vDir, vDir);
     }
@@ -1812,7 +1821,7 @@ void CameraScript_RecordCurrentCam(CameraChainLink* pShot, f32* pCam, f32* pSub,
     pScript->pNextShot = NULL;
     pScript->fInterpTime = 0.0f;
     pShot->fLength = 2.0f;
-    pScript->nInterpType = 0;
+    pScript->nInterpType = CAMINTERP_LERP;
     pShot->nStateType = CAMSTATE_BALL_FLIGHT;
     pShot->nLookAtKind = CAMPOINT_SHOT_POINT;
     vec4flt_Copy3(pSub, pShot->vLook);
@@ -1904,16 +1913,16 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
                 fRise = pBall->vVel[1] / 0.10717f;
                 LLMath_Normalize3(vVel, vStep);
                 Vec3_Scale(fRise, vStep, vUp);
-                Vec3_Add(vPos, vUp, vPos);
+                LLMath_Add3(vPos, vUp, vPos);
                 vVel[1] = 0.0f;
             }
             vVel[1] -= powf(pBall->fHeight, 0.7f) / 1.4f;
             LLMath_Normalize3(vVel, vVel);
             Vec3_Scale(200.0f, vVel, vVel);
-            Vec3_Add(vPos, vVel, vStep);
+            LLMath_Add3(vPos, vVel, vStep);
             pCourse = Ter_GetTGD();
             if (Ter_CheckForGroundCollision(pCourse, vPos, vStep, vHit, vNormal, &pSurface, &pObj)) {
-                Vec3_Sub(vHit, pBall->vStart, vLand);
+                LLMath_Subtract3(vHit, pBall->vStart, vLand);
                 fDist = Math_Sqrt(LLMath_LengthSquared3(vLand));
                 fReach = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type,
                                                 gPlayers[nPlayer].club);
@@ -1922,7 +1931,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
                 if (fReach < fDist - 50.0f) {
                     LLMath_Normalize3(vLand, vLand);
                     Vec3_Scale(fReach, vLand, vLand);
-                    Vec3_Add(pBall->vStart, vLand, vLand);
+                    LLMath_Add3(pBall->vStart, vLand, vLand);
                     fHeight = CamScript_GuessBestPlayableHeight(vLand, NULL);
                     if (!(fHeight < -60000.0f)) {
                         vLand[1] = fHeight;
@@ -1938,7 +1947,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
     } else {
         vec4flt_Copy3(pBall->vVel, vStep);
         Vec3_Scale(5.0f * Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball), vStep, vStep);
-        Vec3_Add(vPos, vStep, vStep);
+        LLMath_Add3(vPos, vStep, vStep);
         fHeight = CamScript_GuessBestPlayableHeight(vStep, NULL);
         if (!(fHeight < -60000.0f)) {
             vStep[1] = fHeight;
@@ -1947,14 +1956,14 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
     }
 }
 
-// Moves the script on to pShot (its next shot): the next shot's camera and look-at positions become
-// the current ones, pShot's follow-on (pNext) the next shot, with its length and interp type (pShot's
-// own when pShot is a fly-by shot, nStateType 0, whose time carries over); shots with a
-// CAMPOINT_FAIRWAY_CAM point (nFromPoint, nToPoint) start or end at the ball. Unless the move is a
-// blend (bBlendPending), the landing estimate is refreshed and the script runs one frame at once.
-// Interp types 6, 8, 9 and 10
-// are dropped outside golfer states 10 and 11. In single-view play a change of the shot's nTimeMode sets
-// half time, double time and the camera matrix mode as CameraScript_InterpToNewScript does.
+// Moves the script on to pShot (its next shot): the next shot's camera and look-at positions become the
+// current ones, pShot's follow-on (pNext) the next shot, with its length and interp type (pShot's own when
+// pShot is a fly-by shot, nStateType 0, whose time carries over); shots with a CAMPOINT_FAIRWAY_CAM point
+// (nFromPoint, nToPoint) start or end at the ball. Unless the move is a blend (bBlendPending), the landing
+// estimate is refreshed and the script runs one frame at once. A next shot whose move waits for the flight
+// or the downswing is dropped outside GS_SWING and GS_REPLAY_SWING. In single-view play a change of the
+// shot's nTimeMode sets half time, double time and the camera matrix mode as CameraScript_InterpToNewScript
+// does.
 static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
                                        f32* pCam, f32* pSub, CameraChainLink* pSaved) {
     s32 nOldA0 = pScript->pShot->nTimeMode;
@@ -1974,7 +1983,8 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraCh
     } else {
         pScript->bUnreadBallCut = 0;
     }
-    if (pScript->nInterpType != CAMINTERP_CUT && (pScript->nInterpType != 4 || pShot->nInterpType == 4)) {
+    if (pScript->nInterpType != CAMINTERP_CUT
+        && (pScript->nInterpType != CAMINTERP_EASE_IN || pShot->nInterpType == CAMINTERP_EASE_IN)) {
         pScript->bBlendPending = 1;
     } else {
         pScript->fLagAngle = PI;
@@ -1993,7 +2003,7 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraCh
         pScript->nInterpType = CAMINTERP_CUT;
     }
     vec4flt_Copy3(pScript->vNextCamPos, pScript->vCamPos);
-    vec4flt_Copy3(&pScript->aLookAt[4], pScript->aLookAt);
+    vec4flt_Copy3(pScript->vNextLookAt, pScript->vLookAt);
     if (pScript->pShot->nFromPoint == CAMPOINT_FAIRWAY_CAM && pScript->bBlendPending == 0) {
         vec4flt_Copy3(gPlayers[nPlayer].ball.vPos, pScript->vCamPos);
     }
@@ -2008,8 +2018,10 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraCh
         pScript->fScriptTime = 0.0f;
     }
     pScript->bSmoothBlend = 1;
-    if ((pScript->nInterpType == 6 || pScript->nInterpType == 8 || pScript->nInterpType == 9
-         || pScript->nInterpType == 10)
+    if ((pScript->nInterpType == CAMINTERP_LERP_IN_FLIGHT
+         || pScript->nInterpType == CAMINTERP_ARC_IN_FLIGHT
+         || pScript->nInterpType == CAMINTERP_LERP_ON_DOWNSWING
+         || pScript->nInterpType == CAMINTERP_ARC_ON_DOWNSWING)
         && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SWING
         && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_REPLAY_SWING) {
         pScript->nInterpType = CAMINTERP_CUT;
@@ -2037,14 +2049,13 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* pScript, CameraCh
     }
 }
 
-// Starts pShot on the script with interp type nInterpType over time fInterpTime at speed fMaxSpeed
-// at most. Kind 4 (the swing camera's cut) takes it outright unless the
-// current shot is a kind-3 shot that is not the default swing camera; a blend with a time makes
-// pShot the next shot (when a blend is already running, the current camera is first recorded into
-// pRecordShot and the blend starts from there), its length fInterpTime at least the move's distance over
-// fMaxSpeed; otherwise pShot and its follow-on start at once. The camera event nTimeTrigger and its
-// time fTimeTriggerTime go to nTriggerKind and fTriggerTime; in single-view play the shot's nTimeMode
-// sets half time (0), double time (2) or neither, and camera matrix mode for 3.
+// Starts pShot on the script with interp type nInterpType over time fInterpTime at speed fMaxSpeed at most.
+// CAMINTERP_EASE_IN takes it outright unless the current shot is a swing shot (CAMSTATE_SWING) that is not
+// the default swing camera; a blend with a time makes pShot the next shot (when a blend is already running,
+// the current camera is first recorded into pRecordShot and the blend starts from there), its length
+// fInterpTime at least the move's distance over fMaxSpeed; otherwise pShot and its follow-on start at once.
+// The camera event nTimeTrigger and its time fTimeTriggerTime go to the script's; in single-view play the
+// shot's nTimeMode sets half time (0), double time (2) or neither, and camera matrix mode for 3.
 void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
                                     f32* pCam, f32* pSub, int nInterpType, f32 fInterpTime, f32 fMaxSpeed,
                                     int nTimeTrigger, f32 fTimeTriggerTime) {
@@ -2053,7 +2064,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChain
     f32 fDist;
 
     if (pShot == NULL) return;
-    if (nInterpType == 4) {
+    if (nInterpType == CAMINTERP_EASE_IN) {
         if (pScript->pShot == NULL) {
             nInterpType = CAMINTERP_CUT;
             pScript->fCutEaseTime = gpCamTuning->fCutHeightEaseTime;
@@ -2081,7 +2092,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChain
     } else {
         pScript->bUnreadBallCut = 0;
     }
-    if (nInterpType == 4) {
+    if (nInterpType == CAMINTERP_EASE_IN) {
         pScript->pShot = pShot;
         pScript->fLagAngle = PI;
         pScript->pNextShot = pShot->pNext;
@@ -2089,7 +2100,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChain
             fInterpTime = pShot->pNext->fInterpTime;
         }
         // both branches are the same
-        if (pScript->nInterpType == 4) {
+        if (pScript->nInterpType == CAMINTERP_EASE_IN) {
             pScript->fCamTime = 0.01f;
             pScript->nInterpType = nInterpType;
             pScript->fInterpTime = fInterpTime;
@@ -2123,7 +2134,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChain
         if (nInterpType != CAMINTERP_CUT) {
             LLMath_CopyVec(pScript->vNextCamPos, vPos);
             DynamicCam_ProcessScript(pScript->pNextShot, nPlayer, pScript, vPos, pSub, pCam, 0.0f);
-            Vec3_Sub(vPos, pCam, vDiff);
+            LLMath_Subtract3(vPos, pCam, vDiff);
             fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
             if (fDist / fInterpTime > fMaxSpeed) {
                 pScript->fInterpTime = fDist / fMaxSpeed;
@@ -2151,8 +2162,8 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChain
         pScript->fBallUpdates = GameEffects_BallUpdatesThisFrame(nPlayer);
     }
     pScript->bSmoothBlend = 1;
-    pScript->nTriggerKind = nTimeTrigger;
-    pScript->fTriggerTime = fTimeTriggerTime;
+    pScript->nTimeTrigger = nTimeTrigger;
+    pScript->fTimeTriggerTime = fTimeTriggerTime;
     if (gSession.nSplitScreen == 0 && pScript->pShot != NULL) {
         if (pScript->pShot->nTimeMode == SHOTTIME_HALF) {
             GameEffects_SetDoubleTime(0, nPlayer);
@@ -2230,8 +2241,8 @@ static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32*
     f32 fSin;
 
     fLag *= Camera_GetLensFovScale(Camera_GetCurrentLens());
-    Vec3_Sub(pTarget, pCam, vToTarget);
-    Vec3_Sub(pOut, pCam, vToOut);
+    LLMath_Subtract3(pTarget, pCam, vToTarget);
+    LLMath_Subtract3(pOut, pCam, vToOut);
     if ((0.0f == vToTarget[0] && 0.0f == vToTarget[1] && 0.0f == vToTarget[2]) ||
         (0.0f == vToOut[0] && 0.0f == vToOut[1] && 0.0f == vToOut[2])) {
         return;
@@ -2293,7 +2304,7 @@ static void CameraScript_KeepPointInView(int nPlayer, f32* pCam, f32* pOut, f32*
         LLMath_mat44fltMultiply33(mAlign, vToOut, vTurned);
         LLMath_mat44fltMultiply33(mTurn, vTurned, vTurned);
         LLMath_mat44fltMultiply33(mBack, vTurned, vTurned);
-        Vec3_Add(pCam, vTurned, pOut);
+        LLMath_Add3(pCam, vTurned, pOut);
     } else if (fabsf(fAngle) > fLag) {
         pScript->fLagAngle = fAngle;
     }
@@ -2313,12 +2324,12 @@ u8 CameraScript_IsDefaultSwingCam(CameraChainLink* pShot, int nPlayer, f32* pCam
         return 0;
     }
     pBall = gPlayers[nPlayer].Pos;
-    Vec3_Sub(gPlayers[nPlayer].bouncePos, pBall, vAim);
+    LLMath_Subtract3(gPlayers[nPlayer].bouncePos, pBall, vAim);
     vAim[1] = 0.0f;
     if (0.0f != vAim[0] || 0.0f != vAim[1] || 0.0f != vAim[2]) {
         LLMath_Normalize3(vAim, vAim);
     }
-    Vec3_Sub(pBall, pCam, vCam);
+    LLMath_Subtract3(pBall, pCam, vCam);
     vCam[1] = 0.0f;
     if (0.0f != vCam[0] || 0.0f != vCam[1] || 0.0f != vCam[2]) {
         LLMath_Normalize3(vCam, vCam);
@@ -2328,7 +2339,7 @@ u8 CameraScript_IsDefaultSwingCam(CameraChainLink* pShot, int nPlayer, f32* pCam
 }
 
 // The camera holds still this frame: the ball makes no update this frame (slow motion) and the
-// current shot, or the next one being blended to (not interp type 5), looks at the ball (nLookAtKind
+// current shot, or the next one being blended to (not CAMINTERP_CUT), looks at the ball (nLookAtKind
 // CAMPOINT_BALL or CAMPOINT_BALL_GROUND). 0 without a current shot.
 static u8 CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* pScript, int nPlayer) {
     if (pScript->pShot == NULL) {
@@ -2362,7 +2373,7 @@ static u8 CamScript_CheckObstructedCamera(f32* pCam, int nPlayer) {
     bBlocked = Ter_CheckObjectAndHazardObstruction(pCam, 0.0f, 1, 0, 0.0f, 0, 0.0f);
     if (!bBlocked
         && !ViewController_GetIndexedViewController(gPlayers[nPlayer].viewControllerID[0])->bFlagOut) {
-        Vec3_Sub(pCam, &pCourse->pin[nPin].x, vDiff);
+        LLMath_Subtract3(pCam, &pCourse->pin[nPin].x, vDiff);
         vDiff[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
         fDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
@@ -2401,7 +2412,7 @@ static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* pScript, f32* pCa
     if (!bEarly && (b || pScript->fScriptTime > 0.5f)) {
         pNet = PlaceBall_GetPlaceBallNetwork();
         if (pNet != NULL && wn_PnPoly(pCam, pNet, pNet->nNumNodes) == 0) {
-            Vec3_Add(gPlayers[nPlayer].ball.vVel, gPlayers[nPlayer].ball.vPos, vNext);
+            LLMath_Add3(gPlayers[nPlayer].ball.vVel, gPlayers[nPlayer].ball.vPos, vNext);
             if (!Network_RayNetworkDoesIntersect(gPlayers[nPlayer].ball.vPos, vNext, pNet, pNet->nNumNodes)) {
                 CamScript_PutBackOnFairway(pScript, pCam, pSub, nPlayer, pSaved, pPrev);
             }
@@ -2442,7 +2453,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
 
     if (pCourse == NULL) return;
     nPin = Game_CurrentPinSet();
-    Vec3_Sub(gPlayers[nPlayer].ball.vPos, pSub, vCamDir);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, pSub, vCamDir);
     vCamDir[1] = 0.0f;
     if (0.0f != vCamDir[0] || 0.0f != vCamDir[1] || 0.0f != vCamDir[2]) {
         LLMath_Normalize3(vCamDir, vCamDir);
@@ -2450,21 +2461,21 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     CamScript_GetNearestAIPoint(gPlayers[nPlayer].ball.vPos, vNearBall);
     CamScript_GetNearestAIPoint(gPlayers[nPlayer].targetPos, vNearTarget);
     pPin = &pCourse->pin[nPin].x;
-    Vec3_Sub(pPin, gPlayers[nPlayer].Pos, vPastPin);
+    LLMath_Subtract3(pPin, gPlayers[nPlayer].Pos, vPastPin);
     vSpot[1] = 0.0f;    // the direction past the pin is not levelled
     if (0.0f != vPastPin[0] || 0.0f != vPastPin[1] || 0.0f != vPastPin[2]) {
         LLMath_Normalize3(vPastPin, vPastPin);
     }
     Vec3_Scale(3.0f, vPastPin, vPastPin);
-    Vec3_Add(pPin, vPastPin, vPastPin);
+    LLMath_Add3(pPin, vPastPin, vPastPin);
 
-    Vec3_Sub(gPlayers[nPlayer].ball.vPos, vNearBall, vDiff);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vNearBall, vDiff);
     vDiff[1] = 0.0f;
     fBall = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-    Vec3_Sub(gPlayers[nPlayer].ball.vPos, vNearTarget, vDiff);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vNearTarget, vDiff);
     vDiff[1] = 0.0f;
     fTarget = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-    Vec3_Sub(gPlayers[nPlayer].ball.vPos, vPastPin, vDiff);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vPastPin, vDiff);
     vDiff[1] = 0.0f;
     fPin = Math_Sqrt(LLMath_LengthSquared3(vDiff));
     // the three spots in order of their distance from the ball
@@ -2498,7 +2509,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     }
 
     vec4flt_Copy3(vFirst, vSpot);
-    Vec3_Sub(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
     vDir[1] = 0.0f;
     if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
         LLMath_Normalize3(vDir, vDir);
@@ -2508,7 +2519,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     }
     if (!bFound) {
         vec4flt_Copy3(vSecond, vSpot);
-        Vec3_Sub(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
+        LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
         vDir[1] = 0.0f;
         if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
             LLMath_Normalize3(vDir, vDir);
@@ -2519,7 +2530,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     }
     if (!bFound) {
         vec4flt_Copy3(vThird, vSpot);
-        Vec3_Sub(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
+        LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
         vDir[1] = 0.0f;
         if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
             LLMath_Normalize3(vDir, vDir);
@@ -2529,21 +2540,21 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
         }
     }
     if (!bFound) {
-        Vec3_Sub(pPin, &pCourse->tee[0].x, vHalf);
+        LLMath_Subtract3(pPin, &pCourse->tee[0].x, vHalf);
         Vec3_Scale(0.5f, vHalf, vHalf);
-        Vec3_Add(&pCourse->tee[0].x, vHalf, vHalf);
+        LLMath_Add3(&pCourse->tee[0].x, vHalf, vHalf);
         CamScript_GetNearestAIPoint(vHalf, vSpot);
     }
-    Vec3_Sub(pPin, vSpot, vPastPin);
+    LLMath_Subtract3(pPin, vSpot, vPastPin);
     vPastPin[1] = 0.0f;
     if ((f32)Math_Sqrt(LLMath_LengthSquared3(vPastPin)) < 2.0f) {
-        Vec3_Sub(pPin, gPlayers[nPlayer].ball.vPos, vNearBall);
+        LLMath_Subtract3(pPin, gPlayers[nPlayer].ball.vPos, vNearBall);
         vNearBall[1] = 0.0f;
         if (0.0f != vNearBall[0] || 0.0f != vNearBall[1] || 0.0f != vNearBall[2]) {
             LLMath_Normalize3(vNearBall, vNearBall);
         }
         Vec3_Scale(2.0f, vNearBall, vNearBall);
-        Vec3_Add(pPin, vNearBall, vSpot);
+        LLMath_Add3(pPin, vNearBall, vSpot);
     }
     fHeight = CamScript_GuessBestPlayableHeight(vSpot, NULL);
     if (pHeight != NULL) {
@@ -2569,7 +2580,7 @@ static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* p
     if (pCourse == NULL) return;
     if (pScript->bFairwayFix) return;
     if (ViewController_GetIndexedViewController(gPlayers[nPlayer].viewControllerID[0])->bFlagOut) return;
-    Vec3_Sub(pCam, &pCourse->pin[nPin].x, vDiff);
+    LLMath_Subtract3(pCam, &pCourse->pin[nPin].x, vDiff);
     vDiff[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
     fDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
@@ -2611,7 +2622,7 @@ void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32*
     pScript->pShot->fShakeAmount = 0.0f;
     pScript->pShot->fFovStart = gpCamTuning->fFairwayCamFov;
     pScript->pShot->fFovEnd = pScript->pShot->fFovStart;
-    pScript->nTriggerKind = CAMEVENT_NONE;
+    pScript->nTimeTrigger = CAMEVENT_NONE;
     pScript->fGroundHeight = fHeight;
     if (pScript->fGroundHeight < -60000.0f || pScript->fGroundHeight < Ter_GetTGD()->fFloor) {
         pScript->fGroundHeight = Ter_GetTGD()->fFloor;
@@ -2652,10 +2663,10 @@ static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* pScript, f32* pCa
     if (pScript->fCamTime > gpCamTuning->fFairwayCamMinTime) {
         fFov = pScript->pShot->fFovStart;
         CamScript_GetNearestAIPoint(gPlayers[nPlayer].ball.vPos, vSpot);
-        Vec3_Sub(pCam, vSpot, vToSpot);
+        LLMath_Subtract3(pCam, vSpot, vToSpot);
         vToSpot[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vToSpot));
-        Vec3_Sub(pCam, gPlayers[nPlayer].ball.vPos, vFromBall);
+        LLMath_Subtract3(pCam, gPlayers[nPlayer].ball.vPos, vFromBall);
         vFromBall[1] = 0.0f;
         if (0.0f != vFromBall[0] || 0.0f != vFromBall[1] || 0.0f != vFromBall[2]) {
             LLMath_Normalize3(vFromBall, vDir);
@@ -2955,8 +2966,8 @@ f32 CamScript_EstimateBallFlightPercent(int nPlayer, CameraScriptSettings_t* pSc
     f32 fStart;
     f32 fBall;
 
-    Vec3_Sub(pScript->vLandingEstimate, gPlayers[nPlayer].ball.vStart, vStart);
-    Vec3_Sub(pScript->vLandingEstimate, gPlayers[nPlayer].ball.vPos, vBall);
+    LLMath_Subtract3(pScript->vLandingEstimate, gPlayers[nPlayer].ball.vStart, vStart);
+    LLMath_Subtract3(pScript->vLandingEstimate, gPlayers[nPlayer].ball.vPos, vBall);
     fStart = Math_Sqrt(LLMath_LengthSquared3(vStart));
     fBall = Math_Sqrt(LLMath_LengthSquared3(vBall));
     if (fStart > 0.0f) {
@@ -2978,8 +2989,8 @@ f32 CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript) 
 
     if (pCourse == NULL) return 0.0f;
     pPin = &pCourse->pin[Game_CurrentPinSet()].x;
-    Vec3_Sub(pPin, gPlayers[nPlayer].ball.vStart, vStart);
-    Vec3_Sub(pPin, gPlayers[nPlayer].ball.vPos, vBall);
+    LLMath_Subtract3(pPin, gPlayers[nPlayer].ball.vStart, vStart);
+    LLMath_Subtract3(pPin, gPlayers[nPlayer].ball.vPos, vBall);
     vStart[1] = 0.0f;
     vBall[1] = 0.0f;
     fStart = Math_Sqrt(LLMath_LengthSquared3(vStart));
@@ -3060,30 +3071,30 @@ u8 CameraScript_FlipCameraForLefty(int nPlayer, CameraChainLink* pShot) {
 }
 
 // a - b into out (three floats)
-static asm void Vec3_Sub(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
 // a + b into out (three floats)
-static asm void Vec3_Add(register f32* pA, register f32* pB, register f32* pOut) {
+static asm void LLMath_Add3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 

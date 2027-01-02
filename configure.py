@@ -966,7 +966,7 @@ config.libs = [
             Object(Matching, "SkinUtil.c"),
             Object(Matching, "GoPostFx.c"),
             Object(Matching, "GoDynamicCam.c"),
-            Object(Matching, "gocamscripts.c"),
+            Object(Matching, "GoCamScripts.c"),
             Object(Matching, "DepthField.c"),
             Object(Matching, "UObject3D.c"),
             Object(Matching, "GoDynObj.c"),
