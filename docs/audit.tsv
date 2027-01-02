@@ -1,6 +1,6 @@
 file	state	commit	reviewer
 AI_Core.c	done	3e22b808	claude-review
-AnalysisUtilities.c	open		
+AnalysisUtilities.c	done	e8add4c9	claude-review
 AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
@@ -184,7 +184,7 @@ SunFlr.c	done	4f2a75e4	claude-review
 SunFlr_Gc.c	done	2f287aa6	claude-review
 SwapDisc.c	done	a7aa7545	claude-review
 Swing.c	open		
-Target.c	open		
+Target.c	done	5a27fcc3	claude-review
 TerrainGround.c	done	ff3496ef	claude-review
 TibExt.c	done	6fc1ba70	claude-review
 UAudContainers.c	done	b5058d88	claude-review
