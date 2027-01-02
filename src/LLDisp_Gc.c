@@ -232,7 +232,7 @@ void Displ_FrameEnd(void) {
         gDispSync.bBusy = 1;
         GXEnableBreakPt(pWrite);
         Displ_RestoreInterrupts();
-        PostFx_CopyScreen();
+        PostFx_CopyScreenToBuffer();
         GXSetZMode(1, GX_LEQUAL, 1);
         GXSetAlphaUpdate(1);
         if (gbDispClearColor) {

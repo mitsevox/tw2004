@@ -341,10 +341,10 @@ static f32 Character_GetTerrainHeightAndNormal(Character* pChar, f32* pPos, f32*
 }
 
 // Moves a golfer's five test points with its bones (left and right swapped for a left-hander): 0-3
-// the right toe, left toe, right ankle and left ankle (bones 0x3A, 0x48, 0x39, 0x47), from the
-// points Character_SetSkin kept in the skin, or before that set out along the bones' axes by the
-// model's leg sizes (fRightFootLen right, fLeftFootLen left); 4 the club class's club point through
-// the club bone (SKEL_BONE_IGDRIVER).
+// the right toe, left toe, right ankle and left ankle (bones 0x3A, 0x48, SKEL_BONE_RANKL,
+// SKEL_BONE_LANKL), from the points Character_SetSkin kept in the skin, or before that set out along
+// the bones' axes by the model's leg sizes (fRightFootLen right, fLeftFootLen left); 4 the club class's
+// club point through the club bone (SKEL_BONE_IGDRIVER).
 static void Character_UpdateTestPoints(Character* pChar) {
     f32 (*pClubMtx)[4];
     f32 (*pMtxLToe)[4];
@@ -361,8 +361,8 @@ static void Character_UpdateTestPoints(Character* pChar) {
     if (pChar->pSkin->bFootPoints) {
         pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x48);
         pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x3A);
-        pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, 0x47);
-        pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, 0x39);
+        pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LANKL);
+        pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RANKL);
         LLMath_mat44fltMultiply(pMtxRToe, (Vec4*)pChar->pSkin->aFootPoints[0], (Vec4*)pChar->aTestPoints[0]);
         LLMath_mat44fltMultiply(pMtxLToe, (Vec4*)pChar->pSkin->aFootPoints[1], (Vec4*)pChar->aTestPoints[1]);
         LLMath_mat44fltMultiply(pMtxRFoot, (Vec4*)pChar->pSkin->aFootPoints[2], (Vec4*)pChar->aTestPoints[2]);
@@ -372,8 +372,8 @@ static void Character_UpdateTestPoints(Character* pChar) {
         fLeft = 0.8f * pChar->pModel->fLeftFootLen;
         pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x48);
         pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x3A);
-        pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, 0x47);
-        pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, 0x39);
+        pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LANKL);
+        pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RANKL);
         LLMath_AddScale(pMtxRToe[3], pMtxRToe[1], pChar->pModel->fRightFootLen, pChar->aTestPoints[0]);
         LLMath_AddScale(pMtxLToe[3], pMtxLToe[1], pChar->pModel->fLeftFootLen, pChar->aTestPoints[1]);
         LLMath_AddScale(pMtxRFoot[3], pMtxRToe[2], fRight, pChar->aTestPoints[2]);
@@ -507,7 +507,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
                                  CharModel_GetBoneIndexMapped(pChar->pModel, 0x38)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 CharModel_GetBoneIndexMapped(pChar->pModel, 0x39)) ||
+                                 CharModel_GetBoneIndexMapped(pChar->pModel, SKEL_BONE_RANKL)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
                                  CharModel_GetBoneIndexMapped(pChar->pModel, 0x3A))) {
                 bRightLegIK = 1;
@@ -517,7 +517,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
                                  CharModel_GetBoneIndexMapped(pChar->pModel, 0x46)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
-                                 CharModel_GetBoneIndexMapped(pChar->pModel, 0x47)) ||
+                                 CharModel_GetBoneIndexMapped(pChar->pModel, SKEL_BONE_LANKL)) ||
                 BitArray_TestBit(pChar->blend.pPose->aRotBits,
                                  CharModel_GetBoneIndexMapped(pChar->pModel, 0x48))) {
                 bLeftLegIK = 1;
@@ -610,8 +610,8 @@ static void Character_SetSkin(Character* pChar, Skin* pSkin) {
         if (Character_IsGolfer(pChar)) {
             pMtxLToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x48);
             pMtxRToe = Character_GetBoneMatrixSwapIfLefty(pChar, 0x3A);
-            pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, 0x47);
-            pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, 0x39);
+            pMtxLFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_LANKL);
+            pMtxRFoot = Character_GetBoneMatrixSwapIfLefty(pChar, SKEL_BONE_RANKL);
             mat44flt_Invert(pMtxLToe, mLToeInv);
             mat44flt_Invert(pMtxRToe, mRToeInv);
             mat44flt_Invert(pMtxLFoot, mLFootInv);
@@ -637,8 +637,8 @@ static void Character_SetSkin(Character* pChar, Skin* pSkin) {
             }
             Character_GetBonePosSwapIfLefty(pChar, 0x48, &vLToe.x);
             Character_GetBonePosSwapIfLefty(pChar, 0x3A, &vRToe.x);
-            Character_GetBonePosSwapIfLefty(pChar, 0x47, &vLFoot.x);
-            Character_GetBonePosSwapIfLefty(pChar, 0x39, &vRFoot.x);
+            Character_GetBonePosSwapIfLefty(pChar, SKEL_BONE_LANKL, &vLFoot.x);
+            Character_GetBonePosSwapIfLefty(pChar, SKEL_BONE_RANKL, &vRFoot.x);
             Char_Vec3Add(&vLToe.x, &vBoneToToe.x, &vLToe.x);
             Char_Vec3Add(&vRToe.x, &vBoneToToe.x, &vRToe.x);
             Char_Vec3Add(&vLFoot.x, &vBoneToHeel.x, &vLFoot.x);
@@ -743,7 +743,7 @@ void Character_PlaceFeetOnGround(Character* pChar) {
 }
 
 // Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (hip 0x36, knee 0x38,
-// ankle 0x39, toe 0x3A), with bLeftLeg the left (0x44-0x48); the bones they move are then
+// ankle SKEL_BONE_RANKL, toe 0x3A), with bLeftLeg the left (0x44-0x48); the bones they move are then
 // transformed again.
 static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg) {
     TGD_TerrainInfo* pCourse;
@@ -763,20 +763,20 @@ static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg
     if (bRightLeg) {
         Character_IKLegToGround(pChar, pCourse, 0, CharModel_GetBoneIndexMapped(pChar->pModel, 0x36),
                                 CharModel_GetBoneIndexMapped(pChar->pModel,
-                                        0x38), CharModel_GetBoneIndexMapped(pChar->pModel, 0x39),
+                                        0x38), CharModel_GetBoneIndexMapped(pChar->pModel, SKEL_BONE_RANKL),
                                 CharModel_GetBoneIndexMapped(pChar->pModel, 0x3A), 2, 0);
         BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x38));
         BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x36));
-        BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x39));
+        BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, SKEL_BONE_RANKL));
     }
     if (bLeftLeg) {
         Character_IKLegToGround(pChar, pCourse, 1, CharModel_GetBoneIndexMapped(pChar->pModel, 0x44),
                                 CharModel_GetBoneIndexMapped(pChar->pModel,
-                                        0x46), CharModel_GetBoneIndexMapped(pChar->pModel, 0x47),
+                                        0x46), CharModel_GetBoneIndexMapped(pChar->pModel, SKEL_BONE_LANKL),
                                 CharModel_GetBoneIndexMapped(pChar->pModel, 0x48), 3, 1);
         BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x46));
         BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x44));
-        BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, 0x47));
+        BitArray_SetBit(auBits, CharModel_GetBoneIndexMapped(pChar->pModel, SKEL_BONE_LANKL));
     }
     if (BitArray_Intersects(auBits, auBits, SKEL_MAX_BONES)) {
         SKEL_TransformBones(pChar->pModel, auBits);
@@ -2806,7 +2806,7 @@ void Character_UnregisterGolferStreamClient(void) {
 // Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
 // 'SKLO' object, such as the flag) that is not hidden (uCharFlags bits 0x01 and 0x40) and whose
 // shadow is in view (nShadowClipResult not CLIP_OUT_OF_VIEW): into the shadow texture
-// (Shadow_DrawGolferIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
+// (Shadow_DrawCharacterIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
 // single view only.
 void SkeletalObject_RenderShadowsAll(void) {
     int i;
@@ -2814,8 +2814,8 @@ void SkeletalObject_RenderShadowsAll(void) {
     for (i = 0; i < gNumCharacters; i++) {
         if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
             !(gCharacters[i]->uCharFlags & 0x41)) {
-            Shadow_DrawGolferIntoTexture(gCharacters[i], 1, 0);
-            Shadow_DrawOnGround(gCharacters[i], 1, 0);
+            Shadow_DrawCharacterIntoTexture(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
+            Shadow_DrawOnGround(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
         }
     }
 }

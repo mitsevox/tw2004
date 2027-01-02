@@ -1,6 +1,6 @@
 // GoPostFx.c: the screen effects drawn over each view: a fade to a color, a motion blur made from
 // the last frame's picture, a focus that colors the view's edges, and the dimming of the whole
-// screen.
+// view.
 
 #include "engine.h"
 #include "core/gameaudio.h"
@@ -9,10 +9,12 @@
 #include "camera.h"
 #include "unsorted/cull.h"
 
-// The screen copy's size: half the 512 x 448 screen.
+// The size of this file's screen copy, and in a round of the shared one (gpScreenCopy): half the screen
+// each way.
 #define POSTFX_COPY_WIDTH  256
 #define POSTFX_COPY_HEIGHT 224
-// The half-size picture under a focus effect.
+// The size gPostFxFocusTexture reads the shared screen copy at, and of the corner of the frame
+// PostFx_DrawFocusScreenCopy draws in, which only a focus with bBlur does, and no caller sets it.
 #define POSTFX_FOCUS_WIDTH  256
 #define POSTFX_FOCUS_HEIGHT 128
 
@@ -44,7 +46,8 @@ GxTexture gPostFxFocusTexture;
 
 void* gpPostFxScreenCopy;
 
-// Makes room for the screen copy when a round is being set up, and clears every effect.
+// In a round (HwsRender_InitHole, before each hole) makes room for the screen copy; the front end and the
+// start-up screens go without one. Clears every effect.
 void PostFx_Init(void) {
     gpPostFxScreenCopy = NULL;
     if (gSession.nGameType >= GAMESTATE_IG_SETUP && gSession.nGameType <= GAMESTATE_IG_SHUTDOWN) {
@@ -84,12 +87,12 @@ void PostFx_DeInit(void) {
     }
 }
 
-// Fades every view towards color, or stops fading them.
-void PostFx_SetFadeAllViews(u8 on, f32* color) {
+// Fades every view towards pColor, or stops fading them.
+void PostFx_SetFadeAllViews(u8 bOn, f32* pColor) {
     int i;
 
     for (i = 0; i < VIEWCONTROLLER_NUM_VIEWS; i++) {
-        PostFx_SetFade(on, i, color);
+        PostFx_SetFade(bOn, i, pColor);
     }
 }
 
@@ -316,8 +319,8 @@ void PostFx_AddTintToFullScreenNow(f32* color) {
     RenderState_Flush();
 }
 
-void PostFx_GetFadeColor(int viewController, f32* pOut) {
-    LLMath_CopyVec(gPostFxFade[viewController].vColor, pOut);
+void PostFx_GetFadeColor(int nView, f32* pOut) {
+    LLMath_CopyVec(gPostFxFade[nView].vColor, pOut);
 }
 
 // Draws the last frame's picture over a view at alpha fBlur, moved by up to half of fShake each way.
@@ -414,8 +417,9 @@ static void PostFx_RestoreViewForBlurring(int nField, Camera* pCamera) {
 }
 
 // Draws a color over a view as a fan from (fCenterX, fCenterY), given as fractions of the view, to
-// its edges: clear at the center, and at the color's own alpha at the farthest corner. No
-// caller sets bBlur, so the textured path never runs.
+// its edges: clear at the center and thicker with the distance from it, up to the color's own alpha at
+// the corner of the screen farthest away. No caller sets bBlur, so the screen copy
+// under the fan is never drawn.
 static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, int nView, int nField) {
     f32 aVerts[POSTFX_FAN_NUM_VERTS][4];
     f32 aUVs[POSTFX_FAN_NUM_VERTS][4];
@@ -566,7 +570,8 @@ static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVert
     }
 }
 
-// Never runs, as no caller sets bBlur: draws the last frame's picture under a view at half size.
+// Never runs, as no caller sets bBlur: draws the last frame's picture into a POSTFX_FOCUS_WIDTH by
+// POSTFX_FOCUS_HEIGHT corner of the frame, across the view's width and from its top to twice its bottom.
 // nField picks which of the two textures of the same picture is used.
 static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
     f32 vColor[4];
@@ -588,8 +593,8 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetTexture(nField ? &gPostFxScreenTextures[1] : &gPostFxScreenTextures[0]);
-    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 256, 224, 0, DS_WRITE_ALL,
-                                 RENDERSURFACE_FORMAT_32BIT);
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, 0,
+                                 DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderView_SetScreenSize(POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_UpdateViewport();
@@ -617,10 +622,10 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
 }
 
 // Keeps a half-size copy of the finished frame for the next frame's effects.
-void PostFx_CopyScreen(void) {
+void PostFx_CopyScreenToBuffer(void) {
     if (gpPostFxScreenCopy != NULL) {
         GXSetZMode(0, GX_LEQUAL, 0);
-        GXSetTexCopySrc(0, 0, 2 * POSTFX_COPY_WIDTH, 2 * POSTFX_COPY_HEIGHT);
+        GXSetTexCopySrc(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         GXSetTexCopyDst(POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, GX_TF_RGBA8, 1);
         GXCopyTex(gpPostFxScreenCopy, 0);
         GXPixModeSync();
@@ -632,13 +637,13 @@ void PostFx_SetScreenDimmingPercentage(int viewController, f32 fPercent) {
     gPostFxDimming[viewController] = fPercent;
 }
 
-// Covers the screen in black, by the view's share (0..1) of the tuning's darkening.
-void PostFx_DrawScreenDimming(int viewController) {
+// Covers the view being drawn in black, by its share (0..1) of the tuning's darkening.
+void PostFx_DrawScreenDimming(int nView) {
     f32 vColor[4];
     f32 aVerts[16];    // only the first 8 are used
     f32 fPercent;
 
-    fPercent = gPostFxDimming[viewController];
+    fPercent = gPostFxDimming[nView];
     if (fPercent) {
         vColor[0] = 0.0f;
         vColor[1] = 0.0f;

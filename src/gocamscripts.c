@@ -1274,8 +1274,8 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* pScript, f32* pSu
 // (lagged by CameraScript_LagBallFlight after the first frame; the pin in golfer state 18), 23
 // ahead of the ball along its velocity (fLookSideOffset level, fLookUpOffset up), 13 and 15 the
 // ball (13 the ground under it, its height eased), 14 the ball at the camera's height, 1
-// Player.Pos, 2 and 3 halfway between the golfer's bones 0x39 and 0x47, 4 and 5 bone 1, 6 and 7
-// bone 10 (3, 5 and 7 lagged by CameraScript_LagTargetPoint), 9 the aim (Player.bouncePos, lagged
+// Player.Pos, 2 and 3 halfway between the golfer's ankles, 4 and 5 bone 1, 6 and 7 bone 10
+// (3, 5 and 7 lagged by CameraScript_LagTargetPoint), 9 the aim (Player.bouncePos, lagged
 // by CameraScript_LagAimMarker), 10 the pin, 11 the player's tee, 22 and 24 the shot's vLook. Most
 // points are raised by the shot's fLookUpOffset and moved fLookSideOffset sideways
 // (CameraScript_OffsetLookVector; the other way for a lefty where CameraScript_FlipCameraForLefty
@@ -1376,8 +1376,8 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         }
         break;
     case CAMPOINT_GOLFER_FEET:
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 0x39, vBone39);
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 0x47, vBone47);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_RANKL, vBone39);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_LANKL, vBone47);
         Vec3_Add(vBone39, vBone47, vMid);
         Vec3_Scale(0.5f, vMid, vMid);
         Vec3Copy(vMid, pOut);
@@ -1388,8 +1388,8 @@ static void CamScript_GetLookAtPoint(CamShot* pShot, int nPlayer, f32* pOut, f32
         }
         break;
     case CAMPOINT_GOLFER_FEET_LAGGED:
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 0x39, vBone39);
-        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, 0x47, vBone47);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_RANKL, vBone39);
+        Character_GetBonePos(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_LANKL, vBone47);
         Vec3_Add(vBone39, vBone47, vMid);
         Vec3_Scale(0.5f, vMid, vMid);
         if (CameraScript_SnapToScript(pScript, pShot)) {
