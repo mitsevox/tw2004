@@ -274,12 +274,12 @@ static void Lessons_NextLesson(void) {
         gLessonBackswingHint = 5;
         gLessonDownswingHint = 2;
         break;
-    case 8:
+    case LESSON_HOOK:
         gLessonLineRow = 0x10;
         gLessonBackswingHint = 4;
         gLessonDownswingHint = 3;
         break;
-    case 9:
+    case LESSON_SLICE:
         gLessonLineRow = 0x20;
         gLessonBackswingHint = 6;
         gLessonDownswingHint = 1;
@@ -360,7 +360,7 @@ static void Lessons_PlaceBall(void) {
     LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].PreShotBallPos);
     LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.vPos);
     Physics_InitBall(&gPlayers[0].ball, gPlayers[0].Pos, 0);
-    if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
+    if (gLessonNum != 1 || gLessonNum != LESSON_HOOK || gLessonNum != LESSON_SLICE || gLessonNum != 11) {
         Physics_DropBall(&gPlayers[0].ball, gPlayers[0].Pos);
     }
     gPlayers[0].modStats[ATTR_POWER] = 0;
@@ -732,9 +732,9 @@ static void Lessons_Update(void) {
                 }
                 if (gLessonNum == 10) {
                     Lessons_HighlightHudItem(0, 1);
-                } else if (gLessonNum == 8) {
+                } else if (gLessonNum == LESSON_HOOK) {
                     Lessons_HighlightHudItem(5, 1);
-                } else if (gLessonNum == 9) {
+                } else if (gLessonNum == LESSON_SLICE) {
                     Lessons_HighlightHudItem(4, 1);
                 } else if (gLessonNum == 2) {
                     Lessons_HighlightHudItem(8, 1);
@@ -791,9 +791,9 @@ static void Lessons_Update(void) {
     case 8:
         if (gLessonNum == 10) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gLessonNum == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gLessonNum == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
@@ -802,9 +802,9 @@ static void Lessons_Update(void) {
     case 9:
         if (gLessonNum == 10) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gLessonNum == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gLessonNum == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
@@ -813,9 +813,9 @@ static void Lessons_Update(void) {
     case 10:
         if (gLessonNum == 10) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gLessonNum == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gLessonNum == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
@@ -824,9 +824,9 @@ static void Lessons_Update(void) {
     case 11:
         if (gLessonNum == 10) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gLessonNum == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gLessonNum == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
@@ -839,7 +839,7 @@ static void Lessons_Update(void) {
         Lessons_NextLesson();
         if (gLessonNum == 12) {
             gLessonStep = 19;
-        } else if (gLessonNum == 8) {
+        } else if (gLessonNum == LESSON_HOOK) {
             gLessonStep = 19;
         } else {
             gLessonNextStep = 15;
@@ -906,7 +906,7 @@ static void Lessons_Update(void) {
 // (Lessons_OnEvent); always otherwise.
 u8 Lessons_AllowFlightCamera(void) {
     if (GM_GetModeType() == GM_Lessons_mode && gLessonStep == 5 &&
-        (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == 8 || gLessonNum == 9)) {
+        (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == LESSON_HOOK || gLessonNum == LESSON_SLICE)) {
         return 0;
     }
     return 1;
@@ -945,12 +945,12 @@ static void Lessons_JudgeShot(void) {
             bFault = 1;
         }
         break;
-    case 8:
+    case LESSON_HOOK:
         if (gLessonHookSlice < 0.01f) {
             bMissed = 1;
         }
         break;
-    case 9:
+    case LESSON_SLICE:
         if (gLessonHookSlice > -0.01f) {
             bMissed = 1;
         }
@@ -1043,7 +1043,8 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     if (nEvent == 10) {
         if (gLessonStep == 5) {
             Gaud_InitCrowdReactionSound(0, 0);
-        } else if (gLessonNum == 1 || gLessonNum == 8 || gLessonNum == 9 || gLessonNum == 10) {
+        } else if (gLessonNum == 1 || gLessonNum == LESSON_HOOK || gLessonNum == LESSON_SLICE ||
+                   gLessonNum == 10) {
             Gaud_InitCrowdReactionSound(2, 0);
         } else {
             Gaud_InitCrowdReactionSound(0, 0);
@@ -1055,7 +1056,7 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
         return 0;
     }
     if (nEvent == 28 && gLessonStep == 5 &&
-        (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == 8 || gLessonNum == 9)) {
+        (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == LESSON_HOOK || gLessonNum == LESSON_SLICE)) {
         Lessons_PlayLine(2, 1);
         gLessonStep = 16;
         return 1;
@@ -1127,8 +1128,9 @@ u8 Lessons_IsLucky(int nPlayer) {
     if (gLessonNum == 7 && gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         return 0;
     }
-    if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 5 && gLessonNum != 11 && gLessonNum != 8 &&
-        gLessonNum != 9 && gPlayers[nPlayer].Controller == PLR_CONTROLLER_AI_e) {
+    if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 5 && gLessonNum != 11 &&
+        gLessonNum != LESSON_HOOK && gLessonNum != LESSON_SLICE &&
+        gPlayers[nPlayer].Controller == PLR_CONTROLLER_AI_e) {
         return 1;
     }
     return 0;

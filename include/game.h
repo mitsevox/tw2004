@@ -152,7 +152,7 @@ void STATEMAIN_Set(s8 nState);          // MAINSTATE_*
 
 u8   SW_vUpdateSwing(int PlayerID);         // a frame of the swing; 1 when the ball is struck
 void SW_vInitSwing(int PlayerID);         // reset the player's swing
-f32  SW_vGetShotPower(int nPlayer);          // the swing's shot power
+f32  SW_vGetShotPower(int PlayerID);         // the swing's shot power
 void STATEFUNC_SimulateInit(int nPlayer);
 void STATEFUNC_SimulateUpdate(int nPlayer);
 void STATEFUNC_SimulateExit(int nPlayer);
@@ -1210,6 +1210,12 @@ static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, in
 }
 
 // GameMode11.c: the lessons
+// The lessons, by gLessonNum: 1 to 11.
+enum {
+    LESSON_HOOK  = 8,
+    LESSON_SLICE = 9
+};
+
 extern s32 gLessonNum;                // the current lesson, 1..12
 u8   Lessons_IsRunning(void);                 // in a lesson (mode 11)
 int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else AI_SHOT_SHAPE_MAX (none)
