@@ -1,6 +1,6 @@
 // MC.c: the memory card's game side: finds the save file on the cards, loads and saves the options, the
 // records, the replays and the profiles in it, and keeps the list of EA's other games whose saves it knows.
-// Each operation mounts the card unless it is mounted already, and unmounts only what it mounted.
+// Each operation mounts the card; one that finds it mounted already leaves it mounted at the end.
 
 #include "golfer.h"
 #include "charstate.h"
@@ -66,11 +66,12 @@ u8 MC_LoadInitialUser(void) {
     return 0;
 }
 
-// Offers a save's records to the game's tables: each entry they do not already hold goes to
-// HighScoreRecords_CheckRecord, for no player, with the course, or the game mode and the hole, switched to
-// the entry's own. The round's are put back at the end.
+// Offers a save's course, skill-zone and long-drive records to the game's: each entry its own table does
+// not already hold goes to HighScoreRecords_CheckRecord, for no player. The current course is set for each
+// course's records, and one game mode and a table index as the hole for each of the other two tables; the
+// round's are put back at the end.
 static void MC_MergeRecords(GAME_RECORDS_t* newRecords) {
-    int savedMode;
+    int nSavedMode;
     int saveCourseID;
     int savedHole;
     GAME_RECORDS_t* pRow;
@@ -80,15 +81,15 @@ static void MC_MergeRecords(GAME_RECORDS_t* newRecords) {
     GAME_RECORDS_t* pHole;
     GAME_RECORDS_t* pRow3;
     int recordIdx2;
-    int hole;
+    int nHole;
     int courseID;
     int place2;
-    int hole3;
+    int nHole3;
     int recordIdx3;
     int place3;
     GLOBAL_RECORD_t* pCurrRecord;
 
-    savedMode = GM_GetModeType();
+    nSavedMode = GM_GetModeType();
     savedHole = gpGame->nCurHoleNum;
     saveCourseID = Game_GetCourse();
     for (courseID = 0; courseID < NUM_COURSE_RECORDS; courseID++) {
@@ -106,17 +107,17 @@ static void MC_MergeRecords(GAME_RECORDS_t* newRecords) {
     }
     // fake match: pRow and pRow3 walk the tables one GLOBAL_RECORD_t at a time, in place of indexes
     gpGame->nMode = GM_SkillZoneTarget_mode;
-    for (hole = 0; hole < RECORD_NUM_SKILLZONE_HOLES; hole++) {
-        gpGame->nCurHoleNum = hole;
+    for (nHole = 0; nHole < RECORD_NUM_SKILLZONE_HOLES; nHole++) {
+        gpGame->nCurHoleNum = nHole;
         pHole = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)newRecords +
-                                  (u32)hole * (RECORD_NUM_SKILLZONE_TYPES * RECORD_NUM_PLACES));
+                                  (u32)nHole * (RECORD_NUM_SKILLZONE_TYPES * RECORD_NUM_PLACES));
         for (recordIdx2 = 0; recordIdx2 < RECORD_NUM_SKILLZONE_TYPES; recordIdx2++) {
             pRow = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pHole + (u32)recordIdx2 * RECORD_NUM_PLACES);
             for (place2 = 0; place2 < RECORD_NUM_PLACES;
                  place2++, pRow = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pRow + 1)) {
                 if (!HighScoreRecords_SkillZoneRecordExist(recordIdx2,
                                                            pRow->aSkillZoneRecords[0][0][0].nValue,
-                                                           pRow->aSkillZoneRecords[0][0][0].szName, hole)) {
+                                                           pRow->aSkillZoneRecords[0][0][0].szName, nHole)) {
                     HighScoreRecords_CheckRecord(recordIdx2, pRow->aSkillZoneRecords[0][0][0].nValue, 1,
                                                  pRow->aSkillZoneRecords[0][0][0].szName, PLAYER_NONE);
                 }
@@ -124,24 +125,25 @@ static void MC_MergeRecords(GAME_RECORDS_t* newRecords) {
         }
     }
     gpGame->nMode = GM_LongDrive_mode;
-    for (hole3 = 0; hole3 < RECORD_NUM_LONG_DRIVE_HOLES; hole3++) {
-        gpGame->nCurHoleNum = hole3;
+    for (nHole3 = 0; nHole3 < RECORD_NUM_LONG_DRIVE_HOLES; nHole3++) {
+        gpGame->nCurHoleNum = nHole3;
         pHole3 = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)newRecords +
-                                   (u32)hole3 * (RECORD_NUM_LONG_DRIVE_TYPES * RECORD_NUM_PLACES));
+                                   (u32)nHole3 * (RECORD_NUM_LONG_DRIVE_TYPES * RECORD_NUM_PLACES));
         for (recordIdx3 = 0; recordIdx3 < RECORD_NUM_LONG_DRIVE_TYPES; recordIdx3++) {
             pRow3 = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pHole3 + (u32)recordIdx3 * RECORD_NUM_PLACES);
             for (place3 = 0; place3 < RECORD_NUM_PLACES;
                  place3++, pRow3 = (GAME_RECORDS_t*)((GLOBAL_RECORD_t*)pRow3 + 1)) {
                 if (!HighScoreRecords_LongDriveRecordExist(recordIdx3,
                                                            pRow3->aLongDriveRecords[0][0][0].nValue,
-                                                           pRow3->aLongDriveRecords[0][0][0].szName, hole3)) {
+                                                           pRow3->aLongDriveRecords[0][0][0].szName,
+                                                           nHole3)) {
                     HighScoreRecords_CheckRecord(recordIdx3, pRow3->aLongDriveRecords[0][0][0].nValue, 1,
                                                  pRow3->aLongDriveRecords[0][0][0].szName, PLAYER_NONE);
                 }
             }
         }
     }
-    gpGame->nMode = savedMode;
+    gpGame->nMode = nSavedMode;
     gpGame->nCurHoleNum = savedHole;
     GM_SetCurrentCourse(saveCourseID);
 }
@@ -666,7 +668,7 @@ s32 MC_LoadUser(MC_ArgsLoadT* spArgs) {
             sizeof(SaveProfile));
     if (gpMCUserReadImage->trailer.aMagic[2] != MC_SAVE_VERSION) {
         FE_CrAP_InitCrAPInfo(&gpSaveData[destUserMgrSlot]);
-        gpSaveData[destUserMgrSlot].createdGolfer.modelID = 7;
+        gpSaveData[destUserMgrSlot].createdGolfer.modelID = CREATED_GOLFER_MODEL_MALE;
     }
     if (mountCode == 0) {
         MC_UnmountCard(port, slot);
@@ -785,7 +787,7 @@ s32 MC_ReplaceUser(s32 nPort, s32 nSlot, const char* szName, s32 nProfile) {
 
 // Load the save on the card and take the profile it was last saved from (nLastSavedProfile) into
 // profile nProfile, and the save's records into the game. A save marked "@BD" (older than "@BE") gets
-// its CrAP info reset and its created golfer's model set to 7.
+// its CrAP info reset and its created golfer's model set to the male one.
 static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
     s32 nMount;
     s32 nResult;
@@ -813,7 +815,7 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
                 sizeof(SaveProfile));
         if (gpMCUserReadImage->trailer.aMagic[2] != MC_SAVE_VERSION) {
             FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-            gpSaveData[nProfile].createdGolfer.modelID = 7;
+            gpSaveData[nProfile].createdGolfer.modelID = CREATED_GOLFER_MODEL_MALE;
         }
     }
     if (nMount == 0) {
@@ -940,7 +942,7 @@ s32 MC_GetNumUser(MC_ArgsNumFilesOnCardT* spArgs) {
     nPort = spArgs->nPort;
     pState = MC_pGetMC(nPort, nSlot);
     MC_RefreshMCUserInfo(nPort, nSlot);
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < NUM_SAVE_PROFILES; i++) {
         if (BitArray_TestBit(pState->aNameUsed, i)) {
             nCount++;
         }

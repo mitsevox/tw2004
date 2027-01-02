@@ -209,7 +209,7 @@ LAYOUT_ASSERT(MC_SAVEFILE_t, MC_BUFFER_SIZE);
 
 extern GolfMemCard_t gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
 extern u8    gbMCCardIOError[8];            // the card in this port had an I/O error: its
-                                            // operations fail with -25 until the next start
+                                            // operations fail with MC_ERR_IOERROR until MC_Connect clears it
 extern s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS]; // slots per port (1)
 extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 
@@ -259,7 +259,7 @@ s32  MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot);
 s32  MC_GetSaveFilesNeeded(s32 nPort, s32 nSlot);
 s32  fn_8009D50C(s32 nPort, s32 nSlot);     // new files an EA Sports Bio save needs (0 or 1)
 s32  MC_FileExists(s32 nPort, s32 nSlot, const char* pName);
-s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or -22 when it was mounted already
+s32  MC_MountCard(s32 nPort, s32 nSlot);     // mount the card; 0, or MC_ERR_MOUNTED when it was already
 s32  MC_UnmountCard(s32 nPort, s32 nSlot);     // unmount it
 void fn_8009DCEC(s32 nPort, s32 nSlot);
 s32  MC_GotoDirectory(s32 nPort, s32 nSlot, const char* pName);

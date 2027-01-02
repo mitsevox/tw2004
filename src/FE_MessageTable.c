@@ -2199,12 +2199,13 @@ static void GM_vFEMessage89_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 90: the menus now work on profile slot pArgs[0] (gpFEProfile->nSlot,
-// FE_GetCurrentProfile's slot). When the golfer shown is golfer 7 or 29, the models that wear a
+// FE_GetCurrentProfile's slot). When the golfer shown is one of the two models that wear a
 // created golfer's look, it takes that profile's look (Character_ApplyCrAPSettings).
 static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nSlot = pArgs[0].i;
     if (gpCrAPState->pShown->pChar != NULL &&
-        (gpCrAPState->pShown->pChar->nGolferId == 7 || gpCrAPState->pShown->pChar->nGolferId == 29)) {
+        (gpCrAPState->pShown->pChar->nGolferId == CREATED_GOLFER_MODEL_MALE
+         || gpCrAPState->pShown->pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE)) {
         Character_ApplyCrAPSettings(gpCrAPState->pShown->pChar, &FE_GetCurrentProfile()->choices);
     }
 }

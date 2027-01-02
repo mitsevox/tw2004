@@ -817,8 +817,8 @@ void Startup_LoadFromCard(void) {
 // memory card, 6 a sector size other than 0x2000, 8 an I/O error, 9 broken, 1 unformatted or with
 // an encoding error, 10 its save file is damaged (MC_CheckSaveGame_WithRestore answers MC_ERR_BADDATA),
 // 3 when it has the free blocks and directory entries a save needs (the game's save and the EA Sports Bio:
-// save kinds 0 and 3, and the new files MC_GetSaveFilesNeeded and fn_8009D50C count), else 2. Also
-// sets gbStartupCardLoad (the boot-time load goes ahead).
+// MC_FILETYPE_OPTIONS and MC_FILETYPE_EASBIO, and the new files MC_GetSaveFilesNeeded and fn_8009D50C
+// count), else 2. Also sets gbStartupCardLoad (the boot-time load goes ahead).
 static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
     GolfMemCard_t card;
     MC_ArgsMemoryRequiredT pos;

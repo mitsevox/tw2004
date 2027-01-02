@@ -1496,8 +1496,8 @@ static void GM_vIG_MCFormat(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Saves the replay in memory (gReplayData) to the card in port pArgs[0], slot pArgs[1] as replay
-// pArgs[2] (-1: the first free one) (command 86); MC_SaveReplay's result. The spin input of the
-// player up is switched off first (swing.bCanSpin).
+// pArgs[2] (MC_FIRST_FREE_REPLAY: the first free one) (command 86); MC_SaveReplay's result. The spin
+// input of the player up is switched off first (swing.bCanSpin).
 static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
     MC_ArgsSaveT pos;
     s32 nPlayer;
