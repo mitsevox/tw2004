@@ -82,7 +82,7 @@ GoBreakLine.c	done	ed994340	claude-review
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	done	af074ac7	claude-review
-GoComicCam.c	done	e4ce60d0	claude-review
+GoComicCam.c	done	1fcc7a5f	claude-review
 GoDynObj.c	open		
 GoDynObjBase.c	done	a51c9c16	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
@@ -163,7 +163,7 @@ SitDevCommentaryZones.c	done	503eba0e	claude-review
 SitDevFile.c	done	a0fae2f2	claude-review
 SitDevMisc.c	done	26204c58	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
-SitDevStateVector.c	done	b80a1a93	claude-review
+SitDevStateVector.c	done	4dbbda39	claude-review
 SitDevTrigger.c	done	116014fd	claude-review
 Skeleton.c	open		
 Skin.c	open		
@@ -195,7 +195,7 @@ UISEvent.c	open
 UISStack.c	open		
 UISUtils.c	open		
 UIStudio.c	open		
-UKernel.c	done	3120b087	claude-review
+UKernel.c	done	fea0c0d4	claude-review
 UMatFlt.c	done	db5f2ece	claude-review
 UMath.c	done	db5f2ece	claude-review
 UMemPool.c	done	db5f2ece	claude-review
@@ -220,14 +220,14 @@ goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
 hlaudemitter.c	done	6e08fca1b823	claude-review
-hlaudemitterpool.c	done	6791c5c3	claude-review
+hlaudemitterpool.c	done	5747231d	claude-review
 hlaudmic.c	done	b1dd4c3b	claude-review
 hlaudmovie.c	done	04715458	claude-review
-hlaudsession.c	done	d962878a	claude-review
-hlaudtrack.c	done	d2e98130	claude-review
+hlaudsession.c	done	aa736370	claude-review
+hlaudtrack.c	done	41931745	claude-review
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
-hlaudvoice.c	done	01b1c806	claude-review
+hlaudvoice.c	done	603f76ea	claude-review
 hwsBurn.c	open		
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
 hwsOverride_Gc.c	done	8d9e66aa	claude-review
