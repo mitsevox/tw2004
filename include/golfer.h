@@ -135,11 +135,12 @@ typedef struct GolferData_t {
                                 //        TCharacterStyle
     s8   earningsRating;        // 0x063  0..25, what beating this golfer pays (Earnings.c)
     u8   unk64[4];              // 0x064
-    s8   baseStats[NUM_ATTRS];  // 0x068  block A
-    s8   crapStats[NUM_ATTRS];  // 0x074  block B: used for CPU pros in game mode 4
+    s8   baseStats[NUM_ATTRS];  // 0x068  the golfer's attributes (ATTR_), before the equipment's
+    s8   crapStats[NUM_ATTRS];  // 0x074  a CPU's instead, in the ladder (PLR_GetStat)
     s8   modLevel[NUM_ATTRS];   // 0x080  equipment tiers 0..4, one per attribute
     u8   stance[2];             // 0x08C  unused
-    u8   available;             // 0x08E  answered to the menus (GM_vIsGolferAvailable)
+    u8   available;             // 0x08E  s8: 1 playable, 0 locked until unlocked (or no created
+                                //        golfer), -1 not in the game
     u8   unk8F;                 // 0x08F
     u32  clubAvailable;         // 0x090  bit n set = club n is in the bag
     u8   unk94[4];

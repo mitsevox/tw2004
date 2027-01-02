@@ -300,7 +300,8 @@ static u8 GameModeDriverPGATour_IsPuttForWin(s32 nPlayer) {
 // Strokes ahead of the best other player, negative when behind (in a playoff, on this hole).
 static s32 GameModeDriverPGATour_GetCurrentLead(int nPlayer) {
     if (gpGame->bInPlayoff) {
-        return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, GM_GetCurrentHoleIndex()) - gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
+        return GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(nPlayer, GM_GetCurrentHoleIndex())
+                - gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     }
     return GM_PgaTourSim_GetBestOpponentRelativeScore(nPlayer, 1)
             - GM_GetGolferRelativeCumulativeScore(nPlayer, 0);

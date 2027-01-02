@@ -469,7 +469,7 @@ static void STATEFUNC_ShotSetupExit(int nPlayer) {
 
 // State 10 begins: the swing. The address animation (5) with the club and shot kind set on the
 // character; the swing reset unless the shot setup did it (tcsInitialized); camera 12; first-time tips for
-// a human (GUI_ShowHoleContestIntro 0/1/2 or CTIP_ShowCaddieTip, with gpGame+0x281); the caddie
+// a human (GUI_ShowHoleContestIntro 0/1/2 or CTIP_ShowCaddieTip, with gpGame+0x281); the phantom
 // starts; on the tee the tee goes in and every player's ball markers are set; the shot flags are
 // cleared; event 7.
 static void STATEFUNC_SwingInit(int nPlayer) {

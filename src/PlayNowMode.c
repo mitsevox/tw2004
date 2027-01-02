@@ -540,9 +540,9 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
 
 // The current challenge's hole setup (PlayNow_HoleStart): with bPlaceBall, player 0's ball starts
 // at the challenge's spot (gPlayNowBallSpots), dropped to the ground; a nonzero nClubBits replaces
-// player 0's bag (clubAvailable): bag bit 25 always, challenge bit 0 gives bag bit 0, bits 1..14 bag
-// bits 6..19, bit 15 bag bit 21 and bit 16 bag bit 23; with bForceWeather the weather amount
-// fWeatherAmount is forced (PlayNow_ForceWeather).
+// player 0's bag (clubAvailable): the putter always, then a club a bit, from bit 0: the first driver,
+// the 3-, 5- and 7-woods, the 1- to 9-irons, the pitching, approach, sand and lob wedges; with
+// bForceWeather the weather amount fWeatherAmount is forced (PlayNow_ForceWeather).
 static void PlayNow_ApplyChallengeSetup(void) {
     f32 v[4];
     if (gChallengeList[gCurChallenge].bPlaceBall) {
@@ -555,57 +555,57 @@ static void PlayNow_ApplyChallengeSetup(void) {
         LLMath_CopyVec(v, gPlayers[0].Pos);
     }
     if (gChallengeList[gCurChallenge].nClubBits) {
-        gPlayers[0].data.clubAvailable = 0x2000000;
+        gPlayers[0].data.clubAvailable = 1 << CLUB_PUTTER_e;
         if (gChallengeList[gCurChallenge].nClubBits & 1) {
-            gPlayers[0].data.clubAvailable |= 0x1;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_DRIVER1_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 2) {
-            gPlayers[0].data.clubAvailable |= 0x40;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_3WOOD_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 4) {
-            gPlayers[0].data.clubAvailable |= 0x80;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_5WOOD_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 8) {
-            gPlayers[0].data.clubAvailable |= 0x100;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_7WOOD_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x10) {
-            gPlayers[0].data.clubAvailable |= 0x200;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_1IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x20) {
-            gPlayers[0].data.clubAvailable |= 0x400;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_2IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x40) {
-            gPlayers[0].data.clubAvailable |= 0x800;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_3IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x80) {
-            gPlayers[0].data.clubAvailable |= 0x1000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_4IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x100) {
-            gPlayers[0].data.clubAvailable |= 0x2000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_5IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x200) {
-            gPlayers[0].data.clubAvailable |= 0x4000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_6IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x400) {
-            gPlayers[0].data.clubAvailable |= 0x8000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_7IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x800) {
-            gPlayers[0].data.clubAvailable |= 0x10000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_8IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x1000) {
-            gPlayers[0].data.clubAvailable |= 0x20000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_9IRON_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x2000) {
-            gPlayers[0].data.clubAvailable |= 0x40000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_PITCHINGWEDGE_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x4000) {
-            gPlayers[0].data.clubAvailable |= 0x80000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_APPROACHWEDGE_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x8000) {
-            gPlayers[0].data.clubAvailable |= 0x200000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_SANDWEDGE_e;
         }
         if (gChallengeList[gCurChallenge].nClubBits & 0x10000) {
-            gPlayers[0].data.clubAvailable |= 0x800000;
+            gPlayers[0].data.clubAvailable |= 1 << CLUB_LOBWEDGE_e;
         }
     }
     if (gChallengeList[gCurChallenge].bForceWeather) {

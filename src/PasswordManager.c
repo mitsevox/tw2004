@@ -409,7 +409,7 @@ void SaveProfile_InitNew(SaveProfile* pProfile) {
 }
 
 // The created golfer of a new profile: available, model 0, last name "NoName", nickname "NA", the
-// bag BAG_STANDARD and every attribute 10 (ATTR_DEMO_SETUP in the demo set-up).
+// bag BAG_STANDARD and every attribute 10 (ATTR_DEMO_SETUP in the demo set-up, which no code turns on).
 static void SaveProfile_InitCreatedGolfer(SaveProfile* pProfile) {
     int i;
 

@@ -105,14 +105,14 @@ every golfer (the "105%" string on the attribute screen is that cap).
 
 **The accessor.** `PLR_GetStat(pPlayer, k, mode)` (`0x8002E15C`) returns for attribute k:
 
-    mode 0  base:  block B[k] if (pPlayer->field_A08 == 9 && golfer index < 30 &&
+    mode 0  base:  block B[k] if (PLR_IsAIController(pPlayer->Controller) && golfer index < 30 &&
                                   (GM_GetModeType() == GM_Laddered_mode || debug bit)) else block A[k];
                    plus GolferStats_GetBonusStatForModLevel(tier[k])
     mode 1  modifiers only: the byte at pPlayer+0x148+k
     mode 2  both (the screen's "attributes / modifiers / total")
 
-So block B is the pros' alternative attribute set, used only in game mode 4 for a player whose
-field_A08 is 9 (both still to be named). It is flatter than block A (Goosen 71 across, Gulbis
+So block B is the pros' alternative attribute set, used only in game mode 4 for a player
+the CPU controls. It is flatter than block A (Goosen 71 across, Gulbis
 50, Montgomerie 39) - a rating-derived set.
 
 **Who reads what** (87 call sites in 19 functions; file names are the nearest named file in

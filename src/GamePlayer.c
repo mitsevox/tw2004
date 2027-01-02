@@ -55,7 +55,7 @@ void AICore_ReleasePhantom(void) {
 
 // One frame of the phantom's rehearsal, run while the player lines up the shot. A putt is done once
 // one stops within the tolerance of the pin. A lucky shot is done once one stops within a quarter of a
-// yard of it, and goes on improving after that.
+// yard of it, and goes on being corrected after that.
 void AICore_PhantomThink(int PlayerID) {
     f32 fDist2;
 
@@ -177,10 +177,10 @@ static void GolferStats_StreamCallback(TStreamData* pStreamData) {
 }
 
 // No players yet. gCurGolferRecord would become the first created golfer, but no code fills it. The
-// demo set-up gives every golfer the same attributes and bag.
+// demo set-up, which no code turns on, would give every golfer the same attributes and bag.
 static void GolferStats_PostLoad(void) {
     int i;
-    int stat;
+    int nStat;
 
     gNumPlayersSetUp = 0;
     if ((s8)gCurGolferRecord.available != 0) {
@@ -188,8 +188,8 @@ static void GolferStats_PostLoad(void) {
     }
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         for (i = 0; i < NUM_GOLFERS; i++) {
-            for (stat = 0; stat < NUM_ATTRS; stat++) {
-                gGolferTable[i].baseStats[stat] = ATTR_DEMO_SETUP;
+            for (nStat = 0; nStat < NUM_ATTRS; nStat++) {
+                gGolferTable[i].baseStats[nStat] = ATTR_DEMO_SETUP;
             }
             gGolferTable[i].clubAvailable = BAG_STANDARD;
         }
@@ -198,22 +198,22 @@ static void GolferStats_PostLoad(void) {
 
 // A player's attribute stat (ATTR_). type is ATTR_BASE, the golfer's own value plus its equipment's
 // bonus; ATTR_MODIFIERS, what the player has on top at the moment; or ATTR_TOTAL, both. A CPU playing
-// one of the table's own golfers has crapStats for its own values in the ladder, and in every mode
-// with SESSION_ALT_ATTRIBUTES.
+// one of the table's own golfers has crapStats for its own values in the ladder (in every mode with
+// SESSION_ALT_ATTRIBUTES, but no code sets it).
 s8 PLR_GetStat(Player* pPlayer, int stat, int type) {
     s8 return_value = 0;
-    s8 base;
+    s8 nBase;
 
     if (type == ATTR_BASE || type == ATTR_TOTAL) {
         if (PLR_IsAIController(pPlayer->Controller) && pPlayer->data.ID < FIRST_CREATED_GOLFER &&
             (GM_GetModeType() == GM_Laddered_mode || (gSession.uFlags & SESSION_ALT_ATTRIBUTES))) {
-            base = (s8)pPlayer->data.crapStats[stat]
+            nBase = (s8)pPlayer->data.crapStats[stat]
                    + GolferStats_GetBonusStatForModLevel(pPlayer->data.modLevel[stat]);
-            return_value = base;
+            return_value = nBase;
         } else {
-            base = (s8)pPlayer->data.baseStats[stat]
+            nBase = (s8)pPlayer->data.baseStats[stat]
                    + GolferStats_GetBonusStatForModLevel(pPlayer->data.modLevel[stat]);
-            return_value = base;
+            return_value = nBase;
         }
     }
     if (type == ATTR_MODIFIERS || type == ATTR_TOTAL) {
@@ -369,13 +369,13 @@ u8 PLR_HoledOut(int PlayerID) {
 
 // Whether the player finished the hole by playing it out, not by conceding it.
 u8 PLR_HoledOutNotConceded(int PlayerID) {
-    int retval = 0;
+    int bPlayedOut = 0;
 
     if (gPlayers[PlayerID].ball.nLie == LIE_INCUP_e
         && (s8)GOLFERSTATE_GetCurrentState(PlayerID) != GS_CONCEDED) {
-        retval = 1;
+        bPlayedOut = 1;
     }
-    return retval;
+    return bPlayedOut;
 }
 
 u8 PLR_IsAIPlayer(int PlayerID) {

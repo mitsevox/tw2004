@@ -136,7 +136,7 @@ sites are mapped in [`formats/game-data.md`](formats/game-data.md). What that ma
   also sample POWER / STRIKING / APPROACH / PUTTING / RECOVERY twice each. `Swing.c` never
   reads them. That is the AI's shot logic or nothing is; reading it settles hypothesis 2 too.
 - **The pros have a second attribute block**, used instead of the first when the player is
-  CPU-controlled (`PLR_IsAIPlayer`, `field_A08 == 9`, the same test the AI code gates on) and the
+  CPU-controlled (`PLR_IsAIPlayer`, the same test the AI code gates on) and the
   game mode is 4. It is flatter and mostly lower. So in that mode a CPU pro plays with different
   numbers than the same pro played by a human.
 - LUCK is read in three places outside the swing (two in the `UKernel.c` region), consistent

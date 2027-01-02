@@ -28,7 +28,7 @@ static void AIBrain_TargetChosen_Empty(int nPlayer);
 // ---- a CPU's attributes for the shot ------------------------------------------------------------
 
 // Sets a CPU's attribute modifiers for its next shot; in a lesson they are 0. The worse its hole goes
-// the better it plays: 25 points for each penalty stroke in a row, else 10 once it is one stroke over
+// the more points it gets: 25 for each penalty stroke in a row, else 10 once it is one stroke over
 // par, or 20 for each stroke after that one. In the ladder player 1 eases off by 5 points for each
 // hole it leads by, except in power. Otherwise each is random, -5 to 4. Aggression goes down where a
 // bad hole makes the rest go up.
@@ -181,6 +181,7 @@ void AIBrain_SetupShot(int nPlayer, u8 updateAnimation) {
     if (PLR_IsAIPlayer(nPlayer)) {
         pPlayer->club = EXPERT_ChooseClub(nPlayer, pPlayer->type, fDist, 1);
         if (fRise < -30.0f) {
+            // well downhill: no extra club
         } else if (fRise < 30.0f) {
             EXPERT_ClubUp(nPlayer, &pPlayer->club, 1);
         }
@@ -403,7 +404,7 @@ void AIBrain_ScrewItUp(int nPlayer) {
     f32 accuracy;
     f32 maxAngleError;
     f32 maxDistError;           // } each limits an error of its own; the two are added
-    f32 maxDistError2;          // }
+    f32 fMaxDistError2;         // }
     f32 fSin;
     f32 fRand;
     s8 nSpin;
@@ -424,7 +425,7 @@ void AIBrain_ScrewItUp(int nPlayer) {
         nSpin = 0;
         maxAngleError = DEG(8.0f);
         maxDistError = 20.0f;
-        maxDistError2 = 10.0f;
+        fMaxDistError2 = 10.0f;
         if (Plr_p->targetDistance < 1.5f) {
             return;
         }
@@ -437,25 +438,25 @@ void AIBrain_ScrewItUp(int nPlayer) {
         if (Plr_p->targetDistance > 200.0f) {
             maxAngleError = DEG(2.5f);
             maxDistError = 6.25f;
-            maxDistError2 = 2.5f;
+            fMaxDistError2 = 2.5f;
         } else if (Plr_p->targetDistance > 100.0f) {
             maxAngleError = DEG(5.0f);
             maxDistError = 12.5f;
-            maxDistError2 = 5.0f;
+            fMaxDistError2 = 5.0f;
         } else {
             maxAngleError = DEG(10.0f);
             maxDistError = 25.0f;
-            maxDistError2 = 10.0f;
+            fMaxDistError2 = 10.0f;
         }
     } else if (statType == ATTR_BALL_STRIKING) {
         accuracy = (f32)PLR_GetStat(Plr_p, ATTR_BALL_STRIKING, ATTR_TOTAL);
         nSpin = PLR_GetStat(Plr_p, ATTR_SPIN, ATTR_TOTAL);
         maxAngleError = DEG(2.75f);
         maxDistError = 4.5f;
-        maxDistError2 = 1.0f;
+        fMaxDistError2 = 1.0f;
         if (Plr_p->targetDistance < 150.0f) {
             maxAngleError *= 2.0f;
-            maxDistError2 *= 2.0f;
+            fMaxDistError2 *= 2.0f;
         }
     } else {
         accuracy = (f32)PLR_GetStat(Plr_p, ATTR_APPROACH, ATTR_TOTAL);
@@ -463,34 +464,34 @@ void AIBrain_ScrewItUp(int nPlayer) {
         if (Plr_p->targetDistance > 100.0f) {
             maxAngleError = DEG(3.75f);
             maxDistError = 7.5f;
-            maxDistError2 = 5.25f;
+            fMaxDistError2 = 5.25f;
         } else if (Plr_p->targetDistance > 50.0f) {
             maxAngleError = DEG(4.25f);
             maxDistError = 8.5f;
-            maxDistError2 = 7.0f * 0.85f;
+            fMaxDistError2 = 7.0f * 0.85f;
         } else {
             maxAngleError = DEG(5.0f);
             maxDistError = 10.0f;
-            maxDistError2 = 7.0f;
+            fMaxDistError2 = 7.0f;
         }
         // Now and then a good golfer makes a bad approach.
         if (accuracy > 80.0f) {
             if (Misc_RandFunc(RANDOM_GAME) % 20 == 0) {
                 maxAngleError *= 4.0f;
                 maxDistError *= 4.0f;
-                maxDistError2 *= 4.0f;
+                fMaxDistError2 *= 4.0f;
                 accuracy *= 0.25f;
             } else if (Misc_RandFunc(RANDOM_GAME) % 10 == 0) {
                 maxAngleError *= 2.0f;
                 maxDistError *= 2.0f;
-                maxDistError2 *= 2.0f;
+                fMaxDistError2 *= 2.0f;
                 accuracy *= 0.5f;
             }
         } else if (accuracy > 60.0f) {
             if (Misc_RandFunc(RANDOM_GAME) % 20 == 0) {
                 maxAngleError *= 2.0f;
                 maxDistError *= 2.0f;
-                maxDistError2 *= 2.0f;
+                fMaxDistError2 *= 2.0f;
                 accuracy *= 0.5f;
             }
         }
@@ -530,7 +531,7 @@ void AIBrain_ScrewItUp(int nPlayer) {
         fRand = Misc_RandFuncf(RANDOM_GAME);
         fDistError = maxDistError * (fMissing * fRand) / 100.0f;
         fRand = Misc_RandFuncf(RANDOM_GAME);
-        fDistError += maxDistError2 * (fMissing * fRand) / 100.0f;
+        fDistError += fMaxDistError2 * (fMissing * fRand) / 100.0f;
         if ((Plr_p->type == SHOT_TYPE_DRIVE_e && GM_GetCurrentHolePar() != 3)
             || (Misc_RandFunc(RANDOM_GAME) & 1)) {
             fDistError *= -1.0f;
