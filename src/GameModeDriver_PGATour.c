@@ -497,8 +497,8 @@ static void GameModeDriverPGATour_PostHoleLoadInit(void) {
 }
 
 // The player has finished a hole: counts it in the round's statistics and moves the player on to the next on
-// the leaderboard. A playoff hole does neither. An eagle counts as a birdie too, and a hole with more than 10
-// putts as one with none: the stroke limit leaves HOLE_NOT_FINISHED there.
+// the leaderboard. A playoff hole does neither. An eagle counts as a birdie too, and a hole with more than
+// HOLE_PUTTS_NOT_COUNTED putts as one with none: the stroke limit leaves HOLE_NOT_FINISHED there.
 // The last hole also settles the run of rounds not over par (tour.nParRoundStreak). Only the strokes of the
 // first 17 holes are compared with the par of all 18, as the player has not moved on from the 18th yet.
 static void GameModeDriverPGATour_EndHole(void) {
@@ -523,7 +523,7 @@ static void GameModeDriverPGATour_EndHole(void) {
     strokes = gPlayers[0].strokes[hole];
     putts = gPlayers[0].putts[hole];
     gotBirdie = strokes < par;
-    if (putts > 10) {
+    if (putts > HOLE_PUTTS_NOT_COUNTED) {
         putts = 0;
     }
     pStatCounts->nHoles++;

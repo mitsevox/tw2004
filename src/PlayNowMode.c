@@ -637,7 +637,8 @@ static void PlayNow_EndGame(void) {
                     }
                 }
                 GM_Earnings_AwardMoney(0, nMoney, &money);
-                if (PlayNow_IsSpecialChallenge() && Earnings_IsTourAwardEarned(0, AWARD_SPECIAL_CHALLENGE)
+                if (PlayNow_IsSpecialChallenge()
+                    && EarningsManager_CheckTrackingTigerStats(0, AWARD_SPECIAL_CHALLENGE)
                     && GM_Earnings_AwardTrophyBall(0, AWARD_SPECIAL_CHALLENGE)) {
                     GUI_QueUIMessageMessage(GUI_QUEUE_TOUR_AWARD, AWARD_SPECIAL_CHALLENGE,
                                             gEarningsTable.nSpecialChallengePrize, nProfile);

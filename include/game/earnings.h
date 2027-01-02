@@ -17,16 +17,16 @@
 
 // Beating a CPU golfer of one rating: in stroke play, Stableford and best ball, and in match play
 // (GM_Earnings_GetStrokeWinnings).
-typedef struct StrokePrize {
+typedef struct t_CASH_StrokeEarnings {
     s32  nBase;                 // 0x0  the prize for a win
     s32  nPerStroke;            // 0x4  and for each stroke, point or hole of the margin
-} StrokePrize;
+} t_CASH_StrokeEarnings;
 
 // A skin's value at one rating (GM_Earnings_GetSkinsHoleValue).
-typedef struct SkinsValue {
+typedef struct t_CASH_SkinsEarnings {
     s32  aValue[4];             // 0x00  holes 1..6, 7..12, 13..17, 18
     s32  nMenuPrize;            // 0x10  the prize the menus show for a skins game
-} SkinsValue;
+} t_CASH_SkinsEarnings;
 
 // A ladder event's prize (LadderedMode.c).
 typedef struct MatchPrize {
@@ -207,27 +207,29 @@ typedef struct t_Earnings_BonusGame_Rule {
 
 #define NUM_HOLE_GOALS 29
 #define NUM_MINI_PRIZES 20
-#define MINI_PRIZE_ALL_TARGETS 999      // MiniPrize.nId: the row with the prizes for hitting every target
+#define MINI_PRIZE_ALL_TARGETS 999      // an nId below: the row with the prizes for hitting every target
 
-// A row of the mini-game table (0x1C bytes): what landing on a surface is worth in the target
-// games (modes 12, 13, 15, 16, 17). One row holds the prizes for hitting every target instead.
-typedef struct MiniPrize {
+// A row of the mini-game table (0x1C bytes): what landing on a surface is worth in the target games and in
+// stroke play for points. One row holds the prizes for hitting every target instead.
+typedef struct t_CASH_MiniGameEarnings {
     s32  nId;                   // 0x00  a surface (SURFACE_*), or MINI_PRIZE_ALL_TARGETS
-    s32  nTimedPoints;          // 0x04  points in modes 12 and 13
-    s32  nTargetPoints;         // 0x08  points in mode 16
-    s32  nTargetToTargetPoints; // 0x0C  points in mode 17
-    s32  nHorsePoints;          // 0x10  points in mode 15
-    s32  nTimeOrMeter;          // 0x14  seconds in mode 13, bonus-meter points in mode 12
-    s32  nBallsOrMultiplier;    // 0x18  balls in mode 17, the shot multiplier in mode 12
-} MiniPrize;
+    s32  nTimedPoints;          // 0x04  points in GM_StrokePoints_mode and GM_SkillZoneTimed_mode
+    s32  nTargetPoints;         // 0x08  points in GM_SkillZoneTarget_mode
+    s32  nTargetToTargetPoints; // 0x0C  points in GM_SkillZoneTargetToTarget_mode
+    s32  nHorsePoints;          // 0x10  points in GM_SkillZoneHorse_mode
+    s32  nTimeOrMeter;          // 0x14  seconds in GM_SkillZoneTimed_mode, bonus-meter points in
+                                //       GM_StrokePoints_mode
+    s32  nBallsOrMultiplier;    // 0x18  balls in GM_SkillZoneTargetToTarget_mode, the shot multiplier in
+                                //       GM_StrokePoints_mode
+} t_CASH_MiniGameEarnings;
 
 // What unlocks a course (8 bytes): the money it takes, and the EA Sports Bio accomplishment
 // ("Unlocked A Course") posted with it.
-typedef struct CoursePrice {
+typedef struct t_CASH_CourseUnlockCost {
     s32  nPrice;                // 0x0  the profile's money (SaveProfile.nTotalCash) that unlocks it;
                                 //      0 = unlocked at the first payout
     s32  nBio;                  // 0x4  aBio index, -1 none
-} CoursePrice;
+} t_CASH_CourseUnlockCost;
 
 // The prices' rows are the course numbers, but for the last ones. Row 22 unlocks nothing.
 #define NUM_COURSE_PRICES            24
@@ -255,12 +257,12 @@ typedef struct EarningsRange {
 
 typedef struct EarningsTable {
     EarningsRange aRange[NUM_EARNINGS_RANGES];      // 0x000
-    CoursePrice aCoursePrice[NUM_COURSE_PRICES];     // 0x114  per course (SaveProfile.aCourseUnlocked)
-    StrokePrize aStrokePrize[NUM_EARNINGS_RATINGS];  // 0x1D4  per rating of the beaten golfer
-    SkinsValue aSkins[NUM_EARNINGS_RATINGS];         // 0x2A4  per best rating in the game
+    t_CASH_CourseUnlockCost aCoursePrice[NUM_COURSE_PRICES];    // 0x114  per course (COURSE_PRICE_*)
+    t_CASH_StrokeEarnings aStrokePrize[NUM_EARNINGS_RATINGS];   // 0x1D4  per rating of the beaten golfer
+    t_CASH_SkinsEarnings aSkins[NUM_EARNINGS_RATINGS];          // 0x2A4  per best rating in the game
     u8   unk4AC[0x5E4 - 0x4AC];
     MatchPrize aLadderPrize[LADDER_NUM_EVENTS];     // 0x5E4  per ladder event
-    MiniPrize aMini[NUM_MINI_PRIZES]; // 0x710
+    t_CASH_MiniGameEarnings aMini[NUM_MINI_PRIZES]; // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
     s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
                                 //        it
@@ -319,20 +321,20 @@ u8   HighScoreRecords_RecordExist(int recordType, int recordData, const char* us
 u8   HighScoreRecords_SkillZoneRecordExist(int recordType, int recordData, const char* username, int hole);
 u8   HighScoreRecords_LongDriveRecordExist(int recordType, int recordData, const char* username, int hole);
 // Answers an HSR_RecordSetTypes_t.
-int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
-void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags hitObstacle..hitSandThisShot
-void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (hitSandThisHole..
-                                           // madeittogreen)
-void GM_ClearGameBonusStats(int nPlayer);  // clear the player's money breakdown for the round
-u8   HighScoreRecords_CheckRecordGameSetting(int nKind);    // whether records of a kind count now
-void GM_RecordIndividualShotStats(int nPlayer);
-void GM_RecordBonusShotStats(int nPlayer);
-void GM_RecordIndividualHoleStats(int nPlayer);
-void GM_RecordIndividualRoundStats(int nPlayer);
-s32  Earnings_GetNumAwards(void);                   // how many awards the last goal check listed
+int  HighScoreRecords_CheckRecord(int recordType, int recordData, int setrecord, const char* username,
+                                  int PlayerID);
+void GM_ClearShotBonusStats(int PlayerID);
+void GM_ClearHoleBonusStats(int PlayerID);
+void GM_ClearGameBonusStats(int PlayerID);          // the money won in the round
+u8   HighScoreRecords_CheckRecordGameSetting(int recordType);   // whether the game can set one
+void GM_RecordIndividualShotStats(int PlayerID);
+void GM_RecordBonusShotStats(int PlayerID);
+void GM_RecordIndividualHoleStats(int PlayerID);
+void GM_RecordIndividualRoundStats(int PlayerID);
+s32  Earnings_GetNumAwards(void);                   // how many trophy balls the last goal check found
 s32  Earnings_GetShotAwardId(s32 i);
 s32  Earnings_GetPuttAwardId(s32 i);
 s32  Earnings_GetHoleAwardId(s32 i);
-u8   Earnings_IsTourAwardEarned(int nPlayer, int nAward);
+u8   EarningsManager_CheckTrackingTigerStats(int PlayerID, TrophyBall_t trophy);
 
 #endif

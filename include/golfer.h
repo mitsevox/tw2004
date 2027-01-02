@@ -362,6 +362,8 @@ typedef struct CourseMoneyTracking {
 
 #define GM_STROKE_LIMIT   10            // the strokes after which a player picks the ball up
 #define HOLE_NOT_FINISHED 999           // the strokes or putts of a hole conceded or not played to the end
+#define HOLE_PUTTS_NOT_COUNTED 10       // a hole with this many putts or more (HOLE_NOT_FINISHED) is left out
+                                        // of the putting statistics
 
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
