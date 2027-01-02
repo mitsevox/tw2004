@@ -300,7 +300,7 @@ s32 GameMode12_GetRoundPoints(int nPlayer) {
 }
 
 // A shot that stayed in bounds is over: its points go to the hole. Not reached when the round allows
-// mulligans (GM_Earnings_PayShotGoals).
+// mulligans (EarningsManager_CheckShotAwards).
 static void GameMode12_AddShotPoints(int nPlayer) {
     gPlayers[nPlayer].nHolePoints[GM_GetCurrentHoleIndex()] += gPlayers[nPlayer].currentshotcash;
 }

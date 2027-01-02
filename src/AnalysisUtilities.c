@@ -4,6 +4,7 @@
 
 #include "golfer.h"
 #include "game.h"
+#include "game/earnings.h"
 #include "breakline.h"
 #include "sitdev.h"
 

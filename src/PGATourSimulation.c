@@ -5,6 +5,7 @@
 #include "engine.h"
 #include "game.h"
 #include "game/save.h"
+#include "game/earnings.h"
 #include "game/modes/pgatoursim.h"
 #include "game/modes/pgatour.h"
 

@@ -254,8 +254,8 @@ static void GameModeStableford_EndGame(void) {
                     }
                 }
                 if (highest > -1) {
-                    if (nPointsBehind > 5) {
-                        nPointsBehind = 5;
+                    if (nPointsBehind > EARNINGS_MAX_MARGIN) {
+                        nPointsBehind = EARNINGS_MAX_MARGIN;
                     }
                     baseearned = gEarningsTable.aStrokePrize[highest].nBase;
                     userID = PLAYER(i)->PlayerID;

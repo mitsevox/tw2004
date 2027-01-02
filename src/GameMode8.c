@@ -14,6 +14,7 @@
 #include "engine.h"
 #include "pad.h"
 #include "game/save.h"
+#include "game/earnings.h"
 #include "frontend/fe.h"
 #include "unsorted/cull.h"
 #include "core/gameaudio.h"

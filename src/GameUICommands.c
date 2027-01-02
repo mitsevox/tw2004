@@ -1932,13 +1932,13 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
 
     switch (pArgs[1].i) {
     case 0:
-        pResult->i = gPlayers[pArgs[0].i].money.nBase;
+        pResult->i = gPlayers[pArgs[0].i].money.baseMoneyThisCourse;
         return;
     case 2:
-        pResult->i = gPlayers[pArgs[0].i].money.nCourse;
+        pResult->i = gPlayers[pArgs[0].i].money.courseModMoneyThisCourse;
         return;
     case 4:
-        pResult->i = gPlayers[pArgs[0].i].money.nTee;
+        pResult->i = gPlayers[pArgs[0].i].money.teeModMoneyThisCourse;
         return;
     case 3:
         pResult->i = gPlayers[pArgs[0].i].money.pinModMoneyThisCourse;
@@ -1947,7 +1947,7 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gPlayers[pArgs[0].i].money.sideGamesMoneyThisCourse;
         return;
     case 5:
-        pResult->i = gPlayers[pArgs[0].i].money.nTourCard;
+        pResult->i = gPlayers[pArgs[0].i].money.tourCardMoneyThisCourse;
         return;
     case 1:
         pResult->i = gPlayers[pArgs[0].i].money.totalMoneyThisCourse;

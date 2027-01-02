@@ -6,6 +6,7 @@
 #include "ball.h"
 #include "game.h"
 #include "engine.h"
+#include "game/earnings.h"
 
 // How a target is held.
 typedef struct CaptureClaim {

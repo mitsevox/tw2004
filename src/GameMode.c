@@ -158,7 +158,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int PlayerID) {
     gpGame->pfnEndHole();
     if (GM_CurrentlyOnLastHole() && !gpGame->bInPlayoff && !GM_IsRoundForcedOver(PlayerID)) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            GM_Earnings_PayRoundGoals(i, 0);
+            EarningsManager_CheckEndOfGameAwards(i, 0);
             GM_RecordIndividualRoundStats(i);
         }
     }
@@ -184,7 +184,7 @@ static void GM_EndOfGolferTurn_GameFinished(int PlayerID) {
     }
     if (gpGame->bPayRoundGoals) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
-            GM_Earnings_PayRoundGoals(i, 1);
+            EarningsManager_CheckEndOfGameAwards(i, 1);
         }
     }
     if (gSession.bEndLoop == 0 && gSession.bDemo == 0) {
@@ -402,7 +402,7 @@ void GM_PlayerTookShot(int PlayerID) {
     ballOOB = GM_CheckForBallOOB(PlayerID);
     if (!ballOOB) {
         GM_RecordIndividualShotStats(PlayerID);
-        GM_Earnings_PayShotGoals(PlayerID);
+        EarningsManager_CheckShotAwards(PlayerID);
     }
     HoleContest_PlayerTookShot(PlayerID);
     if (HoleContest_IsReadyToDecide()) {
@@ -417,7 +417,7 @@ void GM_PlayerTookShot(int PlayerID) {
     if (!ballOOB) {
         if (GM_CheckForBallInHole(PlayerID)) {
             GM_RecordIndividualHoleStats(PlayerID);
-            GM_Earnings_PayHoledGoals(PlayerID);
+            EarningsManager_CheckEndOfHoleAwards(PlayerID);
             GM_CheckBallForUIHints(PlayerID);
             gpGame->pfnHoledOut(PlayerID);
         } else {

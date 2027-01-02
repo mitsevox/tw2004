@@ -3410,7 +3410,7 @@ static void GM_vGetPlayerController(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 191: the money that unlocks course pArgs[0] (gEarningsTable.aCoursePrice: a
-// profile's nTotalCash must reach it; 0 not for sale).
+// profile's nTotalCash must reach it).
 static void GM_vGetCoursePrice(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gEarningsTable.aCoursePrice[pArgs[0].i].nPrice;
 }
@@ -4921,8 +4921,8 @@ static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 321: whether choice pArgs[0] can be picked: 1 always; 2 once a loaded profile
 // or a cheat code (gpPasswordUnlocks) has course unlock 21, 3 the same for course unlock 22
-// (GM_Earnings_CheckUnlockCourses buys them with prices 23 and 21; the "ALLTHETRACKS" code sets
-// both); any other choice 0.
+// (GM_Earnings_CheckUnlockCourses unlocks them at prices COURSE_PRICE_SLOT_21 and
+// COURSE_PRICE_TIGERS_DREAM_18; the "ALLTHETRACKS" code sets both); any other choice 0.
 static void GM_vIsCourseChoiceUnlocked(MsgArg* pArgs, MsgArg* pResult) {
     s32 nChoice = pArgs[0].i;
     int b = 0;

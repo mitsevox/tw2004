@@ -286,12 +286,12 @@ typedef struct CourseMoneyTracking {
     s32  matchPlayMoneyThisCourse; // 0x14  the match modes add their prize (or money) to it
     s32  skinsMoneyThisCourse;  // 0x18  the money of the skins won (GameMode_Skins.c)
     s32  specialsMoneyThisCourse; // 0x1C  speed golf money won (GameMode8.c)
-    s32  nBase;                 // 0x20  the points, rounded to $25
+    s32  baseMoneyThisCourse;   // 0x20  the payouts before the multipliers, rounded to $25
     s32  totalMoneyThisCourse;  // 0x24  every payout (GM_Earnings_AwardMoney)
-    s32  nCourse;               // 0x28  what the course multiplier added
+    s32  courseModMoneyThisCourse; // 0x28  what the course multiplier added
     s32  pinModMoneyThisCourse; // 0x2C  what the multiplier for the hole's pin set added
-    s32  nTee;                  // 0x30  what the tee multiplier added
-    s32  nTourCard;             // 0x34  what the TOUR card level added
+    s32  teeModMoneyThisCourse; // 0x30  what the tee multiplier added
+    s32  tourCardMoneyThisCourse; // 0x34  what the TOUR card level added
     s32  sideGamesMoneyThisCourse; // 0x38  the hole contests' prizes (GameHoleContests.c)
     s32  wagerMoneyThisCourse;  // 0x3C  what GM_Earnings_AwardDoubleMoney paid
 } CourseMoneyTracking;
@@ -665,6 +665,16 @@ typedef enum HighScoreRecord {
     RECORD_LONG_DRIVE = 9       // a long-drive contest's score
 } HighScoreRecord;
 
+// The place a result takes in the record tables (HighScoreRecords_CheckRecord). A target game's or a
+// long-drive contest's own table counts as the course's.
+typedef enum RecordPlace {
+    RECORD_PLACE_NONE = 0,
+    RECORD_PLACE_COURSE_TOP_5 = 1,
+    RECORD_PLACE_COURSE_BEST = 2,
+    RECORD_PLACE_ALL_TIME_TOP_5 = 3,
+    RECORD_PLACE_ALL_TIME_BEST = 4
+} RecordPlace;
+
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
 // all-time records (aAllTimeRecords).
 typedef struct CourseRecord {
@@ -957,7 +967,7 @@ typedef struct GameState {
     s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns an
                                 //        effect to play too (CollisionEffect_t)
     void (*pfnCheckShotAwards)(int nPlayer);    // 0x244  a shot is over, in bounds
-                                //        (GM_Earnings_PayShotGoals)
+                                //        (EarningsManager_CheckShotAwards)
     void (*pfnEndGolferTurn)(int nPlayer); // 0x248  end of a golfer's turn
     void (*pfnInitialFlyByDone)(int nPlayer);   // 0x24C  the hole's opening flyover ended
                                 //        (STATEFUNC_InitialFlyByExit)
@@ -976,7 +986,8 @@ typedef struct GameState {
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at GM_STROKE_LIMIT strokes
-    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
+    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals
+                                //        (EarningsManager_CheckEndOfGameAwards)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)
     u8   bAIPreshotSetup;       // 0x276  re-plan the shot as the swing begins
