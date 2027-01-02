@@ -86,15 +86,15 @@ void DEMO_Start(void) {
         GM_SelectHoleSet(0);
         switch (gDemoNextSetup) {
         case 0:
-            GM_SetCurrentCourse(20);    // Pinehurst No. 2
+            GM_SetCurrentCourse(COURSE_PINEHURST);
             GM_SelectSingleHole(0);
             break;
         case 1:
-            GM_SetCurrentCourse(19);    // Kapalua Plantation
+            GM_SetCurrentCourse(COURSE_KAPALUA);
             GM_SelectSingleHole(17);
             break;
         case 2:
-            GM_SetCurrentCourse(17);    // Emerald Dragon
+            GM_SetCurrentCourse(COURSE_EMERALD_DRAGON);
             GM_SelectSingleHole(1);
             break;
         case 3:

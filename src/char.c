@@ -1,5 +1,5 @@
 // char.c: the character object (character.h): the golfers and the other skinned characters ('SKLO',
-// player 1000). Building one from its 'CHR ' object, its animation, bones, ground placement and leg
+// CHARACTER_NO_PLAYER). Building one from its 'CHR ' object, its animation, bones, ground placement and leg
 // IK, the set-up for a shot, clipping and drawing every character, its clubs, clothes and streamed
 // textures, and the stream handlers that make them. At the end, small helpers (bit arrays, the bone
 // getters, paired-single vector sums) and the animation library byte-swap (MtaLib_SwapAndLink).
@@ -2007,7 +2007,7 @@ static void Character_CalculateClipPoints(Character* pChar) {
 }
 
 // Tests the character against the current camera. Only for the active player of the current view
-// (nPlayer 1000: any character); for another player both answers are CLIP_OUT_OF_VIEW. nClipResult
+// (CHARACTER_NO_PLAYER: any character); for another player both answers are CLIP_OUT_OF_VIEW. nClipResult
 // is LLObj_ClipSphere's answer for its bounding sphere (vSphereCentre, fSphereRadius) and
 // nShadowClipResult the same for a 3-unit sphere (its shadow); each is CLIP_OUT_OF_VIEW as well
 // past its distance along the lens (Character_ComputeMaxVisableDistance,
@@ -2024,7 +2024,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     f32 vDir[4];
 
     pMat = Character_GetRootMatrix(pChar);
-    if (nPlayer != 1000 && nPlayer
+    if (nPlayer != CHARACTER_NO_PLAYER && nPlayer
         != ViewController_GetActivePlayerNumber(ViewController_GetCurrentViewControllerID())) {
         pChar->nClipResult = pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
         return;
@@ -2296,7 +2296,7 @@ static Character* Character_Add(Character* pChar) {
 
 // Starts the characters for a round (GO_vInitIG): the dynamic texture pool, IK on, blend trees of
 // up to six clips (four in split screen, gMaxBlendClips), the animation stream, the skin parts (every
-// copy changed together) and the skin meshes of each view (CharacterRender_InitModule).
+// copy changed together) and the bone lines' meshes (CharacterRender_InitModule).
 void Character_InitIG(void) {
     int n;
     CharacterSkin_Init();
@@ -2313,7 +2313,7 @@ void Character_InitIG(void) {
     CharacterRender_InitModule();
 }
 
-// Shuts down what Character_InitIG started: the skin meshes, the skin parts, the animation stream
+// Shuts down what Character_InitIG started: the bone lines' meshes, the skin parts, the animation stream
 // and the dynamic texture pool.
 void Character_CloseIG(void) {
     CharacterRender_CloseModule();
@@ -2803,7 +2803,7 @@ void Character_UnregisterGolferStreamClient(void) {
     Stream_UnregisterLoadChunkCallback('CHR ');
 }
 
-// Draws the shadow of every skeletal object (a character with no player, nPlayer 1000, from a
+// Draws the shadow of every skeletal object (CHARACTER_NO_PLAYER, built from a
 // 'SKLO' object, such as the flag) that is neither CHARACTER_HIDDEN nor CHARACTER_NOT_DRAWN and whose
 // shadow is in view (nShadowClipResult not CLIP_OUT_OF_VIEW): into the shadow texture
 // (Shadow_DrawCharacterIntoTexture) and onto the ground (Shadow_DrawOnGround). gomainloop calls it in
@@ -2812,7 +2812,8 @@ void SkeletalObject_RenderShadowsAll(void) {
     int i;
 
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
+        if (gCharacters[i]->nPlayer == CHARACTER_NO_PLAYER &&
+            gCharacters[i]->nShadowClipResult != CLIP_OUT_OF_VIEW &&
             !(gCharacters[i]->uCharFlags & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
             Shadow_DrawCharacterIntoTexture(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
             Shadow_DrawOnGround(gCharacters[i], SHADOW_MESH_OBJECTS, 0);
@@ -2820,12 +2821,12 @@ void SkeletalObject_RenderShadowsAll(void) {
     }
 }
 
-// The skeletal object (a character with no player, nPlayer 1000) built from the 'SKLO' object with
+// The skeletal object (CHARACTER_NO_PLAYER) built from the 'SKLO' object with
 // this id, or NULL.
 Character* SkeletalObject_FindObject(int nId) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000 && gCharacters[i]->uId == nId) {
+        if (gCharacters[i]->nPlayer == CHARACTER_NO_PLAYER && gCharacters[i]->uId == nId) {
             return gCharacters[i];
         }
     }
@@ -2836,18 +2837,18 @@ Character* SkeletalObject_FindObject(int nId) {
 void SkeletalObject_ClipTestAll(void) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {
-        if (gCharacters[i]->nPlayer == 1000) {
-            Character_ClipTest(gCharacters[i], 1000);
+        if (gCharacters[i]->nPlayer == CHARACTER_NO_PLAYER) {
+            Character_ClipTest(gCharacters[i], CHARACTER_NO_PLAYER);
         }
     }
 }
 
-// The 'SKLO' handler: a character built from the object with no player (1000), keyed by the
+// The 'SKLO' handler: a character built from the object with CHARACTER_NO_PLAYER, keyed by the
 // object's id.
 static void SkeletalObject_StreamCallback(TStreamData* pObject) {
     Character* pChar =
         Character_Add(Character_CreateFromMem(pObject->pData, 0, 0, pObject->uId, 0, NULL));
-    pChar->nPlayer = 1000;
+    pChar->nPlayer = CHARACTER_NO_PLAYER;
     pChar->uId     = pObject->uId;
     Circular_MemFreeFunc(pObject);
 }
