@@ -135,7 +135,7 @@ int EXPERT_FindAnyClub(int nPlayer, int type) {
     return i;
 }
 
-// The aim angle from the ball to the target, -PI..PI: 0 is +z, positive turns left.
+// The aim angle from the ball to the target, -PI..PI: 0 is +z, positive turns right.
 f32 EXPERT_Aim(int nPlayer) {
     f32 x = gPlayers[nPlayer].targetPos[0] - gPlayers[nPlayer].Pos[0];
     f32 z = gPlayers[nPlayer].targetPos[2] - gPlayers[nPlayer].Pos[2];
