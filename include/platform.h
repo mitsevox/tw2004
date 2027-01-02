@@ -17,6 +17,11 @@
 
 #define LAYOUT_ASSERT(type, size) STATIC_ASSERT(sizeof(type) == (size), type)
 
+// Where a struct's member starts, in bytes.
+#ifndef offsetof
+#define offsetof(type, member) ((u32)&((type*)0)->member)
+#endif
+
 // ---- the C library --------------------------------------------------------------------
 
 #include <stdarg.h>

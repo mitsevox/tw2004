@@ -158,7 +158,7 @@ typedef struct MiniPrize {
 // ("Unlocked A Course") posted with it.
 typedef struct CoursePrice {
     s32  nPrice;                // 0x0  the profile's money (SaveProfile.nTotalCash) that unlocks it;
-                                //      0 = not for sale
+                                //      0 = unlocked at the first payout
     s32  nBio;                  // 0x4  aBio index, -1 none
 } CoursePrice;
 

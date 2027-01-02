@@ -167,6 +167,10 @@ typedef enum MC_FileTypeE {
 } MC_FileTypeE;
 
 extern MC_ActionFnsT gMCFileTypeOps[MC_NUM_FILETYPES];
+extern s32 gMCCurrentFileType;          // the row of gMCFileTypeOps in use
+
+void MC_SetCurrentFileType(MC_FileTypeE eFileType);
+s32  MC_CallActionFnMemoryRequired(MC_ArgsMemoryRequiredT* pArgs);
 
 // The save file's names on the card. The second is a backup copy's: the game looks for
 // it, but never writes one.

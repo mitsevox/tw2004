@@ -2109,6 +2109,7 @@ u8   GameEffects_IsGameBreakerOn(void);
 typedef enum EVENTID_e {
     kEventID_BeginHole = 0,
     kEventID_EndHole = 1,
+    kEventID_RestartHole = 2,       // the pause menu restarts the hole (GameUICommands.c)
     kEventID_BeginTurn = 3,
     kEventID_EndTurn = 4,
     kEventID_EndGame = 5,           // the round is over
