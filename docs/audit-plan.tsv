@@ -373,7 +373,7 @@ order	area	file	task	scope	state
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	open
 367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. FE_Vec4Sub	open
 368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	open
-369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
+369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	done
 370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open
 371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	open
 372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	open
