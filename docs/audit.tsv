@@ -154,7 +154,7 @@ MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	done	cc4f5819	claude-review
-PlayNowMode.c	open		
+PlayNowMode.c	done	9c17de1a	claude-review
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
 RPN.c	done	067c9ca7	claude-review
