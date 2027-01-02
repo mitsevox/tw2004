@@ -141,7 +141,7 @@ LLRTClock_Gc.c	done	2ffe6987	claude-review
 LLTex.c	done	8ad3c670	claude-review
 LLTexGrp.c	done	ed994340	claude-review
 LLTime.c	done	49974e64	claude-review
-LLVideo.c	open		
+LLVideo.c	done	14ce4d80	claude-review
 LadderMap.c	done	8af28b75	claude-review
 LadderedMode.c	done	1a69726c	claude-review
 MC.c	open		
