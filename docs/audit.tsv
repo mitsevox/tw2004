@@ -25,7 +25,7 @@ DynChain.c	open
 DynObjBallHit.c	done	8ca3bdd2	claude-review
 EASB.c	open		
 EASBStorage.c	open		
-EASportsBio.c	open		
+EASportsBio.c	done	75e5d9b3	claude-review
 Earnings.c	open		
 Expert.c	done	3e22b808	claude-review
 FEObject.c	done	9afcaac2	claude-review
