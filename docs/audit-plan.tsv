@@ -84,7 +84,7 @@ order	area	file	task	scope	state
 81	Ball physics	DynObjBallHit.c	pass	the whole file	done
 82	Ball physics	MaterialTypes.c	pass	the whole file	done
 83	Ball physics	Physics.c	chunk 1/4	Physics_IsNoGround .. Physics_GetShotData	done
-84	Ball physics	Physics.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	open
+84	Ball physics	Physics.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	done
 85	Ball physics	Physics.c	chunk 3/4	Physics_GetSpinShare .. Physics_SetBallPosition	open
 86	Ball physics	Physics.c	chunk 4/4	Physics_InitBall .. LLMath_Negate3	open
 87	Ball physics	Physics.c	whole-file review	the whole file	open
