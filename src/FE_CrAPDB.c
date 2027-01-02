@@ -1854,7 +1854,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
                     gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].nSponsor
                             = pProfile->aSponsor[i].nSponsor;
                     gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].nBonusCash
-                            = GameModeDriverPGATour_GetSponsorshipBonusCash(i);
+                            = GameModeDriverPGATour_GetSponsorshipCashBonusPerRound(i);
                     strcpy(gpCrAPSponsorshipItems[gNumCrAPSponsorshipItems].szItemName,
                            gpCrAPDB->pAssets[aAssets[j]].szName);
                     gNumCrAPSponsorshipItems++;

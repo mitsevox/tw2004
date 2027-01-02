@@ -46,7 +46,7 @@ GameAudio.c	open
 GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	done	38653f9f	claude-review
-GameMode.c	open		
+GameMode.c	done	67975195	claude-review
 GameMode11.c	done	80e3c3cb	claude-review
 GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	done	3f3b0512	claude-review
@@ -56,7 +56,7 @@ GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
 GameModeCore.c	done	e19cf60b	claude-review
-GameModeDriverPGATour.c	open		
+GameModeDriver_PGATour.c	open		
 GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
 GameMode_AlternateShot.c	done	984487ba	claude-review
 GameMode_Battle.c	done	396f100b	claude-review

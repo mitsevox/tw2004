@@ -347,7 +347,7 @@ number (`gpGame->nMode`); several reuse another mode's callbacks.
 | 20 | GameMode_FourBall.c | T7 | two-against-two best ball match play |
 | 21 | GameMode_AlternateShot.c | T7 | two-against-two alternate shot |
 | 22 | GameMode22.c | ours | long-drive contest |
-| 23 | GameModeDriverPGATour.c | T6 | the PGA TOUR season (see [Career](#career)) |
+| 23 | GameModeDriver_PGATour.c | T6/T7 | the PGA TOUR season (see [Career](#career)) |
 | 24 | GameModeDriver_RealTimeEvents.c | T6/T7 | real-time events on the calendar (see [Career](#career)) |
 | 25 | GameMode_Battle.c | T7 | two-player match play; the hole's winner takes a club |
 | 26 | GameMode26.c | ours | two-player long-drive race |
@@ -373,7 +373,7 @@ calendar with its real-time events, the ladder map, and the money and goals in t
 | GameMode4Menu.c | ours | the ladder map screen's messages |
 | LadderMap.c | ours | the ladder map's rules: regions, nodes, cursor moves |
 
-Also: GameModeDriverPGATour.c, GameModeDriver_RealTimeEvents.c, LadderedMode.c (the ladder), PlayNowMode.c
+Also: GameModeDriver_PGATour.c, GameModeDriver_RealTimeEvents.c, LadderedMode.c (the ladder), PlayNowMode.c
 (challenges) in [Game modes](#game-modes), and FE_PGATourMessages.c in the front end.
 
 ### Situation scripts and commentary

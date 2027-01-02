@@ -2595,7 +2595,7 @@ static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 189: whether the player won money in the PGA TOUR event just finished.
 static void IG_v_PGATourWin(MsgArg* pArgs, MsgArg* pResult) {
-    if (GameModeDriverPGATour_GetWinInfo()->bPlaced != 0) {
+    if (GameModeDriverPGATour_GetWinInfo()->placed != 0) {
         pResult->i = 1;
         return;
     }
@@ -2610,25 +2610,25 @@ static void IG_v_PGATour_GetCheckInfo(MsgArg* pArgs, MsgArg* pResult) {
 
     strcpy(((MsgString*)pArgs[0].p)->pStr, gpSaveData->szName);
     ((MsgString*)pArgs[1].p)->pStr[0] = '$';
-    UI_GetMoneyString(wininfo->nWinnings, ((MsgString*)pArgs[1].p)->pStr + 1);
+    UI_GetMoneyString(wininfo->winnings, ((MsgString*)pArgs[1].p)->pStr + 1);
     strcpy(((MsgString*)pArgs[2].p)->pStr, GameModeDriverPGATour_GetName(gpSaveData->tour.nEvent));
     CalDate_ToString(GameModeDriverPGATour_GetEndDate(gpSaveData->tour.nEvent),
                      ((MsgString*)pArgs[3].p)->pStr);
-    ordinalNumber = wininfo->nPosition;
+    ordinalNumber = wininfo->position;
     if (ordinalNumber > 100) {
-        ordinalNumber = wininfo->nPosition % 100;
+        ordinalNumber = wininfo->position % 100;
     }
     if (ordinalNumber > 20) {
         ordinalNumber %= 10;
     }
     if (ordinalNumber == 1) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dst", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dst", wininfo->position);
     } else if (ordinalNumber == 2) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dnd", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dnd", wininfo->position);
     } else if (ordinalNumber == 3) {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%drd", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%drd", wininfo->position);
     } else {
-        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dth", wininfo->nPosition);
+        sprintf(((MsgString*)pArgs[4].p)->pStr, "%dth", wininfo->position);
     }
     strcat(((MsgString*)pArgs[4].p)->pStr, " place");
 }

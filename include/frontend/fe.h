@@ -508,7 +508,7 @@ typedef struct FE_CrAP_EquippedSponsorshipItem {
     s16  nSponsor;              // 0x00  the sponsor (an index into gCrAPSponsorNames)
     u8   unk2[2];
     s32  nBonusCash;            // 0x04  the sponsorship's cash bonus
-                                //       (GameModeDriverPGATour_GetSponsorshipBonusCash)
+                                //       (GameModeDriverPGATour_GetSponsorshipCashBonusPerRound)
     char szItemName[0x2C - 0x8]; // 0x08  the asset's name
 } FE_CrAP_EquippedSponsorshipItem;
 LAYOUT_ASSERT(FE_CrAP_EquippedSponsorshipItem, 0x2C);
