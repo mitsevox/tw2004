@@ -1696,15 +1696,15 @@ static u8 DynamicCam_MatchDistToPin(CameraSequence_t* seq, int ePlayerID, f32 pl
 }
 
 // The sequence serves state (its nStateType): CAMSTATE_ANY takes every sequence,
-// CAMSTATE_ANY_SECOND_VIEW one of states 6..9.
+// CAMSTATE_ANY_SECOND_VIEW one of CAMSTATE_SECOND_VIEW_1..4.
 static u8 DynamicCam_MatchStateType(CameraSequence_t* seq, CameraShotState_e state) {
     if (state == CAMSTATE_ANY) return 1;
     if (state == CAMSTATE_ANY_SECOND_VIEW) {
         switch (seq->nStateType) {
-        case 6:
-        case 7:
-        case 8:
-        case 9:
+        case CAMSTATE_SECOND_VIEW_1:
+        case CAMSTATE_SECOND_VIEW_2:
+        case CAMSTATE_SECOND_VIEW_3:
+        case CAMSTATE_SECOND_VIEW_4:
             return 1;
         }
         return 0;
@@ -1738,15 +1738,15 @@ static u8 DynamicCam_ModeType(CameraSequence_t* seq) {
 }
 
 // The shot serves state (its nStateType): CAMSTATE_ANY takes every shot, CAMSTATE_ANY_SECOND_VIEW
-// one of states 6..9.
+// one of CAMSTATE_SECOND_VIEW_1..4.
 static u8 DynamicCam_MatchScriptStateType(CameraChainLink* link, CameraShotState_e state) {
     if (state == CAMSTATE_ANY) return 1;
     if (state == CAMSTATE_ANY_SECOND_VIEW) {
         switch (link->nStateType) {
-        case 6:
-        case 7:
-        case 8:
-        case 9:
+        case CAMSTATE_SECOND_VIEW_1:
+        case CAMSTATE_SECOND_VIEW_2:
+        case CAMSTATE_SECOND_VIEW_3:
+        case CAMSTATE_SECOND_VIEW_4:
             return 1;
         }
         return 0;
@@ -2062,11 +2062,13 @@ static asm void LLMath_Subtract3(register const f32* src1, register const f32* s
 // (CAMPOINT_BALL_SPOT) or one of his points, CAMPOINT_GOLFER_FEET..CAMPOINT_GOLFER_HEAD_LAGGED.
 // GoCamScripts.c, GoGolfCam.c and GameEffects.c call it too.
 u8 CamScript_DoesScriptTrackGolfer(CameraChainLink* script) {
-    u8 nKind = script->nLookAtKind;
-
-    if (nKind == CAMPOINT_BALL_SPOT
-        || (u8)(nKind - CAMPOINT_GOLFER_FEET) <= CAMPOINT_GOLFER_HEAD - CAMPOINT_GOLFER_FEET
-        || nKind == CAMPOINT_GOLFER_HEAD_LAGGED) {
+    if (script->nLookAtKind == CAMPOINT_BALL_SPOT
+        || script->nLookAtKind == CAMPOINT_GOLFER_FEET
+        || script->nLookAtKind == CAMPOINT_GOLFER_FEET_LAGGED
+        || script->nLookAtKind == CAMPOINT_GOLFER_WAIST
+        || script->nLookAtKind == CAMPOINT_GOLFER_WAIST_LAGGED
+        || script->nLookAtKind == CAMPOINT_GOLFER_HEAD
+        || script->nLookAtKind == CAMPOINT_GOLFER_HEAD_LAGGED) {
         return 1;
     }
     return 0;

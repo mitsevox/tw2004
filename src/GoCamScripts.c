@@ -21,7 +21,7 @@ static f32  CameraScript_GetBallHeightWithMaxHeight(int ePlayerID, CameraScriptS
 static void CameraScript_KeepPointInView(int ePlayerID, f32* camPos, f32* lookAt, f32* target,
                                          CameraScriptSettings_t* settings, f32 maxAngle);
 static void CameraScript_OffsetLookVector(f32* look, f32* position, f32 yOffset, f32 xOffset);
-static u8   CamScript_IsSecondViewShot(CameraChainLink* pShot);
+static u8   CamScript_IsSecondViewShot(CameraChainLink* script);
 static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* settings, f32* cameraOrigin, u8 upOnly,
                                           int playerID, f32 maxHeightDiff);
 static f32  CamScript_AccelerateTime(CameraScriptSettings_t* settings, f32 timeStep);
@@ -48,18 +48,20 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
 static void CameraScript_GoToNewScript(CameraScriptSettings_t* settings, CameraChainLink* newLink,
                                        int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                        CameraChainLink* linkStorage);
-static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                       CameraChainLink* pSaved, f32* pPrev, u8 b);
-static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer);
-static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                         CameraChainLink* pSaved, f32* pPrev);
-static u8   CamScript_CheckObstructedCamera(f32* pCam, int nPlayer);
-static u8   CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* pScript, int nPlayer);
-static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut);
+static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                       int ePlayerID, CameraChainLink* linkStorage, f32* origPos,
+                                       u8 snapToScript);
+static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                       int ePlayerID);
+static void CamScript_CheckFlagCollision(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                         int ePlayerID, CameraChainLink* scriptStorage, f32* origCamPos);
+static u8   CamScript_CheckObstructedCamera(f32* cameraOrigin, int ePlayerID);
+static u8   CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* settings, int ePlayerID);
+static void CamScript_GetNearestAIPoint(f32* fromVec, f32* point);
 static f32  CameraScript_GetSmoothTimeParam(CameraScriptSettings_t* settings);
 static u8   GameEffects_IsDoubleTimeOn(void);
-static u8   CamScript_IngoreCameraCollisionSurface(int n);
-static u8   CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface);
+static u8   CamScript_IngoreCameraCollisionSurface(int surfaceID);
+static u8   CamScript_PlayableSurface(const TGD_MaterialInfo* pMaterialInfo);
 static f32  CamScript_GetFlybyCamRate(CameraChainLink* link, f32 param0, f32 param1, f32 timeStep);
 static void CamScript_PickArcDirection(CameraScriptSettings_t* settings, f32* lookAt, int ePlayerID,
                                        f32* origPos, f32 timeStep);
@@ -2336,506 +2338,514 @@ static void CameraScript_KeepPointInView(int ePlayerID, f32* camPos, f32* lookAt
     }
 }
 
-// The shot is the default swing camera: kind (nStateType) 3 or 29..33, and the camera looks along the aim
-// (the level directions from Player.Pos to the aim and from the camera to the ball agree past
-// the tuning's fDefaultSwingCamMinDot).
-u8 CameraScript_IsDefaultSwingCam(CameraChainLink* pShot, int nPlayer, f32* pCam) {
-    f32 vAim[4];
-    f32 vCam[4];
-    f32* pBall;
+// The swing camera (CAMSTATE_SWING) or an alternate one (CAMSTATE_ALT_SWING_1..5), looking along the aim:
+// on the level, the direction from Player.Pos to the aim and the one from the camera to Player.Pos agree
+// past the tuning's fDefaultSwingCamMinDot.
+u8 CameraScript_IsDefaultSwingCam(CameraChainLink* link, int ePlayerID, f32* camOrigin) {
+    f32 playerToAim[4];
+    f32 camToPlayer[4];
+    f32* pPlayerPos;
 
-    if (pShot == NULL) return 0;
-    if (pShot->nStateType != CAMSTATE_SWING
-        && (pShot->nStateType < CAMSTATE_ALT_SWING_1 || pShot->nStateType > CAMSTATE_ALT_SWING_5)) {
+    if (link == NULL) return 0;
+    if (link->nStateType != CAMSTATE_SWING
+        && (link->nStateType < CAMSTATE_ALT_SWING_1 || link->nStateType > CAMSTATE_ALT_SWING_5)) {
         return 0;
     }
-    pBall = gPlayers[nPlayer].Pos;
-    LLMath_Subtract3(gPlayers[nPlayer].bouncePos, pBall, vAim);
-    vAim[1] = 0.0f;
-    if (0.0f != vAim[0] || 0.0f != vAim[1] || 0.0f != vAim[2]) {
-        LLMath_Normalize3(vAim, vAim);
+    pPlayerPos = gPlayers[ePlayerID].Pos;
+    LLMath_Subtract3(gPlayers[ePlayerID].bouncePos, pPlayerPos, playerToAim);
+    playerToAim[1] = 0.0f;
+    if (0.0f != playerToAim[0] || 0.0f != playerToAim[1] || 0.0f != playerToAim[2]) {
+        LLMath_Normalize3(playerToAim, playerToAim);
     }
-    LLMath_Subtract3(pBall, pCam, vCam);
-    vCam[1] = 0.0f;
-    if (0.0f != vCam[0] || 0.0f != vCam[1] || 0.0f != vCam[2]) {
-        LLMath_Normalize3(vCam, vCam);
+    LLMath_Subtract3(pPlayerPos, camOrigin, camToPlayer);
+    camToPlayer[1] = 0.0f;
+    if (0.0f != camToPlayer[0] || 0.0f != camToPlayer[1] || 0.0f != camToPlayer[2]) {
+        LLMath_Normalize3(camToPlayer, camToPlayer);
     }
-    if (LLMath_DotProduct3(vCam, vAim) > gpCamTuning->fDefaultSwingCamMinDot) return 1;
+    if (LLMath_DotProduct3(camToPlayer, playerToAim) > gpCamTuning->fDefaultSwingCamMinDot) return 1;
     return 0;
 }
 
-// The camera holds still this frame: the ball makes no update this frame (slow motion) and the
-// current shot, or the next one being blended to (not CAMINTERP_CUT), looks at the ball (nLookAtKind
-// CAMPOINT_BALL or CAMPOINT_BALL_GROUND). 0 without a current shot.
-static u8 CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* pScript, int nPlayer) {
-    if (pScript->pShot == NULL) {
+// Whether the camera holds still because the ball makes no update this frame (slow motion). Only for a
+// script whose current shot, or next one while blending to it, looks at the ball (CAMPOINT_BALL,
+// CAMPOINT_BALL_GROUND).
+static u8 CameraScript_DontUpdateCameraDuringSlowMo(CameraScriptSettings_t* settings, int ePlayerID) {
+    if (settings->pShot == NULL) {
         return 0;
     }
-    if ((pScript->pShot->nLookAtKind == CAMPOINT_BALL || pScript->pShot->nLookAtKind == CAMPOINT_BALL_GROUND)
-        && GameEffects_BallUpdatesThisFrame(nPlayer) < 1) {
+    if ((settings->pShot->nLookAtKind == CAMPOINT_BALL
+         || settings->pShot->nLookAtKind == CAMPOINT_BALL_GROUND)
+        && GameEffects_BallUpdatesThisFrame(ePlayerID) < 1) {
         return 1;
     }
-    if (pScript->pNextShot == NULL || pScript->nInterpType == CAMINTERP_CUT) {
+    if (settings->pNextShot == NULL || settings->nInterpType == CAMINTERP_CUT) {
         return 0;
     }
-    if ((pScript->pNextShot->nLookAtKind == CAMPOINT_BALL
-         || pScript->pNextShot->nLookAtKind == CAMPOINT_BALL_GROUND)
-        && GameEffects_BallUpdatesThisFrame(nPlayer) < 1) {
+    if ((settings->pNextShot->nLookAtKind == CAMPOINT_BALL
+         || settings->pNextShot->nLookAtKind == CAMPOINT_BALL_GROUND)
+        && GameEffects_BallUpdatesThisFrame(ePlayerID) < 1) {
         return 1;
     }
     return 0;
 }
 
-// The camera at pCam is in the way: inside an object, or (with the flagstick in) close to the pin
-// and not far above it (the tuning's fFlagClearDist, fFlagClearHeight).
-static u8 CamScript_CheckObstructedCamera(f32* pCam, int nPlayer) {
-    f32 vDiff[4];
-    int nPin = Game_CurrentPinSet();
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    u8 bBlocked;
-    f32 fDist;
+// Whether the camera is in a bad spot: at a course object or, with the flagstick in, close to the pin and
+// not far above it (the tuning's fFlagClearDist and fFlagClearHeight).
+static u8 CamScript_CheckObstructedCamera(f32* cameraOrigin, int ePlayerID) {
+    f32 camToCup[4];
+    int currentPin = Game_CurrentPinSet();
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    u8 obstructed;
+    f32 camToCupDist;
 
-    if (pCourse == NULL) return 0;
-    bBlocked = Ter_CheckObjectAndHazardObstruction(pCam, 0.0f, 1, 0, 0.0f, 0, 0.0f);
-    if (!bBlocked
-        && !ViewController_GetIndexedViewController(gPlayers[nPlayer].viewControllerID[0])->bFlagOut) {
-        LLMath_Subtract3(pCam, &pCourse->pin[nPin].x, vDiff);
-        vDiff[1] = 0.0f;
-        fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-        fDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
-        if (fDist < gpCamTuning->fFlagClearDist
-            && pCam[1] - pCourse->pin[nPin].y < gpCamTuning->fFlagClearHeight) {
-            bBlocked = 1;
+    if (pTerrainGameData == NULL) return 0;
+    obstructed = Ter_CheckObjectAndHazardObstruction(cameraOrigin, 0.0f, 1, 0, 0.0f, 0, 0.0f);
+    if (!obstructed
+        && !ViewController_GetIndexedViewController(gPlayers[ePlayerID].viewControllerID[0])->bFlagOut) {
+        LLMath_Subtract3(cameraOrigin, &pTerrainGameData->pin[currentPin].x, camToCup);
+        camToCup[1] = 0.0f;
+        camToCupDist = Math_Sqrt(LLMath_LengthSquared3(camToCup));
+        camToCupDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
+        if (camToCupDist < gpCamTuning->fFlagClearDist
+            && cameraOrigin[1] - pTerrainGameData->pin[currentPin].y < gpCamTuning->fFlagClearHeight) {
+            obstructed = 1;
         }
     }
-    return bBlocked;
+    return obstructed;
 }
 
-// Puts the camera back on the fairway (CamScript_PutBackOnFairway) when the script asks for it
-// (bNoGround), or, once the camera has run the tuning's fOutOfBoundsDelay (or b) and the move is
-// past half way (fScriptTime), when the camera has left the hole's outline
-// (PlaceBall_GetPlaceBallNetwork) while the ball's next step stays inside it. Only for a next shot
-// (or, without one, a current shot) of nStateType 4, and not while GolfCamera_IsFreezeTimeActive
-// holds.
-static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                       CameraChainLink* pSaved, f32* pPrev, u8 b) {
-    f32 vNext[4];
-    TNetwork* pNet;
-    u8 bEarly = 0;
+// Puts the camera back on the fairway (CamScript_PutBackOnFairway) when there is no ground under it
+// (bNoGround), or when it is outside the hole's placement outline (PlaceBall_GetPlaceBallNetwork) and the
+// ball is not heading across that outline. The outline counts only on the script's first frame
+// (snapToScript) or once the camera has run the tuning's fOutOfBoundsDelay and the script half a second.
+// Only for a ball-flight shot (the next one when there is one), and not while time is frozen for a camera
+// (GolfCamera_IsFreezeTimeActive).
+static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                       int ePlayerID, CameraChainLink* linkStorage, f32* origPos,
+                                       u8 snapToScript) {
+    f32 endPoint[4];
+    TNetwork* network;
+    u8 quickCut = 0;
 
     if (Ter_GetTGD() == NULL) return;
-    if (!b && pScript->fCamTime < gpCamTuning->fOutOfBoundsDelay) {
-        bEarly = 1;
+    if (!snapToScript && settings->fCamTime < gpCamTuning->fOutOfBoundsDelay) {
+        quickCut = 1;  // too early to leave the shot
     }
     if (GolfCamera_IsFreezeTimeActive()) return;
-    if (pScript->pShot != NULL) {
-        if (pScript->pNextShot != NULL) {
-            if (pScript->pNextShot->nStateType != CAMSTATE_BALL_FLIGHT) return;
-        } else if (pScript->pShot->nStateType != CAMSTATE_BALL_FLIGHT) {
+    if (settings->pShot != NULL) {
+        if (settings->pNextShot != NULL) {
+            if (settings->pNextShot->nStateType != CAMSTATE_BALL_FLIGHT) return;
+        } else if (settings->pShot->nStateType != CAMSTATE_BALL_FLIGHT) {
             return;
         }
     }
-    if (!bEarly && (b || pScript->fScriptTime > 0.5f)) {
-        pNet = PlaceBall_GetPlaceBallNetwork();
-        if (pNet != NULL && wn_PnPoly(pCam, pNet, pNet->nNumNodes) == 0) {
-            LLMath_Add3(gPlayers[nPlayer].ball.vVel, gPlayers[nPlayer].ball.vPos, vNext);
-            if (!Network_RayNetworkDoesIntersect(gPlayers[nPlayer].ball.vPos, vNext, pNet, pNet->nNumNodes)) {
-                CamScript_PutBackOnFairway(pScript, pCam, pSub, nPlayer, pSaved, pPrev);
+    if (!quickCut && (snapToScript || settings->fScriptTime > 0.5f)) {
+        network = PlaceBall_GetPlaceBallNetwork();
+        if (network != NULL && wn_PnPoly(cameraOrigin, network, network->nNumNodes) == 0) {
+            LLMath_Add3(gPlayers[ePlayerID].ball.vVel, gPlayers[ePlayerID].ball.vPos, endPoint);
+            if (!Network_RayNetworkDoesIntersect(gPlayers[ePlayerID].ball.vPos, endPoint, network,
+                                                 network->nNumNodes)) {
+                CamScript_PutBackOnFairway(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos);
             }
         }
     }
-    if (pScript->bNoGround) {
-        CamScript_PutBackOnFairway(pScript, pCam, pSub, nPlayer, pSaved, pPrev);
+    if (settings->bNoGround) {
+        CamScript_PutBackOnFairway(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos);
     }
 }
 
-// A spot for the camera on the fairway: of the AI targets nearest the ball, nearest the player's
-// target and 3 past the pin (as seen from Player.Pos), taken nearest the ball first, the first
-// whose level direction to the ball is far enough from the camera's (pSub to the ball); else the
-// target nearest the point halfway from tee 0 to the pin. Kept at least 2 from the pin, raised the
-// tuning's fFairwayCamHeight over the ground there into pOut (not when there is no ground); the
-// ground height goes to *pHeight when it is not NULL.
-void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut, f32* pCam, int nPlayer,
-                                     CameraChainLink* pShot, f32* pSub, f32* pHeight) {
-    f32 vNearBall[4];
-    f32 vNearTarget[4];
-    f32 vPastPin[4];
-    f32 vSpot[4];
-    f32 vCamDir[4];
-    f32 vDir[4];
-    f32 vHalf[4];
-    f32 vFirst[4];
-    f32 vSecond[4];
-    f32 vThird[4];
-    f32 vDiff[4];
-    u8 bFound = 0;
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
+// Finds the camera a spot on the fairway. The choices are the AI target nearest the ball, the one nearest
+// the player's target and a spot 3 past the pin (as seen from Player.Pos). The one nearest the ball comes
+// first; the first that sees the ball from a direction different enough from origCamPos's (the tuning's
+// fFairwaySpotMaxDot) is taken, else the AI target nearest the point halfway from the first tee to the pin.
+// A spot within 2 of the pin is moved to 2 behind it, as seen from the ball. terrainHeight (unless NULL)
+// gets the ground height there, and cameraOrigin the spot at the tuning's fFairwayCamHeight over it; where
+// there is no ground cameraOrigin stays as it is. settings, lookAt and linkStorage are not read.
+void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                     int ePlayerID, CameraChainLink* linkStorage, f32* origCamPos,
+                                     f32* terrainHeight) {
+    f32 ballCamLocation[4];
+    f32 targetCamLocation[4];
+    f32 pinCamLocation[4];
+    f32 newCamLocation[4];
+    f32 camLookDir[4];
+    f32 newCamLookDir[4];
+    f32 teeToPin[4];
+    f32 firstChoiceCamPos[4];
+    f32 secondChoiceCamPos[4];
+    f32 thirdChoiceCamPos[4];
+    f32 camToBall[4];
+    u8 goodSpotFound = 0;
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
     f32* pPin;
-    int nPin;
-    f32 fBall;
-    f32 fTarget;
-    f32 fPin;
-    f32 fHeight;
+    int currentCup;
+    f32 ballCamDist;
+    f32 targetCamDist;
+    f32 pinCamDist;
+    f32 fGroundHeight;
 
-    if (pCourse == NULL) return;
-    nPin = Game_CurrentPinSet();
-    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, pSub, vCamDir);
-    vCamDir[1] = 0.0f;
-    if (0.0f != vCamDir[0] || 0.0f != vCamDir[1] || 0.0f != vCamDir[2]) {
-        LLMath_Normalize3(vCamDir, vCamDir);
+    if (pTerrainGameData == NULL) return;
+    currentCup = Game_CurrentPinSet();
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, origCamPos, camLookDir);
+    camLookDir[1] = 0.0f;
+    if (0.0f != camLookDir[0] || 0.0f != camLookDir[1] || 0.0f != camLookDir[2]) {
+        LLMath_Normalize3(camLookDir, camLookDir);
     }
-    CamScript_GetNearestAIPoint(gPlayers[nPlayer].ball.vPos, vNearBall);
-    CamScript_GetNearestAIPoint(gPlayers[nPlayer].targetPos, vNearTarget);
-    pPin = &pCourse->pin[nPin].x;
-    LLMath_Subtract3(pPin, gPlayers[nPlayer].Pos, vPastPin);
-    vSpot[1] = 0.0f;    // the direction past the pin is not levelled
-    if (0.0f != vPastPin[0] || 0.0f != vPastPin[1] || 0.0f != vPastPin[2]) {
-        LLMath_Normalize3(vPastPin, vPastPin);
+    CamScript_GetNearestAIPoint(gPlayers[ePlayerID].ball.vPos, ballCamLocation);
+    CamScript_GetNearestAIPoint(gPlayers[ePlayerID].targetPos, targetCamLocation);
+    pPin = &pTerrainGameData->pin[currentCup].x;
+    LLMath_Subtract3(pPin, gPlayers[ePlayerID].Pos, pinCamLocation);
+    newCamLocation[1] = 0.0f;
+    if (0.0f != pinCamLocation[0] || 0.0f != pinCamLocation[1] || 0.0f != pinCamLocation[2]) {
+        LLMath_Normalize3(pinCamLocation, pinCamLocation);
     }
-    Vec3_Scale(3.0f, vPastPin, vPastPin);
-    LLMath_Add3(pPin, vPastPin, vPastPin);
+    Vec3_Scale(3.0f, pinCamLocation, pinCamLocation);
+    LLMath_Add3(pPin, pinCamLocation, pinCamLocation);
 
-    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vNearBall, vDiff);
-    vDiff[1] = 0.0f;
-    fBall = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vNearTarget, vDiff);
-    vDiff[1] = 0.0f;
-    fTarget = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vPastPin, vDiff);
-    vDiff[1] = 0.0f;
-    fPin = Math_Sqrt(LLMath_LengthSquared3(vDiff));
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, ballCamLocation, camToBall);
+    camToBall[1] = 0.0f;
+    ballCamDist = Math_Sqrt(LLMath_LengthSquared3(camToBall));
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, targetCamLocation, camToBall);
+    camToBall[1] = 0.0f;
+    targetCamDist = Math_Sqrt(LLMath_LengthSquared3(camToBall));
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, pinCamLocation, camToBall);
+    camToBall[1] = 0.0f;
+    pinCamDist = Math_Sqrt(LLMath_LengthSquared3(camToBall));
     // the three spots in order of their distance from the ball
-    if (fBall <= fTarget) {
-        if (fBall <= fPin) {
-            vec4flt_Copy3(vNearBall, vFirst);
-            if (fPin <= fTarget) {
-                vec4flt_Copy3(vPastPin, vSecond);
-                vec4flt_Copy3(vNearTarget, vThird);
+    if (ballCamDist <= targetCamDist) {
+        if (ballCamDist <= pinCamDist) {
+            vec4flt_Copy3(ballCamLocation, firstChoiceCamPos);
+            if (pinCamDist <= targetCamDist) {
+                vec4flt_Copy3(pinCamLocation, secondChoiceCamPos);
+                vec4flt_Copy3(targetCamLocation, thirdChoiceCamPos);
             } else {
-                vec4flt_Copy3(vNearTarget, vSecond);
-                vec4flt_Copy3(vPastPin, vThird);
+                vec4flt_Copy3(targetCamLocation, secondChoiceCamPos);
+                vec4flt_Copy3(pinCamLocation, thirdChoiceCamPos);
             }
         } else {
-            vec4flt_Copy3(vPastPin, vFirst);
-            vec4flt_Copy3(vNearBall, vSecond);
-            vec4flt_Copy3(vNearTarget, vThird);
+            vec4flt_Copy3(pinCamLocation, firstChoiceCamPos);
+            vec4flt_Copy3(ballCamLocation, secondChoiceCamPos);
+            vec4flt_Copy3(targetCamLocation, thirdChoiceCamPos);
         }
-    } else if (fBall <= fPin) {
-        vec4flt_Copy3(vNearTarget, vFirst);
-        vec4flt_Copy3(vNearBall, vSecond);
-        vec4flt_Copy3(vPastPin, vThird);
-    } else if (fPin <= fTarget) {
-        vec4flt_Copy3(vPastPin, vFirst);
-        vec4flt_Copy3(vNearTarget, vSecond);
-        vec4flt_Copy3(vNearBall, vThird);
+    } else if (ballCamDist <= pinCamDist) {
+        vec4flt_Copy3(targetCamLocation, firstChoiceCamPos);
+        vec4flt_Copy3(ballCamLocation, secondChoiceCamPos);
+        vec4flt_Copy3(pinCamLocation, thirdChoiceCamPos);
+    } else if (pinCamDist <= targetCamDist) {
+        vec4flt_Copy3(pinCamLocation, firstChoiceCamPos);
+        vec4flt_Copy3(targetCamLocation, secondChoiceCamPos);
+        vec4flt_Copy3(ballCamLocation, thirdChoiceCamPos);
     } else {
-        vec4flt_Copy3(vNearTarget, vFirst);
-        vec4flt_Copy3(vPastPin, vSecond);
-        vec4flt_Copy3(vNearBall, vThird);
+        vec4flt_Copy3(targetCamLocation, firstChoiceCamPos);
+        vec4flt_Copy3(pinCamLocation, secondChoiceCamPos);
+        vec4flt_Copy3(ballCamLocation, thirdChoiceCamPos);
     }
 
-    vec4flt_Copy3(vFirst, vSpot);
-    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
-    vDir[1] = 0.0f;
-    if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
-        LLMath_Normalize3(vDir, vDir);
+    vec4flt_Copy3(firstChoiceCamPos, newCamLocation);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, newCamLocation, newCamLookDir);
+    newCamLookDir[1] = 0.0f;
+    if (0.0f != newCamLookDir[0] || 0.0f != newCamLookDir[1] || 0.0f != newCamLookDir[2]) {
+        LLMath_Normalize3(newCamLookDir, newCamLookDir);
     }
-    if (LLMath_DotProduct3(vDir, vCamDir) < gpCamTuning->fFairwaySpotMaxDot) {
-        bFound = 1;
+    if (LLMath_DotProduct3(newCamLookDir, camLookDir) < gpCamTuning->fFairwaySpotMaxDot) {
+        goodSpotFound = 1;
     }
-    if (!bFound) {
-        vec4flt_Copy3(vSecond, vSpot);
-        LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
-        vDir[1] = 0.0f;
-        if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
-            LLMath_Normalize3(vDir, vDir);
+    if (!goodSpotFound) {
+        vec4flt_Copy3(secondChoiceCamPos, newCamLocation);
+        LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, newCamLocation, newCamLookDir);
+        newCamLookDir[1] = 0.0f;
+        if (0.0f != newCamLookDir[0] || 0.0f != newCamLookDir[1] || 0.0f != newCamLookDir[2]) {
+            LLMath_Normalize3(newCamLookDir, newCamLookDir);
         }
-        if (LLMath_DotProduct3(vDir, vCamDir) < gpCamTuning->fFairwaySpotMaxDot) {
-            bFound = 1;
-        }
-    }
-    if (!bFound) {
-        vec4flt_Copy3(vThird, vSpot);
-        LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, vSpot, vDir);
-        vDir[1] = 0.0f;
-        if (0.0f != vDir[0] || 0.0f != vDir[1] || 0.0f != vDir[2]) {
-            LLMath_Normalize3(vDir, vDir);
-        }
-        if (LLMath_DotProduct3(vDir, vCamDir) < gpCamTuning->fFairwaySpotMaxDot) {
-            bFound = 1;
+        if (LLMath_DotProduct3(newCamLookDir, camLookDir) < gpCamTuning->fFairwaySpotMaxDot) {
+            goodSpotFound = 1;
         }
     }
-    if (!bFound) {
-        LLMath_Subtract3(pPin, &pCourse->tee[0].x, vHalf);
-        Vec3_Scale(0.5f, vHalf, vHalf);
-        LLMath_Add3(&pCourse->tee[0].x, vHalf, vHalf);
-        CamScript_GetNearestAIPoint(vHalf, vSpot);
-    }
-    LLMath_Subtract3(pPin, vSpot, vPastPin);
-    vPastPin[1] = 0.0f;
-    if ((f32)Math_Sqrt(LLMath_LengthSquared3(vPastPin)) < 2.0f) {
-        LLMath_Subtract3(pPin, gPlayers[nPlayer].ball.vPos, vNearBall);
-        vNearBall[1] = 0.0f;
-        if (0.0f != vNearBall[0] || 0.0f != vNearBall[1] || 0.0f != vNearBall[2]) {
-            LLMath_Normalize3(vNearBall, vNearBall);
+    if (!goodSpotFound) {
+        vec4flt_Copy3(thirdChoiceCamPos, newCamLocation);
+        LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, newCamLocation, newCamLookDir);
+        newCamLookDir[1] = 0.0f;
+        if (0.0f != newCamLookDir[0] || 0.0f != newCamLookDir[1] || 0.0f != newCamLookDir[2]) {
+            LLMath_Normalize3(newCamLookDir, newCamLookDir);
         }
-        Vec3_Scale(2.0f, vNearBall, vNearBall);
-        LLMath_Add3(pPin, vNearBall, vSpot);
+        if (LLMath_DotProduct3(newCamLookDir, camLookDir) < gpCamTuning->fFairwaySpotMaxDot) {
+            goodSpotFound = 1;
+        }
     }
-    fHeight = CamScript_GuessBestPlayableHeight(vSpot, NULL);
-    if (pHeight != NULL) {
-        *pHeight = fHeight;
+    if (!goodSpotFound) {
+        LLMath_Subtract3(pPin, &pTerrainGameData->tee[0].x, teeToPin);
+        Vec3_Scale(0.5f, teeToPin, teeToPin);
+        LLMath_Add3(&pTerrainGameData->tee[0].x, teeToPin, teeToPin);
+        CamScript_GetNearestAIPoint(teeToPin, newCamLocation);
     }
-    if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
-        vSpot[1] = fHeight + gpCamTuning->fFairwayCamHeight;
-        LLMath_CopyVec(vSpot, pOut);
+    LLMath_Subtract3(pPin, newCamLocation, pinCamLocation);
+    pinCamLocation[1] = 0.0f;
+    if ((f32)Math_Sqrt(LLMath_LengthSquared3(pinCamLocation)) < 2.0f) {
+        LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.vPos, ballCamLocation);
+        ballCamLocation[1] = 0.0f;
+        if (0.0f != ballCamLocation[0] || 0.0f != ballCamLocation[1] || 0.0f != ballCamLocation[2]) {
+            LLMath_Normalize3(ballCamLocation, ballCamLocation);
+        }
+        Vec3_Scale(2.0f, ballCamLocation, ballCamLocation);
+        LLMath_Add3(pPin, ballCamLocation, newCamLocation);
+    }
+    fGroundHeight = CamScript_GuessBestPlayableHeight(newCamLocation, NULL);
+    if (terrainHeight != NULL) {
+        *terrainHeight = fGroundHeight;
+    }
+    if (!(fGroundHeight < TER_MIN_GROUND_HEIGHT)) {
+        newCamLocation[1] = fGroundHeight + gpCamTuning->fFairwayCamHeight;
+        LLMath_CopyVec(newCamLocation, cameraOrigin);
     }
 }
 
-// With the flagstick in and no fairway fix running (bFairwayFix), a camera close to the pin (level
-// distance times the lens's fFovScale under the tuning's fFlagClearDist) is raised towards
-// fFlagClearHeight above it, more the closer it is.
-static void CamScript_CheckFlagCollision(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                         CameraChainLink* pSaved, f32* pPrev) {
-    f32 vDiff[4];
-    int nPin = Game_CurrentPinSet();
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    f32 fDist;
-    f32 fAbove;
+// Raises a camera close to the pin (the level distance, scaled by the lens, under the tuning's
+// fFlagClearDist) towards fFlagClearHeight above it, more the closer it is. Not with the flagstick out or
+// during a fairway fix.
+static void CamScript_CheckFlagCollision(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                         int ePlayerID, CameraChainLink* scriptStorage, f32* origCamPos) {
+    f32 camToCup[4];
+    int currentPin = Game_CurrentPinSet();
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    f32 camToCupDist;
+    f32 fHeightAboveCup;
 
-    if (pCourse == NULL) return;
-    if (pScript->bFairwayFix) return;
-    if (ViewController_GetIndexedViewController(gPlayers[nPlayer].viewControllerID[0])->bFlagOut) return;
-    LLMath_Subtract3(pCam, &pCourse->pin[nPin].x, vDiff);
-    vDiff[1] = 0.0f;
-    fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
-    fDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
-    if (fDist < gpCamTuning->fFlagClearDist) {
-        if (pCam[1] - pCourse->pin[nPin].y < gpCamTuning->fFlagClearHeight) {
-            fAbove = pCam[1] - pCourse->pin[nPin].y;
-            pCam[1] += (gpCamTuning->fFlagClearHeight - fAbove)
-                    * (1.0f - fDist / gpCamTuning->fFlagClearDist);
+    if (pTerrainGameData == NULL) return;
+    if (settings->bFairwayFix) return;
+    if (ViewController_GetIndexedViewController(gPlayers[ePlayerID].viewControllerID[0])->bFlagOut) return;
+    LLMath_Subtract3(cameraOrigin, &pTerrainGameData->pin[currentPin].x, camToCup);
+    camToCup[1] = 0.0f;
+    camToCupDist = Math_Sqrt(LLMath_LengthSquared3(camToCup));
+    camToCupDist *= Camera_GetLensFovScale(Camera_GetCurrentLens());
+    if (camToCupDist < gpCamTuning->fFlagClearDist) {
+        if (cameraOrigin[1] - pTerrainGameData->pin[currentPin].y < gpCamTuning->fFlagClearHeight) {
+            fHeightAboveCup = cameraOrigin[1] - pTerrainGameData->pin[currentPin].y;
+            cameraOrigin[1] += (gpCamTuning->fFlagClearHeight - fHeightAboveCup)
+                    * (1.0f - camToCupDist / gpCamTuning->fFlagClearDist);
         }
     }
 }
 
-// Moves the camera to a spot on the fairway (CamScript_GetCameraOnFairwayPos) and makes pShot a still
-// shot there, recorded from the camera (CameraScript_RecordCurrentCam): it looks at the ball
-// (CAMPOINT_BALL) at the tuning's field of view fFairwayCamFov, at least the tuning's
-// fFairwayCamHeight over the ground (fMinHeight; fMaxHeight 1000), with no shake (fShakeAmount), depth
-// of field (fDepthOfField) or blur (fBlur, fScreenShake). The script cuts to it (blend 5) with the
-// ground height fGroundHeight at the spot (the course's floor at least) and marks the fairway fix
-// (bFairwayFix); the lens takes the new field of view at once.
-void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                CameraChainLink* pShot, f32* pPrev) {
-    f32 fHeight;
-    f32 fFov;
+// Cuts the script to a still shot from a spot on the fairway (CamScript_GetCameraOnFairwayPos), made in
+// linkStorage: it looks at the ball with the tuning's field of view fFairwayCamFov, at normal speed, with
+// no shake, depth of field or blur. The script's fGroundHeight is the ground there, at least the course's
+// floor, and bFairwayFix marks the fairway fix. The lens takes the new field of view at once.
+void CamScript_PutBackOnFairway(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                int ePlayerID, CameraChainLink* linkStorage, f32* origCamPos) {
+    f32 terrainHeight;
+    f32 fFieldOfView;
 
-    CamScript_GetCameraOnFairwayPos(pScript, pCam, pSub, nPlayer, pShot, pPrev, &fHeight);
-    CameraScript_RecordCurrentCam(pShot, pCam, pSub, nPlayer, pScript, 0);
-    pScript->pShot = pShot;
-    pScript->pNextShot = NULL;
-    pScript->fCamTime = 0.0f;
-    pScript->pShot->nLookAtKind = CAMPOINT_BALL;
-    pScript->pShot->fMinHeight = gpCamTuning->fFairwayCamHeight;
-    pScript->pShot->fMaxHeight = 1000.0f;
-    pScript->pShot->fLength = 2.0f;
-    pScript->pShot->fBlur = 0.0f;
-    pScript->pShot->fScreenShake = 0.0f;
-    pScript->pShot->fDepthOfField = 0.0f;
-    pScript->pShot->nTimeMode = SHOTTIME_NORMAL;
-    pScript->pShot->nHeightRef = CAMHEIGHT_NONE;
-    pScript->pShot->fShakeAmount = 0.0f;
-    pScript->pShot->fFovStart = gpCamTuning->fFairwayCamFov;
-    pScript->pShot->fFovEnd = pScript->pShot->fFovStart;
-    pScript->nTimeTrigger = CAMEVENT_NONE;
-    pScript->fGroundHeight = fHeight;
-    if (pScript->fGroundHeight < TER_MIN_GROUND_HEIGHT || pScript->fGroundHeight < Ter_GetTGD()->fFloor) {
-        pScript->fGroundHeight = Ter_GetTGD()->fFloor;
+    CamScript_GetCameraOnFairwayPos(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origCamPos,
+                                    &terrainHeight);
+    CameraScript_RecordCurrentCam(linkStorage, cameraOrigin, lookAt, ePlayerID, settings, 0);
+    settings->pShot = linkStorage;
+    settings->pNextShot = NULL;
+    settings->fCamTime = 0.0f;
+    settings->pShot->nLookAtKind = CAMPOINT_BALL;
+    settings->pShot->fMinHeight = gpCamTuning->fFairwayCamHeight;
+    settings->pShot->fMaxHeight = 1000.0f;
+    settings->pShot->fLength = 2.0f;
+    settings->pShot->fBlur = 0.0f;
+    settings->pShot->fScreenShake = 0.0f;
+    settings->pShot->fDepthOfField = 0.0f;
+    settings->pShot->nTimeMode = SHOTTIME_NORMAL;
+    settings->pShot->nHeightRef = CAMHEIGHT_NONE;
+    settings->pShot->fShakeAmount = 0.0f;
+    settings->pShot->fFovStart = gpCamTuning->fFairwayCamFov;
+    settings->pShot->fFovEnd = settings->pShot->fFovStart;
+    settings->nTimeTrigger = CAMEVENT_NONE;
+    settings->fGroundHeight = terrainHeight;
+    if (settings->fGroundHeight < TER_MIN_GROUND_HEIGHT || settings->fGroundHeight < Ter_GetTGD()->fFloor) {
+        settings->fGroundHeight = Ter_GetTGD()->fFloor;
     }
-    CameraScript_InterpToNewScript(pScript, pShot, nPlayer, pCam, pSub, CAMINTERP_CUT, 0.0f, 100.0f,
-                                   CAMEVENT_NONE,
-                                   0.0f);
-    CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pSub, pCam, pScript, pPrev, 0.0f);
-    fFov = pScript->pShot->fFovStart + GameEffects_FieldOfViewChange();
+    CameraScript_InterpToNewScript(settings, linkStorage, ePlayerID, cameraOrigin, lookAt, CAMINTERP_CUT,
+                                   0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
+    CamScript_GetLookAtPoint(settings->pShot, ePlayerID, lookAt, cameraOrigin, settings, origCamPos, 0.0f);
+    fFieldOfView = settings->pShot->fFovStart + GameEffects_FieldOfViewChange();
     CA_vSetCameraFieldOfView(
-            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])),
-                             fFov);
-    pScript->bFairwayFix = 1;
-    pScript->fCamTime = 0.001f;
+            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
+            fFieldOfView);
+    settings->bFairwayFix = 1;
+    settings->fCamTime = 0.001f;
 }
 
-// The fairway camera: narrows the current shot's field of view down to the tuning's
-// fFairwayCamMinFov (by fFairwayCamFovStep a frame), and once the camera has run
-// fFairwayCamMinTime, is at least fFairwayCamMoveDist (level) from the spot
-// CamScript_GetNearestAIPoint picks by the ball, and the ball is not heading back past it
-// (fFairwayCamMaxDot), cuts the shot to that spot (fFairwayCamHeight above the ground there) with
-// the same field of view.
-static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer) {
-    f32 vSpot[4];
-    f32 vToSpot[4];
-    f32 vFromBall[4];
-    f32 vDir[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32 vVel[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32 fFov;
-    f32 fDist;
-    f32 fDot;
-    f32 fHeight;
+// The fairway camera's frame: narrows the current shot's field of view by the tuning's fFairwayCamFovStep,
+// down to fFairwayCamMinFov. Once the camera has run fFairwayCamMinTime it cuts to the AI target nearest
+// the ball, fFairwayCamHeight over the ground there, with the same field of view: but only when that is at
+// least fFairwayCamMoveDist away on the level and the ball is not coming towards the camera
+// (fFairwayCamMaxDot).
+static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                       int ePlayerID) {
+    f32 newCamLocation[4];
+    f32 origToNew[4];
+    f32 ballToCam[4];
+    f32 ballToCamNormalized[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 ballVelocityNormalized[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 oldFOV;
+    f32 camDist;
+    f32 dotP;
+    f32 fGroundHeight;
 
-    if (pScript->pShot != NULL && pScript->pShot->fFovStart > gpCamTuning->fFairwayCamMinFov) {
-        pScript->pShot->fFovStart -= gpCamTuning->fFairwayCamFovStep;
-        pScript->pShot->fFovEnd = pScript->pShot->fFovStart;
+    if (settings->pShot != NULL && settings->pShot->fFovStart > gpCamTuning->fFairwayCamMinFov) {
+        settings->pShot->fFovStart -= gpCamTuning->fFairwayCamFovStep;
+        settings->pShot->fFovEnd = settings->pShot->fFovStart;
     }
-    if (pScript->fCamTime > gpCamTuning->fFairwayCamMinTime) {
-        fFov = pScript->pShot->fFovStart;
-        CamScript_GetNearestAIPoint(gPlayers[nPlayer].ball.vPos, vSpot);
-        LLMath_Subtract3(pCam, vSpot, vToSpot);
-        vToSpot[1] = 0.0f;
-        fDist = Math_Sqrt(LLMath_LengthSquared3(vToSpot));
-        LLMath_Subtract3(pCam, gPlayers[nPlayer].ball.vPos, vFromBall);
-        vFromBall[1] = 0.0f;
-        if (0.0f != vFromBall[0] || 0.0f != vFromBall[1] || 0.0f != vFromBall[2]) {
-            LLMath_Normalize3(vFromBall, vDir);
+    if (settings->fCamTime > gpCamTuning->fFairwayCamMinTime) {
+        oldFOV = settings->pShot->fFovStart;
+        CamScript_GetNearestAIPoint(gPlayers[ePlayerID].ball.vPos, newCamLocation);
+        LLMath_Subtract3(cameraOrigin, newCamLocation, origToNew);
+        origToNew[1] = 0.0f;
+        camDist = Math_Sqrt(LLMath_LengthSquared3(origToNew));
+        LLMath_Subtract3(cameraOrigin, gPlayers[ePlayerID].ball.vPos, ballToCam);
+        ballToCam[1] = 0.0f;
+        if (0.0f != ballToCam[0] || 0.0f != ballToCam[1] || 0.0f != ballToCam[2]) {
+            LLMath_Normalize3(ballToCam, ballToCamNormalized);
         } else {
-            vDir[0] = 0.0f;
-            vDir[1] = 0.0f;
-            vDir[2] = 0.0f;
+            ballToCamNormalized[0] = 0.0f;
+            ballToCamNormalized[1] = 0.0f;
+            ballToCamNormalized[2] = 0.0f;
         }
-        vec4flt_Copy3(gPlayers[nPlayer].ball.vVel, vVel);
-        vVel[1] = 0.0f;
-        if (0.0f != vVel[0] || 0.0f != vVel[1] || 0.0f != vVel[2]) {
-            LLMath_Normalize3(vVel, vVel);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, ballVelocityNormalized);
+        ballVelocityNormalized[1] = 0.0f;
+        if (0.0f != ballVelocityNormalized[0] || 0.0f != ballVelocityNormalized[1]
+            || 0.0f != ballVelocityNormalized[2]) {
+            LLMath_Normalize3(ballVelocityNormalized, ballVelocityNormalized);
         }
-        fDot = LLMath_DotProduct3(vDir, vVel);
-        if (fDist < gpCamTuning->fFairwayCamMoveDist) return;
-        if (fDot > gpCamTuning->fFairwayCamMaxDot) return;
-        fHeight = CamScript_GuessBestPlayableHeight(vSpot, NULL);
-        if (!(fHeight < TER_MIN_GROUND_HEIGHT) && pScript->pShot != NULL) {
-            vec4flt_Copy3(vSpot, pScript->pShot->vPos);
-            pScript->pShot->vPos[1] = fHeight + gpCamTuning->fFairwayCamHeight;
-            pScript->pShot->fFovStart = fFov;
-            pScript->pShot->fFovEnd = pScript->pShot->fFovStart;
-            CameraScript_InterpToNewScript(pScript, pScript->pShot, nPlayer, pCam, pSub, CAMINTERP_CUT, 0.0f,
-                                           100.0f, CAMEVENT_NONE, 0.0f);
-            vec4flt_Copy3(pScript->pShot->vPos, pCam);
-            CamScript_GetLookAtPoint(pScript->pShot, nPlayer, pSub, pCam, pScript, pCam, 0.0f);
+        dotP = LLMath_DotProduct3(ballToCamNormalized, ballVelocityNormalized);
+        if (camDist < gpCamTuning->fFairwayCamMoveDist) return;
+        if (dotP > gpCamTuning->fFairwayCamMaxDot) return;
+        fGroundHeight = CamScript_GuessBestPlayableHeight(newCamLocation, NULL);
+        if (!(fGroundHeight < TER_MIN_GROUND_HEIGHT) && settings->pShot != NULL) {
+            vec4flt_Copy3(newCamLocation, settings->pShot->vPos);
+            settings->pShot->vPos[1] = fGroundHeight + gpCamTuning->fFairwayCamHeight;
+            settings->pShot->fFovStart = oldFOV;
+            settings->pShot->fFovEnd = settings->pShot->fFovStart;
+            CameraScript_InterpToNewScript(settings, settings->pShot, ePlayerID, cameraOrigin, lookAt,
+                                           CAMINTERP_CUT, 0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
+            vec4flt_Copy3(settings->pShot->vPos, cameraOrigin);
+            CamScript_GetLookAtPoint(settings->pShot, ePlayerID, lookAt, cameraOrigin, settings,
+                                     cameraOrigin, 0.0f);
         }
     }
 }
 
-// The AI target point nearest pPos (AI_FindNearestTarget) into pOut; the hole's current pin when there
-// is none. Nothing without a course.
-static void CamScript_GetNearestAIPoint(f32* pPos, f32* pOut) {
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
+// The AI target nearest fromVec (AI_FindNearestTarget), into point; the hole's current pin when there is
+// none. Nothing without a course.
+static void CamScript_GetNearestAIPoint(f32* fromVec, f32* point) {
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
 
-    if (pCourse != NULL && AI_FindNearestTarget(pPos, pOut) < 0) {
-        int nPin = Game_CurrentPinSet();
+    if (pTerrainGameData != NULL && AI_FindNearestTarget(fromVec, point) < 0) {
+        int currentCup = Game_CurrentPinSet();
 
-        vec4flt_Copy3(&pCourse->pin[nPin].x, pOut);
+        vec4flt_Copy3(&pTerrainGameData->pin[currentCup].x, point);
     }
 }
 
-// The height of the ground the camera would stand on at pPos (0 with no course, TER_NO_GROUND with
-// no ground at all), and its surface in ppSurface. From the top down (starting just above the
-// highest layer), it takes the first standing surface (CamScript_PlayableSurface) with a gap of
-// more than the tuning's fPlayableHeadroom above it; a layer under another kind of surface (water,
-// say) starts a region whose top counts unless a standing surface is found below it.
-// SURFACE_CAMERA_PASSES and, on hole 3 of Skillz, anything above 10 are passed over; there a
-// region's lower standing surface wins.
-f32 CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurface) {
-    f32 vPos[4];
-    const TGD_MaterialInfo* aSurfaces[20];
-    f32 aHeights[20];
-    u8 bRegion = 0;
-    int nLower = -1;
-    TGD_TerrainInfo* pCourse;
-    u32 nHeights;
-    u32 i;
-    int nIdx;
-    int nTop;
-    int j;
-    f32 fCeiling;
-    f32 fBest;
-    f32 fTop;
-    f32 fLower;
-    f32 fLast = 10000000.0f;
+// The height of the ground the camera would stand on at pos, and its surface in pMaterialInfo unless that
+// is NULL; 0 with no course, TER_NO_GROUND with no ground at all. From the top layer down it takes the
+// first ground to stand on (CamScript_PlayableSurface) with more than the tuning's fPlayableHeadroom above
+// it. A layer of another kind is the roof of a cave until the next such layer: the last roof's height is
+// the answer when no ground to stand on is found outside one. SURFACE_CAMERA_PASSES is passed over. On hole
+// 3 of Skillz so is anything above 10, and when the search ends inside a cave its highest ground with the
+// headroom is the answer.
+f32 CamScript_GuessBestPlayableHeight(f32* pos, const TGD_MaterialInfo** pMaterialInfo) {
+    f32 testPos[4];
+    const TGD_MaterialInfo* pSurfaceInfo[20];
+    f32 fGroundHeights[20];
+    u8 insideCave = 0;
+    int iLastCaveIndex = -1;
+    TGD_TerrainInfo* pTerrainGameData;
+    u32 numLayers;
+    u32 numChecked;
+    int nextIndex;
+    int finalIndex;
+    int surfaceID;
+    int i;
+    f32 fLastHighestHeight;
+    f32 fCurrentHighestHeight;
+    f32 fHighestHeight;
+    f32 fLastCaveHeight;
+    f32 fLastHighestUsedHeight = 10000000.0f;
 
-    pCourse = Ter_GetTGD();
-    if (pCourse == NULL) return 0.0f;
-    vec4flt_Copy3(pPos, vPos);
-    nHeights = Ter_GetTerrainLayers(pCourse, vPos, aSurfaces, aHeights, 20);
-    if (nHeights == 0) return TER_NO_GROUND;
-    if (nHeights == 1) {
-        fTop = aHeights[0];
-        nTop = 0;
+    pTerrainGameData = Ter_GetTGD();
+    if (pTerrainGameData == NULL) return 0.0f;
+    vec4flt_Copy3(pos, testPos);
+    numLayers = Ter_GetTerrainLayers(pTerrainGameData, testPos, pSurfaceInfo, fGroundHeights, 20);
+    if (numLayers == 0) return TER_NO_GROUND;
+    if (numLayers == 1) {
+        fHighestHeight = fGroundHeights[0];
+        finalIndex = 0;
     } else {
-        fTop = aHeights[0];
-        nIdx = 0;
-        nTop = 0;
-        for (j = 1; j < (int)nHeights; j++) {
-            if (aHeights[j] > fTop) {
-                fTop = aHeights[j];
-                nTop = j;
-                nIdx = j;
+        fHighestHeight = fGroundHeights[0];
+        nextIndex = 0;
+        finalIndex = 0;
+        for (i = 1; i < (int)numLayers; i++) {
+            if (fGroundHeights[i] > fHighestHeight) {
+                fHighestHeight = fGroundHeights[i];
+                finalIndex = i;
+                nextIndex = i;
             }
         }
-        fCeiling = 0.1f + (fTop + gpCamTuning->fPlayableHeadroom);
-        for (i = 0; i < nHeights; i++) {
-            fBest = -10000000.0f;
-            for (j = 0; j < (int)nHeights; j++) {
-                if (aHeights[j] < fCeiling && aHeights[j] > fBest) {
-                    nIdx = j;
-                    fBest = aHeights[j];
+        fLastHighestHeight = 0.1f + (fHighestHeight + gpCamTuning->fPlayableHeadroom);
+        for (numChecked = 0; numChecked < numLayers; numChecked++) {
+            fCurrentHighestHeight = -10000000.0f;
+            for (i = 0; i < (int)numLayers; i++) {
+                if (fGroundHeights[i] < fLastHighestHeight && fGroundHeights[i] > fCurrentHighestHeight) {
+                    nextIndex = i;
+                    fCurrentHighestHeight = fGroundHeights[i];
                 }
             }
-            // fake match: the row number from the addresses as unsigned integers; pointer
-            // subtraction (or the u8* spelling) swaps two registers
-            if ((int)(((uptr)aSurfaces[nIdx] - (uptr)gSurfaceTypes) / sizeof(TGD_MaterialInfo))
-                    != SURFACE_CAMERA_PASSES
-                && !(Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2 && fBest > 10.0f)) {
-                if (CamScript_PlayableSurface(aSurfaces[nIdx])) {
-                    if (!bRegion && fLast - aHeights[nIdx] > gpCamTuning->fPlayableHeadroom) {
-                        fTop = aHeights[nIdx];
-                        nTop = nIdx;
+            // fake match: the addresses as unsigned integers, for two registers
+            surfaceID = ((uptr)pSurfaceInfo[nextIndex] - (uptr)gSurfaceTypes) / sizeof(TGD_MaterialInfo);
+            if (surfaceID != SURFACE_CAMERA_PASSES
+                && !(Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2
+                     && fCurrentHighestHeight > 10.0f)) {
+                if (CamScript_PlayableSurface(pSurfaceInfo[nextIndex])) {
+                    if (!insideCave
+                        && fLastHighestUsedHeight - fGroundHeights[nextIndex]
+                                > gpCamTuning->fPlayableHeadroom) {
+                        fHighestHeight = fGroundHeights[nextIndex];
+                        finalIndex = nextIndex;
                         break;
                     }
-                    if (fLast - aHeights[nIdx] > gpCamTuning->fPlayableHeadroom && fLower < aHeights[nIdx]) {
-                        fLower = aHeights[nIdx];
-                        nLower = nIdx;
+                    if (fLastHighestUsedHeight - fGroundHeights[nextIndex] > gpCamTuning->fPlayableHeadroom
+                        && fLastCaveHeight < fGroundHeights[nextIndex]) {
+                        fLastCaveHeight = fGroundHeights[nextIndex];
+                        iLastCaveIndex = nextIndex;
                     }
-                } else if (bRegion) {
-                    bRegion = 0;
+                } else if (insideCave) {
+                    insideCave = 0;
                 } else {
-                    fLower = -100000000.0f;
-                    fTop = aHeights[nIdx];
-                    nTop = nIdx;
-                    bRegion = 1;
-                    nLower = -1;
+                    fLastCaveHeight = -100000000.0f;
+                    fHighestHeight = fGroundHeights[nextIndex];
+                    finalIndex = nextIndex;
+                    insideCave = 1;
+                    iLastCaveIndex = -1;
                 }
-                fLast = aHeights[nIdx];
+                fLastHighestUsedHeight = fGroundHeights[nextIndex];
             }
-            fCeiling = aHeights[nIdx];
+            fLastHighestHeight = fGroundHeights[nextIndex];
         }
     }
-    if (Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2 && bRegion && nLower >= 0) {
-        nTop = nLower;
-        fTop = fLower;
+    if (Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2 && insideCave && iLastCaveIndex >= 0) {
+        finalIndex = iLastCaveIndex;
+        fHighestHeight = fLastCaveHeight;
     }
-    if (ppSurface != NULL) {
-        *ppSurface = aSurfaces[nTop];
+    if (pMaterialInfo != NULL) {
+        *pMaterialInfo = pSurfaceInfo[finalIndex];
     }
-    return fTop;
+    return fHighestHeight;
 }
 
-// The surface is ground the camera stands on: SURFCLASS_TEE_e to SURFCLASS_CUP_e but
-// SURFCLASS_OFF_LIMITS_e and SURFCLASS_OTHER_e, and SURFCLASS_CUP_GREEN_e.
-static u8 CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface) {
+// The surface is ground the camera stands on: SURFCLASS_TEE_e to SURFCLASS_CUP_e but SURFCLASS_OFF_LIMITS_e
+// and SURFCLASS_OTHER_e, and SURFCLASS_CUP_GREEN_e.
+static u8 CamScript_PlayableSurface(const TGD_MaterialInfo* pMaterialInfo) {
     u32 nClass;
 
-    if (pSurface == NULL) {
+    if (pMaterialInfo == NULL) {
         return 0;
     }
-    nClass = pSurface->lieID;
+    nClass = pMaterialInfo->lieID;
     if (nClass == SURFCLASS_OTHER_e) {
         return 0;
     }
@@ -2851,252 +2861,255 @@ static u8 CamScript_PlayableSurface(const TGD_MaterialInfo* pSurface) {
     return 0;
 }
 
-// The highest of the nCount heights that is not above fMax, or TER_NO_GROUND.
-static f32 CamScript_GetSupportingHeight(f32* pHeights, u32 nCount, f32 fMax) {
-    f32 fBest = -10000000.0f;
-    u8 bFound = 0;
+// The highest of the numHeights heights that is not above curHeight (kept in lowest), or TER_NO_GROUND.
+static f32 CamScript_GetSupportingHeight(f32* heights, u32 numHeights, f32 curHeight) {
+    f32 lowest = -10000000.0f;
+    u8 found = 0;
     u32 i;
 
-    if (nCount == 0) return TER_NO_GROUND;
-    for (i = 0; i < nCount; i++) {
-        if (pHeights[i] >= fBest && pHeights[i] <= fMax) {
-            fBest = pHeights[i];
-            bFound = 1;
+    if (numHeights == 0) return TER_NO_GROUND;
+    for (i = 0; i < numHeights; i++) {
+        if (heights[i] >= lowest && heights[i] <= curHeight) {
+            lowest = heights[i];
+            found = 1;
         }
     }
-    if (bFound) return fBest;
+    if (found) return lowest;
     return TER_NO_GROUND;
 }
 
-// The lowest of the nCount heights that is not below fMin, or TER_NO_GROUND.
-static f32 CamScript_GetCoveringHeight(f32* pHeights, u32 nCount, f32 fMin) {
-    f32 fBest = 10000000.0f;
-    u8 bFound = 0;
+// The lowest of the numHeights heights that is not below curHeight (kept in highest), or TER_NO_GROUND.
+static f32 CamScript_GetCoveringHeight(f32* heights, u32 numHeights, f32 curHeight) {
+    f32 highest = 10000000.0f;
+    u8 found = 0;
     u32 i;
 
-    if (nCount == 0) return TER_NO_GROUND;
-    for (i = 0; i < nCount; i++) {
-        if (pHeights[i] <= fBest && pHeights[i] >= fMin) {
-            fBest = pHeights[i];
-            bFound = 1;
+    if (numHeights == 0) return TER_NO_GROUND;
+    for (i = 0; i < numHeights; i++) {
+        if (heights[i] <= highest && heights[i] >= curHeight) {
+            highest = heights[i];
+            found = 1;
         }
     }
-    if (bFound) return fBest;
+    if (found) return highest;
     return TER_NO_GROUND;
 }
 
-// Keeps the camera at pNew at least fClearance above the ground under it (the highest ground below
-// it, else the lowest above). With bCheckPath, when the move from pOld crosses the ground (other
-// than the one surface CamScript_IngoreCameraCollisionSurface excuses), the ground just under or
-// over the crossing counts instead, and the answer is 1. pbFound: any ground under pNew at all
-// (none answers 1); pfGround: the ground height used; pbRaised: pNew was raised. nPlayer is not read.
-u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u8* pbFound, f32* pfGround,
-                             u8* pbRaised, f32 fClearance) {
-    f32 vHit[4];
-    f32 vNormal[4];
-    const TGD_MaterialInfo* aSurfaces[20];
-    f32 aHeights[20];
-    TGD_ObjectInstanceInfo* pObj;
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    u8 bCrossed = 0;
-    u32 nHeights;
-    u8 bHit;
-    int nSurface;
-    f32 fBelow;
-    f32 fAbove;
-    f32 fGround;
+// Keeps camPos at least lowestHeight above the ground: the highest layer at or below it, else the lowest
+// above it. With collisionTest, when the move from origCamPos crosses the ground (but not one
+// CamScript_IngoreCameraCollisionSurface lets through), the layer counts that is the lowest above the
+// crossing, else the highest below it. Returns 1 for such a crossing, and when there is no ground at camPos
+// at all. The three answers are optional (NULL): validTerrain, there is ground at camPos; terrainHeight,
+// the height that counted; raised, camPos was raised. ePlayerID is not read.
+u8 CamScript_KeepAboveGround(int ePlayerID, f32* camPos, f32* origCamPos, u8 collisionTest,
+                             u8* validTerrain, f32* terrainHeight, u8* raised, f32 lowestHeight) {
+    f32 collisionPoint[4];
+    f32 surfaceNormal[4];
+    const TGD_MaterialInfo* pSurfaceInfo[20];
+    f32 fGroundHeights[20];
+    TGD_ObjectInstanceInfo* pSurfaceObject;
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    u8 collisionOccurred = 0;
+    u32 numLayers;
+    u8 collision;
+    int surfaceID;
+    f32 fSupportingGroundHeight;
+    f32 fCoveringGroundHeight;
+    f32 ourGroundHeight;
 
-    if (pbRaised != NULL) {
-        *pbRaised = 0;
+    if (raised != NULL) {
+        *raised = 0;
     }
-    if (pCourse == NULL) return 0;
-    pCourse = Ter_GetTGD();    // fetched a second time
-    nHeights = Ter_GetTerrainLayers(pCourse, pNew, aSurfaces, aHeights, 20);
-    if (nHeights == 0) {
-        if (pbFound != NULL) {
-            *pbFound = 0;
+    if (pTerrainGameData == NULL) return 0;
+    pTerrainGameData = Ter_GetTGD();    // fetched a second time
+    numLayers = Ter_GetTerrainLayers(pTerrainGameData, camPos, pSurfaceInfo, fGroundHeights, 20);
+    if (numLayers == 0) {
+        if (validTerrain != NULL) {
+            *validTerrain = 0;
         }
         return 1;
     }
-    if (pbFound != NULL) {
-        *pbFound = 1;
+    if (validTerrain != NULL) {
+        *validTerrain = 1;
     }
-    fBelow = CamScript_GetSupportingHeight(aHeights, nHeights, pNew[1]);
-    fAbove = CamScript_GetCoveringHeight(aHeights, nHeights, pNew[1]);
-    if (bCheckPath) {
-        bHit = Ter_CheckForGroundCollision(pCourse, pOld, pNew, vHit, vNormal, aSurfaces, &pObj);
-        if (bHit) {
-            nSurface = ((u8*)aSurfaces[0] - (u8*)gSurfaceTypes) / sizeof(TGD_MaterialInfo);
+    fSupportingGroundHeight = CamScript_GetSupportingHeight(fGroundHeights, numLayers, camPos[1]);
+    fCoveringGroundHeight = CamScript_GetCoveringHeight(fGroundHeights, numLayers, camPos[1]);
+    if (collisionTest) {
+        collision = Ter_CheckForGroundCollision(pTerrainGameData, origCamPos, camPos, collisionPoint,
+                                                surfaceNormal, pSurfaceInfo, &pSurfaceObject);
+        if (collision) {
+            surfaceID = ((u8*)pSurfaceInfo[0] - (u8*)gSurfaceTypes) / sizeof(TGD_MaterialInfo);
         }
-        if (bHit && !CamScript_IngoreCameraCollisionSurface(nSurface)) {
-            bCrossed = 1;
-            if (vNormal[1] > 0.0f) {
-                vHit[1] -= 0.001f;
-                fGround = CamScript_GetCoveringHeight(aHeights, nHeights, vHit[1]);
+        if (collision && !CamScript_IngoreCameraCollisionSurface(surfaceID)) {
+            collisionOccurred = 1;
+            if (surfaceNormal[1] > 0.0f) {
+                collisionPoint[1] -= 0.001f;
+                ourGroundHeight = CamScript_GetCoveringHeight(fGroundHeights, numLayers, collisionPoint[1]);
             } else {
-                vHit[1] += 0.1f;
-                fGround = CamScript_GetCoveringHeight(aHeights, nHeights, vHit[1]);
+                collisionPoint[1] += 0.1f;
+                ourGroundHeight = CamScript_GetCoveringHeight(fGroundHeights, numLayers, collisionPoint[1]);
             }
-            if (fGround < TER_MIN_GROUND_HEIGHT) {
-                fGround = CamScript_GetSupportingHeight(aHeights, nHeights, vHit[1]);
+            if (ourGroundHeight < TER_MIN_GROUND_HEIGHT) {
+                ourGroundHeight = CamScript_GetSupportingHeight(fGroundHeights, numLayers, collisionPoint[1]);
             }
         } else {
-            fGround = fBelow;
-            if (fBelow < TER_MIN_GROUND_HEIGHT) {
-                fGround = fAbove;
+            ourGroundHeight = fSupportingGroundHeight;
+            if (fSupportingGroundHeight < TER_MIN_GROUND_HEIGHT) {
+                ourGroundHeight = fCoveringGroundHeight;
             }
         }
     } else {
-        fGround = fBelow;
-        if (fBelow < TER_MIN_GROUND_HEIGHT) {
-            fGround = fAbove;
+        ourGroundHeight = fSupportingGroundHeight;
+        if (fSupportingGroundHeight < TER_MIN_GROUND_HEIGHT) {
+            ourGroundHeight = fCoveringGroundHeight;
         }
     }
-    if (!(fGround < TER_MIN_GROUND_HEIGHT) && pNew[1] - fGround < fClearance) {
-        pNew[1] = fGround + fClearance;
-        if (pbRaised != NULL) {
-            *pbRaised = 1;
+    if (!(ourGroundHeight < TER_MIN_GROUND_HEIGHT) && camPos[1] - ourGroundHeight < lowestHeight) {
+        camPos[1] = ourGroundHeight + lowestHeight;
+        if (raised != NULL) {
+            *raised = 1;
         }
     }
-    if (pfGround != NULL) {
-        *pfGround = fGround;
+    if (terrainHeight != NULL) {
+        *terrainHeight = ourGroundHeight;
     }
-    return bCrossed;
+    return collisionOccurred;
 }
 
-// Whether the camera may pass through surface n (a row of gSurfaceTypes) when
-// CamScript_KeepAboveGround tests its path: only SURFACE_CAMERA_PASSES on hole 3 of Skillz.
-static u8 CamScript_IngoreCameraCollisionSurface(int n) {
-    if (n == SURFACE_CAMERA_PASSES && Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2) {
+// Whether the camera may pass through a surface (a row of gSurfaceTypes): SURFACE_CAMERA_PASSES on hole 3
+// of Skillz.
+static u8 CamScript_IngoreCameraCollisionSurface(int surfaceID) {
+    if (surfaceID == SURFACE_CAMERA_PASSES && Game_GetCourse() == COURSE_SKILLZ
+        && Game_GetCurHoleNum() == 2) {
         return 1;
     }
     return 0;
 }
 
-// The shot is of kind (nStateType) 6..10: the camera script sends those shots' field of view and blur to
-// the player's second view (viewControllerID[1]) instead of the first. NULL is not.
-static u8 CamScript_IsSecondViewShot(CameraChainLink* pShot) {
-    if (pShot == NULL) return 0;
-    if (pShot->nStateType >= 6 && pShot->nStateType <= 10) {
+// The shot is the second view's: its field of view and blur go to the player's second view
+// (viewControllerID[1]) instead of the first. NULL is not.
+static u8 CamScript_IsSecondViewShot(CameraChainLink* script) {
+    if (script == NULL) return 0;
+    if (script->nStateType >= CAMSTATE_SECOND_VIEW_1 && script->nStateType <= CAMSTATE_ANY_SECOND_VIEW) {
         return 1;
     }
     return 0;
 }
 
-// How much of its flight the ball has covered: 1 less its distance to the landing estimate (the
-// script's vLandingEstimate) over the distance from the shot's start to it (0 at the start, 1 at
-// the estimate); 1 when the start is on it.
-f32 CamScript_EstimateBallFlightPercent(int nPlayer, CameraScriptSettings_t* pScript) {
-    f32 vStart[4];
-    f32 vBall[4];
-    f32 fStart;
-    f32 fBall;
+// How much of its flight the ball has covered, by its distance to the landing estimate (vLandingEstimate):
+// 0 where the shot started, 1 at the estimate, below 0 when it is farther off than the start. 1 when the
+// shot starts on the estimate.
+f32 CamScript_EstimateBallFlightPercent(int ePlayerID, CameraScriptSettings_t* settings) {
+    f32 ballStartToEstimatedLand[4];
+    f32 ballToEstimatedLand[4];
+    f32 estimatedTotalDist;
+    f32 estimatedDistanceLeft;
 
-    LLMath_Subtract3(pScript->vLandingEstimate, gPlayers[nPlayer].ball.vStart, vStart);
-    LLMath_Subtract3(pScript->vLandingEstimate, gPlayers[nPlayer].ball.vPos, vBall);
-    fStart = Math_Sqrt(LLMath_LengthSquared3(vStart));
-    fBall = Math_Sqrt(LLMath_LengthSquared3(vBall));
-    if (fStart > 0.0f) {
-        return 1.0f - fBall / fStart;
+    LLMath_Subtract3(settings->vLandingEstimate, gPlayers[ePlayerID].ball.vStart, ballStartToEstimatedLand);
+    LLMath_Subtract3(settings->vLandingEstimate, gPlayers[ePlayerID].ball.vPos, ballToEstimatedLand);
+    estimatedTotalDist = Math_Sqrt(LLMath_LengthSquared3(ballStartToEstimatedLand));
+    estimatedDistanceLeft = Math_Sqrt(LLMath_LengthSquared3(ballToEstimatedLand));
+    if (estimatedTotalDist > 0.0f) {
+        return 1.0f - estimatedDistanceLeft / estimatedTotalDist;
     }
     return 1.0f;
 }
 
-// How much of the way from the shot's start to the pin the ball has covered, over the ground
-// (0 at the start, 1 at the pin); 0 without a hole loaded. The script is not read
-// (CamScript_LerpPercentToPinCameras passes it, as it does to CamScript_EstimateBallFlightPercent).
-f32 CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript) {
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
+// How much of the way to the pin the ball has covered, by its level distance to it: 0 where the shot
+// started, 1 at the pin, below 0 when it is farther off than the start. 1 when the shot starts at the pin,
+// 0 without a course. settings is not read.
+f32 CamScript_GetBallToPinPercent(int ePlayerID, CameraScriptSettings_t* settings) {
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
     f32* pPin;
-    f32 vStart[4];
-    f32 vBall[4];
-    f32 fStart;
-    f32 fBall;
+    f32 ballStartToPin[4];
+    f32 ballToPin[4];
+    f32 totalDist;
+    f32 distanceLeft;
 
-    if (pCourse == NULL) return 0.0f;
-    pPin = &pCourse->pin[Game_CurrentPinSet()].x;
-    LLMath_Subtract3(pPin, gPlayers[nPlayer].ball.vStart, vStart);
-    LLMath_Subtract3(pPin, gPlayers[nPlayer].ball.vPos, vBall);
-    vStart[1] = 0.0f;
-    vBall[1] = 0.0f;
-    fStart = Math_Sqrt(LLMath_LengthSquared3(vStart));
-    fBall = Math_Sqrt(LLMath_LengthSquared3(vBall));
-    if (fStart > 0.0f) {
-        return 1.0f - fBall / fStart;
+    if (pTerrainGameData == NULL) return 0.0f;
+    pPin = &pTerrainGameData->pin[Game_CurrentPinSet()].x;
+    LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.vStart, ballStartToPin);
+    LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.vPos, ballToPin);
+    ballStartToPin[1] = 0.0f;
+    ballToPin[1] = 0.0f;
+    totalDist = Math_Sqrt(LLMath_LengthSquared3(ballStartToPin));
+    distanceLeft = Math_Sqrt(LLMath_LengthSquared3(ballToPin));
+    if (totalDist > 0.0f) {
+        return 1.0f - distanceLeft / totalDist;
     }
     return 1.0f;
 }
 
-// Whether something would stand between the camera and the golfer if the script cut to pShot: a
-// copy of the script is cut to it and run one frame, and the ground is tested from that camera to
-// 1 above Player.Pos.
-u8 CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CameraChainLink* pShot,
-                                               CameraScriptSettings_t* pScript) {
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    CameraScriptSettings_t script;
-    CameraChainLink shot;
-    CameraChainLink shotSaved;
-    f32 vHit[4];
-    f32 vNormal[4];
-    f32 vCam[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32 vSub[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    f32 vGolfer[4];
-    TGD_ObjectInstanceInfo* pObj;
-    const TGD_MaterialInfo* pSurface;
+// Whether the ground would hide the golfer if the script cut to pCameraLink: a copy of the script is cut to
+// a copy of the shot and run for a frame, and the line from that camera to 1 above Player.Pos is tested.
+u8 CameraScript_WillGolferBeOccludedInThisView(int ePlayerID, CameraChainLink* pCameraLink,
+                                               CameraScriptSettings_t* pCameraSettings) {
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    CameraScriptSettings_t localSettings;
+    CameraChainLink localLink;
+    CameraChainLink localLinkStorage;
+    f32 collisionPoint[4];
+    f32 surfaceNormal[4];
+    f32 localCamOrigin[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 localCamLookPoint[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 playerPos[4];
+    TGD_ObjectInstanceInfo* pSurfaceObject;
+    const TGD_MaterialInfo* pSurfaceInfo;
 
-    if (pCourse == NULL) return 0;
-    Mem_cpy(&shot, pShot, sizeof(CameraChainLink));
-    Mem_cpy(&script, pScript, sizeof(CameraScriptSettings_t));
-    CameraScript_InterpToNewScript(&script, &shot, nPlayer, vCam, vSub, CAMINTERP_CUT, 0.0f, 100.0f,
-                                   CAMEVENT_NONE,
-                                   0.0f);
-    CamScript_RunScript(nPlayer, vCam, vSub, &script, &shotSaved, 0, 0.0f);
-    LLMath_CopyVec(gPlayers[nPlayer].Pos, vGolfer);
-    vGolfer[1] += 1.0f;
-    return Ter_CheckForGroundCollision(pCourse, vCam, vGolfer, vHit, vNormal, &pSurface, &pObj) != 0;
+    if (pTerrainGameData == NULL) return 0;
+    Mem_cpy(&localLink, pCameraLink, sizeof(CameraChainLink));
+    Mem_cpy(&localSettings, pCameraSettings, sizeof(CameraScriptSettings_t));
+    CameraScript_InterpToNewScript(&localSettings, &localLink, ePlayerID, localCamOrigin, localCamLookPoint,
+                                   CAMINTERP_CUT, 0.0f, 100.0f, CAMEVENT_NONE, 0.0f);
+    CamScript_RunScript(ePlayerID, localCamOrigin, localCamLookPoint, &localSettings, &localLinkStorage, 0,
+                        0.0f);
+    LLMath_CopyVec(gPlayers[ePlayerID].Pos, playerPos);
+    playerPos[1] += 1.0f;
+    return Ter_CheckForGroundCollision(pTerrainGameData, localCamOrigin, playerPos, collisionPoint,
+                                       surfaceNormal, &pSurfaceInfo, &pSurfaceObject) != 0;
 }
 
-// Whether a shot that looks back at the golfer (CamScript_DoesScriptTrackGolfer: the ball's spot or
-// one of his points) must be passed over for the player (1); 0 for any other shot and with the putter.
-// Passed over for a CPU player, when the current shot does not follow the ball
-// (CamScript_DoesScriptTrackBall), in double time, when the ball is coming down below 5, has
-// bLanded set or has collided, or is within 40 of the pin (GameAnalysis_GetCurrentDistanceToPin).
-// From the tee (lie 0) it is shown only for a full swing at 0.9 power or more with a club below 9
-// aimed at the fairway on a par 4 or 5; from elsewhere only while GameBreaker is on or the aim is on
-// SURFACE_GREEN, which is what the cup counts as.
-u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer) {
-    if (!CamScript_DoesScriptTrackGolfer(pShot)) return 0;
-    if (gPlayers[nPlayer].club == CLUB_PUTTER_e) return 0;
-    if (PLR_IsAIPlayer(nPlayer)) return 1;
-    if (pScript->pShot != NULL && !CamScript_DoesScriptTrackBall(pScript->pShot)) return 1;
+// Whether a shot that looks back at the golfer (CamScript_DoesScriptTrackGolfer) is to be passed over; 0
+// for any other shot and with the putter. It is for a CPU player; when the current shot does not follow the
+// ball (CamScript_DoesScriptTrackBall); in double time; when the ball is coming down below 5, has landed or
+// has hit something; and within 40 yards of the pin. From the tee it is shown only for a full swing with a
+// wood at 0.9 power or more, aimed at the fairway on a par 4 or 5; from elsewhere only while a GameBreaker
+// is on or the aim is on the green.
+u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pSettings, CameraChainLink* pScript, int ePlayerID) {
+    if (!CamScript_DoesScriptTrackGolfer(pScript)) return 0;
+    if (gPlayers[ePlayerID].club == CLUB_PUTTER_e) return 0;
+    if (PLR_IsAIPlayer(ePlayerID)) return 1;
+    if (pSettings->pShot != NULL && !CamScript_DoesScriptTrackBall(pSettings->pShot)) return 1;
     if (GameEffects_IsDoubleTimeOn()) return 1;
-    if (gPlayers[nPlayer].ball.fHeight < 5.0f && gPlayers[nPlayer].ball.vVel[1] < 0.0f) return 1;
-    if (gPlayers[nPlayer].ball.bLanded) return 1;
-    if (gPlayers[nPlayer].ball.nCollideCount > 0) return 1;
-    if (GameAnalysis_GetCurrentDistanceToPin(nPlayer) < 40.0f) return 1;
-    if (gPlayers[nPlayer].ball.nLie == 0) {
-        if (GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 4 && GM_GetHoleIndexPar(Game_GetCurHoleNum())
-            != 5) return 1;
-        if (gPlayers[nPlayer].type != SHOT_TYPE_DRIVE_e) return 1;
-        if (gPlayers[nPlayer].targetedSurfaceID != SURFACE_FAIRWAY) return 1;
-        if (gPlayers[nPlayer].club >= 9) return 1;
-        if (gPlayers[nPlayer].strength < 0.9f) return 1;
-    } else if (!GameEffects_IsGameBreakerOn() && gPlayers[nPlayer].targetedSurfaceID != SURFACE_GREEN) {
+    if (gPlayers[ePlayerID].ball.fHeight < 5.0f && gPlayers[ePlayerID].ball.vVel[1] < 0.0f) return 1;
+    if (gPlayers[ePlayerID].ball.bLanded) return 1;
+    if (gPlayers[ePlayerID].ball.nCollideCount > 0) return 1;
+    if (GameAnalysis_GetCurrentDistanceToPin(ePlayerID) < 40.0f) return 1;
+    if (gPlayers[ePlayerID].ball.nLie == LIE_TEE_e) {
+        if (GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 4
+            && GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 5) {
+            return 1;
+        }
+        if (gPlayers[ePlayerID].type != SHOT_TYPE_DRIVE_e) return 1;
+        if (gPlayers[ePlayerID].targetedSurfaceID != SURFACE_FAIRWAY) return 1;
+        if (gPlayers[ePlayerID].club >= CLUB_1IRON_e) return 1;
+        if (gPlayers[ePlayerID].strength < 0.9f) return 1;
+    } else if (!GameEffects_IsGameBreakerOn() && gPlayers[ePlayerID].targetedSurfaceID != SURFACE_GREEN) {
         return 1;
     }
     return 0;
 }
 
-// Whether the player's camera offsets are mirrored for a left-handed golfer
-// (Character_IsLeftHanded); never on the CrAP screen (game type 3). pShot is not read.
-u8 CameraScript_FlipCameraForLefty(int nPlayer, CameraChainLink* pShot) {
+// Whether camera offsets are mirrored for the player's golfer: a left-handed one, outside the front end
+// (GAMESTATE_FE_RUN). pCameraScript is not read.
+u8 CameraScript_FlipCameraForLefty(int ePlayerID, CameraChainLink* pCameraScript) {
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         return 0;
     }
-    return Character_IsLeftHanded(gPlayers[nPlayer].pCharacterAnim) != 0;
+    return Character_IsLeftHanded(gPlayers[ePlayerID].pCharacterAnim) != 0;
 }
 
-// a - b into out (three floats)
+// Subtracts src2 from src1 into dest: x, y and z.
 static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
     psq_l  f0, 0(src1), 0, 0
@@ -3110,7 +3123,7 @@ static asm void LLMath_Subtract3(register const f32* src1, register const f32* s
     blr
 }
 
-// a + b into out (three floats)
+// Adds src1 and src2 into dest: x, y and z.
 static asm void LLMath_Add3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
     psq_l  f0, 0(src1), 0, 0
@@ -3124,38 +3137,37 @@ static asm void LLMath_Add3(register const f32* src1, register const f32* src2, 
     blr
 }
 
-// Sets the camera's field of view and updates what is derived from it
-// (CA_vUpdateInternalFieldOfViewData).
-void CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov) {
-    pLens->fFov = fFov;
-    CA_vUpdateInternalFieldOfViewData(pLens);
+// Sets the camera's field of view and what is worked out from it (CA_vUpdateInternalFieldOfViewData).
+void CA_vSetCameraFieldOfView(CA_SCamera* spCamera_p, f32 fFieldOfView_p) {
+    spCamera_p->fFov = fFieldOfView_p;
+    CA_vUpdateInternalFieldOfViewData(spCamera_p);
 }
 
 // Turns half time, the half-speed slow motion, on or off.
-void GameEffects_SetHalfTime(u8 bOn, int nPlayer) {
+void GameEffects_SetHalfTime(u8 on, int ePlayerID) {
     gGameEffects.nSlowFrameInterval = 2;
-    if (bOn) {
+    if (on) {
         if (!gGameEffects.bHalfTime) {
-            EVENT_Trigger(nPlayer, kEventID_SlowMotionStart, gPlayers[nPlayer].Pos, -1);
-            gGameEffects.bHalfTime = bOn;
+            EVENT_Trigger(ePlayerID, kEventID_SlowMotionStart, gPlayers[ePlayerID].Pos, -1);
+            gGameEffects.bHalfTime = on;
             gGameEffects.nSlowFrames = 0;
         }
     } else if (gGameEffects.bHalfTime) {
-        EVENT_Trigger(nPlayer, kEventID_SlowMotionEnd, gPlayers[nPlayer].Pos, -1);
-        gGameEffects.bHalfTime = bOn;
+        EVENT_Trigger(ePlayerID, kEventID_SlowMotionEnd, gPlayers[ePlayerID].Pos, -1);
+        gGameEffects.bHalfTime = on;
     }
 }
 
 // Turns double time, twice the normal speed, on or off.
-void GameEffects_SetDoubleTime(u8 bOn, int nPlayer) {
-    if (bOn) {
+void GameEffects_SetDoubleTime(u8 on, int ePlayerID) {
+    if (on) {
         if (!gGameEffects.bDoubleTime) {
-            EVENT_Trigger(nPlayer, kEventID_FastMotionStart, gPlayers[nPlayer].Pos, -1);
-            gGameEffects.bDoubleTime = bOn;
+            EVENT_Trigger(ePlayerID, kEventID_FastMotionStart, gPlayers[ePlayerID].Pos, -1);
+            gGameEffects.bDoubleTime = on;
         }
     } else if (gGameEffects.bDoubleTime) {
-        EVENT_Trigger(nPlayer, kEventID_FastMotionEnd, gPlayers[nPlayer].Pos, -1);
-        gGameEffects.bDoubleTime = bOn;
+        EVENT_Trigger(ePlayerID, kEventID_FastMotionEnd, gPlayers[ePlayerID].Pos, -1);
+        gGameEffects.bDoubleTime = on;
     }
 }
 
@@ -3167,14 +3179,11 @@ static u8 GameEffects_IsDoubleTimeOn(void) {
     return gGameEffects.bDoubleTime;
 }
 
-// The shot looks at the ball: its nLookAtKind is CAMPOINT_BALL, CAMPOINT_BALL_GROUND..CAMPOINT_BALL_EXACT
-// or CAMPOINT_BALL_AHEAD (see CamScript_GetLookAtPoint).
-u8 CamScript_DoesScriptTrackBall(CameraChainLink* pShot) {
-    u8 nKind = pShot->nLookAtKind;
-
-    if (nKind == CAMPOINT_BALL
-        || (u8)(nKind - CAMPOINT_BALL_GROUND) <= CAMPOINT_BALL_EXACT - CAMPOINT_BALL_GROUND
-        || nKind == CAMPOINT_BALL_AHEAD) {
+// The shot looks at the ball or a point set by it.
+u8 CamScript_DoesScriptTrackBall(CameraChainLink* script) {
+    if (script->nLookAtKind == CAMPOINT_BALL || script->nLookAtKind == CAMPOINT_BALL_GROUND
+        || script->nLookAtKind == CAMPOINT_BALL_LEVEL || script->nLookAtKind == CAMPOINT_BALL_EXACT
+        || script->nLookAtKind == CAMPOINT_BALL_AHEAD) {
         return 1;
     }
     return 0;

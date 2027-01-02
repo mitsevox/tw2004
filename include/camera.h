@@ -68,12 +68,13 @@ typedef enum CameraShotState_e {
     CAMSTATE_SHOT_SETUP = 2,    // the shot set-up camera (GolfCamera_InitShotSetupCamera)
     CAMSTATE_SWING = 3,         // the swing camera (GolfCamera_InitSwingCamera)
     CAMSTATE_BALL_FLIGHT = 4,   // the ball-flight camera (GolfCamera_InitBallFlightCamera)
-    CAMSTATE_ANY_SECOND_VIEW = 10,  // asked for, it takes a shot or sequence of any of states 6..9
-                                    // (DynamicCam_MatchScriptStateType, DynamicCam_MatchStateType),
-                                    // the shots whose field of view and blur go to the player's
-                                    // second view (CamScript_IsSecondViewShot, which counts 10 too);
-                                    // the golfer bone camera asks for it
-                                    // (GolfCamera_InitGolferBoneCamera)
+    CAMSTATE_SECOND_VIEW_1 = 6,     // } shots for the player's second view, which their field of view and
+    CAMSTATE_SECOND_VIEW_2 = 7,     // } blur go to (CamScript_IsSecondViewShot)
+    CAMSTATE_SECOND_VIEW_3 = 8,     // }
+    CAMSTATE_SECOND_VIEW_4 = 9,     // }
+    CAMSTATE_ANY_SECOND_VIEW = 10,  // asked for, it takes a shot or sequence of any of those four
+                                    // (DynamicCam_MatchScriptStateType, DynamicCam_MatchStateType); the
+                                    // golfer bone camera asks for it (GolfCamera_InitGolferBoneCamera)
     CAMSTATE_GAMEBREAKER_FLIGHT = 11,   // a predicted GameBreaker's sequence, started while the ball flies
                                         // (GameEffects_InFlightGameBreakerTrigger)
     CAMSTATE_GAMEBREAKER_HIT = 12,      // a scripted GameBreaker's sequence, started as the ball is hit
@@ -1251,13 +1252,12 @@ u8     CamScript_DoesScriptTrackGolfer(CameraChainLink* script);
 // vLastBallPos follows the ball).
 void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CameraChainLink* script,
                                         int ePlayerID, f32* position, u8 set);
-// 0 in the front end (GAMESTATE_FE_RUN), else Character_IsLeftHanded of the player's golfer
-// (Player.pCharacterAnim) as a flag; the shot is not read.
-u8     CameraScript_FlipCameraForLefty(int nPlayer, CameraChainLink* pShot);
+// Whether camera offsets are mirrored: for a left-handed golfer outside the front end.
+u8     CameraScript_FlipCameraForLefty(int ePlayerID, CameraChainLink* pCameraScript);
 
 // ---- the camera scripts (GoCamScripts.c) ----------------------------------------
 
-f32      CamScript_GetBallToPinPercent(int nPlayer, CameraScriptSettings_t* pScript);
+f32      CamScript_GetBallToPinPercent(int ePlayerID, CameraScriptSettings_t* settings);
 // cameraOrigin and lookAt are the camera's position and the point it looks at, moved in place. For
 // CamScript_RunFlybyCamera lookAt holds the camera's look angles instead.
 void     CamScript_RunScript(int ePlayerID, f32* cameraOrigin, f32* lookAt, CameraScriptSettings_t* settings,
@@ -1279,24 +1279,24 @@ u8       CameraScript_SnapToScript(CameraScriptSettings_t* settings, CameraChain
 void     CameraScript_LagAimMarker(int ePlayerID, f32* lookAt, f32* position, CameraChainLink* script,
                                    u8 adjustForHeight, u8 keepFlat, f32 lagAmount,
                                    f32 distFromCamKeepFlat, f32 heightLagAmount);
-void     CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut, f32* pCam, int nPlayer,
-                                         CameraChainLink* pShot, f32* pSub, f32* pHeight);
-void     CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
-                                    CameraChainLink* pShot, f32* pPrev);
+void     CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                         int ePlayerID, CameraChainLink* linkStorage, f32* origCamPos,
+                                         f32* terrainHeight);
+void     CamScript_PutBackOnFairway(CameraScriptSettings_t* settings, f32* cameraOrigin, f32* lookAt,
+                                    int ePlayerID, CameraChainLink* linkStorage, f32* origCamPos);
 // how far the ball's flight has run
-f32      CamScript_EstimateBallFlightPercent(int nPlayer, CameraScriptSettings_t* pScript);
-u8       CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer);
+f32      CamScript_EstimateBallFlightPercent(int ePlayerID, CameraScriptSettings_t* settings);
+u8       CamScript_SkipLookBackCam(CameraScriptSettings_t* pSettings, CameraChainLink* pScript,
+                                   int ePlayerID);
 void     CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int ePlayerID);
-u8       CameraScript_IsDefaultSwingCam(CameraChainLink* pShot, int nPlayer, f32* pCam);
-// Keep pNew above the ground (by fClearance); the out values are optional (NULL): pbFound any
-// ground under pNew, pfGround the ground height used, pbRaised pNew was raised.
-u8       CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u8* pbFound,
-                                   f32* pfGround, u8* pbRaised, f32 fClearance);
-u8       CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CameraChainLink* pShot,
-                                                     CameraScriptSettings_t* pScript);
-void     CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov); // sets the lens's field of view
-u8       CamScript_DoesScriptTrackBall(CameraChainLink* pShot);     // the shot's nLookAtKind is 0, 13..15 or
-                                                                    // 23
+u8       CameraScript_IsDefaultSwingCam(CameraChainLink* link, int ePlayerID, f32* camOrigin);
+// Keeps camPos at least lowestHeight above the ground; validTerrain, terrainHeight and raised may be NULL.
+u8       CamScript_KeepAboveGround(int ePlayerID, f32* camPos, f32* origCamPos, u8 collisionTest,
+                                   u8* validTerrain, f32* terrainHeight, u8* raised, f32 lowestHeight);
+u8       CameraScript_WillGolferBeOccludedInThisView(int ePlayerID, CameraChainLink* pCameraLink,
+                                                     CameraScriptSettings_t* pCameraSettings);
+void     CA_vSetCameraFieldOfView(CA_SCamera* spCamera_p, f32 fFieldOfView_p);
+u8       CamScript_DoesScriptTrackBall(CameraChainLink* script);  // the shot looks at the ball
 
 // ---- the camera paths' maths (CamUtils.c) -----------------------------------------------------
 

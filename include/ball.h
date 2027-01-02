@@ -305,7 +305,7 @@ TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, 
 // Target.c: placing the ball
 u8   PlaceBall_CheckInBounds(f32* vec);             // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
-f32  CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurface);
+f32  CamScript_GuessBestPlayableHeight(f32* pos, const TGD_MaterialInfo** pMaterialInfo);
 
 // TerrainGround.c: the ground under a quad or a point
 // The ground strips under a quad, as runs of triangles, leaving out surfaces with uiIgnoreFlags
