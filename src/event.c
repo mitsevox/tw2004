@@ -129,8 +129,8 @@ static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
     }
 }
 
-// Event 11 (CharAnim.c: the swing animation is over): queues a situation event for the commentary
-// scripts.
+// Event 11 (char_state.c: the golfer starts to hold a clip's last pose): queues a situation event
+// for the commentary scripts.
 static void EVENT_SwingDone(int nPlayer, int nEvent, void* pData, int nArg) {
     SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_SWING_DONE);
 }
@@ -710,10 +710,10 @@ static void EVENT_AnimationSkinReset(int nPlayer, int nEvent, void* pData, int n
     Weather_IsRaining();
 }
 
-// Event 72 (CharAnim.c: a golfer's animation clip starts; nArg is its group): for group 5, queues
+// Event 72 (char_state.c: a golfer's clip starts; nArg is its eIGSkaStates): for IGSKA_REACTION, queues
 // a commentary situation event.
 static void EVENT_NewAnimationPlayed(int nPlayer, int nEvent, void* pData, int nArg) {
-    if (nArg == 5) {
+    if (nArg == IGSKA_REACTION) {
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_NEW_ANIMATION);
     }
 }

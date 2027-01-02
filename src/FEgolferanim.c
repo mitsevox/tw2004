@@ -1092,7 +1092,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1117,7 +1117,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1163,7 +1163,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1398,7 +1398,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
         } else {
             Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_PUTTER);
         }
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
         gpCrAPState->szCurAnim[0] = '\0';
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, !bNoBlend, 0.5f);
         Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
@@ -1449,12 +1449,12 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 // kind 2, else 1 (Char_SetClip).
 static TSkeletonAnimation* FE_CrapGetIdleAnim(void) {
     if (gpCrAPState->nCamIdleState == 1) {
-        return Char_SetClip(gpCrAPState->pShown->pChar, 11, 0, NULL);
+        return Char_SetClip(gpCrAPState->pShown->pChar, 11, SKAEMOTION_NEUTRAL, NULL);
     }
     if (gpCrAPState->nCamIdleState == 2) {
-        return Char_SetClip(gpCrAPState->pShown->pChar, 7, 0, NULL);
+        return Char_SetClip(gpCrAPState->pShown->pChar, 7, SKAEMOTION_NEUTRAL, NULL);
     }
-    return Char_SetClip(gpCrAPState->pShown->pChar, 1, 0, NULL);
+    return Char_SetClip(gpCrAPState->pShown->pChar, 1, SKAEMOTION_NEUTRAL, NULL);
 }
 
 // Turn the golfer by fTurn radians: fTargetFacing is where he should face, fFacing where he faces;
@@ -1789,7 +1789,7 @@ void FE_RestartClubIdleAnim(void) {
     TSkeletonAnimation* pClip;
 
     Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
-    pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);
+    pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
     if (pClip != NULL) {
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 0, 0.5f);
     }

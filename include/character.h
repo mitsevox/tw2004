@@ -11,6 +11,9 @@ typedef struct AnimLib AnimLib;         // skalib.c
 // skalib.c: the clips for an animation group, style, club class and key (AnimStream.c calls it too).
 void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
                     u32* pFlags, u32** ppUsed, s32* pFirst);
+// What it sets in *pFlags when the clips it finds are a fallback.
+#define ANIMLIB_NO_CLIPS      0x1       // none for the group, style or club class
+#define ANIMLIB_NO_KEY_CLIPS  0x2       // none for the key
 
 // A link of an IK chain: one bone.
 typedef struct IKLink {
@@ -710,6 +713,20 @@ typedef enum eIGSkaStates {
     IGSKA_SUPER_SWING = 18          // the replay's special swing (GolfCamera_ChooseSuperSwing)
 } eIGSkaStates;
 
+// A golfer's emotion (Character.nEmotion): the animation library keeps clips for each, its styles.
+typedef enum eSkaEmotionState {
+    SKAEMOTION_NONE = -1,           // no clip starts; nothing sets it
+    SKAEMOTION_NEUTRAL = 0,         // used where a style has no clips of its own
+    SKAEMOTION_VERY_BAD = 1,
+    SKAEMOTION_BAD = 2,
+    SKAEMOTION_BAD_2 = 3,
+    SKAEMOTION_BAD_3 = 4,
+    SKAEMOTION_GOOD = 5,
+    SKAEMOTION_VERY_GOOD = 6,
+    SKAEMOTION_BEST = 7,
+    SKAEMOTION_NUM = 8
+} eSkaEmotionState;
+
 // The morph states (Character.nMorphTargetState, nMorphCurState): what the morph player plays.
 typedef enum CharMorphState {
     CHARMORPH_NONE = 0,
@@ -727,8 +744,8 @@ typedef enum CharMorphState {
 #define ANIMTIME_END             (-10000.0f)  // the end
 #define ANIMTIME_NOW             (-20000.0f)  // the player's time now
 #define ANIMTIME_START           (-30000.0f)  // the start
-#define ANIMTIME_LAST_KEY        (-40000.0f)  // } the end and start of the backswing (TSwingProfile)
-#define ANIMTIME_FIRST_KEY       (-50000.0f)  // }
+#define ANIMTIME_BACKSWING_END   (-40000.0f)  // } the end and start of the backswing (TSwingProfile)
+#define ANIMTIME_BACKSWING_START (-50000.0f)  // }
 #define ANIMTIME_SWING_TOP       (-70000.0f)  // where its downswing starts (swingTop.fDownswingTime)
 #define ANIMTIME_HALFWAY_TO_HIT  (-90000.0f)  // halfway from the backswing's end to the ball hit
 
@@ -760,20 +777,17 @@ typedef struct Character {
                                 //        Character_UpdateAnimation; for a character that is not a
                                 //        golfer it is tested against
                                 //        Character_ComputeMaxVisableDistance first
-    s32   uSKAFlags;            // 0x018  bit 0: a body state change is waiting
-                                //        (CharacterState_UpdateSKAState)
-    s32   nTargetState;         // 0x01C  the body state wanted (6 backswing, 7 downswing)
-    s32   nCurState;            // 0x020  the body state playing (nTargetState once changed)
+    s32   uSKAFlags;            // 0x018  CHARSTATE_CHANGE_WAITING, for the body's state
+    s32   nTargetState;         // 0x01C  } the body state wanted and the one playing
+    s32   nCurState;            // 0x020  }   (CharacterAnimStateE)
     s8    nAmbientFidgets;      // 0x024  } counters the idle update
     s8    nIdleFidgets;         // 0x025  }   (CharacterState_UpdateFidgetState) runs down: the
                                 //        ambient idle's, then the idle's
-    s8    bFidgeting;           // 0x026  1 while a fidget (group 4) plays
+    s8    bFidgeting;           // 0x026  1 while a fidget (IGSKA_FIDGET) plays
     u8    unk27;
-    s32   uMorphFlags;          // 0x028  bit 0: a morph state change is waiting
-                                //        (CharacterState_UpdateMorphState)
-    s32   nMorphTargetState;    // 0x02C  the face's state wanted (morphAnim's); tested
-                                //        for 0 (PreShotInit) and for 4 or 5 (ShotSetupInit)
-    s32   nMorphCurState;       // 0x030  and its state playing
+    s32   uMorphFlags;          // 0x028  CHARSTATE_CHANGE_WAITING, for the face's state
+    s32   nMorphTargetState;    // 0x02C  } the face's state wanted and the one playing
+    s32   nMorphCurState;       // 0x030  }   (CharMorphState)
     s32   nSlot;                // 0x034  the animation slot it uses (skalib); the CrAP camera's shot names
                                 //        get an 'f' in front when it is 1
     CharModel* pModel;          // 0x038
@@ -866,8 +880,8 @@ typedef struct Character {
     struct CharSkinSet* pClubSet; // 0x16D8  its clubs: six club skins, one per club class (SkinPart.c)
     s32   nUnreadPlayerOrder;   // 0x16DC  twice the players set up so far, in split screen 2
                                 //         (PLR_CreatePlayer); not read
-    s32   nStyle;               // 0x16E0  the animation style (Character_SetEmotion); at -1
-                                //         CharacterState_AddSKABlendData does nothing
+    s32   nEmotion;             // 0x16E0  eSkaEmotionState (Character_SetEmotion): the style its clips
+                                //         are picked with
     f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
                                 //         toe, 1 the left toe, 2 the right ankle, 3 the left ankle
                                 //         (bones 0x3A, 0x48, 0x39, 0x47, swapped for a
@@ -883,10 +897,10 @@ typedef struct Character {
     struct MtaLib* pMorphLib;   // 0x178C  the morph library the morph player plays
                                 //         (CharacterState_AddMorphBlendData); cleared by
                                 //         Character_PlayClip
-    TSkeletonAnimation* pReactionClip; // 0x1790  the clip kept for clip groups 5, 6 and 10 (the reaction):
+    TSkeletonAnimation* pReactionClip; // 0x1790  the clip kept for the reactions and IGSKA_REMOVE_BALL:
                                 //         CharacterState_AddSKABlendData picks it once and plays it
                                 //         again; cleared by STATEFUNC_ClearReactionClip
-    void* pTapInClip;           // 0x1794  the same for group 9, the tap-in; cleared by
+    TSkeletonAnimation* pTapInClip; // 0x1794  the same for IGSKA_TAP_IN; cleared by
                                 //         STATEFUNC_ClearTapInClip
     TSkeletonAnimation* pNeverSet; // 0x1798  always NULL, so the tests on it never pass: with nTrackBytes 6,
                                 //         Character_SelectShotType and Character_SetupForShot would make
@@ -972,7 +986,7 @@ LAYOUT_ASSERT(AnimStreamClips, 0xC);
 typedef struct AnimStreamPlayer {
     s32  nSlot;                 // 0x000  the stream slot (0 or 1) the player's clips use, -1 none
                                 //        (AnimStream_FindSlotPlayer)
-    AnimStreamClips clips[2][8][6];     // 0x004  [group index][style][club class]
+    AnimStreamClips clips[2][SKAEMOTION_NUM][6];    // 0x004  [group index][style][club class]
 } AnimStreamPlayer;
 LAYOUT_ASSERT(AnimStreamPlayer, 0x484);
 
@@ -981,7 +995,8 @@ typedef struct AnimStream {
     AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read fills (a clip,
                                 //         AnimStream_EndRead); NULL: no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
-    AnimStreamBuf bufs[2][2][8][6];     // 0x0008  [double buffer][group index][style][club class]
+    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][6];    // 0x0008  [double buffer][group index][style]
+                                //         [club class]
     AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
     void* pRead;                // 0x1C9C  the read buffer
     s32   nReadSize;            // 0x1CA0
@@ -1024,7 +1039,7 @@ void  Character_SetPosition(Character* pChar, f32* pPos, u8 bPlace);
 int   Character_GetGolferModelID(int nPlayer);          // the model id of the player's golfer
 void  Character_SelectGameShotType(Character* pChar, int nKind);
 void  Character_SelectGameClub(Character* pChar, int nClub);
-void  Character_SetEmotion(Character* pChar, int nStyle);   // the animation style (nStyle)
+void  Character_SetEmotion(Character* pCharacter, eSkaEmotionState Emotion);
 #define SKELETALOBJECT_FLAG 100     // the flag in the cup, by its id
 Character* SkeletalObject_FindObject(int nId);        // the character with this id, or NULL
 void  Character_RequestClothesUpdateFE(int n);
@@ -1079,24 +1094,24 @@ void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
 int   Character_IsTagSet(Character* pChar, u64 tag);    // the character's animation has this tag
-// CharAnim.c: bFidgeting is not 1 (both callers mask the result).
-u8    CharacterState_IsNotFidgeting(Character* pChar);
-// CharAnim.c: the golfer's animation states.
-void  CharacterState_SetSKAState(Character* pChar, int nState);
-int   CharacterState_GetCurrentSKAState(Character* pChar);
-int   CharacterState_GetTargetSKAState(Character* pChar);
-void  CharacterState_SetMorphState(Character* pChar, int nState);
-void  CharacterState_ResetSKAState(Character* pChar);
-void  CharacterState_ResetMorphState(Character* pChar, u8 bReset);
+// char_state.c: the golfer's animation states.
+void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
+CharacterAnimStateE CharacterState_GetCurrentSKAState(Character* pCharacter);
+CharacterAnimStateE CharacterState_GetTargetSKAState(Character* pCharacter);
+void  CharacterState_SetMorphState(Character* pCharacter, int nState);      // CharMorphState
+void  CharacterState_ResetSKAState(Character* pCharacter);
+void  CharacterState_ResetMorphState(Character* pCharacter, u8 reset);
 void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);
-void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);
-s32   CharacterState_ResetFidgetState(Character* pChar);
-void  CharacterState_UpdateMorphState(Character* pChar);
-void  CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKABlendFn pfnBlend,
-                                     int bFreeASAP, int nTransitionState, f32 fStart, f32 fFrom,
-                                     f32 fTo, f32 fOffset, f32 fTransitionTime);
-void  CharacterState_SetTapInState(Character* pChar);
-void  CharacterState_UpdateSKAState(Character* pChar);
+void  CharacterState_PlayClipMorphs(Character* pCharacter, struct MtaLib* pLib, u8 reset, f32 dt);
+eIGSkaStates CharacterState_ResetFidgetState(Character* pCharacter);
+u8    CharacterState_IsNotFidgeting(Character* pCharacter);
+void  CharacterState_UpdateMorphState(Character* pCharacter);
+void  CharacterState_AddSKABlendData(Character* pCharacter, u8 reset, eIGSkaStates skaStateID,
+                                     SKABlendFn pfnBlend, int bFreeASAP,
+                                     CharacterAnimStateE transitionStateID, f32 t0, f32 localT0,
+                                     f32 localT1, f32 dt, f32 transitionTime);
+void  CharacterState_SetTapInState(Character* pCharacter);
+void  CharacterState_UpdateSKAState(Character* pCharacter);
 void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB);   // an attachment (the glove) on / off
 
 // ---- the skeletal animation library (skalib.c) ------------------------------------------------
@@ -1104,7 +1119,7 @@ void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB)
 // An animation library (a SAL object: glbchar.gcb holds the shared male/female ones, and each
 // character's CHR object embeds its own). On disc it is little-endian; the loader swaps it and
 // fills in the pointers. Clips are found through a tree of s16 byte offsets into pTree:
-//   group node:  [0] default leaf, [1 + style] style node (8 styles)
+//   group node:  [0] default leaf, [1 + style] style node (SKAEMOTION_NUM styles)
 //   style node:  [club] club node (6 club classes)
 //   club node:   [1] default leaf, [2 + key] leaf (11 keys)
 //   leaf:        [0] clip count, [1] first entry in ppClips, then a u32 "played" mask (AnimLeaf)
@@ -1285,7 +1300,8 @@ extern s16*        gBuildStyleNode;
 extern s16*        gBuildClubNode;
 extern u32         gLentBankAram[2];     // ARAM copy of each lent bank area
 extern u32         gLentBankAramSizes[2];     // its size
-extern char (*gLastReactionClips)[2][8][6][16];   // the last clip name played: [player][reaction kind][style][club]
+extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];    // the last clip name played: [player]
+                                        // [reaction kind][style][club]
 extern u32         gAnimLibClearedInMenus;
 extern f32         gSlot0BankShare;
 

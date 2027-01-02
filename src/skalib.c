@@ -43,7 +43,7 @@ u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
 f32            gSlot0BankShare;
 u32            gAnimLibClearedInMenus;
-char (*gLastReactionClips)[2][8][6][16];
+char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];
 u32            gLentBankAramSizes[2];
 u32            gLentBankAram[2];
 s16*           gBuildClubNode;
@@ -250,7 +250,7 @@ static int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* p
         pLeafB = fn_80021F50_Read(pB, pGroupB, 0);
         nRet = pfn(pA, pB, pLeafA, pLeafB, pCtx, 1, nGroup);
         if (nRet > 0) return nRet;
-        for (nStyle = 0; nStyle < 8; nStyle++) {
+        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
             gWalkStyle = nStyle;
             gWalkClub = -1;
             pStyleA = fn_80021F50_Read(pA, pGroupA, 1 + nStyle);
@@ -847,7 +847,7 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
         } else {
             gBuildGroupNode[0] = -1;
         }
-        for (i = 0; i < 8; i++) {
+        for (i = 0; i < SKAEMOTION_NUM; i++) {
             gBuildGroupNode[1 + i] = -1;
         }
         break;
@@ -1744,12 +1744,13 @@ void AnimLib_ReloadSlot(void) {
     AnimLib_PlanBank(nSlot);
 }
 
-// The clips of a library for an animation group (0..20), style (0..7), club class (0..5) and key
+// The clips of a library for an animation group (0..20), style (eSkaEmotionState), club class (0..5) and key
 // (0..10): returns the leaf's first entry in ppClips, with its clip count in *pCount, its played
 // mask in *ppUsed and its first index in *pFirst (each when given). A missing style tries style 0;
 // a missing group, style or club falls back to the group's default leaf, then the library's, and
-// sets flag 1 in *pFlags; a missing key falls back to the club's default leaf, then the group's,
-// then the library's, and sets flag 2. NULL for arguments out of range or when no default is left.
+// sets ANIMLIB_NO_CLIPS in *pFlags; a missing key falls back to the club's default leaf, then the group's,
+// then the library's, and sets ANIMLIB_NO_KEY_CLIPS. NULL for arguments out of range or when no
+// default is left.
 void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
                     u32* pFlags, u32** ppUsed, s32* pFirst) {
     s16* pNode;
@@ -1760,12 +1761,12 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
     if (ppUsed != NULL) {
         *ppUsed = NULL;
     }
-    if (nGroup >= 0 && nGroup < 21 && nStyle >= 0 && nStyle < 8 && nClub >= 0 && nClub < 6 && nKey >= 0 &&
-        nKey < 11) {
+    if (nGroup >= 0 && nGroup < 21 && nStyle >= 0 && nStyle < SKAEMOTION_NUM &&
+        nClub >= 0 && nClub < 6 && nKey >= 0 && nKey < 11) {
         *pCount = 1;
         nOff = pLib->groups[nGroup];
         if (nOff < 0) {
-            *pFlags |= 1;
+            *pFlags |= ANIMLIB_NO_CLIPS;
             nOff = pLib->nDefault;
         } else {
             pNode = (s16*)(pLib->pTree + nOff);
@@ -1774,7 +1775,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
                 nOff = pNode[1];
             }
             if (nOff < 0) {
-                *pFlags |= 1;
+                *pFlags |= ANIMLIB_NO_CLIPS;
                 nOff = pNode[0];
                 if (nOff < 0) {
                     nOff = pLib->nDefault;
@@ -1783,7 +1784,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
             } else {
                 nOff = *(s16*)(pLib->pTree + nOff + nClub * 2);
                 if (nOff < 0) {
-                    *pFlags |= 1;
+                    *pFlags |= ANIMLIB_NO_CLIPS;
                     nOff = pNode[0];
                     if (nOff < 0) {
                         nOff = pLib->nDefault;
@@ -1793,7 +1794,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
                     pClub = (s16*)(pLib->pTree + nOff);
                     nOff  = pClub[2 + nKey];
                     if (nOff < 0) {
-                        *pFlags |= 2;
+                        *pFlags |= ANIMLIB_NO_KEY_CLIPS;
                         nOff = pClub[1];
                         if (nOff < 0) {
                             nOff = pNode[0];
@@ -1869,7 +1870,7 @@ void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub
     void*  pClip;
 
     AnimLib_Find(pLib, nGroup, nStyle, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
-    if (AnimStream_IsStreamed(nGroup, nStyle, nClub, (*pFlags & 2) ? -1 : nKey)) {
+    if (AnimStream_IsStreamed(nGroup, nStyle, nClub, (*pFlags & ANIMLIB_NO_KEY_CLIPS) ? -1 : nKey)) {
         pClip = AnimStream_GetClip(nPlayer, nGroup, nStyle, nClub);
         if (pClip != NULL) return pClip;
     }
@@ -1987,7 +1988,7 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
         if (pNode[0] >= 0) {
             AnimLib_SwapLeaf(pSrc + pNode[0], pDst + pNode[0]);
         }
-        for (nStyle = 0; nStyle < 8; nStyle++) {
+        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
             nOff = pNode[1 + nStyle];
             if (nOff <= 0) continue;
             pStyle = (s16*)(pDst + nOff);
@@ -2345,11 +2346,11 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
 // Puts player n's custom animations (SaveProfile.choices, chosen in Create-A-Player) in place of the
 // overlay's own: two of the reactions to a putt, and the swing with the driver and the fairway woods.
 static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, 7, -1,
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_BEST, -1,
                                gpSaveData[n].choices.aGoodPuttAnims[0], gpSaveData[n].choices.nGoodPuttAnims);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, 1, -1,
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_VERY_BAD, -1,
                                gpSaveData[n].choices.aBadPuttAnims[0], gpSaveData[n].choices.nBadPuttAnims);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, 0, 0,
+    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, SKAEMOTION_NEUTRAL, 0,
                                gpSaveData[n].choices.szSwingAnim, gpSaveData[n].choices.nSwingAnims);
 }
 

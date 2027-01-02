@@ -178,7 +178,7 @@ void Character_InitSKATags(Character* pChar, TSkeletonAnimation* pBlend, f32 fSt
 }
 
 // A random animation library (MtaLib) of group nGroup of the 'MAL ' bank of the character's slot
-// (CharAnim.c plays it on the second animation player), or NULL when there is no bank or the group
+// (char_state.c plays it on the second animation player), or NULL when there is no bank or the group
 // is empty.
 void* Character_GetRandomMtaLib(Character* pChar, int nGroup, int n) {
     void* pItem = NULL;
@@ -202,12 +202,12 @@ void* Char_SetClip(Character* pChar, int nGroup, int nStyle, const char* pName) 
         nClub = CLUBCLASS_DRIVER;
     }
     pClip = AnimLib_Pick(pChar->nPlayer, pChar->pLib, nGroup, nStyle, nClub, pChar->nClipKey, &uFlags, pName);
-    if (uFlags & 1) {
+    if (uFlags & ANIMLIB_NO_CLIPS) {
         pChar->anim.uFlags |= SKATIME_UNREAD_200;
     } else {
         pChar->anim.uFlags &= ~SKATIME_UNREAD_200;
     }
-    if (uFlags & 2) {
+    if (uFlags & ANIMLIB_NO_KEY_CLIPS) {
         pChar->anim.uFlags |= SKATIME_UNREAD_400;
     } else {
         pChar->anim.uFlags &= ~SKATIME_UNREAD_400;
@@ -1051,7 +1051,7 @@ static Character* Character_Create(void) {
     pChar->nSlot = 0;
     pChar->nTexBankSlot = -1;
     pChar->fNearFade = 1.0f;
-    pChar->nStyle = 0;
+    pChar->nEmotion = SKAEMOTION_NEUTRAL;
     pChar->nPlayer = -1;
     pChar->uId = 0;
     pChar->pBlend = NULL;
@@ -2517,10 +2517,10 @@ void Character_SelectGameClub(Character* pChar, int nClub) {
     }
 }
 
-// Sets the emotion (nStyle) the character's clips are picked with (Char_SetClip's style);
+// Sets the emotion the character's clips are picked with (Char_SetClip's style);
 // CharacterState_UpdateGameEmotionState and CharacterState_SetTapInState set it.
-void Character_SetEmotion(Character* pChar, int nStyle) {
-    pChar->nStyle = nStyle;
+void Character_SetEmotion(Character* pCharacter, eSkaEmotionState Emotion) {
+    pCharacter->nEmotion = Emotion;
 }
 
 // Asks for the player's golfer to be set up for its shot on its next animation update (uCharFlags
@@ -2591,7 +2591,7 @@ static void Character_SetupForShot(Character* pChar) {
         pOldClip = pChar->pCurClip;
         CharModel_GetBoneIndex(pChar->pModel, 1);      // the results are not used
         CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_IGDRIVER);
-        pClip = Char_SetClip(pChar, IGSKA_SWING, pChar->nStyle, NULL);
+        pClip = Char_SetClip(pChar, IGSKA_SWING, pChar->nEmotion, NULL);
         if (pClip->pSwingProfile == NULL) {
             SKEL_ResetIKSkeleton(pSkel);
             SKEL_SetIKSolutionWeight(pChar->pModel->pSkel, 0.0f);

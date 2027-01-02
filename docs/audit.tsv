@@ -1,5 +1,6 @@
 file	state	commit	reviewer
 AI_Core.c	done	b95df6aa	claude-review
+AnimBlender.c	open		
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
@@ -9,7 +10,6 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
-CharAnim.c	open		
 CharSliders.c	done	5c42e219	claude-review
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
@@ -207,9 +207,9 @@ URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	done	c0e2ffa0	claude-review
 ai_brain.c	open		
-AnimBlender.c	open		
 char.c	open		
 char_skin.c	done	57a8c291	claude-review
+char_state.c	open		
 char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	open		
 event.c	open		

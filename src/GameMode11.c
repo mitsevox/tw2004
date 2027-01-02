@@ -8,7 +8,7 @@
 // (Lessons_JudgeShot); Lessons_Update runs it all as a sequence of steps (gLessonStep). After
 // lesson 7 the player has earned the first TOUR card level and may stop. The mode saves some of
 // the player's options when it starts and puts them back when it ends. Expert.c, Swing.c,
-// ai_brain.c, CharAnim.c, skalib.c and stateFunc.c ask it what the lesson allows; event.c lets it
+// ai_brain.c, char_state.c, skalib.c and stateFunc.c ask it what the lesson allows; event.c lets it
 // block or react to the game's events (Lessons_OnEvent).
 
 #include "golfer.h"
@@ -432,7 +432,7 @@ static int Lessons_PlayLine(int nList, int nCount) {
     return !(pList[i] == -1);
 }
 
-// The name of the golfer's animation for the lesson (CharAnim.c uses it for clip group 1): from
+// The name of the golfer's animation for the lesson (char_state.c uses it for IGSKA_PRESHOT): from
 // gLessonTryAnims from step 6 on (the player's tries), from gLessonDemoAnims before (the
 // demonstration); NULL outside lessons 1..11.
 char* Lessons_GetAnimName(void) {

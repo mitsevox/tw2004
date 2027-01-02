@@ -1015,7 +1015,7 @@ config.libs = [
             Object(Matching, "GoBallShadow.c"),
             Object(Matching, "GoShaderObject_Particle_Gc.c"),
             Object(Matching, "LLTime.c"),
-            Object(Matching, "CharAnim.c"),
+            Object(Matching, "char_state.c"),
             Object(Matching, "GoShaderObjectCommon_MorphAnimManager_Gc.c"),
             Object(Matching, "SKA.c"),
             Object(Matching, "GoCamTuningVars.c"),

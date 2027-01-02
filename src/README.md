@@ -283,7 +283,7 @@ choice, and the golfer's streamed textures and clothes.
 | Skin.c | EA | a skinned model: bone matrices, morph weights, drawing |
 | SkinUtil.c | ours | a skin's rest pose and default world-to-bone matrices, the body skin's morph weights from the animation, freeing a skin; the screen copy's globals *(which file holds them is unverified)* |
 | AnimBlender.c | EA | blend trees (`TSKABlendData`) and the animation player (`TSKATime`) |
-| CharAnim.c | ours (TW06: `char_state.c`) | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
+| char_state.c | T6 | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |
 | AnimStream.c | EA | clip streaming for groups 1 and 5 (turned off in every case); base-40 name codes |
 | SkinPart.c | EA | a skin's parts (e.g. the glove), variants, options and sets |

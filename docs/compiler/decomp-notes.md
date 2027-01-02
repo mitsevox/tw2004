@@ -887,7 +887,7 @@ The fixes that come up most often. Each points to its full entry below.
   written twice (`if (n < 30) { if (x) return 1; return t; } return t;`, fe_craputils UserInfo_IsGolferAvailable).
 - **[verified] A switch's compare tree shows its empty cases**: add `case 0: case 3: break;` to get it
   (GoAnimalActors ActAnimal_Update, GoLighting fn_8006E7A4); a one-case switch with default gives `beq A; b B`
-  where if/else gives `bne` (CharAnim UpdateSKAState).
+  where if/else gives `bne` (char_state UpdateSKAState).
 - **[verified] Block-scoped locals per switch case** allocate differently from one function-level local
   (EventInfo PGATourPopup_GetRow_EventInProgress); case labels merged into `default` (`case 3: default:`) reshape the compare
   tree or jump table (event EVENT_PlayerEmotionUpdated, NextShotType), and extra empty cases make the tree test a value
@@ -1079,7 +1079,7 @@ The fixes that come up most often. Each points to its full entry below.
   CodeWarrior keeps one copy of each constant per file. GameMode10's code emits one int-to-float
   conversion double; the original has two (`lbl_80284688`, `lbl_802846A0`), each with the
   constants of one half of the unit, so the unit is two original files.
-- **[verified] Constants shared with undecompiled neighbours mean the unit is a slice.** CharAnim
+- **[verified] Constants shared with undecompiled neighbours mean the unit is a slice.** char_state
   uses three constants from a pool at 0x80283CD8 that neighbouring code also uses; it can link
   only once the unit is widened to own the whole pool.
 - **[verified] An exact unit can still break the linked build.** objdiff compares functions; the
@@ -1125,7 +1125,7 @@ The fixes that come up most often. Each points to its full entry below.
     function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`
     is folded away and emits nothing; `x + 1.0f` works. Linked this way: SFXGlow, ScreenClear,
-    GoCamCont, GoCamera, GoLighting, CharAnim. Inlining the callee is not the cause.
+    GoCamCont, GoCamera, GoLighting, char_state. Inlining the callee is not the cause.
   - A string literal lands in `.sdata` where its function is compiled: data defined before that function
     comes first (GoBallShadow). `.sbss` definitions go in reverse address order.
   - A redundant `(T*)a - (T*)b` size in a `memset` is not folded to a constant and breaks the link; use a

@@ -46,7 +46,7 @@ enum SitDevEventType {
     SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE = 29,    // the look-ahead ball's first bounce
     SITDEV_EVENT_FLY_BY = 30,              // a hole flyover starts
     SITDEV_EVENT_BALL_HIT_DELAYED = 31,    // 48 frames after the hit, the ball still moving
-    SITDEV_EVENT_NEW_ANIMATION = 32,       // the golfer starts a clip of group 5
+    SITDEV_EVENT_NEW_ANIMATION = 32,       // the golfer starts an IGSKA_REACTION clip
     SITDEV_EVENT_SHOT_OVER = 33,           // the golfer reacts: the ball is holed or has come to rest
     SITDEV_EVENT_CUP_BEVEL = 34            // the cup's bevel is under the struck ball, even in flight, for
                                            // the first time this shot

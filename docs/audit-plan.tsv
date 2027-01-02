@@ -136,7 +136,7 @@ order	area	file	task	scope	state
 133	Characters	SkinPart.c	chunk 1/2	SkinPart_ApplyBodyChoices .. SkinPart_UpdateMarks	open
 134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	open
 135	Characters	SkinPart.c	whole-file review	the whole file	open
-136	Characters	CharAnim.c	pass	the whole file	open
+136	Characters	char_state.c	pass	the whole file	open
 137	Characters	Skin.c	chunk 1/2	SKN_DrawShadowParts .. SKN_SwapDescHeader	open
 138	Characters	Skin.c	chunk 2/2	SkinDesc_GetMesh .. SKN_Create	open
 139	Characters	Skin.c	whole-file review	the whole file	open

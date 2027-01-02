@@ -573,7 +573,7 @@ typedef enum OptionFlags {
     OPTION_MENU_ONLY_4 = 4,             // the same, and the round's menu reads it
     OPTION_MENU_ONLY_5 = 5,             // only the menus set and read it
     OPTION_NO_WINDY_TEE_PRESHOT = 6,    // while off, a male golfer on the tee plays IGSKA_TEE_PRESHOT
-                                        // when the wind option is above calm (CharAnim.c)
+                                        // when the wind option is above calm (char_state.c)
     OPTION_SWING_TRAIL = 7,             // the club's trail during the swing (Swing.c)
     OPTION_NUM_FLAGS
 } OptionFlags;
