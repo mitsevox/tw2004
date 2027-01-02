@@ -2,11 +2,17 @@
 
 #include "frontend/uistudio.h"
 
-// The arguments a script's format opcode (0x4C) hands UISStringFormat: at most 20.
-UISParamT uisFormatStringStack[20];
+#define UISSTACK_MAX_FORMAT_PARAMS 20
 
-// Sets pOut to the script address uOffset names: an offset into the global script's file when the top
-// bit is set, otherwise into pScreenData.
+// A script address, as the scripts hold it: an offset into the global script's file with
+// UISSCRIPT_GLOBAL, otherwise into the screen's own file.
+#define UISSCRIPT_GLOBAL 0x80000000
+#define UISSCRIPT_OFFSET_MASK 0x7FFFFFFF
+
+// The arguments UIS_STR_FORMAT hands UISStringFormat.
+static UISParamT uisFormatStringStack[UISSTACK_MAX_FORMAT_PARAMS];
+
+// Sets pOut to where the script address uOffset is in memory; pScreenData is the screen's file.
 #define _UISPatchFncPC(pInfo, pScreenData, uOffset, pOut)                                          \
     do {                                                                                           \
         UISScrDataT* pBase;                                                                        \
@@ -15,18 +21,18 @@ UISParamT uisFormatStringStack[20];
                                                                                                    \
         uPC = (uOffset);                                                                           \
         pBase = (pScreenData);                                                                     \
-        if ((uPC & 0x80000000) == 0x80000000) {                                                    \
-            pFncPC = (u8*)(pInfo)->pGlobalScript->pScrData + (uPC & 0x7FFFFFFF);                   \
+        if ((uPC & UISSCRIPT_GLOBAL) == UISSCRIPT_GLOBAL) {                                        \
+            pFncPC = (u8*)(pInfo)->pGlobalScript->pScrData + (uPC & UISSCRIPT_OFFSET_MASK);        \
         } else {                                                                                   \
             pFncPC = (u8*)pBase + uPC;                                                             \
         }                                                                                          \
         (pOut) = pFncPC;                                                                           \
     } while (0)
 
-// Runs a screen's script from pStackState->pPC: a byte-code machine with a stack of 32-bit words
-// (ints, floats and pointers) that grows up from pStackState->pStack. It stops at the script's end
-// (returns 0) or when the script waits for another screen (returns 3; UISInternalUnloadModal resumes it
-// from the ModalStack record it keeps). Immediates are big-endian; opcodes not listed do nothing.
+// Runs a screen's script from pStackState->pPC: byte code that works on a stack of 32-bit words (ints,
+// floats and pointers) growing up from pStackState->pStack, where the script's caller has put its
+// arguments. Returns UISPROCESS_CONTINUE at the script's end, or UISPROCESS_DOMODAL when the script waits
+// for another screen: UISInternalUnloadModal then runs it on from the ModalStack record made here.
 s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState, UISScreenT* pScreen,
                    UISControlInfoT* pControlInfo) {
     s32* pStack;
@@ -38,78 +44,79 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         pStack = pStackState->pStack;
         pStackState->pPC++;
         switch (OpCode) {
-        case UIS_LOAD_SCREEN:  // send event 0 (a call to screen group|screen<<16 below the arguments)
+        case UIS_LOAD_SCREEN:  // load a screen, with arguments and this screen as its parent
         case UIS_LOAD_SCREEN_PARAMS: {
-            u32 u;
-            u8 nArgs;
-            s32* pArgs;
+            u32 PackID;
+            u8 nParams;
+            s32* pParams;
 
-            nArgs = *pStackState->pPC;
+            nParams = *pStackState->pPC;
             pStackState->pPC++;
-            pArgs = pStackState->pStack - nArgs;
-            u = pArgs[-1];
-            ThreadInfo.ScreenInfo.GroupID = u;
-            ThreadInfo.ScreenInfo.ScreenID = u >> 16;
+            pParams = pStackState->pStack - nParams;
+            PackID = pParams[-1];
+            ThreadInfo.ScreenInfo.GroupID = PackID;
+            ThreadInfo.ScreenInfo.ScreenID = PackID >> 16;
             ThreadInfo.ScreenInfo.ParentGroupID = pScreen->GroupID;
             ThreadInfo.ScreenInfo.ParentScreenID = pScreen->ScreenID;
             UISAddThreadAction(ThreadInfo.ScreenInfo.ParentGroupID, ThreadInfo.ScreenInfo.ParentScreenID,
-                               pInfo, UISThreadAction_Load, &ThreadInfo, nArgs, pArgs);
-            while (nArgs-- != 0) {
+                               pInfo, UISThreadAction_Load, &ThreadInfo, nParams, pParams);
+            while (nParams-- != 0) {
                 pStackState->pStack--;
             }
             pStackState->pStack--;
             break;
         }
-        case UIS_UNLOAD_SCREEN: {  // send event 1 to a screen (0xFFFF: this one) with a word
-            u32 u;
-            u16 uGroup;
-            u16 uScreen;
-            s32 n;
-            u16* pA1;
+        case UIS_UNLOAD_SCREEN: {  // unload a screen, with an answer for the script that waits for it
+            u32 PackID;
+            u16 GroupID;
+            u16 ScreenID;
+            s32 iValue;
+            u16* pScreenID;
 
-            n = *--pStackState->pStack;
-            u = *--pStackState->pStack;
-            uGroup = u;
-            uScreen = u >> 16;
-            // fake match: both arms give the same address.
-            pA1 = (uGroup == 0xFFFF) ? (uGroup = pScreen->GroupID, uScreen = pScreen->ScreenID,
-                                        &ThreadInfo.ScreenInfo.ScreenID)
-                                     : &ThreadInfo.ScreenInfo.ScreenID;
-            ThreadInfo.ScreenInfo.GroupID = uGroup;
-            *pA1 = uScreen;
-            ThreadInfo.ScreenInfo.iRetVal = n;
+            iValue = *--pStackState->pStack;
+            PackID = *--pStackState->pStack;
+            GroupID = PackID;
+            ScreenID = PackID >> 16;
+            // fake match: both arms give the same address
+            pScreenID = (GroupID == UISSCREEN_THIS)
+                            ? (GroupID = pScreen->GroupID, ScreenID = pScreen->ScreenID,
+                               &ThreadInfo.ScreenInfo.ScreenID)
+                            : &ThreadInfo.ScreenInfo.ScreenID;
+            ThreadInfo.ScreenInfo.GroupID = GroupID;
+            *pScreenID = ScreenID;
+            ThreadInfo.ScreenInfo.iRetVal = iValue;
             UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_Unload,
                                &ThreadInfo, 0, NULL);
             break;
         }
-        case UIS_SET_SCREEN_ACTIVE: {  // send event 3 to a screen (0xFFFF: this one)
-            u32 u;
-            u16 uGroup;
-            u16 uScreen;
+        case UIS_SET_SCREEN_ACTIVE: {  // make a screen the current one
+            u32 PackID;
+            u16 GroupID;
+            u16 ScreenID;
 
-            u = *--pStackState->pStack;
-            uGroup = u;
-            uScreen = u >> 16;
-            if (uGroup == 0xFFFF) {
-                uGroup = pScreen->GroupID;
-                uScreen = pScreen->ScreenID;
+            PackID = *--pStackState->pStack;
+            GroupID = PackID;
+            ScreenID = PackID >> 16;
+            if (GroupID == UISSCREEN_THIS) {
+                GroupID = pScreen->GroupID;
+                ScreenID = pScreen->ScreenID;
             }
-            ThreadInfo.ScreenInfo.GroupID = uGroup;
-            ThreadInfo.ScreenInfo.ScreenID = uScreen;
+            ThreadInfo.ScreenInfo.GroupID = GroupID;
+            ThreadInfo.ScreenInfo.ScreenID = ScreenID;
             UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_ScreenActivate,
                                &ThreadInfo, 0, NULL);
             break;
         }
-        case UIS_ADVRATEFNC: {  // start a rate function (the byte: how many script addresses follow)
-            // Script addresses: an offset into the studio's current UI file when the top bit is
-            // set, otherwise into the screen's own file.
+        case UIS_ADVRATEFNC: {
+            // Start a rate function that moves one of a control's floats. The script
+            // run at the end and the one run each step can be left out.
             UISControlInfoT* pInternControlInfo;
             UISControlInfoT* pSubControlInfo;
             u32 nParams;
-            s32 RateFncID;
-            s32 Type;
+            u32 RateFncID;
+            u32 Type;
             f32 Value;
-            s32 MSTime;
+            u32 MSTime;
             u8* pEndFnc = NULL;
             u8* pAcelFnc = NULL;
 
@@ -131,140 +138,140 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                               pAcelFnc, MSTime, Value, Type);
             break;
         }
-        case UIS_LOAD_RATEFNC: {  // start a stepped rate function
-            UISControlInfoT* pNodeInfo = (UISControlInfoT*)*--pStackState->pStack;
-            s32 nU10 = *--pStackState->pStack;
-            u8* pStepScript;
-            s32 nId;
+        case UIS_LOAD_RATEFNC: {  // start a rate function that runs a script every MSRate ms
+            UISControlInfoT* pControlInfo = (UISControlInfoT*)*--pStackState->pStack;
+            u32 MSRate = *--pStackState->pStack;
+            u8* pFnc;
+            u32 RateFncID;
 
-            _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pStepScript);
-            nId = *--pStackState->pStack;
-            UISLoadRateFnc(pInfo, pScreen, pNodeInfo, nId, pStepScript, nU10);
+            _UISPatchFncPC(pInfo, pScreen->pScrData, *--pStackState->pStack, pFnc);
+            RateFncID = *--pStackState->pStack;
+            UISLoadRateFnc(pInfo, pScreen, pControlInfo, RateFncID, pFnc, MSRate);
             break;
         }
         case UIS_UNLOAD_RATEFNC: {  // stop a rate function
-            UISControlInfoT* pNodeInfo = (UISControlInfoT*)*--pStackState->pStack;
-            s32 nId = *--pStackState->pStack;
+            UISControlInfoT* pControlInfo = (UISControlInfoT*)*--pStackState->pStack;
+            u32 RateFncID = *--pStackState->pStack;
 
-            UISUnloadRateFnc(pInfo, pNodeInfo, nId);
+            UISUnloadRateFnc(pInfo, pControlInfo, RateFncID);
             break;
         }
-        case UIS_PROCESS_OBJECT: {  // call one of the game's handlers with a variable of the screen file
-            s32 n;
-            s32 i;
-            s32 n2;
-            u32* pnOffset;
-            void* pVar;
-            s32* pArgs;
+        case UIS_PROCESS_OBJECT: {  // send a message to one of the game's object handlers
+            u32 nParam;
+            u32 PluginID;
+            u32 ProcessID;
+            u32* pData;
+            void* pObjData;
+            s32* pParam;
 
-            n = *--pStackState->pStack;
-            i = *--pStackState->pStack;
-            n2 = *--pStackState->pStack;
-            pnOffset = (u32*)*--pStackState->pStack;
-            if (pnOffset != NULL) {
-                pVar = (void*)(*pnOffset + (uptr)pScreen->pScrData);
+            nParam = *--pStackState->pStack;
+            PluginID = *--pStackState->pStack;
+            ProcessID = *--pStackState->pStack;
+            pData = (u32*)*--pStackState->pStack;
+            if (pData != NULL) {
+                pObjData = (void*)(*pData + (uptr)pScreen->pScrData);
             } else {
-                pVar = NULL;
+                pObjData = NULL;
             }
-            pArgs = pStackState->pStack - n;
-            pInfo->Plugins[i].pFnc(pVar, n2, n, pArgs, pArgs - 1);
+            pParam = pStackState->pStack - nParam;
+            pInfo->Plugins[PluginID].pFnc(pObjData, ProcessID, nParam, pParam, pParam - 1);
             break;
         }
-        case UIS_HINT: {  // send event 9 with n words
-            s32* pArgs;
-            s32 n;
+        case UIS_HINT: {  // send a hint to every screen
+            s32* pParam;
+            u32 nParam;
 
-            n = *--pStackState->pStack;
+            nParam = *--pStackState->pStack;
             pStackState->pStack--;
-            pArgs = pStackState->pStack - n;
-            ThreadInfo.GenericInfo.Data[0] = pArgs[0];
+            pParam = pStackState->pStack - nParam;
+            ThreadInfo.GenericInfo.Data[0] = pParam[0];
             UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_HINT, &ThreadInfo,
-                               n, pArgs + 1);
+                               nParam, pParam + 1);
             break;
         }
-        case UIS_SEND_MESSAGE: {  // a command to the game (pMessageFnc)
-            u16 uGroup;
-            u16 uScreen;
-            s32* pArgs;
-            s32 n;
+        case UIS_SEND_MESSAGE: {  // run one of the game's menu commands
+            u16 GroupID;
+            u16 ScreenID;
+            s32* pParam;
+            u32 nParam;
 
-            uGroup = pScreen->GroupID;
-            uScreen = pScreen->ScreenID;
-            n = *--pStackState->pStack;
+            GroupID = pScreen->GroupID;
+            ScreenID = pScreen->ScreenID;
+            nParam = *--pStackState->pStack;
             pStackState->pStack--;
-            pArgs = pStackState->pStack - n;
-            pInfo->pMessageFnc(pArgs[0], uGroup, uScreen, n, pArgs + 1, pArgs - 1);
+            pParam = pStackState->pStack - nParam;
+            pInfo->pMessageFnc(pParam[0], GroupID, ScreenID, nParam, pParam + 1, pParam - 1);
             break;
         }
-        case UIS_PROCESS_EVENT: {  // send event 7 with two words and n more
-            s32 n;
+        case UIS_PROCESS_EVENT: {  // send an event to the current screen
+            u32 nParams;
 
-            n = *--pStackState->pStack;
+            nParams = *--pStackState->pStack;
             ThreadInfo.MessageInfo.Message = *--pStackState->pStack;
             ThreadInfo.MessageInfo.Controller = *--pStackState->pStack;
             UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_ProcessEvent,
-                               &ThreadInfo, n, pStackState->pStack - n);
+                               &ThreadInfo, nParams, pStackState->pStack - nParams);
             break;
         }
-        case UIS_BASE_ADDR:  // push the screen file
+        case UIS_BASE_ADDR:  // push the address of the screen file
             *pStack = (s32)pScreen->pScrData;
             pStackState->pStack++;
             break;
         case UIS_STRNCPY: {  // copy a text
-            UISStringT* pText;
-            UISStringT* pFind;
-            u32 u;
+            UISStringT* dst;
+            UISStringT* src;
+            u32 num;
 
-            pText = (UISStringT*)*--pStackState->pStack;
-            pFind = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL && pFind != NULL) {
-                u = pFind->length;
-                if (pText->length < u) {
-                    u = pText->length;
+            dst = (UISStringT*)*--pStackState->pStack;
+            src = (UISStringT*)*--pStackState->pStack;
+            if (dst != NULL && src != NULL) {
+                num = src->length;
+                if (dst->length < num) {
+                    num = dst->length;
                 }
-                strncpy(pText->ptr, pFind->ptr, u);
-                pText->ptr[u] = 0;
+                strncpy(dst->ptr, src->ptr, num);
+                dst->ptr[num] = 0;
             }
             break;
         }
         case UIS_PUSH_STR:  // push a word
         case UIS_PUSH_INT: {
-            u32 u;
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
+            u32 Word;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            u = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-            *pStackState->pStack = u;
+            Word = (a << 24) | (b << 16) | (c << 8) | d;
+            *pStackState->pStack = Word;
             pStackState->pStack++;
             break;
         }
         case UIS_PUSH_FLT: {  // push a float
-            UISParamT word;
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
+            UISParamT Value;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            word.u = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-            *(f32*)pStackState->pStack = word.fValue;
+            Value.u = (a << 24) | (b << 16) | (c << 8) | d;
+            *(f32*)pStackState->pStack = Value.fValue;
             pStackState->pStack++;
             break;
         }
@@ -280,8 +287,8 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         case UIS_CAST_FLT_1:  // int to float, second
             *(f32*)&pStack[-2] = pStack[-2];
             break;
-        case UIS_ADDR_D:  // the address of a global: the word already is one
-            pStack[-1] = (s32)(s32*)pStack[-1];  // fake match: stores the word back unchanged
+        case UIS_ADDR_D:  // the address of a global
+            pStack[-1] = (s32)&*(s32*)pStack[-1];
             break;
         case UIS_GET_D:  // load through a pointer
             pStack[-1] = *(s32*)pStack[-1];
@@ -297,81 +304,81 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStack[-1] = pStack[pStack[-1] - 1];
             break;
         case UIS_PUT_S: {  // store a local
-            s32 n;
+            s32 Offset;
 
-            n = pStack[-1] - 1;
-            pStack[n] = pStack[-2];
+            Offset = pStack[-1] - 1;
+            pStack[Offset] = pStack[-2];
             pStackState->pStack -= 2;
             break;
         }
         case UIS_BAND: {  // bitwise and
-            s32 n;
-            s32 n2;
+            s32 A;
+            s32 B;
 
-            n = *--pStackState->pStack;
-            n2 = *--pStackState->pStack;
-            *pStackState->pStack = n & n2;
+            A = *--pStackState->pStack;
+            B = *--pStackState->pStack;
+            *pStackState->pStack = A & B;
             pStackState->pStack++;
             break;
         }
         case UIS_BOR: {  // bitwise or
-            s32 n;
-            s32 n2;
+            s32 A;
+            s32 B;
 
-            n = *--pStackState->pStack;
-            n2 = *--pStackState->pStack;
-            *pStackState->pStack = n | n2;
+            A = *--pStackState->pStack;
+            B = *--pStackState->pStack;
+            *pStackState->pStack = A | B;
             pStackState->pStack++;
             break;
         }
         case UIS_BNEG: {  // bitwise not
-            s32 n;
+            s32 A;
 
-            n = *--pStackState->pStack;
-            *pStackState->pStack = ~n;
+            A = *--pStackState->pStack;
+            *pStackState->pStack = ~A;
             pStackState->pStack++;
             break;
         }
         case UIS_LAND: {  // logical and
-            s32 n;
-            s32 n2;
+            s32 A;
+            s32 B;
 
-            n = *--pStackState->pStack;
-            n2 = *--pStackState->pStack;
-            *pStackState->pStack = n != 0 && n2 != 0;
+            A = *--pStackState->pStack;
+            B = *--pStackState->pStack;
+            *pStackState->pStack = A != 0 && B != 0;
             pStackState->pStack++;
             break;
         }
         case UIS_LOR: {  // logical or
-            s32 n;
-            s32 n2;
+            s32 A;
+            s32 B;
 
-            n = *--pStackState->pStack;
-            n2 = *--pStackState->pStack;
-            *pStackState->pStack = n != 0 || n2 != 0;
+            A = *--pStackState->pStack;
+            B = *--pStackState->pStack;
+            *pStackState->pStack = A != 0 || B != 0;
             pStackState->pStack++;
             break;
         }
         case UIS_LNOT: {  // logical not
-            s32 n;
+            s32 A;
 
-            n = *--pStackState->pStack;
-            *pStackState->pStack = n == 0;
+            A = *--pStackState->pStack;
+            *pStackState->pStack = A == 0;
             pStackState->pStack++;
             break;
         }
         case UIS_ABS: {  // int abs
-            s32 n;
+            s32 Value;
 
-            n = pStack[-1];
-            pStack[-1] = (n < 0) ? -n : n;
+            Value = pStack[-1];
+            pStack[-1] = (Value < 0) ? -Value : Value;
             break;
         }
         case UIS_ABS_F: {  // float abs
-            f32 f;
+            f32 Value;
 
-            f = *(f32*)--pStackState->pStack;
-            *(f32*)pStackState->pStack = (f < 0.0f) ? -f : f;
+            Value = *(f32*)--pStackState->pStack;
+            *(f32*)pStackState->pStack = (Value < 0.0f) ? -Value : Value;
             pStackState->pStack++;
             break;
         }
@@ -396,10 +403,10 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack--;
             break;
         case UIS_NEG_F: {  // float negate
-            f32 f;
+            f32 A;
 
-            f = *(f32*)--pStackState->pStack;
-            *(f32*)pStackState->pStack = -f;
+            A = *(f32*)--pStackState->pStack;
+            *(f32*)pStackState->pStack = -A;
             pStackState->pStack++;
             break;
         }
@@ -484,32 +491,32 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack--;
             break;
         case UIS_BRA_TRUE: {  // jump by an offset if true
-            s32 n;
-            u32 u;
+            u32 Offset;
+            u32 Condition;
 
-            n = *--pStackState->pStack;
-            u = *--pStackState->pStack;
-            if (u != 0) {
-                pStackState->pPC += n;
+            Offset = *--pStackState->pStack;
+            Condition = *--pStackState->pStack;
+            if (Condition != 0) {
+                pStackState->pPC += Offset;
             }
             break;
         }
         case UIS_BRA_FALSE: {  // jump by an offset if false
-            s32 n;
-            u32 u;
+            u32 Offset;
+            u32 Condition;
 
-            n = *--pStackState->pStack;
-            u = *--pStackState->pStack;
-            if (u == 0) {
-                pStackState->pPC += n;
+            Offset = *--pStackState->pStack;
+            Condition = *--pStackState->pStack;
+            if (Condition == 0) {
+                pStackState->pPC += Offset;
             }
             break;
         }
         case UIS_JUMP: {  // jump by an offset
-            s32 n;
+            u32 Offset;
 
-            n = *--pStackState->pStack;
-            pStackState->pPC += n;
+            Offset = *--pStackState->pStack;
+            pStackState->pPC += Offset;
             break;
         }
         case UIS_PUSH:  // duplicate the top
@@ -520,65 +527,68 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStackState->pStack--;
             break;
         case UIS_CALL: {  // call a script address, pushing the return address
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
-            u32 u;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
+            u32 Word;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            u = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
+            Word = (a << 24) | (b << 16) | (c << 8) | d;
             *pStackState->pStack = (s32)pStackState->pPC;
             pStackState->pStack++;
-            _UISPatchFncPC(pInfo, pScreen->pScrData, u, pStackState->pPC);
+            _UISPatchFncPC(pInfo, pScreen->pScrData, Word, pStackState->pPC);
             break;
         }
         case UIS_RET:  // return to the popped address
             pStackState->pPC = (u8*)*--pStackState->pStack;
             break;
-        case UIS_GOTONEXTSCREEN: {  // send events 0 and 3 to the screen a file word names, with n words
-            u32 u;
-            s32 n;
-            u8 nArgs;
+        case UIS_GOTONEXTSCREEN: {
+            // Load the screen that a word of the screen file names and make it the current one.
+            u32 PackID;
+            s32* pScreenTable;
+            s32* ScreenOffset;
+            u8 nParams;
 
-            nArgs = *pStackState->pPC;
+            nParams = *pStackState->pPC;
             pStackState->pPC++;
-            n = *--pStackState->pStack;
-            u = *(u32*)(*(u32*)n + (u32)pScreen->pScrData);
-            if (u != 0xFFFFFFFF) {
-                // fake match: both arms of the ?: are the same address.
-                u16* pA3 = (u != 0xFFFFFFFF) ? &ThreadInfo.ScreenInfo.ParentScreenID
-                                             : &ThreadInfo.ScreenInfo.ParentScreenID;
+            ScreenOffset = (s32*)*--pStackState->pStack;
+            pScreenTable = (s32*)(*ScreenOffset + (u32)pScreen->pScrData);
+            PackID = *pScreenTable;
+            if (PackID != UISPACKID_NONE) {
+                // fake match: both arms of the ?: are the same address
+                u16* pParentScreenID = (PackID != UISPACKID_NONE) ? &ThreadInfo.ScreenInfo.ParentScreenID
+                                                                  : &ThreadInfo.ScreenInfo.ParentScreenID;
 
-                ThreadInfo.ScreenInfo.GroupID = u;
-                ThreadInfo.ScreenInfo.ScreenID = u >> 16;
+                ThreadInfo.ScreenInfo.GroupID = PackID;
+                ThreadInfo.ScreenInfo.ScreenID = PackID >> 16;
                 ThreadInfo.ScreenInfo.ParentGroupID = pScreen->GroupID;
-                *pA3 = pScreen->ScreenID;
+                *pParentScreenID = pScreen->ScreenID;
                 UISAddThreadAction(ThreadInfo.ScreenInfo.ParentGroupID, ThreadInfo.ScreenInfo.ParentScreenID,
-                                   pInfo, UISThreadAction_Load, &ThreadInfo, nArgs,
-                                   pStackState->pStack - nArgs);
+                                   pInfo, UISThreadAction_Load, &ThreadInfo, nParams,
+                                   pStackState->pStack - nParams);
                 UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_ScreenActivate,
                                    &ThreadInfo, 0, NULL);
-                while (nArgs-- != 0) {
+                while (nParams-- != 0) {
                     pStackState->pStack--;
                 }
             }
             break;
         }
-        case UIS_DEACTIVECONTROL: {  // send event 6 for a node info
-            s32 n;
+        case UIS_DEACTIVECONTROL: {  // switch a control off
+            UISControlInfoT* pControlInfo;
 
-            n = *--pStackState->pStack;
+            pControlInfo = (UISControlInfoT*)*--pStackState->pStack;
             ThreadInfo.ActivateInfo.iDir = 0;
             ThreadInfo.ActivateInfo.iProcessed = 0;
-            ThreadInfo.ActivateInfo.pControlInfo = (UISControlInfoT*)n;
+            ThreadInfo.ActivateInfo.pControlInfo = pControlInfo;
             ThreadInfo.ActivateInfo.pTableEntry = NULL;
             ThreadInfo.ActivateInfo.GroupID = pScreen->GroupID;
             ThreadInfo.ActivateInfo.ScreenID = pScreen->ScreenID;
@@ -586,13 +596,13 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                                UISThreadAction_ControlDeactivate, &ThreadInfo, 0, NULL);
             break;
         }
-        case 0x7E: {  // send event 5 for a node info
-            s32 n;
+        case UIS_ACTIVATE_CONTROL: {  // switch a control on
+            UISControlInfoT* pControlInfo2;
 
-            n = *--pStackState->pStack;
+            pControlInfo2 = (UISControlInfoT*)*--pStackState->pStack;
             ThreadInfo.ActivateInfo.iDir = 0;
             ThreadInfo.ActivateInfo.iProcessed = 0;
-            ThreadInfo.ActivateInfo.pControlInfo = (UISControlInfoT*)n;
+            ThreadInfo.ActivateInfo.pControlInfo = pControlInfo2;
             ThreadInfo.ActivateInfo.pTableEntry = NULL;
             ThreadInfo.ActivateInfo.GroupID = pScreen->GroupID;
             ThreadInfo.ActivateInfo.ScreenID = pScreen->ScreenID;
@@ -600,194 +610,194 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                                UISThreadAction_ControlActivate, &ThreadInfo, 0, NULL);
             break;
         }
-        // send event 5 for entry n of a list of node infos, unless it is this one and set
         case UIS_ACTIVECONTROL: {
-            s32 nId = *--pStackState->pStack;
-            s32* pList = (s32*)*--pStackState->pStack;
+            // Switch on a control picked from a list, unless it is the script's own and already on.
+            s32 iDir = *--pStackState->pStack;
+            s32* NextTableOffset = (s32*)*--pStackState->pStack;
             UISControlListT* pNextTable;
-            UISControlInfoT* pEntry;
-            s32 nEntry;
+            UISControlInfoT* pControlInfo2;
+            s32 TableEntry;
 
-            nEntry = *--pStackState->pStack;
-            pNextTable = (UISControlListT*)(*pList + (u32)pScreen->pScrData);
-            if (nEntry < pNextTable->nList) {
-                // fake match: both arms of the ?: are the same address.
-                UISControlListT** pA2 = (nEntry < pNextTable->nList) ? &ThreadInfo.ActivateInfo.pTableEntry
-                                                                     : &ThreadInfo.ActivateInfo.pTableEntry;
-                s32 nEntryOffset = pNextTable->Offsets[nEntry];
-                pEntry = (UISControlInfoT*)((uptr)nEntryOffset + (uptr)pScreen->pScrData);
-                if (pControlInfo != pEntry || pEntry->IsEnabled == 0) {
-                    ThreadInfo.ActivateInfo.iDir = nId;
+            TableEntry = *--pStackState->pStack;
+            pNextTable = (UISControlListT*)(*NextTableOffset + (u32)pScreen->pScrData);
+            if (TableEntry < pNextTable->nList) {
+                // fake match: both arms of the ?: are the same address
+                UISControlListT** ppTableEntry = (TableEntry < pNextTable->nList)
+                                                     ? &ThreadInfo.ActivateInfo.pTableEntry
+                                                     : &ThreadInfo.ActivateInfo.pTableEntry;
+                pControlInfo2 = (UISControlInfoT*)(pNextTable->Offsets[TableEntry] + (u32)pScreen->pScrData);
+                if (pControlInfo != pControlInfo2 || pControlInfo2->IsEnabled == 0) {
+                    ThreadInfo.ActivateInfo.iDir = iDir;
                     ThreadInfo.ActivateInfo.iProcessed = 0;
-                    ThreadInfo.ActivateInfo.pControlInfo = pEntry;
-                    *pA2 = pNextTable;
+                    ThreadInfo.ActivateInfo.pControlInfo = pControlInfo2;
+                    *ppTableEntry = pNextTable;
                     ThreadInfo.ActivateInfo.GroupID = pScreen->GroupID;
                     ThreadInfo.ActivateInfo.ScreenID = pScreen->ScreenID;
                     UISAddThreadAction(ThreadInfo.ActivateInfo.GroupID, ThreadInfo.ActivateInfo.ScreenID,
-                                       pInfo, UISThreadAction_ControlActivate, &ThreadInfo, 1, &nEntry);
+                                       pInfo, UISThreadAction_ControlActivate, &ThreadInfo, 1, &TableEntry);
                 }
             }
             break;
         }
-        case UIS_ACTIVEPARENTSCREEN:  // send event 3 to the screen that made this one current
+        case UIS_ACTIVEPARENTSCREEN:  // make this screen's parent the current one
             ThreadInfo.ScreenInfo.GroupID = pScreen->ParentGroupID;
             ThreadInfo.ScreenInfo.ScreenID = pScreen->ParentScreenID;
             UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_ScreenActivate,
                                &ThreadInfo, 0, NULL);
             break;
         case UIS_STR_GETLENTGH: {  // a text's length
-            UISStringT* pText;
+            UISStringT* pString;
 
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL) {
-                pStackState->pStack[-1] = strlen(pText->ptr);
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL) {
+                pStackState->pStack[-1] = strlen(pString->ptr);
             } else {
                 pStackState->pStack[-1] = 0;
             }
             break;
         }
         case UIS_STR_GETCHAR: {  // a text's character n
-            u32 u;
-            UISStringT* pText;
-            s32 c = 0;
+            u32 idxChar;
+            UISStringT* pString;
+            u32 charValue = 0;
 
-            u = *--pStackState->pStack;
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL && u < pText->length) {
-                c = pText->ptr[u];
+            idxChar = *--pStackState->pStack;
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL && idxChar < pString->length) {
+                charValue = pString->ptr[idxChar];
             }
-            pStackState->pStack[-1] = c;
+            pStackState->pStack[-1] = charValue;
             break;
         }
         case UIS_STR_SETCHAR: {  // set a text's character n
-            s32 n;
-            u32 u;
-            UISStringT* pText;
+            u32 charValue;
+            u32 idxChar;
+            UISStringT* pString;
 
-            n = *--pStackState->pStack;
-            u = *--pStackState->pStack;
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL && u < pText->length) {
-                pText->ptr[u] = n;
+            charValue = *--pStackState->pStack;
+            idxChar = *--pStackState->pStack;
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL && idxChar < pString->length) {
+                pString->ptr[idxChar] = charValue;
             }
             break;
         }
-        case UIS_STR_FORMAT: {  // format a text (at most 20 arguments)
-            s32 n;
-            UISStringT* pFind;
-            u32 k;
-            UISStringT* pText;
+        case UIS_STR_FORMAT: {  // format a text
+            u32 nParms;
+            UISStringT* pFormat;
+            u32 iItem;
+            UISStringT* pString;
 
-            n = *--pStackState->pStack;
-            for (k = 0; k < n; k++) {
-                if (k < 20) {
-                    uisFormatStringStack[n - k - 1].iValue = *--pStackState->pStack;
+            nParms = *--pStackState->pStack;
+            for (iItem = 0; iItem < nParms; iItem++) {
+                if (iItem < UISSTACK_MAX_FORMAT_PARAMS) {
+                    uisFormatStringStack[nParms - iItem - 1].iValue = *--pStackState->pStack;
                 } else {
                     pStackState->pStack--;
                 }
             }
-            pFind = (UISStringT*)*--pStackState->pStack;
-            pText = (UISStringT*)*--pStackState->pStack;
-            UISStringFormat(pScreen->pScrData, pText, pFind, n, uisFormatStringStack);
+            pFormat = (UISStringT*)*--pStackState->pStack;
+            pString = (UISStringT*)*--pStackState->pStack;
+            UISStringFormat(pScreen->pScrData, pString, pFormat, nParms, uisFormatStringStack);
             break;
         }
-        case UIS_ISINGROUP: {  // whether a group is this screen's
-            u32 u;
+        case UIS_ISINGROUP: {  // whether this screen is in a group
+            u32 iGroup;
 
-            u = *--pStackState->pStack;
-            if (u == pScreen->GroupID) {
+            iGroup = *--pStackState->pStack;
+            if (iGroup == pScreen->GroupID) {
                 pStackState->pStack[-1] = 1;
             } else {
                 pStackState->pStack[-1] = 0;
             }
             break;
         }
-        case UIS_GET_ACTIVE_SCREEN: {  // the current screen, group|screen<<16
-            u16 uCurScreen;
-            u16 uCurGroup;
+        case UIS_GET_ACTIVE_SCREEN: {  // the current screen, packed
+            u16 uScreenID;
+            u16 uGroupID;
 
-            UISGetActiveScreen(pInfo, &uCurGroup, &uCurScreen);
-            pStackState->pStack[-1] = ((u32)uCurScreen << 16) | uCurGroup;
+            UISGetActiveScreen(pInfo, &uGroupID, &uScreenID);
+            pStackState->pStack[-1] = ((u32)uScreenID << 16) | uGroupID;
             break;
         }
-        case UIS_UPDATESCREENS: {  // send event 2 with a word
-            s32 nArg;
+        case UIS_UPDATESCREENS: {  // send UISEVENT_UPDATE to every screen, with an argument
+            s32 iParam;
 
-            nArg = *--pStackState->pStack;
+            iParam = *--pStackState->pStack;
             ThreadInfo.GenericInfo.Data[0] = *--pStackState->pStack;
             UISAddThreadAction(pScreen->GroupID, pScreen->ScreenID, pInfo, UISThreadAction_Update,
-                               &ThreadInfo, 1, &nArg);
+                               &ThreadInfo, 1, &iParam);
             break;
         }
         case UIS_MAPLINE_DEBUGONLY:  // skip a word
             pStackState->pPC += 4;
             break;
         case UIS_SWAPSTACK: {  // swap the top two
-            s32 n;
+            s32 iTemp;
 
-            n = pStackState->pStack[-1];
+            iTemp = pStackState->pStack[-1];
             pStackState->pStack[-1] = pStackState->pStack[-2];
-            pStackState->pStack[-2] = n;
+            pStackState->pStack[-2] = iTemp;
             break;
         }
         case UIS_EVENTSON:  // the screen listens to every controller
             pScreen->ControllerDisable = 0;
             break;
         case UIS_EVENTSOFF:  // the screen ignores every controller
-            pScreen->ControllerDisable = -1;
+            pScreen->ControllerDisable = UISSCREEN_ALL_CONTROLLERS;
             break;
-        case UIS_DOMODAL:  // call a screen and wait for it: the script pauses in a ModalStack record
+        case UIS_DOMODAL:  // load a screen and wait until it is unloaded
         case UIS_DOMODAL_PARAMS: {
-            u32 u;
-            s32 n;
-            u8 nArgs;
-            UISModalStackT* pRec;
-            s32* pArgs;
+            u32 PackID;
+            u32 idxModal;
+            u8 nParams;
+            UISModalStackT* pModal;
+            s32* pParams;
 
-            nArgs = *pStackState->pPC;
+            nParams = *pStackState->pPC;
             pStackState->pPC++;
-            n = pInfo->NumModals;
-            if (n < pInfo->MaxModals) {
-                pArgs = pStackState->pStack - nArgs;
-                u = pArgs[-1];
-                ThreadInfo.ScreenInfo.GroupID = u;
-                ThreadInfo.ScreenInfo.ScreenID = u >> 16;
+            idxModal = pInfo->NumModals;
+            if (idxModal < pInfo->MaxModals) {
+                pParams = pStackState->pStack - nParams;
+                PackID = pParams[-1];
+                ThreadInfo.ScreenInfo.GroupID = PackID;
+                ThreadInfo.ScreenInfo.ScreenID = PackID >> 16;
                 ThreadInfo.ScreenInfo.ParentGroupID = pScreen->GroupID;
                 ThreadInfo.ScreenInfo.ParentScreenID = pScreen->ScreenID;
                 UISAddThreadAction(ThreadInfo.ScreenInfo.ParentGroupID, ThreadInfo.ScreenInfo.ParentScreenID,
-                                   pInfo, UISThreadAction_Load, &ThreadInfo, nArgs, pArgs);
-                while (nArgs-- != 0) {
+                                   pInfo, UISThreadAction_Load, &ThreadInfo, nParams, pParams);
+                while (nParams-- != 0) {
                     pStackState->pStack--;
                 }
                 pStackState->pStack--;
-                pRec = &pInfo->ModalStack[n];
-                pRec->StackState.pPC = pStackState->pPC;
-                pRec->StackState.pStack = pStackState->pStack;
-                pRec->StackState.pStackCurrent = pStackState->pStackCurrent;
-                pRec->StackState.pStackEnd = pStackState->pStackEnd;
-                pRec->StackState.pStackStart = pStackState->pStackStart;
-                pRec->pRestoreStack = pBeginStack;
-                pRec->pRestoreState = pStackState;
-                pStackState->pStackCurrent = pRec->StackState.pStack;
-                pRec->GroupID = ThreadInfo.ScreenInfo.GroupID;
-                pRec->ScreenID = ThreadInfo.ScreenInfo.ScreenID;
-                pRec->pScreen = pScreen;
-                pRec->pControlInfo = pControlInfo;
+                pModal = &pInfo->ModalStack[idxModal];
+                pModal->StackState.pPC = pStackState->pPC;
+                pModal->StackState.pStack = pStackState->pStack;
+                pModal->StackState.pStackCurrent = pStackState->pStackCurrent;
+                pModal->StackState.pStackEnd = pStackState->pStackEnd;
+                pModal->StackState.pStackStart = pStackState->pStackStart;
+                pModal->pRestoreStack = pBeginStack;
+                pModal->pRestoreState = pStackState;
+                pStackState->pStackCurrent = pModal->StackState.pStack;
+                pModal->GroupID = ThreadInfo.ScreenInfo.GroupID;
+                pModal->ScreenID = ThreadInfo.ScreenInfo.ScreenID;
+                pModal->pScreen = pScreen;
+                pModal->pControlInfo = pControlInfo;
                 pInfo->NumModals++;
                 return UISPROCESS_DOMODAL;
             }
-            while (nArgs-- != 0) {
+            while (nParams-- != 0) {
                 pStackState->pStack--;
             }
             break;
         }
-        case UIS_SET_SCREEN_OBJECT: {  // send event 5 for a node info
-            s32 n;
+        case UIS_SET_SCREEN_OBJECT: {  // switch a control on
+            UISControlInfoT* pControlInfo2;
 
-            n = *--pStackState->pStack;
+            pControlInfo2 = (UISControlInfoT*)*--pStackState->pStack;
             ThreadInfo.ActivateInfo.iDir = 0;
             ThreadInfo.ActivateInfo.iProcessed = 0;
-            ThreadInfo.ActivateInfo.pControlInfo = (UISControlInfoT*)n;
+            ThreadInfo.ActivateInfo.pControlInfo = pControlInfo2;
             ThreadInfo.ActivateInfo.pTableEntry = NULL;
             ThreadInfo.ActivateInfo.GroupID = pScreen->GroupID;
             ThreadInfo.ActivateInfo.ScreenID = pScreen->ScreenID;
@@ -795,93 +805,86 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
                                UISThreadAction_ControlActivate, &ThreadInfo, 0, NULL);
             break;
         }
-        case UIS_GET_D_THIS:  // push a word at a local's pointer plus an offset (0x6B: its address)
+        case UIS_GET_D_THIS:  // push the word at a local's pointer plus an offset, or its address
         case UIS_ADDR_D_THIS: {
-            u32 uOffset;
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
+            u32 Word;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
             s32 n;
-            s32* pArgs;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            uOffset = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-            uByte0 = *pStackState->pPC;
+            Word = (a << 24) | (b << 16) | (c << 8) | d;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            n = (uByte0 << 8) | uByte1;
-            uOffset += pStackState->pStack[(s16)n];
-            pArgs = (s32*)uOffset;
+            Word += pStackState->pStack[(s16)((a << 8) | b)];
             if (OpCode == UIS_ADDR_D_THIS) {
-                *pStackState->pStack = (s32)pArgs;
+                *pStackState->pStack = Word;
                 pStackState->pStack++;
             } else {
-                *pStackState->pStack = *pArgs;
+                *pStackState->pStack = *(s32*)Word;
                 pStackState->pStack++;
             }
             break;
         }
         case UIS_PUT_D_THIS: {  // store the top at a local's pointer plus an offset
-            u32 uOffset;
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
-            s32 n;
+            u32 Word;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            uOffset = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-            uByte0 = *pStackState->pPC;
+            Word = (a << 24) | (b << 16) | (c << 8) | d;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            n = (uByte0 << 8) | uByte1;
-            uOffset += pStackState->pStack[(s16)n];
-            *(s32*)uOffset = pStack[-1];
+            Word += pStackState->pStack[(s16)((a << 8) | b)];
+            *(s32*)Word = pStack[-1];
             pStackState->pStack--;
             break;
         }
         case UIS_CALOFFSET_THIS: {  // push a local's pointer plus an offset
-            u32 uOffset;
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
-            s32 n;
+            u32 Word;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            uOffset = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-            uByte0 = *pStackState->pPC;
+            Word = (a << 24) | (b << 16) | (c << 8) | d;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            n = (uByte0 << 8) | uByte1;
             pStack = pStackState->pStack;
-            uOffset += pStack[(s16)n];
-            *pStack = uOffset;
+            Word += pStack[(s16)((a << 8) | b)];
+            *pStack = Word;
             pStackState->pStack++;
             break;
         }
@@ -889,477 +892,481 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             pStack[-2] = pStack[-2] % pStack[-1];
             pStackState->pStack--;
             break;
-        case UIS_GET_ELEMENT_S:  // read an array element (0x6C-0x6E: its address); the array is a count of
-        case UIS_GET_ELEMENT_D:  // dimensions, the dimensions, then the elements; indexes are clamped
+        case UIS_GET_ELEMENT_S:
+        case UIS_GET_ELEMENT_D:
         case UIS_GET_ELEMENT_D_THIS:
         case UIS_GET_ELEMENT_ADDR:
         case UIS_ADDR_ELEMENT_S:
         case UIS_ADDR_ELEMENT_D:
         case UIS_ADDR_ELEMENT_D_THIS: {
-            s32 i;
-            s32* pArr;
-            s32 nIndex;
-            s32 nMul;
-            s32 nDims;
-            s32 bOnStack;
+            // Read an array element, or push its address. An array is a count of dimensions, their
+            // sizes, then the elements; an index out of range becomes the dimension's last.
+            int dim;
+            s32* pArrayHeader;
+            s32 offset;
+            s32 idxSize;
+            s32 nDimens;
+            s32 consume;
 
-            pArr = NULL;
-            nIndex = 0;
-            nMul = 1;
-            bOnStack = 0;
+            pArrayHeader = NULL;
+            offset = 0;
+            idxSize = 1;
+            consume = 0;
             switch (OpCode) {
             case UIS_GET_ELEMENT_ADDR:
-                bOnStack = 1;
-                pArr = (s32*)pStack[pStack[-1] - 1];
+                consume = 1;
+                pArrayHeader = (s32*)pStack[pStack[-1] - 1];
                 break;
             case UIS_GET_ELEMENT_S:
             case UIS_ADDR_ELEMENT_S:
-                bOnStack = 1;
-                pArr = &pStack[pStack[-1] - 1];
+                consume = 1;
+                pArrayHeader = &pStack[pStack[-1] - 1];
                 break;
             case UIS_GET_ELEMENT_D:
             case UIS_ADDR_ELEMENT_D:
-                pArr = (s32*)pStack[-1];
-                bOnStack = 1;
+                pArrayHeader = (s32*)pStack[-1];
+                consume = 1;
                 break;
             case UIS_GET_ELEMENT_D_THIS:
             case UIS_ADDR_ELEMENT_D_THIS: {
-                u32 uOffset;
-                u32 uByte0;
-                u32 uByte1;
-                u32 uByte2;
-                u32 uByte3;
-                s32 n;
+                u32 Word;
+                u32 a;
+                u32 b;
+                u32 c;
+                u32 d;
 
-                bOnStack = 0;
-                uByte0 = *pStackState->pPC;
+                consume = 0;
+                a = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte1 = *pStackState->pPC;
+                b = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte2 = *pStackState->pPC;
+                c = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte3 = *pStackState->pPC;
+                d = *pStackState->pPC;
                 pStackState->pPC++;
-                uOffset = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-                uByte0 = *pStackState->pPC;
+                Word = (a << 24) | (b << 16) | (c << 8) | d;
+                a = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte1 = *pStackState->pPC;
+                b = *pStackState->pPC;
                 pStackState->pPC++;
-                n = (uByte0 << 8) | uByte1;
-                uOffset += pStackState->pStack[(s16)n];
-                pArr = (s32*)uOffset;
+                Word += pStackState->pStack[(s16)((a << 8) | b)];
+                pArrayHeader = (s32*)Word;
                 break;
             }
             }
-            nDims = pArr[0];
-            for (i = 1; i <= nDims; i++) {
-                s32 n;
+            nDimens = pArrayHeader[0];
+            for (dim = 1; dim <= nDimens; dim++) {
+                s32 dimIndex;
                 s32 dimSize;
 
-                n = pStack[-(i + bOnStack)];
-                dimSize = pArr[i];
-                if (n >= dimSize || n < 0) {
-                    n = dimSize - 1;
+                dimIndex = pStack[-(dim + consume)];
+                dimSize = pArrayHeader[dim];
+                if (dimIndex >= dimSize || dimIndex < 0) {
+                    dimIndex = dimSize - 1;
                 }
-                nIndex += nMul * n;
-                nMul *= dimSize;
+                offset += idxSize * dimIndex;
+                idxSize *= dimSize;
             }
             if (OpCode == UIS_ADDR_ELEMENT_S || OpCode == UIS_ADDR_ELEMENT_D
                 || OpCode == UIS_ADDR_ELEMENT_D_THIS) {
-                pStack[-(nDims + bOnStack)] = (s32)&pArr[nDims + 1 + nIndex];
+                pStack[-(nDimens + consume)] = (s32)&pArrayHeader[nDimens + 1 + offset];
             } else {
-                pStack[-(nDims + bOnStack)] = pArr[nDims + 1 + nIndex];
+                pStack[-(nDimens + consume)] = pArrayHeader[nDimens + 1 + offset];
             }
-            pStackState->pStack -= nDims - (1 - bOnStack);
+            pStackState->pStack -= nDimens - (1 - consume);
             break;
         }
-        case UIS_PUT_ELEMENT_S:  // write an array element
+        case UIS_PUT_ELEMENT_S:  // write an array element; the indexes work the same way
         case UIS_PUT_ELEMENT_D:
         case UIS_PUT_ELEMENT_D_THIS:
         case UIS_PUT_ELEMENT_ADDR: {
-            s32 i;
-            s32* pArr;
-            s32 nIndex;
-            s32 nMul;
-            s32 nDims;
-            s32 bOnStack;
+            int dim;
+            s32* pArrayHeader;
+            s32 offset;
+            s32 idxSize;
+            s32 nDimens;
+            s32 consume;
 
-            pArr = NULL;
-            nIndex = 0;
-            nMul = 1;
-            bOnStack = 0;
+            pArrayHeader = NULL;
+            offset = 0;
+            idxSize = 1;
+            consume = 0;
             switch (OpCode) {
             case UIS_PUT_ELEMENT_ADDR:
-                bOnStack = 1;
-                pArr = (s32*)pStack[pStack[-1] - 1];
+                consume = 1;
+                pArrayHeader = (s32*)pStack[pStack[-1] - 1];
                 break;
             case UIS_PUT_ELEMENT_S:
-                bOnStack = 1;
-                pArr = &pStack[pStack[-1] - 1];
+                consume = 1;
+                pArrayHeader = &pStack[pStack[-1] - 1];
                 break;
             case UIS_PUT_ELEMENT_D:
-                pArr = (s32*)pStack[-1];
-                bOnStack = 1;
+                pArrayHeader = (s32*)pStack[-1];
+                consume = 1;
                 break;
             case UIS_PUT_ELEMENT_D_THIS: {
-                u32 uOffset;
-                u32 uByte0;
-                u32 uByte1;
-                u32 uByte2;
-                u32 uByte3;
-                s32 n;
+                u32 Word;
+                u32 a;
+                u32 b;
+                u32 c;
+                u32 d;
 
-                bOnStack = 0;
-                uByte0 = *pStackState->pPC;
+                consume = 0;
+                a = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte1 = *pStackState->pPC;
+                b = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte2 = *pStackState->pPC;
+                c = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte3 = *pStackState->pPC;
+                d = *pStackState->pPC;
                 pStackState->pPC++;
-                uOffset = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-                uByte0 = *pStackState->pPC;
+                Word = (a << 24) | (b << 16) | (c << 8) | d;
+                a = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte1 = *pStackState->pPC;
+                b = *pStackState->pPC;
                 pStackState->pPC++;
-                n = (uByte0 << 8) | uByte1;
-                uOffset += pStackState->pStack[(s16)n];
-                pArr = (s32*)uOffset;
+                Word += pStackState->pStack[(s16)((a << 8) | b)];
+                pArrayHeader = (s32*)Word;
                 break;
             }
             }
-            nDims = pArr[0];
-            for (i = 1; i <= nDims; i++) {
-                s32 n;
+            nDimens = pArrayHeader[0];
+            for (dim = 1; dim <= nDimens; dim++) {
+                s32 dimIndex;
                 s32 dimSize;
 
-                n = pStack[-(i + 1 + bOnStack)];
-                dimSize = pArr[i];
-                if (n >= dimSize || n < 0) {
-                    n = dimSize - 1;
+                dimIndex = pStack[-(dim + 1 + consume)];
+                dimSize = pArrayHeader[dim];
+                if (dimIndex >= dimSize || dimIndex < 0) {
+                    dimIndex = dimSize - 1;
                 }
-                nIndex += nMul * n;
-                nMul *= dimSize;
+                offset += idxSize * dimIndex;
+                idxSize *= dimSize;
             }
-            pArr[nDims + 1 + nIndex] = pStack[-1 - bOnStack];
-            pStackState->pStack -= nDims + 1 + bOnStack;
+            pArrayHeader[nDimens + 1 + offset] = pStack[-1 - consume];
+            pStackState->pStack -= nDimens + 1 + consume;
             break;
         }
         case UIS_PUSH_MULTIPLE: {  // push n copies of the top
-            s32 nCount;
+            s32 Word;
             s32 i;
-            u8 nByte0;
-            u8 nByte1;
-            u8 nByte2;
-            u8 nByte3;
+            u8 a;
+            u8 b;
+            u8 c;
+            u8 d;
 
-            nByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            nByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            nByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            nByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            nCount = ((u32)nByte0 << 24) | (nByte1 << 16) | (nByte2 << 8) | nByte3;
-            for (i = 0; i < nCount; i++) {
+            Word = ((u32)a << 24) | (b << 16) | (c << 8) | d;
+            for (i = 0; i < Word; i++) {
                 pStack[i] = pStack[-1];
             }
-            pStackState->pStack += nCount;
+            pStackState->pStack += Word;
             break;
         }
         case UIS_POP_MULTIPLE: {  // drop n words
-            s32 nCount;
-            u8 nByte0;
-            u8 nByte1;
-            u8 nByte2;
-            u8 nByte3;
+            s32 Word;
+            u8 a;
+            u8 b;
+            u8 c;
+            u8 d;
 
-            nByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            nByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            nByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            nByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            nCount = ((u32)nByte0 << 24) | (nByte1 << 16) | (nByte2 << 8) | nByte3;
-            pStackState->pStack -= nCount;
+            Word = ((u32)a << 24) | (b << 16) | (c << 8) | d;
+            pStackState->pStack -= Word;
             break;
         }
         case UIS_COPY_MULTIPLE: {  // push a copy of the top n words
             s32 i;
-            s32 nCount;
-            u8 nByte0;
-            u8 nByte1;
-            u8 nByte2;
-            u8 nByte3;
+            s32 Word;
+            u8 a;
+            u8 b;
+            u8 c;
+            u8 d;
 
-            nByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            nByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            nByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            nByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            nCount = ((u32)nByte0 << 24) | (nByte1 << 16) | (nByte2 << 8) | nByte3;
-            for (i = 0; i < nCount; i++) {
-                pStack[i] = pStack[i - nCount];
+            Word = ((u32)a << 24) | (b << 16) | (c << 8) | d;
+            for (i = 0; i < Word; i++) {
+                pStack[i] = pStack[i - Word];
             }
-            pStackState->pStack += nCount;
+            pStackState->pStack += Word;
             break;
         }
         case UIS_FILL_ARRAY_S:  // fill an array with a value
         case UIS_FILL_ARRAY_D:
         case UIS_FILL_ARRAY_D_THIS: {
-            int i2;
-            s32* pArr;
-            s32 nDims;
-            s32 nMul;
-            s32 bOnStack;
+            int i;
+            s32* pArrayHeader;
+            s32 nDimens;
+            s32 nElems;
+            s32 consume;
 
-            pArr = NULL;
-            nMul = 1;
-            bOnStack = 0;
+            pArrayHeader = NULL;
+            nElems = 1;
+            consume = 0;
             switch (OpCode) {
             case UIS_FILL_ARRAY_S:
-                bOnStack = 1;
-                pArr = &pStack[pStack[-1] - 1];
+                consume = 1;
+                pArrayHeader = &pStack[pStack[-1] - 1];
                 break;
             case UIS_FILL_ARRAY_D:
-                pArr = (s32*)pStack[-1];
-                bOnStack = 1;
+                pArrayHeader = (s32*)pStack[-1];
+                consume = 1;
                 break;
             case UIS_FILL_ARRAY_D_THIS: {
-                u32 uOffset;
-                u32 uByte0;
-                u32 uByte1;
-                u32 uByte2;
-                u32 uByte3;
-                s32 n;
+                u32 Word;
+                u32 a;
+                u32 b;
+                u32 c;
+                u32 d;
 
-                bOnStack = 0;
-                uByte0 = *pStackState->pPC;
+                consume = 0;
+                a = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte1 = *pStackState->pPC;
+                b = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte2 = *pStackState->pPC;
+                c = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte3 = *pStackState->pPC;
+                d = *pStackState->pPC;
                 pStackState->pPC++;
-                uOffset = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-                uByte0 = *pStackState->pPC;
+                Word = (a << 24) | (b << 16) | (c << 8) | d;
+                a = *pStackState->pPC;
                 pStackState->pPC++;
-                uByte1 = *pStackState->pPC;
+                b = *pStackState->pPC;
                 pStackState->pPC++;
-                n = (uByte0 << 8) | uByte1;
-                uOffset += pStackState->pStack[(s16)n];
-                pArr = (s32*)uOffset;
+                Word += pStackState->pStack[(s16)((a << 8) | b)];
+                pArrayHeader = (s32*)Word;
                 break;
             }
             }
-            nDims = pArr[0];
-            for (i2 = 1; i2 <= nDims; i2++) {
-                nMul *= pArr[i2];
+            nDimens = pArrayHeader[0];
+            for (i = 1; i <= nDimens; i++) {
+                nElems *= pArrayHeader[i];
             }
-            for (i2 = 0; i2 < nMul; i2++) {
-                pArr[nDims + 1 + i2] = pStack[-1 - bOnStack];
+            for (i = 0; i < nElems; i++) {
+                pArrayHeader[nDimens + 1 + i] = pStack[-1 - consume];
             }
-            pStackState->pStack -= bOnStack + 1;
+            pStackState->pStack -= consume + 1;
             break;
         }
-        case UIS_PATCH_STRING: {  // entry n of the screen file's third table (0 past its end)
-            u32 u;
+        case UIS_PATCH_STRING: {  // the address of one of the screen file's texts (0 past the last)
+            u32 idxString;
 
-            u = pStack[-1];
-            if (u < pScreen->pScrData->NumStrings) {
-                pStack[-1] = (s32)&pScreen->pScrData->Strings[u];
+            idxString = pStack[-1];
+            if (idxString < pScreen->pScrData->NumStrings) {
+                pStack[-1] = (s32)&pScreen->pScrData->Strings[idxString];
             } else {
                 pStack[-1] = 0;
             }
             break;
         }
-        case UIS_VISIBILITY_CHANGE: {  // switch a node on or off (UISUpdateVisibility)
-            u32 u;
-            u32 uByte0;
-            u32 uByte1;
-            u32 uByte2;
-            u32 uByte3;
+        case UIS_VISIBILITY_CHANGE: {
+            // Meant to tell the objects in a control or layer that it is shown or hidden, but
+            // UISUpdateVisibility does nothing.
+            u32 Word;
+            u32 a;
+            u32 b;
+            u32 c;
+            u32 d;
             s16 nIndex;
 
-            uByte0 = *pStackState->pPC;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            uByte2 = *pStackState->pPC;
+            c = *pStackState->pPC;
             pStackState->pPC++;
-            uByte3 = *pStackState->pPC;
+            d = *pStackState->pPC;
             pStackState->pPC++;
-            u = (uByte0 << 24) | (uByte1 << 16) | (uByte2 << 8) | uByte3;
-            uByte0 = *pStackState->pPC;
+            Word = (a << 24) | (b << 16) | (c << 8) | d;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            uByte1 = *pStackState->pPC;
+            b = *pStackState->pPC;
             pStackState->pPC++;
-            nIndex = (uByte0 << 8) | uByte1;
-            uByte0 = *pStackState->pPC;
+            nIndex = (a << 8) | b;
+            a = *pStackState->pPC;
             pStackState->pPC++;
-            u += pStackState->pStack[nIndex];
-            UISUpdateVisibility(pInfo, pScreen, uByte0, (void*)u, pStack[-1]);
+            Word += pStackState->pStack[nIndex];
+            UISUpdateVisibility(pInfo, pScreen, a, (void*)Word, pStack[-1]);
             pStackState->pStack--;
             break;
         }
         case UIS_IS_TIMER_LOADED: {  // whether a rate function runs
-            UISControlInfoT* pNodeInfo = (UISControlInfoT*)*--pStackState->pStack;
-            s32 nId = *--pStackState->pStack;
+            UISControlInfoT* pControlInfo = (UISControlInfoT*)*--pStackState->pStack;
+            u32 RateFncID = *--pStackState->pStack;
 
-            *pStackState->pStack = UISFindRateFnc(pInfo, pNodeInfo, nId) < pInfo->NumRateFncs;
+            *pStackState->pStack = UISFindRateFnc(pInfo, pControlInfo, RateFncID) < pInfo->NumRateFncs;
             pStackState->pStack++;
             break;
         }
-        case UIS_MOVE_SCREEN: {  // send event 8 to a screen with a word
-            s32 n;
-            u32 u;
+        case UIS_MOVE_SCREEN: {  // move a screen in the drawing order
+            s32 iDir;
+            u32 PackID;
 
-            n = *--pStackState->pStack;
-            u = *--pStackState->pStack;
-            ThreadInfo.ScreenInfo.GroupID = u;
-            ThreadInfo.ScreenInfo.ScreenID = u >> 16;
+            iDir = *--pStackState->pStack;
+            PackID = *--pStackState->pStack;
+            ThreadInfo.ScreenInfo.GroupID = PackID;
+            ThreadInfo.ScreenInfo.ScreenID = PackID >> 16;
             ThreadInfo.ScreenInfo.ParentGroupID = pScreen->GroupID;
             ThreadInfo.ScreenInfo.ParentScreenID = pScreen->ScreenID;
-            ThreadInfo.ScreenInfo.iDir = n;
+            ThreadInfo.ScreenInfo.iDir = iDir;
             UISAddThreadAction(ThreadInfo.ScreenInfo.ParentGroupID, ThreadInfo.ScreenInfo.ParentScreenID,
                                pInfo, UISThreadAction_MoveScreen, &ThreadInfo, 0, NULL);
             break;
         }
-        case UIS_ENABLE_CONTROLLER: {  // set or clear a controller's bit in ControllerDisable (-1: all)
-            s32 n;
-            s32 bOn;
-            u32 uBits;
+        case UIS_ENABLE_CONTROLLER: {  // ignore a controller (bEnabled set) or listen to it; negative: all
+            s32 iController;
+            s32 bEnabled;
+            u32 iMask;
 
-            bOn = *--pStackState->pStack;
-            n = *--pStackState->pStack;
-            uBits = n >= 0 ? 1 << n : -1;
-            if (bOn != 0) {
-                pScreen->ControllerDisable |= uBits;
+            bEnabled = *--pStackState->pStack;
+            iController = *--pStackState->pStack;
+            iMask = iController >= 0 ? 1 << iController : UISSCREEN_ALL_CONTROLLERS;
+            if (bEnabled != 0) {
+                pScreen->ControllerDisable |= iMask;
             } else {
-                pScreen->ControllerDisable &= ~uBits;
+                pScreen->ControllerDisable &= ~iMask;
             }
             break;
         }
         case UIS_IS_CONTROLLER_ENABLED: {  // whether the screen listens to a controller
-            s32 n;
+            s32 iController;
 
-            n = *--pStackState->pStack;
-            *pStackState->pStack = (pScreen->ControllerDisable & (1 << n)) == 0;
+            iController = *--pStackState->pStack;
+            *pStackState->pStack = (pScreen->ControllerDisable & (1 << iController)) == 0;
             pStackState->pStack++;
             break;
         }
-        case 0x79: {  // a text's buffer size, as a float
-            UISStringT* pText;
+        case UIS_STR_GETSIZE: {  // how many characters a text can have
+            UISStringT* pString;
 
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL) {
-                pStackState->pStack[-1] = pText->length;
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL) {
+                pStackState->pStack[-1] = pString->length;
             } else {
                 pStackState->pStack[-1] = 0;
             }
             break;
         }
-        case 0x7A: {  // a text to upper case
-            UISStringT* pText;
-            u32 j;
+        case UIS_STR_TOUPPER: {  // a text to upper case
+            UISStringT* pString;
+            u32 idxChar;
 
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL) {
-                for (j = 0; j < pText->length; j++) {
-                    if (pText->ptr[j] >= 'a' && pText->ptr[j] <= 'z') {
-                        pText->ptr[j] -= 0x20;
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL) {
+                for (idxChar = 0; idxChar < pString->length; idxChar++) {
+                    if (pString->ptr[idxChar] >= 'a' && pString->ptr[idxChar] <= 'z') {
+                        pString->ptr[idxChar] -= 'a' - 'A';
                     }
                 }
             }
             break;
         }
-        case 0x7B: {  // a text to lower case
-            UISStringT* pText;
-            u32 j;
+        case UIS_STR_TOLOWER: {  // a text to lower case
+            UISStringT* pString;
+            u32 idxChar;
 
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL) {
-                for (j = 0; j < pText->length; j++) {
-                    if (pText->ptr[j] >= 'A' && pText->ptr[j] <= 'Z') {
-                        pText->ptr[j] += 0x20;
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL) {
+                for (idxChar = 0; idxChar < pString->length; idxChar++) {
+                    if (pString->ptr[idxChar] >= 'A' && pString->ptr[idxChar] <= 'Z') {
+                        pString->ptr[idxChar] += 'a' - 'A';
                     }
                 }
             }
             break;
         }
-        case 0x7C: {  // replace every pFind in a text by pRep
-            UISStringT* pRep;
+        case UIS_STR_REPLACE: {  // replace pFind by pReplace throughout a text
+            UISStringT* pReplace;
             UISStringT* pFind;
-            UISStringT* pText;
-            u32 nFind;
-            u32 nText;
-            u32 nRep;
-            u32 j;
+            UISStringT* pString;
+            u32 nFindLength;
+            u32 nStringLength;
+            u32 nReplaceLength;
+            u32 idxChar;
             s32 nGrow;
-            u32 k;
+            u32 idxText;
             u8 bMatch;
             u32 nGrowCopy;
 
-            pRep = (UISStringT*)*--pStackState->pStack;
+            pReplace = (UISStringT*)*--pStackState->pStack;
             pFind = (UISStringT*)*--pStackState->pStack;
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL && pFind != NULL && pRep != NULL) {
-                nText = strlen(pText->ptr);
-                // fake match: 64-bit round trips that leave the two lengths unchanged.
-                nText = (u32)((s64)((u64)(u32)nText << 32) >> 32);
-                nText = (u32)(u64)(u32)nText;
-                nFind = strlen(pFind->ptr);
-                nFind = (u32)((s64)((u64)(u32)nFind << 32) >> 32);
-                nFind = (u32)(u64)(u32)nFind;
-                nRep = strlen(pRep->ptr);
-                // fake match: one test split in three, each with a ?: whose arms are equal.
-                if (nText != 0) {
-                    nRep = nText != 0 ? nRep : (u32)(s32)nRep;
-                    if (nFind != 0) {
-                        nText = nFind != 0 ? nText : (u32)(s32)nText;
-                        if (nText >= nFind) {
-                            nRep = nText >= nFind ? nRep : (u32)(s32)nRep;
-                            nGrow = nRep - nFind;
-                            // fake match: nGrowCopy is nGrow, so `nGrow | nGrowCopy` is nGrow.
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL && pFind != NULL && pReplace != NULL) {
+                nStringLength = strlen(pString->ptr);
+                // fake match: 64-bit round trips that leave the two lengths unchanged
+                nStringLength = (u32)((s64)((u64)(u32)nStringLength << 32) >> 32);
+                nStringLength = (u32)(u64)(u32)nStringLength;
+                nFindLength = strlen(pFind->ptr);
+                nFindLength = (u32)((s64)((u64)(u32)nFindLength << 32) >> 32);
+                nFindLength = (u32)(u64)(u32)nFindLength;
+                nReplaceLength = strlen(pReplace->ptr);
+                // fake match: one test split in three, each with a ?: whose arms are equal
+                if (nStringLength != 0) {
+                    nReplaceLength = nStringLength != 0 ? nReplaceLength : (u32)(s32)nReplaceLength;
+                    if (nFindLength != 0) {
+                        nStringLength = nFindLength != 0 ? nStringLength : (u32)(s32)nStringLength;
+                        if (nStringLength >= nFindLength) {
+                            nReplaceLength =
+                                nStringLength >= nFindLength ? nReplaceLength : (u32)(s32)nReplaceLength;
+                            nGrow = nReplaceLength - nFindLength;
+                            // fake match: nGrowCopy is nGrow, so `nGrow | nGrowCopy` is nGrow
                             nGrowCopy = nGrow;
-                            for (j = 0; j < nText - nFind + 1; j++) {
+                            for (idxChar = 0; idxChar < nStringLength - nFindLength + 1; idxChar++) {
                                 bMatch = 1;
-                                for (k = j; k < j + nFind; k++) {
-                                    if (k >= pText->length) {
+                                for (idxText = idxChar; idxText < idxChar + nFindLength; idxText++) {
+                                    if (idxText >= pString->length) {
                                         bMatch = 0;
                                         break;
                                     }
-                                    if (pText->ptr[k] != pFind->ptr[k - j]) {
+                                    if (pString->ptr[idxText] != pFind->ptr[idxText - idxChar]) {
                                         bMatch = 0;
                                         break;
                                     }
                                 }
                                 if (bMatch) {
-                                    // fake match: j is unchanged here and in the nGrow < 0 branch.
-                                    j = bMatch ? j : (u32)(s32)j;
+                                    // fake match: idxChar is unchanged here and in the nGrow < 0 branch
+                                    idxChar = bMatch ? idxChar : (u32)(s32)idxChar;
                                     if (nGrow > 0) {
-                                        for (k = pText->length - 1; k >= j + (nGrow | nGrowCopy); k--) {
-                                            pText->ptr[k] = pText->ptr[k - (nGrow | nGrowCopy)];
+                                        for (idxText = pString->length - 1;
+                                             idxText >= idxChar + (nGrow | nGrowCopy); idxText--) {
+                                            pString->ptr[idxText] =
+                                                pString->ptr[idxText - (nGrow | nGrowCopy)];
                                         }
                                     } else if (nGrow < 0) {
-                                        k = j + nRep;
-                                        j = nGrow < 0 ? j : (u32)(s32)j;
-                                        for (; k <= pText->length + (nGrow | nGrowCopy); k++) {
-                                            pText->ptr[k] = pText->ptr[k - (nGrow | nGrowCopy)];
+                                        idxText = idxChar + nReplaceLength;
+                                        idxChar = nGrow < 0 ? idxChar : (u32)(s32)idxChar;
+                                        for (; idxText <= pString->length + (nGrow | nGrowCopy); idxText++) {
+                                            pString->ptr[idxText] =
+                                                pString->ptr[idxText - (nGrow | nGrowCopy)];
                                         }
                                     }
-                                    for (k = j; k < j + nRep && k < pText->length; k++) {
-                                        pText->ptr[k] = pRep->ptr[k - j];
+                                    for (idxText = idxChar;
+                                         idxText < idxChar + nReplaceLength && idxText < pString->length;
+                                         idxText++) {
+                                        pString->ptr[idxText] = pReplace->ptr[idxText - idxChar];
                                     }
-                                    j += nRep - 1;
+                                    idxChar += nReplaceLength - 1;
                                 }
                             }
                         }
@@ -1368,12 +1375,12 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
             }
             break;
         }
-        case 0x7D: {  // hand a text to the game (pScreenDrawDebugFnc)
-            UISStringT* pText;
+        case UIS_SCREEN_DRAW_DEBUG: {  // hand a text to the game's debug-text callback
+            UISStringT* pString;
 
-            pText = (UISStringT*)*--pStackState->pStack;
-            if (pText != NULL && pInfo->pScreenDrawDebugFnc != NULL && pScreen != NULL) {
-                pInfo->pScreenDrawDebugFnc(pScreen->GroupID, pScreen->ScreenID, pText->ptr);
+            pString = (UISStringT*)*--pStackState->pStack;
+            if (pString != NULL && pInfo->pScreenDrawDebugFnc != NULL && pScreen != NULL) {
+                pInfo->pScreenDrawDebugFnc(pScreen->GroupID, pScreen->ScreenID, pString->ptr);
             }
             break;
         }
