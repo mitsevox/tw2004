@@ -261,13 +261,13 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 static u8   IG_IsControllerInPlay(int nController);
 static void OnlineGolf_OnEndOfGame(int a, int b);
 static void OnlineGolf_SendChatData(int nPlayer, char* sz);
-static void Gaud_StartPlaylist14Comment(int nMsg, int a);
-static void Gaud_StartPlaylist19Comment(int nMsg, int a);
-static void Gaud_StartPlaylist17Comment(int nMsg, int a);
-static void Gaud_StartPlaylist16Comment(int nMsg, int a);
-static void Gaud_StartPlaylist15Comment(int nMsg, int a);
-static void Gaud_StartPlaylist20Comment(int nMsg, int a);
-static void Gaud_StartPlaylist18Comment(int nMsg, int a);
+static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode);
 
 // Runs round message nMsg with the message's values (pArgs) and a place for its answer (pResult).
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult) {
@@ -1809,17 +1809,18 @@ static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][0][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET][pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][1][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET_TO_TARGET][pArgs[2].i]
+                        .szName);
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
-                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].szName);
+                gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TIMED][pArgs[2].i].szName);
         return;
     }
     if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
@@ -1850,15 +1851,16 @@ static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][0][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET][pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][1][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TARGET_TO_TARGET][pArgs[2].i]
+                             .nValue;
         return;
     }
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][2][pArgs[2].i].nValue;
+        pResult->i = gSession.aSkillZoneRecords[Game_GetCurHoleNum()][SZ_RECORDS_TIMED][pArgs[2].i].nValue;
         return;
     }
     if (GM_GetModeType() == GM_LongDrive_mode && GameMode22_GetVariant() == LONGDRIVE_VARIANT_TOTAL) {
@@ -2121,7 +2123,7 @@ static void GM_vGetHoleContestWon(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Whether a ladder event is being played (command 135; GameMode4_IsEventRunning).
+// Message 135: whether the round is a ladder event.
 static void GM_vIsLadderEvent(MsgArg* pArgs, MsgArg* pResult) {
     if (GameMode4_IsEventRunning()) {
         pResult->i = 1;
@@ -2130,46 +2132,46 @@ static void GM_vIsLadderEvent(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// A random number from RANDOM_PRESENTATION (command 136).
+// Message 136: a random number.
 static void GM_vGetRandInt(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Misc_RandFunc(RANDOM_PRESENTATION);
 }
 
-// The UI's command 137: always answers 0.
+// Message 137: always answers 0.
 static void GM_vIGMessage137_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Empty: the UI's command 138.
+// Message 138: does nothing.
 static void GM_vIGMessage138_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// The UI's command 139: always writes 2 into *pArgs[0] and 1 into *pArgs[1].
+// Message 139: always puts 2 into *pArgs[0] and 1 into *pArgs[1].
 static void GM_vIGMessage139_Return2And1(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[0].p = 2;
     *(s32*)pArgs[1].p = 1;
 }
 
-// The UI's command 140: always answers 2.
+// Message 140: always answers 2.
 static void GM_vIGMessage140_Return2(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 2;
 }
 
-// The UI's command 141: writes pArgs[0] into *pArgs[1] and 0 into *pArgs[2] (the menus'
-// GM_vFEMessage288_ReturnArg does the same).
+// Message 141: puts pArgs[0] into *pArgs[1] and 0 into *pArgs[2].
 static void GM_vIGMessage141_ReturnArg(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = pArgs[0].i;
     *(s32*)pArgs[2].p = 0;
 }
 
-// The letter for number pArgs[0], 0 is "A", into pArgs[2] (command 142; the menus' GM_vFEGetLetter, run
-// with the same arguments).
+// Message 142: letter pArgs[0] of the alphabet, counted from 0, into the string pArgs[2].
 static void GM_vGetLetter(MsgArg* pArgs, MsgArg* pResult) {
     GM_vFEGetLetter(pArgs, pResult);
 }
 
-// The card in port pArgs[0], slot pArgs[1]: into pArgs[2..6] whether its sectors are not 8 KB, and
-// its encoding, wrong-device, I/O-error and broken flags.
+// Message 143: what is wrong with the card in port pArgs[0], slot pArgs[1], each answer 1 or 0: whether its
+// sectors aren't the usual 8 KB into *pArgs[2], it was formatted for another language's characters into
+// *pArgs[3], it isn't a memory card into *pArgs[4], reading it failed into *pArgs[5], and it must be
+// formatted into *pArgs[6].
 static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState card;
 
@@ -2201,10 +2203,9 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[6].p = 0;
 }
 
-// The name of the round's course into pArgs[1] (command 144): a custom round's saved name, "Random
-// 18", "Dream 18" or a regional round's region, else the course's name, with "Sherwood CC" for
-// course 7 (the skills course) and for hole indexes 15 and up. In the demo set-up
-// (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
+// Message 144: the name of the course for the round's screens, into the string pArgs[1]: a custom round's own
+// name, Random 18, Dream 18, a region's name, or the course's. The demo shows the course's for a custom round
+// too.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
         if (gpGame->nCurCourse == COURSE_SKILLZ || GM_GetCurrentHoleIndex() >= 15) {
@@ -2228,24 +2229,23 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     if (gpGame->nRegionalRound != 0) {
-        // the regions follow the courses: region 1 is 24
-        switch (gpGame->nRegionalRound + 23) {
-        case 24:
+        switch (gpGame->nRegionalRound + (COURSE_COMPILATION_1 - 1)) {
+        case COURSE_COMPILATION_1:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US Northwest");
             return;
-        case 25:
+        case COURSE_COMPILATION_2:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US Southwest");
             return;
-        case 26:
+        case COURSE_COMPILATION_3:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US East");
             return;
-        case 27:
+        case COURSE_COMPILATION_4:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Europe");
             return;
-        case 28:
+        case COURSE_COMPILATION_5:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Pacific");
             return;
-        case 29:
+        case COURSE_COMPILATION_6:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "S. Hemisphere");
             return;
         default:
@@ -2260,8 +2260,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gCourseNames[gpGame->nCurCourse]);
 }
 
-// The UI holds the HUD's message queue (pArgs[0] nonzero) or lets it go (command 145;
-// GUI_SetMessageQueHeld: while held, no HUD message shows).
+// Message 145: hold the HUD's waiting messages back (pArgs[0] not 0), or let them show.
 static void GM_vSetMessageQueHeld(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i != 0) {
         GUI_SetMessageQueHeld(1);
@@ -2270,8 +2269,7 @@ static void GM_vSetMessageQueHeld(MsgArg* pArgs, MsgArg* pResult) {
     GUI_SetMessageQueHeld(0);
 }
 
-// Command 146: the free directory entries (files) left on the memory card in port pArgs[0], slot
-// pArgs[1].
+// Message 146: how many more files the card in port pArgs[0], slot pArgs[1] can take.
 static void GM_vIG_MCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState card;
 
@@ -2279,13 +2277,12 @@ static void GM_vIG_MCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = card.nFreeFiles;
 }
 
-// Command 147: does nothing (empty).
+// Message 147: does nothing.
 static void GM_vIGMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 148: whether the player whose turn it is may concede: 0 while his post-shot HUD is
-// animating, once the mode's pfnHoleFinished says his hole is over, or with his ball in the cup
-// (lie 12); else 1.
+// Message 148: whether the player whose turn it is may give up the hole: not while the message after the shot
+// is up, and not when the player is done with the hole.
 static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
     if (GUI_IsPostShotUIAnimating(gCurrentPlayer)) {
         pResult->i = 0;
@@ -2295,53 +2292,50 @@ static void GM_vAllowConcede(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = 0;
         return;
     }
-    if (gPlayers[gCurrentPlayer].ball.nLie == 12) {
+    if (gPlayers[gCurrentPlayer].ball.nLie == LIE_INCUP_e) {
         pResult->i = 0;
         return;
     }
     pResult->i = 1;
 }
 
-// Command 149: ends the main loop: EXITMODE_RESET, which GO_vSwitchGameMode (gomainloop.c) checks
-// each frame.
+// Message 149: end the round and reset the console.
 static void IG_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = EXITMODE_RESET;
 }
 
-// Command 150: how close the hole contest winner's ball is to the pin (HOLECONTEST_SHOT_*).
+// Message 150: how close to the pin the hole contest's winner is (a HOLECONTEST_SHOT_*).
 static void IG_vHoleContest_GetWinnerShotKind(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = HoleContest_GetWinnerShotKind();
 }
 
-// Command 151: the game's title, "TIGER WOODS PGA TOUR(R) 2004", pointed to by the string argument
-// (as the front end's GM_vGetGameName).
+// Message 151: the game's title, which the string pArgs[0] is pointed at.
 static void GM_vIG_GetGameName(MsgArg* pArgs, MsgArg* pResult) {
     ((MsgString*)pArgs[0].p)->pStr = "TIGER WOODS PGA TOUR\xAE 2004";
 }
 
-// Command 153: does nothing (empty).
+// Message 153: does nothing.
 static void GM_vIGMessage153_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 154: whether the event is played online: always 0.
+// Message 154: whether the event is played online, which is always 0.
 static void GM_vIsOnlineEvent(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 155: whether the save file on the card in port pArgs[0], slot pArgs[1] is bad data (the
-// front end's command GM_vMCIsSaveCorrupt).
+// Message 155: whether the game's save on the card in port pArgs[0], slot pArgs[1] is damaged.
 static void GM_vIG_MCIsSaveCorrupt(MsgArg* pArgs, MsgArg* pResult) {
     GM_vMCIsSaveCorrupt(pArgs, pResult);
 }
 
-// Command 156: deletes the game's save from the card in port pArgs[0], slot pArgs[1] (the front
-// end's command GM_vMCDeleteSave): the result is MC_DeleteSaveGame's error, or 1 once it is gone.
+// Message 156: delete the game's save from the card in port pArgs[0], slot pArgs[1]. Answers 1, or an MCError
+// if it failed.
 static void GM_vIG_MCDeleteSave(MsgArg* pArgs, MsgArg* pResult) {
     GM_vMCDeleteSave(pArgs, pResult);
 }
 
-// Command 157: sets the UI's time factor gGameEffects.fUITimeFactor to the float pArgs[0]; a
-// negative one becomes 1 (written back into pArgs[0] too). Nothing else reads it.
+// Message 157: set how fast the UI's time runs to the float pArgs[0], where a negative one means 1. Nothing
+// uses it.
 static void GM_vSetUITimeFactor(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].f < 0.0f) {
         pArgs[0].f = 1.0f;
@@ -2349,8 +2343,7 @@ static void GM_vSetUITimeFactor(MsgArg* pArgs, MsgArg* pResult) {
     gGameEffects.fUITimeFactor = pArgs[0].f;
 }
 
-// Command 158: a quick cheer from the crowd (Gaud_FireQuickCheer) and commentary line pArgs[0]
-// (16-bit) of playlist 14.
+// Message 158: a short cheer from the crowd and reward commentary line pArgs[0].
 static void IG_vPlayCheerAndComment(MsgArg* pArgs, MsgArg* pResult) {
     int nMsg = pArgs[0].i;
 
@@ -2358,7 +2351,7 @@ static void IG_vPlayCheerAndComment(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_StartPlaylist14Comment((u16)nMsg, COMMENT_PLAY_NEXT);
 }
 
-// Command 159: whether a playoff is being played (gpGame->bInPlayoff).
+// Message 159: whether the players are in a playoff.
 static void GM_vGetPlayoff(MsgArg* pArgs, MsgArg* pResult) {
     if (gpGame->bInPlayoff != 0) {
         pResult->i = 1;
@@ -2367,12 +2360,12 @@ static void GM_vGetPlayoff(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 160: plays the text-fall sound (Gaud_TextFall).
+// Message 160: the sound of falling text.
 static void IG_vPlayTextFall(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_TextFall();
 }
 
-// Command 161: whether player pArgs[0] missed the cut (Player.playercut).
+// Message 161: whether player pArgs[0] has missed the cut.
 static void GM_vGetPlayerCut(MsgArg* pArgs, MsgArg* pResult) {
     if (gPlayers[pArgs[0].i].playercut != 0) {
         pResult->i = 1;
@@ -2381,46 +2374,41 @@ static void GM_vGetPlayerCut(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 162: an award is about to show: every help tip is hidden (GUI_HideAllHelpTips) and the
-// award HUD starts (GUI_StartAwardUI).
+// Message 162: an award is about to show, so the button prompts go.
 static void GM_vRewardDisplayStarting(MsgArg* pArgs, MsgArg* pResult) {
     GUI_HideAllHelpTips();
     GUI_StartAwardUI();
 }
 
-// Command 163: the scorecard is up: the game's sounds go quiet as for the scorecard
-// (GUI_ScorecardForced).
+// Message 163: the scorecard is up, so the game's sounds go quiet.
 static void IG_vMuteForScoreCard(MsgArg* pArgs, MsgArg* pResult) {
     GUI_ScorecardForced();
 }
 
-// Command 166: for the card in port pArgs[0], slot pArgs[1], the new files and the blocks a game
-// save needs, into *pArgs[2] and *pArgs[3] (the front end's command GM_vMCGetSaveNeeds).
+// Message 166: what a save of the game still needs on the card in port pArgs[0], slot pArgs[1]: new files
+// into *pArgs[2] and space into *pArgs[3].
 static void GM_vIG_MCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     GM_vMCGetSaveNeeds(pArgs, pResult);
 }
 
-// Command 167: sends chat text pArgs[0] from the player whose turn it is (OnlineGolf_SendChatData,
-// empty).
+// Message 167: send the chat text in the string pArgs[0], which goes nowhere: there is no online play.
 static void GM_vIG_OnlineSendChat(MsgArg* pArgs, MsgArg* pResult) {
     OnlineGolf_SendChatData(gCurrentPlayer, ((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Command 168: whether this is an online game: always 0.
+// Message 168: whether this is an online game, which is always 0.
 static void GM_vOnlineMode(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 195: always answers 0.
+// Message 195: always answers 0.
 static void GM_vIGMessage195_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 169: a long-drive contest number of player pArgs[0] (modes 22 and 26 keep them), picked
-// by pArgs[1]: 0 drives taken (nDrivesTaken), 1 the average length of the drives that count
-// (nAverageDrive), 2 nBestDrive, 3..6 how many drives ended on the bonus fairway, in sand, in water or
-// with a penalty (nBonusDrives, nSandDrives, nWaterDrives, nPenaltyDrives), 7 the points (nDriveScore),
-// 8 the number of players. Any other pArgs[1] leaves the result alone.
+// Message 169: player pArgs[0]'s number pArgs[1] in a long-drive mode: 0 the drives taken, 1 the average and
+// 2 the longest of the fair ones, how many ended 3 on the bonus fairway, 4 in sand, 5 in water and 6 with a
+// penalty, 7 the points. 8 is how many players there are.
 static void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
     Player* pPlayer = &gPlayers[pArgs[0].i];
 
@@ -2455,15 +2443,15 @@ static void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 170: does nothing (empty).
+// Message 170: does nothing.
 static void GM_vIGMessage170_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 172: does nothing (empty).
+// Message 172: does nothing.
 static void GM_vIGMessage172_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 173: whether the session runs the staged one-hole demo.
+// Message 173: whether the game is set up as the staged demo.
 static void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         pResult->i = 1;
@@ -2472,16 +2460,16 @@ static void IG_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 175: does nothing (empty).
+// Message 175: does nothing.
 static void GM_vIGMessage175_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 176: how many clubs player pArgs[0] has in the bag.
+// Message 176: how many clubs player pArgs[0] has in the bag.
 static void GM_vGetNumberClubs(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PLR_CountClubs(pArgs[0].i);
 }
 
-// Command 177: whether club pArgs[1] is in player pArgs[0]'s bag.
+// Message 177: whether player pArgs[0] has club pArgs[1] in the bag.
 static void GM_vGetClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
     if (PLR_HasClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
@@ -2490,8 +2478,8 @@ static void GM_vGetClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 178, Battle mode: puts club pArgs[2] into player pArgs[0]'s bag when pArgs[1] is set,
-// else takes it out (GameModeBattle_RemoveClub keeps a required club).
+// Message 178: Battle golf: put club pArgs[2] back into player pArgs[0]'s bag (pArgs[1] not 0), or take it
+// out.
 static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[1].i != 0) {
         GameModeBattle_AddClub(pArgs[0].i, pArgs[2].i);
@@ -2500,11 +2488,8 @@ static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
     GameModeBattle_RemoveClub(pArgs[0].i, pArgs[2].i);
 }
 
-// Command 180: asks for the other disc and loads the hole again: player 0's view runs camera script
-// 3 (CameraController_HoldFadeColor, zero vector), the golfer waits (GS_WAIT), the other disc is
-// asked for and waited on (DiscCheck_RequestOtherDisc), the characters' texture files are reopened,
-// a hole load is requested (HoleLoader_QueueNextHole) and the view's camera script goes back to 0.
-// The result is always 0.
+// Message 180: the hole is on the other disc: black the view out, ask for the disc, wait for it, and have the
+// hole loaded again. Always answers 0.
 static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
     View* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
     f32 vZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -2520,9 +2505,9 @@ static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 179: the disc drive's state for the disc-swap screen: motor stopped 0 (disc 2 in the
-// drive) or 1 (disc 1), wrong disc 2 (disc 2) or 3 (disc 1), busy 4, anything else 5; 100 once the
-// disc change has finished (DiscCheck_IsChangeDone).
+// Message 179: how the change of disc is going, for the screen that asks for it: 0 or 1 the drive has stopped
+// for the disc to be taken out, 2 or 3 the wrong disc was put in (the first of each pair while the second
+// disc is the one in use), 4 the drive is busy, 5 anything else, 100 the change is done.
 static void IG_vGetDiscDriveStatus(MsgArg* pArgs, MsgArg* pResult) {
     switch (DVDGetDriveStatus()) {
     case DVD_STATE_MOTOR_STOPPED:
@@ -2551,11 +2536,8 @@ static void IG_vGetDiscDriveStatus(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 181: does what command 8 does (GM_vClosePauseMenu: the pause menu closes; the lesson restarts,
-// or while fading to black the hole load request is dropped), then answers whether the current
-// hole's file is on the disc in the drive (DiscCheck_IsCourseOnDisc with
-// DiscCheck_SetCheckHoleFile's hole check on); if it is not, the hole load request is dropped
-// (HoleLoader_ResetQueueNextHole).
+// Message 181: close the pause menu as message 8 does, and answer whether the hole to play is on this disc.
+// If it isn't, it is no longer waiting to be loaded.
 static void IG_vCloseMenuCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     GM_vClosePauseMenu(NULL, NULL);
     DiscCheck_SetCheckHoleFile(1);
@@ -2566,11 +2548,8 @@ static void IG_vCloseMenuCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 197: does what command 113 does (GM_vPauseMenuClosed: the sounds resume, the pause menu closes,
-// the lesson restarts unless fading to black), drops the hole load request unless a Play Now
-// challenge is running (HoleLoader_ResetQueueNextHole), then answers whether the current hole's
-// file is on the disc in the drive (DiscCheck_IsCourseOnDisc with DiscCheck_SetCheckHoleFile's hole
-// check on).
+// Message 197: the pause menu has closed, as in message 113, and answer whether the hole to play is on this
+// disc. Outside a Play Now challenge no hole is left waiting to be loaded.
 static void IG_vResumeCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     GM_vPauseMenuClosed(NULL, NULL);
     if (!PlayNow_IsChallengeRunning()) {
@@ -2581,34 +2560,30 @@ static void IG_vResumeCheckDisc(MsgArg* pArgs, MsgArg* pResult) {
     DiscCheck_SetCheckHoleFile(0);
 }
 
-// Command 183: does nothing (empty).
+// Message 183: does nothing.
 static void GM_vIGMessage183_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 184: the name of Play Now challenge group pArgs[1] (PlayNow_GetGroupName), copied into
-// string pArgs[0].
+// Message 184: the name of Play Now challenge group pArgs[1], into the string pArgs[0].
 static void IG_vGetChallengeName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[0].p)->pStr, PlayNow_GetGroupName(pArgs[1].i));
 }
 
-// Command 185: the description of Play Now challenge group pArgs[1] (PlayNow_GetGroupDescription),
-// copied into string pArgs[0].
+// Message 185: the description of Play Now challenge group pArgs[1], into the string pArgs[0].
 static void IG_vGetChallengeDescription(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[0].p)->pStr, PlayNow_GetGroupDescription(pArgs[1].i));
 }
 
-// Command 186: takes an online player's menu input; empty: there is no online play.
+// Message 186: an online player's menu input; does nothing, as there is no online play.
 static void IG_vAcceptOnlineInput(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 187, Battle mode: how many clubs player pArgs[0] started with
-// (GameModeBattle_GetNumberStartingClubs: the count GameModeBattle_SaveClubSetup kept).
+// Message 187: Battle golf: how many clubs player pArgs[0] started the round with.
 static void IG_vBattle_GetNumClubsStart(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetNumberStartingClubs(pArgs[0].i);
 }
 
-// Command 188, Battle mode: whether player pArgs[0] may put back club pArgs[1]
-// (GameModeBattle_CanAddClub).
+// Message 188: Battle golf: whether player pArgs[0] has lost club pArgs[1] and so can put it back.
 static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
     if (GameModeBattle_CanAddClub(pArgs[0].i, pArgs[1].i)) {
         pResult->i = 1;
@@ -2617,8 +2592,7 @@ static void IG_vBattle_GetClubAddable(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 189: whether the player was paid in the PGA TOUR event just finished
-// (GameModeDriverPGATour_GetWinInfo's bPlaced).
+// Message 189: whether the player won money in the PGA TOUR event just finished.
 static void IG_v_PGATourWin(MsgArg* pArgs, MsgArg* pResult) {
     if (GameModeDriverPGATour_GetWinInfo()->bPlaced != 0) {
         pResult->i = 1;
@@ -2627,9 +2601,8 @@ static void IG_v_PGATourWin(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 190: the text of the PGA TOUR prize cheque, into the five string arguments: the player's
-// name, the money won ("$" and the amount with commas), the event's name, its end date
-// (CalDate_ToString), and the place with its ordinal suffix ("22nd place").
+// Message 190: what the PGA TOUR prize check says, into the strings pArgs[0] to pArgs[4]: the player's name,
+// the money, the event, the day it ended and the place.
 static void IG_v_PGATour_GetCheckInfo(MsgArg* pArgs, MsgArg* pResult) {
     PgaTour_WinInfo* pTour = GameModeDriverPGATour_GetWinInfo();
     int nPlace;
@@ -2659,16 +2632,14 @@ static void IG_v_PGATour_GetCheckInfo(MsgArg* pArgs, MsgArg* pResult) {
     strcat(((MsgString*)pArgs[4].p)->pStr, " place");
 }
 
-// Command 191: the current PGA TOUR event's name, copied into string pArgs[0].
+// Message 191: the name of the PGA TOUR event being played, into the string pArgs[0].
 static void IG_vPgaTour_GetCurrEventName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[0].p)->pStr,
            GameModeDriverPGATour_GetName(GameModeDriverPGATour_GetCurrentEventID()));
 }
 
-// Command 192: plays the text ditty (Gaud_PlayTextDitty) of a score animation: pArgs[0] the
-// animation's kind (0, 2..13; others none), pArgs[1] 0 for the first ditty of its pair (2, 8, 12,
-// 6, 2, 2, 2, 0, 4, 4, 4, 4, 10) or 2 for the second (one more); 1 plays none. Nothing in modes 22
-// and 26.
+// Message 192: the tune for the message after a shot, pArgs[0] (a GUI_PostShotMessage): its first part
+// (pArgs[1] 0) or its second (2). The long-drive modes have none.
 static void IG_vPlayShotScoreAnimSound(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) return;
     switch (pArgs[1].i) {
@@ -2677,40 +2648,40 @@ static void IG_vPlayShotScoreAnimSound(MsgArg* pArgs, MsgArg* pResult) {
         case 0:
             Gaud_PlayTextDitty(2);
             return;
-        case 2:
+        case GUI_POST_SHOT_OUT_OF_BOUNDS:
             Gaud_PlayTextDitty(8);
             return;
-        case 3:
+        case GUI_POST_SHOT_STROKE_LIMIT:
             Gaud_PlayTextDitty(12);
             return;
-        case 4:
+        case GUI_POST_SHOT_HOLE_IN_ONE:
             Gaud_PlayTextDitty(6);
             return;
-        case 5:
+        case GUI_POST_SHOT_ALBATROSS:
             Gaud_PlayTextDitty(2);
             return;
-        case 6:
+        case GUI_POST_SHOT_EAGLE:
             Gaud_PlayTextDitty(2);
             return;
-        case 7:
+        case GUI_POST_SHOT_BIRDIE:
             Gaud_PlayTextDitty(2);
             return;
-        case 8:
+        case GUI_POST_SHOT_PAR:
             Gaud_PlayTextDitty(0);
             return;
-        case 9:
+        case GUI_POST_SHOT_BOGEY:
             Gaud_PlayTextDitty(4);
             return;
-        case 10:
+        case GUI_POST_SHOT_DOUBLE_BOGEY:
             Gaud_PlayTextDitty(4);
             return;
-        case 11:
+        case GUI_POST_SHOT_TRIPLE_BOGEY:
             Gaud_PlayTextDitty(4);
             return;
-        case 12:
+        case GUI_POST_SHOT_OVER_PAR:
             Gaud_PlayTextDitty(4);
             return;
-        case 13:
+        case GUI_POST_SHOT_WATER:
             Gaud_PlayTextDitty(10);
             return;
         }
@@ -2722,40 +2693,40 @@ static void IG_vPlayShotScoreAnimSound(MsgArg* pArgs, MsgArg* pResult) {
         case 0:
             Gaud_PlayTextDitty(3);
             return;
-        case 2:
+        case GUI_POST_SHOT_OUT_OF_BOUNDS:
             Gaud_PlayTextDitty(9);
             return;
-        case 3:
+        case GUI_POST_SHOT_STROKE_LIMIT:
             Gaud_PlayTextDitty(13);
             return;
-        case 4:
+        case GUI_POST_SHOT_HOLE_IN_ONE:
             Gaud_PlayTextDitty(7);
             return;
-        case 5:
+        case GUI_POST_SHOT_ALBATROSS:
             Gaud_PlayTextDitty(3);
             return;
-        case 6:
+        case GUI_POST_SHOT_EAGLE:
             Gaud_PlayTextDitty(3);
             return;
-        case 7:
+        case GUI_POST_SHOT_BIRDIE:
             Gaud_PlayTextDitty(3);
             return;
-        case 8:
+        case GUI_POST_SHOT_PAR:
             Gaud_PlayTextDitty(1);
             return;
-        case 9:
+        case GUI_POST_SHOT_BOGEY:
             Gaud_PlayTextDitty(5);
             return;
-        case 10:
+        case GUI_POST_SHOT_DOUBLE_BOGEY:
             Gaud_PlayTextDitty(5);
             return;
-        case 11:
+        case GUI_POST_SHOT_TRIPLE_BOGEY:
             Gaud_PlayTextDitty(5);
             return;
-        case 12:
+        case GUI_POST_SHOT_OVER_PAR:
             Gaud_PlayTextDitty(5);
             return;
-        case 13:
+        case GUI_POST_SHOT_WATER:
             Gaud_PlayTextDitty(11);
             break;
         }
@@ -2763,9 +2734,8 @@ static void IG_vPlayShotScoreAnimSound(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 193: plays reward commentary line pArgs[1] (16-bit) from the playlist kind pArgs[0]
-// picks: kinds 1 and 2 playlist 14, 6 playlist 18, 7 20, 8 15, 9 16, 10 17, 11 19; other kinds play
-// nothing.
+// Message 193: say line pArgs[1] of the commentary for reward pArgs[0]. Each kind of reward has its own list
+// of lines, but the first two share one.
 static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -2793,24 +2763,22 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
     }
 }
 
-// Command 194: whether the reward commentary is still playing (Gaud_RewardCommentaryIsPlaying).
+// Message 194: whether the commentary is still talking.
 static void IG_vRewardCommentaryIsPlaying(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gaud_RewardCommentaryIsPlaying();
 }
 
-// Command 196: the width of string pArgs[0] in the font of slot 4 (FO_fGetStringSize), in pixels (times
-// SCREEN_WIDTH), as a float.
+// Message 196: how wide the string pArgs[0] is on the 512-pixel screen in font 4, as a float.
 static void IG_vGetStringSize(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = SCREEN_WIDTH * FO_fGetStringSize(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Command 198: the local user's player index: always 0.
+// Message 198: the player on this console, which is always 0.
 static void IG_vGetLocalUserIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 199: whether the putting tip is shown: on/off game option OPTION_PUTTING_TIP, which the menus
-// set (FE_MessageTable.c GM_vSetPuttingTipOption).
+// Message 199: whether the putting tip is on in the options.
 static void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.options.aOptionFlags[OPTION_PUTTING_TIP] != 0) {
         pResult->i = 1;
@@ -2819,27 +2787,26 @@ static void IG_vShow_Putting_Tip(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 200: the shot clock's action; empty.
+// Message 200: a step of the online shot clock; does nothing, as there is no online play.
 static void IG_vShotClockAction(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 201, Battle mode: how many clubs player pArgs[0] may still take out
-// (GameModeBattle_NumRemovableClubsLeft).
+// Message 201: Battle golf: how many clubs player pArgs[0] can still lose.
 static void IG_vNumRemovableClubsLeft(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_NumRemovableClubsLeft(pArgs[0].i);
 }
 
-// Command 202: whether a GameBreaker is on: the GameBreaker letterbox is up (GameEffects_IsLetterboxOn).
+// Message 202: whether a GameBreaker's black bars are up.
 static void IG_vIsGameBreakerOn(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameEffects_IsLetterboxOn();
 }
 
-// Command 203: an online game's pause check; empty: there is no online play.
+// Message 203: whether an online game may pause; does nothing, as there is no online play.
 static void IG_vOnline_CheckPause(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Command 204, Battle mode: whether the club screen shows: a club is to be taken after the last
-// hole (GameModeBattle_ShowEndOfHole_ClubAddRemove_UI).
+// Message 204: Battle golf: whether to show the screen where the last hole's winner takes or puts back a
+// club.
 static void IG_vBattleGolf_ShowClubUI(MsgArg* pArgs, MsgArg* pResult) {
     if (GameModeBattle_ShowEndOfHole_ClubAddRemove_UI() != 0) {
         pResult->i = 1;
@@ -2848,14 +2815,12 @@ static void IG_vBattleGolf_ShowClubUI(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 205, Battle mode: the winner of the last hole (GameModeBattle_GetHoleWinner;
-// PLAYER_NONE: nobody).
+// Message 205: Battle golf: who won the last hole, or PLAYER_NONE.
 static void IG_vBattleGolf_GetHoleWinner(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeBattle_GetHoleWinner();
 }
 
-// Command 206: whether the game is paused (gSession.nPaused: the pause menu, or a pulled
-// controller).
+// Message 206: whether the game is paused.
 static void IG_IsGamePaused(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.nPaused != 0) {
         pResult->i = 1;
@@ -2864,9 +2829,8 @@ static void IG_IsGamePaused(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 207: the PGA TOUR message after the player's hole (whether he made the cut, or the
-// playoff score to beat), into string pArgs[0] by GameModeDriverPGATour_DisplayEndOfHoleMessage; 1
-// when there is one.
+// Message 207: what the PGA TOUR has to tell the player after the hole (the cut made or missed, or the score
+// to beat in a playoff), into the string pArgs[0]. Answers whether there is anything.
 static void IG_vPGATour_EndofHole_message(MsgArg* pArgs, MsgArg* pResult) {
     if ((u8)GameModeDriverPGATour_DisplayEndOfHoleMessage(((MsgString*)pArgs[0].p)->pStr) != 0) {
         pResult->i = 1;
@@ -2875,8 +2839,7 @@ static void IG_vPGATour_EndofHole_message(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 208: sets (pArgs[0] nonzero) or clears the HUD flag GUI_EnableKeyPop keeps; nothing
-// reads it.
+// Message 208: turn the HUD's key pop on (pArgs[0] not 0) or off. Nothing uses it.
 static void IG_vKeypopEnabled(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 0) {
         GUI_EnableKeyPop(0);
@@ -2885,7 +2848,7 @@ static void IG_vKeypopEnabled(MsgArg* pArgs, MsgArg* pResult) {
     GUI_EnableKeyPop(1);
 }
 
-// Command 209: whether a real-time event is being played (GM_Currently_RealtimeMode).
+// Message 209: whether the round is a calendar event.
 static void IG_vGetRealTimeMode(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_Currently_RealtimeMode() != 0) {
         pResult->i = 1;
@@ -2894,9 +2857,8 @@ static void IG_vGetRealTimeMode(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Command 210: player pArgs[0]'s strokes on hole pArgs[1] (0..17), or for pArgs[1] 18 the front
-// nine's score (GM_GetPlayerRoundScoreThroughHole to 9), 19 the back nine's (the round less the
-// front nine), 20 the round's (GM_GetPlayerRoundScore).
+// Message 210: player pArgs[0]'s strokes on hole pArgs[1], or for an IG_HOLE_* the score over those holes:
+// strokes, Stableford points or the best-ball team's.
 static void IG_vGetCurrentPlayerNumberStrokes(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[1].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetPlayerRoundScoreThroughHole(pArgs[0].i, 9);
@@ -2909,32 +2871,29 @@ static void IG_vGetCurrentPlayerNumberStrokes(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Command 211: the disqualified golfer: always -1 (none).
+// Message 211: the golfer who was disqualified, which is always -1 for nobody.
 static void IG_vGetDisqualifiedGolfer(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = -1;
 }
 
-// Command 212: whether the golfer on row pArgs[0] of player 0's PGA TOUR leaderboard missed the cut
-// (GM_PgaTourSim_GetEntrantIDFromScoreRow, GM_PgaTourSim_GetWasCutFromEntrantID).
+// Message 212: whether the golfer on leaderboard row pArgs[0] missed the cut.
 static void IG_vLeaderboard_WasCut(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
     pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(0, nEntrant);
 }
 
-// Command 213: whether player pArgs[0] missed the cut in the PGA TOUR event
-// (GM_PgaTourSim_GetWasCutFromEntrantID of entrant 0, the player's own entry).
+// Message 213: whether player pArgs[0] missed the cut in the PGA TOUR event.
 static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(pArgs[0].i, 0);
 }
 
-// The round's scoring kind, gpGame->nScoringType: 0 strokes, 1 holes won, 2 skins (the kinds
-// AnalysisUtilities.c's leads count by).
+// How the round is scored (a GM_ScoringType_t).
 s32 GM_GetScoringType(void) {
     return gpGame->nScoringType;
 }
 
-// How many holes the round plays (the holes set in gpGame->bHoleSelected).
+// How many holes the round plays.
 s32 GM_GetNumHolesInRound(void) {
     s32 n = 0;
     int i;
@@ -2947,7 +2906,7 @@ s32 GM_GetNumHolesInRound(void) {
     return n;
 }
 
-// How many of the round's holes are left from the current one on.
+// How many of the round's holes are left, the current one included.
 s32 GM_GetNumHolesRemainingInRound(void) {
     s32 n = 0;
     int i;
@@ -2960,60 +2919,44 @@ s32 GM_GetNumHolesRemainingInRound(void) {
     return n;
 }
 
-// An online game's step when the game ends: the end-of-game command (GM_vExitGame) calls it with (0,
-// 1) in an online game. Empty: there is no online play.
+// The game has ended, for an online game. Empty: there is no online play.
 static void OnlineGolf_OnEndOfGame(int a, int b) {
 }
 
-// Whether this is an online game: always 0: there is no online play. When set, its
-// callers skip the mid-hole flyby, keep the pad from advancing the post-shot HUD, fix the ball
-// simulation's time budget and stop the demo timer.
+// Whether this is an online game. There is no online play.
 u8 OnlineGolf_bIsOnlineGame(void) {
     return 0;
 }
 
-// Sends chat text sz from player nPlayer to the online opponents. Empty: there is no online play.
+// Sends the chat text sz from player nPlayer to the others. Empty: there is no online play.
 static void OnlineGolf_SendChatData(int nPlayer, char* sz) {
 }
 
-// Plays commentary line nMsg of playlist 14 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kinds 1 and 2, and the cheer command for its line.
-static void Gaud_StartPlaylist14Comment(int nMsg, int a) {
-    Gaud_StartComment(14, nMsg, a);
+// Say a line of one of the reward commentary's lists (messages 158 and 193).
+static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(14, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 19 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kind 11.
-static void Gaud_StartPlaylist19Comment(int nMsg, int a) {
-    Gaud_StartComment(19, nMsg, a);
+static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(19, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 17 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kind 10.
-static void Gaud_StartPlaylist17Comment(int nMsg, int a) {
-    Gaud_StartComment(17, nMsg, a);
+static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(17, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 16 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kind 9.
-static void Gaud_StartPlaylist16Comment(int nMsg, int a) {
-    Gaud_StartComment(16, nMsg, a);
+static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(16, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 15 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kind 8.
-static void Gaud_StartPlaylist15Comment(int nMsg, int a) {
-    Gaud_StartComment(15, nMsg, a);
+static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(15, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 20 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kind 7.
-static void Gaud_StartPlaylist20Comment(int nMsg, int a) {
-    Gaud_StartComment(20, nMsg, a);
+static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(20, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 18 (Gaud_StartComment; a goes on as its third argument).
-// The UI's commentary command uses it for kind 6.
-static void Gaud_StartPlaylist18Comment(int nMsg, int a) {
-    Gaud_StartComment(18, nMsg, a);
+static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(18, commentID, mode);
 }
