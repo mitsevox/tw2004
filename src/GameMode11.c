@@ -1043,8 +1043,8 @@ static void Lessons_JudgeShot(void) {
 // Told of an event by event.c's handlers; nonzero has most of them leave out their work, or part of it. 0 in
 // other modes. The hit picks the crowd's sound (one of its own for a try from the tee), the first bounce ends
 // the spin hints and the top of the arc ends a demonstration from the tee. The shot's end judges it, and spin
-// and power boost taps are noted for the lessons about them. The club, shot type and trajectory buttons are
-// held back, and so is moving the target nearer or farther, but for the chip and putting lessons.
+// and power boost taps are noted for the lessons about them. The club and shot type buttons are held back,
+// and so is moving the target nearer or farther, but for the chip and putting lessons.
 u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     if (!Lessons_IsRunning()) {
         return 0;
@@ -1158,7 +1158,7 @@ u8 Lessons_AllowCPUSpin(void) {
     return 1;
 }
 
-// Whether the clip is a lesson's pre-shot clip, the try's or the demonstration's.
+// Whether the clip is in the lessons' tables of pre-shot clips, the tries' or the demonstrations'.
 u8 Lessons_IsLessonAnim(char* szName) {
     int i;
     if (szName == NULL) {
