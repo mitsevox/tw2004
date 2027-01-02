@@ -341,21 +341,21 @@ static void EVENT_Idle(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 28 (Ball.c: the ball tops its arc), only for the real ball (nArg 1) and unless a lesson
-// blocks it: camera event 1 for the player's view (CameraController_PostEvent), emotion event 3
-// (fn_8006ACF8), and CharacterState_SetSKAState with 13 on the golfer's character, which that
-// function ignores.
+// blocks it: camera event 1 for the player's view (CameraController_PostEvent), the
+// golfer's emotion (Emotion_PostBallEvent), and CharacterState_SetSKAState with 13 on the golfer's
+// character, which that function ignores.
 static void EVENT_TopOfArc(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1 && !Lessons_OnEvent(nPlayer, 28)) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 1,
                                    nPlayer);
-        fn_8006ACF8(nPlayer, 3);
+        Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_TOP_OF_ARC);
         CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_IGNORED);
     }
 }
 
 // Event 29 (Ball.c: the ball's first bounce), only for the real ball (nArg 1): a commentary situation
-// event unless a lesson blocks it, camera event 3 for the player's view, emotion event 2
-// (fn_8006ACF8), then EVENT_FirstBounceOnline for an online player,
+// event unless a lesson blocks it, camera event 3 for the player's view, the golfer's
+// emotion (Emotion_PostBallEvent), then EVENT_FirstBounceOnline for an online player,
 // EVENT_FirstBounceDefault otherwise (both empty), and the spin asked for with the stick
 // (SW_vGetCurrentSpin) goes onto the ball (Physics_SetSpin), saved to the replay first unless a replay
 // is playing.
@@ -371,7 +371,7 @@ static void EVENT_FirstBounce(int nPlayer, int nEvent, void* pData, int nArg) {
         }
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 3,
                                    nPlayer);
-        fn_8006ACF8(nPlayer, 2);
+        Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_FIRST_BOUNCE);
         if (PLR_IsOnlinePlayer(nPlayer)) {
             EVENT_FirstBounceOnline(nPlayer);
         } else {
@@ -424,12 +424,12 @@ static void EVENT_BallStop(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // Event 33 (Ball.c: the ball drops in the cup), only for the real ball (nArg 1): camera event 8 for
-// the player's view, emotion event 4, Gaud_BallInCup and a commentary situation event.
+// the player's view, the golfer's emotion, Gaud_BallInCup and a commentary situation event.
 static void EVENT_InHole(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 8,
                                    nPlayer);
-        fn_8006ACF8(nPlayer, 4);
+        Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_IN_HOLE);
         Gaud_BallInCup(nPlayer);
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_IN_HOLE);
     }
@@ -484,25 +484,25 @@ static void EVENT_CollisionActor(int nPlayer, int nEvent, void* pData, int nArg)
     }
 }
 
-// Event 42 (emotion.c: the player's emotion changed; nArg -1): nothing in the lessons (mode 11)
-// unless nArg is 1. For an emotion (PlayerEmotion.nEmotionType) of 0..4 the golfer's character gets
-// morph state CHARMORPH_RANDOM_0 (CharacterState_SetMorphState); for emotion 0 the crowd animates
-// too, by PlayerEmotion.nEmotionStrength: 0.3 of it for 3 seconds, 0.5 for 6, 0.8 for 8, all of it
-// for 10 (3 and above).
+// Event kEventID_PlayerEmotionUpdated (nArg -1: the emotion changed, a shot is set up or its swing
+// starts, or the morph player's queue ran out): nothing in the lessons (mode 11) unless
+// nArg is 1. For any emotion the golfer's character gets morph state CHARMORPH_RANDOM_0
+// (CharacterState_SetMorphState); for a good one the crowd animates too, for 3, 6, 8 or 10 seconds
+// by its strength.
 static void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int nArg) {
-    int nA;
-    int nB;
+    int nEmotionType;
+    int nEmotionStrength;
     int nAnim;
 
     if (GM_GetModeType() != GM_Lessons_mode || nArg == 1) {
-        nA = fn_8006AA70(nPlayer);
-        nB = fn_8006AA84(nPlayer);
-        switch (nA) {
-        case 0:
-        case 1:
-        case 2:
-        case 3:
-        case 4:
+        nEmotionType = Emotion_GetEmotionType(nPlayer);
+        nEmotionStrength = Emotion_GetEmotionStrength(nPlayer);
+        switch (nEmotionType) {
+        case EMOTION_GOOD:
+        case EMOTION_BAD:
+        case EMOTION_PRE_SHOT:
+        case EMOTION_UNUSED:
+        case EMOTION_NEUTRAL:
             nAnim = CHARMORPH_RANDOM_0;
             break;
         default:
@@ -512,18 +512,18 @@ static void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int
         if (nAnim >= 0) {
             CharacterState_SetMorphState(gPlayers[nPlayer].pCharacterAnim, nAnim);
         }
-        if (nA == 0) {
-            switch (nB) {
-            case 0:
+        if (nEmotionType == EMOTION_GOOD) {
+            switch (nEmotionStrength) {
+            case EMOTIONSTRENGTH_LOWEST:
                 Ter_StartCrowdAnimation(0.3f, 3.0f, 0.0f);
                 break;
-            case 1:
+            case EMOTIONSTRENGTH_LOW:
                 Ter_StartCrowdAnimation(0.5f, 6.0f, 0.0f);
                 break;
-            case 2:
+            case EMOTIONSTRENGTH_HIGH:
                 Ter_StartCrowdAnimation(0.8f, 8.0f, 0.0f);
                 break;
-            case 3:
+            case EMOTIONSTRENGTH_HIGHEST:
             default:
                 Ter_StartCrowdAnimation(1.0f, 10.0f, 0.0f);
                 break;
@@ -822,7 +822,7 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 // The landings, events 35..38 (EVENT_Collision the ground, EVENT_CollisionObject a course object,
 // EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1): camera
 // event 7 for the player's view, Gaud_BallBounce, the surface's collision effect (fn_800A3348),
-// emotion event 1; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.hitObstacle
+// the golfer's emotion; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.hitObstacle
 // set; on the flagstick Player.hitFlag set and Gaud_BallHitPole; a commentary situation event
 // for a tree, one for an object or a tree, one for the flagstick; then the game mode's landing hook
 // (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
@@ -833,7 +833,7 @@ static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
                                    nPlayer);
         Gaud_BallBounce(nPlayer);
         fn_800A3348(pData, nPlayer);
-        fn_8006ACF8(nPlayer, 1);
+        Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_COLLISION);
         if (nEvent == 36 && gPlayers[nPlayer].ball.pHitObject != NULL) {
             Ter_SetObjectHit(gPlayers[nPlayer].ball.pHitObject->nPatch,
                         gPlayers[nPlayer].ball.pHitObject->nObjList);

@@ -3742,8 +3742,8 @@ u8 GolfCamera_IsPostShotCamFinalCutDone(View* pView) {
 // (fSwingCamHighChance, fSwingCamMidChance or fSwingCamLowChance percent above fSwingCamHighPower,
 // fSwingCamMidPower or fSwingCamMinPower), the player's next kind in turn (nNextSpecialSwing,
 // 1..11). Kind 11 falls back to 1 (next 2) off the tee or with a long club; a scripted GameBreaker
-// (fn_8006BEA4) makes it kind 7 about half the time. A kind chosen stops the pad's rumble and
-// starts the special-shot audio.
+// (GameEffects_IsScriptedMomentOn) makes it kind 7 about half the time. A kind chosen stops the
+// pad's rumble and starts the special-shot audio.
 void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
     u8 bSwingCam = 0;
     int bShortClub;     // fake match: int, tested as (u8); a u8 local truncates it where it is set
@@ -3822,7 +3822,7 @@ void GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer) {
             pView->nSpecialSwingType = 1;
             gGolfCamState->nNextSpecialSwing[nPlayer] = 2;
         }
-        if (fn_8006BEA4() && Misc_RandFunc(RANDOM_PRESENTATION) % 100 > 50) {
+        if (GameEffects_IsScriptedMomentOn() && Misc_RandFunc(RANDOM_PRESENTATION) % 100 > 50) {
             pView->nSpecialSwingType = 7;
             gGolfCamState->nNextSpecialSwing[nPlayer] = 8;
             if (gGolfCamState->nNextSpecialSwing[nPlayer] >= 12) {

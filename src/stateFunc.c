@@ -150,10 +150,10 @@ static f32 stateFunc_StrippedFn(f32 x) {
 
 // State 1 begins: addressing the ball. Camera 25 and the game's 0x20C hook; a fresh AIBrain_InitialSetup
 // when the game asks (gpGame+0x276, and it ends any replay); the glove comes off for a putt;
-// both views attached; the ball teed up on the tee and kept as it lies; distanceToPin stored; events 0x2A
-// and 3; GUI_ToggleUI(n, 1) for a CPU outside game type 8; and if GM_DoPreshotAnimation says so,
-// the pre-shot animation - 10 with a low-IQ penalty away from the tee (unless Lessons_IsRunning()),
-// else 1 - and camera 11.
+// both views attached; the ball teed up on the tee and kept as it lies; distanceToPin stored;
+// events kEventID_PlayerEmotionUpdated and 3; GUI_ToggleUI(n, 1) for a CPU outside game type 8; and
+// if GM_DoPreshotAnimation says so, the pre-shot animation - 10 with a low-IQ penalty away from the
+// tee (unless Lessons_IsRunning()), else 1 - and camera 11.
 static void STATEFUNC_PreShotInit(int nPlayer) {
     Ball* pBall;
     int   nView, k;
@@ -178,7 +178,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
     for (k = 0; k < 2; k++) {
         ViewController_SetActivePlayerNumber(gPlayers[nPlayer].viewControllerID[k], nPlayer);
     }
-    EVENT_Trigger(nPlayer, 0x2A, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_PlayerEmotionUpdated, 0, -1);
     Character_PrepareForRendering(nPlayer);
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     if (gpGame->bCharacterPreshotReset != 0) {
@@ -499,10 +499,10 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     Character_AlignShotWithTarget(nPlayer, 1, 1);
     TARGET_ResetMomentums(nPlayer);
     Gaud_InitSwing((u8)nPlayer);
-    fn_8006BAA8(nPlayer);
-    EVENT_Trigger(nPlayer, 0x2A, 0, -1);
+    Emotion_ResetSuspenseMeter(nPlayer);
+    EVENT_Trigger(nPlayer, kEventID_PlayerEmotionUpdated, 0, -1);
     Emotion_UpdatePlayerEmotion(nPlayer);
-    fn_8006ACF8(nPlayer, 5);
+    Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_SWING_START);
     gPlayers[nPlayer].delayTime = 0.0f;
     if (gPlayers[nPlayer].usedMulligan == 0 && gpGame->bAllowCaddieTips != 0 && !PLR_IsAIPlayer(nPlayer)) {
         if (HoleContest_IsCurrentPlayerOnTee() && HoleContest_IsLongestDriveHole()) {
@@ -1202,7 +1202,7 @@ void STATEFUNC_SimulateInit(int nPlayer) {
     pV = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     p  = &gPlayers[nPlayer];
     if (gSession.bReplay != 0 && p->estimatedBall.nState == 0) {
-        fn_8006B2C4(nPlayer, 1);
+        Emotion_PostShotUpdate(nPlayer, 1);
     } else {
         Mem_cpy(&p->estimatedBall, &p->ball, sizeof(Ball));
     }
@@ -1213,7 +1213,7 @@ void STATEFUNC_SimulateInit(int nPlayer) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0xE, nPlayer, nView);
     }
-    fn_8006ACF8(nPlayer, 0);
+    Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_HIT);
     GameEffects_ScriptedGameBreakerBallHitTrigger(nPlayer);
     gPlayers[nPlayer].tapInFound = 0;
     SW_UpdateVibration(nPlayer);
@@ -1263,7 +1263,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
         }
     }
     SW_vUpdateSwing(nPlayer);
-    fn_8006BB5C(nPlayer);
+    Emotion_UpdateSuspenseMeter(nPlayer);
     if (gpGame->bAllowSpeedSlowButtons != 0 && !GameEffects_IsGameBreakerOn()) {
         if (PLR_IsAIPlayer(nPlayer)) {
             if (Input_AnyPadPressed(Input_uiMap(0x16, 1))) {
@@ -1341,7 +1341,7 @@ static void STATEFUNC_InTheHoleInit(int nPlayer) {
     SitDev_QueueEvent(nPlayer, 0, SITDEV_EVENT_SHOT_OVER);
     lbl_80281E12 = 1;
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
-        Emotion_SetAnimationType(nPlayer, 2);
+        Emotion_SetAnimationType(nPlayer, POSTSHOTANIM_BEST);
     }
 }
 
@@ -1364,7 +1364,8 @@ static void STATEFUNC_InTheHoleUpdate(int nPlayer) {
         GolfCamera_SetPostShowPostShotAnimations(pV, GM_ShowPostShotAnimation(nPlayer));
         if (gpGame->nPostShotAnimationsMode != GM_ANIMS_OFF && pV->script.nFade != CAMFADE_OUT &&
             pV->script.nFade != CAMFADE_OUT_DONE) {
-            if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) || fn_8006AA9C(nPlayer) == 2) {
+            if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)
+                || Emotion_GetPredictedEmotionAnimationType(nPlayer) == POSTSHOTANIM_BEST) {
                 if (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) != CHARANIM_REACTION
                     && CharacterState_GetTargetSKAState(gPlayers[nPlayer].pCharacterAnim)
                             != CHARANIM_REACTION &&

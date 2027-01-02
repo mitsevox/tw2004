@@ -660,11 +660,12 @@ int GM_DoPreshotAnimation(int nPlayer) {
 // started on the tee. Where the animation would leave the golfer: never with no ground there,
 // out of bounds, on a surface a ball can't lie on, in water, or on a slope steeper than
 // 0.1 with the ground more than 0.2 below the ball. In the demo of Pebble Beach's 18th
-// (SESSION_DEMO_STAGED) only when holed, started on SURFACE_GREEN, or for outcomes 1 and 2.
-// Then: with tapInCheat only for outcome 2; always when GameEffects_IsGameBreakerOn says so or
-// animation 9 is playing; in a replay, when the character has a reaction (pReactionClip). Otherwise
-// by the outcome (fn_8006AA9C, 0..4): after a putt 80%, always, always, 70%, 90%, else 50%; after
-// other shots 35%, always, always, 70%, 90%, else 50%.
+// (SESSION_DEMO_STAGED) only when holed, started on SURFACE_GREEN, or for
+// POSTSHOTANIM_VERY_GOOD and _BEST. Then: with tapInCheat only for POSTSHOTANIM_BEST; always when
+// GameEffects_IsGameBreakerOn says so or animation 9 is playing; in a replay, when the character has a
+// reaction (pReactionClip). Otherwise by the reaction (Emotion_GetPredictedEmotionAnimationType),
+// POSTSHOTANIM_GOOD to _VERY_BAD: after a putt 80%, always, always, 70%, 90%, else 50%; after other
+// shots 35%, always, always, 70%, 90%, else 50%.
 int GM_ShowPostShotAnimation(int nPlayer) {
     f32          vPos[4];
     f32          vNormA[4];
@@ -683,7 +684,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     f32          fSlope;
     f32          fRise;
 
-    nResult = fn_8006AA9C(nPlayer);
+    nResult = Emotion_GetPredictedEmotionAnimationType(nPlayer);
     if (!GM_IsValidPostShotGameType()) {
         return 0;
     }
@@ -737,13 +738,14 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     }
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
         if (gPlayers[nPlayer].ball.nLie == LIE_INCUP_e
-            || gPlayers[nPlayer].ball.nStartSurface == SURFACE_GREEN || nResult == 2 || nResult == 1) {
+            || gPlayers[nPlayer].ball.nStartSurface == SURFACE_GREEN || nResult == POSTSHOTANIM_BEST
+            || nResult == POSTSHOTANIM_VERY_GOOD) {
             return 1;
         }
         return 0;
     }
     if (gPlayers[nPlayer].tapInCheat) {
-        return nResult == 2;
+        return nResult == POSTSHOTANIM_BEST;
     }
     if (GameEffects_IsGameBreakerOn()) {
         return 1;
@@ -757,20 +759,20 @@ int GM_ShowPostShotAnimation(int nPlayer) {
     }
     if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         switch (nResult) {
-        case 0:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 80;
-        case 1:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 100;
-        case 2:  return 1;
-        case 3:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 70;
-        case 4:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 90;
+        case POSTSHOTANIM_GOOD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 80;
+        case POSTSHOTANIM_VERY_GOOD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 100;
+        case POSTSHOTANIM_BEST: return 1;
+        case POSTSHOTANIM_BAD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 70;
+        case POSTSHOTANIM_VERY_BAD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 90;
         default: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50;
         }
     } else {
-        switch (fn_8006AA9C(nPlayer)) {
-        case 0:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 35;
-        case 1:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 100;
-        case 2:  return 1;
-        case 3:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 70;
-        case 4:  return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 90;
+        switch (Emotion_GetPredictedEmotionAnimationType(nPlayer)) {
+        case POSTSHOTANIM_GOOD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 35;
+        case POSTSHOTANIM_VERY_GOOD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 100;
+        case POSTSHOTANIM_BEST: return 1;
+        case POSTSHOTANIM_BAD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 70;
+        case POSTSHOTANIM_VERY_BAD: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 90;
         default: return Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50;
         }
     }
@@ -1096,7 +1098,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
 
 // Whether the golfer takes the ball out of the cup with the special animation. Never in the demo of
 // Pebble Beach's 18th (SESSION_DEMO_STAGED), when GM_IsValidPostShotGameType says no, or for a
-// ball picked up at the stroke limit (shotLimitExceeded). For outcome 2 the mode is asked first
+// ball picked up at the stroke limit (shotLimitExceeded). For POSTSHOTANIM_BEST the mode is asked first
 // (pfnIsPuttForWin, with the stroke taken back); when it says no, only a solved tap-in (tapInCheat)
 // goes on (yes, after Emotion_SetAnimationType records the shot again). Then yes with tapInCheat;
 // no while animation 9 plays, beyond 5 (distanceToPin) or when the ball did not start on the green;
@@ -1112,12 +1114,12 @@ int GM_ChooseRemoveBallState(int nPlayer) {
     if (gPlayers[nPlayer].shotLimitExceeded) {
         return 0;
     }
-    if (fn_8006AA9C(nPlayer) == 2) {
+    if (Emotion_GetPredictedEmotionAnimationType(nPlayer) == POSTSHOTANIM_BEST) {
         gPlayers[nPlayer].strokes[gpGame->nCurHole]--;
         if (!gpGame->pfnIsPuttForWin(nPlayer)) {
             gPlayers[nPlayer].strokes[gpGame->nCurHole]++;
             if (gPlayers[nPlayer].tapInCheat) {
-                Emotion_SetAnimationType(nPlayer, 1);
+                Emotion_SetAnimationType(nPlayer, POSTSHOTANIM_VERY_GOOD);
                 return 1;
             }
             return 0;
@@ -1157,7 +1159,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
 // ball took, until it comes to rest (event 0x3C and its outcome recorded). Then, when
 // SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a replay of a shot
 // the golfer reacted to early (REPLAYFLAG_EARLY_REACTION) starts animation 9 once the ball is nearer the
-// pin than it was then (timedReactionDist); otherwise, for outcomes 8 and 9, once per shot when the
+// pin than it was then (timedReactionDist); otherwise, for the two early reactions, once per shot when the
 // ball is 2 to 5.5 from the pin and near the closest it got, a look-ahead holed at par or better
 // starts it half the time and a look-ahead miss that came within 0.2 always does.
 void GM_SimulateBallMovement(int nPlayer) {
@@ -1209,7 +1211,7 @@ void GM_SimulateBallMovement(int nPlayer) {
                 gPlayers[nPlayer].estimatedBall.nState == 0) {
                 if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
                     EVENT_Trigger(nPlayer, 0x3C, 0, -1);
-                    fn_8006B2C4(nPlayer, 1);
+                    Emotion_PostShotUpdate(nPlayer, 1);
                 }
                 break;
             }
@@ -1217,8 +1219,8 @@ void GM_SimulateBallMovement(int nPlayer) {
         Physics_SetSimFullCup(0);
         Physics_SetSimulating(0);
         if (SitDev_PredictedEmotionAvailable(nPlayer)) {
-            nResult = fn_8006AA9C(nPlayer);
-            bReact  = nResult == 8 || nResult == 9;
+            nResult = Emotion_GetPredictedEmotionAnimationType(nPlayer);
+            bReact  = nResult == POSTSHOTANIM_EARLY_GOOD || nResult == POSTSHOTANIM_EARLY_BAD;
             bOn     = GM_IsValidPostShotGameType();
             fDist   = GameAnalysis_GetCurrentDistanceToPin(nPlayer);
             if (bOn) {

@@ -626,15 +626,15 @@ void SpeedGolfPoints_ClearStartFlags(int nPlayer) {
 }
 
 // Golfer states 12 and 24 (the shot and the run), enter: the ball is kept in estimatedBall (with no
-// player), the ball's reaction event and emotion flags are cleared (fn_8006ACF8, fn_8006BAA8), the
-// wait before the run starts (SpeedGolf_ResetRunDelay) and nRunStartLie keeps the ball's lie (not
-// read anywhere).
+// player), the ball's reaction event and emotion flags are cleared (Emotion_PostBallEvent,
+// Emotion_ResetSuspenseMeter), the wait before the run starts (SpeedGolf_ResetRunDelay) and
+// nRunStartLie keeps the ball's lie (not read anywhere).
 static void SpeedGolf_RunInit(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
     Mem_cpy(&p->estimatedBall, &p->ball, sizeof(Ball));
     p->estimatedBall.nPlayer = -1;
-    fn_8006ACF8(nPlayer, 0);
-    fn_8006BAA8(nPlayer);
+    Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_HIT);
+    Emotion_ResetSuspenseMeter(nPlayer);
     SpeedGolf_ResetRunDelay(nPlayer);
     gPlayers[nPlayer].nRunStartLie = gPlayers[nPlayer].ball.nLie;
 }

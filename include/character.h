@@ -682,7 +682,7 @@ typedef enum eIGSkaStates {
     IGSKA_ADDRESS_TO_STAND = 7,
     IGSKA_STAND_TO_ADDRESS = 8,
     IGSKA_TAP_IN = 9,
-    IGSKA_REACTION_2 = 10,          // a putt's reaction to results 8 and 9
+    IGSKA_REACTION_2 = 10,          // a putt's POSTSHOTANIM_EARLY_GOOD and _BAD reactions
     IGSKA_WATCH_BALL = 11,
     IGSKA_DROP_BALL = 14,
     IGSKA_TEE_PRESHOT = 16,         // a second pre-shot routine, on the tee only

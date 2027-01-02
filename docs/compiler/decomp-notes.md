@@ -505,7 +505,7 @@ The fixes that come up most often. Each points to its full entry below.
   Player (`*(f32*)(PLAYER(i)->ball + 8)`), not a Ball* cast. GameModeMatch GetHonors 85 -> 100%.
 - **[verified] Take a pointer to the array element before the first store when a loop both reads fields
   and calls with the element.** UIStudio fn_80168B80: `pScreen = &p->pScreens[i]; bOut = 0; ...`,
-  41.5 -> 100. UISScreen fn_8016C5C4 (77 -> 100). The opposite also happens (emotion fn_8006BAA8 wants
+  41.5 -> 100. UISScreen fn_8016C5C4 (77 -> 100). The opposite also happens (Emotion_ResetSuspenseMeter wants
   `gX[n].field` written out), so try both.
 - **[verified] Chained stores `p->a->pPrev = p->a->pNext = p->a;`** give load, store to itself, reload,
   store (GoARAM fn_800B5C40 99.6 -> 100). Popping a list head re-reads through the head field:
@@ -788,7 +788,7 @@ The fixes that come up most often. Each points to its full entry below.
   exact); when the original has a
   second test of the same variable right after the first, write the redundant form out.
 - **[verified] `bResult = a && b;` shares the `li rX,0` of an earlier zero store and narrows later;
-  `bResult = 0; if (a && b) bResult = 1;` doesn't.** emotion fn_8006BB5C 98.2 -> 100.
+  `bResult = 0; if (a && b) bResult = 1;` doesn't.** Emotion_UpdateSuspenseMeter 98.2 -> 100.
 - **[verified] A range test on a state written as an unsigned byte: `(u8)(n - 2) <= 2`** gives
   `subi; clrlwi 24; cmplwi 2`. target TARGET_RenderMarker 92.8 -> 98.0.
 - **[verified] Comparing a call's result with a field: the inline form puts the field first (`cmplw r0,r3`);

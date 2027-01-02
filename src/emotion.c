@@ -1,130 +1,135 @@
-// emotion.c: the golfers' emotions. After each shot a player's PlayerEmotion (golfer.h) records how
-// the shot turned out, and that picks the reaction the golfer plays.
+// emotion.c: how each golfer feels about a shot (gPlayerEmotions), from setting it up to the reaction
+// they play after it; a good feeling also stirs the crowd. The suspense meter here rates a ball
+// rolling at the hole for the crowd's sound.
 
 #include "game.h"
 #include "physics.h"
 
-PlayerEmotion gPlayerEmotions[NUM_PLAYER_SLOTS];
+EmotionStruct_t gPlayerEmotions[NUM_PLAYER_SLOTS];
 
-static void fn_8006AE50(int nPlayer);
-static void fn_8006B0B8(int nPlayer);
-static void fn_8006B250(int nPlayer);
-static void fn_8006B57C(int nPlayer);
-static void fn_8006B6D0(int nPlayer);
-static void fn_8006B6F0(int nPlayer);
-static void fn_8006B87C(int nPlayer);
-static u8   fn_8006BDC8(int nPlayer, u8 bBefore);
-static void fn_8006BE80(f32* pA, f32* pB, f32* pOut);
+static void Emotion_PreShotEmotionUpdate(int ePlayerID);
+static void Emotion_SwingEmotionUpdate(int ePlayerID);
+static void Emotion_SimulateUpdate(int ePlayerID);
+static void Emotion_BallHitUpdate(int ePlayerID);
+static void Emotion_BallCollisionUpdate(int ePlayerID);
+static void Emotion_BallBounceUpdate(int ePlayerID);
+static void Emotion_BallTopOfArcUpdate(int ePlayerID);
+static u8   Emotion_DoesShotExceedLimit(int ePlayerID, u8 predicted);
+static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 
-int fn_8006AA70(int nPlayer) {
-    return gPlayerEmotions[nPlayer].nEmotionType;
+int Emotion_GetEmotionType(int ePlayerID) {
+    return gPlayerEmotions[ePlayerID].nEmotionType;
 }
 
-int fn_8006AA84(int nPlayer) {
-    return gPlayerEmotions[nPlayer].nEmotionStrength;
+int Emotion_GetEmotionStrength(int ePlayerID) {
+    return gPlayerEmotions[ePlayerID].nEmotionStrength;
 }
 
-int fn_8006AA9C(int nPlayer) {
-    return gPlayerEmotions[nPlayer].nPredictedAnimationType;
+int Emotion_GetPredictedEmotionAnimationType(int ePlayerID) {
+    return gPlayerEmotions[ePlayerID].nPredictedAnimationType;
 }
 
-// Records how a shot turned out. The mode is asked about the shot with the hole's stroke count
-// one lower; if it says so and the ball is in the cup, the outcome becomes 2.
-void Emotion_SetAnimationType(int nPlayer, int nResult) {
-    gPlayers[nPlayer].strokes[gpGame->nCurHole]--;
-    if (gpGame->pfnIsPuttForWin(nPlayer) && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
-        nResult = 2;
+// Sets the golfer's reaction to the shot, and the emotion it stands for. A ball in the cup that wins
+// always gets the best one (the mode is asked with the shot's stroke taken back off the count), and so
+// does any ball in the cup in the Pebble Beach demo. The types a switch below leaves out keep the
+// emotion, or its strength, as it was.
+void Emotion_SetAnimationType(int ePlayerID, int type) {
+    gPlayers[ePlayerID].strokes[gpGame->nCurHole]--;
+    if (gpGame->pfnIsPuttForWin(ePlayerID) && gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e) {
+        type = POSTSHOTANIM_BEST;
     }
-    gPlayers[nPlayer].strokes[gpGame->nCurHole]++;
-    gPlayerEmotions[nPlayer].nAnimationType = nResult;
+    gPlayers[ePlayerID].strokes[gpGame->nCurHole]++;
+    gPlayerEmotions[ePlayerID].nAnimationType = type;
 
-    switch (nResult) {
-    case 0:
-    case 1:
-    case 2:
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
+    switch (type) {
+    case POSTSHOTANIM_GOOD:
+    case POSTSHOTANIM_VERY_GOOD:
+    case POSTSHOTANIM_BEST:
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
         break;
-    case 3:
-    case 4:
-    case 6:
-    case 7:
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        break;
-    }
-
-    switch (nResult) {
-    case 5:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-        break;
-    case 0:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-        break;
-    case 1:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
-        break;
-    case 2:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 3;
+    case POSTSHOTANIM_BAD:
+    case POSTSHOTANIM_VERY_BAD:
+    case POSTSHOTANIM_BAD_2:
+    case POSTSHOTANIM_BAD_3:
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
         break;
     }
 
-    gPlayerEmotions[nPlayer].nPredictedAnimationType = gPlayerEmotions[nPlayer].nAnimationType;
-    gPlayerEmotions[nPlayer].nPredictedType = gPlayerEmotions[nPlayer].nEmotionType;
-    gPlayerEmotions[nPlayer].nPredictedStrength = gPlayerEmotions[nPlayer].nEmotionStrength;
+    switch (type) {
+    case POSTSHOTANIM_NEUTRAL:
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+        break;
+    case POSTSHOTANIM_GOOD:
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
+        break;
+    case POSTSHOTANIM_VERY_GOOD:
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
+        break;
+    case POSTSHOTANIM_BEST:
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGHEST;
+        break;
+    }
+
+    gPlayerEmotions[ePlayerID].nPredictedAnimationType = gPlayerEmotions[ePlayerID].nAnimationType;
+    gPlayerEmotions[ePlayerID].nPredictedType = gPlayerEmotions[ePlayerID].nEmotionType;
+    gPlayerEmotions[ePlayerID].nPredictedStrength = gPlayerEmotions[ePlayerID].nEmotionStrength;
 
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)
-            && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) {
-        gPlayerEmotions[nPlayer].nAnimationType = 2;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 2;
-        gPlayerEmotions[nPlayer].nPredictedType = 0;
-        gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 3;
+            && gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e) {
+        gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_BEST;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_BEST;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGHEST;
     }
 }
 
-void Emotion_SetPredictedAnimationType(int nPlayer, int nResult) {
-    gPlayerEmotions[nPlayer].nPredictedAnimationType = nResult;
+void Emotion_SetPredictedAnimationType(int ePlayerID, int type) {
+    gPlayerEmotions[ePlayerID].nPredictedAnimationType = type;
 }
 
-// Sets the ball event nBallEvent (which reaction fn_8006B250 works out). Event 1 does not replace
-// event 2; a change to anything but 4 or 5 updates the golfer's emotion at once.
-void fn_8006ACF8(int nPlayer, int a) {
-    int nOld = gPlayerEmotions[nPlayer].nBallEvent;
+// Tells the emotion what the ball just did. A collision does not replace the first bounce. A new
+// event updates the emotion at once, except the ball dropping in the cup and the start of a swing.
+void Emotion_PostBallEvent(int ePlayerID, int event) {
+    int prevEvent = gPlayerEmotions[ePlayerID].nBallEvent;
 
-    if (a == 1) {
-        if (gPlayerEmotions[nPlayer].nBallEvent != 2) {
-            gPlayerEmotions[nPlayer].nBallEvent = a;
+    if (event == BALLEMOTIONEVENT_COLLISION) {
+        if (gPlayerEmotions[ePlayerID].nBallEvent != BALLEMOTIONEVENT_FIRST_BOUNCE) {
+            gPlayerEmotions[ePlayerID].nBallEvent = event;
         }
     } else {
-        gPlayerEmotions[nPlayer].nBallEvent = a;
+        gPlayerEmotions[ePlayerID].nBallEvent = event;
     }
-    if (a != 4 && a != 5 && nOld != gPlayerEmotions[nPlayer].nBallEvent) {
-        Emotion_UpdatePlayerEmotion(nPlayer);
+    if (event != BALLEMOTIONEVENT_IN_HOLE && event != BALLEMOTIONEVENT_SWING_START
+            && prevEvent != gPlayerEmotions[ePlayerID].nBallEvent) {
+        Emotion_UpdatePlayerEmotion(ePlayerID);
     }
 }
 
-// Works out the golfer's emotion for his current state; a change of nEmotionType or nEmotionStrength raises
-// event 42.
-void Emotion_UpdatePlayerEmotion(int nPlayer) {
-    s8 nState = GOLFERSTATE_GetCurrentState(nPlayer);
-    int nWas0 = gPlayerEmotions[nPlayer].nEmotionType;
-    int nWas4 = gPlayerEmotions[nPlayer].nEmotionStrength;
+// Works out the golfer's emotion for the state they are in, and raises an event when the emotion or
+// its strength changes. Once the ball is holed or its yardage is up the emotion stays as it was; in
+// the states outside the shot it is neutral.
+void Emotion_UpdatePlayerEmotion(int ePlayerID) {
+    s8 state = GOLFERSTATE_GetCurrentState(ePlayerID);
+    int prevType = gPlayerEmotions[ePlayerID].nEmotionType;
+    int prevStrength = gPlayerEmotions[ePlayerID].nEmotionStrength;
 
-    switch (nState) {
+    switch (state) {
     case GS_PRE_SHOT:
     case GS_SHOT_SETUP:
     case GS_ZOOM:
     case GS_ELEVATOR:
     case GS_GREEN:
     case GS_KNEE_CAM:
-        fn_8006AE50(nPlayer);
+        Emotion_PreShotEmotionUpdate(ePlayerID);
         break;
     case GS_SWING:
     case GS_TAP_IN:
-        fn_8006B0B8(nPlayer);
+        Emotion_SwingEmotionUpdate(ePlayerID);
         break;
     case GS_SIMULATE:
-        fn_8006B250(nPlayer);
+        Emotion_SimulateUpdate(ePlayerID);
         break;
     case GS_IN_THE_HOLE:
     case GS_SHOW_YARDAGE:
@@ -142,116 +147,116 @@ void Emotion_UpdatePlayerEmotion(int nPlayer) {
     case GS_MID_HOLE_FLY_BY:
     case GS_PLACE_BALL:
     default:
-        gPlayerEmotions[nPlayer].nPredictedType = 4;
-        gPlayerEmotions[nPlayer].nPredictedStrength = 0;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 5;
-        gPlayerEmotions[nPlayer].nEmotionType = 4;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-        gPlayerEmotions[nPlayer].nAnimationType = 5;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_LOWEST;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+        gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_NEUTRAL;
         break;
     }
-    if (nWas0 != gPlayerEmotions[nPlayer].nEmotionType || nWas4
-        != gPlayerEmotions[nPlayer].nEmotionStrength) {
-        EVENT_Trigger(nPlayer, 42, NULL, -1);
+    if (prevType != gPlayerEmotions[ePlayerID].nEmotionType
+            || prevStrength != gPlayerEmotions[ePlayerID].nEmotionStrength) {
+        EVENT_Trigger(ePlayerID, kEventID_PlayerEmotionUpdated, NULL, -1);
     }
 }
 
-// Before the shot: the emotion from the ball's lie.
-static void fn_8006AE50(int nPlayer) {
-    switch (gPlayers[nPlayer].ball.nLie) {
+// Before the shot: stronger from the rough or sand than from a good lie; on the green, strongest when
+// the putt would win and next when it would take the lead.
+static void Emotion_PreShotEmotionUpdate(int ePlayerID) {
+    switch (gPlayers[ePlayerID].ball.nLie) {
     case LIE_TEE_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         break;
     case LIE_FAIRWAY_e:
     case LIE_FAIRWAY_TIGHT_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         break;
     case LIE_ROUGH_HIGH_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     case LIE_ROUGH_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     case LIE_THICK_ROUGH_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     case LIE_SAND_HIGH_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     case LIE_SAND_MEDIUM_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     case LIE_SAND_DEEP_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     case LIE_GREEN_e:
-        if (gpGame->pfnIsPuttForWin(nPlayer)) {
-            gPlayerEmotions[nPlayer].nEmotionType = 2;
-            gPlayerEmotions[nPlayer].nEmotionStrength = 3;
-        } else if (gpGame->pfnIsPuttForLead(nPlayer)) {
-            gPlayerEmotions[nPlayer].nEmotionType = 2;
-            gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        if (gpGame->pfnIsPuttForWin(ePlayerID)) {
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGHEST;
+        } else if (gpGame->pfnIsPuttForLead(ePlayerID)) {
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         } else {
-            gPlayerEmotions[nPlayer].nEmotionType = 2;
-            gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         }
         break;
     case LIE_FRINGE_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         break;
     case LIE_CARTPATH_e:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         break;
     default:
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
         break;
     }
 }
 
-// Over the ball: the emotion from the distance to the target (ignoring height). A GameBreaker lie
-// is always 2.
-static void fn_8006B0B8(int nPlayer) {
-    f32 vToTarget[3];
-    f32 fDist;
+// At the swing: for a putt or a full swing, stronger the farther the target is. A chip, pitch, punch or
+// flop gets the lowest, and a putt big enough for a GameBreaker a high one whatever its length.
+static void Emotion_SwingEmotionUpdate(int ePlayerID) {
+    f32 aimToPos[3];
+    f32 aimToPosLength;
 
-    // fake match: the (u8), the caller tests only the low byte
-    if ((u8)GameEffects_IsScriptedGameBreaker(nPlayer)) {
-        gPlayerEmotions[nPlayer].nEmotionType = 2;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+    if ((u8)GameEffects_IsScriptedGameBreaker(ePlayerID)) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         return;
     }
-    fn_8006BE80(gPlayers[nPlayer].Pos, gPlayers[nPlayer].targetPos, vToTarget);
-    vToTarget[1] = 0.0f;
-    fDist = Math_Sqrt(LLMath_LengthSquared3(vToTarget));
-    gPlayerEmotions[nPlayer].nEmotionType = 2;
-    switch (gPlayers[nPlayer].type) {
+    LLMath_Subtract3(gPlayers[ePlayerID].Pos, gPlayers[ePlayerID].targetPos, aimToPos);
+    aimToPos[1] = 0.0f;
+    aimToPosLength = Math_Sqrt(LLMath_LengthSquared3(aimToPos));
+    gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
+    switch (gPlayers[ePlayerID].type) {
     case SHOT_TYPE_PUTT_e:
-        if (fDist > 20.0f) {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 2;
-        } else if (fDist > 10.0f) {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+        if (aimToPosLength > 20.0f) {
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
+        } else if (aimToPosLength > 10.0f) {
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         } else {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
         }
         break;
     case SHOT_TYPE_DRIVE_e:
-        if (fDist > 250.0f) {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 2;
-        } else if (fDist > 100.0f) {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+        if (aimToPosLength > 250.0f) {
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
+        } else if (aimToPosLength > 100.0f) {
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         } else {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
         }
         break;
     case SHOT_TYPE_CHIP_e:
@@ -259,376 +264,391 @@ static void fn_8006B0B8(int nPlayer) {
     case SHOT_TYPE_PUNCH_e:
     case SHOT_TYPE_FLOP_e:
     case SHOT_TYPE_UNUSED1_e:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
         break;
     case SHOT_TYPE_UNUSED2_e:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         break;
     default:
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
         break;
     }
 }
 
-static void fn_8006B250(int nPlayer) {
-    switch (gPlayerEmotions[nPlayer].nBallEvent) {
-    case 0:
-        fn_8006B57C(nPlayer);
+// While the ball moves: what it last did decides the emotion.
+static void Emotion_SimulateUpdate(int ePlayerID) {
+    switch (gPlayerEmotions[ePlayerID].nBallEvent) {
+    case BALLEMOTIONEVENT_HIT:
+        Emotion_BallHitUpdate(ePlayerID);
         break;
-    case 1:
-        fn_8006B6D0(nPlayer);
+    case BALLEMOTIONEVENT_COLLISION:
+        Emotion_BallCollisionUpdate(ePlayerID);
         break;
-    case 2:
-        fn_8006B6F0(nPlayer);
+    case BALLEMOTIONEVENT_FIRST_BOUNCE:
+        Emotion_BallBounceUpdate(ePlayerID);
         break;
-    case 3:
-        fn_8006B87C(nPlayer);
+    case BALLEMOTIONEVENT_TOP_OF_ARC:
+        Emotion_BallTopOfArcUpdate(ePlayerID);
         break;
     }
 }
 
-// The shot's outcome from where the ball ended (bBefore: from the look-ahead ball, and only the
-// kept copy nPredictedType, nPredictedStrength, nPredictedAnimationType is set): out of bounds or
-// the stroke limit 4, a GameBreaker 2 (a scripted one only when GameEffects_ScriptedGBDidIt passes
-// it), anything else 5.
-void fn_8006B2C4(int nPlayer, u8 bBefore) {
-    Ball* pBall;
+// Judges the shot by where the ball ended: out of bounds or picked up at the stroke limit is very bad;
+// with a GameBreaker on it is the best, if a scripted one got what it was up for; anything else is
+// neutral, and so is every shot of the lessons. Outside the lessons predicted judges the look-ahead
+// ball and sets only the predicted emotion; both callers ask for that, so the other half never runs.
+void Emotion_PostShotUpdate(int ePlayerID, u8 predicted) {
+    Ball* ball;
 
     if (GM_GetModeType() == GM_Lessons_mode) {
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-        gPlayerEmotions[nPlayer].nPredictedStrength = 0;
-        gPlayerEmotions[nPlayer].nEmotionType = 4;
-        gPlayerEmotions[nPlayer].nPredictedType = 4;
-        gPlayerEmotions[nPlayer].nAnimationType = 5;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 5;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_LOWEST;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_NEUTRAL;
         return;
     }
-    if (bBefore) {
-        pBall = &gPlayers[nPlayer].estimatedBall;
+    if (predicted) {
+        ball = &gPlayers[ePlayerID].estimatedBall;
     } else {
-        pBall = &gPlayers[nPlayer].ball;
+        ball = &gPlayers[ePlayerID].ball;
     }
-    if (GM_IsBallOOB(nPlayer, pBall)) {
-        if (bBefore) {
-            gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-            gPlayerEmotions[nPlayer].nPredictedType = 1;
-            gPlayerEmotions[nPlayer].nPredictedAnimationType = 4;
+    if (GM_IsBallOOB(ePlayerID, ball)) {
+        if (predicted) {
+            gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+            gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_BAD;
+            gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_VERY_BAD;
             return;
         }
-        gPlayerEmotions[nPlayer].nEmotionStrength = 3;
-        gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nPredictedType = 1;
-        gPlayerEmotions[nPlayer].nAnimationType = 4;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 4;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_VERY_BAD;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_VERY_BAD;
         return;
     }
-    if (fn_8006BDC8(nPlayer, bBefore)) {
-        if (bBefore) {
-            gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-            gPlayerEmotions[nPlayer].nPredictedType = 1;
-            gPlayerEmotions[nPlayer].nPredictedAnimationType = 4;
+    if (Emotion_DoesShotExceedLimit(ePlayerID, predicted)) {
+        if (predicted) {
+            gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+            gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_BAD;
+            gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_VERY_BAD;
             return;
         }
-        gPlayerEmotions[nPlayer].nEmotionStrength = 3;
-        gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nPredictedType = 1;
-        gPlayerEmotions[nPlayer].nAnimationType = 4;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 4;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_VERY_BAD;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_VERY_BAD;
         return;
     }
     if (GameEffects_IsGameBreakerOn()
-        && (!fn_8006BEA4() || GameEffects_ScriptedGBDidIt(pBall, nPlayer, bBefore))) {
-        if (bBefore) {
-            gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-            gPlayerEmotions[nPlayer].nPredictedType = 0;
-            gPlayerEmotions[nPlayer].nPredictedAnimationType = 2;
+        && (!GameEffects_IsScriptedMomentOn() || GameEffects_ScriptedGBDidIt(ball, ePlayerID, predicted))) {
+        if (predicted) {
+            gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+            gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_GOOD;
+            gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_BEST;
             return;
         }
-        gPlayerEmotions[nPlayer].nEmotionStrength = 3;
-        gPlayerEmotions[nPlayer].nPredictedStrength = 3;
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nPredictedType = 0;
-        gPlayerEmotions[nPlayer].nAnimationType = 2;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 2;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_HIGHEST;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_BEST;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_BEST;
         return;
     }
-    if (bBefore) {
-        gPlayerEmotions[nPlayer].nPredictedStrength = 0;
-        gPlayerEmotions[nPlayer].nPredictedType = 4;
-        gPlayerEmotions[nPlayer].nPredictedAnimationType = 5;
+    if (predicted) {
+        gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_LOWEST;
+        gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_NEUTRAL;
         return;
     }
-    gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    gPlayerEmotions[nPlayer].nPredictedStrength = 0;
-    gPlayerEmotions[nPlayer].nEmotionType = 4;
-    gPlayerEmotions[nPlayer].nPredictedType = 4;
-    gPlayerEmotions[nPlayer].nAnimationType = 5;
-    gPlayerEmotions[nPlayer].nPredictedAnimationType = 5;
+    gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+    gPlayerEmotions[ePlayerID].nPredictedStrength = EMOTIONSTRENGTH_LOWEST;
+    gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
+    gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_NEUTRAL;
+    gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_NEUTRAL;
+    gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_NEUTRAL;
 }
 
-// Reaction 0: from how the swing's power compares with the power the target asked for.
-static void fn_8006B57C(int nPlayer) {
-    f32 fWanted = EXPERT_ChooseStrength(nPlayer);
-    f32 fMiss;
+// At the hit: good when the swing's power is close to the power that reaches the target, or when a
+// shot that needs nearly all of it was hit past full power; bad when it is far off.
+static void Emotion_BallHitUpdate(int ePlayerID) {
+    f32 estimatedStrength = EXPERT_ChooseStrength(ePlayerID);
+    f32 strengthDiff;
 
-    if (fWanted > 0.95f && SW_vGetShotPower(nPlayer) > 1.0f && SW_vGetShotPower(nPlayer) > 1.0f) {
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+    if (estimatedStrength > 0.95f && SW_vGetShotPower(ePlayerID) > 1.0f
+            && SW_vGetShotPower(ePlayerID) > 1.0f) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
         return;
     }
-    fMiss = fabsf(fWanted - SW_vGetShotPower(nPlayer));
-    if (fMiss < 0.2f) {
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (fMiss < 0.3f) {
-        gPlayerEmotions[nPlayer].nEmotionType = 4;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (fMiss < 0.4f) {
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+    strengthDiff = fabsf(estimatedStrength - SW_vGetShotPower(ePlayerID));
+    if (strengthDiff < 0.2f) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
+    } else if (strengthDiff < 0.3f) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+    } else if (strengthDiff < 0.4f) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
     } else {
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 2;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
     }
 }
 
-// Reaction 1.
-static void fn_8006B6D0(int nPlayer) {
-    gPlayerEmotions[nPlayer].nEmotionType = 1;
-    gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+// At a collision with no first bounce before it: bad.
+static void Emotion_BallCollisionUpdate(int ePlayerID) {
+    gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+    gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
 }
 
-// Reaction 2: from the surface class under the ball.
-static void fn_8006B6F0(int nPlayer) {
-    const TGD_MaterialInfo* pSurface =
-        Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[nPlayer].ball.vPos);
+// At the first bounce: good on the green, the fringe or the fairway, bad in the rough or sand, neutral
+// anywhere else.
+static void Emotion_BallBounceUpdate(int ePlayerID) {
+    const TGD_MaterialInfo* lie =
+        Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[ePlayerID].ball.vPos);
 
-    if (pSurface == NULL) {
-        gPlayerEmotions[nPlayer].nEmotionType = 4;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (pSurface->lieID == SURFCLASS_ROUGH_e) {
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (pSurface->lieID == SURFCLASS_SAND_e) {
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (pSurface->lieID == SURFCLASS_GREEN_e) {
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (pSurface->lieID == SURFCLASS_THICK_ROUGH_e) {
-        gPlayerEmotions[nPlayer].nEmotionType = 1;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 1;
-    } else if (pSurface->lieID == SURFCLASS_FRINGE_e) {
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (pSurface->lieID == SURFCLASS_FAIRWAY_e) {
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+    if (lie == NULL) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+    } else if (lie->lieID == SURFCLASS_ROUGH_e) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+    } else if (lie->lieID == SURFCLASS_SAND_e) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
+    } else if (lie->lieID == SURFCLASS_GREEN_e) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
+    } else if (lie->lieID == SURFCLASS_THICK_ROUGH_e) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
+    } else if (lie->lieID == SURFCLASS_FRINGE_e) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+    } else if (lie->lieID == SURFCLASS_FAIRWAY_e) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
     } else {
-        gPlayerEmotions[nPlayer].nEmotionType = 4;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
     }
 }
 
-// Reaction 3: from how straight the ball is going, the cosine between the aim and where the ball
-// is now (both flat): straighter moves nEmotionStrength up, wider moves it down and may flip nEmotionType
-// between 0 and 1.
-static void fn_8006B87C(int nPlayer) {
-    f32 vAim[4];
-    f32 vShot[4];
-    f32 fDot;
-    int nLevel;
+// At the top of the flight, by how straight the ball is going: the cosine of the angle across the
+// ground between the aim and the ball, seen from the golfer. A good or bad emotion gets one stronger
+// within 26 degrees, one weaker past 37 and two weaker past 45; going below the lowest turns good
+// into bad and bad into good. Any other emotion becomes good or bad by the same angles.
+static void Emotion_BallTopOfArcUpdate(int ePlayerID) {
+    f32 playerToAim[4];
+    f32 playerToBall[4];
+    f32 angle;
+    int curStrength;
 
-    fn_8006BE80(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].Pos, vAim);
-    fn_8006BE80(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos, vShot);
-    vAim[1] = 0.0f;
-    vShot[1] = 0.0f;
-    if (0.0f != vAim[0] && 0.0f != vAim[2]) {
-        LLMath_Normalize3(vAim, vAim);
+    LLMath_Subtract3(gPlayers[ePlayerID].targetPos, gPlayers[ePlayerID].Pos, playerToAim);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, gPlayers[ePlayerID].Pos, playerToBall);
+    playerToAim[1] = 0.0f;
+    playerToBall[1] = 0.0f;
+    if (0.0f != playerToAim[0] && 0.0f != playerToAim[2]) {
+        LLMath_Normalize3(playerToAim, playerToAim);
     }
-    if (0.0f != vShot[0] && 0.0f != vShot[2]) {
-        LLMath_Normalize3(vShot, vShot);
+    if (0.0f != playerToBall[0] && 0.0f != playerToBall[2]) {
+        LLMath_Normalize3(playerToBall, playerToBall);
     }
-    fDot = LLMath_DotProduct3(vAim, vShot);
-    nLevel = gPlayerEmotions[nPlayer].nEmotionStrength;
-    if (gPlayerEmotions[nPlayer].nEmotionType == 0) {
-        if (fDot > 0.9f) {
-            nLevel++;
-        } else if (!(fDot > 0.8f)) {
-            if (fDot > 0.7f) {
-                nLevel--;
+    angle = LLMath_DotProduct3(playerToAim, playerToBall);
+    curStrength = gPlayerEmotions[ePlayerID].nEmotionStrength;
+    if (gPlayerEmotions[ePlayerID].nEmotionType == EMOTION_GOOD) {
+        if (angle > 0.9f) {
+            curStrength++;
+        } else if (!(angle > 0.8f)) {
+            if (angle > 0.7f) {
+                curStrength--;
             } else {
-                nLevel -= 2;
+                curStrength -= 2;
             }
         }
-        if (nLevel > 2) {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 2;
-        } else if (nLevel < 0) {
-            gPlayerEmotions[nPlayer].nEmotionType = 1;
-            gPlayerEmotions[nPlayer].nEmotionStrength = -nLevel;
+        if (curStrength > EMOTIONSTRENGTH_HIGH) {
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
+        } else if (curStrength < EMOTIONSTRENGTH_LOWEST) {
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = -curStrength;
         } else {
-            gPlayerEmotions[nPlayer].nEmotionStrength = nLevel;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = curStrength;
         }
-    } else if (gPlayerEmotions[nPlayer].nEmotionType == 1) {
-        if (fDot > 0.9f) {
-            nLevel++;
-        } else if (!(fDot > 0.8f)) {
-            if (fDot > 0.7f) {
-                nLevel--;
+    } else if (gPlayerEmotions[ePlayerID].nEmotionType == EMOTION_BAD) {
+        if (angle > 0.9f) {
+            curStrength++;
+        } else if (!(angle > 0.8f)) {
+            if (angle > 0.7f) {
+                curStrength--;
             } else {
-                nLevel -= 2;
+                curStrength -= 2;
             }
         }
-        if (nLevel > 2) {
-            gPlayerEmotions[nPlayer].nEmotionStrength = 2;
-        } else if (nLevel < 0) {
-            gPlayerEmotions[nPlayer].nEmotionType = 0;
-            gPlayerEmotions[nPlayer].nEmotionStrength = -nLevel;
+        if (curStrength > EMOTIONSTRENGTH_HIGH) {
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_HIGH;
+        } else if (curStrength < EMOTIONSTRENGTH_LOWEST) {
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = -curStrength;
         } else {
-            gPlayerEmotions[nPlayer].nEmotionStrength = nLevel;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = curStrength;
         }
-    } else if (fDot > 0.9f) {
-        gPlayerEmotions[nPlayer].nEmotionType = 0;
-        gPlayerEmotions[nPlayer].nEmotionStrength = 0;
-    } else if (!(fDot > 0.8f)) {
-        if (fDot > 0.7f) {
-            gPlayerEmotions[nPlayer].nEmotionType = 1;
-            gPlayerEmotions[nPlayer].nEmotionStrength = 0;
+    } else if (angle > 0.9f) {
+        gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_GOOD;
+        gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
+    } else if (!(angle > 0.8f)) {
+        if (angle > 0.7f) {
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
         } else {
-            gPlayerEmotions[nPlayer].nEmotionType = 1;
-            gPlayerEmotions[nPlayer].nEmotionStrength = 1;
+            gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_BAD;
+            gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
         }
     }
 }
 
-void fn_8006BAA8(int nPlayer) {
-    gPlayerEmotions[nPlayer].bSuspenseActive = 0;
-    gPlayerEmotions[nPlayer].bPuttOffLine = 0;
-    gPlayerEmotions[nPlayer].bSuspenseChanged = 0;
-    gPlayerEmotions[nPlayer].bTopOfArcBuildup = 0;
-    gPlayerEmotions[nPlayer].nSuspenseBand = -1;
+// Empties the suspense meter: as a swing starts, when the ball stops, and as a speed golf shot or run
+// starts.
+void Emotion_ResetSuspenseMeter(int ePlayerID) {
+    gPlayerEmotions[ePlayerID].bSuspenseActive = 0;
+    gPlayerEmotions[ePlayerID].bBallOffLine = 0;
+    gPlayerEmotions[ePlayerID].bSuspenseChanged = 0;
+    gPlayerEmotions[ePlayerID].bTopOfArcBuildup = 0;
+    gPlayerEmotions[ePlayerID].nSuspenseCircle = -1;
 }
 
-u8 fn_8006BAD8(int nPlayer, s32* pOut) {
-    PlayerEmotion* pEmotion = &gPlayerEmotions[nPlayer];
-    u8 bResult = 0;
-    int n;
+// Reads the suspense meter: pLevel gets how near the ball has come, 0 to 3 (the nearest), or -1 when
+// the meter is off or the level has already been read. Answers 1 once the ball has gone off line.
+u8 Emotion_GetSuspenseMeter(int ePlayerID, s32* pLevel) {
+    EmotionStruct_t* pem = &gPlayerEmotions[ePlayerID];
+    u8 ret = 0;
+    int level;
 
-    if (!pEmotion->bSuspenseActive) {
-        *pOut = -1;
+    if (!pem->bSuspenseActive) {
+        *pLevel = -1;
     } else {
-        if (pEmotion->nSuspenseBand != -1) {
-            n = 3 - pEmotion->nSuspenseBand;
+        if (pem->nSuspenseCircle != -1) {
+            level = SUSPENSE_NUM_CIRCLES - 1 - pem->nSuspenseCircle;
         } else {
-            n = 0;
+            level = 0;
         }
-        if (pEmotion->bPuttOffLine) {
-            *pOut = n;
-            bResult = 1;
-        } else if (pEmotion->bSuspenseChanged) {
-            *pOut = n;
-            pEmotion->bSuspenseChanged = 0;
+        if (pem->bBallOffLine) {
+            *pLevel = level;
+            ret = 1;
+        } else if (pem->bSuspenseChanged) {
+            *pLevel = level;
+            pem->bSuspenseChanged = 0;
         } else {
-            *pOut = -1;
+            *pLevel = -1;
         }
     }
-    return bResult;
+    return ret;
 }
 
-// Every frame of the shot: while the ball flies, Gaud_InitTopOfArcBuildup runs once it comes within 40 of the
-// pin and Gaud_ExitTopOfArcBuildup once it is out again; while it rolls near the pin it rates the putt by its
-// closest approach (nSuspenseBand, a band from aBands) and notes when it stops heading for the hole.
-void fn_8006BB5C(int nPlayer) {
-    PlayerEmotion* pEmotion = &gPlayerEmotions[nPlayer];
-    Ball* pBall = &gPlayers[nPlayer].ball;
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    f32 vToPin[4];
-    f32 aBands[4] = {0.5f, 2.0f, 4.5f, 9.3f};
-    f32 vVel[4];
-    f32 fClosest;
-    u8 bNoBreak;
-    int nBand;
+// Every frame of the shot. A rolling ball that has come within 9.3 yards of the pin, but not 3.5
+// inches, runs the meter: the circle around the pin it has reached. It stops for good once the ball
+// heads more than 30 degrees off the pin, unless the shot is expected to end well. A ball in flight
+// starts the crowd's build-up once it is within 40 yards; the distance is the nearest the ball has
+// come, which only falls during a shot, so the branch that stops the build-up never runs.
+void Emotion_UpdateSuspenseMeter(int ePlayerID) {
+    EmotionStruct_t* pem = &gPlayerEmotions[ePlayerID];
+    Ball* pball = &gPlayers[ePlayerID].ball;
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    f32 vecBallToCup[4];
+    f32 circleRadii[SUSPENSE_NUM_CIRCLES] = {0.5f, 2.0f, 4.5f, 9.3f};   // yards
+    f32 vecBallVel[4];
+    f32 dist;
+    u8 estimateGood;
+    int thiscircle;
 
-    if (pCourse == NULL || pEmotion->bPuttOffLine) return;
+    if (pTerrainGameData == NULL || pem->bBallOffLine) return;
 
-    fn_8006BE80(&pCourse->pin[Game_CurrentPinSet()].x, pBall->vPos, vToPin);
-    pEmotion->bSuspenseActive = 0;
-    fClosest = pBall->fClosest;
-    switch (pBall->nState) {
+    LLMath_Subtract3(&pTerrainGameData->pin[Game_CurrentPinSet()].x, pball->vPos, vecBallToCup);
+    pem->bSuspenseActive = 0;
+    dist = pball->fClosest;
+    switch (pball->nState) {
     case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
     case PHYSICS_BALLSTATE_BallPureRolling_e:
-        if (fClosest < 9.3f && fClosest > 3.5f / 36.0f && pBall->fSpeed > 0.0f) {
-            bNoBreak = pEmotion->nPredictedType == 0 && pEmotion->nPredictedStrength >= 1;
-            pEmotion->bSuspenseActive = 1;
-            Vec3_Scale(1.0f / fClosest, vToPin, vToPin);
-            Vec3_Scale(1.0f / ((12.0f * (3.0f * pBall->fSpeed)) / 60.0f), pBall->vVel, vVel);
-            if (vToPin[0] * vVel[0] + vToPin[2] * vVel[2] < 0.866f && !bNoBreak) {
-                pEmotion->bPuttOffLine = 1;
+        if (dist < 9.3f && dist > 3.5f / 36.0f && pball->fSpeed > 0.0f) {
+            estimateGood = pem->nPredictedType == EMOTION_GOOD
+                           && pem->nPredictedStrength >= EMOTIONSTRENGTH_LOW;
+            pem->bSuspenseActive = 1;
+            Vec3_Scale(1.0f / dist, vecBallToCup, vecBallToCup);
+            // fSpeed is in yards a second and vVel in inches a 60th of one
+            Vec3_Scale(1.0f / ((12.0f * (3.0f * pball->fSpeed)) / 60.0f), pball->vVel, vecBallVel);
+            if (vecBallToCup[0] * vecBallVel[0] + vecBallToCup[2] * vecBallVel[2] < 0.866f
+                    && !estimateGood) {
+                pem->bBallOffLine = 1;
                 return;
             }
-            nBand = 3;
-            if (fClosest < aBands[0]) {
-                nBand = 0;
-            } else if (fClosest < aBands[1]) {
-                nBand = 1;
-            } else if (fClosest < aBands[2]) {
-                nBand = 2;
+            thiscircle = SUSPENSE_NUM_CIRCLES - 1;
+            if (dist < circleRadii[0]) {
+                thiscircle = 0;
+            } else if (dist < circleRadii[1]) {
+                thiscircle = 1;
+            } else if (dist < circleRadii[2]) {
+                thiscircle = 2;
             }
-            if (nBand < 0) {
-                nBand = 0;
+            if (thiscircle < 0) {
+                thiscircle = 0;
             }
-            if (nBand > 3) {
-                nBand = 3;
+            if (thiscircle > SUSPENSE_NUM_CIRCLES - 1) {
+                thiscircle = SUSPENSE_NUM_CIRCLES - 1;
             }
-            if (nBand != pEmotion->nSuspenseBand) {
-                pEmotion->bSuspenseChanged = 1;
+            if (thiscircle != pem->nSuspenseCircle) {
+                pem->bSuspenseChanged = 1;
             }
-            pEmotion->nSuspenseBand = nBand;
+            pem->nSuspenseCircle = thiscircle;
         }
         break;
     case PHYSICS_BALLSTATE_BallFlying_e:
-        if (!pEmotion->bTopOfArcBuildup) {
-            if (fClosest < 40.0f) {
-                pEmotion->bTopOfArcBuildup = 1;
+        if (!pem->bTopOfArcBuildup) {
+            if (dist < 40.0f) {
+                pem->bTopOfArcBuildup = 1;
                 Gaud_InitTopOfArcBuildup();
             }
-        } else if (fClosest >= 40.0f) {
+        } else if (dist >= 40.0f) {
             Gaud_ExitTopOfArcBuildup();
-            pEmotion->bTopOfArcBuildup = 0;
+            pem->bTopOfArcBuildup = 0;
         }
         break;
     }
 }
 
-// With bBefore, whether one more stroke reaches the hole's stroke limit (GM_IsShotOverLimit), unless the
-// ball is already in the cup; without it, the player's shotLimitExceeded.
-static u8 fn_8006BDC8(int nPlayer, u8 bBefore) {
-    if (bBefore) {
-        if (gPlayers[nPlayer].estimatedBall.nLie != LIE_INCUP_e) {
-            return GM_IsShotOverLimit(nPlayer, gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] + 1) != 0;
+// Whether the shot ends the hole at the stroke limit. predicted: counting this shot, and not when the
+// look-ahead ball is in the cup; otherwise, whether the ball has been picked up.
+static u8 Emotion_DoesShotExceedLimit(int ePlayerID, u8 predicted) {
+    if (predicted) {
+        if (gPlayers[ePlayerID].estimatedBall.nLie != LIE_INCUP_e) {
+            return GM_IsShotOverLimit(ePlayerID,
+                                      gPlayers[ePlayerID].strokes[GM_GetCurrentHoleIndex()] + 1) != 0;
         }
         return 0;
     }
-    return gPlayers[nPlayer].shotLimitExceeded != 0;
+    return gPlayers[ePlayerID].shotLimitExceeded != 0;
 }
 
-// a - b into out (three floats)
-static asm void fn_8006BE80(register f32* pA, register f32* pB, register f32* pOut) {
+// The difference of two points: src1 less src2.
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// A scripted GameBreaker is on screen.
-u8 fn_8006BEA4(void) {
+// A scripted GameBreaker is up.
+u8 GameEffects_IsScriptedMomentOn(void) {
     return gGameEffects.bGameBreaker && gGameEffects.nGBType == GB_SCRIPTED;
 }

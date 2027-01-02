@@ -58,6 +58,8 @@ The code does this, and the effect can happen in play.
 | ai_brain.c AIBrain_Think | after a rehearsed ball ends out of bounds a longer or shorter club is picked, and AIBrain_SetupShot then picks the club again from the distance: the swap never lasts, and only the 5 extra attribute points change the next try |
 | ai_brain.c AIBrain_TweekStats, GamePlayer.c PLR_GetStat | PLR_GetStat returns an s8, so a total past 127 reads as negative and AIBrain_CheckStats takes it for too low: after two penalty strokes in a row (50 points) a CPU's power, IQ or skill of 78 or more becomes 10 instead of its maximum. The points AIBrain_Think adds can do the same |
 | DiscError.c DiscError_DrawGlyph | the chroma goes in the wrong pixels: the GameCube's frame buffer wants Cb in even pixels and Cr in odd ones, but bOdd is flipped before it picks the next pixel's, so odd columns get Cb and even ones Cr. The disc-error box's border, cyan in gDiscErrorColors, comes out a golden orange; the gray text and black background have equal chroma and are right |
+| emotion.c Emotion_BallTopOfArcUpdate | the branch for a bad emotion repeats the good one's steps instead of turning them round: as the ball tops its arc, a badly hit ball flying straight at the target makes the golfer feel worse, and one more than 45 degrees off it turns a low bad emotion into a good one, which starts the crowd's animation (EVENT_PlayerEmotionUpdated) |
+| emotion.c Emotion_UpdateSuspenseMeter | a ball in flight is tested against 40 yards by its closest approach to the pin (Ball.fClosest), which never goes back up during a shot: the crowd's build-up, once started, is not stopped when the ball flies on past the green, but only by what stops it elsewhere, such as the ball's landing |
 
 Possible
 --------
@@ -369,6 +371,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | uiObject.c UI_Obj_RenderBoostUI | after the spin model is drawn, the saved mRotation goes back into mScale and the saved mScale into mRotation, so the two change places every frame it is drawn | whether the model's two matrices ever differ |
 | UIStudio.c UISUpdateVisibility | passes &pTarget, not pTarget, to _DetermineVisibility, so the target is never found and the visibility never changes | whether a screen script uses the visibility opcode |
 | CaddieTips.c CTIP_CheckPenaltyLieTrigger | adds the surface's whole spread (impactV_Modifier) in proportion to the RECOVERY a golfer lacks, where the lie as drawn (fLieModifier) counts in proportion to the RECOVERY they have: with none the lie is judged at the best its surface can give, so the worse the golfer recovers, the less likely the penalty lie tip (SURFACE_THICK_ROUGH keeps 0.72 with a spread of 0.08: 80%, never under the 75% limit, at RECOVERY 0) | intent only: whether EA meant to take the spread off |
+| emotion.c Emotion_BallTopOfArcUpdate | the directions to the aim and to the ball are made unit length only when neither x nor z is exactly 0 (`&&` where `||` was surely meant): with one of them 0 the product is of yards, not a cosine, and almost any ball less than 90 degrees off counts as straight | whether a shot's aim is ever exactly along an axis of the course |
 
 Checked and not bugs
 --------------------
