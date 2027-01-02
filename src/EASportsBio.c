@@ -119,7 +119,7 @@ static s32 EASBio_WaitForAsyncProcessToComplete(void) {
     return 0;
 }
 
-// The 'EASI' object has been streamed in: copies the save's banner and icon block to the manager's
+// The 'EASI' object has been streamed in: copies the save's comment and icon block to the manager's
 // buffer, for EASBio_MCCreateFile.
 static void EASBio_LoadEASIfromStream(TStreamData* pStreamData) {
     Mem_cpy(gpEASBioMgr->pIcon, pStreamData->pData, pStreamData->uSize);

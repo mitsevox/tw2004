@@ -182,8 +182,8 @@ u8 EASB_IsLanguageInList(u16 uLanguage, u16* aLanguages, u8 nLanguages) {
 
 #define EASB_ICON_CRC 0x8F73F54A
 
-// Checks the save's banner and icon block, which must have this CRC32. The checksum library is started just
-// for the check if it is not running.
+// Checks the save's comment and icon block, which must have this CRC32. The checksum library is started
+// just for the check if it is not running.
 EASBErrorE EASB_CheckIcon(void* pIcon, u32 uHeapID) {
     const ChecksumTypeT* pCrc;
     ChecksumResultT* pResult;
@@ -1495,7 +1495,7 @@ static EASBErrorE EASB_RunWriteProductStep(EASBProcessE* peProcess) {
     return eError;
 }
 
-// EASB_STEP_CREATE: creates the Bio file with its banner and icon, and forgets the records and the slot of
+// EASB_STEP_CREATE: creates the Bio file with its comment and icon, and forgets the records and the slot of
 // any before it. The file is not open yet.
 static EASBErrorE EASB_RunCreateStep(EASBProcessE* peProcess) {
     EASBErrorE eError;
@@ -1887,9 +1887,9 @@ static EASBErrorE EASB_StartOperation(s32 nOperation, EASBStorageArgs* pArgs) {
     return eError;
 }
 
-// Ends an operation whose steps are all done, and keeps its file for the next one, except after a repair or
-// the clean-up. The tag-file library is shut down if the operation ends with that. After the clean-up
-// (EASB_OPERATION_ERROR) the result is the error of the operation that failed.
+// Ends an operation whose steps are all done, and keeps its file for the next one, except after the clean-up
+// (EASB_OPERATION_ERROR), whose result is the error of the operation that failed. The tag-file library is shut
+// down if the operation ends with that. The branch for EASB_OPERATION_REPAIR never runs: nothing starts it.
 static EASBErrorE EASB_FinishOperation(s32 nOperation) {
     EASBErrorE eError;
 
@@ -2358,7 +2358,7 @@ static EASBErrorE EASB_StopTagFile(void) {
     return eError;
 }
 
-// The operation that the clean-up last followed, or EASB_OPERATION_NONE since another was started.
+// The operation whose failure the last clean-up followed; EASB_OPERATION_NONE once another has started.
 s32 EASB_GetFailedOperation(void) {
     return gpEASBStorage->nFailedOperation;
 }

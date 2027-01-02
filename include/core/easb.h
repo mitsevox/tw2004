@@ -177,7 +177,7 @@ typedef struct EASBState {
 
 #define EASB_PRODUCT_BUFFER_SIZE (EASB_MAX_PRODUCTS * sizeof(EASBProduct))     // 0x1B328
 
-#define EASB_ICON_SIZE SFIO_HEADER_SIZE     // the save's banner and icon block
+#define EASB_ICON_SIZE SFIO_HEADER_SIZE     // the save's comment and icon block
 
 // What the game passes to EASB_Init to start the library.
 typedef struct EASBInitParams_t {
@@ -232,7 +232,7 @@ typedef struct EASBStorageArgs {
     EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
     EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (EASB_RunReadImagesStep)
     EASBImage_t* pImage;            // 0x10
-    void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
+    void* pHeader;                  // 0x14: the save's comment and icon block (fn_8016CFF8_SetSaveDescriptor)
     SFIODeviceE eDevice;            // 0x18: where to create the file
 } EASBStorageArgs;                  // size 0x1C
 
@@ -252,7 +252,7 @@ enum {
     EASB_OPERATION_CREATE = 0,
     EASB_OPERATION_DELETE = 1,
     EASB_OPERATION_REPAIR = 2,      // open, rewrite the corrupt records, close; never started
-    EASB_OPERATION_REOPEN_REPAIR = 3,   // the same after a reopen; never started
+    EASB_OPERATION_REOPEN_REPAIR = 3,   // reopen, rewrite only the corrupt PROD records, close; never started
     EASB_OPERATION_OPEN = 4,        // the first time: also picks this game's record
     EASB_OPERATION_REOPEN = 5,
     EASB_OPERATION_CLOSE = 6,
@@ -304,10 +304,11 @@ typedef struct EASBStorage {
     TagFileDescriptorT savedSession;    // 0x044: the open file, kept between operations
     u32 uHeapID;                    // 0x08C
     u8 bOpenedBefore;               // 0x090: the save file has been opened or created; the next open picks
-                                    //        its operation by it
+                                    //        its operation by it. Cleared when a failed first open or create
+                                    //        is cleaned up, but not by a delete
     u8 bFileOpen;                   // 0x091
-    u8 bCanReopen;                  // 0x092: set as the file is opened or created, cleared by a delete; while
-                                    //        it is 0 opening it again fails (EASB_ERROR_CANNOT_REOPEN)
+    u8 bCanReopen;                  // 0x092: set and cleared with bOpenedBefore, and cleared by a delete too;
+                                    //        after that an open fails (EASB_ERROR_CANNOT_REOPEN)
     u8 unk93;
     s32 nSlotKind;                  // 0x094: an EASBSlotKind, how nSlot was picked (EASB_RunFindSlotStep)
     u8 nSlot;                       // 0x098: this game's record, or EASB_PRODUCT_NONE
@@ -453,7 +454,7 @@ enum {
 typedef struct EASBio_MgrT {
     void* pCurrentGameImage;        // 0x00: a picture for the game picked in the list: always NULL
     void* pOurGameImage;            // 0x04: a picture to save with this game's record: always NULL
-    void* pIcon;                    // 0x08: the save's banner and icon block, while in the front end
+    void* pIcon;                    // 0x08: the save's comment and icon block, while in the front end
     u8 bBioLoaded;                  // 0x0C: a Bio has been opened, and not deleted since
     u8 bGameWon;                    // 0x0D: the game now ending counts as won
     u16 nCurLevel;                  // 0x0E: the level last noted or reported (EASBio_GetGameLevel's)

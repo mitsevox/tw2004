@@ -250,7 +250,7 @@ EASBErrorE EASB_CloseFile(void) {
     }
 }
 
-// Makes a new Bio file with this game's record in it. pIcon is the save's banner and icon block; pImage
+// Makes a new Bio file with this game's record in it. pIcon is the save's comment and icon block; pImage
 // must be NULL, as pictures are not supported.
 EASBErrorE EASB_CreateFile(void* pIcon, EASBImage_t* pImage) {
     EASBErrorE eError;
