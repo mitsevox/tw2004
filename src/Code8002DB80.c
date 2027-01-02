@@ -412,7 +412,7 @@ u8 PLR_IsHumanPlayer(int nPlayer) {
     return 0;
 }
 
-u8 fn_8002E8E4(int nController) {
+u8 PLR_IsHumanController(int nController) {
     return nController <= 8;
 }
 

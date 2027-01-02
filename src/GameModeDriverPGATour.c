@@ -318,10 +318,10 @@ static s32 GameModeDriverPGATour_GetPotentialLead(int nPlayer) {
 }
 
 // pfnGetPotentialHoleResult: how the hole would end for the player if the ball dropped now. The
-// tour never says: always 3, unknown; HoleScore.c's default (GameAnalysis_GetPotentialHoleResult)
-// works it out for the other modes.
+// tour never says; HoleScore.c's default (GameAnalysis_GetPotentialHoleResult) works it out for the
+// other modes.
 static s32 GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer) {
-    return 3;
+    return kGolferHoleResultUnknown;
 }
 
 // The player's result in the current tournament: cleared as a round starts, set by AwardMoney, read

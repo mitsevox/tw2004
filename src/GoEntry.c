@@ -91,7 +91,8 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             AI_TargetsClear();
             UI_InitLoadingBar();
             // a hole's sound session is its course + 1, with a second listener in split screen
-            Aud_InitSession(Game_GetCourse() + 1, 1, gSession.nSplitScreen ? 2 : 1, 0);
+            Aud_InitSession(AUD_SESSION_COURSE(Game_GetCourse()), AUD_SUBSESSION_PART,
+                            gSession.nSplitScreen ? 2 : 1, 0);
             if (!GM_OnFirstSelectedHole()) {
                 MA_OnLoadLaterHole_Empty();
                 Character_ReloadSacFiles();
@@ -132,7 +133,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             }
             CharacterSkin_PostExitHole();
             CharacterTex_WaitEndOfTextureLoader();
-            Aud_ExitSession(1);
+            Aud_ExitSession(AUD_SUBSESSION_PART);
             break;
         case GAMESTATE_IG_SHUTDOWN:
             GO_vCloseIG();

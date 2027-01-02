@@ -636,7 +636,7 @@ u8 DynamicCam_bIsSwingCamera(CamShot* camLink) {
 
     if (nState == CAMSTATE_SWING || nState == CAMSTATE_PRE_SHOT
         || (nState >= CAMSTATE_ALT_SWING_1 && nState <= CAMSTATE_ALT_SWING_5)
-        || (nState >= CAMSTATE_COMIC_3SCREEN && nState <= CAMSTATE_COMIC_9SCREEN + 2)
+        || (nState >= CAMSTATE_COMIC_3SCREEN && nState <= CAMSTATE_COMIC_9SCREEN_LAST)
         || nState == CAMSTATE_REPLAY_SWING || nState == CAMSTATE_SWING_OBSTRUCTED
         || nState == CAMSTATE_MATRIX_SWING) {
         return 1;

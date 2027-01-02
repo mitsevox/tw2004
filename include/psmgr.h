@@ -66,9 +66,9 @@ typedef struct PsEmitter {
 } PsEmitter;
 LAYOUT_ASSERT(PsEmitter, 0x1A8);
 
-// A type 7 actor's stream record (UKernel.c's Kernel_DownloadActors hands it to fn_8009943C): a
-// particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last three fields. Each field
-// goes to the ParticleParams field of the same name.
+// A DYNOBJ_TYPE_EMITTER actor's stream record (UKernel.c's Kernel_DownloadActors hands it to
+// FstPart_StartActorEmitter): a particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last
+// three fields. Each field goes to the ParticleParams field of the same name.
 typedef struct PsEmitterRecord {
     u8   unk0[8];
     s32  nActorId;              // 0x08  not read
@@ -107,7 +107,8 @@ typedef struct PsEmitterRecord {
     f32  fBurstDuration;        // 0xDC
     s32  nParticlesPerFrame;    // 0xE0
     s32  nUnread;               // 0xE4  not read
-    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen, fn_8009943C starts nothing
+    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen,
+                                //       FstPart_StartActorEmitter starts nothing
     f32  fBurstPhase;           // 0xEC
     f32  fAlphaIn0;             // 0xF0  0 for a 0xF0-byte record
     f32  fAlphaInRate;          // 0xF4  512 for a 0xF0-byte record
@@ -169,7 +170,8 @@ extern PsEmitter* gpPsEmitterList;          // UFstPart.c's list head (fn_80099E
 // UFstPart.c
 PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
 void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at gpPsEmitterList
-void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize);  // start the emitter a stream record places
+// Start the emitter a stream record places.
+void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
 void FstPart_Init(void);
 void FstPart_Shutdown(void);
 void fn_80098C70(void);

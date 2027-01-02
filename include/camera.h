@@ -74,8 +74,11 @@ typedef enum CameraShotState_e {
     CAMSTATE_MATRIX_SWING = 34, // the matrix camera's shot (GolfCamera_CreateMatrixCamera) and the
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
     CAMSTATE_STATIC = 38,       // a static camera
-    CAMSTATE_COMIC_3SCREEN = 40, // } the comic camera's panels (GoComicCam.c): 40..42 for the
-    CAMSTATE_COMIC_9SCREEN = 43  // } three-panel layout, 43..45 for the nine-panel one
+    CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
+    CAMSTATE_COMIC_9SCREEN = 43, // the comic camera's 3x3 grid: its first run through the grid; a
+                                 // second run takes the state after the current shot's
+    CAMSTATE_COMIC_9SCREEN_LAST = 45 // the last of the grid's states: 43 comes after it
+                                     // (ComicCam_CheckForCameraSwitch)
 } CameraShotState_e;
 
 // A camera event (CameraController_PostEvent; the script's nRequestedEvent; the event a sequence's
@@ -249,11 +252,11 @@ typedef struct CamShot {
 LAYOUT_ASSERT(CamShot, 0xC0);
 
 // ---- the course's static and fly-by cameras (GoStaticCam.c) ----------------------------------
-// A course's 'Cact' objects of type 201 are static cameras, those of type 200 fly-by cameras
-// (UKernel.c's Kernel_DownloadActors hands them over); each becomes a CamShot. The fly-by cameras are
+// A course's DYNOBJ_TYPE_STATIC_CAMERA and DYNOBJ_TYPE_FLYBY_CAMERA actors ('Cact' objects;
+// UKernel.c's Kernel_DownloadActors hands them over); each becomes a CamShot. The fly-by cameras are
 // chained into up to 10 routes, and a 'CAMC' stream object brings a timing curve per route.
 
-// A type 201 object's data (TStreamData.pData; the same 'Cact' data as DynObjDef, 8 bytes in).
+// A static camera actor's data (TStreamData.pData; the same 'Cact' data as DynObjDef, 8 bytes in).
 typedef struct StaticCamFromTess_t {
     u8   unk0[0x10];
     f32  aPos[3];               // 0x10  -> CamShot.vPos
@@ -272,7 +275,7 @@ typedef struct StaticCamFromTess_t {
     s32  nTimeMode;             // 0x58  -> CamShot.nTimeMode
 } StaticCamFromTess_t;
 
-// A type 200 object's data.
+// A fly-by camera actor's data.
 typedef struct FlybyCamFromTess_t {
     u8   unk0[0x10];
     f32  aPos[3];               // 0x10  -> CamShot.vPos
@@ -1234,8 +1237,8 @@ void   CamUtils_vCalcArcPosition(f32* pt1, f32* pt2, f32* centerPoint, CameraArc
 
 void     StaticCam_RegisterStreamClients(void);     // take the 'CAMC' objects (the hole streamer)
 void     StaticCam_UnRegisterStreamClients(void);
-void     StaticCam_ParseFlybyCameraActor(TStreamData* pCameraActor);      // 'Cact' type 200
-void     StaticCam_ParseStaticCameraActor(TStreamData* pCameraActor);     // 'Cact' type 201
+void     StaticCam_ParseFlybyCameraActor(TStreamData* pCameraActor);      // DYNOBJ_TYPE_FLYBY_CAMERA
+void     StaticCam_ParseStaticCameraActor(TStreamData* pCameraActor);     // DYNOBJ_TYPE_STATIC_CAMERA
 void     StaticCam_Init(void);
 void     StaticCam_DeInit(void);
 void     StaticCam_Reset(void);                     // forget the hole's cameras
