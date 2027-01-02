@@ -1031,22 +1031,22 @@ void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vSetCrAPClub(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        FE_SetCrapClub(0);
+        FE_SetCrapClub(CLUBCLASS_DRIVER);
         return;
     case 1:
-        FE_SetCrapClub(1);
+        FE_SetCrapClub(CLUBCLASS_FAIRWAY_WOOD);
         return;
     case 2:
-        FE_SetCrapClub(4);
+        FE_SetCrapClub(CLUBCLASS_IRON_7);
         return;
     case 3:
-        FE_SetCrapClub(5);
+        FE_SetCrapClub(CLUBCLASS_WEDGE);
         return;
     case 4:
-        FE_SetCrapClub(2);
+        FE_SetCrapClub(CLUBCLASS_PUTTER);
         return;
     default:
-        FE_SetCrapClub(0);
+        FE_SetCrapClub(CLUBCLASS_DRIVER);
         return;
     }
 }

@@ -503,13 +503,13 @@ static void FE_CrAP_TurnOnAsset(CrAPAsset* pAsset) {
         } else if (FE_GetCrapRenderState() != CRAP_RENDER_CLUBS) {
             FE_SetTempCrapRenderState(CRAP_RENDER_CLUBS);
             if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Fairway Woods") == 0) {
-                FE_SetTempCrapClub(1);
+                FE_SetTempCrapClub(CLUBCLASS_FAIRWAY_WOOD);
             } else if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Iron Sets") == 0) {
-                FE_SetTempCrapClub(3);
+                FE_SetTempCrapClub(CLUBCLASS_IRON_3);
             } else if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Wedge Sets") == 0) {
-                FE_SetTempCrapClub(5);
+                FE_SetTempCrapClub(CLUBCLASS_WEDGE);
             } else if (stricmp(FE_CrAP_GetStringFromTable(pAsset->nCategory), "Putters") == 0) {
-                FE_SetTempCrapClub(2);
+                FE_SetTempCrapClub(CLUBCLASS_PUTTER);
             }
         } else {
             FE_RestartClubIdleAnim();

@@ -1095,7 +1095,7 @@ typedef struct CrAPState {
                                 //        FE_vFreeUnusedCharacters does it once the loader is idle
     u8   unk8B;
     s32  nStreamingGolferId;    // 0x08C  the golfer whose file was opened last, -1 once his
-                                //        textures are in
+                                //        textures are in or given up
     u8   bFreeAllBeforeLoad;    // 0x090  every golfer is freed before the next one loads
                                 //        (FE_StreamManageCRaPMemory)
     u8   bCycleGolfers;         // 0x091  the next golfer of gFEGolferCycle is shown when the animation ends
