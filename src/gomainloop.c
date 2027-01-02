@@ -574,8 +574,8 @@ static u8 GO_drawCharacterInViewPortTest(int viewport) {
         return 0;
     }
     if ((GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode)
-        && ((gPlayers[PlayerID].nSGFlags & PLAYER_SG_RUNNING)
-            || (gPlayers[PlayerID].nSGFlags & PLAYER_SG_HOLE_OVER))) {
+        && ((gPlayers[PlayerID].uSGFlags & PLAYER_SG_RUNNING)
+            || (gPlayers[PlayerID].uSGFlags & PLAYER_SG_HOLE_OVER))) {
         return 0;
     }
     return 1;

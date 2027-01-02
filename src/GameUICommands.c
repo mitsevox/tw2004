@@ -1230,7 +1230,7 @@ static void GM_vGetPlayNowMedalMark(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 68: how the player stands in the Play Now challenge, as the number shown against its target.
 static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = PlayNow_GetScoreToTarget();
+    pResult->i = PlayNow_GetScore();
 }
 
 // Message 69: show a statistic on the HUD, if one is worth showing.

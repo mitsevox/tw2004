@@ -72,7 +72,7 @@ static void GameModeReplay_StartGamePreData(void) {
     gSession.bReplay = 1;
     gSession.options.nWeather = gReplayData.nWeather;
     if (gSession.options.nWeather == WEATHER_OPTION_RAIN) {
-        PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
+        PlayNow_ForceRain(gReplayData.nWeatherAmount / 100.0f);
     }
     gSession.nTeeSet[0] = gReplayData.nTeeSet;
     gSession.nPinSet = gReplayData.nPinSet;
@@ -147,7 +147,7 @@ static void GameModeReplay_SetupNextGolfer(void) {
 static void GameModeReplay_RestoreWeather(void) {
     if (gReplayData.nWeather == WEATHER_OPTION_RANDOM ||
         gReplayData.nWeather == WEATHER_OPTION_CHANGING || gReplayData.nWeather == WEATHER_OPTION_RAIN) {
-        PlayNow_ForceWeather(gReplayData.nWeatherAmount / 100.0f);
+        PlayNow_ForceRain(gReplayData.nWeatherAmount / 100.0f);
     }
 }
 

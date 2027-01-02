@@ -188,7 +188,7 @@ typedef enum GolferState {
     GS_CONCEDED            = 23,
     // Speed golf's own states: their rows are empty until SpeedGolf_SetGolferStates fills them
     // (it also gives GS_SIMULATE the run), and SpeedGolf_Shutdown empties them again.
-    GS_SPEED_GOLF_RUN      = 24,    // running to the ball (SpeedGolf_Run*)
+    GS_SPEED_GOLF_RUN      = 24,    // as speed golf's GS_SIMULATE; no golfer is ever put in it
     GS_SPEED_GOLF_COUNTDOWN = 25,   // the countdown before a hole (SpeedGolf_Countdown*)
     GS_SPEED_GOLF_HOLE_OVER = 26,   // the player's hole is over (SpeedGolf_HoleOver*)
     GS_NUM                 = 27     // table rows
@@ -320,10 +320,37 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
-// Bits of Player.nSGFlags.
+// Bits of Player.uSGFlags. FINISHED to TAKING_POINTS and the game's end are speed golf for points (mode 7);
+// its replay is the hole played again from the tee by a player who has holed out first.
 #define PLAYER_SG_RUNNING   0x1         // the golfer is running to the ball, in first person
+#define PLAYER_SG_COUNTDOWN 0x2         // the countdown before the hole is on
+#define PLAYER_SG_GO        0x4         // the countdown is over; nothing reads it but to clear it
+#define PLAYER_SG_FINISHED  0x8         // holed out, or the hole ended without that
+#define PLAYER_SG_REPLAY_HOLED  0x10
+#define PLAYER_SG_DRIVE_MEASURED 0x20   // Player.fDriveLength is set
+#define PLAYER_SG_REACHED_GREEN 0x40
+#define PLAYER_SG_REPLAY_REACHED_GREEN 0x80
+#define PLAYER_SG_TAKING_POINTS 0x100   // points pass to this player until the other has finished too
+#define PLAYER_SG_HOLE_IN_ONE   0x200
+#define PLAYER_SG_WAS_IN_SAND   0x400   // } cleared when the ball is holed
+#define PLAYER_SG_WAS_IN_WATER  0x800   // }
+#define PLAYER_SG_READY_SENT    0x1000  // kEventID_SpeedgolfReady is out
+#define PLAYER_SG_GAME_OVER     0x2000
+#define PLAYER_SG_GAME_ENDING   0x4000  // somebody's points ran out; GAME_OVER once that has been shown
+#define PLAYER_SG_LOST          0x8000  // } who by that, until the event for it is given
+#define PLAYER_SG_WON           0x10000 // }
+#define PLAYER_SG_THREE_WINS    0x20000 // } the run of holes that the one just over made or ended, until its
+#define PLAYER_SG_MORE_WINS     0x40000 // } event is given
+#define PLAYER_SG_ENDED_LOSSES  0x80000 // }
+#define PLAYER_SG_SHOT_PUT_OFF  0x100000    // the golfer could not go back to the shot state, as the other
+                                            // player did in the same frame; looked at after the next shot
+#define PLAYER_SG_RUN_TIP1      0x200000    // } the run's tips still to show: for standing still and for
+#define PLAYER_SG_RUN_TIP2      0x400000    // } moving on the first hole, and for moving on the second
+#define PLAYER_SG_RUN_TIP3      0x800000    // }
+#define PLAYER_SG_RUN_TIP_TIMED 0x1000000   // a tip for moving is up, for Player.nSGTimer frames
 #define PLAYER_SG_HOLE_OVER 0x2000000   // the hole is over for the player (mode 7 only)
 #define PLAYER_SG_TIME_OUT  0x4000000   // the hole's time ran out before the shot; mode 13 sets it too
+#define PLAYER_SG_GAME_DECIDED  (PLAYER_SG_GAME_ENDING | PLAYER_SG_GAME_OVER)
 
 #define PLAYER_SG_START_POINTS 3000     // Player.nSGPoints as a round starts
 
@@ -457,19 +484,18 @@ typedef struct Player {
     u8   unkC34[4];
     s32  nRunDelay;             // 0xC38  speed golf: frames left before the player may run, -1 when over
                                 //        (SpeedGolf_TickRunDelay)
-    s32  nSGFlags;              // 0xC3C  speed golf's state bits (GameMode8.c: PLAYER_SG_*, the
-                                //        countdown, drive measured, tips, out / won)
-    s32  nRunStartLie;          // 0xC40  the ball's lie as the run starts (SpeedGolf_RunInit);
-                                //        never read
+    s32  uSGFlags;              // 0xC3C  speed golf: PLAYER_SG_*
+    s32  nUnreadRunStartLie;    // 0xC40  speed golf: the ball's lie as the shot's GS_SIMULATE starts
     s32  nSGPoints;             // 0xC44  speed golf mode 7: PLAYER_SG_START_POINTS at first; 0 loses
-                                //        (the winner gets 6000)
-    u64  uSGEventFlags;         // 0xC48  speed golf: the events' flags (SGEvent), 64 bits
+                                //        (the winner gets the points of both)
+    u64  uSGEventFlags;         // 0xC48  speed golf: the events given on the hole (SGEVENT_FLAG), less
+                                //        the bests since beaten by the other's replay
     f32  fDriveLength;          // 0xC50  speed golf: the tee shot's length from the tee (TeePosn),
                                 //        then the replay's longer drive
     s32  nSGTimer;              // 0xC54  speed golf: a frame countdown (the start, the run to the ball, the
                                 //        end of a hole)
-    s32  nUISlot;               // 0xC58  the player's slot in the front end's in-round messages;
-                                //        speed golf sets 2 for player 0, 3 for player 1
+    s32  nUISlot;               // 0xC58  the HUD view in the messages a round sends its UI; speed golf sets
+                                //        GUI_VIEW_PLAYER1 or GUI_VIEW_PLAYER2
     s32  nSGPointsTimer;        // 0xC5C  speed golf: frames until the next 5 points pass to this player, who
                                 //        has holed out, from the other, who has not
     s32  nSGHoleOutStrokes;     // 0xC60  speed golf: strokes when the player holed out
@@ -1004,7 +1030,7 @@ typedef struct GameState {
     void (*pfnMulligan)(int nPlayer);   // 0x254  a mulligan was taken
     u8   (*pfnPickTarget)(int nPlayer); // 0x258  the re-plan button: the target modes pick the next
                                 //        target; nonzero lets the re-plan run
-    void (*pfnSetTimer)(int nPlayer, int nTime);    // 0x25C  set the time left
+    void (*pfnSetTimer)(int nPlayer, int nTime);    // 0x25C  the HUD hands back its clock's time, in frames
     void (*pfnHitBall)(int nPlayer);    // 0x260  the ball was hit (EVENT_HitBall)
     u8   (*pfnPickPrevTarget)(int nPlayer); // 0x264  "aim at the pin?" for a re-plan; the target
                                 //        modes pick the previous target
