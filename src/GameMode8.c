@@ -36,7 +36,8 @@ typedef enum SGEventID {
     SGEVENT_OUT_OF_BOUNDS = 4,
     SGEVENT_WATER = 5,
     SGEVENT_SAND = 6,
-    SGEVENT_NEARER_PIN = 7,             // both on the green in regulation or under: the ball nearer the pin
+    SGEVENT_NEARER_PIN = 7,             // both on the green in regulation or under: the ball nearer the pin,
+                                        // though a replay can get it without being measured
     SGEVENT_PAR = 8,
     SGEVENT_BIRDIE = 9,
     SGEVENT_EAGLE = 10,
