@@ -17,13 +17,14 @@ typedef enum GbaLinkState {
     GBALINK_FOUND = 2,              // a GBA answered
     GBALINK_NO_CONTEXT = 3,         // its context could not be read
     GBALINK_LINKED = 4,             // just linked
-    GBALINK_IDLE = 5,               // linked: carries out the pending requests
+    GBALINK_IDLE = 5,               // linked: polls the GBA; the requests it would carry out
+                                    // are never raised
     GBALINK_TAKE_CASH = 6,          // moves cash from the GBA to the profile, then GBALINK_CASH_TAKEN
     GBALINK_CASH_TAKEN = 7,
     GBALINK_SWAP_STATS = 8,         // swaps the four stats, then GBALINK_STATS_SWAPPED
     GBALINK_STATS_SWAPPED = 9,
-    GBALINK_SEND_CASH = 0xC,        // } each raises its request, then GBALINK_IDLE
-    GBALINK_RESTORE_STATS = 0xD,    // }
+    GBALINK_SEND_CASH = 0xC,        // } never reached: each would raise its request,
+    GBALINK_RESTORE_STATS = 0xD,    // } then go to GBALINK_IDLE
     GBALINK_SAVE_CASH = 0xE,        // }
     GBALINK_SAVE_STATS = 0xF,       // }
     GBALINK_CONTEXT_DIFFERS = 0x10, // the GBA's context is not ours

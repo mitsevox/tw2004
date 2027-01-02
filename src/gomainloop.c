@@ -237,8 +237,8 @@ static void GO_vCloseModules(void) {
 }
 
 // Gets a view ready to be drawn: its render context becomes the current one and its depth is
-// cleared. A round also clears the color and alpha, except while the comic camera is on: its other
-// panels keep their last pictures.
+// cleared. In a round, views 0 and 1 also clear the color and alpha, except while the comic camera is
+// on: its other panels keep their last pictures.
 static void GO_vSetGenericViewStates(int iViewID_p) {
     ViewController_SetCurrentViewController(iViewID_p);
     RC_vSetCurrentRenderCtx(ViewController_GetRenderContext(iViewID_p));

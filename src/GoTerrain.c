@@ -1664,7 +1664,7 @@ void Ter_AnimateObjects(void) {
         }
     }
     for (i = 0; i < TER_NUM_OBJECTS; i++) {
-        for (v = 0; v < 2; v++) {
+        for (v = 0; v < VIEWCONTROLLER_NUM_COURSE_VIEWS; v++) {
             if (gTerRenderer.pObjectStateList[i].aView[v].nFadeState == 2) {
                 gTerRenderer.pObjectStateList[i].aView[v].fFade += 4.0f * gSession.fFrameTime;
                 if (gTerRenderer.pObjectStateList[i].aView[v].fFade >= 1.0f) {

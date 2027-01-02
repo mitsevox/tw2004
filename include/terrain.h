@@ -5,6 +5,7 @@
 #ifndef TERRAIN_H
 #define TERRAIN_H
 
+#include "camera.h"                 // VIEWCONTROLLER_NUM_COURSE_VIEWS
 #include "game_types.h"
 #include "platform.h"
 
@@ -87,7 +88,8 @@ typedef struct Ter_ObjectState {
                                 //       Ter_BuildObjectDrawLists sets 1 and nFadeState 3 for an object it
                                 //       draws opaque
         s32  nFadeState;        // 0x4   0 fading out, 1 out, 2 fading in, 3 in
-    } aView[2];                 // 0x30  one per view (Ter_TerrainRendererMgr.iCurrentViewContext)
+    } aView[VIEWCONTROLLER_NUM_COURSE_VIEWS];   // 0x30  one per view
+                                //       (Ter_TerrainRendererMgr.iCurrentViewContext)
 } Ter_ObjectState;
 LAYOUT_ASSERT(Ter_ObjectState, 0x40);
 
