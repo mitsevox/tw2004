@@ -15,7 +15,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 | The entry point | `main()` in `Main.c`: the boot list, `GoEntry.c`'s loop, the shutdown list |
 | The game's state machine | `GoEntry.c` `MA_vMain`: a switch on `gSession.nGameType` (table below) |
 | One frame | `gomainloop.c`: `GO_vRunMainLoop` is the frame loop, `GO_DrawGameTypeFrame` picks the game type's frame, `GO_vRenderInGame` draws a round's frame, the `GO_Run*Hooks` functions run the shader types' hooks at each point of a frame |
-| A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Ball.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
+| A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Physics.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
 | A round's rules | `GameModeCore.c` `GM_SetModeType` fills `gpGame`'s callbacks (`GameState`, `include/golfer.h`) with defaults, then calls the game mode's own setup (`GameMode*.c`) |
 | The menus | `uiProcessInterface.c` runs the UI; the screens run on EA's UI Studio library (`UIStudio.c` is the core, `UISStack.c` `UISStackProcess` the script interpreter); menu messages land in `FE_MessageTable.c`, a round's in `GameUICommands.c` |
 | Loading anything from disc | `UStream.c` (the chunked `.hog`/`.gcb` streamer; `docs/game/formats/ctrl-container.md`), handlers registered per chunk type, file lists in `StreamManager.c` |
@@ -240,14 +240,14 @@ Also here by subject: `GoTerrain.c` (drawing it), `GoGrass.c`, `GoHoleLoader.c` 
 
 ### Ball physics
 
-The ball's flight, bounce and roll, in yards and seconds, against the surface table.
+The ball's flight, bounce and roll, in yards and ticks of 1/60 s, against the surface table.
 
 | File | Name | What it is |
 |---|---|---|
 | MaterialTypes.c | T6/T7 | the surface table `gSurfaceTypes` and a surface's row in it (`MaterialTypes_getMaterialID`) |
-| Ball.c | ours | flight, roll, collision, the cup, simulation (`Physics_*`, `Ball_*`) |
+| Physics.c | T6/T7 | the strike, flight, roll, collision, the cup, simulation (`Physics_*`, `Ball_*`) |
 | Wind.c | T7 | the wind |
-| DynObjBallHit.c | ours | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Ball.c) |
+| DynObjBallHit.c | ours | the ball against the dynamic objects' bounding spheres (`DynObj_FindBallHit`, for Physics.c) |
 
 ### Golfers
 
@@ -460,11 +460,14 @@ Also: `hlaudmovie.c` (a movie's sound), `uiProcessPolygon.c`.
 EA's sound engine: a table of playing sounds, emitters placed in the world, tracks that are
 either sequenced or streamed from disc, voices on the GameCube's hardware, and the game's side
 that drives it all. The block sits at 0x800A3E3C-0x800AF324 (uiObject.c among it), with the
-boot-time voice code in `startUp.c` right after and AudLock.c, UAudMemStack.c and UAudMem.c a little later. Headers: `include/core/gameaudio.h`, `audtrack.h`, `audcontainers.h`, `startup.h`.
+GameCube's side of it (AudHwVoice.c, AudAram.c, AudBootSound.c) right after and AudLock.c, UAudMemStack.c and UAudMem.c a little later. Headers: `include/core/gameaudio.h`, `audtrack.h`, `audcontainers.h`, `audhardware.h`.
 
 | File | Name | What it is |
 |---|---|---|
-| GameAudio.c | ours | the game's side: starts the engine, drives emitters for course, mode and pin |
+| AudEngine.c | ours | the engine as a whole: its start-up, pause, mutes and submix volumes. Its start (Aud_InitOnce) is unverified |
+| AudMic.c | ours | the game's side of the listeners: their count and reverb presets. Its start (Aud_MicInitOnce) is unverified |
+| GameAudio.c | T7 | the game's side: drives emitters for course, mode and pin |
+| AudSession.c | ours | the game's calls for stream choice, a movie's sound, the built-in sounds and the sessions. Its start (Aud_EmiSetTrackStream) is unverified |
 | hlaudemitter.c | T6 | 256 sound sources, one per emitter instance; 3D volume, pan and doppler |
 | HLAudMaster.c | T7 | master settings: 32 submix volumes and mutes |
 | hlaudmic.c | T6 | listeners: their count and reverb preset |
@@ -473,11 +476,14 @@ boot-time voice code in `startUp.c` right after and AudLock.c, UAudMemStack.c an
 | hlaudtrack.c | T6 | 32 tracks, priority list for stealing |
 | hlaudtrackseq.c | T6 | the sequencer (event-played tracks) |
 | hlaudtrackstm.c | T6 | streamed tracks (music, long sounds) through ARAM |
-| hlaudvoice.c | T6 | voices over startUp.c's hardware voices |
+| hlaudvoice.c | T6 | voices over AudHwVoice.c's hardware voices |
 | hlaudemitterpool.c | T6 | 256 emitter instances |
 | UAudContainers.c | T6 | list, queue and pool containers |
 | AudReverb.c | ours | the aux A effect: reverb or delay |
-| startUp.c | EA | boot-time systems: 50 hardware voice wrappers, the mixer callback, ARAM heap, built-in sounds, boot memory-card checks, the `'LEGL'` pictures |
+| AudHwVoice.c | ours | the 50 hardware voices, and the mixer callback that hands their settings to the GameCube's sound library |
+| AudAram.c | ours | DMA into the audio RAM (ARAM), and the sound engine's ARAM heap. Its start (the AudDma_ functions) is unverified |
+| AudBootSound.c | ours | the two sounds built into the program. Its start (BootSound_InitModule) is unverified |
+| startUp.c | EA | the boot memory-card checks and the `'LEGL'` pictures |
 | UAudVector.c | T7 | the sound engine's vector length estimate without a square root (hlaudemitter.c's distances) |
 | AudLock.c | ours | the sound engine's mutex and semaphore |
 | UAudMemStack.c | EA | the sound engine's stack allocator |

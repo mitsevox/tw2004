@@ -3,7 +3,7 @@
 // stream file itself is opened here for hlaudtrackstm.c, which reads its blocks into the one buffer kept.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 s32 gSesStreamFile = -1;                // the stream file's handle, -1 until it is opened
 
@@ -57,7 +57,7 @@ void Ses_Exit(u8 subsessID) {
     Mic_ExitSession();
     Rvb_ExitSession_Empty();
     AudAram_ExitSession();
-    AudDma_ExitSession();
+    AudDma_ExitSession_Empty();
     HwVoice_ExitSession();
 }
 

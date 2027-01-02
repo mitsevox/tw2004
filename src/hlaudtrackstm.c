@@ -3,7 +3,7 @@
 // Voices about to run out pause until more is in, and a stream that does not loop ends with silence.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 static void Stm_SendSilenceToVoices(void* pTrack);
 static void ResetStreamPerf(TPerf* pperf);
@@ -243,7 +243,7 @@ static void PrimeStreamer(TPerf* pperf) {
     if (plist == NULL || pperf->nState == PERF_STATE_FILLED) return;
     if (pperf->u.stm.pStream == NULL) return;
     vocalloc.flags.n = 0;
-    vocalloc.vols.nVolume = 0x3FFF;
+    vocalloc.vols.nVolume = VOLUME_MAX;
     vocalloc.nStealLevel = VOC_STEAL_NEVER;
     vocalloc.pfnCallback = Trk_VoiceEndCB;
     vocalloc.flags.b.bNoReverb = 1;

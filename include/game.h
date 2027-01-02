@@ -162,7 +162,7 @@ void fn_80062B78(int nPlayer);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
-void fn_80062CB0(int a, u8 b);
+void GUI_SendMessage20(int nUISlot, u8 nValue);
 void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
@@ -1101,7 +1101,7 @@ void GameModeSkillZoneBase_PostShotAwards2_Empty(int nPlayer);
 s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget);
 u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength);
 s32  GameModeSkillZoneBase_GetBonusIndex(s32 nActorId);
-void GameModeSkillZoneBase_PlayComment(s32 commentID, TCommentPlayMode mode);
+void GameModeSkillZoneBase_PlayComment(u16 commentID, TCommentPlayMode mode);
 void GameModeSkillZoneBase_TimerOut(void);
 void GameModeSkillZoneBase_ShotClockOut(void);
 s32  GameModeSkillZoneBase_GetShotEarned(s32 PlayerID);

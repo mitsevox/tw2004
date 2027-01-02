@@ -1934,7 +1934,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int eP
         vec4flt_Copy3(bestBall->vVel, ballVel);
         if (0.0f != ballVel[0] || 0.0f != ballVel[1] || 0.0f != ballVel[2]) {
             if (ballVel[1] >= 0.0f) {
-                fGoUpAmount = bestBall->vVel[1] / 0.10717f;  // over the gravity of one step
+                fGoUpAmount = bestBall->vVel[1] / BALL_GRAVITY;
                 LLMath_Normalize3(ballVel, estimatedLand);
                 Vec3_Scale(fGoUpAmount, estimatedLand, ballUp);
                 LLMath_Add3(ballEstimate, ballUp, ballEstimate);

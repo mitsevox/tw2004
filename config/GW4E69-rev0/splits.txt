@@ -372,7 +372,7 @@ MaterialTypes.c:
 	.rodata     start:0x8017E9B8 end:0x80181328
 	.sdata2     start:0x80283300 end:0x80283308
 
-Ball.c:
+Physics.c:
 	.text       start:0x80050C2C end:0x80055F14
 	.rodata     start:0x80181328 end:0x801834C0
 	.data       start:0x80187E68 end:0x80187EF8
@@ -800,17 +800,27 @@ PsBallFx.c:
 	.data       start:0x8018C868 end:0x8018E988
 	.bss        start:0x801F1708 end:0x801F1790
 	.sdata      start:0x80281408 end:0x80281418
-	.sbss       start:0x80282018 end:0x80282020
 	.sdata2     start:0x80283F28 end:0x80283F48
 
+AudEngine.c:
+	.text       start:0x800A3E3C end:0x800A3FF4
+	.sbss       start:0x80282018 end:0x80282020
+
+AudMic.c:
+	.text       start:0x800A3FF4 end:0x800A4084
+	.sbss       start:0x80282020 end:0x80282028
+
 GameAudio.c:
-	.text       start:0x800A3E3C end:0x800A7AF0
+	.text       start:0x800A4084 end:0x800A7968
 	.rodata     start:0x80183AD8 end:0x80183B08
 	.data       start:0x8018E988 end:0x8018EB30
 	.bss        start:0x801F1790 end:0x801F17D0
 	.sdata      start:0x80281418 end:0x80281460
-	.sbss       start:0x80282020 end:0x80282058
+	.sbss       start:0x80282028 end:0x80282058
 	.sdata2     start:0x80283F48 end:0x80283F88
+
+AudSession.c:
+	.text       start:0x800A7968 end:0x800A7AF0
 
 hlaudemitter.c:
 	.text       start:0x800A7AF0 end:0x800A85CC
@@ -886,12 +896,25 @@ AudReverb.c:
 	.sdata      start:0x80281490 end:0x80281498
 	.sbss       start:0x802820D8 end:0x802820E8
 
-startUp.c:
-	.text       start:0x800AF324 end:0x800B1960
-	.data       start:0x8018F040 end:0x8018FF68
-	.sdata      start:0x80281498 end:0x802814A8
-	.sbss       start:0x802820E8 end:0x80282158
+AudHwVoice.c:
+	.text       start:0x800AF324 end:0x800B0438
+	.sbss       start:0x802820E8 end:0x802820F0
 	.sdata2     start:0x80284070 end:0x80284090
+
+AudAram.c:
+	.text       start:0x800B0438 end:0x800B0798
+	.sbss       start:0x802820F0 end:0x80282118
+
+AudBootSound.c:
+	.text       start:0x800B0798 end:0x800B0954
+	.data       start:0x8018F040 end:0x8018FF28
+	.sbss       start:0x80282118 end:0x80282120
+
+startUp.c:
+	.text       start:0x800B0954 end:0x800B1960
+	.data       start:0x8018FF28 end:0x8018FF68
+	.sdata      start:0x80281498 end:0x802814A8
+	.sbss       start:0x80282120 end:0x80282158
 
 UAudVector.c:
 	.text       start:0x800B1960 end:0x800B1AA8

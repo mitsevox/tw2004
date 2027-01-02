@@ -1,6 +1,6 @@
 """Compare the VALUES of the constants and data our matched functions load with the original's.
     python tools/quality/constcheck.py                 summary by unit, then every mismatch
-    python tools/quality/constcheck.py --unit Ball     one unit only (Ball, Ball.c or main/Ball)
+    python tools/quality/constcheck.py --unit Physics  one unit only (Physics, Physics.c or main/Physics)
     python tools/quality/constcheck.py --count         one number: the mismatches (for merges)
     python tools/quality/constcheck.py --all-fns       also functions below 100% (paired by offset, so a
                                                      moved instruction can pair the wrong constants)

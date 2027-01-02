@@ -384,7 +384,7 @@ void SitDev_ThrowBallHitDelayedEvent(void);
 u8   SitDev_PredictedEmotionAvailable(int PlayerID);
 int  SitDev_NumEntries(u16* pArray, int iMaxNumEntries);
 int  SitDev_NumEntriesUnused(u16* pArray, int numChoices);
-u32  SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num);
+u16  SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numUnused, u32 random_num);
 int  SitDev_GetPGARank(int playerID);
 u16  SitDev_TranslateGameMode(int gameMode);
 // SitDevFile.c

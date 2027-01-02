@@ -279,7 +279,7 @@ EA added later) names ours. Only fields our code confirms are renamed; the rest 
 
 | Ours | TW06 | Notes |
 |---|---|---|
-| `Ball` (`src/Ball.c`) | `PhysicsBall_t` | TW06 inserted `terrainHeight` at 0x58. |
+| `Ball` (`src/Physics.c`) | `PhysicsBall_t` | TW06 inserted `terrainHeight` at 0x58. |
 | `SwingData` (`include/golfer.h`) | `SW_sSwingData` (0x648; ours 0x634) | TW06 added 4 bytes after 0x14, the second stick's fields after 0x2C (12 bytes) and two calibration fields after 0x37C, 0x18 in all. The swing-boost list at 0x49C has exactly TW06's size. |
 | swing states | `SW_eSwingState` | idle 0, back 1, fidget at the top 2, down 3, follow 4, post 5, cancel 6. Our code sets 2 when the backswing settles, goes back to 1 when the stick moves and to 0 after 0.1 s near centre. |
 | CPU shot shapes | `ShotShape_t` | normal 0, fade 1, draw 2, high 3, low 4, slice 5, hook 6: fade/slice share a sign in our code (+0.02/+0.04), draw/hook the other. We had 3 and 4 swapped: shape 3 picks `gTrajLoft[2]` = +5 degrees of launch angle, a high shot. |
