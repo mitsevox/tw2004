@@ -62,7 +62,7 @@ char gCrAPAllEntryNames[CRAP_NUM_PARTS][32] = {
     "",
     "",
 };
-char gCrAPSponsorNames[16][32] = {
+char gCrAPSponsorNames[CRAP_NUM_SPONSORS][32] = {
     "adidas\xAE",
     "Callaway Golf\xAE",
     "Cleveland Golf\xAE",
@@ -1767,7 +1767,7 @@ int FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n) {
 }
 
 // How many assets offered for the current gender unlock with lock kind nKind and number nLock:
-// EASportsBio.c asks how many a bio level (kind 12) unlocks.
+// EASportsBio.c asks how many an EA Sports Bio level unlocks.
 s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 nKind, s32 nLock) {
     int i;
     int nCount = 0;
@@ -1849,7 +1849,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
         }
     }
     gNumCrAPSponsorshipItems = 0;
-    for (i = 0; i < 11; i++) {
+    for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (pProfile->aSponsor[i].bSigned) {
             for (j = 0; j < nAssets; j++) {
                 if (pProfile->aSponsor[i].nSponsor == gpCrAPDB->pAssets[pBase[j]].sponsorID) {

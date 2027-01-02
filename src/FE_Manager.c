@@ -48,13 +48,17 @@ u32 gFEBackupAramAddr;          // the profile backups' ARAM address while they 
 u32 gFEBackupSize;              // the profile backups' size in bytes (FE_BACKUP_SIZE)
 FEBio* gpFEBios;                // the golfers' bios, copied from the 'BIO ' stream object
 
-// A new profile's unlocks (SaveProfile_InitNew, PasswordManager_SetDefaults): golfers 0..29 are
+// A new profile's unlocks (UserInfo_ResetUserInfo, PasswordManager_SetDefaults): golfers 0..29 are
 // gStartUnlockedGolfers and gStartLockedGolfers (the ones the single-golfer cheat codes unlock);
 // every course is unlocked but gStartLockedCourses. GM_GetGameProgress counts the locked ones since
 // unlocked.
-s32 gStartLockedCourses[6] = {3, 9, 12, 17, 18, 4};
-s32 gStartUnlockedGolfers[16] = {0, 18, 21, 3, 5, 7, 11, 23, 10, 13, 14, 28, 22, 24, 4, 12};
-s32 gStartLockedGolfers[14] = {9, 16, 6, 26, 29, 2, 8, 15, 17, 19, 20, 25, 27, 1};
+s32 gStartLockedCourses[NUM_START_LOCKED_COURSES] = {3, 9, 12, 17, 18, 4};
+s32 gStartUnlockedGolfers[NUM_START_UNLOCKED_GOLFERS] = {
+    0, 18, 21, 3, 5, 7, 11, 23, 10, 13, 14, 28, 22, 24, 4, 12,
+};
+s32 gStartLockedGolfers[NUM_START_LOCKED_GOLFERS] = {
+    9, 16, 6, 26, 29, 2, 8, 15, 17, 19, 20, 25, 27, 1,
+};
 
 // fake match: stands in for a function the original linker stripped. The file's pool starts with
 // 1.0f, before the 0.0f and 0.05f FE_movieFade uses first; its body is unknown.
@@ -66,7 +70,7 @@ static f32 FE_Manager_StrippedFn(f32 x) {
 // CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
 // start mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and
 // nMCRewardMoney cleared. Then the points uiProcessPolygon.c draws the loading bar's tiles at
-// (UI_InitLoadingBarTilePos) and no loading picture (gUILoadingScreen).
+// (UI_InitLoadingBarTilePositions) and no loading picture (gUILoadingScreen).
 void FE_vOpenONCE(void) {
     int i;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
@@ -83,7 +87,7 @@ void FE_vOpenONCE(void) {
     gFEState.nMovieNext = 0;
     gFEState.nMovieFree = 0;
     gFEState.pProfileBackups = NULL;
-    UI_InitLoadingBarTilePos();
+    UI_InitLoadingBarTilePositions();
     gUILoadingScreen.pPicture = NULL;
 }
 
@@ -220,8 +224,8 @@ void FE_movieFade(void) {
 }
 
 // Makes room before a movie plays (FE_movieFade): the menu golfers' streaming is stopped
-// (FE_StreamSetNextState(1), interrupted, waited for), the golfer cache cleared, and the pixel data
-// of the menus' texture banks freed (UI_FreeTxf2BankPixels).
+// (FE_StreamSetNextState(1), interrupted, waited for), and the golfer cache cleared.
+// UI_FreeTxf2BankPixels frees the texture banks marked for it, and nothing marks any.
 static void FE_PreMovieSetup(void) {
     FE_StreamSetNextState(1);
     FE_StreamInterruptState();
@@ -231,10 +235,10 @@ static void FE_PreMovieSetup(void) {
     UI_FreeTxf2BankPixels();
 }
 
-// After a movie (FE_movieFade): UI_RestoreAfterMovie (empty) and the menu golfers' textures set up again
+// After a movie (FE_movieFade): the menu golfers' textures set up again
 // (FE_InitGolferTextures).
 static void FE_PostMovieSetup(void) {
-    UI_RestoreAfterMovie();
+    UI_AfterMovie_Empty();
     FE_InitGolferTextures();
 }
 
@@ -572,11 +576,10 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
 }
 
 // Whether Create-A-Player asset nAsset is still locked for profile pProfile: never in the demo
-// set-up (SESSION_DEMO_SETUP) or with cheat bit 0 (PasswordManager_IsPasswordEntered(0)). The asset
-// gives a lock kind (FE_CrAP_GetPartGMLockIDByAssetNum) and a value n
-// (FE_CrAP_GetPartGMLockValByAssetNum). Unlocked by kind:
+// set-up (SESSION_DEMO_SETUP) or with the cheat PASSWORD_ALL_FREE. The asset gives a lock kind
+// (FE_CrAP_GetPartGMLockIDByAssetNum) and a value n (FE_CrAP_GetPartGMLockValByAssetNum). Unlocked by kind:
 //   0 bit n of aAssetOwned (bought)       2 bit 1 of aUserFlags (UserInfo_GetUserFlag)
-//   6 cheat bit n + 1 (codes "A".."E")    7 award aTourWins[n] won; 8 n of those 31 won
+//   6 code n of "A".."E" entered          7 award aTourWins[n] won; 8 n of those 31 won
 //   9 PGA TOUR season n reached           10 sponsor n's code entered
 //                                            (PasswordManager_IsSponsorshipPasswordEntered) or signed
 //   11 n sponsors signed                  12 an EA Sports Bio of level n or more
@@ -589,7 +592,7 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
 //   25 the PGA TOUR season's trophy n; 26 n of the four      27 TOUR card level n
 // Kinds 3 and 13 are always locked; -1, 4, 28 and the rest never.
 u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
-    int aBits[5] = {1, 2, 3, 4, 5};
+    int aItemTypes[NUM_ITEM_PASSWORDS] = {PASSWORD_A, PASSWORD_B, PASSWORD_C, PASSWORD_D, PASSWORD_E};
     int nCount = 0;
     s8 nKind;
     s16 n;
@@ -600,7 +603,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
     }
     nKind = FE_CrAP_GetPartGMLockIDByAssetNum(nAsset);
     n = FE_CrAP_GetPartGMLockValByAssetNum(nAsset);
-    if (PasswordManager_IsPasswordEntered(0)) {
+    if (PasswordManager_IsPasswordEntered(PASSWORD_ALL_FREE)) {
         return 0;
     }
     switch (nKind) {
@@ -617,14 +620,14 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         bLocked = 0;
         break;
     case 6:
-        bLocked = BitArray_TestBit(gPasswordEnteredBits, aBits[n]) == 0;
+        bLocked = BitArray_TestBit(gPasswordEnteredBits, aItemTypes[n]) == 0;
         break;
     case 7:
         bLocked = !pProfile->aTourWins[n].award.bWon;
         break;
     case 8:
         bLocked = 1;
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pProfile->aTourWins[i].award.bWon) {
                 nCount++;
             }
@@ -641,7 +644,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         if (PasswordManager_IsSponsorshipPasswordEntered(n)) {
             bLocked = 0;
         }
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
             if (pProfile->aSponsor[i].bSigned && pProfile->aSponsor[i].nSponsor == n) {
                 bLocked = 0;
             }
@@ -649,7 +652,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 11:
         bLocked = 1;
-        for (i = 0; i < 11; i++) {
+        for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
             if (pProfile->aSponsor[i].bSigned) {
                 nCount++;
             }
@@ -658,8 +661,8 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
             bLocked = 0;
         }
         break;
-    case 12:
-        if (EASBio_IsBioLoaded() && n <= fn_801258E8()) {
+    case CRAP_LOCK_EASBIO_LEVEL:
+        if (EASBio_IsBioLoaded() && n <= EASBio_GetGameLevel()) {
             bLocked = 0;
         } else {
             bLocked = 1;
@@ -707,8 +710,8 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         if (pProfile->nTourCardLevel >= 1) {
             nCount = 1;
         }
-        // aMedal: 0 the best medal, 3 none (SaveProfile_InitNew sets all 29 to 3)
-        for (i = 0; i < 29; i++) {
+        // aMedal: 0 the best medal, 3 none (UserInfo_ResetUserInfo sets all of them to 3)
+        for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
             if (pProfile->aMedal[i]) {
                 nCount++;
             }

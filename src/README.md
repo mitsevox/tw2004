@@ -400,7 +400,6 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 
 | File | Name | What it is |
 |---|---|---|
-| PasswordManager.c | T6 | the cheat codes and their unlocks; a new save profile's set-up |
 | fe_craputils.c | T6 | the Create-A-Player data in a save profile, unlocks, name lists |
 | FE_Manager.c | EA | the front end's manager: set-up, movies, the profile being edited, the created golfer |
 | FE_MessageTable.c | ours | the menus' message table (770 slots) |
@@ -489,7 +488,7 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 
 | File | Name | What it is |
 |---|---|---|
-| user.c | EA | allocates the five save profiles and the shared unlocks |
+| user.c | EA | the save profiles: their memory, a new profile's set-up, and the cheat codes' unlocks |
 | MC_Gc.c | EA | the GameCube memory card layer (CARD library) |
 | MC.c | EA | the game's side of the memory card: find, load, save |
 | TibExt.c | EA | the game's memory and clock for EA's libraries |

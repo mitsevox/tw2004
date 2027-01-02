@@ -39,10 +39,11 @@ typedef struct BioAccomplishment {
     char szName[0x44];          // 0x04
 } BioAccomplishment;
 
+#define AWARD_MONEY_PRIZE SAVE_NUM_AWARDS   // a goal's nAward: it pays money, no award
 #define NUM_BIO_ACCOMPLISHMENTS 49  // 0xA54..0x181C: GM_Earnings_CheckShotGoals's shot goals start at 0x1860
 
 // A shot goal (0x34 bytes, GM_Earnings_CheckShotGoals): what a shot must show when it stops to earn
-// an award, or a money prize (award 0x27). Laid out as PuttGoal, with more ball tests.
+// an award, or a money prize (AWARD_MONEY_PRIZE). Laid out as PuttGoal, with more ball tests.
 typedef struct ShotGoal {
     s32  nId;                   // 0x00  goals with the same nonzero id compete: the biggest nValue is kept
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
@@ -61,10 +62,10 @@ typedef struct ShotGoal {
     u16  uFlags;                // 0x20  more tests, a bit each (GM_Earnings_CheckShotGoals)
     u8   uMults;                // 0x22  the multipliers a prize takes (as PuttGoal.uMults)
     u8   unk23;                 // 0x23
-    s32  nValue;                // 0x24  the prize (award 0x27), else what ranks goals with the same id
+    s32  nValue;                // 0x24  the money prize, else what ranks goals with the same id
     u8   unk28;                 // 0x28
     s8   nAward;                // 0x29  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
-                                //        0x27 a money prize
+                                //        or AWARD_MONEY_PRIZE
     s8   nPrizeMessage;         // 0x2A  kept with a money prize (gShotPrizeMsgs)
     u8   unk2B;                 // 0x2B
     u8   bEnabled;              // 0x2C
@@ -75,7 +76,7 @@ typedef struct ShotGoal {
 #define NUM_SHOT_GOALS 15
 
 // A putt goal (0x24 bytes, GM_Earnings_CheckPuttGoals): what a hole must show when the putt drops
-// to earn an award, or a money prize (award 0x27).
+// to earn an award, or a money prize (AWARD_MONEY_PRIZE).
 typedef struct PuttGoal {
     s32  nId;                   // 0x00  goals with the same nonzero id compete: the biggest nValue is kept
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
@@ -91,9 +92,9 @@ typedef struct PuttGoal {
     s8   nScore;                // 0x16  the score on the hole it takes (GM_Earnings_CheckPuttGoals), 0 any
     u8   uMults;                // 0x17  the multipliers a prize takes: bit 0 course, 1 tee, 2 pin set,
                                 //        3 TOUR card
-    s32  nValue;                // 0x18  the prize (award 0x27), else what ranks goals with the same id
+    s32  nValue;                // 0x18  the money prize, else what ranks goals with the same id
     s8   nAward;                // 0x1C  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
-                                //        0x27 a money prize
+                                //        or AWARD_MONEY_PRIZE
     s8   nPrizeMessage;         // 0x1D  kept with a money prize (gPuttPrizeMsgs)
     u8   unk1E;                 // 0x1E
     u8   bEnabled;              // 0x1F
@@ -103,7 +104,7 @@ typedef struct PuttGoal {
 #define NUM_PUTT_GOALS 18
 
 // A hole goal (0x2C bytes, GM_Earnings_CheckHoleGoals): what the round must show when a hole is
-// finished to earn an award, or a money prize (award 0x27). The counts are minimums, 0 for any.
+// finished to earn an award, or a money prize (AWARD_MONEY_PRIZE). The counts are minimums, 0 for any.
 typedef struct HoleGoal {
     s32  nId;                   // 0x00  goals with the same nonzero id compete: the biggest nValue is kept
     u32  uModes;                // 0x04  the game modes it counts in, a bit per mode
@@ -128,9 +129,9 @@ typedef struct HoleGoal {
                                 //       6 under the course's par
     u8   uMults;                // 0x1C  the multipliers a prize takes (as PuttGoal.uMults)
     u8   unk1D[3];              // 0x1D
-    s32  nValue;                // 0x20  the prize (award 0x27), else what ranks goals with the same id
+    s32  nValue;                // 0x20  the money prize, else what ranks goals with the same id
     s8   nAward;                // 0x24  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
-                                //        0x27 a money prize
+                                //        or AWARD_MONEY_PRIZE
     s8   nPrizeMessage;         // 0x25  kept with a money prize (gHolePrizeMsgs)
     u8   unk26;                 // 0x26
     u8   bEnabled;              // 0x27

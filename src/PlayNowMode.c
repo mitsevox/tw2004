@@ -151,9 +151,9 @@ void PlayNow_SelectGroup(int nGroup) {
     gPlayNowSelectedChallenge = i;
 }
 
-// The number of challenge groups the menu lists: 29, as many as SaveProfile.aMedal has entries.
+// The number of challenge groups the menu lists.
 s32 PlayNow_GetNumGroups(void) {
-    return 29;
+    return SAVE_NUM_CHALLENGE_GROUPS;
 }
 
 void PlayNow_RegisterStreamClients(void) {
@@ -696,15 +696,15 @@ static void PlayNow_EndGame(void) {
     }
 }
 
-// Whether profile nProfile has a medal in every one of the 29 challenge groups (no aMedal is 3) and
-// a TOUR card (level 1 or more).
+// Whether profile nProfile has a medal in every challenge group (no aMedal is 3) and a TOUR card
+// (level 1 or more).
 static u8 PlayNow_HasAllMedals(int nProfile) {
     SaveProfile* p = &gpSaveData[nProfile];
     int i;
     if (p->nTourCardLevel < 1) {
         return 0;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (p->aMedal[i] == CHALLENGE_MEDAL_NONE) {
             return 0;
         }

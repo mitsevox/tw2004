@@ -2148,8 +2148,8 @@ void Gaud_SetMusicLevel(f32 f);                // }
 void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)
-void EASBio_SetGamePlayState(u8 bFlag);
-void EASBio_IncrementGamesWon(u32 uCount);
+void EASBio_SetGamePlayState(u8 bInGamePlay);
+void EASBio_IncrementGamesWon(u32 nCount);
 void EASBio_SetCurrentGameWon(u8 bWon);
 u8   EASBio_IsCurrentGameWon(void);
 void EASBio_RegisterStreamClients(void);

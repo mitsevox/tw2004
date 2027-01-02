@@ -11,7 +11,7 @@
 #include "breakline.h"
 #include "greengrid.h"
 #include "grassshader.h"
-#include "uiobject.h"
+#include "uiObject.h"
 #include "sitdev.h"
 #include "trax.h"
 #include "core/startup.h"

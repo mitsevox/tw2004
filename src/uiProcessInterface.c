@@ -1,10 +1,6 @@
-// uiProcessInterface.c: runs the UI of start-up, the menus and a round on the UI Studio library. It
-// opens a UI set (UI_OpenInterface: the loaded UI file made ready, the studio set up with the game's
-// callbacks), runs and draws it each frame (UI_UpdateInterface, UI_DrawInterface), reads the
-// controllers for it (UI_ReadControllers), passes its commands to the part of the game that is running
-// (UI_RunGameMessage: start-up's handlers, FE_RunGameMessage in the menus, IG_RunGameMessage in a
-// round), fades the screen out when it is left (UI_ExitFade) and closes it (UI_CloseInterface). Also
-// the comma formatting of amounts (UI_GetMoneyString).
+// uiProcessInterface.c: runs the UI of start-up, the menus and a round on EA's UI Studio library. It opens
+// a UI set and closes it, runs and draws it each frame, reads the controllers for it, passes its commands to
+// the part of the game that is running and fades the screen out when it is left.
 
 #include "golfer.h"
 #include "game.h"
@@ -15,68 +11,72 @@
 #include "pad.h"
 #include "trax.h"
 
-FrontEnd* gpFrontEnd;           // the open UI (UI_OpenInterface), NULL when none
-u8 gbUIClosed;                  // the UI has shut down after its exit fade (UI_IsClosed)
-u8 gbUIRunning;                 // the UI is open: UI_UpdateInterface and UI_DrawInterface run it
-u8 gbUICloseRequested;          // the exit fade is black: UI_UpdateInterface closes the UI
-u8 gbPausedWithoutScoreCard;    // GameUICommands.c GM_vPauseGame: the scorecard was not up; not read
+// What UI_OpenInterface gives the studio room for.
+#define UI_MAX_SCREENS 10
+#define UI_MAX_RATE_FNCS 256
+#define UI_MAX_MODALS 2
+#define UI_STACK_SIZE 2048          // words
+#define UI_RATE_STACK_SIZE 128      // words
+#define UI_MS_PER_TICK 16           // a frame
 
-UIDelayedHint gUIDelayedHint;   // a value a message hands back to the UI as a hint 3 frames later
-UIState gUIState;               // the UI's controller input, exit fade and picture table
+FrontEnd* gpFrontEnd;               // the open UI, NULL when none
+static u8 gbUIClosed;               // the UI has shut down after its exit fade
+static u8 gbUIRunning;              // the UI is run and drawn: set as it opens, cleared only when its exit
+                                    // fade closes it, in start-up and the menus; stays 1 after a round
+u8 gbUICloseRequested;              // the exit fade is black: UI_UpdateInterface closes the UI
+u8 gbUnreadPausedWithoutScoreCard;  // the scorecard was not up when the game was paused
 
-// Per controller: frames INPUT_SPIN has been held in play; past 10
-// UI_ReadControllers sends GUI_SendButtonHeld.
-s32 gUIButtonHeldFrames[8] = {0};
-// The UI event each controller button sends when pressed (UI_ReadControllers).
-UIButtonEvent gUIButtonEvents[UI_NUM_BUTTON_EVENTS] = {
+UIDelayedHint gUIDelayedHint;       // a value a command hands back to the UI as a hint a few frames later
+UIState gUIState;                   // the UI's controller input, exit fade and picture table
+
+// Per controller: how many frames the spin button has been held in play (UI_ReadControllers).
+static s32 gUIButtonHeldFrames[PLR_CONTROLLER_NUM_LOCAL_CONTROLLERS] = {0};
+// The UI event each controller button sends when it is pressed.
+static UIButtonEvent gUIButtonEvents[UI_NUM_BUTTON_EVENTS] = {
     {PAD_BUTTON_START, 0x0}, {PAD_BUTTON_Y, 0x6}, {PAD_BUTTON_A, 0x7}, {PAD_BUTTON_UP, 0x2},
     {PAD_BUTTON_DOWN, 0x3}, {PAD_BUTTON_LEFT, 0x4}, {PAD_BUTTON_RIGHT, 0x5}, {PAD_BUTTON_B, 0x8},
     {PAD_BUTTON_X, 0x9}, {PAD_TRIGGER_L, 0xA}, {PAD_TRIGGER_Z, 0xC}, {0, 0xE}, {PAD_TRIGGER_R, 0xB},
     {PAD_TRIGGER_Z, 0xD}, {0, 0xF}, {0, 0x1}
 };
-s8 gSavedCrAPHidden = -1;      // gpCrAPState->bHidden put aside while hint 0x34 is up (-1: none)
+// The menu golfer's bHidden, put aside while the chosen mode has too few controllers (-1: none).
+static s8 gSavedCrAPHidden = -1;
 
 static void UI_CloseInterface(FrontEnd* pFE);
 static void UI_ResolveFileEntries(FrontEnd* pFE);
 static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash);
 static void UI_SetTextLineSpacing(f32 fSpacing);
-static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
-static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
-static void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-static void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-static void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-static void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-static void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
-static void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
+static void ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
+static void UI_ScreenDrawDebug(u16 Group, u16 Screen, const char* szText);
+static void UI_BlankProcess1(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
+static void UI_BlankProcess2(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
+static void UI_BlankProcess3(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
+static void UI_BlankProcess4(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
+static void UI_BlankProcess5(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
+static void UI_BlankProcess6(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
-// Whether the UI has shut down after its exit fade (gbUIClosed, set by UI_UpdateInterface);
-// gomainloop's main loop stops on it.
+// Whether the UI has shut down after its exit fade: the menus' main loop stops on it.
 u8 UI_IsClosed(void) {
     return gbUIClosed;
 }
 
-// Relocate n offsets: add uBase to n words, nStride words apart (UI_RelocateFile turns the UI
-// file's offsets into pointers with it).
-static void UI_RelocateOffsets(u32* p, uptr uBase, int nStride, u32 n) {
+// Adds uBase to nCount offsets, nStride words apart, which turns them into pointers.
+static void UI_RelocateOffsets(u32* pOffsets, uptr uBase, int nStride, u32 nCount) {
     u32 i;
 
-    for (i = 0; i < n; i++) {
-        *p += uBase;
-        p += nStride;
+    for (i = 0; i < nCount; i++) {
+        *pOffsets += uBase;
+        pOffsets += nStride;
     }
 }
 
-// fake match: MWCC evaluates pTables->nCount before pTables->apTables unless apTables is evaluated in a
-// boolean condition first
-static inline void* fn_8008F488_Read(void* p) {
-    if (!p && !p) {
-    }
-    return p;
+// The UI file's tables of colors, textures and pictures.
+static inline UIFileTable** UI_GetFileTables(UIFile* pFile) {
+    return pFile->pTables->apTables;
 }
 
-// Turn the UI file's offsets into pointers: its pair list and table list, both words of every pair,
-// the table pointers and each table's entry pointers (the entries' own fields are done later by
-// UI_FindColorTable and UI_ResolveFileEntries).
+// Turns the UI file's offsets into pointers: its screen list and table list, each screen's name and data,
+// the tables and their entries. An entry's own fields are done later (UI_FindColorTable,
+// UI_ResolveFileEntries).
 static void UI_RelocateFile(FrontEnd* pFE) {
     u32 i;
     uptr uBase = (uptr)pFE->pFile;
@@ -84,61 +84,51 @@ static void UI_RelocateFile(FrontEnd* pFE) {
     pFE->pFile->pScreens = (UIFilePairs*)((uptr)pFE->pFile->pScreens + uBase);
     pFE->pFile->pTables = (UIFileTables*)((uptr)pFE->pFile->pTables + uBase);
     UI_RelocateOffsets((u32*)pFE->pFile->pScreens->aPairs, uBase, 1, pFE->pFile->pScreens->nCount * 2);
-    UI_RelocateOffsets((u32*)fn_8008F488_Read(pFE->pFile->pTables->apTables), uBase, 1,
-                       pFE->pFile->pTables->nCount);
+    UI_RelocateOffsets((u32*)UI_GetFileTables(pFE->pFile), uBase, 1, pFE->pFile->pTables->nCount);
     for (i = 0; i < pFE->pFile->pTables->nCount; i++) {
         UI_RelocateOffsets((u32*)pFE->pFile->pTables->apTables[i]->apEntries, uBase, 1,
                            pFE->pFile->pTables->apTables[i]->nCount);
     }
 }
 
-// The studio's message callback (UISMessageFncT, registered by UI_OpenInterface): runs UI command
-// nCmd with the addresses of its arguments and its answer, by the session's game type: start-up (1)
-// through the start-up handlers (Startup_RunGameMessage), the menus (3) through FE_RunGameMessage, a
-// round (4 to 8) through IG_RunGameMessage; other game types drop it. The group, screen and argument
-// count are not used.
-static void UI_RunGameMessage(s32 nCmd, s32 nGroup, s32 nScreen, s32 nParams, s32 nArgsAddr,
-                              s32 nResultAddr) {
-    // the studio passes the addresses of the command's values and answer as 32-bit words
+// The studio's message callback (UISMessageFncT): runs a command of a screen's script with the command's
+// arguments and the place for its answer. Start-up, the menus and a round have a table of commands each;
+// in any other game state the command is dropped.
+static void UI_RunGameMessage(s32 MessageID, s32 idxGrp, s32 idxScreen, u32 nParam, void* pParam,
+                              void* pReturn) {
     if (gSession.nGameType == GAMESTATE_STARTUP) {
-        Startup_RunGameMessage(nCmd, (MsgArg*)nArgsAddr, (MsgArg*)nResultAddr);
+        Startup_RunGameMessage(MessageID, pParam, pReturn);
     }
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        FE_RunGameMessage(nCmd, (MsgArg*)nArgsAddr, (MsgArg*)nResultAddr);
+        FE_RunGameMessage(MessageID, pParam, pReturn);
     } else if (gSession.nGameType >= GAMESTATE_IG_SETUP && gSession.nGameType <= GAMESTATE_IG_SHUTDOWN) {
-        IG_RunGameMessage(nCmd, (MsgArg*)nArgsAddr, (MsgArg*)nResultAddr);
+        IG_RunGameMessage(MessageID, pParam, pReturn);
     }
 }
 
-// The studio's UISResLoadFncT: screen uScreen's data from the UI file's pairs (0 past the end). The
-// group is ignored.
-static void* UI_ResLoad(u16 uGroup, u16 uScreen) {
+// The studio's load callback (UISResLoadFncT): the data of screen number Screen of the UI file, or NULL past
+// its last. Group is ignored.
+static void* UI_ResLoad(u16 Group, u16 Screen) {
     UIFilePair* pPair;
 
-    if (uScreen >= gpFrontEnd->pFile->pScreens->nCount) {
+    if (Screen >= gpFrontEnd->pFile->pScreens->nCount) {
         return NULL;
     }
-    pPair = &gpFrontEnd->pFile->pScreens->aPairs[uScreen];
+    pPair = &gpFrontEnd->pFile->pScreens->aPairs[Screen];
     return pPair->pScreenData;
 }
 
-// The studio's UISResUnloadFncT: nothing to do, the screens' data stays in the UI file.
-static void UI_ResUnload(u16 uGroup, u16 uScreen, void* pData) {
+// The studio's unload callback (UISResUnloadFncT): nothing to do, as the screens' data stays in the UI file.
+static void UI_ResUnload(u16 Group, u16 Screen, void* pData) {
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 1.0f / 512.0f UI_DrawInterface uses first; its body is unknown.
-static f32 uiProcessInterface_StrippedFn(f32 x) {
+static f32 UI_OrderConstants(f32 x) {   // fake match: never called, orders the float constants
     return x + 1.0f;
 }
 
-// Once a frame (gomainloop's frame loops, nTicks 1), while gbUIRunning: draw the UI
-// (UISDrawObjects) with alpha blending, no depth writes and an alpha test, in the UI's 512 x 448
-// coordinates (RenderView_SetScale) and with word-wrapped text at 0.85 line spacing
-// (UI_SetTextLineSpacing), then put the render state back. In the menus it first clears
-// gbUIFirstMenuDraw (UI_ClearFirstMenuDraw). Then it steps gUIDelayedHint: nFrames counts 0 to 2,
-// one a frame, and past 2 goes back to -1 while nValue is sent to the UI as hint 0x23 (the menus)
-// or 0x24 (a round).
+// Draws the UI, once a frame while it is open: alpha blended, without writing depth, in the UI's 512 x 448
+// coordinates and with word-wrapped lines set a little closer. Then it counts the frames a delayed hint
+// (gUIDelayedHint) has waited and sends it when they are up: hint 0x23 in the menus, 0x24 in a round.
 void UI_DrawInterface(s32 nTicks) {
     s32 aArgs[1];
 
@@ -183,36 +173,29 @@ void UI_DrawInterface(s32 nTicks) {
     }
 }
 
-// Let controller n's buttons reach the UI (b 1) or not (0): gUIState.abInputEnabled (front-end
-// message 32, GM_vSetControllerInputEnabled; UI_vInitModule enables all four).
-void UI_SetControllerEnabled(s32 n, s32 b) {
-    gUIState.abInputEnabled[n] = b;
+// Lets a controller's buttons reach the UI, or not.
+void UI_SetControllerEnabled(s32 nController, s32 bEnabled) {
+    gUIState.aPadsEnabled[nController] = bEnabled;
 }
 
-// Once a frame (from UI_UpdateInterface): read the controllers for the UI. The main stick works the
-// D-pad in start-up, the menus and, while the pause menu is open, in play (game type 6). In a round
-// (4 to 8, not paused) nothing is read while any player's view has a script fade running or held
-// (CAMFADE_OUT to CAMFADE_OUT_DONE) outside CAMMODE_HEART_BEAT. Each plugged-in controller's buttons (the
-// stick's directions folded into the D-pad bits) are compared with last frame's: a button held 9
-// frames counts as pressed again. gUIState.nNumPluggedIn counts the controllers plugged in,
-// nFramesNoPad the frames with none. In the menus, the two-player modes 7 (speed golf on points)
-// and 26 (the long-drive race) with fewer than two controllers (mode 7: and no CPU player in slot 0
-// or 1) send hint 0x34, block the buttons (bButtonsBlocked) and hide the menu golfer
-// (bHideMenuGolfer), putting gpCrAPState->bHidden aside in
-// gSavedCrAPHidden; otherwise, with any controller in, hint 0x2D lifts that and puts bHidden back.
-// Unless blocked, fading out (bFadeToBlack) or a movie is queued, each enabled controller's newly
-// pressed buttons send their gUIButtonEvents event (UISProcessEvent; in play not while nPaused is 2
-// or 3), and in the menus any held button sends hint 0x22; in play each such controller is also
-// reported present (GUI_OnControllerPresent), and holding INPUT_SPIN over
-// 10 frames sends GUI_SendButtonHeld.
+// Reads the controllers for the UI, once a frame. The main stick works as the D-pad in start-up, the menus
+// and the pause menu. In a round that is not paused the rest is skipped while a fade covers a player's view,
+// except under the heartbeat camera.
+//
+// A held direction counts as pressed, and is pressed again every 9 frames for as long as the controller's
+// buttons stay the same. In the menus, speed golf on points (unless a CPU player is in) and the long drive
+// race need two controllers. With fewer, hint 0x34 tells the UI so each frame, the buttons are blocked and
+// the menu golfer is hidden. With enough, and in other modes with any, hint 0x2D is sent each frame instead.
+//
+// A button pressed on an enabled controller sends the UI its event, unless the buttons are blocked, the
+// screen is fading out or a movie is queued. In the menus hint 0x22 says that any button is held. In play,
+// the spin button held over 10 frames sends the UI a message of its own (GUI_SendButtonHeld).
 static void UI_ReadControllers(void) {
     f32 fOne;
     s32 aArgs[1];
-    u32 aButtons[8];            // fake match: 4 are used; the stack frame holds 8
-    u32 aPressed[8];            // fake match: likewise
+    u32 aButtons[PLR_CONTROLLER_NUM_LOCAL_CONTROLLERS];
+    u32 aPressed[PLR_CONTROLLER_NUM_LOCAL_CONTROLLERS];
     View* pView;
-    u32 uMask;
-    u32 uButtons; // fake match: preserves the original mask-test operand order
     int i;
     int j;
     int k;
@@ -237,10 +220,7 @@ static void UI_ReadControllers(void) {
             }
         }
     }
-    // fake match: nNumPluggedIn is cleared through pPressed and pButtons (the same single store).
-    // This first use makes the frontend give their array uses below temps numbered after the input
-    // loop counter's (EA's r22/r23/r24), which the late loop's indexing then shares; the void*
-    // copy keeps pButtons's use from being propagated away.
+    // fake match: nNumPluggedIn is cleared through the two array pointers, one a copy of the other
     pPressed = (u32*)&gUIState.nNumPluggedIn;
     pButtons = (u32*)(void*)pPressed;
     *pButtons = 0;
@@ -249,13 +229,13 @@ static void UI_ReadControllers(void) {
     pPressed = aPressed;
     for (i = 0; i < INPUT_NUM_PADS; i++) {
         if (Input_bDoesPadExist(i)) {
-            gUIState.abPluggedIn[i] = 1;
-            gUIState.nFramesNoPad = 0;
+            gUIState.aPadsPluggedIn[i] = 1;
+            gUIState.nUnreadFramesNoPad = 0;
             gUIState.nNumPluggedIn++;
         } else {
-            gUIState.abPluggedIn[i] = 0;
+            gUIState.aPadsPluggedIn[i] = 0;
         }
-        if (gUIState.abPluggedIn[i]) {
+        if (gUIState.aPadsPluggedIn[i]) {
             pButtons[i] = Input_ReadControlPad(i);
             if (pButtons[i] & PAD_BUTTON_DOWN << 16) {
                 pButtons[i] |= PAD_BUTTON_DOWN;
@@ -269,20 +249,20 @@ static void UI_ReadControllers(void) {
             if (pButtons[i] & PAD_BUTTON_LEFT << 16) {
                 pButtons[i] |= PAD_BUTTON_LEFT;
             }
-            if (gUIState.auLastButtons[i] != pButtons[i]) {
-                gUIState.anHeldFrames[i] = 0;
-            } else if (gUIState.anHeldFrames[i] > 8) {
-                gUIState.anHeldFrames[i] = 0;
-                gUIState.auLastButtons[i] = 0;
+            if (gUIState.aLastButtons[i] != pButtons[i]) {
+                gUIState.aHeldFrames[i] = 0;
+            } else if (gUIState.aHeldFrames[i] > 8) {
+                gUIState.aHeldFrames[i] = 0;
+                gUIState.aLastButtons[i] = 0;
             }
-            gUIState.anHeldFrames[i]++;
-            pPressed[i] = pButtons[i] & ~gUIState.auLastButtons[i];
-            gUIState.auLastButtons[i] = pButtons[i];
+            gUIState.aHeldFrames[i]++;
+            pPressed[i] = pButtons[i] & ~gUIState.aLastButtons[i];
+            gUIState.aLastButtons[i] = pButtons[i];
         }
-        gUIState.abPluggedInLast[i] = gUIState.abPluggedIn[i];
+        gUIState.aUnreadPadsPluggedIn[i] = gUIState.aPadsPluggedIn[i];
     }
     if (gUIState.nNumPluggedIn == 0) {
-        gUIState.nFramesNoPad++;
+        gUIState.nUnreadFramesNoPad++;
     }
     if (gUIState.nNumPluggedIn > 0 && gSession.nGameType == GAMESTATE_FE_RUN &&
         ((GM_GetModeType() != GM_SpeedGolfPoints_mode && GM_GetModeType() != GM_LongDriveRace_mode)
@@ -309,7 +289,7 @@ static void UI_ReadControllers(void) {
     aArgs[0] = 0;
     if (gUIState.bFadeToBlack == 0 && FE_movieIsQueueEmpty() && gUIState.bButtonsBlocked == 0) {
         for (k = 0; k < INPUT_NUM_PADS; k++) {
-            if (gUIState.abPluggedIn[k] && gUIState.abInputEnabled[k]) {
+            if (gUIState.aPadsPluggedIn[k] && gUIState.aPadsEnabled[k]) {
                 if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE
                     || (gSession.nPaused != SESSION_PAUSED_FOR_CONTROLLER && gSession.nPaused != 3)) {
                     pEvent = gUIButtonEvents;
@@ -327,9 +307,7 @@ static void UI_ReadControllers(void) {
                     GUI_OnControllerPresent(k);
                 }
                 if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-                    uMask = Input_uiMap(INPUT_SPIN, 1);
-                    uButtons = Input_ReadControlPad(k);
-                    if (uButtons & uMask) {
+                    if (Input_ReadControlPad(k) & Input_uiMap(INPUT_SPIN, 1)) {
                         gUIButtonHeldFrames[k]++;
                     } else {
                         gUIButtonHeldFrames[k] = 0;
@@ -344,14 +322,12 @@ static void UI_ReadControllers(void) {
     }
 }
 
-// Once a frame (gomainloop's frame loops, uEvent 1), while gbUIRunning: run the UI
-// (UISIdleProcess). When the exit fade has asked for it (gbUICloseRequested), shut the UI down
-// (UI_CloseInterface), clear gbUIRunning and set gbUIClosed; otherwise read the controllers
-// (UI_ReadControllers).
-void UI_UpdateInterface(u32 uEvent) {
+// Runs the UI, once a frame while it is open: its queued events first, then the controllers. Once the exit
+// fade is black (gbUICloseRequested) it closes the UI instead of reading them.
+void UI_UpdateInterface(u32 nTicks) {
     if (gbUIRunning) {
         if (gpFrontEnd != NULL) {
-            UISIdleProcess(gpFrontEnd->pHandler, uEvent);
+            UISIdleProcess(gpFrontEnd->pHandler, nTicks);
         }
         if (gbUICloseRequested) {
             UI_CloseInterface(gpFrontEnd);
@@ -364,9 +340,8 @@ void UI_UpdateInterface(u32 uEvent) {
     }
 }
 
-// Find the UI file's colour table, the table whose first entry is a color (the last, if several):
-// keep it in pFE->pColorTable (the colours uiText.c draws text in) and turn its entries' pColorOrPict
-// offsets into pointers; with none, pColorTable is NULL.
+// Finds the UI file's color table, the last table whose first entry is a color, for the UI's elements to
+// pick colors from, and turns its entries' offsets into pointers. NULL when the file has none.
 static void UI_FindColorTable(FrontEnd* pFE) {
     uptr uBase = (uptr)pFE->pFile;
     UIFileTable* pTable;
@@ -377,8 +352,6 @@ static void UI_FindColorTable(FrontEnd* pFE) {
     nTables = pFE->pFile->pTables->nCount;
     for (i = 0; i < nTables; i++) {
         pTable = pFE->pFile->pTables->apTables[i];
-
-        // fake match: the original tests the count unsigned here (cmplwi), signed below
         if ((u32)pTable->nCount != 0 && pTable->apEntries[0]->uFlags == UIFILEENTRY_COLOR) {
             pFE->pColorTable = pTable;
             bFound = 1;
@@ -386,19 +359,17 @@ static void UI_FindColorTable(FrontEnd* pFE) {
     }
     if (bFound) {
         for (i = 0; i < pFE->pColorTable->nCount; i++) {
-            pFE->pColorTable->apEntries[i]->pColorOrPict = (u8*)(
-                    (uptr)pFE->pColorTable->apEntries[i]->pColorOrPict + uBase);
+            pFE->pColorTable->apEntries[i]->pColor =
+                    (u8*)((uptr)pFE->pColorTable->apEntries[i]->pColor + uBase);
         }
     } else {
         pFE->pColorTable = NULL;
     }
 }
 
-// Resolve the UI file's entries by name. A texture, outside the menus: the texture of that name
-// (pResource) in the texture bank UI_GetTextureBankIndex picks, left alone when that is -1. A picture,
-// while the picture list (pFE->pPictureList) is loaded: the picture record of the same name
-// (pResource), its decoded picture (pColorOrPict) cleared, and gUIState.nPictureTable notes that
-// table.
+// Finds what the UI file's entries name. A texture is looked for in its texture bank, except in the menus,
+// which have banks of their own (gFEtmBanks). A picture is looked for in the picture list, when that is
+// loaded; the entry it is found for starts with no decoded picture.
 static void UI_ResolveFileEntries(FrontEnd* pFE) {
     u32 k;
     UIFileTable* pTable;
@@ -428,7 +399,7 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
                 for (k = 0; k < pFE->pPictureList->nCount; k++) {
                     if (strcmp(pEntry->szName, pFE->pPictureList->apPictures[k]->szName) == 0) {
                         pEntry->pResource = pFE->pPictureList->apPictures[k];
-                        pEntry->pColorOrPict = NULL;
+                        pEntry->pPict = NULL;
                         break;
                     }
                 }
@@ -437,9 +408,9 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
     }
 }
 
-// The texture bank (an index into gpFrontEnd->pTextureBanks->apTextureBanks) a UI texture name is in:
-// a name starting "tu" is in bank 1 while a lesson runs and in none (-1) otherwise; every other name,
-// and every name in start-up (game type 1), is in bank 0.
+// Which of the UI's texture banks holds the texture of that name. Names that start with "tu" are the
+// lessons': bank 1 while a lesson runs, none (-1) otherwise. Every other name, and every name in start-up, is
+// in bank 0.
 int UI_GetTextureBankIndex(const char* szName) {
     if (gSession.nGameType == GAMESTATE_STARTUP) return 0;
     if (szName[0] == 't' && szName[1] == 'u') {
@@ -449,14 +420,10 @@ int UI_GetTextureBankIndex(const char* szName) {
     return 0;
 }
 
-// Open the UI set szSet ("startup", "frontend" or "ingame"): allocate the front end (gpFrontEnd),
-// take what uiLoadFile.c loaded (the UI file, texture banks, picture list and fonts), allocate the
-// transform stack, clear the exit fade and the delayed hint, resolve the UI file (UI_RelocateFile,
-// UI_ResolveFileEntries, UI_FindColorTable), set up the studio (10 screens, 9 plugins, 256 rate
-// functions, 2 modals, a 2048-word stack) with its plugins 0 to 8 and the game's callbacks, hand it
-// the file's "GlobalScript" screen if there is one, and load and activate screen 0 (start-up passes
-// it two zero words). In the menus the golfer textures are set up too (FE_InitGolferTextures).
-// Returns gpFrontEnd.
+// Opens the UI set szSet ("startup", "frontend" or "ingame") from what uiLoadFile.c has loaded: makes the UI
+// file ready, sets up the studio with the UI's plugins and the game's callbacks, hands it the file's
+// "GlobalScript" screen if there is one, and loads and activates screen 0. Start-up's screen 0 is given two
+// zero arguments; the menus' golfer textures are set up too.
 FrontEnd* UI_OpenInterface(char* szSet) {
     s32 aArgs[2];
     int i;
@@ -472,10 +439,10 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     gpFrontEnd->pPictureList = UI_GetPictureList(szSet);
     gpFrontEnd->pFonts = UI_GetFonts(szSet);
     UITransform_Init();
-    gUIState.abAssigned[0] = 0;
-    gUIState.abAssigned[1] = 0;
-    gUIState.abAssigned[2] = 0;
-    gUIState.abAssigned[3] = 0;
+    gUIState.aPadsAssigned[0] = 0;
+    gUIState.aPadsAssigned[1] = 0;
+    gUIState.aPadsAssigned[2] = 0;
+    gUIState.aPadsAssigned[3] = 0;
     gUIState.bFadeToBlack = 0;
     gUIState.fFade = 0.0f;
     gUIDelayedHint.nValue = 0;
@@ -483,24 +450,26 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     UI_RelocateFile(gpFrontEnd);
     UI_ResolveFileEntries(gpFrontEnd);
     UI_FindColorTable(gpFrontEnd);
-    gpFrontEnd->pHandler = Circular_MemAllocFunc(UISGetMemSize(10, 9, 256, 2, 2048, 128), MEMTYPE_LOW, 16,
-                                         "uiProcessInterface.c", 943);
-    UISInit(gpFrontEnd->pHandler, 10, 9, 256, 2, 2048, 128, 16);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 0, (UISPluginFncT*)UIPoly_ProcessMessage);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 1, UI_BlankProcess1);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 2, UI_BlankProcess2);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 3, UI_BlankProcess3);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 4, UI_BlankProcess4);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 5, UI_BlankProcess5);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 6, UI_BlankProcess6);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 7, (UISPluginFncT*)UIText_ProcessMessage);
-    UISRegisterPluginFnc(gpFrontEnd->pHandler, 8, (UISPluginFncT*)UIArc_ProcessMessage);
+    gpFrontEnd->pHandler = Circular_MemAllocFunc(
+            UISGetMemSize(UI_MAX_SCREENS, UI_NUM_PLUGINS, UI_MAX_RATE_FNCS, UI_MAX_MODALS, UI_STACK_SIZE,
+                          UI_RATE_STACK_SIZE),
+            MEMTYPE_LOW, 16, "uiProcessInterface.c", 943);
+    UISInit(gpFrontEnd->pHandler, UI_MAX_SCREENS, UI_NUM_PLUGINS, UI_MAX_RATE_FNCS, UI_MAX_MODALS,
+            UI_STACK_SIZE, UI_RATE_STACK_SIZE, UI_MS_PER_TICK);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_POLYGON, UIPoly_ProcessMessage);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_BLANK_1, UI_BlankProcess1);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_BLANK_2, UI_BlankProcess2);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_BLANK_3, UI_BlankProcess3);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_BLANK_4, UI_BlankProcess4);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_BLANK_5, UI_BlankProcess5);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_BLANK_6, UI_BlankProcess6);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_TEXT, UIText_ProcessMessage);
+    UISRegisterPluginFnc(gpFrontEnd->pHandler, UI_PLUGIN_ARC, UIArc_ProcessMessage);
     UISRegisterResourceFncs(gpFrontEnd->pHandler, UI_ResLoad, UI_ResUnload);
     UISRegisterTransformFncs(gpFrontEnd->pHandler, UITransform_ProcessActionCallback);
     UISRegisterMessageFnc(gpFrontEnd->pHandler, UI_RunGameMessage);
-    // fake match: the original compares the count signed here (cmpw), unsigned in UI_ResLoad
     for (i = 0; i < (s32)gpFrontEnd->pFile->pScreens->nCount; i++) {
-        if (strcmp(gpFrontEnd->pFile->pScreens->aPairs[i].pName, "GlobalScript") == 0) {
+        if (strcmp(gpFrontEnd->pFile->pScreens->aPairs[i].szName, "GlobalScript") == 0) {
             UISSetGlobalScript(gpFrontEnd->pHandler, gpFrontEnd->pFile->pScreens->aPairs[i].pScreenData);
             break;
         }
@@ -517,18 +486,13 @@ FrontEnd* UI_OpenInterface(char* szSet) {
     }
     UISSetScreenActive(gpFrontEnd->pHandler, 0, 0);
     UISRegisterScreenDrawDebugFnc(gpFrontEnd->pHandler, UI_ScreenDrawDebug);
-    UISRegisterRuntimeErrorFnc(UI_ReportUISError);
+    UISRegisterRuntimeErrorFnc(ReportUISError);
     return gpFrontEnd;
 }
 
-// Shut the UI pFE down. First the decoded pictures are freed (UI_FreeAllEntryPictures); leaving
-// start-up with EXITMODE_NORMAL plays the start-up movies and legal screen (UI_PlayStartUpMovies);
-// leaving the menus sets bUnreadMarkedOnExit and clears bUnread of every gUITxf2BankState entry whose
-// gUITxf2BankMarkOnExit word is set, clears gbUIFirstMenuDraw (set, then cleared by
-// UI_ClearFirstMenuDraw), and brings the picture list back from ARAM and frees it
-// (UI_RestoreMenuPictures, UI_FreeMenuPictures). Then the studio is shut down, the fonts, picture
-// list, texture banks and UI file are freed, and the studio and the front end with them; gpFrontEnd is
-// NULL after.
+// Shuts the UI down and frees it, with the fonts, pictures, textures and UI file it was opened with. When
+// start-up ends normally its movies and legal screen play first. Leaving the menus brings the picture list
+// back from ARAM and frees it.
 static void UI_CloseInterface(FrontEnd* pFE) {
     int i;
 
@@ -557,32 +521,28 @@ static void UI_CloseInterface(FrontEnd* pFE) {
     gpFrontEnd = NULL;
 }
 
-// Start the UI module (GO_vInitFE, GO_vInitIG, start-up's gomainloop GO_vInitStartup): the font add
-// mode set to 1 (UIText_SetFontDrawAtOnce), nothing loaded (UI_ResetLoadedFiles), the controller
-// state cleared with all four controllers enabled, the EA Trax display reset (UI_EATraxReset) and the
-// pending UI messages dropped (GameMsg_ClearPending).
+// Starts the UI module, as start-up, the menus or a round is set up: no UI file loaded, all four
+// controllers enabled and given to no player, no song shown and no message waiting.
 void UI_vInitModule(void) {
     s32 i;
 
     UIText_SetFontDrawAtOnce();
     UI_ResetLoadedFiles();
-    gUIState.nFramesNoPad = 0;
+    gUIState.nUnreadFramesNoPad = 0;
     gUIState.nNumPluggedIn = 0;
     gUIState.bHideMenuGolfer = 0;
     gUIState.bButtonsBlocked = 0;
-    for (i = 0; i < 4; i++) {
-        gUIState.anHeldFrames[i] = 0;
-        gUIState.abAssigned[i] = 0;
-        gUIState.abInputEnabled[i] = 1;
+    for (i = 0; i < INPUT_NUM_PADS; i++) {
+        gUIState.aHeldFrames[i] = 0;
+        gUIState.aPadsAssigned[i] = 0;
+        gUIState.aPadsEnabled[i] = 1;
     }
     gUIState.bUnread = 0;
     UI_EATraxReset();
     GameMsg_ClearPending();
 }
 
-// Once a main-loop frame (gomainloop GO_vRunMainLoop): send the messages queued for the UI
-// (GameMessages.c), the menus' own set in game type 3 (GameMsg_SendPendingMenus), else
-// GameMsg_SendPending.
+// Sends the messages waiting for the UI, once a frame: the menus have their own set.
 void UI_SendPendingMessages(void) {
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         GameMsg_SendPendingMenus();
@@ -591,10 +551,7 @@ void UI_SendPendingMessages(void) {
     }
 }
 
-// End the UI module (gomainloop's shut-down steps for the menus, a round and start-up): shut the UI
-// down if it is still open (UI_CloseInterface), free the transform stack (UITransform_Shutdown),
-// set the font add mode back to FO_ADD_QUEUED (UIText_SetFontDrawQueued) and free the EA Trax logo
-// (UI_EATraxFreeLogo).
+// Ends the UI module, as start-up, the menus or a round shut down. Closes the UI if it is still open.
 void UI_vCloseModule(void) {
     if (gpFrontEnd != NULL) {
         UI_CloseInterface(gpFrontEnd);
@@ -604,20 +561,18 @@ void UI_vCloseModule(void) {
     UI_EATraxFreeLogo();
 }
 
-// The fade to black when the UI is left (while gUIState.bFadeToBlack is set): draw it, 0.05 darker
-// each frame. Once it is black, unpause; start-up (1) asks for the UI to close (gbUICloseRequested)
-// and ends the loop (gSession.bEndLoop); the menus (3) ask for it to close, start the demo when
-// gSession.bDemo is set and call FE_Manager.c's (empty) function for game mode 23 (the PGA TOUR),
-// 24 (a real-time event) or 4 (the ladder); other game types end the loop.
+// The fade to black when the UI is left, a twentieth darker each frame. Once it is black, start-up and a
+// round end their main loop, and start-up and the menus ask for the UI to close. The menus also start the
+// demo if that is what they are left for, and call an empty movie function for three of the game modes.
 void UI_ExitFade(void) {
-    f32 aColor[4];
+    f32 vColor[4];
 
     if (gUIState.bFadeToBlack == 0) return;
-    aColor[0] = 0.0f;
-    aColor[1] = 0.0f;
-    aColor[2] = 0.0f;
-    aColor[3] = gUIState.fFade;
-    PostFx_SetFadeAllViews(1, aColor);
+    vColor[0] = 0.0f;
+    vColor[1] = 0.0f;
+    vColor[2] = 0.0f;
+    vColor[3] = gUIState.fFade;
+    PostFx_SetFadeAllViews(1, vColor);
     gUIState.fFade += 0.05f;
     if (gUIState.fFade >= 1.0f) {
         gUIState.fFade = 1.0f;
@@ -643,91 +598,78 @@ void UI_ExitFade(void) {
     }
 }
 
-// Print nValue into szOut with a comma every three digits ("1234567" becomes "1,234,567"), through
-// a 128-character buffer. Meant for amounts of money: the '-' of a negative value counts as a digit
-// ("-123" becomes "-,123").
-void UI_GetMoneyString(int nValue, char* szOut) {
-    char aBuf[128];
+// Prints an amount of money with a comma every three digits, "1,234,567". The '-' of a negative amount counts
+// as a digit, so -123 becomes "-,123".
+void UI_GetMoneyString(int money, char* string) {
+    char buff[128];
     int nDigit = 1;
-    u32 nLen;
-    u32 nCommas;
-    u32 nTotal;
+    u32 strLen;
+    u32 numCommas;
+    u32 finLen;
     int i;
 
-    sprintf(szOut, "%d", nValue);
-    nLen = strlen(szOut);
-    nCommas = nLen / 3;
-    if (nLen % 3 == 0) {
-        nCommas--;
+    sprintf(string, "%d", money);
+    strLen = strlen(string);
+    numCommas = strLen / 3;
+    if (strLen % 3 == 0) {
+        numCommas--;
     }
-    nTotal = nLen + nCommas;
-    aBuf[nTotal] = '\0';
-    for (i = nTotal - 1; i >= 0; i--) {
+    finLen = strLen + numCommas;
+    buff[finLen] = '\0';
+    for (i = finLen - 1; i >= 0; i--) {
         if (nDigit % 4 == 0) {
-            aBuf[i] = ',';
+            buff[i] = ',';
         } else {
-            aBuf[i] = szOut[nLen - 1];
-            nLen--;
+            buff[i] = string[strLen - 1];
+            strLen--;
         }
         nDigit++;
     }
-    sprintf(szOut, aBuf);       // the result is used as a format; it holds only digits, '-' and ','
+    sprintf(string, buff);      // used as a format, but it holds only digits, '-' and ','
 }
 
-// The studio's runtime-error callback (UISRuntimeErrorFncT, UI_OpenInterface): the retail game
-// prints nothing.
-static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError) {
+// The studio's runtime-error callback (UISRuntimeErrorFncT): errors are not reported.
+static void ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError) {
 }
 
-// The studio's screen debug-draw callback (UISScreenDrawDebugFncT, UI_OpenInterface): nothing to
-// do.
-static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n) {
+// The studio's debug-text callback (UISScreenDrawDebugFncT): the text is not shown.
+static void UI_ScreenDrawDebug(u16 Group, u16 Screen, const char* szText) {
 }
 
-// Resolve the open UI file's entries again (UI_ResolveFileEntries on gpFrontEnd), once
-// UI_RestoreMenuPictures has brought the picture list back from ARAM.
+// Finds what the open UI file's entries name again, once the menus' picture list is back from ARAM.
 void UI_RefreshFileEntries(void) {
     UI_ResolveFileEntries(gpFrontEnd);
 }
 
-// The studio's plugin 1 (UISPluginFncT, UI_OpenInterface): empty.
-static void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+// The studio's plugins 1 to 6 (UISPluginFncT) are empty.
+static void UI_BlankProcess1(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
 }
 
-// The studio's plugin 2 (UISPluginFncT, UI_OpenInterface): empty.
-static void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess2(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
 }
 
-// The studio's plugin 3 (UISPluginFncT, UI_OpenInterface): empty.
-static void UI_BlankProcess3(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess3(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
 }
 
-// The studio's plugin 4 (UISPluginFncT, UI_OpenInterface): empty.
-static void UI_BlankProcess4(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess4(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
 }
 
-// The studio's plugin 5 (UISPluginFncT, UI_OpenInterface): empty.
-static void UI_BlankProcess5(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess5(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
 }
 
-// The studio's plugin 6 (UISPluginFncT, UI_OpenInterface): empty.
-static void UI_BlankProcess6(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr) {
+static void UI_BlankProcess6(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn) {
 }
 
-// Set the current text context's line spacing (FO_SFontPacket.fLineSpacing): word-wrapped lines are
-// that many times the font's height apart (LLFont.c FO_WordWrapString); 1 is normal, UI_DrawInterface
-// draws the UI at 0.85.
+// How far apart word-wrapped lines of text are set from now on, in heights of the font.
 static void UI_SetTextLineSpacing(f32 fSpacing) {
-    FO_SFontPacket* pCtx;
-    pCtx = FO_spGetCurrentPacket();
-    pCtx->fLineSpacing = fSpacing;
+    FO_SFontPacket* pPacket;
+    pPacket = FO_spGetCurrentPacket();
+    pPacket->fLineSpacing = fSpacing;
 }
 
-// The texture in pBank whose name hashes to uHash. A name not in the bank gives index 0x80000000,
-// which TX_spGetTextureGroupTextureFromIndex's 32-bit multiply by the entry size wraps to the
-// bank's first texture.
+// The texture in pBank whose packed name is uHash. A name that is not in the bank gives its first texture.
 static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash) {
-    int nTex = TX_uiFindTextureIndexFromID(pBank, uHash);
+    int nTexture = TX_uiFindTextureIndexFromID(pBank, uHash);
 
-    return TX_spGetTextureGroupTextureFromIndex(pBank, nTex);
+    return TX_spGetTextureGroupTextureFromIndex(pBank, nTexture);
 }

@@ -72,7 +72,7 @@ static void HoleLoader_PostHoleInit(void) {
     Weather_StartForHole();
     GM_InitForHole();
     PsBallFx_InitForHole();
-    UI_InitForHole();
+    UI_InitForHole_Empty();
     PostFx_Reset();
     Shadow_InitTexture();
     GolfCamera_ResetSpecialCameraStates();

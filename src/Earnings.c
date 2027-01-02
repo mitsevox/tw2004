@@ -68,7 +68,7 @@ s32 gPayNumPrizes;
 s32 gPayNumAwards;
 
 // Per award 0..38, its message index (Earnings_GetAwardMessageId).
-s32 gAwardMessageIds[39] = {
+s32 gAwardMessageIds[SAVE_NUM_AWARDS] = {
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
     12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0,
     10, 3, 11, 12, 5, 13, 6, 14, 4, 15, 8, 16,
@@ -767,7 +767,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
         if (gEarningsTable.aShotGoal[i].nAward == 22 &&
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
-        if (gEarningsTable.aShotGoal[i].nAward != 39) {
+        if (gEarningsTable.aShotGoal[i].nAward != AWARD_MONEY_PRIZE) {
             int nSlot;  // fake match: shadows the function-level nSlot (register order)
 
             if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aShotGoal[i].nAward)) continue;
@@ -942,7 +942,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
         if (gEarningsTable.aPuttGoal[i].nAward == 22 &&
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
-        if (gEarningsTable.aPuttGoal[i].nAward != 39) {
+        if (gEarningsTable.aPuttGoal[i].nAward != AWARD_MONEY_PRIZE) {
             int nSlot;
 
             if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aPuttGoal[i].nAward)) continue;
@@ -1137,7 +1137,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
         if (gEarningsTable.aHoleGoal[i].nAward == 22 &&
             GM_GetGameProgress(&gpSaveData[nPlayer]) < 100.0f) continue;
 
-        if (gEarningsTable.aHoleGoal[i].nAward != 39) {
+        if (gEarningsTable.aHoleGoal[i].nAward != AWARD_MONEY_PRIZE) {
             int nSlot;
 
             if (!GM_Earnings_AwardThisTrophyBallToUser(nPlayer, gEarningsTable.aHoleGoal[i].nAward)) continue;
@@ -1429,7 +1429,7 @@ static u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
     pProfile = &gpSaveData[nProfile];
     if (!bPreview) {
         bAll = 1;
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (!pProfile->aTourWins[i].award.bWon) {
                 bAll = 0;
             }
@@ -1437,12 +1437,15 @@ static u8 GM_Earnings_CheckWinAllTournaments(int nPlayer, u8 bPreview) {
         return bAll;
     }
     n = 0;
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (pProfile->aTourWins[i].award.bWon) {
             n++;
         }
     }
-    if (GM_GetModeType() == GM_PgaTour_mode && n == 30 && GameAnalysis_IsPuttForWin(nPlayer)) return 1;
+    if (GM_GetModeType() == GM_PgaTour_mode && n == PGA_NUM_TOURNAMENTS - 1 &&
+        GameAnalysis_IsPuttForWin(nPlayer)) {
+        return 1;
+    }
     return 0;
 }
 
@@ -1460,7 +1463,7 @@ static u8 GM_Earnings_CheckFirstTournamentWin(int nPlayer, u8 bPreview) {
     pProfile = &gpSaveData[nProfile];
     if (!bPreview) {
         bAny = 0;
-        for (i = 0; i < 31; i++) {
+        for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pProfile->aTourWins[i].award.bWon) {
                 bAny = 1;
             }
@@ -1724,10 +1727,10 @@ s32 Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b) {
 }
 
 // Whether the player can still win award nAward (0..38): a human player with an active profile who
-// has not won it; never with mulligans on, nor for 39 (the goal tables' mark for a money prize).
+// has not won it; never with mulligans on, nor for AWARD_MONEY_PRIZE.
 static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
-    if (nAward == 39) return 0;
+    if (nAward == AWARD_MONEY_PRIZE) return 0;
     if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     return gpSaveData[gPlayers[nPlayer].PlayerID].aAward[nAward].bWon != 1;
@@ -2605,7 +2608,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         bSeasonEnd = 0;
     }
     // fake match: the (int) changes nothing in C, but gives EA's signed compare (srawi; subfc; adde)
-    bFullSeason = (int)pStats->nEvents >= 15;
+    bFullSeason = (int)pStats->nEvents >= PGA_FULL_SEASON_EVENTS;
 
     switch (nAward) {
     case 23:
@@ -2614,8 +2617,8 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Top 25 in every tournament played.
         if (bSeasonEnd && bFullSeason) {
             for (i = 0; i < GM_PgaTourMode_GetNEvents(); i++) {
-                if (pProfile->tour.aEvent[i].nUserRankType == 0) continue;
-                if (pProfile->tour.aEvent[i].nUserRankType == 2 &&
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
                     pProfile->tour.aEvent[i].nUserRank <= 25) continue;
                 return 0;
             }
@@ -2657,8 +2660,8 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Under par in every tournament played.
         if (bSeasonEnd && bFullSeason) {
             for (i = 0; i < GM_PgaTourMode_GetNEvents(); i++) {
-                if (pProfile->tour.aEvent[i].nUserRankType == 0) continue;
-                if (pProfile->tour.aEvent[i].nUserRankType == 2 &&
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
+                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
                     pProfile->tour.aEvent[i].nUserScore < pProfile->tour.aEvent[i].nEventPar) continue;
                 return 0;
             }

@@ -85,7 +85,7 @@ Objects delivered by UStream
 | `CR_S` | FE_CrAP_LoadStringsFromStream | FE_CrAPDB.c | none seen | asm |
 | `PGST` | PGATourSimulation_LoadPGSTFromStream | sweep | none seen | asm |
 | `gras` | Grass_LoadStreamFile | GoGrass.c | none seen | asm; GoGrass.c has a swapping function (Grass_LoadNetworkData) the handler does not reach within four calls: probably swapped later (inferred) |
-| `EASI` | fn_80124B10 | sweep | none seen | asm |
+| `EASI` | EASBio_LoadEASIfromStream | EASportsBio.c | none seen | asm |
 
 The course file's sub-chunks (`Cnet`)
 -------------------------------------

@@ -15,7 +15,7 @@ ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
-Common/TagFile/TagFile.c	open		
+Common/TagFile/TagFile.c	done	714a159b	claude-review
 CourseInfo.c	done	1e497408	claude-review
 Demo.c	done	d45e541a	claude-review
 DepthField.c	done	d474e65a	claude-review
@@ -23,21 +23,21 @@ DiscError.c	done	2a701896	claude-review
 DiscErrorMessages.c	done	cfe62dd5	claude-review
 DynChain.c	done	f7d8c1b3	claude-review
 DynObjBallHit.c	done	8ca3bdd2	claude-review
-EASB.c	open		
+EASB.c	done	540a4041	claude-review
 EASBStorage.c	open		
-EASportsBio.c	open		
+EASportsBio.c	done	75e5d9b3	claude-review
 Earnings.c	open		
 Expert.c	done	3e22b808	claude-review
 FEObject.c	done	9afcaac2	claude-review
 FETextureMgr.c	done	b0d0e61d	claude-review
-FE_Calendar.c	open		
+FE_Calendar.c	done	63a8b193a	claude-review
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
 FE_CrAPDB.c	open		
 FE_CrAPMessages.c	open		
 FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
 FE_MessageTable.c	open		
-FE_PGATourMessages.c	open		
+FE_PGATourMessages.c	done	8eea52bd6	claude-review
 FE_TrophyRoom.c	done	66dfd6ca	claude-review
 FEgolferanim.c	open		
 GameAudio.c	open		
@@ -150,10 +150,9 @@ MC_Gc.c	open
 Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
-NGC/SharedFileIO/llSharedFileIO.c	open		
+NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
 PGATourSimulation.c	open		
-PasswordManager.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review
@@ -199,7 +198,7 @@ UISActionProcess.c	done	c322ce08	claude-review
 UISError.c	done	e67d408c	claude-review
 UISEvent.c	done	080ca7dc	claude-review
 UISStack.c	open		
-UISUtils.c	open		
+UISUtils.c	done	32c118ad	claude-review
 UIStudio.c	open		
 UKernel.c	done	a1798184	claude-review
 UMatFlt.c	done	db5f2ece	claude-review
@@ -253,12 +252,12 @@ target.c	open
 uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
 uiLoadFile.c	done	61b9095c	claude-review
-uiObject.c	open		
+uiObject.c	done	a433b770	claude-review
 uiPicture.c	done	98a74091	claude-review
-uiProcessInterface.c	open		
-uiProcessPolygon.c	open		
+uiProcessInterface.c	done	013bc327	claude-review
+uiProcessPolygon.c	done	4f73148cd	claude-review
 uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
-user.c	done	d1383be8	claude-review
+user.c	done	858033873	claude-review
 weather.c	done	d07790ad	claude-review

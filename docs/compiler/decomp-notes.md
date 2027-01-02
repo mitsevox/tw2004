@@ -194,7 +194,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `if (n > 0) do {...} while (--n > 0);`** gives `mr. rN; ble ... subic. rN; bgt` (char
   ByteSwap_Records 91.7 -> 100).
 - **[verified] In a loop whose condition loads `*p`, write `*p = *p + 1`, not `(*p)++`**: the original
-  reuses the loaded value (EASBStorage fn_8012835C 95.0 -> 100).
+  reuses the loaded value (EASBStorage EASB_CheckWideString 95.0 -> 100).
 - **[verified] A value compared inside a loop is often computed into a local as the loop's first
   statement** (GoARAM fn_800B5E88 94.3 -> 100).
 - **[verified] A call result kept in a named local and copied into the loop counter** (`nFirst = f(); for
@@ -390,7 +390,7 @@ The fixes that come up most often. Each points to its full entry below.
   CourseData GM_GetTotalPar, sweep_800D3208 (99.87 -> 100).
 - **[verified] Split long arithmetic into statements to keep EA's grouping.** `(a + b - 1)` is regrouped
   as `a + (b - 1)`; `u = a + b; u = (u - 1) & ~(a - 1);` keeps it (UMemPool CreateMemPool 84.0 -> 98.9). A
-  `+`/`-` chain of divisions gets reordered the same way (EASBStorage fn_801288DC 96.7 -> 100, five
+  `+`/`-` chain of divisions gets reordered the same way (EASBStorage EASB_SecondsToDate 96.7 -> 100, five
   statements). `d - (d/365)*365` is `d % 365`.
 - **[verified] A ternary loads its else-value first.** `(u > m) ? m : u` -> `(u <= m) ? u : m` when the
   original is `mr r0,m; bgt; mr r0,u` (UStream Stream_StreamLoadFixedSize 99.57 -> 100).
@@ -872,7 +872,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A lone `cmpwi` with no branch at the end of a void function is `if (nErr != 0) return;`.**
   An empty `if (...) {}` is removed entirely. SharedFileIOCallbacks SFIO_vFlushCallback 68.8 -> 100.
 - **[verified] A string copy that walks a copy of its destination returns the destination** (r3 untouched
-  on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage fn_80128BF8 94.3 -> 100).
+  on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage EASB_CopyString 94.3 -> 100).
 - **[verified] A lone flag test before a non-void return is `if (flag) return X; return X;`** (the void
   rule above, for value returns; FE_CrAPDB FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum 88.7 -> 94.0).
 - **[verified] Two null tests that each go straight to the exit are two `return`s, not `||`** (`beq end;
@@ -1620,20 +1620,22 @@ are for code built with GCC 2.95 at -O0 (SN ProDG), kept for reference.
   When the variable's type differs from the function's declared return type (an `int` result
   into a `u32`, or into a pointer) GCC stores `stw r3` directly. So a direct store means the
   types disagree; `mr r0, r3` means they agree. Fixing one side of a call changes the other file
-  (`SFIOCreate` regressed when `TagFile_SetDescriptor` gained its real `int` return type).
+  (`SFIOCreate` regressed when `TagFileSetSystemData` gained its real `int` return type).
 - **[verified] GCC 2.95 reassociates `a - (b - C)` into `(a + C) - b`** (fold-const.c
   `split_tree` / `associate`), even at -O0, for every integer spelling: casts, `+ 0`, `- 0`, a
   comma, `?:`, unary plus, identity `& | ^ >> * /`. Nothing wrapped survives because `fold`
-  strips no-op conversions first. If the binary computes `b - C` first and then `a - that`,
-  the original went through something `fold` cannot split: a pointer (`(u8*)a - (b - C)` -
-  typical of an alignment macro) or a GNU statement expression. Both reproduce it exactly.
+  strips no-op conversions first. If the binary computes `b - C` first and then `a - that`, try
+  `a + C - b` in the source: the rounding `x = x + C - (x % C)` in `_TagFileAddTagToMap` gives
+  exactly that.
 - **[verified] A constant-true `if`.** `if (TRUE) { ...; return 0; } else { return 4; }` compiles
   to the then-block, a dead jump over the else, then the else body - with no compare at all.
   Symptom: an unreachable `return` or assert after a `return`, preceded by a dead `b` to the
-  end of the chain. `TagFile_FreeBuffer` and the last branch of `TagFile_Update` have it.
+  end of the chain. An unsigned `x >= 0` (`TagFileFree`) and an enum value tested without a comparison
+  (the last branch of `TagFileProcess`) give the same code, and are likelier sources than `TRUE`.
 - **[verified] Unused `static` variables are still emitted at -O0**, in declaration order, into
   `.sbss`/`.sdata` like any other. If a file's `.sbss` is bigger than its referenced globals,
-  add a dummy static of the missing size; the DOL will not hash otherwise. Under `-common on`
+  first check the split: the extra bytes can be the next unit's alignment (`TagFile.c`, before an
+  8-aligned `GBA.c`). If they are not, add a dummy static of the missing size. Under `-common on`
   uninitialised non-static globals become COMMON symbols and land after all `.bss`; game code
   builds with `-common off` (see "Where EA's globals live" in Data, constants and symbols).
 - **[verified] Comparison operand order.** `a == p->x` loads `p` first, then `a` into `r0`, then

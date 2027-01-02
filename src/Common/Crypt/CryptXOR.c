@@ -9,7 +9,7 @@ static const u8* _CryptXOR_pKeyEnd = 0;   // the key's last byte
 static const u8* _CryptXOR_pKeyCursor = 0;   // the key byte the next data byte is XORed with
 static CryptErrorE _CryptXOR_Status = CRYPT_ERROR_NOTINITIALIZED;
 
-static CryptErrorE _CryptXOR_Init(void* pAllocator);
+static CryptErrorE _CryptXOR_Init(u32 uMemID);
 static CryptErrorE _CryptXOR_Shutdown(void);
 static u8 _CryptXOR_IsInitialized(void);
 static CryptErrorE _CryptXOR_Start(const u8* pKey, u32 uKeySize);
@@ -27,8 +27,8 @@ static const CryptTypeT _CryptXOR_Type = {
     _CryptXOR_Stop,
 };
 
-// Readies the cipher for a key. Nothing is allocated, so the allocator goes unused.
-static CryptErrorE _CryptXOR_Init(void* pAllocator) {
+// Readies the cipher for a key. Nothing is allocated, so the heap id goes unused.
+static CryptErrorE _CryptXOR_Init(u32 uMemID) {
     if (_CryptXOR_Status != CRYPT_ERROR_NOTINITIALIZED) return CRYPT_ERROR_INITIALIZED;
     _CryptXOR_Status = CRYPT_ERROR_NOTSTARTED;
     return CRYPT_ERROR_NONE;
@@ -116,7 +116,7 @@ static CryptErrorE _CryptXOR_Stop(void) {
     return CRYPT_ERROR_NONE;
 }
 
-// The cipher's functions as a table, which EASBStorage.c hands to TagFile_Init to encrypt the
+// The cipher's functions as a table, which EASBStorage.c hands to TagFileInit to encrypt the
 // save's records.
 const CryptTypeT* CryptXORQueryType(void) {
     return &_CryptXOR_Type;

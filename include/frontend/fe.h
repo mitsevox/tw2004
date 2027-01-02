@@ -48,7 +48,7 @@ typedef struct FEState {
                                 //        cleared by the "THEKITCHENSINK" cheat code
     u8  unk19[3];
     s32 nMCRewardMoney;         // 0x01C  the memory card's reward money (GM_vSetMCRewardMoney); a
-                                //        new profile gets it on top of its 25,000
+                                //        new profile gets it on top of SAVE_START_CASH
     s32 nMovieNext;             // 0x020  } the movie queue: the next to play, and where the next
     s32 nMovieFree;             // 0x024  } one is added (equal when it is empty)
     FEMovie aMovies[FE_NUM_MOVIES];     // 0x028
@@ -62,27 +62,28 @@ extern FEState gFEState;
 
 // GM_vIsGolferUnlocked and GM_vIsGolferUnlockedByDefault set it to 0.2 for a locked golfer, else 0
 // (also for one that is not available).
-extern f32 gFELockedGolferShade;        // uiProcessPolygon.c's (= 0.25f); nothing reads it
+extern f32 gFEUnreadLockedGolferShade;
 
 // The UI's controller input and fade state (gUIState, 0x4C bytes).
 typedef struct UIState {
-    u8  bFadeToBlack;           // 0x00  the fade to black runs (set when the round or the menus
-                                //       are left; uiProcessInterface.c draws it and clears it)
-    u8  abPluggedIn[4];         // 0x01  per controller: plugged in (UI_ReadControllers); read by a
+    u8  bFadeToBlack;           // 0x00  the exit fade to black runs (set when start-up, the menus or
+                                //       a round is left; UI_ExitFade draws it, UI_OpenInterface
+                                //       clears it)
+    u8  aPadsPluggedIn[4];      // 0x01  per controller: plugged in (UI_ReadControllers); read by a
                                 //       menu message (GM_vIsControllerPluggedIn: 1 for index 9)
     u8  unk5[3];
-    u32 auLastButtons[4];       // 0x08  per controller: the buttons held last frame, cleared when
-                                //       they have been held past 8 frames (so they count as
-                                //       pressed again)
-    u32 anHeldFrames[4];        // 0x18  per controller: frames the same buttons have been held,
-                                //       restarted past 8; cleared by UI_vInitModule
-    u8  abPluggedInLast[4];     // 0x28  per controller: abPluggedIn, copied at the end of each
-                                //       UI_ReadControllers; nothing reads it
-    u8  abAssigned[4];          // 0x2C  per controller: given to a player (GM_vSetPlayerController;
+    u32 aLastButtons[4];        // 0x08  per controller: what UI_ReadControllers read last frame,
+                                //       cleared after 9 frames without a change (so a held
+                                //       direction counts as pressed again)
+    u32 aHeldFrames[4];         // 0x18  per controller: frames without a change in aLastButtons,
+                                //       restarted after 9; cleared by UI_vInitModule
+    u8  aUnreadPadsPluggedIn[4];    // 0x28  per controller: aPadsPluggedIn, copied at the end of each
+                                //       UI_ReadControllers
+    u8  aPadsAssigned[4];       // 0x2C  per controller: given to a player (GM_vSetPlayerController;
                                 //       GM_vIsControllerAssigned reads it)
-    u8  abInputEnabled[4];      // 0x30  per controller: its buttons reach the UI
+    u8  aPadsEnabled[4];        // 0x30  per controller: its buttons reach the UI
                                 //       (UI_SetControllerEnabled; UI_vInitModule enables all four)
-    s32 nFramesNoPad;           // 0x34  frames with no controller plugged in (UI_ReadControllers)
+    s32 nUnreadFramesNoPad;     // 0x34  frames with no controller plugged in (UI_ReadControllers)
     s32 nNumPluggedIn;          // 0x38  controllers plugged in, counted every frame
                                 //       (UI_ReadControllers; GM_vGetNumControllersPluggedIn)
     s32 nPictureTable;          // 0x3C  the UI file table holding the picture entries
@@ -90,7 +91,9 @@ typedef struct UIState {
     u8  bButtonsBlocked;        // 0x40  no button reaches the UI: a two-player mode (7 or 26) in
                                 //       the menus has too few controllers (UI_ReadControllers)
     u8  unk41[0x44 - 0x41];
-    f32 fFade;                  // 0x44  the fade to black before a movie, 0 to 1
+    f32 fFade;                  // 0x44  how black the screen is, 0 to 1: the exit fade (UI_ExitFade)
+                                //       and the one before a movie (FE_movieFade);
+                                //       UI_OpenInterface clears it
     u8  bUnread;                // 0x48  cleared by UI_vInitModule; nothing else uses it
     u8  bHideMenuGolfer;        // 0x49  set with bButtonsBlocked: the menu golfer is not drawn
                                 //       (FEgolferanim.c FE_IsGolferRenderAllowed)
@@ -100,21 +103,22 @@ LAYOUT_ASSERT(UIState, 0x4C);
 
 extern UIState gUIState;
 
-// The loading screen and its bar of eight tiles (gUILoadingScreen, 0x38 bytes): uiProcessPolygon.c
-// UI_InitLoadingBar sets it up and UI_DrawLoadingScreenAndProgressBar steps it; FE_Manager.c clears
-// bRunning and pPicture.
+#define UILOADINGBAR_NUM_TILES 8
+
+// The loading screen and its progress bar (uiProcessPolygon.c).
 typedef struct UILoadingScreen {
-    s32 nUnread;                // 0x00  set to 0 by UI_InitLoadingBar; nothing reads it
+    s32 nUnread;                // 0x00  only ever 0
     f32 fNextTile;              // 0x04  when fElapsed passes it the next tile is shown and it moves
                                 //       on by fTileSecs (it starts at fTileSecs)
     f32 fNextRedraw;            // 0x08  until a tile is due the screen is redrawn only when
                                 //       fElapsed passes it, which moves it on 2 seconds
-    f32 fTileSecs;              // 0x0C  seconds per tile: (4.83 * nNumPlayers + 3.1) / 8
+    f32 fTileSecs;              // 0x0C  seconds per tile
     f32 fElapsed;               // 0x10  seconds since it was set up
-    s32 nNumPlayers;            // 0x14  the number of players in game type 4, else 0
+    s32 nNumPlayers;            // 0x14  the players when it is for the set-up of a round, else 0
     u8  bRunning;               // 0x18  set up and running (UI_InitLoadingBar does nothing while set)
     u8  unk19[0x1C - 0x19];
-    s32 nLastTile;              // 0x1C  the last tile shown (-1: none yet; up to 8)
+    s32 nLastTile;              // 0x1C  the last tile shown, -1 for none yet; it can go past the last
+                                //       of the tiles, which are then all shown
     u64 uLastTime;              // 0x20  TI_sRead's clock when it was set up, then at the last step
     u64 uTime;                  // 0x28  TI_sRead's clock at this step
     struct LLPict* pPicture;    // 0x30  the loading picture, decoded from the 'load' object
@@ -137,8 +141,7 @@ void UI_InitLoadingBar(void);
 void UI_DrawLoadingScreenAndProgressBar(UI_LoadScreen_state state);
 void UI_FreeLoadingPicture(void);
 
-// A corner of a quad uiProcessPolygon.c UIPoly_UnpackVertex turns into draw arrays (uiArc.c builds
-// them too).
+// A corner of a polygon or of an arc's segment.
 typedef struct FEVertex {
     f32 fU;                     // 0x00  texture coordinates
     f32 fV;                     // 0x04
@@ -149,35 +152,36 @@ typedef struct FEVertex {
 } FEVertex;
 LAYOUT_ASSERT(FEVertex, 0x18);
 
-// A textured quad of the front end that uiProcessPolygon.c UIPoly_ProcessMessage takes messages
-// for.
+// A polygon on a menu UI screen (uiProcessPolygon.c), as the screen's file holds it.
 typedef struct FEQuad {
-    s16 nEntry;                 // 0x00  } its UI file entry: entry nEntry of table nTable (-1:
-    s16 nTable;                 // 0x02  } none, untextured); message 5 sets them
-    s16 nColour;                // 0x04  its colour in the front end's colour table (-1: none)
+    s16 nEntry;                 // 0x00  } its texture or picture: entry nEntry of the UI file's table
+    s16 nTable;                 // 0x02  } nTable (-1: none)
+    s16 nColor;                 // 0x04  an entry of the front end's color table, or -1: its corners' colors
     u8  unk6[0x8 - 0x6];
-    s16 nFlags;                 // 0x08  bit 0: a texture keeps the corners' colours (UIPoly_Draw)
-    s16 nBankOffset;            // 0x0A  passed to UI_LoadEntryPicture / UI_ReleaseEntryPicture,
-                                //       which ignore it
-    FEVertex aVtx[4];           // 0x0C  the corners (UIPoly_Draw draws them)
+    s16 uFlags;                 // 0x08  FEQUAD_*
+    s16 nBankOffset;            // 0x0A  unlike an arc's, not used to pick its texture
+    FEVertex aVerts[4];         // 0x0C  in order around it
 } FEQuad;
 
-// A message argument of UIPoly_ProcessMessage: a number or a float, by message.
-typedef union FEMsgArg {
-    s32 n;
-    f32 f;
-} FEMsgArg;
+// FEQuad.uFlags
+#define FEQUAD_KEEP_COLORS 0x1  // a texture takes its corners' colors; without it, only their alpha
+
+// What a screen's script can send a polygon (UIPoly_ProcessMessage).
+typedef enum UIPolyMessage {
+    UIPOLY_SET_POSITION = 0,        // a corner, then x, y, z
+    UIPOLY_SET_TEXTURE_COORDS = 1,  // a corner, then u, v
+    UIPOLY_SET_COLOR = 2,           // a corner or UIPOLY_ALL_CORNERS, then red, green, blue
+    UIPOLY_SET_ALPHA = 3,           // a corner or UIPOLY_ALL_CORNERS, then alpha
+    UIPOLY_SET_ENTRY = 5,           // a table and an entry, or both in one number (the table in the high
+                                    // half); a first value of -1 changes nothing
+    UIPOLY_IGNORED_6 = 6,
+} UIPolyMessage;
+#define UIPOLY_ALL_CORNERS (-1)
 
 void FE_InitGolferTextures(void);  // FEgolferanim.c (FE_Manager.c, uiProcessInterface.c call it)
 
-// uiProcessPolygon.c: the quads' message handler (the studio's handler 0, uiProcessInterface.c
-// UI_OpenInterface).
-void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs);
-
-// Four floats each, set by uiProcessPolygon.c UIPoly_Draw: UIPoly_TintVertex tints a vertex colour to
-// gpUIPolyColourMul * (colour + gpUIPolyColourAdd).
-extern f32* gpUIPolyColourMul;
-extern f32* gpUIPolyColourAdd;
+// uiProcessPolygon.c: the polygons' message handler (UI_PLUGIN_POLYGON).
+void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
 // A value handed back to the UI as a hint a few frames later (gUIDelayedHint, 0xC bytes): front-end
 // message 53 (GM_vMCfunction) and round command 84 (GM_vIG_MCfunction) set it, uiProcessInterface.c
@@ -205,8 +209,8 @@ typedef struct UITxf2BankState {
 LAYOUT_ASSERT(UITxf2BankState, 0x8);
 
 extern UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
-// One word per gUITxf2BankState entry: nonzero sets that entry's bUnreadMarkedOnExit (and clears its bUnread)
-// when the front end is shut down in game type 3 (uiProcessInterface.c UI_CloseInterface).
+// Per bank: nonzero sets its bUnreadMarkedOnExit and clears its bUnread as the menus close
+// (uiProcessInterface.c UI_CloseInterface). Nothing sets one.
 extern u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
@@ -266,8 +270,6 @@ typedef struct FEBio {
     char szBiography[0x160];    // 0x098  up to five lines, split at '\n'
 } FEBio;
 LAYOUT_ASSERT(FEBio, 0x1F8);
-
-extern s32 gStartUnlockedGolfers[16];  // the golfers unlocked from the start (GM_vIsGolferUnlockedByDefault)
 
 #define FE_NUM_BIOS 29
 extern FEBio* gpFEBios;           // a copy of the 'BIO ' stream object's data (FE_CharBios_LoadBIOfromStream)
@@ -366,6 +368,7 @@ LAYOUT_ASSERT(CrAPAsset, 0x118);
 
 // CrAPAsset.nLockKind: how an asset is unlocked.
 enum {
+    CRAP_LOCK_EASBIO_LEVEL = 12,    // by EA Sports Bio level nLock (EASBio_GetGameLevel)
     CRAP_LOCK_RTE_AWARD = 17    // by real-time event award nLock
 };
 
@@ -409,8 +412,8 @@ extern s32* gpCrAPUnreadSubcategories;
 extern s32* gpCrAPUnreadEntryCounts;
 extern s32* gpCrAPUnreadSubcategoryCounts; // 24 entries (FE_CrAP_ResetLastCategoryTables sets them to -1)
 extern SwapField gCrAPAssetSwapFields[20]; // an asset's byte-swap layout (CrAPAssetsByteSwap)
-extern char gCrAPSponsorNames[16][32]; // the 16 sponsors' brand names ("adidas", "Callaway Golf"...;
-                                     // FE_CrAP_GetSponsorName)
+extern char gCrAPSponsorNames[CRAP_NUM_SPONSORS][32]; // the sponsors' brand names ("adidas",
+                                     // "Callaway Golf"...; FE_CrAP_GetSponsorName)
 extern char gCrAPLogoSetNames[11][32]; // the skin sets a logo can go on ("ushirtlogof",
                                      // "uhatlogof", "uarmtattool"...; sTurnOnLogo)
 extern s32 gCrAPReplacedAsset;       // } an asset to put on and one to take off when
@@ -502,15 +505,6 @@ void FE_MakeCameoMoviePath(char* pName, char* pPath);   // "data/movies/cameos/<
 // A movie's skip test for LLVideo.c's LLVideo_PlayFile (whose arguments it ignores): any button.
 u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
-// uiProcessPolygon.c: the texture bank loaded from FETextureMgr.c's 'txf2' copy
-// (UI_LoadLoadingBarTexture), its slot and its first texture.
-// a bank's first texture
-struct TX_STextureGroupTexture* UI_GetTexBankFirstTexture(struct TX_STextureGroup* pBank);
-extern int gUILoadingBarBankSlot;                // the bank's slot
-extern struct TX_STextureGroup* gpUILoadingBarBank;
-extern struct TX_STextureGroupTexture* gpUILoadingBarTexture;
-extern f32 gUILoadingBarTilePos[8][2];          // eight x, y points UI_InitLoadingBarTilePos sets,
-                                                // UI_DrawLoadingBarTile reads
 void FE_CrAP_TurnOnPart(s16 nPart, int b, int i);    // FE_CrAPDB.c
 int  FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n);  // FE_CrAPDB.c: the profile's assets whose sponsorID is n
 s32  FE_CrAP_CollectSponsorshipItems(void);          // FE_CrAPDB.c: fill gpCrAPSponsorshipItems; how many
@@ -673,7 +667,7 @@ u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogoPixels, int width, int height);
 
 // ---- the career calendar's day-details popups (FE_CalendarPopups.c) ---------------------------
 
-// Rows 3 to 8 of the popup CareerCalendar.nPopupType names (CALENDAR_POPUP_*, game.h), for the
+// Rows 3 to 8 of the popup CalendarState_t.nPopupType names (CALENDAR_POPUP_*, game.h), for the
 // calendar drivers' row functions (FE_Calendar.c).
 void PGATourPopup_GetRow_EventInProgress(int nRow, char* szTitle, char* szText);
 void PGATourPopup_GetRow_EventResults(int nRow, char* szTitle, char* szText);
@@ -690,22 +684,23 @@ void TrophyRoom_GetRTEAwardStatus(MsgArg* pArgs, MsgArg* pResult);
 
 // ---- the UI's polygon element, loading screen and start-up movies (uiProcessPolygon.c) -------
 
-extern u8 gbUIFirstMenuDraw;       // UI_ClearFirstMenuDraw clears it; the front end's shutdown in game type 3
-                                // sets it (uiProcessInterface.c UI_CloseInterface)
+extern u8 gbUIFirstMenuDraw;       // the menus have not been drawn yet
 void UI_ClearFirstMenuDraw(void);
 void UI_PlayStartUpMovies(void);
-void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32* pScale, f32* pAdd);
-void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1);
-void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nUnused1);
-void UI_InitLoadingBarTilePos(void);
+void UIPoly_UnpackVertex(FEVertex* pVertex, f32* pPosition, f32* pTexCoords, f32* pColor, f32* pColorScale,
+                         f32* pColorAdd);
+void UI_LoadEntryPicture(s16 nTable, s16 nEntry, s16 nBankOffset, int nUnused0, int nUnused1);
+void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nBankOffset, int nUnused0, int nUnused1);
+void UI_InitLoadingBarTilePositions(void);
 void UI_FreeLoadingBarTexture(void);
 void UI_ShowLoadingScreen(void);
 void UI_ShowDemoLoadingScreen(void);
-void UI_OnFrontEndStart(void);
+void UI_OnFrontEndStart_Empty(void);
 void UI_FreeTxf2BankPixels(void);
-void UI_RestoreAfterMovie(void);
+void UI_AfterMovie_Empty(void);
 f32  UI_GetDrawDepth(void);
-void UI_GetPictureUVScale(f32* pOut, struct LLPict* pPict);
+void UI_GetPictureUVScale(f32* pScale, struct LLPict* pPict);
+struct TX_STextureGroupTexture* UI_GetTexBankFirstTexture(struct TX_STextureGroup* pBank);
 
 // CalendarScreen.c
 void Calendar_FillCell(MsgArg* pArgs, MsgArg* pResult);
@@ -826,7 +821,7 @@ void PGASchedule_Build(MsgArg* pArgs, MsgArg* pResult);
 void PGATourMsg_GetLastEventLine(MsgArg* pArgs, MsgArg* pResult);
 void PGATourMsg_IsSeasonOver(MsgArg* pArgs, MsgArg* pResult);
 void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult);
-void PGADriver_ShowCalendar_AdvanceSeason(void);
+void PGADriver_ShowCalendar_AdvanceSeason(MsgArg* pArgs, MsgArg* pResult);
 void PGATourMsg_GetTestText(MsgArg* pArgs, MsgArg* pResult);
 void GM_vFEMessage560_Return25(MsgArg* pArgs, MsgArg* pResult);
 void PGASponsor_SignNext(MsgArg* pArgs, MsgArg* pResult);

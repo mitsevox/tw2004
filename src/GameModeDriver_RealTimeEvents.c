@@ -355,7 +355,7 @@ static s32 GameModeDriverRTE_GetYearIndex(void) {
 u16 GM_RealtimeMode_GetStartDate(s32 eventID) {
     CalendarEntry_t* pEntry = GameModeDriverRTE_GetCalData(eventID);
     if (pEntry == NULL) {
-        return 0xFFFF;
+        return CALENDARDATE_INVALID;
     }
     return pEntry->aDates[GameModeDriverRTE_GetYearIndex()];
 }

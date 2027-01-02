@@ -1049,7 +1049,7 @@ u8 GM_RenderBallTarget(int nPlayer) {
 }
 
 // When play starts (GO_vInitIG): if no save profile is active and player 1 is human, save profile 0
-// is set up afresh as "USER1" (SaveProfile_InitSlot). The loop before it does nothing (see inside).
+// is set up afresh as "USER1" (UserInfo_InitSlot). The loop before it does nothing (see inside).
 void GM_SetupDefaultProfile(void) {
     int i;
     u8  bDead = 0;
@@ -1058,7 +1058,7 @@ void GM_SetupDefaultProfile(void) {
         // bDead is always 0 here, so this loop does nothing.
         for (i = 0; i < 18; i++) {
             if (bDead) {
-                SaveProfile_InitSlot(i);
+                UserInfo_InitSlot(i);
             }
         }
     }
@@ -1069,7 +1069,7 @@ void GM_SetupDefaultProfile(void) {
         }
     }
     if (!bAny && !PLR_IsAIPlayer(0)) {
-        SaveProfile_InitSlot(0);
+        UserInfo_InitSlot(0);
     }
 }
 

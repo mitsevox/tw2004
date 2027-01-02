@@ -661,10 +661,10 @@ static void GM_vClosePauseMenu(MsgArg* pArgs, MsgArg* pResult) {
     HoleLoader_ResetQueueNextHole();
 }
 
-// Message 9: pause: notes whether the scorecard was down (gbPausedWithoutScoreCard), pauses the
+// Message 9: pause: notes whether the scorecard was down (gbUnreadPausedWithoutScoreCard), pauses the
 // sound and opens the pause menu.
 static void GM_vPauseGame(MsgArg* pArgs, MsgArg* pResult) {
-    gbPausedWithoutScoreCard = GUI_ScoreCardUp() == 0;
+    gbUnreadPausedWithoutScoreCard = GUI_ScoreCardUp() == 0;
     Gaud_Pause(1);
     GUI_OpenPauseMenu();
 }
@@ -1431,7 +1431,7 @@ static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The space a replay save still needs on the card in port pArgs[0], slot pArgs[1] (command 76): the
-// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType(2))
+// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType)
 // and their memory-required one asked (MC_CallActionFnMemoryRequired).
 static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
     CardPos pos;
@@ -1439,7 +1439,7 @@ static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
     MC_ConnectCard(pos.nPort, pos.nSlot);
-    MC_SetCurrentFileType(2);
+    MC_SetCurrentFileType(MC_FILETYPE_REPLAY);
     pResult->i = MC_CallActionFnMemoryRequired(&pos);
     MC_Disconnect();
 }
@@ -1729,7 +1729,7 @@ static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
     MC_ConnectCard(pos.nPort, pos.nSlot);
-    MC_SetCurrentFileType(2);
+    MC_SetCurrentFileType(MC_FILETYPE_REPLAY);
     pResult->i = MC_CallActionFnMemoryRequired(&pos);
     MC_Disconnect();
 }

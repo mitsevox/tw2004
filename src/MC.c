@@ -31,11 +31,12 @@ static s32 fn_800A2740(MCCardPos* pPos);
 
 u32 gDynRenderGXPrimitives[4] = {GX_TRIANGLESTRIP, GX_TRIANGLEFAN, 0, GX_LINESTRIP};
 
-MCOpSet gMCFileTypeOps[4] = {
+MCOpSet gMCFileTypeOps[MC_NUM_FILETYPES] = {
     {{MC_SaveOptions, MC_LoadOptions, (MCOp)fn_800A1758, fn_800A2630, MC_MemoryRequiredForOptions}},
     {{MC_SaveUser, (MCOp)MC_LoadUser, MC_GetNumUser, fn_800A26A0, fn_800A270C}},
     {{MC_SaveReplay, MC_LoadReplay, fn_800A09EC, fn_800A2668, fn_800A2740}},
-    {{(MCOp)fn_801251EC, NULL, (MCOp)fn_80125118, (MCOp)fn_8012555C, (MCOp)fn_801255C4}},
+    {{(MCOp)EASBio_MCSaveFile, NULL, (MCOp)EASBio_MCFileExists, (MCOp)EASBio_MCIsDataCorrupt,
+      (MCOp)EASBio_MCMemoryRequired}},
 };
 
 MCCardState gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
@@ -266,7 +267,8 @@ s32 MC_SaveOptions(MCCardPos* pPos) {
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
-        if (gMCCards[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
+        if (gMCCards[nPort][nSlot].nFreeBlocks
+            < MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS)) {
             return MC_ERR_INSSPACE;
         }
         nResult = MC_CreateDirectory(nPort, nSlot, MC_DIR_NAME, 0);
@@ -385,7 +387,8 @@ s32 MC_SaveReplay(MCCardPos* pPos) {
     bNewFile = 0;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
         bNewFile = 1;
-        if (gMCCards[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
+        if (gMCCards[nPort][nSlot].nFreeBlocks
+            < MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS)) {
             return MC_ERR_INSSPACE;
         }
         nResult = MC_SaveOptions(pPos);
@@ -682,7 +685,8 @@ s32 MC_SaveUser(MCCardPos* pPos) {
     bNewFile = 0;
     if (MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME) != 0) {
         bNewFile = 1;
-        if (gMCCards[nPort][nSlot].nFreeBlocks < MC_BlocksNeededForSave(nPort, nSlot, 0, 0)) {
+        if (gMCCards[nPort][nSlot].nFreeBlocks
+            < MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS)) {
             return MC_ERR_INSSPACE;
         }
         nResult = MC_SaveOptions(pPos);
@@ -1298,19 +1302,18 @@ static s32 fn_800A26A0(MCCardPos* pPos) {
     return fn_8009EE28(pPos->nPort, pPos->nSlot) == MC_ERR_BADDATA;
 }
 
-// Op 4 of this file's gMCFileTypeOps, one per save kind: the blocks save kind 0 (options), 1 (user)
-// or 2 (replay) needs on the card (MC_BlocksNeededForSave's last argument);
+// Op 4 of this file's gMCFileTypeOps, one per save kind: the blocks that kind of save needs on the card.
 // MC_CallActionFnMemoryRequired hands it to startUp.c.
 static s32 MC_MemoryRequiredForOptions(MCCardPos* pPos) {
-    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, 0);
+    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, MC_FILETYPE_OPTIONS);
 }
 
 static s32 fn_800A270C(MCCardPos* pPos) {
-    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, 1);
+    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, MC_FILETYPE_USER);
 }
 
 static s32 fn_800A2740(MCCardPos* pPos) {
-    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, 2);
+    return MC_BlocksNeededForSave(pPos->nPort, pPos->nSlot, 0, MC_FILETYPE_REPLAY);
 }
 
 void MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax) {
@@ -1327,7 +1330,7 @@ void MC_ConvertWideCharToChar(const u16* szSrc, char* szDst, s32 nMax) {
     *szDst = 0;
 }
 
-void fn_800A27BC(const char* szSrc, u16* szDst, s32 nMax) {
+void MC_ConvertCharToWideChar(const char* szSrc, u16* szDst, s32 nMax) {
     while (*szSrc != 0 && nMax > 1) {
         *szDst = *szSrc;
         szSrc++;

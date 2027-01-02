@@ -1360,11 +1360,10 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     return n;
 }
 
-// The profile's completion score: a point for each ladder
-// event and each PGA TOUR tournament won; half a point for a TOUR card, for each challenge group
-// with a medal, each of the first 23 awards, each of the 75 par-5 holes eagled
-// (UserInfo_GetPar5EagleStat), and 14 golfers and 6 courses unlocked (the lists
-// gStartLockedGolfers, gStartLockedCourses); plus the bonus progress below.
+// The profile's completion score: a point for each ladder event and each PGA TOUR tournament won; half
+// a point for a TOUR card, for each challenge group with a medal, each of the first 23 awards, each of
+// the 75 par-5 holes eagled (UserInfo_GetPar5EagleStat), and each golfer and course unlocked that a new
+// profile lacks (gStartLockedGolfers, gStartLockedCourses); plus the bonus progress below.
 f32 GM_GetGameProgress(SaveProfile* pProfile) {
     f32 f = 0.0f;
     int i;
@@ -1376,12 +1375,12 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
     if (pProfile->nTourCardLevel >= 1) {
         f += 0.5f;
     }
-    for (i = 0; i < 29; i++) {
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (pProfile->aMedal[i] != CHALLENGE_MEDAL_NONE) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 31; i++) {
+    for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (pProfile->aTourWins[i].award.bWon) {
             f += 1.0f;
         }
@@ -1396,12 +1395,12 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 14; i++) {
+    for (i = 0; i < NUM_START_LOCKED_GOLFERS; i++) {
         if (pProfile->aGolferUnlocked[gStartLockedGolfers[i]]) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < NUM_START_LOCKED_COURSES; i++) {
         if (pProfile->aCourseUnlocked[gStartLockedCourses[i]]) {
             f += 0.5f;
         }
@@ -1420,7 +1419,7 @@ f32 GM_GetBonusProgress(SaveProfile* pProfile) {
             f += 1.0f;
         }
     }
-    for (i = 23; i < 39; i++) {
+    for (i = 23; i < SAVE_NUM_AWARDS; i++) {
         if (pProfile->aAward[i].bWon) {
             f += 0.5f;
         }
