@@ -489,7 +489,7 @@ LAYOUT_ASSERT(CharSlider_PairedTo_t, 0x8);
 
 // A bone a slider scales.
 typedef struct CharSlider_BoneDef_t {
-    u64  uId;                   // 0x00  Bone.uId
+    u64  uId;                   // 0x00  TBone.uId
     f32  fMinScale;             // 0x08  the scale at the range's start
     f32  fMaxScale;             // 0x0C  and at its end
     u32  uAxes;                 // 0x10  SKEL_SCALE_*
@@ -707,7 +707,7 @@ extern CharSkinSet* gClubSkinSets[2];   // what Character_CreateClubSkinSet make
                                         // Character_FreeClubSkinSets frees them)
 
 // ---- a skin's default pose, its pose's morph weights, freeing it (SkinUtil.c) ----
-void  SKN_InitDefaultPose(Skin* pSkin, CharModel* pSkeleton, int skelOffset, int skelOffsetStart);
+void  SKN_InitDefaultPose(Skin* pSkin, TSkeleton* pSkeleton, int skelOffset, int skelOffsetStart);
 void  SKN_ApplyPoseMorphWeights(Skin* pSkin, TSkeletonState* pPose);
 void  SKN_Free(Skin* pSKN);
 void  SKN_FreeDescChannelData(SkinDesc* pDesc);
@@ -770,7 +770,7 @@ s32   SkinPart_FindSetVariant(Skin* pSkin, int nSet, u64 uId);
 s32   SkinPart_FindSetVariantByName(Skin* pSkin, int nSet, const char* pName);
 s32   SkinPart_FindSetOption(Skin* pSkin, int nSet, int nVariant, u64 uId);
 void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
-                                                    CharModel* pModel, Skin* pSkin, int numSliders,
+                                                    TSkeleton* pModel, Skin* pSkin, int numSliders,
                                                     s8* sliderValues, struct TSKABlendData* pNode);
 void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
 CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);

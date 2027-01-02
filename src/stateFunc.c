@@ -711,7 +711,7 @@ static void STATEFUNC_ReplaySwingInit(int nPlayer) {
                                            CHARANIM_HOLD_END, ANIMTIME_NOW,
                                            ANIMTIME_HALFWAY_TO_HIT, ANIMTIME_END, 0.0f, ANIMTIME_END);
         }
-        SKEL_SetIKSolutionWeight(gPlayers[nPlayer].pCharacterAnim->pModel->pSkel, 1.0f);
+        SKEL_SetIKSolutionWeight(gPlayers[nPlayer].pCharacterAnim->pModel->pIKSkeleton, 1.0f);
     }
     SW_vUIBlurReset(nPlayer);
     if (gPlayers[nPlayer].ball.nLie == 0) {
@@ -748,13 +748,13 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
         Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, SKATAG_BALL_HIT)
                 < gPlayers[nPlayer].pCharacterAnim->anim.fTime) {
         if (gSession.bReplay) {
-            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pSkel);
+            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pIKSkeleton);
             SW_vImpact(nPlayer);
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else if (GolfCamera_NumCompletedReplayCams(pV) >= GolfCamera_HowManyReplaySwings(pV)) {
             EVENT_Trigger(nPlayer, 0xA, &gPlayers[nPlayer].ball, 1);
             GolfCamera_Choose3ScreenCam(pV, nPlayer);
-            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pSkel);
+            SKEL_RelaxIK(gPlayers[nPlayer].pCharacterAnim->pModel->pIKSkeleton);
             SW_vImpact(nPlayer);
             GOLFERSTATE_Switch(GS_SIMULATE, nPlayer);
         } else {
@@ -1747,7 +1747,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     if (Character_IsHoldingBall(gPlayers[nPlayer].pCharacterAnim)) {
         pBall = &gPlayers[nPlayer].ball;
         vec4flt_Copy3(
-                gPlayers[nPlayer].pCharacterAnim->pModel->pMatrices[CharModel_GetBoneIndex(
+                gPlayers[nPlayer].pCharacterAnim->pModel->pMatrices[SKEL_GetBoneIDIndex(
                              gPlayers[nPlayer].pCharacterAnim->pModel,
                                                                               SKEL_BONE_GBALL1)][3],
                       gPlayers[nPlayer].ball.vPos);

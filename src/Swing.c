@@ -473,8 +473,8 @@ static u8 SW_vStateBackSwing(int nPlayer) {
     pObj        = p->pCharacterAnim;
     pSw         = &p->swing;
     nController = p->Controller;
-    if (pObj->pModel->pSkel != NULL) {
-        pObj->pModel->pSkel->nShoulderFrames = 4;
+    if (pObj->pModel->pIKSkeleton != NULL) {
+        pObj->pModel->pIKSkeleton->nShoulderFrames = 4;
     }
     if (pObj->pBlend != NULL) {
         pObj->fBackswing = pObj->pBlend->fSwingArcFraction;
@@ -645,8 +645,8 @@ static u8 SW_vStateBackSwingFigit(int nPlayer) {
     pObj        = p->pCharacterAnim;
     pSw         = &p->swing;
     nController = p->Controller;
-    if (pObj->pModel->pSkel != NULL) {
-        pObj->pModel->pSkel->nShoulderFrames = 4;
+    if (pObj->pModel->pIKSkeleton != NULL) {
+        pObj->pModel->pIKSkeleton->nShoulderFrames = 4;
     }
     pPad   = SW_vGetStickInfo(nPlayer, nController);
     nX     = SW_vGetStickX(nPlayer, pPad);
@@ -702,8 +702,8 @@ static u8 SW_vStateDownSwing(int nPlayer) {
     pSw         = &p->swing;
     pObj        = p->pCharacterAnim;
     nController = p->Controller;
-    if (pObj->pModel->pSkel != NULL) {
-        pObj->pModel->pSkel->nShoulderFrames = 4;
+    if (pObj->pModel->pIKSkeleton != NULL) {
+        pObj->pModel->pIKSkeleton->nShoulderFrames = 4;
     }
     if (!PLR_IsAIController(nController) && GM_GetModeType() != GM_Replay_mode) {
         int nDX, nDY;
@@ -722,7 +722,7 @@ static u8 SW_vStateDownSwing(int nPlayer) {
         }
     }
     if (pObj->nClampTag < 0) {
-        SKEL_RelaxIK(pObj->pModel->pSkel);
+        SKEL_RelaxIK(pObj->pModel->pIKSkeleton);
         gPlayers[nPlayer].swing.nState = 5;
         SW_vImpact(nPlayer);
         if (!PLR_IsAIController(nController) && gSession.bReplay == 0) {
@@ -837,8 +837,8 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
     f32        v8[4];
     Character*   pObj = gPlayers[nPlayer].pCharacterAnim;
     SwingData* pSw  = &gPlayers[nPlayer].swing;
-    int        nHead = CharModel_GetBoneIndex(pObj->pModel, 0x53);
-    int        nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
+    int        nHead = SKEL_GetBoneIDIndex(pObj->pModel, 0x53);
+    int        nGrip = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     f32        f;                  // the head's move, then the blend step
     f32        fLen;
     int        k;
@@ -904,7 +904,7 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // lessons mode (11), with the stick hard left (8) or right (9).
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pCharacterAnim;
-    int        nBone = CharModel_GetBoneIndex(pObj->pModel, 0x53);
+    int        nBone = SKEL_GetBoneIDIndex(pObj->pModel, 0x53);
     SwingData* pSw;
     int        nStickX;
     u8*        pPad;
@@ -1015,7 +1015,7 @@ void SW_vUIRender3D(int nPlayer) {
     pSw   = &gPlayers[nPlayer].swing;
     pObj  = gPlayers[nPlayer].pCharacterAnim;
     nView = gPlayers[nPlayer].viewControllerID[0];
-    nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
+    nGrip = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (PLR_IsAIPlayer(nPlayer)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
         if (GM_GetCurrentLesson() != 8) {
@@ -1106,9 +1106,9 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     f32 fDelta;
     f32 fRate;
     f32 vRot[3];
-    CharModel_GetBoneIndexMapped(pObj->pModel, 0x24);
-    CharModel_GetBoneIndexMapped(pObj->pModel, 0x11);
-    CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
+    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, 0x24);
+    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, 0x11);
+    SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (pObj->nTargetState == CHARANIM_BACKSWING) {
         fAmount = (pObj->anim.fTime - pSw->fTimeSwingStart) / (pSw->fTimeSwingTop - pSw->fTimeSwingStart);
         fAmount *= fAmount;

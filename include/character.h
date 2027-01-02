@@ -16,9 +16,9 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
 #define ANIMLIB_NO_KEY_CLIPS  0x2       // none for the key
 
 // A link of an IK chain: one bone.
-typedef struct IKLink {
+typedef struct TIKBone {
     u8   uFlags;                // 0x00  bit 1: qKeptRot and vKeptOffset are set (SKEL_InitIKChain)
-    u8   nBone;                 // 0x01  the model's bone index (CharModel_GetBoneIndexMapped)
+    u8   nBone;                 // 0x01  the model's bone index (SKEL_GetBoneIDSwapIfLefty)
     u8   unk2[2];
     f32  fTurnShare;            // 0x04  the share of each turn toward the target it takes
                                 //       (SKEL_ItterateIKChain); only links above 0 turn and are
@@ -34,40 +34,40 @@ typedef struct IKLink {
     f32  vKeptOffset[4];        // 0x48  }   SKEL_TransformIKChainFromBones poses it from these
     f32  vTurn[3];              // 0x58  the turn added up by SKEL_ItterateIKChain, as a vector (axis * angle)
     u8   unk64[0x78 - 0x64];
-} IKLink;
-LAYOUT_ASSERT(IKLink, 0x78);
+} TIKBone;
+LAYOUT_ASSERT(TIKBone, 0x78);
 
-// An IK chain of a skeleton (Skeleton.pChains).
-typedef struct IKChain {
+// An IK chain of a skeleton (TIKSkeleton.pChains).
+typedef struct TIKChain {
     s8   nLinks;                // 0x00
     u8   unk1[3];
-    IKLink* pLinks;             // 0x04
+    TIKBone* pLinks;            // 0x04
     f32  vEnd[4];               // 0x08  its last link's position
     s32  nMaxIterations;        // 0x18  } SKEL_SolveIKChain: at most this many iterations,
     f32  fTolerance;            // 0x1C  }   stopping once the miss is below this
-} IKChain;
-LAYOUT_ASSERT(IKChain, 0x20);
+} TIKChain;
+LAYOUT_ASSERT(TIKChain, 0x20);
 
-// An IK link's setup: what SKEL_CreateIKChain copies into an IKLink.
-typedef struct IKLinkDef {
-    s32  nBone;                 // 0x00  a bone id (CharModel_GetBoneIndexMapped gives its index)
-    f32  fTurnShare;            // 0x04  } copied to the IKLink's fields of the same names
+// An IK link's setup: what SKEL_CreateIKChain copies into a TIKBone.
+typedef struct TIKLinkParams {
+    s32  nBone;                 // 0x00  a bone id (SKEL_GetBoneIDSwapIfLefty gives its index)
+    f32  fTurnShare;            // 0x04  } copied to the TIKBone's fields of the same names
     s32  nLockedAxis;           // 0x08  }
     f32  fUnread1;              // 0x0C  }
     f32  fUnread2;              // 0x10  }
-} IKLinkDef;
-LAYOUT_ASSERT(IKLinkDef, 0x14);
+} TIKLinkParams;
+LAYOUT_ASSERT(TIKLinkParams, 0x14);
 
-// An IK chain's setup: what SKEL_CreateIKChain builds an IKChain from.
-typedef struct IKChainDef {
-    IKLinkDef* pLinks;          // 0x00
+// An IK chain's setup: what SKEL_CreateIKChain builds a TIKChain from.
+typedef struct TIKChainParams {
+    TIKLinkParams* pLinks;      // 0x00
     s32  nLinks;                // 0x04
-    s32  nMaxIterations;        // 0x08  } IKChain's nMaxIterations and fTolerance
+    s32  nMaxIterations;        // 0x08  } TIKChain's nMaxIterations and fTolerance
     f32  fTolerance;            // 0x0C  }
-} IKChainDef;
-LAYOUT_ASSERT(IKChainDef, 0x10);
+} TIKChainParams;
+LAYOUT_ASSERT(TIKChainParams, 0x10);
 
-// A bone's pose in a model (CharModel.pPoses, SkinModel.pPoses).
+// A bone's pose in a model (TSkeleton.pPoses, SkinModel.pPoses).
 typedef struct BonePose {
     f32  qRot[4];               // 0x00  its rotation (quaternion)
     f32  vPos[4];               // 0x10  its position (SKEL_TranslateIKChainY moves its y)
@@ -106,13 +106,13 @@ LAYOUT_ASSERT(SkelPose1, 0x114C);
 
 void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c: blends two poses' channels
 
-// A character's skeleton data (CharModel.pSkel; the SKEL_ functions take it): its IK chains and how
+// A character's skeleton data (TSkeleton.pIKSkeleton; the SKEL_ functions take it): its IK chains and how
 // strongly their solution is applied (the IK weight, 0..1).
-typedef struct Skeleton {
+typedef struct TIKSkeleton {
     s32  nUnread;               // 0x0000  set to 0 by SKEL_CreateIKSkeleton; not read
     s32  nChains;               // 0x0004
-    IKChainDef* pDefs;          // 0x0008  the chains' setups (CharModelDefs.pDefs)
-    IKChain* pChains;           // 0x000C
+    TIKChainParams* pUnreadChainParams; // 0x0008  the chains' setups (TIKInit.pChainParams)
+    TIKChain* pChains;          // 0x000C
     u32  aIKBones[4];           // 0x0010  a bit per bone (128) the IK turns (SKEL_InitIKChain sets
                                 //         them, SKEL_ResetIKChain clears them)
     f32  (*pIKRots)[4];         // 0x0020  the IK rotation (quaternion) per bone
@@ -150,13 +150,13 @@ typedef struct Skeleton {
     u8   aUnreadArmBones[4];    // 0x1108  the indexes of bones 0x24, 0x25, 0x11 and 0x12
                                 //         (SKEL_CreateIKSkeleton); not read
     u8   unk110C[0x112C - 0x110C];
-    s32  nIKClubClass;          // 0x112C  } the character's club class and clip key the IK was
-    s32  nIKClipKey;            // 0x1130  }   set up for (Character_SetupForShot; -1 at first);
+    s32  nUnreadClubClass;      // 0x112C  } the character's club class and clip key the IK was
+    s32  nUnreadClipKey;        // 0x1130  }   set up for (Character_SetupForShot; -1 at first);
                                 //         not read
-} Skeleton;
+} TIKSkeleton;
 
-// A bone of a character's model (CharModel.pBones).
-typedef struct Bone {
+// A bone of a character's model (TSkeleton.pBones).
+typedef struct TBone {
     u64  uId;                   // 0x00  SKEL_GetBoneIDFromNameID finds a bone by it
     s8   nParent;               // 0x08  its parent bone (DynChain_Create walks a chain down by it)
     u8   unk9[3];
@@ -164,10 +164,10 @@ typedef struct Bone {
     f32  vLocalPos[4];          // 0x1C  relative to its parent; the root bone's is the character's position
                                 //       (Character_SetPosition)
     u8   unk2C[0x30 - 0x2C];
-} Bone;
-LAYOUT_ASSERT(Bone, 0x30);
+} TBone;
+LAYOUT_ASSERT(TBone, 0x30);
 
-// A model's trouser chains, three to a leg, by the side of the leg they hang on: CharModel.apPantChains'
+// A model's trouser chains, three to a leg, by the side of the leg they hang on: TSkeleton.apPantChains'
 // order, and DynChain.nIndex.
 typedef enum DynChainPant {
     DYNCHAIN_PANT_RIGHT_BACK,
@@ -183,13 +183,13 @@ typedef enum DynChainPant {
 #define DYNCHAIN_FIRST_LEFT_SLEEVE  3
 
 #define SKEL_NUM_BONE_IDS  0x59     // the entries of gSkelBoneNames before its NULL
-#define SKEL_NO_BONE       0xFF     // the index CharModel_GetBoneIndex gives for a bone the model lacks
+#define SKEL_NO_BONE       0xFF     // the index SKEL_GetBoneIDIndex gives for a bone the model lacks
 
 // A character's model: its bones.
-typedef struct CharModel {
+typedef struct TSkeleton {
     s32       nBones;           // 0x000
-    Bone*     pBones;           // 0x004
-    f32     (*pMatrices)[4][4]; // 0x008  one per bone (CharModel_GetBoneIndex gives a bone's index); row 3 is its
+    TBone*    pBones;           // 0x004
+    f32     (*pMatrices)[4][4]; // 0x008  one per bone (SKEL_GetBoneIDIndex gives a bone's index); row 3 is its
                                 //        position
     f32       fLeftFootLen;     // 0x00C  } lengths Character_UpdateTestPoints sets points 0-3 out
     f32       fRightFootLen;    // 0x010  }   by along the leg bones' axes when the skin has no
@@ -198,11 +198,11 @@ typedef struct CharModel {
                                  //        }   rotation only where the first is set and its
     u32       aPosUpdateBits[4]; // 0x024  }   position only where the second is, then sets them all
     BonePose* pPoses;           // 0x034  one per bone; freed with the model
-    Skeleton* pSkel;            // 0x038
+    TIKSkeleton* pIKSkeleton;   // 0x038
     u8        aBone[SKEL_NUM_BONE_IDS];   // 0x03C  each bone id's index
-                                //        (CharModel_GetBoneIndex), or SKEL_NO_BONE;
+                                //        (SKEL_GetBoneIDIndex), or SKEL_NO_BONE;
                                 //        SKEL_GenerateBoneLookupTable fills it in by name
-    u8        aBone2[SKEL_NUM_BONE_IDS];  // 0x095  by bone index, the index CharModel_GetBoneIndexMapped
+    u8        aBone2[SKEL_NUM_BONE_IDS];  // 0x095  by bone index, the index SKEL_GetBoneIDSwapIfLefty
                                 //        gives while bLeftHanded is set
                                 //        (SKEL_GenerateLeftHandedTable: itself, or the other bone
                                 //        of a pair)
@@ -229,7 +229,7 @@ typedef struct CharModel {
     f32     (*pSkinMatrices)[4][4]; // 0x768  a matrix per bone, made from pWorld2Bone
                                     //        (SKEL_UpdateSkinningMatrix)
     s32       nSkinMatrices;    // 0x76C
-} CharModel;
+} TSkeleton;
 
 // ---- bones that swing on their own (DynChain.c) ----------------------------------------------
 
@@ -330,10 +330,10 @@ LAYOUT_ASSERT(DynChainVars_t, 0xC0);
 void  DynChain_Init(void);
 void  DynChain_InitIG_Empty(void);
 void  DynChain_Shutdown(void);
-DynChain* DynChain_Create(CharModel* pModel, int nBone, s32 nType, s32 nIndex);
+DynChain* DynChain_Create(TSkeleton* pModel, int nBone, s32 nType, s32 nIndex);
 void  DynChain_Destroy(DynChain* pChain);
-void  DynChain_Reset(DynChain* pChain, CharModel* pModel);
-void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
+void  DynChain_Reset(DynChain* pChain, TSkeleton* pModel);
+void  DynChain_Update(TSkeleton* pModel, DynChain* pChain, f32 fDelta);
 
 // The bone names, by bone id (the first is empty, and a NULL follows the last);
 // SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
@@ -343,7 +343,7 @@ void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
 // name into each bone it adds as the bone's uId.
 extern char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1];
 // Bone ids: indexes into gSkelBoneNames, named for their entry.
-typedef enum SkelBoneId {
+typedef enum ReferencedBoneID {
     SKEL_BONE_TAIL1 = 0xB,        // "tail1": a ponytail's first bone
     SKEL_BONE_RBICTWST = 0x12,    // "rbictwst": the right upper arm
     SKEL_BONE_LBICTWST = 0x25,    // "lbictwst": the left one
@@ -353,7 +353,7 @@ typedef enum SkelBoneId {
     SKEL_BONE_GBALL1 = 0x54,      // "GBall1": the ball in the golfer's hand
     SKEL_BONE_RBOOB = 0x57,       // "rboob"
     SKEL_BONE_LBOOB = 0x58        // "lboob"
-} SkelBoneId;
+} ReferencedBoneID;
 // Skeleton.c: the names of the club models' bones ("IGDriver", "IGputter", "IGiron3", "IGiron7",
 // "IGwedge"); SKEL_GenerateBoneLookupTable gives a model bone with one of them SKEL_BONE_IGDRIVER's index.
 extern char* gSkelClubBoneNames[5];
@@ -494,7 +494,7 @@ int  MtaLib_ApplyToPose(struct Character* pChar, struct MtaLib* pLib, SkelPose1*
 #define SKABLENDER_NUM_CHILDREN  2
 
 // The function a blender blends its children's poses into its own with (SKABlender_BlendLinear).
-typedef void (*SKABlendFn)(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+typedef void (*SKABlendFn)(TSKABlendData* pNode, TSkeleton* pModel, f32 fTime);
 
 // A node of a blend tree: what a character's skeleton, or its face, is playing and how the animations are
 // blended. The root is always a blender (Character.blend and morphBlend). Its pool gives a node only the
@@ -556,9 +556,9 @@ void SKABlender_AddBlenderData(struct Character* pChar, TSKABlendData* pNew, TSK
                                TSKABlendInfo* pInfo, SKABlendFn pfnBlend, int bFreeASAP);
 void SKAChannel_SetChannel(TSKABlendData* pNode, TSKABlendData* pNew, void* pAnim, f32 fWeight);
 void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeight);
-void SKABlender_Update(struct Character* pChar, TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+void SKABlender_Update(struct Character* pChar, TSKABlendData* pNode, TSkeleton* pModel, f32 fTime);
 f32  SKABlender_GetEndTime(TSKABlendData* pNode);
-void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+void SKABlender_BlendLinear(TSKABlendData* pNode, TSkeleton* pModel, f32 fTime);
 f32  SKABlender_GetTagTime(TSKABlendData* pNode, u64 tag);         // a tag's time in its clip, 0 none
 void SKABlender_ClampT1(TSKABlendData* pNode, struct TSKATime* pTime, f32 fTime);   // ends a tree early
 u8   SKABlender_IsNotSingleSKA(TSKABlendData* pNode);               // it does not play exactly one animation
@@ -685,17 +685,17 @@ void SKATime_SetTime(TSKATime* pTime, f32 fTime);               // fTime may be 
 void SKATime_SetTimeScale(TSKATime* pTime, f32 fTimeScale);     // char.c
 
 // What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
-// gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their
+// gIKInit, or gIKInitSplit in split screen; a table of 0x10-byte entries and their
 // count.
-typedef struct CharModelDefs {
-    IKChainDef* pDefs;          // 0x0  (SKEL_CreateIKSkeleton builds a chain from each)
-    s32   nDefs;                // 0x4
-} CharModelDefs;
+typedef struct TIKInit {
+    TIKChainParams* pChainParams;   // 0x0  (SKEL_CreateIKSkeleton builds a chain from each)
+    s32   nChains;              // 0x4
+} TIKInit;
 
-extern CharModelDefs gCharModelDefs;
-extern CharModelDefs gCharModelDefsSplit;
-extern IKChainDef gIKChainDefs[2];   // gCharModelDefs's chains
-extern IKChainDef gIKChainDefsSplit[2];   // gCharModelDefsSplit's chains
+extern TIKInit gIKInit;
+extern TIKInit gIKInitSplit;
+extern TIKChainParams gIKChainParams[2];       // gIKInit's chains
+extern TIKChainParams gIKChainParamsSplit[2];  // gIKInitSplit's chains
 
 // Per club class, an offset (x, y, z) Character_SetupForShot places the golfer by (0x4C bytes: one more
 // float follows the six).
@@ -819,7 +819,7 @@ typedef struct Character {
     s32   nMorphCurState;       // 0x030  }   (CharMorphState)
     s32   nSlot;                // 0x034  the animation slot it uses (skalib); the CrAP camera's shot names
                                 //        get an 'f' in front when it is 1
-    CharModel* pModel;          // 0x038
+    TSkeleton* pModel;          // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
     s32   nCourseLights;        // 0x040  entries in pCourseLights
     struct LightParams* pCourseLights; // 0x044  its lighting, by course (SKN_GetLightCourse); freed with
@@ -899,7 +899,7 @@ typedef struct Character {
     s32   nClubClass;           // 0x169C  the club class for clip lookups (Char_SetClip; 1 looks up as 0)
     s32   nClubHeadBone;        // 0x16A0  bone 0x53's index: the club head (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
-    s32   nWristBone;           // 0x16A8  bone 0x15's index, the right wrist (CharModel_GetBoneIndexMapped):
+    s32   nWristBone;           // 0x16A8  bone 0x15's index, the right wrist (SKEL_GetBoneIDSwapIfLefty):
                                 //         the grip bone's parent (Character_UpdateClubAttachment restores it after flag 0x4000)
     f32   qGripFromRoot[4];     // 0x16AC  } the grip bone's rotation and offset from the root while
     f32   vGripFromRoot[4];     // 0x16BC  } flag 0x4000 holds it (Character_UpdateClubAttachment)
@@ -1054,7 +1054,7 @@ void  AnimStream_SizeSlotClips(int nSlot);
 
 void  Character_InitBoneState(Character* pChar, TSkeletonState* pPose); // a pose from the body skin's
 void  Character_InitBoneStateBits(Character* pChar, TSkeletonState* pPose); // only its bit arrays
-void  Character_SetSkeleton(Character* pChar, CharModel* pModel);
+void  Character_SetSkeleton(Character* pChar, TSkeleton* pModel);
 u8    Character_IsGolfer(Character* pChar);
 void  Character_Free(Character* pChar);    // frees the character
 void  Character_SelectClub(Character* pChar, int n);
@@ -1088,43 +1088,43 @@ f32 (*Character_GetBoneMatrix(Character* pChar, int nBone))[4];  // a bone's mat
 u8    Character_IsLeftHanded(Character* pChar);    // the model's bLeftHanded
 int   Character_GetShadowClipResult(Character* pChar);    // nShadowClipResult
 int   Character_GetClipResult(Character* pChar);
-int   CharModel_GetBoneIndex(CharModel* pModel, int nBone);    // a bone's index
-int   CharModel_GetBoneIndexMapped(CharModel* pModel, int nBone);
+int   SKEL_GetBoneIDIndex(TSkeleton* pModel, int nBone);       // a bone's index
+int   SKEL_GetBoneIDSwapIfLefty(TSkeleton* pModel, int nBone);
 f32   SKA_GetTagTime(struct TSkeletonAnimation* pClip, u64 tag); // a tag's time (by its 64-bit id), 0 none
 // Plays a clip on the character: blended in from the current one, or (bNoBlend) from scratch.
 void  Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime);
 void  Quat_Copy(f32* pSrc, f32* pDst);            // copy a quaternion
-void  SKEL_SetIKSolutionWeight(Skeleton* pSkel, f32 f);
-void  SKEL_ResetIKSkeleton(Skeleton* pSkel);                                         // Skeleton.c
-void  SKEL_TranslateIKChainY(CharModel* pModel, IKChain* pChain, f32 f);   // Skeleton.c
-void  SKEL_SetExtraRightShoulderRotation(CharModel* pModel, f32* pRot);
-void  SKEL_RelaxIK(Skeleton* pSkel);
-void  SKEL_TransitionIK(Skeleton* pSkel, u8 b, f32 f);
-void  SKEL_ResetBoneScales(CharModel* pModel);
+void  SKEL_SetIKSolutionWeight(TIKSkeleton* pSkel, f32 f);
+void  SKEL_ResetIKSkeleton(TIKSkeleton* pSkel);                                         // Skeleton.c
+void  SKEL_TranslateIKChainY(TSkeleton* pModel, TIKChain* pChain, f32 f);   // Skeleton.c
+void  SKEL_SetExtraRightShoulderRotation(TSkeleton* pModel, f32* pRot);
+void  SKEL_RelaxIK(TIKSkeleton* pSkel);
+void  SKEL_TransitionIK(TIKSkeleton* pSkel, u8 b, f32 f);
+void  SKEL_ResetBoneScales(TSkeleton* pModel);
 #define SKEL_SCALE_X  1     // SKEL_ScaleBone's uAxes
 #define SKEL_SCALE_Z  2
 #define SKEL_SCALE_Y  4
-void  SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale);
+void  SKEL_ScaleBone(TSkeleton* pModel, int nBone, u32 uAxes, f32 fScale);
 void  SKEL_InitModule(void);
 void  SKEL_CloseModule(void);
-void  SKEL_Free(CharModel* pModel);
-int   SKEL_GetBoneIDFromNameID(CharModel* pModel, u64 uId);
-void  SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta);
-void  SKEL_SetSkinBonePoses(CharModel* pModel, void* p);
-void  SKEL_SetSkinningMatrices(CharModel* pModel, f32 (*pMatrices)[4][4], s32 nMatrices);
-void  SKEL_SetDefaultWorld2BoneMatrices(CharModel* pModel, f32 (*pMatrices)[4][4]);
-void  SKEL_UpdateSkinningMatrix(CharModel* pModel, f32 (*pMtx)[4], int nBone);
-void  SKEL_UpdateAllSkinningMatrices(CharModel* pModel);
+void  SKEL_Free(TSkeleton* pModel);
+int   SKEL_GetBoneIDFromNameID(TSkeleton* pModel, u64 uId);
+void  SKEL_UpdateDynChain(TSkeleton* pModel, struct DynChain* pChain, f32 fDelta);
+void  SKEL_SetSkinBonePoses(TSkeleton* pModel, void* p);
+void  SKEL_SetSkinningMatrices(TSkeleton* pModel, f32 (*pMatrices)[4][4], s32 nMatrices);
+void  SKEL_SetDefaultWorld2BoneMatrices(TSkeleton* pModel, f32 (*pMatrices)[4][4]);
+void  SKEL_UpdateSkinningMatrix(TSkeleton* pModel, f32 (*pMtx)[4], int nBone);
+void  SKEL_UpdateAllSkinningMatrices(TSkeleton* pModel);
 void       SKEL_EnableIK(u8 bOn);
-void       SKEL_PreTransformIKSkeleton(CharModel* pModel);
+void       SKEL_PreTransformIKSkeleton(TSkeleton* pModel);
 void       SKEL_PostTransformIKSkeleton(Character* pChar);
 f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);
-CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLeftHanded);
-void       SKEL_TransformBones(CharModel* pModel, u32* aBoneBits);  // poses the bones set in it
-void       SKEL_UpdateState(CharModel* pModel, TSkeletonState* pPose, u8 bTransform);
+TSkeleton* SKEL_LoadFromMem(u8* pData, s8 nExtra, TIKInit* pDefs, int bLeftHanded);
+void       SKEL_TransformBones(TSkeleton* pModel, u32* aBoneBits);  // poses the bones set in it
+void       SKEL_UpdateState(TSkeleton* pModel, TSkeletonState* pPose, u8 bTransform);
 void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
                            TSkeletonState* pOut, f32 fT);
-void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
+void       SKEL_InitHalfJoints(TSkeleton* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
 int   Character_IsTagValid(const Character* pCharacter, u64 tag);  // its clip's tag is set (GoDynObj.c)

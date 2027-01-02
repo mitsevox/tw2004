@@ -1184,22 +1184,22 @@ static void FE_SetupCharState(void) {
 static void FE_CharPositionOverwrite(void) {
     f32 vClubPos[4];
     f32 vBallPos[4];
-    CharModel* pModel;
-    Bone* pWaistBone;
-    Bone* pClubBone;
-    Bone* pBallBone;
+    TSkeleton* pModel;
+    TBone* pWaistBone;
+    TBone* pClubBone;
+    TBone* pBallBone;
     u8 bBallExists;
 
     pModel = gpCrAPState->pShown->pChar->pModel;
-    pWaistBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 1)];
-    pClubBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)];
-    CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1);  // the bone found is not used
+    pWaistBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, 1)];
+    pClubBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_IGDRIVER)];
+    SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1);  // the bone found is not used
     bBallExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
     if (gpCrAPState->bPinnedToSpot == 0) {
         return;
     }
     if (bBallExists) {
-        pBallBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1)];
+        pBallBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1)];
     }
     if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
         FE_Vec4Sub(pClubBone->vLocalPos, pWaistBone->vLocalPos, vClubPos);

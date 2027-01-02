@@ -24,7 +24,7 @@
 
 static int  SKN_GetLightCourse(void);
 static void SKN_GetCharPosition(Character* pChar, f32* pOut);
-static void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView);
+static void SKN_BuildMatrices(Skin* pSkin, TSkeleton* pCharModel, int nSkip, int nFirst, int nView);
 static void SKN_SetChannelMatrices(Skin* pSkin, int nView);
 
 SkinTris gSkinBoneTris;         // SKN_DrawBoneTri's triangle and mesh object, per view
@@ -243,7 +243,7 @@ void SKN_PoseCharacter(Character* pChar, int nUnused) {
         pClub = pChar->pClubSet->apSkins[pChar->nClubClass];
         if (pClub != NULL) {
             SKN_BuildMatrices(pClub, pChar->pModel,
-                              CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
+                              SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
                               SKEL_BONE_IGDRIVER, pChar->nView);
             SKN_SetChannelMatrices(pClub, pChar->nView);
         }
@@ -282,7 +282,7 @@ void SKN_ShutdownTris(void) {
 static void SKN_DrawBoneTri(Character* pChar, int nView) {
     f32* apPositions[3];
     DynRenderFill fill;
-    CharModel* pModel;
+    TSkeleton* pModel;
     int i;
 
     if (nView < 0 || nView >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {
@@ -555,7 +555,7 @@ static void SKN_FixupModel(SkinModel* pModel) {
 // further along there (not copied when the skin uses the model's own). Each later one that the
 // chosen channels use (its bit in aMatrixBits, SkinPart_UpdateMarks) is a weighted sum of up to three
 // others (SkinModel.pMatrixBlends). nView, the character's, is not used.
-static void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView) {
+static void SKN_BuildMatrices(Skin* pSkin, TSkeleton* pCharModel, int nSkip, int nFirst, int nView) {
     int j;
     SkinMatrixBlend* pEntry;
     s32 nMatrices;

@@ -18,7 +18,7 @@ ScreenCopy* gpScreenCopy = &gScreenCopy;
 // world-to-bone matrix (Skin.pWorld2Bone). A bone's parent is the one pSkeleton's bone of the same
 // index has, or, from bone skelOffsetStart on, its bone skelOffset further along (the club skins:
 // their bones from SKEL_BONE_IGDRIVER on are that far along in the character's skeleton).
-void SKN_InitDefaultPose(Skin* pSkin, CharModel* pSkeleton, int skelOffset, int skelOffsetStart) {
+void SKN_InitDefaultPose(Skin* pSkin, TSkeleton* pSkeleton, int skelOffset, int skelOffsetStart) {
     f32 qRot[4];
     f32 vTurned[4];
     f32 mBone[4][4];
