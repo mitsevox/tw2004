@@ -1181,16 +1181,16 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
 }
 
 // A whole random created golfer (menu message GM_vRandomizeCrAPGolferInIdleShot): every subcategory
-// of the equipment but 4 at its first choice with the driver shown, a random shirt, pants and shoes, then
-// shoes again from subcategory 1 or 2, and a random look (FE_CrAP_RandomizeFace).
+// of the equipment but the putters at its first choice with the driver shown, a random shirt, pants
+// and shoes, then shoes again from subcategory 1 or 2, and a random look (FE_CrAP_RandomizeFace).
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 1, 0);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 2, 0);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 3, 0);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 5, 0);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 6, 0);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 7, 0);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 0, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_FAIRWAY_WOODS, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_IRONS, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_WEDGES, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_SHAFTS, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_BALLS, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_GRIPS, 0);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_DRIVERS, 0);
     FE_SetCrapClub(CLUBCLASS_DRIVER);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_SHIRTS, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_PANTS, 0);
@@ -1275,14 +1275,14 @@ void FE_CrAP_EquipDefaults(void) {
         FE_CrAP_TurnOnPart(CRAP_CATEGORY_HAIR_COLOR, 0, 0);
         FE_CrAP_TurnOnPart(CRAP_CATEGORY_FACIAL_HAIR_COLOR, 0, 0);
         FE_CrAP_TurnOnPart(16, 0, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 0, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 1, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 2, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 3, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 5, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 6, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 7, 0);
-        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, 4, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_DRIVERS, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_FAIRWAY_WOODS, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_IRONS, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_WEDGES, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_SHAFTS, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_BALLS, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_GRIPS, 0);
+        FE_CrAP_TurnOnPart(CRAP_CATEGORY_EQUIPMENT, CRAP_EQUIPMENT_PUTTERS, 0);
         for (i = 0; i < CRAP_MAX_CUSTOM_ANIMS; i++) {
             FE_CrAP_TurnOnPart(CRAP_CATEGORY_ANIMATIONS, CUSTOMANIM_GOOD_PUTT, i);
             FE_CrAP_TurnOnPart(CRAP_CATEGORY_ANIMATIONS, CUSTOMANIM_BAD_PUTT, i);

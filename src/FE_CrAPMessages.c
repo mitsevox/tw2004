@@ -1,10 +1,6 @@
-// FE_CrAPMessages.c: the Create-A-Player menus' message handlers. The menu UI sends each one by its
-// number through the front end's message table (FE_MessageTable.c; every comment here says which), with
-// its arguments and results as MsgArgs. They read and change the golfer being created through the
-// Create-A-Player database (FE_CrAPDB.c: a part, the entries of its list and each entry's choices are
-// the category, subcategory and entry number of the function names), buy and sell its assets, list the
-// day's sale items and the newly unlocked ones, drive the logo editor (FE_LogoDesign.c) and the menu
-// golfer's camera, animations and loader (FEgolferanim.c), and make random golfers.
+// FE_CrAPMessages.c: the Create-A-Player menus' message handlers. The menus send each one by its number
+// through the front end's message table (FE_MessageTable.c), with arguments and results as MsgArgs. They name
+// an asset as FE_CrAPDB.c does: by its category, its subcategory's index and its entry number there.
 
 #include "engine.h"
 #include "pad.h"
@@ -15,46 +11,55 @@
 #include "game.h"
 #include "core/gameaudio.h"
 
-// Menu message 381: how many choices entry pArgs[1] of part pArgs[0] offers
-// (FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex).
+// The details of the created golfer that menu messages 453 and 454 set and get.
+enum {
+    CRAP_GOLFER_INFO_NAME = 0,
+    CRAP_GOLFER_INFO_GENDER = 1,
+    CRAP_GOLFER_INFO_DATE = 2,
+    CRAP_GOLFER_INFO_LEFT_HANDED = 3
+};
+
+#define NUM_NEW_ITEM_LINES 5    // the lines of text of menu message 507
+
+// Menu message 381: how many entries subcategory pArgs[1] of category pArgs[0] has for the current gender.
 void GM_vGetNumCrAPItems(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(pArgs[0].i, pArgs[1].i);
 }
 
-// Menu message 382: value pArgs[3] (the asset's aPartValues[n], FE_CrAP_GetPartValue) of choice
-// pArgs[2] under entry pArgs[1] of part pArgs[0]; 0 when there is no such choice.
+// Menu message 382: number pArgs[3] of the six that entry pArgs[2] of subcategory pArgs[1] of category
+// pArgs[0] holds for the menus (FE_CrAP_GetPartValue); 0 when there is no such entry.
 void GM_vGetCrAPItemValue(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoices = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, nEntry);
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int numEntries = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subCategory);
+    int itemID = pArgs[2].i;
     int nValue = pArgs[3].i;
 
-    if (nChoice < 0 || nChoice >= nChoices) {
+    if (itemID < 0 || itemID >= numEntries) {
         pResult->i = 0;
     } else {
-        pResult->i = FE_CrAP_GetPartValue(nPart, nEntry, nChoice, nValue);
+        pResult->i = FE_CrAP_GetPartValue(category, subCategory, itemID, nValue);
     }
 }
 
-// Menu message 383: colour pArgs[3] of choice pArgs[2] under entry pArgs[1] of part pArgs[0]
-// (FE_CrAP_GetPartColorRGBA) as red, green, blue and alpha 0..255 into *pArgs[4..7]; opaque red
-// when there is no such choice.
+// Menu message 383: color pArgs[3] of entry pArgs[2] of subcategory pArgs[1] of category pArgs[0]
+// (FE_CrAP_GetPartColorRGBA), as red, green, blue and alpha 0..255 into *pArgs[4..7]; opaque red when there
+// is no such entry.
 void GM_vGetCrAPItemColor(MsgArg* pArgs, MsgArg* pResult) {
     u8 aColor[4];
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoices = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, nEntry);
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int numEntries = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subCategory);
+    int itemID = pArgs[2].i;
     int nColor = pArgs[3].i;
 
-    if (nChoice < 0 || nChoice >= nChoices || nChoices == 0) {
+    if (itemID < 0 || itemID >= numEntries || numEntries == 0) {
         *(s32*)pArgs[4].p = 0xFF;
         *(s32*)pArgs[5].p = 0;
         *(s32*)pArgs[6].p = 0;
         *(s32*)pArgs[7].p = 0xFF;
     } else {
-        FE_CrAP_GetPartColorRGBA(nPart, nEntry, nChoice, nColor, aColor);
+        FE_CrAP_GetPartColorRGBA(category, subCategory, itemID, nColor, aColor);
         *(s32*)pArgs[4].p = aColor[0];
         *(s32*)pArgs[5].p = aColor[1];
         *(s32*)pArgs[6].p = aColor[2];
@@ -70,15 +75,15 @@ void GM_vFEMessage404_Empty(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage405_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 406: set slider pArgs[0] (0..25) of the created golfer to pArgs[1]. When the menu
-// golfer has a character, its body is reshaped from all 26 sliders and the slider's asset (part
-// 18's choice pArgs[0]) is shown on it.
+// Menu message 406: sets slider pArgs[0] of the created golfer to pArgs[1] percent. Once the menu golfer is
+// made, its body is reshaped from all the sliders, and the slider's entry of CRAP_CATEGORY_SLIDERS shows the
+// change off.
 void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
-    SkinChoices* pChoices = &FE_GetCurrentProfile()->choices;
-    int nSlider = pArgs[0].i;
+    SkinChoices* userCrapInfo = &FE_GetCurrentProfile()->choices;
+    int sliderID = pArgs[0].i;
     Character* pChar;
 
-    pChoices->aSliders[nSlider] = pArgs[1].i;
+    userCrapInfo->aSliders[sliderID] = pArgs[1].i;
     if (gpCrAPState->pShown == NULL) {
         return;
     }
@@ -87,101 +92,99 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
         return;
     }
     CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
-                                                  CRAP_NUM_SLIDERS, pChoices->aSliders,
+                                                  CRAP_NUM_SLIDERS, userCrapInfo->aSliders,
                                                   &pChar->morphBlend);
-    FE_CrAP_TurnOnPart(CRAP_CATEGORY_SLIDERS, 0, nSlider);
+    FE_CrAP_TurnOnPart(CRAP_CATEGORY_SLIDERS, 0, sliderID);
 }
 
-// Menu message 407: which choice the created golfer wears for part pArgs[0]. The part names its
-// asset slot (part 12 names one per entry pArgs[1]: 0..7 to slots 44..51, with 6 and 7 swapped);
-// the result is the slot's asset's place in its entry's list
-// (FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID), 0 when the part has no slot here or the
-// slot is empty.
+// Menu message 407: the entry number of what the created golfer wears of category pArgs[0], and for the
+// equipment of its subcategory pArgs[1]. It is the asset's place in its own subcategory; 0 when the slot is
+// empty or the category has none here (clothes and accessories, for example).
 void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart = pArgs[0].i;
-    s32 nEntry = pArgs[1].i;
-    s32 n;
-    s16 nSlot;
+    s16 category = pArgs[0].i;
+    s32 subCategory = pArgs[1].i;
+    s32 result;                 // the asset's ID, then its entry number
+    s16 eSlot;
 
-    switch (nPart) {
+    switch (category) {
     case CRAP_CATEGORY_HAIR:
-        nSlot = CRAP_SLOT_HAIR;
+        eSlot = CRAP_SLOT_HAIR;
         break;
     case 4:
-        nSlot = 19;
+        eSlot = 19;
         break;
     case 5:
-        nSlot = 18;
+        eSlot = 18;
         break;
     case 6:
-        nSlot = 17;
+        eSlot = 17;
         break;
     case 9:
-        nSlot = 24;
+        eSlot = 24;
         break;
     case CRAP_CATEGORY_FACE:
-        nSlot = CRAP_SLOT_FACE;
+        eSlot = CRAP_SLOT_FACE;
         break;
     case CRAP_CATEGORY_HAIR_COLOR:
-        nSlot = CRAP_SLOT_HAIR_COLOR;
+        eSlot = CRAP_SLOT_HAIR_COLOR;
         break;
     case CRAP_CATEGORY_FACIAL_HAIR_COLOR:
-        nSlot = CRAP_SLOT_FACIAL_HAIR_COLOR;
+        eSlot = CRAP_SLOT_FACIAL_HAIR_COLOR;
         break;
     case 16:
-        nSlot = 20;
+        eSlot = 20;
         break;
     case 21:
-        nSlot = 21;
+        eSlot = 21;
         break;
     case 11:
-        nSlot = 26;
+        eSlot = 26;
         break;
     case 22:
-        nSlot = 15;
+        eSlot = 15;
         break;
     default:
-        nSlot = CRAP_SLOT_NONE;
+        eSlot = CRAP_SLOT_NONE;
         break;
     }
-    if (nPart == CRAP_CATEGORY_EQUIPMENT) {
-        switch (nEntry) {
-        case 0:
-            nSlot = 44;
+    if (category == CRAP_CATEGORY_EQUIPMENT) {
+        switch (subCategory) {
+        case CRAP_EQUIPMENT_DRIVERS:
+            eSlot = CRAP_SLOT_DRIVER;
             break;
-        case 1:
-            nSlot = 45;
+        case CRAP_EQUIPMENT_FAIRWAY_WOODS:
+            eSlot = CRAP_SLOT_FAIRWAY_WOODS;
             break;
-        case 2:
-            nSlot = 46;
+        case CRAP_EQUIPMENT_IRONS:
+            eSlot = CRAP_SLOT_IRONS;
             break;
-        case 3:
-            nSlot = 47;
+        case CRAP_EQUIPMENT_WEDGES:
+            eSlot = CRAP_SLOT_WEDGES;
             break;
-        case 4:
-            nSlot = 48;
+        case CRAP_EQUIPMENT_PUTTERS:
+            eSlot = CRAP_SLOT_PUTTER;
             break;
-        case 5:
-            nSlot = 49;
+        case CRAP_EQUIPMENT_SHAFTS:
+            eSlot = CRAP_SLOT_SHAFTS;
             break;
-        case 6:
-            nSlot = 51;
+        case CRAP_EQUIPMENT_BALLS:
+            eSlot = CRAP_SLOT_BALL;
             break;
-        case 7:
-            nSlot = 50;
+        case CRAP_EQUIPMENT_GRIPS:
+            eSlot = CRAP_SLOT_GRIPS;
             break;
         }
     }
-    if (nSlot == CRAP_SLOT_NONE) {
+    if (eSlot == CRAP_SLOT_NONE) {
         pResult->i = 0;
     } else {
-        n = FE_CrAP_GetEquippedAsset(nSlot);
-        if (n < 0) {
-            n = 0;
+        result = FE_CrAP_GetEquippedAsset(eSlot);
+        if (result < 0) {
+            result = 0;
         } else {
-            FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(n, &nPart, &nEntry, &n);
+            FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(result, &category, &subCategory, &result);
         }
-        pResult->i = n;
+        pResult->i = result;
     }
 }
 
@@ -189,14 +192,14 @@ void GM_vGetCRAPItem(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vFEMessage408_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Menu message 409: slider pArgs[0] of the created golfer (the profile's choices.aSliders).
+// Menu message 409: slider pArgs[0] of the created golfer, in percent.
 void GM_vGetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     pResult->i = pProfile->choices.aSliders[pArgs[0].i];
 }
 
-// Menu message 410: how many different choices entry pArgs[1] of part pArgs[0] offers, assets of
-// the same category and first colour counted once (FE_CrAP_GetNumberUniqueGeometries).
+// Menu message 410: how many different assets subcategory pArgs[1] of category pArgs[0] has for the current
+// gender: those of one subcategory that share their first color count once.
 void GM_vGetNumCrAPGeometries(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetNumberUniqueGeometries(pArgs[0].i, pArgs[1].i);
 }
@@ -206,17 +209,17 @@ void GM_vFEMessage411_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Menu message 412: choice pArgs[2] under entry pArgs[1] of part pArgs[0]: its name into the string
-// pArgs[3], and its three colour ids, sponsor and level into *pArgs[4..8]. With no such choice the
-// name is "Coming Soon" in the demo set-up (SESSION_DEMO_SETUP), else "No Entry Found", and the
+// Menu message 412: about entry pArgs[2] of subcategory pArgs[1] of category pArgs[0]: its name into the
+// string pArgs[3], and its three color IDs, its sponsor and its level into *pArgs[4..8]. Without such an
+// entry the name is "Coming Soon" in the demo setup (SESSION_DEMO_SETUP), else "No Entry Found", and the
 // five numbers are 0.
 void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoices = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, nEntry);
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int numEntries = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subCategory);
+    int itemID = pArgs[2].i;
 
-    if (nChoice < 0 || nChoice >= nChoices) {
+    if (itemID < 0 || itemID >= numEntries) {
         if (gSession.uFlags & SESSION_DEMO_SETUP) {
             strcpy(((MsgString*)pArgs[3].p)->pStr, "Coming Soon");
         } else {
@@ -228,123 +231,121 @@ void GM_vGetCrAPItemInfo(MsgArg* pArgs, MsgArg* pResult) {
         *(s32*)pArgs[7].p = 0;
         *(s32*)pArgs[8].p = 0;
     } else {
-        strcpy(((MsgString*)pArgs[3].p)->pStr, FE_CrAP_GetPartName(nPart, nEntry, nChoice));
-        *(s32*)pArgs[4].p = FE_CrAP_GetPartColor1(nPart, nEntry, nChoice);
-        *(s32*)pArgs[5].p = FE_CrAP_GetPartColor2(nPart, nEntry, nChoice);
-        *(s32*)pArgs[6].p = FE_CrAP_GetPartColor3(nPart, nEntry, nChoice);
-        *(s32*)pArgs[7].p = FE_CrAP_GetPartSponsor(nPart, nEntry, nChoice);
-        *(s32*)pArgs[8].p = FE_CrAP_GetPartLevel(nPart, nEntry, nChoice);
+        strcpy(((MsgString*)pArgs[3].p)->pStr, FE_CrAP_GetPartName(category, subCategory, itemID));
+        *(s32*)pArgs[4].p = FE_CrAP_GetPartColor1(category, subCategory, itemID);
+        *(s32*)pArgs[5].p = FE_CrAP_GetPartColor2(category, subCategory, itemID);
+        *(s32*)pArgs[6].p = FE_CrAP_GetPartColor3(category, subCategory, itemID);
+        *(s32*)pArgs[7].p = FE_CrAP_GetPartSponsor(category, subCategory, itemID);
+        *(s32*)pArgs[8].p = FE_CrAP_GetPartLevel(category, subCategory, itemID);
     }
 }
 
-// Menu message 451: the two attributes choice pArgs[2] under entry pArgs[1] of part pArgs[0] raises
-// and the tier it raises each to: *pArgs[3] and *pArgs[4] the first, *pArgs[5] and *pArgs[6] the
-// second (-1 attribute: none); all 0 when there is no such choice.
+// Menu message 451: the two attributes that entry pArgs[2] of subcategory pArgs[1] of category pArgs[0]
+// raises (-1: none) and the tier it raises each to: the first into *pArgs[3] and *pArgs[4], the second into
+// *pArgs[5] and *pArgs[6]. All 0 when there is no such entry.
 void GM_vGetCrAPItemAttributes(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoices = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, nEntry);
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int numEntries = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subCategory);
+    int itemID = pArgs[2].i;
 
-    if (nChoice < 0 || nChoice >= nChoices) {
+    if (itemID < 0 || itemID >= numEntries) {
         *(s32*)pArgs[3].p = 0;
         *(s32*)pArgs[4].p = 0;
         *(s32*)pArgs[5].p = 0;
         *(s32*)pArgs[6].p = 0;
     } else {
-        *(s32*)pArgs[3].p = FE_CrAP_GetPartAttributeUpgrade1(nPart, nEntry, nChoice);
-        *(s32*)pArgs[4].p = FE_CrAP_GetPartAttributeModifier1(nPart, nEntry, nChoice);
-        *(s32*)pArgs[5].p = FE_CrAP_GetPartAttributeUpgrade2(nPart, nEntry, nChoice);
-        *(s32*)pArgs[6].p = FE_CrAP_GetPartAttributeModifier2(nPart, nEntry, nChoice);
+        *(s32*)pArgs[3].p = FE_CrAP_GetPartAttributeUpgrade1(category, subCategory, itemID);
+        *(s32*)pArgs[4].p = FE_CrAP_GetPartAttributeModifier1(category, subCategory, itemID);
+        *(s32*)pArgs[5].p = FE_CrAP_GetPartAttributeUpgrade2(category, subCategory, itemID);
+        *(s32*)pArgs[6].p = FE_CrAP_GetPartAttributeModifier2(category, subCategory, itemID);
     }
 }
 
-// Menu message 452: choice pArgs[2] under entry pArgs[1] of part pArgs[0]: its price, its sale
-// price, its lock kind and the number that goes with it into *pArgs[3..6]; all 0 when there is no
-// such choice.
+// Menu message 452: about entry pArgs[2] of subcategory pArgs[1] of category pArgs[0]: its full price, its
+// sale price, how it is unlocked (an FE_eCrAP_LockMode) and the number that goes with that, into
+// *pArgs[3..6]. All 0 when there is no such entry.
 void GM_vGetCrAPItemPriceAndLock(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoices = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, nEntry);
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int numEntries = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subCategory);
+    int itemID = pArgs[2].i;
 
-    if (nChoice < 0 || nChoice >= nChoices) {
+    if (itemID < 0 || itemID >= numEntries) {
         *(s32*)pArgs[3].p = 0;
         *(s32*)pArgs[4].p = 0;
         *(s32*)pArgs[5].p = 0;
         *(s32*)pArgs[6].p = 0;
     } else {
-        *(s32*)pArgs[3].p = FE_CrAP_GetPartRetailPrice(nPart, nEntry, nChoice);
-        *(s32*)pArgs[4].p = FE_CrAP_GetPartSalePrice(nPart, nEntry, nChoice);
-        *(s32*)pArgs[5].p = FE_CrAP_GetPartGMLockID(nPart, nEntry, nChoice);
-        *(s32*)pArgs[6].p = FE_CrAP_GetPartGMLockVal(nPart, nEntry, nChoice);
+        *(s32*)pArgs[3].p = FE_CrAP_GetPartRetailPrice(category, subCategory, itemID);
+        *(s32*)pArgs[4].p = FE_CrAP_GetPartSalePrice(category, subCategory, itemID);
+        *(s32*)pArgs[5].p = FE_CrAP_GetPartGMLockID(category, subCategory, itemID);
+        *(s32*)pArgs[6].p = FE_CrAP_GetPartGMLockVal(category, subCategory, itemID);
     }
 }
 
-// Menu message 413: pick choice pArgs[2] under entry pArgs[1] of part pArgs[0] on the created
-// golfer: a worn asset that can come off (FE_CrAP_IsAssetEquipped, FE_CrAP_IsAssetRemovable) is
-// taken off, anything else is put on (part 17's logos are only put on), then the golfer's equipment
-// tiers are worked out again (FE_CrAP_UpdateUserAttributeMods).
+// Menu message 413: picks entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] for the created
+// golfer. What is worn and can come off is taken off; anything else goes to FE_CrAP_TurnOnPart, which puts
+// it on, or takes an animation that is in the profile's list out of it. Then the tiers the golfer's
+// equipment raises its attributes to are worked out again, except after a logo.
 void GM_vCRAPTryOnItem(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
-    int nAsset;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
+    int assetID;
 
-    if (nPart == CRAP_CATEGORY_LOGOS) {
-        FE_CrAP_TurnOnPart(nPart, nEntry, nChoice);
+    if (category == CRAP_CATEGORY_LOGOS) {
+        FE_CrAP_TurnOnPart(category, subCategory, itemID);
         return;
     }
-    nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, nEntry, nChoice);
-    if (nAsset != -1) {
-        if (FE_CrAP_IsAssetEquipped(FE_CrAP_GetAssetFromAssetIndex(nAsset))
-            && FE_CrAP_IsAssetRemovable(nAsset)) {
-            FE_CrAP_TurnOffPart(nPart, nEntry, nChoice);
+    assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategory, itemID);
+    if (assetID != -1) {
+        if (FE_CrAP_IsAssetEquipped(FE_CrAP_GetAssetFromAssetIndex(assetID))
+            && FE_CrAP_IsAssetRemovable(assetID)) {
+            FE_CrAP_TurnOffPart(category, subCategory, itemID);
         } else {
-            FE_CrAP_TurnOnPart(nPart, nEntry, nChoice);
+            FE_CrAP_TurnOnPart(category, subCategory, itemID);
         }
         FE_CrAP_UpdateUserAttributeMods(pProfile);
     }
 }
 
-// Menu message 760: GM_vCRAPTryOnItem without working out the equipment tiers again: choice
-// pArgs[2] under entry pArgs[1] of part pArgs[0] is taken off when worn and removable, else put on.
+// Menu message 760: picks an entry as GM_vCRAPTryOnItem does, with the same arguments, but leaves the
+// golfer's attribute tiers alone. GM_vRestoreAfterPreview puts back what it replaced.
 void GM_vPreviewItem(MsgArg* pArgs, MsgArg* pResult) {
-    s16 nPart;
-    int nEntry;
-    int nChoice;
-    int nAsset;
+    s16 category;
+    int subCategory;
+    int itemID;
+    int assetID;
 
     FE_GetCurrentProfile();
-    nPart = pArgs[0].i;
-    nEntry = pArgs[1].i;
-    nChoice = pArgs[2].i;
-    if (nPart == CRAP_CATEGORY_LOGOS) {
-        FE_CrAP_TurnOnPart(nPart, nEntry, nChoice);
+    category = pArgs[0].i;
+    subCategory = pArgs[1].i;
+    itemID = pArgs[2].i;
+    if (category == CRAP_CATEGORY_LOGOS) {
+        FE_CrAP_TurnOnPart(category, subCategory, itemID);
         return;
     }
-    nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, nEntry, nChoice);
-    if (nAsset != -1) {
-        if (FE_CrAP_IsAssetEquipped(FE_CrAP_GetAssetFromAssetIndex(nAsset))
-            && FE_CrAP_IsAssetRemovable(nAsset)) {
-            FE_CrAP_TurnOffPart(nPart, nEntry, nChoice);
+    assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategory, itemID);
+    if (assetID != -1) {
+        if (FE_CrAP_IsAssetEquipped(FE_CrAP_GetAssetFromAssetIndex(assetID))
+            && FE_CrAP_IsAssetRemovable(assetID)) {
+            FE_CrAP_TurnOffPart(category, subCategory, itemID);
             return;
         }
-        FE_CrAP_TurnOnPart(nPart, nEntry, nChoice);
+        FE_CrAP_TurnOnPart(category, subCategory, itemID);
     }
 }
 
-// Menu message 441: how many entries part pArgs[0]'s list has
-// (FE_CrAP_GetNumberOfSubcategoryIndicesForCategory).
+// Menu message 441: how many subcategories category pArgs[0] has, the one that lists them all included.
 void GM_vGetNumCrAPSubcategories(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = FE_CrAP_GetNumberOfSubcategoryIndicesForCategory(pArgs[0].i);
 }
 
-// Menu message 453: set one of the created golfer's details, chosen by pArgs[0]: 0 the profile's
-// name (the string pArgs[1]); 1 its gender (choices.nGender, also made the database's current
-// gender); 2 its date, pArgs[2] packed as month * 10000 + day * 1000000 + year (see FE_DateToInt); 3
-// left-handed (choices.bLeftHanded). Values come in pArgs[2].
+// Menu message 453: sets the created golfer's detail pArgs[0], a CRAP_GOLFER_INFO value: the name, which is
+// also the profile's, from the string pArgs[1]; the others from pArgs[2], the date packed as FE_DateToInt
+// packs it. The gender becomes the database's current one too.
 void GM_vSetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult) {
     int nMonth;
     int nDay;
@@ -352,98 +353,97 @@ void GM_vSetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
     switch (pArgs[0].i) {
-    case 0:
+    case CRAP_GOLFER_INFO_NAME:
         UserInfo_SetUserName(pProfile, ((MsgString*)pArgs[1].p)->pStr);
         break;
-    case 1:
+    case CRAP_GOLFER_INFO_GENDER:
         pProfile->choices.nGender = pArgs[2].i;
         FE_CrAP_SetCurrentGender(pProfile->choices.nGender);
         break;
-    case 2:
+    case CRAP_GOLFER_INFO_DATE:
         FE_IntToDate(pArgs[2].i, &nMonth, &nDay, &nYear);
         pProfile->nDateDay = nDay;
         pProfile->nDateMonth = nMonth;
         pProfile->nDateYear = nYear;
         break;
-    case 3:
+    case CRAP_GOLFER_INFO_LEFT_HANDED:
         pProfile->choices.bLeftHanded = pArgs[2].i;
         break;
     }
 }
 
-// Menu message 454: read back one of the details GM_vSetCrAPGolferInfo sets, chosen by pArgs[0]: 0
-// the name into the string pArgs[1]; 1 the gender, 2 the packed date, 3 left-handed into *pArgs[2].
+// Menu message 454: the created golfer's detail pArgs[0], as GM_vSetCrAPGolferInfo sets it: the name into
+// the string pArgs[1], the others into *pArgs[2].
 void GM_vGetCrAPGolferInfo(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
     switch (pArgs[0].i) {
-    case 0:
+    case CRAP_GOLFER_INFO_NAME:
         strcpy(((MsgString*)pArgs[1].p)->pStr, pProfile->szName);
         break;
-    case 1:
+    case CRAP_GOLFER_INFO_GENDER:
         *(s32*)pArgs[2].p = (s8)pProfile->choices.nGender;
         break;
-    case 2:
+    case CRAP_GOLFER_INFO_DATE:
         *(s32*)pArgs[2].p = FE_DateToInt(pProfile->nDateMonth, pProfile->nDateDay, pProfile->nDateYear);
         break;
-    case 3:
+    case CRAP_GOLFER_INFO_LEFT_HANDED:
         *(s32*)pArgs[2].p = pProfile->choices.bLeftHanded;
         break;
     }
 }
 
-// Menu message 457: from now on the menus work on their own copy of the profile (pArgs[0] 1) or on
-// the player slot's saved profile (0); FEProfile.bCopy, read by FE_GetCurrentProfile.
+// Menu message 457: has the menus work on their own copy of the profile (pArgs[0] 1) or on the player slot's
+// saved one (0); FE_GetCurrentProfile gives the one in use.
 void GM_vSetUseProfileCopy(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->bCopy = pArgs[0].i;
 }
 
-// Menu message 460: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is still locked for the
-// profile (FE_CrAP_IsItemLocked); never in the demo set-up (SESSION_DEMO_SETUP).
+// Menu message 460: whether entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] is still locked for
+// the profile; nothing is in the demo setup (SESSION_DEMO_SETUP).
 void GM_vIsCrAPItemLocked(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
 
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 0;
     } else {
         pResult->i = FE_CrAP_IsItemLocked(
-                FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, nEntry, nChoice),
+                FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategory,
+                                                                                itemID),
                 pProfile);
     }
 }
 
-// Menu message 461: the profile owns choice pArgs[2] under entry pArgs[1] of part pArgs[0]: its bit
-// in aAssetOwned, set when it is bought (GM_vPurchaseCrAPItem) and from the start for level 0
-// assets.
+// Menu message 461: whether the profile owns entry pArgs[2] of subcategory pArgs[1] of category pArgs[0].
 void GM_vIsCrAPItemOwned(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    int nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i);
-    pResult->i = BitArray_TestBit(pProfile->aAssetOwned, nAsset);
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
+                                                                                  pArgs[2].i);
+    pResult->i = BitArray_TestBit(pProfile->aAssetOwned, assetID);
 }
 
-// Menu message 462: buy choice pArgs[2] under entry pArgs[1] of part pArgs[0] for pArgs[3]: the
-// price comes off the profile's money (no check that it is there), the asset's owned bit
-// (aAssetOwned) is set, the created golfer puts it on and its equipment tiers are worked out again
-// (FE_CrAP_UpdateUserAttributeMods).
+// Menu message 462: buys entry pArgs[2] of subcategory pArgs[1] of category pArgs[0]. The price pArgs[3]
+// comes off the profile's money, with no check that it is there, and the golfer puts the asset on; then the
+// tiers the equipment raises its attributes to are worked out again.
 void GM_vPurchaseCrAPItem(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
-    s32 nPrice = pArgs[3].i;
-    int nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, nEntry, nChoice);
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
+    s32 cost = pArgs[3].i;
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategory,
+                                                                                  itemID);
 
-    pProfile->nCurrentCash -= nPrice;
-    BitArray_SetBit(pProfile->aAssetOwned, nAsset);
-    FE_CrAP_TurnOnPart(nPart, nEntry, nChoice);
+    pProfile->nCurrentCash -= cost;
+    BitArray_SetBit(pProfile->aAssetOwned, assetID);
+    FE_CrAP_TurnOnPart(category, subCategory, itemID);
     FE_CrAP_UpdateUserAttributeMods(pProfile);
 }
 
-// Menu message 470: 1 when one of the profile's asset slots holds an asset of part pArgs[0]
-// (FE_CrAP_GetFirstEquippedIndexForCategory), else 0.
+// Menu message 470: whether the created golfer wears any asset of category pArgs[0].
 void GM_vIsCrAPCategoryWorn(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetCurrentProfile();
     if (FE_CrAP_GetFirstEquippedIndexForCategory(pArgs[0].i) >= 0) {
@@ -453,96 +453,94 @@ void GM_vIsCrAPCategoryWorn(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Menu message 474: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is in use: for part 13
-// (custom animations) its animation is in the profile's list pArgs[1]
-// (FE_CrAP_IsCustomAnimationSelected), for other parts it is the asset in its slot (FE_CrAP_IsItemEquipped).
+// Menu message 474: whether the created golfer uses entry pArgs[2] of subcategory pArgs[1] of category
+// pArgs[0]: an animation is in the profile's list for its subcategory, anything else is worn.
 void GM_vIsCrAPItemEquipped(MsgArg* pArgs, MsgArg* pResult) {
     char szName[16];
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
 
-    FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex(nPart, nEntry);
-    if (nPart == CRAP_CATEGORY_ANIMATIONS) {
-        FE_CrAP_GetPartVariantName(nPart, nEntry, nChoice, szName);
-        pResult->i = FE_CrAP_IsCustomAnimationSelected(pProfile, nEntry, szName);
+    FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex(category, subCategory);
+    if (category == CRAP_CATEGORY_ANIMATIONS) {
+        FE_CrAP_GetPartVariantName(category, subCategory, itemID, szName);
+        pResult->i = FE_CrAP_IsCustomAnimationSelected(pProfile, subCategory, szName);
     } else {
-        pResult->i = FE_CrAP_IsItemEquipped(nPart, nEntry, nChoice);
+        pResult->i = FE_CrAP_IsItemEquipped(category, subCategory, itemID);
     }
 }
 
-// Menu message 475: the day's sale items in sale category pArgs[0] (-1 clothes, -2 accessories, -3
-// clubs and balls; see FE_CrAP_UpdateSaleInfo) for the current gender: the part they are of into *pArgs[1],
-// their five choice numbers into *pArgs[2..6] (-1: none). GM_vGetCrAPSaleSubcategories gives their
-// entries.
+// Menu message 475: today's sale items of sale category pArgs[0] (-1 clothes, -2 accessories, -3 equipment)
+// for the current gender. They are all of one asset category, which goes into *pArgs[1], and their five entry
+// numbers into *pArgs[2..6] (-1: none). GM_vGetCrAPSaleSubcategories gives their subcategories.
 void GM_vGetCrAPSaleItems(MsgArg* pArgs, MsgArg* pResult) {
-    int nSale = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
-    s8 nGender = FE_CrAP_GetCurrentGender();
+    int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
+    s8 gender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSalePart[nGender][nSale];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleChoice[nGender][nSale][0];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleChoice[nGender][nSale][1];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleChoice[nGender][nSale][2];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleChoice[nGender][nSale][3];
-    *(s32*)pArgs[6].p = gpFEProfile->aSaleChoice[nGender][nSale][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSalePart[gender][saleID];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleChoice[gender][saleID][0];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleChoice[gender][saleID][1];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleChoice[gender][saleID][2];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleChoice[gender][saleID][3];
+    *(s32*)pArgs[6].p = gpFEProfile->aSaleChoice[gender][saleID][4];
 }
 
-// Menu message 476: the list entries (subcategories) of the five sale items
-// GM_vGetCrAPSaleItems gives for sale category pArgs[0], into *pArgs[1..5] (-1: none).
+// Menu message 476: the subcategories of the five sale items that GM_vGetCrAPSaleItems gives for sale
+// category pArgs[0], into *pArgs[1..5] (-1: none).
 void GM_vGetCrAPSaleSubcategories(MsgArg* pArgs, MsgArg* pResult) {
-    int nSale = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
-    s8 nGender = FE_CrAP_GetCurrentGender();
+    int saleID = FE_GetSaleIDFromSaleCategory(pArgs[0].i);
+    s8 gender = FE_CrAP_GetCurrentGender();
 
-    *(s32*)pArgs[1].p = gpFEProfile->aSaleEntry[nGender][nSale][0];
-    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntry[nGender][nSale][1];
-    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntry[nGender][nSale][2];
-    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntry[nGender][nSale][3];
-    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntry[nGender][nSale][4];
+    *(s32*)pArgs[1].p = gpFEProfile->aSaleEntry[gender][saleID][0];
+    *(s32*)pArgs[2].p = gpFEProfile->aSaleEntry[gender][saleID][1];
+    *(s32*)pArgs[3].p = gpFEProfile->aSaleEntry[gender][saleID][2];
+    *(s32*)pArgs[4].p = gpFEProfile->aSaleEntry[gender][saleID][3];
+    *(s32*)pArgs[5].p = gpFEProfile->aSaleEntry[gender][saleID][4];
 }
 
-// Menu message 477: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is one of the day's sale
-// items. Parts 0, 1, 2 and 7 (headwear, shirts, pants, shoes) are sale category -1, parts 8, 19 and
-// 20 (eyewear, watches and jewelry, miscellaneous) -2, part 12 -3; other parts are never on sale.
+// Menu message 477: whether entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] is one of today's
+// sale items for the current gender. Only the categories below are ever on sale.
 void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
-    int j;
-    s16 nPart = pArgs[0].i;
-    int nEntry = pArgs[1].i;
-    int nChoice = pArgs[2].i;
-    s8 nGender = FE_CrAP_GetCurrentGender();
-    int nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, nEntry, nChoice);
-    int nSaleCategory;
-    int nSale;
+    int i;
+    s16 category = pArgs[0].i;
+    int subCategory = pArgs[1].i;
+    int itemID = pArgs[2].i;
+    s8 gender = FE_CrAP_GetCurrentGender();
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategory,
+                                                                                  itemID);
+    int saleCategory;
+    int saleID;
 
-    switch (nPart) {
+    switch (category) {
     case CRAP_CATEGORY_HEADWEAR:
     case CRAP_CATEGORY_SHIRTS:
     case CRAP_CATEGORY_PANTS:
     case CRAP_CATEGORY_SHOES:
-        nSaleCategory = -1;
+        saleCategory = -1;
         break;
     case CRAP_CATEGORY_EYEWEAR:
     case CRAP_CATEGORY_JEWELRY:
     case CRAP_CATEGORY_MISC:
-        nSaleCategory = -2;
+        saleCategory = -2;
         break;
     case CRAP_CATEGORY_EQUIPMENT:
-        nSaleCategory = -3;
+        saleCategory = -3;
         break;
     default:
         pResult->i = 0;
         return;
     }
-    nSale = FE_GetSaleIDFromSaleCategory(nSaleCategory);
-    if (gpFEProfile->aSalePart[nGender][nSale] != nPart) {
+    saleID = FE_GetSaleIDFromSaleCategory(saleCategory);
+    if (gpFEProfile->aSalePart[gender][saleID] != category) {
         pResult->i = 0;
         return;
     }
-    for (j = 0; j < 5; j++) {
-        if (nAsset
+    for (i = 0; i < 5; i++) {
+        if (assetID
             == FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(
-                    gpFEProfile->aSalePart[nGender][nSale], gpFEProfile->aSaleEntry[nGender][nSale][j],
-                    gpFEProfile->aSaleChoice[nGender][nSale][j])) {
+                    gpFEProfile->aSalePart[gender][saleID], gpFEProfile->aSaleEntry[gender][saleID][i],
+                    gpFEProfile->aSaleChoice[gender][saleID][i])) {
             pResult->i = 1;
             return;
         }
@@ -550,13 +548,13 @@ void GM_vIsCrAPItemOnSale(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Menu message 489: the logo editor works on the profile's logo pArgs[0] (0..4) from now on.
+// Menu message 489: has the logo editor work on the profile's logo pArgs[0], from 0.
 void GM_vSelectLogo(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetCurrentLogoNumber(pArgs[0].i);
 }
 
-// Menu message 490: the logo editor edits a square logo (pArgs[0] LOGO_SQUARE) or a rectangular one
-// (anything else). Only the editor's shape; GM_vSetLogoShape also sets the logo's.
+// Menu message 490: has the logo editor work in the square shape (pArgs[0] LOGO_SQUARE) or the rectangular
+// one (anything else). The logo's own shape stays as it is; GM_vSetLogoShape sets both.
 void GM_vSetLogoEditorShape(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == LOGO_SQUARE) {
         FE_LogoDesign_SetCurrentLogoMode(LOGO_SQUARE);
@@ -565,15 +563,14 @@ void GM_vSetLogoEditorShape(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetCurrentLogoMode(LOGO_RECT);
 }
 
-// Menu message 491: logo palette colour pArgs[0] (0..255) as red, green, blue and alpha into
-// *pArgs[1..4], 0..255 each (alpha 0 or 255).
+// Menu message 491: color pArgs[0] of the logo palette, as red, green, blue and alpha into *pArgs[1..4]
+// (FE_LogoDesign_GetClutEntry).
 void GM_vGetLogoPaletteColor(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_GetClutEntry(pArgs[0].i, pArgs[1].p, pArgs[2].p, pArgs[3].p, pArgs[4].p);
 }
 
-// Menu message 492: fill the logo being edited with the pixels of the texture named by the string
-// pArgs[0] (copied into a 32-byte buffer first; FE_LogoDesign_SetLogoToPremadeTexture), at the
-// editor's shape's size; nothing when there is no such texture.
+// Menu message 492: replaces the logo being edited with a ready-made one, the texture the string pArgs[0]
+// names; nothing happens when that texture is not loaded.
 void GM_vLoadLogoFromTexture(MsgArg* pArgs, MsgArg* pResult) {
     char szName[32] = "";
 
@@ -581,21 +578,19 @@ void GM_vLoadLogoFromTexture(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetLogoToPremadeTexture(szName);
 }
 
-// Menu message 493: mark the logo being edited changed, so it is copied into its texture on the
-// next frame.
+// Menu message 493: marks the logo being edited changed, which has it copied into its texture again.
 void GM_vMarkLogoChanged(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_RefreshLogo();
 }
 
-// Menu message 494: set pixel pArgs[0], pArgs[1] (x, y) of the logo being edited to palette colour
-// pArgs[2]. A pixel off the logo writes the byte before it.
+// Menu message 494: paints the pixel at x pArgs[0], y pArgs[1] of the logo being edited in palette color
+// pArgs[2].
 void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult) {
     FE_LogoDesign_SetPixel(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
-// Menu message 498: check every asset's lock again (FE_CrAP_SetupLockedAssets). Each asset that was
-// locked before and is not now, and is offered for the current gender, gets its new bit (aAssetNew) set; the
-// result is how many there are.
+// Menu message 498: checks every asset's lock again. Each one the current gender can use that was locked and
+// no longer is counts as new from now on; the result is how many there are.
 void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     u32 aWasLocked[CRAP_NUM_ASSET_WORDS];
     int nUnlocked = 0;
@@ -623,26 +618,27 @@ void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = nUnlocked;
 }
 
-// Menu message 499: choice pArgs[2] under entry pArgs[1] of part pArgs[0] is newly unlocked (its
-// aAssetNew bit, set by GM_vCheckCrAPUnlocks).
+// Menu message 499: whether entry pArgs[2] of subcategory pArgs[1] of category pArgs[0] is newly unlocked
+// (GM_vCheckCrAPUnlocks).
 void GM_vIsCrAPItemNew(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    int nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i);
-    pResult->i = BitArray_TestBit(pProfile->aAssetNew, nAsset);
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
+                                                                                  pArgs[2].i);
+    pResult->i = BitArray_TestBit(pProfile->aAssetNew, assetID);
 }
 
-// Menu message 500: when choice pArgs[2] under entry pArgs[1] of part pArgs[0] is newly unlocked
-// (aAssetNew), set its aAssetMarkedNew bit too; GM_vClearMarkedNewCrAPItems later clears both.
+// Menu message 500: marks entry pArgs[2] of subcategory pArgs[1] of category pArgs[0], if it is newly
+// unlocked: GM_vClearMarkedNewCrAPItems then ends its being new.
 void GM_vMarkNewCrAPItem(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    int nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i);
-    if (BitArray_TestBit(pProfile->aAssetNew, nAsset)) {
-        BitArray_SetBit(pProfile->aAssetMarkedNew, nAsset);
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
+                                                                                  pArgs[2].i);
+    if (BitArray_TestBit(pProfile->aAssetNew, assetID)) {
+        BitArray_SetBit(pProfile->aAssetMarkedNew, assetID);
     }
 }
 
-// Menu message 501: every asset marked by GM_vMarkNewCrAPItem (both its aAssetNew and
-// aAssetMarkedNew bits set) stops being new: both bits are cleared.
+// Menu message 501: the new assets that GM_vMarkNewCrAPItem marked are no longer new, and lose their mark.
 void GM_vClearMarkedNewCrAPItems(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 nAssets = FE_CrAP_GetNumEntriesInCrAPDB();
@@ -656,8 +652,7 @@ void GM_vClearMarkedNewCrAPItems(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Menu message 502: 1 when a controller in any of the four ports holds the A button (the held half
-// of Input_ReadControlPad), else 0.
+// Menu message 502: whether the A button is held on any controller.
 void GM_vIsAnyPadHoldingA(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
@@ -670,120 +665,117 @@ void GM_vIsAnyPadHoldingA(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Menu message 557: the D-pad directions controller pArgs[0] holds (the held half of
-// Input_ReadControlPad; the stick counts too while gControllers.bStickAsDpad is set): up, down,
-// left and right into *pArgs[1..4], 1 or 0 each. Nothing is written when there is no controller in
-// that port.
+// Menu message 557: whether controller pArgs[0] holds the D-pad (or the main stick, while it stands in for
+// it: Input_vEmulateDPad) up, down, left and right, into *pArgs[1..4]. They are left alone when there is no
+// such controller.
 void GM_vGetDPadHeld(MsgArg* pArgs, MsgArg* pResult) {
-    int nChan = pArgs[0].i;
-    s32* pA = pArgs[1].p;
-    s32* pB = pArgs[2].p;
-    s32* pC = pArgs[3].p;
-    s32* pD = pArgs[4].p;
+    int joyPad = pArgs[0].i;
+    s32* pUp = pArgs[1].p;
+    s32* pDown = pArgs[2].p;
+    s32* pLeft = pArgs[3].p;
+    s32* pRight = pArgs[4].p;
 
-    if (Input_bDoesPadExist(nChan)) {
-        if (Input_ReadControlPad(nChan) & PAD_BUTTON_UP << 16) {
-            *pA = 1;
+    if (Input_bDoesPadExist(joyPad)) {
+        if (Input_ReadControlPad(joyPad) & PAD_BUTTON_UP << 16) {
+            *pUp = 1;
         } else {
-            *pA = 0;
+            *pUp = 0;
         }
-        if (Input_ReadControlPad(nChan) & PAD_BUTTON_DOWN << 16) {
-            *pB = 1;
+        if (Input_ReadControlPad(joyPad) & PAD_BUTTON_DOWN << 16) {
+            *pDown = 1;
         } else {
-            *pB = 0;
+            *pDown = 0;
         }
-        if (Input_ReadControlPad(nChan) & PAD_BUTTON_LEFT << 16) {
-            *pC = 1;
+        if (Input_ReadControlPad(joyPad) & PAD_BUTTON_LEFT << 16) {
+            *pLeft = 1;
         } else {
-            *pC = 0;
+            *pLeft = 0;
         }
-        if (Input_ReadControlPad(nChan) & PAD_BUTTON_RIGHT << 16) {
-            *pD = 1;
+        if (Input_ReadControlPad(joyPad) & PAD_BUTTON_RIGHT << 16) {
+            *pRight = 1;
         } else {
-            *pD = 0;
+            *pRight = 0;
         }
     }
 }
 
-// Menu message 503: set (pArgs[1] nonzero) or clear bit pArgs[0] of the profile's flags
-// (aUserFlags).
+// Menu message 503: sets (pArgs[1] nonzero) or clears bit pArgs[0] (a USERFLAG_*) of the profile's flags.
 void GM_vSetProfileFlag(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 bSet = pArgs[1].i;
-    s32 nBit = pArgs[0].i;
+    s32 flagType = pArgs[0].i;
 
     if (bSet) {
-        BitArray_SetBit(pProfile->aUserFlags, nBit);
+        BitArray_SetBit(pProfile->aUserFlags, flagType);
     } else {
-        BitArray_ClearBit(pProfile->aUserFlags, nBit);
+        BitArray_ClearBit(pProfile->aUserFlags, flagType);
     }
 }
 
-// Menu message 504: bit pArgs[0] of the profile's flags (aUserFlags; GM_vSetProfileFlag sets them).
+// Menu message 504: whether bit pArgs[0] (a USERFLAG_*) of the profile's flags is set.
 void GM_vGetProfileFlag(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     pResult->i = BitArray_TestBit(pProfile->aUserFlags, pArgs[0].i);
 }
 
-// Menu message 507: five lines naming the newly unlocked assets (aAssetNew, offered for the current
-// gender) into the strings pArgs[0..4]. With five or fewer, their names; with more, the names of
-// the list entries they belong to, the fifth line "And more..." when there are more than five
-// entries. Unused lines are " ".
+// Menu message 507: names the newly unlocked assets the current gender can use, a line each in the strings
+// pArgs[0..4]; lines left over are " ". When there are too many for that, the lines name their subcategories
+// instead, and when those are too many as well the last one is "And more...".
 void GM_vGetNewCrAPItemsText(MsgArg* pArgs, MsgArg* pResult) {
-    char aNames[5][64];
-    char aCategories[5][64];
-    char szCategory[64];
+    char aNames[NUM_NEW_ITEM_LINES][64];
+    char aSubCategories[NUM_NEW_ITEM_LINES][64];
+    char szSubCategory[64];
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 nAssets = FE_CrAP_GetNumEntriesInCrAPDB();
     int nNames = 0;
-    int nCategories = 0;
+    int nSubCategories = 0;
     int i;
     int j;
     u8 bFound;
 
-    for (i = 0; i < 5; i++) {
+    for (i = 0; i < NUM_NEW_ITEM_LINES; i++) {
         strcpy(aNames[i], " ");
-        strcpy(aCategories[i], " ");
+        strcpy(aSubCategories[i], " ");
     }
     for (i = 0; i < nAssets; i++) {
         if (BitArray_TestBit(pProfile->aAssetNew, i) && FE_IsValidCurrentGender(FE_CrAP_GetAssetGender(i))) {
-            FE_CrAP_GetSubcategoryNameFromAssetID(i, szCategory);
-            if (nCategories < 5) {
+            FE_CrAP_GetSubcategoryNameFromAssetID(i, szSubCategory);
+            if (nSubCategories < NUM_NEW_ITEM_LINES) {
                 bFound = 0;
-                for (j = 0; j < nCategories; j++) {
-                    if (strcmp(szCategory, aCategories[j]) == 0) {
+                for (j = 0; j < nSubCategories; j++) {
+                    if (strcmp(szSubCategory, aSubCategories[j]) == 0) {
                         bFound = 1;
                     }
                 }
                 if (!bFound) {
-                    strcpy(aCategories[nCategories], szCategory);
-                    nCategories++;
+                    strcpy(aSubCategories[nSubCategories], szSubCategory);
+                    nSubCategories++;
                 }
-            } else if (nCategories == 5) {
+            } else if (nSubCategories == NUM_NEW_ITEM_LINES) {
                 bFound = 0;
-                for (j = 0; j < nCategories; j++) {
-                    if (strcmp(szCategory, aCategories[j]) == 0) {
+                for (j = 0; j < nSubCategories; j++) {
+                    if (strcmp(szSubCategory, aSubCategories[j]) == 0) {
                         bFound = 1;
                     }
                 }
                 if (!bFound) {
-                    strcpy(aCategories[4], "And more...");
-                    nCategories++;
+                    strcpy(aSubCategories[NUM_NEW_ITEM_LINES - 1], "And more...");
+                    nSubCategories++;
                 }
             }
-            if (nNames < 5) {
+            if (nNames < NUM_NEW_ITEM_LINES) {
                 FE_CrAP_GetAssetNameFromAssetID(i, aNames[nNames]);
             }
             nNames++;
         }
     }
-    if (nNames <= 5) {
-        for (i = 0; i < 5; i++) {
+    if (nNames <= NUM_NEW_ITEM_LINES) {
+        for (i = 0; i < NUM_NEW_ITEM_LINES; i++) {
             strcpy(((MsgString*)pArgs[i].p)->pStr, aNames[i]);
         }
     } else {
-        for (i = 0; i < 5; i++) {
-            strcpy(((MsgString*)pArgs[i].p)->pStr, aCategories[i]);
+        for (i = 0; i < NUM_NEW_ITEM_LINES; i++) {
+            strcpy(((MsgString*)pArgs[i].p)->pStr, aSubCategories[i]);
         }
     }
 }
@@ -858,7 +850,8 @@ void GM_vGetGolferAttributeTier(MsgArg* pArgs, MsgArg* pResult) {
 // Menu message 527: the name of entry pArgs[1] of part pArgs[0]'s list into the string pArgs[2]
 // (for entry 0 the part's "All ..." entry when it has one).
 void GM_vGetCrAPSubcategoryName(MsgArg* pArgs, MsgArg* pResult) {
-    FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex(pArgs[0].i, pArgs[1].i, ((MsgString*)pArgs[2].p)->pStr);
+    FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex(pArgs[0].i, pArgs[1].i,
+                                                             ((MsgString*)pArgs[2].p)->pStr);
 }
 
 // Menu message 528: the name of colour id pArgs[0] (an offset into the 'CR_S' names, as
@@ -998,23 +991,23 @@ void GM_vRestartCrAPAnim(MsgArg* pArgs, MsgArg* pResult) {
     FE_RestartCrAPAnim();
 }
 
-// Menu message 664: what the Create-A-Player screen shows for entry pArgs[1] of part pArgs[0]
-// (FE_SetCrapRenderState): part 12's entries 0..4 show the clubs, its entry 6 the ball; anything
-// else the golfer.
+// Menu message 664: what the Create-A-Player screen shows for subcategory pArgs[1] of category pArgs[0]
+// (FE_SetCrapRenderState): the clubs or the ball for those subcategories of the equipment, and the golfer
+// for its shafts and grips and for every other category.
 void GM_vSetCrAPRenderStateForSubcategory(MsgArg* pArgs, MsgArg* pResult) {
     s32 nPart = pArgs[0].i;
     s32 n = pArgs[1].i;
 
     if (nPart == CRAP_CATEGORY_EQUIPMENT) {
         switch (n) {
-        case 0:
-        case 1:
-        case 2:
-        case 3:
-        case 4:
+        case CRAP_EQUIPMENT_DRIVERS:
+        case CRAP_EQUIPMENT_FAIRWAY_WOODS:
+        case CRAP_EQUIPMENT_IRONS:
+        case CRAP_EQUIPMENT_WEDGES:
+        case CRAP_EQUIPMENT_PUTTERS:
             FE_SetCrapRenderState(CRAP_RENDER_CLUBS);
             break;
-        case 6:
+        case CRAP_EQUIPMENT_BALLS:
             FE_SetCrapRenderState(CRAP_RENDER_BALL);
             break;
         default:
@@ -1156,7 +1149,7 @@ void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
 
 // Menu message 547: play one of UI sounds 11..18 at random, put the Create-A-Player camera back to
 // the "Crap Idle" shot (zoom reset, idle state 0), turn the menu golfer's animation calls off and
-// make a random created golfer (FE_CrAP_RandomizeAll: part 12's entries 0..3 and 5..7 at their first choice,
+// make a random created golfer (FE_CrAP_RandomizeAll: the equipment but the putter at its first entries,
 // a driver in hand, a random shirt, pants and shoes, then a random look, FE_CrAP_RandomizeFace), then work
 // out its equipment tiers again (FE_CrAP_UpdateUserAttributeMods).
 void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
@@ -1355,5 +1348,7 @@ void GM_vIsLeapYear(MsgArg* pArgs, MsgArg* pResult) {
 // once worn, takes it off (FE_CrAP_IsAssetRemovable: animations and the assets of slots 2 and
 // 4..14).
 void GM_vIsCrAPItemRemovable(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = FE_CrAP_IsAssetRemovable(FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i, pArgs[2].i));
+    pResult->i = FE_CrAP_IsAssetRemovable(
+            FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(pArgs[0].i, pArgs[1].i,
+                                                                            pArgs[2].i));
 }
