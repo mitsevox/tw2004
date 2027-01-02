@@ -628,7 +628,7 @@ The fixes that come up most often. Each points to its full entry below.
   spelling is not recognised at one swap). Mask-first also fixed maddec fn_800B769C's
   `MAD_ENTRY` (`((u32)v & 0x3FF) << 22`).
 - **[verified, EA form] CodeWarrior's cast-lvalue post-increment keeps a moving cursor**:
-  `pSection = ((TexSection*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
+  `pSection = ((TX_SFileChukHeader*)p)++;` is not folded by the IRO (`((char*)p) += n` and helpers are):
   LLTex TX_spParseTextureGroupFromStream 111 -> 106.
 - **[verified] A `long` (s32) passed to an `int` parameter inside a loop makes the frontend hoist
   `(int)x` into loop-invariant copies** (spilled): `int nSet` gave EA's single register
@@ -1145,8 +1145,9 @@ The fixes that come up most often. Each points to its full entry below.
   sections cannot do; `#include "char_tex_manager.c"` into char.c (one TU, as TW07's
   golf2_unity.cpp) links it (char Character_LoadTextures). Suspect one when a unit's data starts
   off 8-byte alignment.
-- **[verified] 4-byte `.sbss` gaps before 8-aligned small globals**: `__attribute__((aligned(8)))`
-  on the two u8s links LLTex (labelled fake; likely several EA files there, boundaries at the gaps).
+- **[verified] 4-byte `.sbss` gaps before 8-aligned small globals are file boundaries**: LLTex linked
+  with `__attribute__((aligned(8)))` on two u8s; split at the gaps into ObjCounter, RPN and LLTex it
+  links with plain globals.
 - **[verified] Pool order**: a function static (even block-scope) is emitted when its function
   starts, and an int -> float conversion's constant is pooled after the function's literal
   constants; a function that is never called and uses the constants in EA's order fixes both
@@ -1442,7 +1443,7 @@ Which lever first, by symptom (each has its entry below):
   (the frontend makes the temp) can. Swing SW_vImpact: pLaunchA/B locals ->
   `gPlayers[nPlayer].clubDirection` and `.strokeDirection` at each call, 6 -> 0.
 - **[verified] Reassigning a variable elsewhere can bring back a copy the frontend folds to a
-  constant**: LLTex RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
+  constant**: RPN RPN_RunScript, case 11 reading its random number into b turned `li r30,0` into
   EA's `mr r30,r31`, 98.99 -> 100.
 - **[verified] A `void*` copy stops the AST optimizer's copy propagation** (it rewrote pBlock to
   pData): Particle Mem_AllocFunc 92.0 -> 100 (`void* pBlock = pData`, the header field's own type).

@@ -166,6 +166,7 @@ typedef struct GXTexRegion {
 // (GXTexGenSrc).
 #define GX_TEXCOORD0     0
 #define GX_TEXCOORD1     1
+#define GX_TEXCOORD2     2
 #define GX_TEXCOORD_NULL 0xFF
 #define GX_TG_MTX2x4     1
 #define GX_TG_TEX0       4
@@ -189,6 +190,7 @@ typedef struct GXTexRegion {
 #define GX_TEVREG1   2
 #define GX_TEVSTAGE0 0
 #define GX_TEVSTAGE1 1
+#define GX_TEVSTAGE2 2
 
 // A stage's color inputs (GXTevColorArg) and alpha inputs (GXTevAlphaArg).
 #define GX_CA_APREV 0
@@ -214,6 +216,7 @@ typedef struct GXTexRegion {
 #define GX_TB_ZERO    0
 #define GX_TEV_ADD    0
 #define GX_TEV_SUB    1
+#define GX_TEV_COMP_A8_GT 14    // alpha only: d, plus c where a is more than b
 
 // The constant colors (GXTevKColorID), and which one a stage reads (GXTevKColorSel,
 // GXTevKAlphaSel).
@@ -336,7 +339,7 @@ typedef union PPCWGPipe {
 
 // LLFont.c: GXBegin and GXEnd as the game calls them, and the check of how full the command FIFO
 // has been (raises gGXFifoPeak).
-void GxUtil_Begin(u32 ePrim, u32 eFormat, u16 nVerts);
+void GxUtil_Begin(u32 nPrim, u32 nFormat, u16 nVerts);
 void GxUtil_End(void);
 void GxUtil_UpdateFifoPeak(void);
 

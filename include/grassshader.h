@@ -125,8 +125,8 @@ LAYOUT_ASSERT(GrassBuffer, 0x4C);
 
 // GoGrass.c's state (*gpGrassMgr).
 typedef struct GrassManager {
-    TexEntry*    pTex;          // 0x00  } the grass texture named by nTexture (akgras1..4), found by
-    TexBank*     pBank;         // 0x04  } GrassRender_vBuildAndUploadOneTimeData
+    TX_STextureGroupTexture* pTex; // 0x00  } the grass texture named by nTexture (akgras1..4), found by
+    TX_STextureGroup* pBank;       // 0x04  } GrassRender_vBuildAndUploadOneTimeData
     s16*         pCellTiles;    // 0x08   per cell of the grid (nGridWidth x nGridLength): its row of pTiles,
                                 //        -1 for no grass
     struct GrassTile* pTiles;   // 0x0C   the grass file's records

@@ -15,7 +15,7 @@ struct DynTexGroupT;
 // Where a character's textures come from and go to (0x14 bytes): Character's fields from pBank to
 // pDynTex.
 typedef struct DynTexLoadInfoT {
-    TexBank* pBank;             // 0x00  the character's own bank: every texture's description, its
+    TX_STextureGroup* pBank;    // 0x00  the character's own bank: every texture's description, its
                                 //       pixels left in the texture file
     s32   hFile;                // 0x04  the texture file, below 0: none
     s32   nTexFileBase;         // 0x08  where the textures' pixels start in it
@@ -40,7 +40,7 @@ LAYOUT_ASSERT(DynTexLoadRequestT, 0x14);
 
 // A texture on the loader's list (0x10 bytes).
 typedef struct DynTexLoadTextureT {
-    TexEntry* pTexture;         // 0x0  its description in the load info's bank
+    TX_STextureGroupTexture* pTexture;         // 0x0  its description in the load info's bank
     f32   (*pRecolor)[3];       // 0x4  the color matrix to put its colors through, NULL: none
     s32   nRecolorMode;         // 0x8  how (DynTexRecolorMode)
     s32   nDynTexture;          // 0xC  its index in the group it was added to, -1 before
@@ -104,10 +104,11 @@ typedef struct DynTextureT {
 LAYOUT_ASSERT(DynTextureT, 0x20);
 
 // A dynamic texture group. Its tables follow it in the same block, nMaxTextures rows of each:
-// DynTextureT, then the texture bank's TexEntry, TexPalette, TexGXObj and TexGXTlut.
+// DynTextureT, then the texture bank's TX_STextureGroupTexture, TX_STextureGroupCLUT,
+// TX_STextureGroupTextureExtra and TX_STextureGroupCLUTExtra.
 typedef struct DynTexGroupT {
     DynTextureT* pDynTextures;  // 0x00
-    TexBank* pTextureGroup;     // 0x04  textureGroup below; its pixel and palette offsets are into
+    TX_STextureGroup* pTextureGroup; // 0x04  textureGroup below; its pixel and palette offsets are into
                                 //       pBuffer
     s32   nTextures;            // 0x08  how many textures it holds
     s32   nMaxTextures;         // 0x0C
@@ -116,7 +117,7 @@ typedef struct DynTexGroupT {
     u8*   pBuffer;              // 0x18  the textures' pixels and palettes
     s16   nTextureGroupSlot;    // 0x1C  its slot in the texture group manager (LLTexGrp.c)
     u8    unk1E[2];
-    TexBank textureGroup;       // 0x20
+    TX_STextureGroup textureGroup; // 0x20
 } DynTexGroupT;
 LAYOUT_ASSERT(DynTexGroupT, 0x50);
 
@@ -124,12 +125,12 @@ void DynTex_InitModule(int nReadBufferSize);
 void DynTex_CloseModule(void);
 
 // Makes an empty group with room for iMaxTextures textures and iTextureBufferSize bytes of pixels and
-// palettes. iVramBase, iVramSize and nUnread go into its TexBank.
+// palettes. iVramBase, iVramSize and nUnread go into its TX_STextureGroup.
 DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int iVramBase, int iVramSize,
                             int nUnread);
 void DynTex_Free(DynTexGroupT* pDynTex);
 void DynTex_Copy(DynTexGroupT* pDynSrcTex, DynTexGroupT* pDynDestTex);  // pDynDestTex becomes a copy
-TexBank* DynTex_GetTextureGroup(DynTexGroupT* pDynTex);
+TX_STextureGroup* DynTex_GetTextureGroup(DynTexGroupT* pDynTex);
 s32  DynTex_GetNumTextures(DynTexGroupT* pDynTex);
 u64  DynTex_GetTexIDByIndex(DynTexGroupT* pDynTex, int iTexture);   // a texture's name (0: out of range)
 void DynTex_Remove(DynTexGroupT* pDynTex, u64 TexID);   // drop the textures with this name

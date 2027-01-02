@@ -19,10 +19,10 @@
 // The swing module's data (gpSwing): the trail textures, meshes and buffers and the tuning
 // values. Set up in SW_vInitModule and SW_vUIInit.
 typedef struct SwingState {
-    TexBank*  pBank;            // 0x000  the bank of the three textures below
-    TexEntry* pClubBack;        // 0x004  texture "clubback": the backswing trail's
-    TexEntry* pClubDown;        // 0x008  texture "clubdown": the downswing trail's
-    TexEntry* pTBall;           // 0x00C  texture "tball"
+    TX_STextureGroup* pBank;            // 0x000  the bank of the three textures below
+    TX_STextureGroupTexture* pClubBack; // 0x004  texture "clubback": the backswing trail's
+    TX_STextureGroupTexture* pClubDown; // 0x008  texture "clubdown": the downswing trail's
+    TX_STextureGroupTexture* pTBall;    // 0x00C  texture "tball"
     u8   unk10[0x44 - 0x10];
     ShaderObject mesh[2];       // 0x044  the trail mesh, per view
     f32* pTrailVertices[2];    // 0x094  the trail's vertex positions, per view
@@ -1918,7 +1918,7 @@ static int GM_GetCurrentLesson(void) {
 }
 
 // The texture of the next draw: entry pTex of bank pBank.
-void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex) {
+void RenderState_SetBankTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex) {
     gRenderState.pTexBank = pBank;
     gRenderState.pTexEntry = pTex;
     gRenderState.uFlags |= DS_TEXTURE_BANK;

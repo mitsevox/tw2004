@@ -798,7 +798,7 @@ typedef struct Character {
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
-    TexBank* pBank;             // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
+    TX_STextureGroup* pBank;    // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
                                 //        LLDynTex.c is given this field's address (DynTexLoadInfoT)
     s32   hFile;                // 0x054  a file closed with it (Character_FreeTextures), -1 none
     s32   nTexFileBase;         // 0x058  } from its CHR object's texture header (Character_LoadTextures):
@@ -811,10 +811,10 @@ typedef struct Character {
     s32   nDynTex;              // 0x070  how many of apDynTex it takes
     s32   nCurDynTex;           // 0x074  the one of apDynTex shown (the menu golfer loads the other one
                                 //        and Character_ExecuteTextureSwapFE switches)
-    TexBank texBank;            // 0x078  its textures (Character_LoadTextures)
-    TexEntry* pTexEntries;      // 0x0A8  } texBank's tables, freed by Character_FreeTextures
+    TX_STextureGroup texBank;             // 0x078  its textures (Character_LoadTextures)
+    TX_STextureGroupTexture* pTexEntries; // 0x0A8  } texBank's tables, freed by Character_FreeTextures
     s32   nTexEntries;          // 0x0AC  how many textures pTexEntries holds
-    TexPalette* pPalettes;      // 0x0B0  }
+    TX_STextureGroupCLUT* pPalettes; // 0x0B0  }
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
     void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
     void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)

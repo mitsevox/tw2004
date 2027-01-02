@@ -79,8 +79,8 @@ void TG_vUnregisterStreamClients(void) {
 // Finds a texture by its packed name, in the lowest slot whose bank has it (with reference IDs in
 // use, only among the slots with the current one). Returns the slot, or TX_NO_TEXTURE_INDEX with
 // both pointers NULL when no bank has it.
-int TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,
-                                   TexEntry** sppTextureGroupTexture_p) {
+int TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TX_STextureGroup** sppTextureGroup_p,
+                                   TX_STextureGroupTexture** sppTextureGroupTexture_p) {
     int uiTextureIndex;
     TG_STextureGroupDesc* spTextureGroupDesc;
     int iTextureGroupIndex;
@@ -193,7 +193,7 @@ void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p) {
     gpTextureGroupManager->bUseReferenceIDs = boEnableReferenceIDMgt_p;
 }
 
-TexBank* TG_spGetTextureGroup(int iTextureGroupDesc_p) {
+TX_STextureGroup* TG_spGetTextureGroup(int iTextureGroupDesc_p) {
     return gpTextureGroupManager->pSlots[iTextureGroupDesc_p].pBank;
 }
 
@@ -202,7 +202,7 @@ static void TG_vSetTextureGroupReferenceID(int iTextureGroupDesc_p, int iReferen
 }
 
 // Puts a bank in the last free slot; returns the slot.
-int TG_iAddTextureGroup(TexBank* spTextureGroup_p) {
+int TG_iAddTextureGroup(TX_STextureGroup* spTextureGroup_p) {
     int iTextureGroupDesc;
 
     iTextureGroupDesc = TG_iGetFreeTextureGroupDesc();
@@ -234,11 +234,12 @@ static int TG_iFindAssocChkRefTableEntry(u32 uiAssocChkRef_p, int uiLastAssocChk
 }
 
 // Makes a stream object's data into a texture bank and puts it in a slot; returns the slot.
-int TG_iAddTextureGroupFromStreamData(TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
+int TG_iAddTextureGroupFromStreamData(TStreamData* xpStreamData_p, TX_STextureGroup* pTextureGroupSrc,
                                       int iVRAMOffset_p) {
     return TG_iAddTextureGroup(TX_spDownloadData(xpStreamData_p, pTextureGroupSrc, iVRAMOffset_p));
 }
 
-TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* spTextureGroup_p, int uiTextureIndex_p) {
+TX_STextureGroupTexture* TX_spGetTextureGroupTextureFromIndex(TX_STextureGroup* spTextureGroup_p,
+                                                              int uiTextureIndex_p) {
     return &spTextureGroup_p->pTextures[uiTextureIndex_p];
 }

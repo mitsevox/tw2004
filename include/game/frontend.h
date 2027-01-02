@@ -90,7 +90,7 @@ typedef struct UIFontTable {
 #define UI_MAX_TEXTURE_BANKS 5
 typedef struct UITextureBanks {
     s32   nCount;               // 0x0
-    struct TexBank* apTextureBanks[UI_MAX_TEXTURE_BANKS];   // 0x4
+    struct TX_STextureGroup* apTextureBanks[UI_MAX_TEXTURE_BANKS]; // 0x4
 } UITextureBanks;
 LAYOUT_ASSERT(UITextureBanks, 0x18);
 

@@ -38,7 +38,7 @@ s8 gSavedCrAPHidden = -1;      // gpCrAPState->bHidden put aside while hint 0x34
 
 static void UI_CloseInterface(FrontEnd* pFE);
 static void UI_ResolveFileEntries(FrontEnd* pFE);
-static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
+static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash);
 static void UI_SetTextLineSpacing(f32 fSpacing);
 static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
 static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
@@ -726,7 +726,7 @@ static void UI_SetTextLineSpacing(f32 fSpacing) {
 // The texture in pBank whose name hashes to uHash. A name not in the bank gives index 0x80000000,
 // which TX_spGetTextureGroupTextureFromIndex's 32-bit multiply by the entry size wraps to the
 // bank's first texture.
-static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash) {
+static TX_STextureGroupTexture* UI_FindTexture(TX_STextureGroup* pBank, u64 uHash) {
     int nTex = TX_uiFindTextureIndexFromID(pBank, uHash);
 
     return TX_spGetTextureGroupTextureFromIndex(pBank, nTex);

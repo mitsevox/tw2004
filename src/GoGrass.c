@@ -494,7 +494,7 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     GXSetNumTevStages(3);
     GXSetTevOrder(0, 1, 2, 4);
     GXSetTevOrder(1, 0, 0, 4);
-    GXSetTevOrder(2, 0, 1, 4);
+    GXSetTevOrder(GX_TEVSTAGE2, 0, 1, 4);
     GXSetTevColorIn(0, 15, 8, 12, 15);
     GXSetTevColorOp(0, 0, 0, 0, 1, 0);
     GXSetTevAlphaIn(0, 7, 6, 6, 7);
@@ -503,10 +503,10 @@ static void GrassRender_vBuildAndUploadOneTimeData(void) {
     GXSetTevColorOp(1, 0, 0, 0, 1, 0);
     GXSetTevAlphaIn(1, 7, 6, 6, 7);
     GXSetTevAlphaOp(1, 0, 0, 1, 1, 0);
-    GXSetTevColorIn(2, 15, 0, 12, 15);
-    GXSetTevColorOp(2, 0, 0, 0, 1, 0);
-    GXSetTevAlphaIn(2, 7, 4, 5, 7);
-    GXSetTevAlphaOp(2, 0, 0, 1, 1, 0);
+    GXSetTevColorIn(GX_TEVSTAGE2, 15, 0, 12, 15);
+    GXSetTevColorOp(GX_TEVSTAGE2, 0, 0, 0, 1, 0);
+    GXSetTevAlphaIn(GX_TEVSTAGE2, 7, 4, 5, 7);
+    GXSetTevAlphaOp(GX_TEVSTAGE2, 0, 0, 1, 1, 0);
     fX = gpGrassMgr->pLens->mViewToWorld[3][0] - 0.5f * gpGrassMgr->pLens->fFlatWidth;
     fZ = gpGrassMgr->pLens->mViewToWorld[3][2] - 0.5f * gpGrassMgr->pLens->fFlatHeight;
     gpGrassMgr->aTopTexGen[0][0] = 1.0f + fX / gpGrassMgr->pLens->fFlatWidth;

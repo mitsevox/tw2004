@@ -81,8 +81,8 @@ void UI_EATraxDraw(void) {
     f32 vColor[4];
     f32 aXY[8];
     f32 aUV[8];
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
 
     if (gUIState.bFadeToBlack || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         return;

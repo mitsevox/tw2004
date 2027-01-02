@@ -16,8 +16,8 @@ u8  gBallShadowVertColors[4][4];
 f32 gBallShadowTexCoords[8];
 ShaderObject gBallShadowMeshes[BS_NUM_SHADOWS];
 s32 gBallShadowNumVerts = 4;            // how many vertices BS_vRender colors
-TexEntry* gpBallShadowTex;              // the "shadow" texture
-TexBank*  gpBallShadowBank;             // and its bank
+TX_STextureGroupTexture* gpBallShadowTex; // the "shadow" texture
+TX_STextureGroup* gpBallShadowBank;       // and its bank
 
 void BS_vInit(void) {
     DynRenderSize size;

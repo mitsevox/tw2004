@@ -10,10 +10,12 @@
 // The disc is read in whole sectors.
 #define DVD_SECTOR_SIZE 0x800
 
-static void DynTex_RecolorTexture(TexEntry* pTexture, u8* pBuffer, f32 (*mRecolor)[3], s32 nRecolorMode);
-static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TexEntry* spSrcTexture, TexPalette* pSrcPalette,
-                             u8* pPixels, u8* pColors, f32 (*pRecolor)[3], s32 nRecolorMode);
-static s32 DynTex_GetTextureBytes(TexEntry* pTexture);
+static void DynTex_RecolorTexture(TX_STextureGroupTexture* pTexture, u8* pBuffer, f32 (*mRecolor)[3],
+                                  s32 nRecolorMode);
+static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TX_STextureGroupTexture* spSrcTexture,
+                             TX_STextureGroupCLUT* pSrcPalette, u8* pPixels, u8* pColors,
+                             f32 (*pRecolor)[3], s32 nRecolorMode);
+static s32 DynTex_GetTextureBytes(TX_STextureGroupTexture* pTexture);
 static void DynTex_InitLoadRequestQueue(void);
 static DynTexLoadRequestT* DynTex_PopLoadRequestFromQueue(void);
 static u8 DynTex_IsAsyncLoadingDone(void);
@@ -46,11 +48,13 @@ DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int iVramB
                             int nUnread) {
     s32 nBytes;
     DynTexGroupT* pDynTex;
-    TexBank* pTextureGroup;
+    TX_STextureGroup* pTextureGroup;
 
     nBytes = (s32)sizeof(DynTexGroupT) + iMaxTextures * (s32)sizeof(DynTextureT) +
-             iMaxTextures * (s32)sizeof(TexEntry) + iMaxTextures * (s32)sizeof(TexPalette) +
-             iMaxTextures * (s32)sizeof(TexGXObj) + iMaxTextures * (s32)sizeof(TexGXTlut);
+             iMaxTextures * (s32)sizeof(TX_STextureGroupTexture) +
+             iMaxTextures * (s32)sizeof(TX_STextureGroupCLUT) +
+             iMaxTextures * (s32)sizeof(TX_STextureGroupTextureExtra) +
+             iMaxTextures * (s32)sizeof(TX_STextureGroupCLUTExtra);
     pDynTex = Circular_MemAllocFunc(nBytes, MEMTYPE_LOW, 16, "LLDynTex.c", 151);
     memset(pDynTex, 0, nBytes);
     pDynTex->nMaxTextures = iMaxTextures;
@@ -59,10 +63,10 @@ DynTexGroupT* DynTex_Create(int iMaxTextures, int iTextureBufferSize, int iVramB
     pTextureGroup = &pDynTex->textureGroup;
     pDynTex->pTextureGroup = pTextureGroup;
     pDynTex->pDynTextures = (DynTextureT*)(pTextureGroup + 1);
-    pTextureGroup->pTextures = (TexEntry*)(pDynTex->pDynTextures + iMaxTextures);
-    pTextureGroup->pPalettes = (TexPalette*)(pTextureGroup->pTextures + iMaxTextures);
-    pTextureGroup->pGXObjs = (TexGXObj*)(pTextureGroup->pPalettes + iMaxTextures);
-    pTextureGroup->pGXTluts = (TexGXTlut*)(pTextureGroup->pGXObjs + iMaxTextures);
+    pTextureGroup->pTextures = (TX_STextureGroupTexture*)(pDynTex->pDynTextures + iMaxTextures);
+    pTextureGroup->pPalettes = (TX_STextureGroupCLUT*)(pTextureGroup->pTextures + iMaxTextures);
+    pTextureGroup->pGXObjs = (TX_STextureGroupTextureExtra*)(pTextureGroup->pPalettes + iMaxTextures);
+    pTextureGroup->pGXTluts = (TX_STextureGroupCLUTExtra*)(pTextureGroup->pGXObjs + iMaxTextures);
     pTextureGroup->pPixels = pDynTex->pBuffer;
     pTextureGroup->pColors = pDynTex->pBuffer;
     pTextureGroup->bUnread = 0;
@@ -84,8 +88,8 @@ void DynTex_Copy(DynTexGroupT* pDynSrcTex, DynTexGroupT* pDynDestTex) {
     int i;
     u8* pPixels;
     u8* pColors;
-    TexEntry* pTexture;
-    TexPalette* pPalette;
+    TX_STextureGroupTexture* pTexture;
+    TX_STextureGroupCLUT* pPalette;
 
     DynTex_Reset(pDynDestTex);
     pPixels = pDynSrcTex->pTextureGroup->pPixels;
@@ -106,7 +110,7 @@ void DynTex_Copy(DynTexGroupT* pDynSrcTex, DynTexGroupT* pDynDestTex) {
     }
 }
 
-TexBank* DynTex_GetTextureGroup(DynTexGroupT* pDynTex) {
+TX_STextureGroup* DynTex_GetTextureGroup(DynTexGroupT* pDynTex) {
     return pDynTex->pTextureGroup;
 }
 
@@ -134,7 +138,8 @@ static void DynTex_RecolorRGB(f32* pIn, f32* pOut, f32 (*mRecolor)[3], s32 nReco
 // texture of another format is left alone. Each 4x4 block holds two RGB565 key colors and a 2-bit
 // index per texel. Which key color is larger picks the block's four- or three-color mode, so when
 // the matrix turns that round the two are stored swapped and the indices remapped to suit.
-static void DynTex_RecolorTexture(TexEntry* pTexture, u8* pBuffer, f32 (*mRecolor)[3], s32 nRecolorMode) {
+static void DynTex_RecolorTexture(TX_STextureGroupTexture* pTexture, u8* pBuffer, f32 (*mRecolor)[3],
+                                  s32 nRecolorMode) {
     int nShift;
     u16 uNew1;
     u16 uOld0;
@@ -264,11 +269,11 @@ void DynTex_Remove(DynTexGroupT* pDynTex, u64 TexID) {
 // Takes out the textures DynTex_Remove dropped: the pixels and palettes of the ones after them move
 // down in the buffer, and their rows move up in each table.
 void DynTex_Compact(DynTexGroupT* pDynTex) {
-    TexBank* pTextureGroup = pDynTex->pTextureGroup;
-    TexEntry* pTextureDest = pTextureGroup->pTextures;
-    TexPalette* pPaletteDest = pTextureGroup->pPalettes;
-    TexGXObj* pGXObjDest = pTextureGroup->pGXObjs;
-    TexGXTlut* pGXTlutDest = pTextureGroup->pGXTluts;
+    TX_STextureGroup* pTextureGroup = pDynTex->pTextureGroup;
+    TX_STextureGroupTexture* pTextureDest = pTextureGroup->pTextures;
+    TX_STextureGroupCLUT* pPaletteDest = pTextureGroup->pPalettes;
+    TX_STextureGroupTextureExtra* pGXObjDest = pTextureGroup->pGXObjs;
+    TX_STextureGroupCLUTExtra* pGXTlutDest = pTextureGroup->pGXTluts;
     DynTextureT* pDynTexture;
     DynTextureT* pDynTextureDest = pDynTex->pDynTextures;
     int iTexture;
@@ -311,10 +316,10 @@ void DynTex_Compact(DynTexGroupT* pDynTex) {
         iSizeOffset += pDynTexture->nPaletteBytes;
         iSrcSizeOffset += pDynTexture->nPaletteBytes;
         if (bAnyCompacted) {
-            memcpy(pTextureDest, &pTextureGroup->pTextures[iTexture], sizeof(TexEntry));
-            memcpy(pPaletteDest, &pTextureGroup->pPalettes[iTexture], sizeof(TexPalette));
-            memcpy(pGXObjDest, &pTextureGroup->pGXObjs[iTexture], sizeof(TexGXObj));
-            memcpy(pGXTlutDest, &pTextureGroup->pGXTluts[iTexture], sizeof(TexGXTlut));
+            memcpy(pTextureDest, &pTextureGroup->pTextures[iTexture], sizeof(TX_STextureGroupTexture));
+            memcpy(pPaletteDest, &pTextureGroup->pPalettes[iTexture], sizeof(TX_STextureGroupCLUT));
+            memcpy(pGXObjDest, &pTextureGroup->pGXObjs[iTexture], sizeof(TX_STextureGroupTextureExtra));
+            memcpy(pGXTlutDest, &pTextureGroup->pGXTluts[iTexture], sizeof(TX_STextureGroupCLUTExtra));
             memcpy(pDynTextureDest, pDynTexture, sizeof(DynTextureT));
             if (pDynTexture->nPaletteBytes != 0) {
                 pTextureDest->nPalette = (s8)nNewTextures;
@@ -345,7 +350,8 @@ void DynTex_Reset(DynTexGroupT* pDynTex) {
 
 // Fills in pDynTexture for a texture and its palette (NULL: none), each level's bytes and the
 // palette's rounded up to 16. Returns them all added up.
-static s32 DynTex_CalcTextureSizes(TexEntry* pTexture, TexPalette* pPalette, DynTextureT* pDynTexture) {
+static s32 DynTex_CalcTextureSizes(TX_STextureGroupTexture* pTexture, TX_STextureGroupCLUT* pPalette,
+                                   DynTextureT* pDynTexture) {
     u32 nWidth = pTexture->nWidth;
     u32 nHeight = pTexture->nHeight;
     s32 nTotal = 0;
@@ -379,7 +385,7 @@ static s32 DynTex_CalcTextureSizes(TexEntry* pTexture, TexPalette* pPalette, Dyn
 void DynTex_UpdateTexturePixels(DynTexGroupT* pDynTex, int iTexture, u8* pPixels,
                                 f32 (*pRecolor)[3], s32 nRecolorMode) {
     DynTextureT* pDynTexture = &pDynTex->pDynTextures[iTexture];
-    TexEntry* pTexture = &pDynTex->pTextureGroup->pTextures[iTexture];
+    TX_STextureGroupTexture* pTexture = &pDynTex->pTextureGroup->pTextures[iTexture];
     u32 nBase = pTexture->aMips[0].uPixels;
     int i;
 
@@ -401,7 +407,7 @@ void DynTex_UpdateTexturePixels(DynTexGroupT* pDynTex, int iTexture, u8* pPixels
 void DynTex_UpdateTexturePalette(DynTexGroupT* pDynTex, int iTexture, s16* pPalette,
                                  f32 (*pRecolor)[3], s32 nRecolorMode) {
     DynTextureT* pDynTexture = &pDynTex->pDynTextures[iTexture];
-    TexPalette* pTexPalette = &pDynTex->pTextureGroup->pPalettes[iTexture];
+    TX_STextureGroupCLUT* pTexPalette = &pDynTex->pTextureGroup->pPalettes[iTexture];
 
     if (pPalette != NULL) {
         memcpy(pDynTex->pBuffer + pTexPalette->uColors, pPalette, pDynTexture->nPaletteBytes);
@@ -414,12 +420,13 @@ void DynTex_UpdateTexturePalette(DynTexGroupT* pDynTex, int iTexture, s16* pPale
 // group's buffer. Its pixels and palette are copied from pPixels and pColors; a NULL leaves the room
 // for the loader to fill. Copied pixels go through the color matrix pRecolor (NULL: no change).
 // Returns the texture's index, or 0 when the buffer has no room for it.
-static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TexEntry* spSrcTexture, TexPalette* pSrcPalette,
-                             u8* pPixels, u8* pColors, f32 (*pRecolor)[3], s32 nRecolorMode) {
+static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TX_STextureGroupTexture* spSrcTexture,
+                             TX_STextureGroupCLUT* pSrcPalette, u8* pPixels, u8* pColors,
+                             f32 (*pRecolor)[3], s32 nRecolorMode) {
     char szName[16];
     s32 iDynTexture;
-    TexEntry* pTexture;
-    TexPalette* pPalette;
+    TX_STextureGroupTexture* pTexture;
+    TX_STextureGroupCLUT* pPalette;
     s32 nBytes;
     int i;
     DynTextureT* pDynTexture;
@@ -427,15 +434,15 @@ static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TexEntry* spSrcTexture, TexP
 
     pPalette = NULL;
     iDynTexture = pDynTex->nTextures;
-    memcpy(&pDynTex->pTextureGroup->pTextures[iDynTexture], spSrcTexture, sizeof(TexEntry));
+    memcpy(&pDynTex->pTextureGroup->pTextures[iDynTexture], spSrcTexture, sizeof(TX_STextureGroupTexture));
     pTexture = &pDynTex->pTextureGroup->pTextures[iDynTexture];
     pDynTexture = &pDynTex->pDynTextures[iDynTexture];
     if (pSrcPalette != NULL) {
         pTexture->nPalette = (s8)iDynTexture;
-        memcpy(&pDynTex->pTextureGroup->pPalettes[iDynTexture], pSrcPalette, sizeof(TexPalette));
+        memcpy(&pDynTex->pTextureGroup->pPalettes[iDynTexture], pSrcPalette, sizeof(TX_STextureGroupCLUT));
         pPalette = &pDynTex->pTextureGroup->pPalettes[iDynTexture];
     } else {
-        memset(&pDynTex->pTextureGroup->pPalettes[iDynTexture], 0, sizeof(TexPalette));
+        memset(&pDynTex->pTextureGroup->pPalettes[iDynTexture], 0, sizeof(TX_STextureGroupCLUT));
     }
     if ((u32)(pDynTex->nBufferUsed + DynTex_CalcTextureSizes(pTexture, pPalette, pDynTexture)) >
         (u32)pDynTex->nBufferSize) {
@@ -471,7 +478,7 @@ static s32 DynTex_AddTexture(DynTexGroupT* pDynTex, TexEntry* spSrcTexture, TexP
 }
 
 // The size of a texture's level iMip in 16-byte blocks, rounded up.
-static u32 DynTex_GetMipmapBlocks(TexEntry* pTexture, int iMip) {
+static u32 DynTex_GetMipmapBlocks(TX_STextureGroupTexture* pTexture, int iMip) {
     u32 nHeight = pTexture->nHeight;
     u32 nWidth = pTexture->nWidth;
     int i;
@@ -487,7 +494,7 @@ static u32 DynTex_GetMipmapBlocks(TexEntry* pTexture, int iMip) {
 }
 
 // The size of all of a texture's levels in 16-byte blocks.
-static s32 DynTex_GetTextureBlocks(TexEntry* pTexture) {
+static s32 DynTex_GetTextureBlocks(TX_STextureGroupTexture* pTexture) {
     int i;
     s32 nBlocks = 0;
 
@@ -499,7 +506,7 @@ static s32 DynTex_GetTextureBlocks(TexEntry* pTexture) {
 
 // The size in 16-byte blocks the texture file gives a palette: 256 colors of 16 or 32 bits, or a
 // 16-color palette's 64 bytes.
-static s32 DynTex_GetPaletteBlocks(TexPalette* pPalette) {
+static s32 DynTex_GetPaletteBlocks(TX_STextureGroupCLUT* pPalette) {
     if (pPalette->nEntries > 16) {
         if (DynTex_GetFormatBits(pPalette->nFormat) == 16) {
             return 256 * 2 / 16;
@@ -510,7 +517,7 @@ static s32 DynTex_GetPaletteBlocks(TexPalette* pPalette) {
 }
 
 // The size of a texture's level iMip in bytes, rounded up.
-static u32 DynTex_GetMipmapBytes(TexEntry* pTexture, int iMip) {
+static u32 DynTex_GetMipmapBytes(TX_STextureGroupTexture* pTexture, int iMip) {
     u32 nHeight = pTexture->nHeight;
     u32 nWidth = pTexture->nWidth;
     int i;
@@ -525,7 +532,7 @@ static u32 DynTex_GetMipmapBytes(TexEntry* pTexture, int iMip) {
 }
 
 // The size of all of a texture's levels in bytes.
-static s32 DynTex_GetTextureBytes(TexEntry* pTexture) {
+static s32 DynTex_GetTextureBytes(TX_STextureGroupTexture* pTexture) {
     int i;
     s32 nBytes = 0;
 
@@ -595,10 +602,10 @@ void DynTex_RemoveAllLoadRequests(void) {
 // Sets up the GX texture and palette objects of each texture in the group. Always 1.
 s32 DynTex_InitGXTextures(DynTexGroupT* pDynTex) {
     int i;
-    TexEntry* pTexture;
-    TexPalette* pPalette;
-    TexGXObj* pGXObj;
-    TexGXTlut* pGXTlut;
+    TX_STextureGroupTexture* pTexture;
+    TX_STextureGroupCLUT* pPalette;
+    TX_STextureGroupTextureExtra* pGXObj;
+    TX_STextureGroupCLUTExtra* pGXTlut;
     int iMip;
 
     if (pDynTex == NULL) {
@@ -620,14 +627,14 @@ s32 DynTex_InitGXTextures(DynTexGroupT* pDynTex) {
         if (pTexture->nPalette == -1) {
             GXInitTexObj(&pGXObj->tex, pDynTex->pTextureGroup->pPixels + pTexture->aMips[0].uPixels,
                          pTexture->nWidth, pTexture->nHeight, pTexture->nFormat,
-                         (pTexture->uWrapFlags & TEXENTRY_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
-                         (pTexture->uWrapFlags & TEXENTRY_CLAMP_T) ? GX_CLAMP : GX_REPEAT,
+                         (pTexture->uWrapFlags & TX_TEXTURE_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
+                         (pTexture->uWrapFlags & TX_TEXTURE_CLAMP_T) ? GX_CLAMP : GX_REPEAT,
                          pTexture->nMips > 1 ? 1 : 0);
         } else {
             GXInitTexObjCI(&pGXObj->tex, pDynTex->pTextureGroup->pPixels + pTexture->aMips[0].uPixels,
                            pTexture->nWidth, pTexture->nHeight, pTexture->nFormat,
-                           (pTexture->uWrapFlags & TEXENTRY_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
-                           (pTexture->uWrapFlags & TEXENTRY_CLAMP_T) ? GX_CLAMP : GX_REPEAT, 0, GX_TLUT0);
+                           (pTexture->uWrapFlags & TX_TEXTURE_CLAMP_S) ? GX_CLAMP : GX_REPEAT,
+                           (pTexture->uWrapFlags & TX_TEXTURE_CLAMP_T) ? GX_CLAMP : GX_REPEAT, 0, GX_TLUT0);
             if (pPalette != NULL) {
                 GXInitTlutObj(&pGXTlut->tlut, pDynTex->pTextureGroup->pColors + pPalette->uColors,
                               pPalette->nFormat, pPalette->nEntries);
@@ -678,7 +685,7 @@ void DynTex_AddTextureToAsyncLoadList(u64 TexID, f32 (*pRecolor)[3], s32 nRecolo
     gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures].nRecolorMode = nRecolorMode;
     gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures].nDynTexture = -1;
     gpDynTexState->nLoadTextures++;
-    if (gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures - 1].pTexture->uFlags & TEXENTRY_PAIRED) {
+    if (gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures - 1].pTexture->uFlags & TX_TEXTURE_PAIRED) {
         gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures].pTexture =
             TX_spGetTextureGroupTextureFromIndex(gpDynTexState->pLoadInfo->pBank, iTexture + 1);
         gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures].pRecolor = pRecolor;
@@ -686,7 +693,7 @@ void DynTex_AddTextureToAsyncLoadList(u64 TexID, f32 (*pRecolor)[3], s32 nRecolo
         gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures].nDynTexture = -1;
         // The pair stays on the list only when it has the same name.
         if ((gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures - 1].pTexture->uFlags &
-             TEXENTRY_PAIRED) &&
+             TX_TEXTURE_PAIRED) &&
             gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures - 1].pTexture->uName ==
                 gpDynTexState->aLoadTextures[gpDynTexState->nLoadTextures].pTexture->uName) {
             gpDynTexState->nLoadTextures++;
@@ -744,9 +751,9 @@ static void DynTex_LoadCallback(int nBytes, int nError) {
 // last texture it runs the request's end callback. Returns 0 when a request has ended or been
 // cancelled, or none is queued; else 1.
 u8 DynTex_ProgressAsyncLoading(void) {
-    TexEntry* spSrcTexture;
-    TexEntry* pTexture;
-    TexPalette* pPalette;
+    TX_STextureGroupTexture* spSrcTexture;
+    TX_STextureGroupTexture* pTexture;
+    TX_STextureGroupCLUT* pPalette;
     DynTexGroupT* pDynTex;
     u32 bReady;
     s32 nLen;

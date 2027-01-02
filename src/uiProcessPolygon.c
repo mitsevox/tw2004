@@ -23,8 +23,8 @@ f32 gUILoadingBarTilePos[8][2];         // the bar's tiles' x, y (UI_InitLoading
 
 f32* gpUIPolyColourAdd;                 // } the UI studio's colour add and multiply, taken by
 f32* gpUIPolyColourMul;                 // } UIPoly_Draw for UIPoly_TintVertex
-struct TexEntry* gpUILoadingBarTexture; // } the loading bar's texture and its bank
-struct TexBank*  gpUILoadingBarBank;    // } (UI_LoadLoadingBarTexture)
+struct TX_STextureGroupTexture* gpUILoadingBarTexture; // } the loading bar's texture and its bank
+struct TX_STextureGroup* gpUILoadingBarBank;           // } (UI_LoadLoadingBarTexture)
 
 static void LLMath_Add(f32* pA, f32* pB, f32* pOut);
 static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha);    // draws the picture at that alpha
@@ -92,8 +92,8 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     UITransform* pMtx;
     UITransform* pColour;
     UITransform* pAdd;
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
     char* szName;
     int nBank;
     s16 nColour;
@@ -728,6 +728,6 @@ static void UI_SetCurrentRenderCtxFrameBuffer(FB_SFrameBuffer* spFrameBuffer_p) 
     RC_vSetRenderCtxFrameBuffer(*gppCurrentRenderCtx, spFrameBuffer_p);
 }
 
-TexEntry* UI_GetTexBankFirstTexture(TexBank* pBank) {
+TX_STextureGroupTexture* UI_GetTexBankFirstTexture(TX_STextureGroup* pBank) {
     return pBank->pTextures;
 }

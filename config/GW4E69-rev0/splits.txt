@@ -99,12 +99,20 @@ UStream.c:
 	.sdata      start:0x80280DB8 end:0x80280DC8
 	.sbss       start:0x80281C18 end:0x80281C60
 
-LLTex.c:
-	.text       start:0x8000E830 end:0x8001013C
+ObjCounter.c:
+	.text       start:0x8000E830 end:0x8000EA1C
+	.sbss       start:0x80281C60 end:0x80281C68
+
+RPN.c:
+	.text       start:0x8000EA1C end:0x8000F060
 	.data       start:0x801868B0 end:0x801869A8
 	.bss        start:0x801A3438 end:0x801A3458
+	.sbss       start:0x80281C68 end:0x80281C80
+
+LLTex.c:
+	.text       start:0x8000F060 end:0x8001013C
 	.sdata      start:0x80280DC8 end:0x80280DD8
-	.sbss       start:0x80281C60 end:0x80281C88
+	.sbss       start:0x80281C80 end:0x80281C88
 	.sdata2     start:0x80282B08 end:0x80282B20
 
 LLTexGrp.c:

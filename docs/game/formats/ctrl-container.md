@@ -39,7 +39,7 @@ payload offset 0 (file offset +0x10 of the chunk):
     +0x20  u32      size      decompressed size of the object
     +0x34  u32      the first script's length
     +0x38  u32      'Csac' only: with +0x34, how much of the header's tail the object keeps
-    +0x3C  u8[]     two byte-code scripts (LLTex.c's interpreter), the first +0x34 bytes long:
+    +0x3C  u8[]     two byte-code scripts (RPN.c's interpreter), the first +0x34 bytes long:
                     the first says whether the object is loaded, the second runs when it is.
                     A 'Csac' runs no scripts: it is always loaded and keeps the header's tail from
                     +0x30 on in the object (8 bytes plus +0x34 + +0x38 rounded up to a word)

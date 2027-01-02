@@ -20,10 +20,10 @@ LI_SLightingEnvironment gUIObjLights;   // the spin model's one ambient light
 
 TObject*   gpUIObjModel;                // the spin model (TEO_SPIN_BALL)
 CA_SCamera*   gpUIObjLens;              // the display's own camera
-TexEntry*  gpUIObjBaseTexture;          // } "toball": the base quad
-TexEntry*  gpUIObjBoostTexture;         // } "toball" again: the quad grown by the boost level
-TexEntry*  gpUIObjRingTexture;          // "ring": the boost rings
-TexBank*   gpUIObjTexBank;              // the bank of the three textures
+TX_STextureGroupTexture* gpUIObjBaseTexture;  // } "toball": the base quad
+TX_STextureGroupTexture* gpUIObjBoostTexture; // } "toball" again: the quad grown by the boost level
+TX_STextureGroupTexture* gpUIObjRingTexture;  // "ring": the boost rings
+TX_STextureGroup* gpUIObjTexBank;             // the bank of the three textures
 f32        gUIObjLightRed;              // the light's red (0: nothing writes it)
 
 static void UI_Obj_InitForRender(void);

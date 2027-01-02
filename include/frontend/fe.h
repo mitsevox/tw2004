@@ -504,10 +504,11 @@ u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
 // uiProcessPolygon.c: the texture bank loaded from FETextureMgr.c's 'txf2' copy
 // (UI_LoadLoadingBarTexture), its slot and its first texture.
-struct TexEntry* UI_GetTexBankFirstTexture(struct TexBank* pBank);   // a bank's first texture
+// a bank's first texture
+struct TX_STextureGroupTexture* UI_GetTexBankFirstTexture(struct TX_STextureGroup* pBank);
 extern int gUILoadingBarBankSlot;                // the bank's slot
-extern struct TexBank*  gpUILoadingBarBank;
-extern struct TexEntry* gpUILoadingBarTexture;
+extern struct TX_STextureGroup* gpUILoadingBarBank;
+extern struct TX_STextureGroupTexture* gpUILoadingBarTexture;
 extern f32 gUILoadingBarTilePos[8][2];          // eight x, y points UI_InitLoadingBarTilePos sets,
                                                 // UI_DrawLoadingBarTile reads
 void FE_CrAP_TurnOnPart(s16 nPart, int b, int i);    // FE_CrAPDB.c
