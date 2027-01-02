@@ -704,7 +704,7 @@ static void CameraController_SetShakeAmount(View* pView, f32 fTime, f32 fAmount)
 // Whether the view's frame buffer is kept rather than cleared: the golf cameras' bComicCam flag
 // (GolfCamera_bIs3ScreenCamOn; 0 before they are set up). gomainloop.c then draws its full-screen
 // quad with flags 1 instead of 3.
-u8 CameraController_bDontClearFrameBuffer(void) {
+s32 CameraController_bDontClearFrameBuffer(void) {
     return GolfCamera_bIs3ScreenCamOn();
 }
 

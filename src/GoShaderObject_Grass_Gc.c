@@ -55,9 +55,8 @@ void SD_vShaderObject_Grass_Type_Close(void) {
     DeleteMemPool(SD_gpGrassTypeData->pPool);
 }
 
-// The grass type's parameters: Grass_DrawBuffers passes the manager's GrassParams (from
-// fUnreadDrawParam on) before each buffer is drawn; SD_vShaderObject_Grass_Static_Render reads
-// them.
+// The grass type's parameters: Grass_DrawBuffers passes GrassManager.params before each
+// buffer is drawn; SD_vShaderObject_Grass_Static_Render reads them.
 void SD_vShaderObject_Grass_Type_SetParameters(void* pParams) {
     SD_gpGrassTypeData->pParams = pParams;
 }

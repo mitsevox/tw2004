@@ -240,7 +240,7 @@ static void GO_vSetGenericViewStates(int iViewID_p) {
     RC_vSetCurrentRenderCtx(ViewController_GetRenderContext(iViewID_p));
     GO_ApplyCurrentRenderCtx();
     RC_ApplyCurrentViewport();
-    if (iViewID_p < 2 && !CameraController_bDontClearFrameBuffer()
+    if (iViewID_p < 2 && !(u8)CameraController_bDontClearFrameBuffer()
         && gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
         GO_ClearCurrentRenderCtxScreen(RC_CLEAR_KEEP_DEPTH_WRITE | RC_CLEAR_WRITE_COLOR);
         return;
@@ -425,7 +425,7 @@ void GO_vCloseIG(void) {
     FB_vReleaseFrameBuffer(gpGOFrameBuffer);
     CA_vReleaseCamera(gpGOCamera);
     UI_FreeLoadingBarTexture();
-    Grass_CloseModule();
+    Grass_CloseModule_Empty();
     PsBallFx_CloseModule();
     BFX_vClose();
     BreakLine_CloseModule();

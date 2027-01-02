@@ -14,18 +14,18 @@
 // The width and height of the texture the grass is drawn into from above (Grass_UpdateTopTexture).
 #define GRASS_TOP_TEXTURE_SIZE 256
 
-#define GRASS_CELL_SIZE       2.5f  // yards: the side of a cell of the hole's grass grid, a square
-#define GRASS_NUM_ROW_OFFSETS 8     // texture offsets the rows of a cell take in turn
-#define GRASS_NUM_SWAYS       16    // sway offsets the vertices take in turn
-#define GRASS_NUM_TEXTURES    4     // gGrassTextureNames
-#define GRASS_NUM_BUFFERS     16    // GrassManager.pBuffers, each the grass of a cell
-#define GRASS_NUM_LARGE_BUFFERS 4   // the first of them hold more
+#define GRASS_CELL_SIZE          2.5f   // yards: the side of a cell of the hole's grass grid, a square
+#define GRASS_NUM_ROW_OFFSETS    8      // texture offsets the rows of a cell take in turn
+#define GRASS_NUM_SWAYS          16     // sway offsets the vertices take in turn
+#define GRASS_NUM_TEXTURES       4      // gGrassTextureNames
+#define GRASS_NUM_BUFFERS        16     // GrassManager.pBuffers, each the grass of a cell
+#define GRASS_NUM_LARGE_BUFFERS  4      // the first of them hold more
 #define GRASS_LARGE_BUFFER_VERTS 600
-#define GRASS_BUFFER_VERTS    450
-#define GRASS_VERT_SIZE       16    // bytes: four GrassWords
-#define GRASS_MAX_NETWORKS    10
-#define GRASS_FILE_VERSION    100   // GrassFileHeader.nVersion: the header places the grid
-#define GRASS_NO_TILE         (-1)  // GrassManager.pCellTiles: no grass in the cell
+#define GRASS_BUFFER_VERTS       450
+#define GRASS_VERT_SIZE          16     // bytes: four GrassWords
+#define GRASS_MAX_NETWORKS       10
+#define GRASS_FILE_VERSION       100    // GrassFileHeader.nVersion: the header places the grid
+#define GRASS_NO_TILE            (-1)   // GrassManager.pCellTiles: no grass in the cell
 
 // One word of the grass vertex buffer. A vertex is four words: x, y, z, then four bytes: nRowOffset at
 // the time, 1, the row's vertex count (on a row's first vertex) and 1 on a row's first vertex.
@@ -228,10 +228,6 @@ typedef struct GrassManager {
 } GrassManager;
 LAYOUT_ASSERT(GrassManager, 0x420);
 
-extern GrassManager* gpGrassMgr;
-extern s32 gbGrassFrameSkipped;
-extern void* gpGrassTopTexPixels;
-
 void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
                             f32 (*a16)[4], f32 fA, f32 fB);
 // GoShaderObject_Grass_Gc.c: SD_TYPE_GRASS's hooks.
@@ -256,7 +252,7 @@ void Grass_DestroyTopTexture(void);
 void Grass_RegisterStreamClients(void);
 void Grass_UnRegisterStreamClients(void);
 void Grass_InitModule(void);
-void Grass_CloseModule(void);
+void Grass_CloseModule_Empty(void);
 void Grass_UpdateView(void);
 void Grass_Draw(void);
 u8   Grass_IsLoaded(void);

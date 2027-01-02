@@ -3917,7 +3917,7 @@ void GolfCamera_RestartHole(void) {
 }
 
 // The comic (3-screen) camera is on (the shared state's bComicCam); 0 before the state exists.
-u8 GolfCamera_bIs3ScreenCamOn(void) {
+s32 GolfCamera_bIs3ScreenCamOn(void) {
     if (gGolfCamState == NULL) {
         return 0;
     }

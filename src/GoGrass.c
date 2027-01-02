@@ -17,10 +17,10 @@ static GXTexObj gGrassTopTexObj;
 static UObjMesh gGrassCellMesh __attribute__((aligned(32)));
 static UObjMeshInfo gGrassCellMeshInfo;    // holds a grid cell's bounding sphere, to test if it is in view
 
-GrassManager* gpGrassMgr = &gGrassMgr;
+static GrassManager* gpGrassMgr = &gGrassMgr;
 
-s32   gbGrassFrameSkipped;  // the first update after the hole's load has been skipped
-void* gpGrassTopTexPixels;  // gGrassTopTexObj's
+static s32   gbGrassFrameSkipped;  // the first update after the hole's load has been skipped
+static void* gpGrassTopTexPixels;  // gGrassTopTexObj's
 
 static void Grass_UpdateTopTexture(void);
 static void Grass_BuildVisibleList(void);
@@ -113,7 +113,7 @@ void Grass_InitModule(void) {
     gbGrassFrameSkipped = 0;
 }
 
-void Grass_CloseModule(void) {
+void Grass_CloseModule_Empty(void) {
 }
 
 // Frees the hole's grass, when it has any: its buffers, its file and the top camera.
@@ -191,7 +191,7 @@ static void Grass_LoadStreamFile(TStreamData* pObject) {
     pCur += sizeof(GrassFileHeader);
     gpGrassMgr->nGridLength = nCells / gpGrassMgr->nGridWidth;
     gpGrassMgr->pCellTiles = (s16*)pCur;
-    pCur += nCells * 2;
+    pCur += nCells * sizeof(s16);
     gpGrassMgr->nTiles = ((GrassFileBlock*)pCur)->nSize;
     gpGrassMgr->pTiles = (GrassTile*)(pCur + sizeof(GrassFileBlock));
     for (i = 0; i < gpGrassMgr->nTiles; i++) {
@@ -233,8 +233,7 @@ void Grass_UpdateView(void) {
         gbGrassFrameSkipped = 1;
         return;
     }
-    // fake match: the cast, here and in Grass_Draw, tests the answer without cutting it to a u8 first
-    if (((int (*)(void))GolfCamera_bIs3ScreenCamOn)()) {
+    if (GolfCamera_bIs3ScreenCamOn()) {
         return;
     }
     if (gpGrassMgr->fRowOffsetRange != gpGrassMgr->fLastRowOffsetRange) {
@@ -271,8 +270,7 @@ void Grass_UpdateView(void) {
 
 // Draws the view's grass, after the hole; not while the three-screen camera is on.
 void Grass_Draw(void) {
-    if (gpGrassMgr->pStreamData != NULL && gpGrassMgr->bDrawOn &&
-        !((int (*)(void))GolfCamera_bIs3ScreenCamOn)()) {
+    if (gpGrassMgr->pStreamData != NULL && gpGrassMgr->bDrawOn && !GolfCamera_bIs3ScreenCamOn()) {
         Grass_BeginDraw();
         Grass_DrawBuffers();
         Grass_EndDraw();
@@ -573,7 +571,9 @@ static void Grass_PlaceCell(int nX, int nZ, int eClip, f32 fDistanceSquared) {
         }
     }
     if (!bFound) {
-        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * 32 + 0x580) / GRASS_VERT_SIZE);
+        // Each row is stored twice, in the two drawing orders, with 0x580 bytes to spare.
+        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * (2 * GRASS_VERT_SIZE) + 0x580) /
+                                       GRASS_VERT_SIZE);
         if (pBuffer == NULL) {
             return;
         }
