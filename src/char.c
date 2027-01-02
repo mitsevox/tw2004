@@ -1719,7 +1719,7 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
     TIKInit* pIKInit = NULL;
     u8* pStart;
     u8* pCopy;
-    AnimLib* pLib;
+    TSKALibrary* pLib;
     Skin* pSkin;
     u8 bGolfer;
     int bModel;
@@ -1818,25 +1818,26 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
         BYTESWAP_SWAPDATA(&pPeek, (u8*)&nBank, 4, 4);
         pPeek = pData + 0x13C;
         BYTESWAP_SWAPDATA(&pPeek, (u8*)&uLibFlags, 4, 4);
-        if (pChar->nSlot == 2 || nBank != 0 || (uLibFlags & 1)) {
+        if (pChar->nSlot == ANIM_SLOT_OTHER || nBank != 0 || (uLibFlags & 1)) {
             pCopy = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 0x40, "char.c", 0xE54);
         } else {
             pCopy = Circular_MemAllocFunc(nSize, MEMTYPE_HIGH, 0x40, "char.c", 0xE57);
         }
         Mem_cpy(pCopy, pData, nSize);
-        pLib = AnimLib_Load(pCopy, ClipBank_Get(pChar->nSlot));
+        pLib = AnimLib_Load(pCopy, SKALIB_GetBank(pChar->nSlot));
         if (pLib->pBank != NULL || (pLib->uFlags & 1)) {
             pChar->pLib = pLib;
         } else {
-            gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].pWork = pLib;
-            gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].pCopy =
+            gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].pWork = pLib;
+            gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].pCopy =
                 Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 0x40, "char.c", 0xE68);
-            Mem_cpy(gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].pCopy,
+            Mem_cpy(gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].pCopy,
                     pData, nSize);
-            gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].nSize = nSize;
-            gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].pChar = pChar;
-            gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].nStreamId = nId + 3;
-            gLibSlots[pChar->nSlot].overlays[gLibSlots[pChar->nSlot].nOverlays].bActive = bLook;
+            gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].nSize = nSize;
+            gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].pChar = pChar;
+            gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].nStreamId =
+                nId + ANIM_SLOT_NUM;
+            gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].bCustomAnims = bLook;
             gLibSlots[pChar->nSlot].nOverlays++;
             pChar->pLib = Circular_MemAllocFunc(0x2800, MEMTYPE_LOW, 0x40, "char.c", 0xE75);
         }
@@ -2268,7 +2269,7 @@ void Character_Free(Character* pChar) {
             SKN_Free(pChar->pSkin);
         }
         if (pChar->pLib != NULL) {
-            AnimLib_Free(pChar->pLib);
+            SKALIB_FreeLibrary(pChar->pLib);
         }
         SKEL_Free(pChar->pModel);
         pChar->pModel = NULL;
@@ -2447,7 +2448,7 @@ static int Character_IsCrAPGolfer(int nPlayer) {
 void Character_SelectClub(Character* pChar, int nClass) {
     int nClubHeadBone;
 
-    if (pChar == NULL || pChar->pModel == NULL || pChar->nSlot < 0 || pChar->nSlot >= 3) {
+    if (pChar == NULL || pChar->pModel == NULL || pChar->nSlot < 0 || pChar->nSlot >= ANIM_SLOT_NUM) {
         return;
     }
     nClubHeadBone = SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
@@ -3398,7 +3399,7 @@ static void Character_GetBonePos_FromIndex(Character* pChar, int nBone, f32* pPo
 // other characters (the flagstick and the like) the bone getters give bone index 1's matrix
 // whatever bone is asked for (Character_GetBoneMatrix_FromIndex).
 u8 Character_IsGolfer(Character* pChar) {
-    if (pChar->nSlot >= 0 && pChar->nSlot < 2) {
+    if (pChar->nSlot >= 0 && pChar->nSlot < ANIM_SLOT_OTHER) {
         return 1;
     }
     return 0;

@@ -119,7 +119,7 @@ order	area	file	task	scope	state
 117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	open
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open
 119	Characters	Skeleton.c	whole-file review	the whole file	open
-120	Characters	skalib.c	chunk 1/3	AnimLib_FindByName .. AnimLib_DropCb	open
+120	Characters	skalib.c	chunk 1/3	SKALIB_FindClipByName .. SKALIB_DropMarkedClipsCallback	open
 121	Characters	skalib.c	chunk 2/3	AnimLib_ResolveRecord .. AnimLib_MergeOverlay	open
 122	Characters	skalib.c	chunk 3/3	AnimLib_FreeWorkCopies .. AnimLib_GetCharSlotLib	open
 123	Characters	skalib.c	whole-file review	the whole file	open

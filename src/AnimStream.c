@@ -15,9 +15,9 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, i
 static void AnimStream_OnReadDone(int nBytes, int nError);
 static void AnimStream_EndRead(u8 bForce);
 static void AnimStream_OnReadNowDone(int nBytes, int nError);
-static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib);
+static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKALibrary* pLib);
 static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark);
-static void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, int nStyleFirst,
+static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, int nLast, int nStyleFirst,
                                     int nStyleLast, int nClubFirst, int nClubLast);
 static void AnimStream_ReadPlayerClips(int nPlayer);
 static void AnimStream_ReadSharedClips(int nSlot);
@@ -249,13 +249,13 @@ void AnimStream_WaitForRead(void) {
 
 // Starts reading a player's next clip of a group (by index), style and club class into the read
 // buffer, when the set has two or more clips (they take turns: nNext advances and wraps). The clip
-// comes from the shared stream file or the golfer's own (its record's flag 2); the read runs in the
+// comes from the shared stream file (CLIPRECORD_FROM_LIBRARY) or the golfer's own; the read runs in the
 // background and AnimStream_OnReadDone ends it. Returns 1 when the read started, 0 when the set has
 // fewer than two clips or the read could not start (the file is closed again; nState stays 1). The
 // caller has set the buffer and the clip set (pReadBuf, pReadClips); nSlot is not used.
 static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub) {
     Character* pChar;
-    AnimLib* pLib;
+    TSKALibrary* pLib;
     ClipRecord* pRec;
     u32 uOffset;
     u32 uFileSize;
@@ -276,7 +276,7 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, i
     pChar = gPlayers[nPlayer].pCharacterAnim;
     nFirst += gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext;
     pRec = &pChar->pRecords[nFirst];
-    AnimStream_GetFilePath((pRec->uFlags >> 1) & 1, pChar->nSlot, nPlayer, szPath);
+    AnimStream_GetFilePath((pRec->uFlags & CLIPRECORD_FROM_LIBRARY) != 0, pChar->nSlot, nPlayer, szPath);
     uOffset = pRec->nFileOffset;
     gpAnimStream->hFile = File_Open(szPath);
     gpAnimStream->nState = 1;
@@ -423,10 +423,10 @@ static void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, 
 }
 
 // With streaming on, works out the largest clip (rounded up to 2 KB) of each of a player's streamed
-// clip sets, flagging the clips' records as streamed (flag 4): from the overlay library's default
-// clips where it has the set, and from the base library's (AnimStream_SizeLibClips) for every
+// clip sets, flagging the clips' records as streamed (CLIPRECORD_STREAMED): from the overlay library's
+// default clips where it has the set, and from the base library's (AnimStream_SizeLibClips) for every
 // group, style or club class the overlay lacks or whose club node asks for them too (flag 1).
-static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* pLib) {
+static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKALibrary* pLib) {
     int i;
     int nGroup;
     int nStyle;
@@ -438,7 +438,7 @@ static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* 
     int k;
     AnimLeaf* pLeaf;
     int nSize;
-    AnimClubNode* pClub;
+    TSKALIBClub* pClub;
     ClipRecord* pRec;
 
     if (gpAnimStream->bOn == 0) return;
@@ -451,7 +451,7 @@ static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* 
     }
     for (i = 0; i < 2; i++) {
         nGroup = gAnimStreamGroups[i].nGroup;
-        nNode = pOverlay->groups[nGroup];
+        nNode = pOverlay->aGroups[nGroup];
         if (nNode < 0) {
             AnimStream_SizeLibClips(nPlayer, pLib, i, i, 0, SKAEMOTION_NUM - 1, 0, 5);
             continue;
@@ -469,7 +469,7 @@ static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* 
                     AnimStream_SizeLibClips(nPlayer, pLib, i, i, nStyle, nStyle, nClub, nClub);
                     continue;
                 }
-                pClub = (AnimClubNode*)(pOverlay->pTree + pStyle[nClub]);
+                pClub = (TSKALIBClub*)(pOverlay->pTree + pStyle[nClub]);
                 if (pClub->uFlags & 1) {
                     AnimStream_SizeLibClips(nPlayer, pLib, i, i, nStyle, nStyle, nClub, nClub);
                 }
@@ -478,7 +478,7 @@ static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* 
                     pIndex = &pOverlay->pIndex[pLeaf->nFirst];
                     for (k = 0; k < pLeaf->nCount; k++) {
                         pRec = &pOverlay->pRecords[*pIndex];
-                        pRec->uFlags |= 4;
+                        pRec->uFlags |= CLIPRECORD_STREAMED;
                         nSize = pRec->nFileBytes;
                         if (pRec->nFileBytes
                             > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
@@ -497,8 +497,8 @@ static void AnimStream_SizePlayerClips(int nPlayer, AnimLib* pOverlay, AnimLib* 
 
 // With streaming on, goes through a player's library over a range of the stream's groups (by
 // index), styles and club classes: marks the records of each streamed clip set's default clips
-// (flag 4) and keeps the set's largest clip size, rounded up to 0x800 bytes.
-static void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int nLast, int nStyleFirst,
+// (CLIPRECORD_STREAMED) and keeps the set's largest clip size, rounded up to 0x800 bytes.
+static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, int nLast, int nStyleFirst,
                                     int nStyleLast, int nClubFirst, int nClubLast) {
     int nGroup;
     int i;
@@ -511,13 +511,13 @@ static void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int 
     int k;
     AnimLeaf* pLeaf;
     int nSize;
-    AnimClubNode* pClub;
+    TSKALIBClub* pClub;
     ClipRecord* pRec;
 
     if (gpAnimStream->bOn == 0) return;
     for (i = nFirst; i <= nLast; i++) {
         nGroup = gAnimStreamGroups[i].nGroup;
-        nNode = pLib->groups[nGroup];
+        nNode = pLib->aGroups[nGroup];
         if (nNode < 0) continue;
         pGroup = (s16*)(pLib->pTree + nNode);
         for (nStyle = nStyleFirst; nStyle <= nStyleLast; nStyle++) {
@@ -526,13 +526,13 @@ static void AnimStream_SizeLibClips(int nPlayer, AnimLib* pLib, int nFirst, int 
             for (nClub = nClubFirst; nClub <= nClubLast; nClub++) {
                 if (!AnimStream_IsStreamed(nGroup, nStyle, nClub, -1)) continue;
                 if (pStyle[nClub] < 0) continue;
-                pClub = (AnimClubNode*)(pLib->pTree + pStyle[nClub]);
+                pClub = (TSKALIBClub*)(pLib->pTree + pStyle[nClub]);
                 if (pClub->nDefault < 0) continue;
                 pLeaf = (AnimLeaf*)(pLib->pTree + pClub->nDefault);
                 pIndex = &pLib->pIndex[pLeaf->nFirst];
                 for (k = 0; k < pLeaf->nCount; k++) {
                     pRec = &pLib->pRecords[*pIndex];
-                    pRec->uFlags |= 4;
+                    pRec->uFlags |= CLIPRECORD_STREAMED;
                     nSize = pRec->nFileBytes;
                     if (pRec->nFileBytes > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
                         if (nSize % 0x800 != 0) {
@@ -685,7 +685,7 @@ void AnimStream_RandomizeClips(void) {
 // the golfer's own stream file, then those from the shared file of the character's animation slot.
 static void AnimStream_ReadPlayerClips(int nPlayer) {
     Character* pChar;
-    AnimLib* pLib;
+    TSKALibrary* pLib;
     ClipRecord* pRecords;
     int nSlot;
     int i;
@@ -717,7 +717,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
                                  &nFirst);
                     if (nCount > 0) {
                         nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
-                        if (!(pRecords[nFirst].uFlags & 2)) {
+                        if (!(pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY)) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].nSize,
@@ -746,7 +746,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
                                  &nFirst);
                     if (nCount > 0) {
                         nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
-                        if (pRecords[nFirst].uFlags & 2) {
+                        if (pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData,
                                         gpAnimStream->bufs[nSlot][i][nStyle][nClub].nSize,
@@ -770,7 +770,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
 void AnimStream_ReadFirstClips(void) {
     Character* pChar;
     int nPlayer;
-    AnimLib* pLib;
+    TSKALibrary* pLib;
     ClipRecord* pRecords;
     int i;
     int nStyle;
@@ -799,7 +799,7 @@ void AnimStream_ReadFirstClips(void) {
                                      &nFirst);
                         if (nCount > 0) {
                             nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
-                            if (!(pRecords[nFirst].uFlags & 2)) {
+                            if (!(pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY)) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].nSize,
@@ -826,7 +826,7 @@ void AnimStream_ReadFirstClips(void) {
 static void AnimStream_ReadSharedClips(int nSlot) {
     Character* pChar;
     int nPlayer;
-    AnimLib* pLib;
+    TSKALibrary* pLib;
     ClipRecord* pRecords;
     ClipRecord* pRec;
     int i;
@@ -857,7 +857,7 @@ static void AnimStream_ReadSharedClips(int nSlot) {
                         if (nCount > 0) {
                             nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
                             pRec = &pRecords[nFirst];
-                            if (pRec->uFlags & 2) {
+                            if (pRec->uFlags & CLIPRECORD_FROM_LIBRARY) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].nSize,
