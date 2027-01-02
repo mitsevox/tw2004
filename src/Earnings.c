@@ -1689,7 +1689,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
         if (gpSaveData[nProfile].bActive != 1) return 0;
         GM_Earnings_GiveAwardToUser(nPlayer, &gpSaveData[nProfile].aAward[nAward]);
         gpSaveData[nProfile].bChanged = 1;
-        nSlot = 5;
+        nSlot = SAVE_NUM_TROPHY_REPLAYS;
         if (nAward == 0) {
             nSlot = 0;
         } else if (nAward == 6) {
@@ -1701,7 +1701,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
         } else if (nAward == 13) {
             nSlot = 4;
         }
-        if (nSlot != 5 && gReplayData.bShotSaved) {
+        if (nSlot != SAVE_NUM_TROPHY_REPLAYS && gReplayData.bShotSaved) {
             Mem_cpy(&gpSaveData[nProfile].aReplay[nSlot], &gReplayData, sizeof(gpSaveData->aReplay[0]));
         }
         return 1;
@@ -2650,7 +2650,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         }
         return 0;
     case 28:
-        if (PlayNow_GetCalendarFlag() && PlayNow_GetMedal() == 0) return 1;
+        if (PlayNow_GetCalendarFlag() && PlayNow_GetMedal() == CHALLENGE_MEDAL_GOLD) return 1;
         return 0;
     case 29:
         return GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, GM_PGA_STAT_CAREER_WINNINGS) != 0;

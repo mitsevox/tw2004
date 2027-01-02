@@ -182,8 +182,8 @@ typedef struct SavedRound {
     u8   bInUse;                // 0x00  the custom round is in use (GM_vSetSavedRoundInUse,
                                 //       GM_vIsCustomRoundUsed); cleared by the setup
     char szName[0x14];          // 0x01  the round's name, shown as its course (GameUICommands.c)
-    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; menu messages set and read it
-                                //       (read signed: GM_vGetCustomRoundN15)
+    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; only menu messages 214 and 221
+                                //       set and read it
     s8   nHoleNum[18];          // 0x16  -1 = none
     s32  nCourse[18];           // 0x28
 } SavedRound;
@@ -335,6 +335,7 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
 #define SAVE_NUM_CHALLENGE_GROUPS   29
+#define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
 #define SAVE_START_CASH 25000   // the money a new profile starts with
@@ -416,7 +417,8 @@ typedef struct SaveProfile {
     Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
-    REPLAY_MOMENT_t aReplay[5]; // 0x00438  a saved shot each, kept with awards 0, 6, 9, 3 and 13
+    REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
+                                //          0, 6, 9, 3 and 13
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)

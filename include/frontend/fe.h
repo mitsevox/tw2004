@@ -224,7 +224,7 @@ typedef struct FEProfile {
     s8  nSlot;                  // 0x00002  the player slot whose profile it is
     s8  nCustomRoundSlot;       // 0x00003  the save slot whose custom round the menus edit
     s8  nCustomRound;           // 0x00004  that custom round (0..2; GM_vGetHolePar reads its holes)
-    s8  nMenuScriptValue2;      // 0x00005  only set and read by menu messages (GM_vSetFEProfileN5)
+    s8  nMenuScriptValue2;      // 0x00005  only menu messages 225 and 226 read and set it
     u8  unk6[0x10 - 0x6];
     SaveProfile profile;        // 0x00010  a working copy
     u8  unk10610[0x1061C - 0x10610];
