@@ -232,9 +232,9 @@ order	area	file	task	scope	state
 229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	done
 230	Save data	EASB.c	pass	the whole file	done
 231	Save data	Common/TagFile/TagFile.c	pass	the whole file	done
-232	Save data	MC.c	chunk 1/2	MC_IsMultitapPluggedIn .. MC_SaveUser	open
-233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	open
-234	Save data	MC.c	whole-file review	the whole file	open
+232	Save data	MC.c	chunk 1/2	MC_IsMultitapPluggedIn .. MC_SaveUser	done
+233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	done
+234	Save data	MC.c	whole-file review	the whole file	done
 235	Save data	MC_Gc.c	chunk 1/2	fn_8009CB9C .. fn_8009E360	open
 236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open
 237	Save data	MC_Gc.c	whole-file review	the whole file	open
@@ -288,7 +288,7 @@ order	area	file	task	scope	state
 281	Shader objects and effects	ColGlow.c	pass	the whole file	done
 282	Shader objects and effects	GoShaderObjectCommon_ShaderObjectsData_Gc.c	pass	the whole file	done
 283	Shader objects and effects	GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	pass	the whole file	done
-283	Shader objects and effects	GoShaderObjectCommon_RenderingMethod_Gc.c	pass	the whole file	open
+283	Shader objects and effects	GoShaderObjectCommon_RenderingMethod_Gc.c	pass	the whole file	done
 284	Shader objects and effects	GoShaderObject_PrelitRGBAUVAnimation_Gc.c	pass	the whole file	done
 284	Shader objects and effects	GoShaderObject_PrelitTexturedMorph_Gc.c	pass	the whole file	done
 285	Shader objects and effects	GoShaderObject_PrelitUVAnimation_Gc.c	pass	the whole file	done
