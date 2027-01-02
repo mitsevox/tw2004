@@ -15,7 +15,7 @@
 
 // The courses Random 18 draws its holes from.
 typedef struct CourseList {
-    u32 aCourses[20];
+    u32 aCourses[COURSELIST_NUM_COURSES];
 } CourseList;
 
 const CourseList gRandom18Courses = {{
@@ -30,24 +30,24 @@ static GameState gGameState;
 GameState* gpGame = &gGameState;
 u8   gSplitScreen;
 s32  gCurrentPlayer;
-static char gszHoleName[8];                 // "HOLE_01" .. "HOLE_18" (GameManager_GetHoleName)
+static char gszHoleName[8];                 // "HOLE_01" .. "HOLE_18" (GM_GetHoleName)
 
 static void  GM_SetSplitScreen(u8 b);
 static void  GM_BuildDream18(void);
 static void  GM_BuildCompilationCourse(int nCourse);
 static void  GM_DefaultNoOp(void);
-static s32   GM_DefaultGetHonors(int a);
-static u8    GM_DefaultHoleFinished(int nPlayer, u8 bCheck);
-static u8    GM_DefaultGameFinished(u8 bCheck);
-static u8    GM_DefaultGoToPlayoff(u8 bCheck);
+static s32   GM_DefaultGetHonors(int ignore);
+static u8    GM_DefaultHoleFinished(int PlayerID, u8 predict);
+static u8    GM_DefaultGameFinished(u8 predict);
+static u8    GM_DefaultGoToPlayoff(u8 predict);
 static void  GM_DefaultNoOpPlayer(int nPlayer);
 static u8    GM_DefaultFalsePlayer(int nPlayer);
 static u8    GM_DefaultTrue(void);
 static u8    GM_DefaultTruePlayer(int nPlayer);
 static s32   GM_DefaultZeroPlayer(int nPlayer);
-static void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
-static void  GM_DefaultBonusCollected(int nPlayer, int nId);
-static s32   GM_DefaultTargetState(int nPlayer, int nTarget);
+static void  GM_DefaultSetTimer(int nPlayer, int nTime);
+static void  GM_DefaultCollisionActor(int PlayerID, int actorID);
+static s32   GM_DefaultGreenType(int PlayerID, int nGreenIndex);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
@@ -134,11 +134,11 @@ void GM_SetModeType(int mode) {
     gpGame->pfnBallOOB = GM_DefaultNoOpPlayer;
     gpGame->pfnMulligan = GM_DefaultNoOpPlayer;
     gpGame->pfnPickTarget = GM_DefaultFalsePlayer;
-    gpGame->pfnSetTimer = GM_DefaultSetTimeLeft;
+    gpGame->pfnSetTimer = GM_DefaultSetTimer;
     gpGame->pfnHitBall = GM_DefaultNoOpPlayer;
     gpGame->pfnPickPrevTarget = GM_DefaultFalsePlayer;
-    gpGame->pfnCollisionActor = GM_DefaultBonusCollected;
-    gpGame->pfnGreenType = GM_DefaultTargetState;
+    gpGame->pfnCollisionActor = GM_DefaultCollisionActor;
+    gpGame->pfnGreenType = GM_DefaultGreenType;
     gpGame->pfnPreShotInit = GM_DefaultNoOpPlayer;
     gCurrentPlayer = 0;
     switch (GM_GetModeType()) {
@@ -469,7 +469,8 @@ int GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole) {
 
 // The player's score to par for the whole event. In the PGA TOUR it is that of entrant 0, the player's
 // own, over all the rounds so far. Elsewhere it is the round's, or in a playoff playoffrelscore, which
-// stays 0.
+// stays 0. The 0 at the end is for a mode whose setup leaves nCurrentRound alone, such as the lessons,
+// after the second or a later round of a tour event.
 int GM_GetGolferRelativeCumulativeScore(int PlayerID, u8 bIncludeCurrentHole) {
     if (GM_Currently_PgaTourMode()) {
         return GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerID, PGA_USER_ENTRANT, bIncludeCurrentHole);
@@ -705,36 +706,34 @@ u8 GM_UserHasEagledHole(int userID, int eCourse, int hole) {
     return 0;
 }
 
-// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat); 0 when
-// the hole is not a par 5.
-int GM_GetPar5EagleDate(int nSlot, int a, int b) {
-    int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
-    if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_DATE, i);
+// The day save profile userID last eagled a par 5 (hole counts from 0); 0 for any other hole.
+int GM_GetPar5EagleDate(int userID, int eCourse, int hole) {
+    int par5Index = GM_ConvertCourseAndHoleToPar5EagleIndex(eCourse, hole);
+    if (par5Index != -1) {
+        return UserInfo_GetPar5EagleStat(&gpSaveData[userID], PAR5STAT_DATE, par5Index);
     }
     return 0;
 }
 
-// Whether nStrokes has reached the hole's stroke limit of 10: only with the stroke-limit option on
-// (gSession.bStrokeLimit) and a mode that uses it (gpGame->bStrokeLimit); GM_PlayerTookShot then
-// picks the ball up. nPlayer is not read.
-u8 GM_IsShotOverLimit(int nPlayer, int nStrokes) {
-    if (gSession.bStrokeLimit && gpGame->bStrokeLimit && nStrokes >= 10) {
+// Whether a hole is given up after this many strokes: both the player's option and the mode have to ask
+// for the limit. PlayerID is not read.
+u8 GM_IsShotOverLimit(int PlayerID, int strokes) {
+    if (gSession.bStrokeLimit && gpGame->bStrokeLimit && strokes >= 10) {
         return 1;
     }
     return 0;
 }
 
-// Whether a player may take a mulligan: humans only, the mode allows them, and in the
-// one-per-nine rule not already used.
-u8 GM_CanPlayerTakeMulligan(int nPlayer) {
-    if (PLR_IsAIPlayer(nPlayer)) {
+// Whether a player may take a mulligan: never a CPU player, and under the one-per-nine rule only while
+// this nine's is unused.
+u8 GM_CanPlayerTakeMulligan(int PlayerID) {
+    if (PLR_IsAIPlayer(PlayerID)) {
         return 0;
     }
     if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
         return 0;
     }
-    if (GM_GetMulligans() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].mulligan) {
+    if (GM_GetMulligans() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[PlayerID].mulligan) {
         return 0;
     }
     return 1;
@@ -748,12 +747,10 @@ void GM_ClearMulliganCounters(void) {
     }
 }
 
-// The fewest players game mode nMode takes, for the front end (FE_MessageTable messages 2, 4 and
-// 6): 1 for stroke play (0), 4, 5, 9, Stableford (18), 23 and 24; 2 for match play (1), skins (2)
-// and 26; 4 for the team modes 19-21 (best ball, four-ball, alternate shot); speed golf (6-8) 1 or
-// 2 by gpGame->nScoringType; 0 for any other mode.
-int GM_GetMinPlayersForMode(int nMode) {
-    switch (nMode) {
+// The fewest players a game mode needs, for the menus; 0 for the modes not listed here. For speed golf it
+// depends on how the mode set up last scores, which need not be the mode asked about.
+int GM_GetMinPlayersForMode(int mode) {
+    switch (mode) {
     case GM_Stroke_mode:
         return 1;
     case GM_Match_mode:
@@ -788,14 +785,15 @@ int GM_GetMinPlayersForMode(int nMode) {
     return 0;
 }
 
-// Turns split screen on or off (gSession.nSplitScreen), keeping the choice in gSplitScreen, which
-// modes 6, 7, 8, 22 and 26 put back as they start.
-static void GM_SetSplitScreen(u8 b) {
-    gSplitScreen = b;
-    gSession.nSplitScreen = b;
+// Turns split screen on or off. gSplitScreen keeps the choice, which speed golf and the long-drive modes
+// put back as they are set up.
+static void GM_SetSplitScreen(u8 bSplitScreen) {
+    gSplitScreen = bSplitScreen;
+    gSession.nSplitScreen = bSplitScreen;
 }
 
-// Split screen for the mode: modes 0-2 as the session has it, 6, 7 and 26 always, others never.
+// Two-player speed golf and the long-drive race are always in split screen. Stroke play, match play and
+// skins leave it as it is, and no other mode has it.
 void GM_SetSplitScreenForMode(void) {
     switch (GM_GetModeType()) {
     case GM_SpeedGolfMatch_mode:
@@ -820,9 +818,7 @@ void GM_SetSplitScreenForMode(void) {
     }
 }
 
-// The current course's folder name on the disc ("01_Peb" = Pebble Beach ...; Penguin Falls' is
-// "22_Ant"), "none" past course 20. StreamManagerHole and the disc check build their data paths
-// from it.
+// The current course's folder on the disc.
 char* GM_GetCourseName(void) {
     switch (Game_GetCourse()) {
     case COURSE_PEBBLE: return "01_Peb";
@@ -850,199 +846,191 @@ char* GM_GetCourseName(void) {
     return "none";
 }
 
-// Hole nHole's folder name (nHole counted from 0): "HOLE_01" .. "HOLE_18", in one static buffer the
-// next call overwrites.
-char* GameManager_GetHoleName(int nHole) {
-    sprintf(gszHoleName, "HOLE_%02d", nHole + 1);
+// The folder of a hole (counted from 0) in its course's folder. The next call overwrites the answer.
+char* GM_GetHoleName(int hole) {
+    sprintf(gszHoleName, "HOLE_%02d", hole + 1);
     return gszHoleName;
 }
 
-// Whether the mode allows the golfer's post-shot reactions (GM_ShowPostShotAnimation,
-// GM_ChooseRemoveBallState): gpGame->nPostShotAnimationsMode, on by default and off in modes 6-9,
-// 13-17, 22 and 26.
+// Whether the golfers react to their shots: not in speed golf, practice, the target games or the
+// long-drive modes.
 u8 GM_IsValidPostShotGameType(void) {
     return gpGame->nPostShotAnimationsMode != GM_ANIMS_OFF;
 }
 
-// Seconds since the session's frame count was stored in gpGame->nLastUpdateFrame (by GM_Update in game type
-// 6, and by GM_RestartHole).
+// Seconds since GM_Update last ran or the hole was restarted, not since the hole began: GM_Update runs on
+// every frame of play, so the answer is then 0.
 int GM_GetElapsedHoleTime(void) {
     return (1.0f / FRAME_RATE) * (f32)(u32)(gSession.nFrameCount - gpGame->nLastUpdateFrame);
 }
 
-// Whether the player may be given a gimme: the Gimmes option is on, not split screen, not a saved
-// replay, not the demo of Pebble Beach's 18th (SESSION_DEMO_STAGED), the mode allows gimmes
-// (gpGame->bGimmesAllowed), the mode's pfnHoleFinished(nPlayer, 1) does not already end the hole,
-// and the ball is within half a yard (18 inches) of the pin; with more than one player the putter
-// must also be in hand. Swing state 14 asks it; yes leads to state 15 (the tap-in is planned) and
-// 16 (played for the player).
-u8 Gimme_Allowed(int nPlayer) {
+// Whether the player's ball, at rest, is given a gimme: the option and the mode allow it, the mode does not
+// call the hole finished yet, and the ball is within half a yard of the pin. With more than one player
+// the putter has to be in hand. Never in split screen, a saved replay or the staged demo.
+u8 GM_CanPlayerTapIn(int PlayerID) {
     if (!gSession.options.bGimmes) return 0;
     if (gSession.nSplitScreen) return 0;
     if (gSession.bReplay) return 0;
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) return 0;
     if (!gpGame->bGimmesAllowed) return 0;
-    if (gpGame->pfnHoleFinished(nPlayer, 1)) return 0;
-    if (GameAnalysis_GetCurrentDistanceToPin(nPlayer) > 0.5f) return 0;
-    if (gPlayers[nPlayer].club != CLUB_PUTTER_e && gSession.nNumPlayers > 1) return 0;
+    if (gpGame->pfnHoleFinished(PlayerID, 1)) return 0;
+    if (GameAnalysis_GetCurrentDistanceToPin(PlayerID) > 0.5f) return 0;
+    if (gPlayers[PlayerID].club != CLUB_PUTTER_e && gSession.nNumPlayers > 1) return 0;
     return 1;
 }
 
-// The first player to play: the one the mode picks with nobody left out.
+// The player to play next.
 s32 GM_GetHonors(void) {
     return gpGame->pfnGetHonors(PLAYER_NONE);
 }
 
-// The player after the first (the mode's choice run twice).
+// The player who would play next if the one GM_GetHonors names were left out.
 s32 GM_GetSecondHonors(void) {
     return gpGame->pfnGetHonors(gpGame->pfnGetHonors(PLAYER_NONE));
 }
 
-// Puts every set-up player's ball on their tee set's tee at the start of a hole (and on a restart):
-// lie 0, the physics ball reset, the before-shot copy (estimatedBall) and the Pos/TeePosn positions at
-// the tee, the golfer waiting (GS_WAIT) and the low-IQ penalty cleared.
+// Puts every player and their ball on the tee they play from, as a hole starts or restarts.
 void GM_InitBallsToTee(void) {
-    TGD_TerrainInfo* pCourse = Ter_GetTGD();
-    int         i;
+    TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
+    int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        gPlayers[i].ball.nLie = 0;
-        Physics_InitBall(&gPlayers[i].ball, &pCourse->tee[gSession.nTeeSet[i]].x, i);
+        gPlayers[i].ball.nLie = LIE_TEE_e;
+        Physics_InitBall(&gPlayers[i].ball, &pTerrainGameData->tee[gSession.nTeeSet[i]].x, i);
         Mem_cpy(&gPlayers[i].estimatedBall, &gPlayers[i].ball, sizeof(Ball));
-        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].Pos);
-        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].TeePosn);
+        LLMath_CopyVec(&pTerrainGameData->tee[gSession.nTeeSet[i]].x, gPlayers[i].Pos);
+        LLMath_CopyVec(&pTerrainGameData->tee[gSession.nTeeSet[i]].x, gPlayers[i].TeePosn);
         GOLFERSTATE_Set(GS_WAIT, (u8)i);
         gPlayers[i].lastShotOB = 0;
     }
 }
 
-// When every player is waiting (in split screen, those not holed yet are sent back to their
-// pre-shot state instead), the mode's pfnSetupNextGolfer callback.
+// Starts the next golfer's turn once nobody is playing. In split screen a waiting golfer who has not
+// holed out goes straight on to the next shot instead.
 void GM_SetupGolfer_IfAllWaiting(void) {
     int i;
-    u8  bBusy = 0;
+    u8  golferReadyToPlay = 0;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) != GS_WAIT) {
-            bBusy = 1;
+            golferReadyToPlay = 1;
         } else if (gSession.nSplitScreen && !PLR_HoledOut(i)) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
-            bBusy = 1;
+            golferReadyToPlay = 1;
         }
     }
-    if (!bBusy) {
+    if (!golferReadyToPlay) {
         gpGame->pfnSetupNextGolfer();
     }
 }
 
-// Whether the ball is out of bounds: its position is outside the course's in-bounds area
-// (Ter_PointInOOBNetwork), or its physics state or lie already says so. nPlayer is not read.
-u8 GM_IsBallOOB(int nPlayer, Ball* pBall) {
-    if (!Ter_PointInOOBNetwork(pBall->vPos)) {
+// Whether a ball is out of bounds: outside the hole's in-bounds outlines, or already ruled so by its
+// state or lie. PlayerID is not read.
+u8 GM_IsBallOOB(int PlayerID, Ball* ball) {
+    if (!Ter_PointInOOBNetwork(ball->vPos)) {
         return 1;
     }
-    if (pBall->nState == PHYSICS_BALLSTATE_BallOutOfBounds_e || pBall->nLie == LIE_OUT_OF_BOUNDS_e) {
+    if (ball->nState == PHYSICS_BALLSTATE_BallOutOfBounds_e || ball->nLie == LIE_OUT_OF_BOUNDS_e) {
         return 1;
     }
     return 0;
 }
 
-// Picks the next playoff hole: the first time (GM_GetNeedToBuildPlayoffHoleList) the round's
-// selected holes are saved as the pool (bHoleSaved); then the selection becomes one random pool
-// hole other than the current one, or the current hole again when there is no other, and it becomes
-// the current hole.
+// Makes a random hole of the round the next playoff hole, the only one selected. It is not the hole just
+// played, unless the round has no other. The round's own holes are kept in bHoleSaved as the first
+// playoff hole is picked.
 void GM_Pick_PlayOffHole(void) {
-    int  nHoles[18];
-    int  n = 0;
-    int  i;
-    int  nCur;
+    int holeNums[18];
+    int numSelected = 0;
+    int i;
+    int newHole;
+    int prevHole;
     if (GM_GetNeedToBuildPlayoffHoleList()) {
         for (i = 0; i < 18; i++) {
             gpGame->bHoleSaved[i] = gpGame->bHoleSelected[i];
         }
         GM_SetNeedToBuildPlayoffHoleList(0);
     }
-    nCur = GM_GetCurrentHoleIndex();
+    prevHole = GM_GetCurrentHoleIndex();
     for (i = 0; i < 18; i++) {
-        if (gpGame->bHoleSaved[i] && i != nCur) {
-            nHoles[n] = i;
-            n++;
+        if (gpGame->bHoleSaved[i] && i != prevHole) {
+            holeNums[numSelected] = i;
+            numSelected++;
         }
     }
-    if (n == 0) {
+    if (numSelected == 0) {
         GM_SelectHoleSet(GM_HOLES_NONE);
-        GM_SetCurrentHole(nCur);
-        GM_SelectSingleHole(nCur);
+        GM_SetCurrentHole(prevHole);
+        GM_SelectSingleHole(prevHole);
         return;
     }
     GM_SelectHoleSet(GM_HOLES_NONE);
-    nCur = nHoles[Misc_RandFunc(RANDOM_GAME) % n];
-    GM_SetCurrentHole(nCur);
-    GM_SelectSingleHole(nCur);
+    newHole = holeNums[Misc_RandFunc(RANDOM_GAME) % numSelected];
+    GM_SetCurrentHole(newHole);
+    GM_SelectSingleHole(newHole);
 }
 
-// Whether the ball is in the hole (never in modes 13-17), setting its lie to holed: with
-// Ter_Use3DCupGeometry on, when the lie already is; with it off, within half a yard of the pin.
-u8 GM_CheckForBallInHole(int nPlayer) {
-    TGD_TerrainInfo* pCourse;
-    int         nPinSet;
-    f32         dx;
-    f32         dz;
-    f32         fDist;
-    u8          b;
+// Whether the player's ball is in the hole. Where the cup is real geometry the ball has to have dropped
+// into it; where it is not, a ball within half a yard of the pin counts, and its lie becomes LIE_INCUP_e.
+// Always 0 in the target games.
+u8 GM_CheckForBallInHole(int PlayerID) {
+    TGD_TerrainInfo* pTerrainGameData;
+    int nPinSet;
+    f32 x;
+    f32 y;
+    f32 dist;
+    u8  use3dcup;
     if (GM_Currently_SkillZoneMode()) {
         return 0;
     }
-    pCourse = Ter_GetTGD();
+    pTerrainGameData = Ter_GetTGD();
     nPinSet = Game_CurrentPinSet();
-    dx = gPlayers[nPlayer].ball.vPos[0] - pCourse->pin[nPinSet].x;
-    dz = gPlayers[nPlayer].ball.vPos[2] - pCourse->pin[nPinSet].z;
-    fDist = Math_Sqrt(dx * dx + dz * dz);
-    b = Ter_Use3DCupGeometry();
-    if ((b && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e) || (!b && fDist < 0.5f)) {
-        gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
+    x = gPlayers[PlayerID].ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
+    y = gPlayers[PlayerID].ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+    dist = Math_Sqrt(x * x + y * y);
+    use3dcup = Ter_Use3DCupGeometry();
+    if ((use3dcup && gPlayers[PlayerID].ball.nLie == LIE_INCUP_e) || (!use3dcup && dist < 0.5f)) {
+        gPlayers[PlayerID].ball.nLie = LIE_INCUP_e;
         return 1;
     }
     return 0;
 }
 
-// Whether Target.c draws the player's ball-placement target: while the golfer is placing the ball
-// (GS_PLACE_BALL), or when the mode's pfnRenderBallTarget says so.
-u8 GM_RenderBallTarget(int nPlayer) {
-    s8  nState = GOLFERSTATE_GetCurrentState(nPlayer);
-    int b = 0;
-    if (nState == GS_PLACE_BALL || gpGame->pfnRenderBallTarget(nPlayer)) {
-        b = 1;
+// Whether to draw the target that shows where the player will put the ball down: while the golfer places
+// it. The mode can ask for it at other times too, but none does.
+u8 GM_RenderBallTarget(int PlayerID) {
+    s8  currentState = GOLFERSTATE_GetCurrentState(PlayerID);
+    int bRender = 0;
+    if (currentState == GS_PLACE_BALL || gpGame->pfnRenderBallTarget(PlayerID)) {
+        bRender = 1;
     }
-    return b;
+    return bRender;
 }
 
-// When play starts (GO_vInitIG): if no save profile is active and player 1 is human, save profile 0
-// is set up afresh as "USER1" (UserInfo_InitSlot). The loop before it does nothing (see inside).
+// As play starts with no active save profile and a human as the first player, gives that player a fresh
+// profile, "USER1".
 void GM_SetupDefaultProfile(void) {
     int i;
-    u8  bDead = 0;
-    u8  bAny;
+    u8  bInitAll = 0;
+    u8  bAnyActive;
     if (gSession.bHoleFileOverride == 0) {
-        // bDead is always 0 here, so this loop does nothing.
+        // bInitAll is always 0, so this loop does nothing.
         for (i = 0; i < 18; i++) {
-            if (bDead) {
+            if (bInitAll) {
                 UserInfo_InitSlot(i);
             }
         }
     }
-    bAny = 0;
+    bAnyActive = 0;
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
         if (gpSaveData[i].bActive == 1) {
-            bAny = 1;
+            bAnyActive = 1;
         }
     }
-    if (!bAny && !PLR_IsAIPlayer(0)) {
+    if (!bAnyActive && !PLR_IsAIPlayer(0)) {
         UserInfo_InitSlot(0);
     }
 }
 
-// Builds the compilation course "Tiger's Dream 18" (course 22): each hole's course and hole number
-// from row 0 of the 'CMPS' table (GM_CourseInfo_GetCompilationCourse,
-// GM_CourseInfo_GetCompilationHole; the table counts holes from 1).
+// Fills in the 18 holes of Tiger's Dream 18 from the compilation table, which counts holes from 1.
 static void GM_BuildDream18(void) {
     int i;
     for (i = 0; i < 18; i++) {
@@ -1051,8 +1039,7 @@ static void GM_BuildDream18(void) {
     }
 }
 
-// Builds compilation course nCourse (24..29, Compilation 1..6: US Northwest, US Southwest, US East,
-// Europe, Pacific, S. Hemisphere) from its row of the 'CMPS' table, as GM_BuildDream18 does.
+// The same for a compilation course, COURSE_COMPILATION_1 to COURSE_COMPILATION_6.
 static void GM_BuildCompilationCourse(int nCourse) {
     int i;
     for (i = 0; i < 18; i++) {
@@ -1061,78 +1048,74 @@ static void GM_BuildCompilationCourse(int nCourse) {
     }
 }
 
-// A course counts as unlocked when any of the five profiles (or the second block) has its flag.
+// Whether course c is unlocked, in save profile k or for every profile.
 #define COURSE_UNLOCKED(c, k) (gpSaveData[k].aCourseUnlocked[c] || gpPasswordUnlocks->aCourseUnlocked[c])
 
-// Builds the "Random 18" round (course 23): two par 3s on the front nine and two on the back (not
-// on neighbouring holes), then four par 5s the same way on holes still free (kept apart from each
-// other only), then par 4s everywhere else. Each hole comes from a random course among the first
-// nAvail entries of gRandom18Courses (nAvail = how many of its courses any profile has unlocked) whose
-// data is on the disc in the drive (DiscCheck_IsCourseOnDisc; it retries until one is); no course and hole
-// twice, and no course again while another is unused. Ends on the round's first hole.
-// fake match: nCourse starts at 0 though every path sets it before use; without the initializer the
-// par-4 loop's registers come out differently.
+// Draws the 18 holes of a Random 18 round: a par 3 in two places on each nine, then a par 5 in two free
+// places on each, and par 4s everywhere else. No two of the par 3s are next to each other, nor two of the
+// par 5s. Only courses on the disc in the drive are drawn, a hole comes up once at most, and an entry of
+// the course list comes up again only after all of them have been tried. The courses drawn from are the
+// list's first nNumUnlocked, unlocked or not.
 void GM_BuildRandom18(void) {
     CourseList courses;
-    u8  holes[18];      // the hole numbers (0..17) of the chosen par on the chosen course
-    u8  bUsed[20];
-    u32 slots[4];
-    int nAvail = 0;
+    u8  aHoles[18];     // the drawn course's holes of the par wanted
+    u8  aUsed[COURSELIST_NUM_COURSES];
+    u32 aSlots[4];      // where in the round the four par 3s, then the four par 5s, go
+    int nNumUnlocked = 0;
     int i;
     int k;
     u32 nCourse = 0;
-    int n;
+    int j;
     u32 nPick;
-    u32 nHole;
-    int h;
+    u32 nPickedHole;
+    int nHole;
     s8  nHoles;
-    u8* p;
+    u8* pHole;
 
     courses = gRandom18Courses;
-    for (i = 0; i < 20; i++) {
-        bUsed[i] = 0;
+    for (i = 0; i < COURSELIST_NUM_COURSES; i++) {
+        aUsed[i] = 0;
     }
-    for (i = 0; i < 20; i++) {
-        for (k = 0; k < 5; k++) {
+    for (i = 0; i < COURSELIST_NUM_COURSES; i++) {
+        for (k = 0; k < SAVE_NUM_SLOTS; k++) {
             if (COURSE_UNLOCKED(courses.aCourses[i], k)) {
-                nAvail++;
+                nNumUnlocked++;
                 break;
             }
         }
     }
-    for (n = 0; n < 18; n++) {
-        gpGame->nHoleCourse[n] = 0;
-        gpGame->nHoleNum[n] = -1;
+    for (j = 0; j < 18; j++) {
+        gpGame->nHoleCourse[j] = 0;
+        gpGame->nHoleNum[j] = -1;
     }
 
     // Par 3s.
-    for (n = 0; n < 4; n++) {
+    for (j = 0; j < 4; j++) {
     slot3:
-        if (n < 2) {
-            slots[n] = Misc_RandFunc(RANDOM_PRESENTATION) % 9;
+        if (j < 2) {
+            aSlots[j] = Misc_RandFunc(RANDOM_PRESENTATION) % 9;
         } else {
-            slots[n] = Misc_RandFunc(RANDOM_PRESENTATION) % 9 + 9;
+            aSlots[j] = Misc_RandFunc(RANDOM_PRESENTATION) % 9 + 9;
         }
-        for (k = 0; k < n; k++) {
-            if (slots[n] == slots[k] || slots[n] == slots[k] + 1 || slots[n] == slots[k] - 1) {
-                // fake match: a retry jump, as the binary branches; structured retries untried
+        for (k = 0; k < j; k++) {
+            if (aSlots[j] == aSlots[k] || aSlots[j] == aSlots[k] + 1 || aSlots[j] == aSlots[k] - 1) {
                 goto slot3;
             }
         }
     pick3:
-        nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
+        nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nNumUnlocked;
         gpGame->nCurCourse = courses.aCourses[nPick];
         gpGame->nCurHoleNum = 0;
         while (!DiscCheck_IsCourseOnDisc()) {
-            nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
+            nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nNumUnlocked;
             gpGame->nCurCourse = courses.aCourses[nPick];
             gpGame->nCurHoleNum = 0;
             if (!DiscCheck_IsCourseOnDisc()) {
-                bUsed[nPick] = 1;
+                aUsed[nPick] = 1;
             }
         }
         nCourse = courses.aCourses[nPick];
-        for (k = 0; k < 20; k++) {
+        for (k = 0; k < COURSELIST_NUM_COURSES; k++) {
             for (i = 0; i < SAVE_NUM_SLOTS; i++) {
                 if (COURSE_UNLOCKED(k, i)) {
                     break;
@@ -1143,171 +1126,159 @@ void GM_BuildRandom18(void) {
                 break;
             }
         }
-        p = holes;
+        pHole = aHoles;
         nHoles = 0;
-        for (h = 0; h < 18; h++) {
-            if (GM_GetHolePar(nCourse, h) == 3) {
-                *p++ = h;
+        for (nHole = 0; nHole < 18; nHole++) {
+            if (GM_GetHolePar(nCourse, nHole) == 3) {
+                *pHole++ = nHole;
                 nHoles++;
             }
         }
-        // fake match: the original sign-extends the picked byte into a register of its own (the
-        // (s8) of a u8); a plain s8 array read loads straight into nHole's register
-        nHole = (s8)holes[Misc_RandFunc(RANDOM_PRESENTATION) % nHoles];
-        for (k = 0; k < n; k++) {
-            if (nCourse == gpGame->nHoleCourse[slots[k]] && nHole == gpGame->nHoleNum[slots[k]]) {
-                // fake match: a retry jump, as the binary branches; structured retries untried
+        nPickedHole = (s8)aHoles[Misc_RandFunc(RANDOM_PRESENTATION) % nHoles];
+        for (k = 0; k < j; k++) {
+            if (nCourse == gpGame->nHoleCourse[aSlots[k]] && nPickedHole == gpGame->nHoleNum[aSlots[k]]) {
                 goto pick3;
             }
         }
-        if (bUsed[nPick] == 1) {
-            for (k = 0; k < nAvail; k++) {
-                if (!bUsed[k]) {
-                    // fake match: a retry jump, as the binary branches; structured retries untried
+        if (aUsed[nPick] == 1) {
+            for (k = 0; k < nNumUnlocked; k++) {
+                if (!aUsed[k]) {
                     goto pick3;
                 }
             }
         }
-        bUsed[nPick] = 1;
-        gpGame->nHoleCourse[slots[n]] = nCourse;
-        gpGame->nHoleNum[slots[n]] = nHole;
+        aUsed[nPick] = 1;
+        gpGame->nHoleCourse[aSlots[j]] = nCourse;
+        gpGame->nHoleNum[aSlots[j]] = nPickedHole;
     }
 
     // Par 5s.
-    for (n = 0; n < 4; n++) {
+    for (j = 0; j < 4; j++) {
     slot5:
-        if (n < 2) {
-            slots[n] = Misc_RandFunc(RANDOM_PRESENTATION) % 9;
+        if (j < 2) {
+            aSlots[j] = Misc_RandFunc(RANDOM_PRESENTATION) % 9;
         } else {
-            slots[n] = Misc_RandFunc(RANDOM_PRESENTATION) % 9 + 9;
+            aSlots[j] = Misc_RandFunc(RANDOM_PRESENTATION) % 9 + 9;
         }
-        if (gpGame->nHoleNum[slots[n]] != -1) {
-            // fake match: a retry jump, as the binary branches; structured retries untried
+        if (gpGame->nHoleNum[aSlots[j]] != -1) {
             goto slot5;
         }
-        for (k = 0; k < n; k++) {
-            if (slots[n] == slots[k] || slots[n] == slots[k] + 1 || slots[n] == slots[k] - 1) {
-                // fake match: a retry jump, as the binary branches; structured retries untried
+        for (k = 0; k < j; k++) {
+            if (aSlots[j] == aSlots[k] || aSlots[j] == aSlots[k] + 1 || aSlots[j] == aSlots[k] - 1) {
                 goto slot5;
             }
         }
     pick5:
-        nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
+        nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nNumUnlocked;
         gpGame->nCurCourse = courses.aCourses[nPick];
         gpGame->nCurHoleNum = 0;
         while (!DiscCheck_IsCourseOnDisc()) {
-            nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
+            nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nNumUnlocked;
             gpGame->nCurCourse = courses.aCourses[nPick];
             gpGame->nCurHoleNum = 0;
             if (!DiscCheck_IsCourseOnDisc()) {
-                bUsed[nPick] = 1;
+                aUsed[nPick] = 1;
             }
         }
         nCourse = courses.aCourses[nPick];
-        p = holes;
+        pHole = aHoles;
         nHoles = 0;
-        for (h = 0; h < 18; h++) {
-            if (GM_GetHolePar(nCourse, h) == 5) {
-                *p++ = h;
+        for (nHole = 0; nHole < 18; nHole++) {
+            if (GM_GetHolePar(nCourse, nHole) == 5) {
+                *pHole++ = nHole;
                 nHoles++;
             }
         }
-        nHole = (s8)holes[Misc_RandFunc(RANDOM_PRESENTATION) % nHoles];
-        for (k = 0; k < n; k++) {
-            if (nCourse == gpGame->nHoleCourse[slots[k]] && nHole == gpGame->nHoleNum[slots[k]]) {
-                // fake match: a retry jump, as the binary branches; structured retries untried
+        nPickedHole = (s8)aHoles[Misc_RandFunc(RANDOM_PRESENTATION) % nHoles];
+        for (k = 0; k < j; k++) {
+            if (nCourse == gpGame->nHoleCourse[aSlots[k]] && nPickedHole == gpGame->nHoleNum[aSlots[k]]) {
                 goto pick5;
             }
         }
-        if (bUsed[nPick] == 1) {
-            for (k = 0; k < nAvail; k++) {
-                if (!bUsed[k]) {
-                    // fake match: a retry jump, as the binary branches; structured retries untried
+        if (aUsed[nPick] == 1) {
+            for (k = 0; k < nNumUnlocked; k++) {
+                if (!aUsed[k]) {
                     goto pick5;
                 }
             }
         }
-        bUsed[nPick] = 1;
-        gpGame->nHoleCourse[slots[n]] = nCourse;
-        gpGame->nHoleNum[slots[n]] = nHole;
+        aUsed[nPick] = 1;
+        gpGame->nHoleCourse[aSlots[j]] = nCourse;
+        gpGame->nHoleNum[aSlots[j]] = nPickedHole;
     }
 
     // Par 4s for the rest.
     for (i = 0; i < 18; i++) {
         if (gpGame->nHoleNum[i] == -1) {
         pick4:
-            nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
+            nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nNumUnlocked;
             gpGame->nCurCourse = courses.aCourses[nPick];
             gpGame->nCurHoleNum = 0;
             while (!DiscCheck_IsCourseOnDisc()) {
-                nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
+                nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nNumUnlocked;
                 gpGame->nCurCourse = courses.aCourses[nPick];
                 gpGame->nCurHoleNum = 0;
                 if (!DiscCheck_IsCourseOnDisc()) {
-                    bUsed[nPick] = 1;
+                    aUsed[nPick] = 1;
                 }
             }
             nHoles = 0;
             nCourse = courses.aCourses[nPick];
-            p = holes;
-            for (h = 0; h < 18; h++) {
-                if (GM_GetHolePar(nCourse, h) == 4) {
-                    *p++ = h;
+            pHole = aHoles;
+            for (nHole = 0; nHole < 18; nHole++) {
+                if (GM_GetHolePar(nCourse, nHole) == 4) {
+                    *pHole++ = nHole;
                     nHoles++;
                 }
             }
-            nHole = (s8)holes[Misc_RandFunc(RANDOM_PRESENTATION) % nHoles];
+            nPickedHole = (s8)aHoles[Misc_RandFunc(RANDOM_PRESENTATION) % nHoles];
             for (k = 0; k < i; k++) {
-                if (nCourse == gpGame->nHoleCourse[k] && nHole == gpGame->nHoleNum[k]) {
-                    // fake match: a retry jump, as the binary branches; structured retries untried
+                if (nCourse == gpGame->nHoleCourse[k] && nPickedHole == gpGame->nHoleNum[k]) {
                     goto pick4;
                 }
             }
-            if (bUsed[nPick] == 1) {
-                for (k = 0; k < nAvail; k++) {
-                    if (!bUsed[k]) {
-                        // fake match: a retry jump, as the binary branches; structured retries untried
+            if (aUsed[nPick] == 1) {
+                for (k = 0; k < nNumUnlocked; k++) {
+                    if (!aUsed[k]) {
                         goto pick4;
                     }
                 }
             }
             gpGame->nHoleCourse[i] = nCourse;
-            bUsed[nPick] = 1;
-            gpGame->nHoleNum[i] = nHole;
+            aUsed[nPick] = 1;
+            gpGame->nHoleNum[i] = nPickedHole;
         }
     }
     GM_InitializeCurrentHoleToFirstSelected();
 }
 
-// Whether the game mode is one of the skill-zone games (modes 13-17).
+// Whether the game mode is one of the target games.
 u8 GM_Currently_SkillZoneMode(void) {
-    if (GM_GetModeType() == GM_SkillZoneTimed_mode || GM_GetModeType() == GM_SkillZoneCapture_mode
-        || GM_GetModeType() == GM_SkillZoneHorse_mode || GM_GetModeType()
-        == GM_SkillZoneTarget_mode ||
+    if (GM_GetModeType() == GM_SkillZoneTimed_mode || GM_GetModeType() == GM_SkillZoneCapture_mode ||
+        GM_GetModeType() == GM_SkillZoneHorse_mode || GM_GetModeType() == GM_SkillZoneTarget_mode ||
         GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         return 1;
     }
     return 0;
 }
 
-// Whether the game mode is speed golf (modes 6-8).
 u8 GM_IsSpeedGolfMode(void) {
-    if (GM_GetModeType() == GM_SpeedGolfMatch_mode || GM_GetModeType() == GM_SpeedGolfPoints_mode
-        || GM_GetModeType() == GM_SpeedGolf_mode) {
+    if (GM_GetModeType() == GM_SpeedGolfMatch_mode || GM_GetModeType() == GM_SpeedGolfPoints_mode ||
+        GM_GetModeType() == GM_SpeedGolf_mode) {
         return 1;
     }
     return 0;
 }
 
 // The default mode callbacks GM_SetModeType installs.
-static s32 GM_DefaultTargetState(int nPlayer, int nTarget) {
+static s32 GM_DefaultGreenType(int PlayerID, int nGreenIndex) {
     return TARGETTYPE_OPEN;
 }
 
-static void GM_DefaultBonusCollected(int nPlayer, int nId) {
+static void GM_DefaultCollisionActor(int PlayerID, int actorID) {
 }
 
-static void GM_DefaultSetTimeLeft(int nPlayer, int nTime) {
+static void GM_DefaultSetTimer(int nPlayer, int nTime) {
 }
 
 static s32 GM_DefaultZeroPlayer(int nPlayer) {
@@ -1329,33 +1300,32 @@ static u8 GM_DefaultFalsePlayer(int nPlayer) {
 static void GM_DefaultNoOpPlayer(int nPlayer) {
 }
 
-static u8 GM_DefaultGoToPlayoff(u8 bCheck) {
+static u8 GM_DefaultGoToPlayoff(u8 predict) {
     return 0;
 }
 
-static u8 GM_DefaultGameFinished(u8 bCheck) {
+static u8 GM_DefaultGameFinished(u8 predict) {
     return 0;
 }
 
-static u8 GM_DefaultHoleFinished(int nPlayer, u8 bCheck) {
+static u8 GM_DefaultHoleFinished(int PlayerID, u8 predict) {
     return 0;
 }
 
-static s32 GM_DefaultGetHonors(int a) {
+static s32 GM_DefaultGetHonors(int ignore) {
     return 0;
 }
 
 static void GM_DefaultNoOp(void) {
 }
 
-// Whether GM_Pick_PlayOffHole still has to save the round's hole selection as the playoff holes
-// (gpGame->bNeedToBuildPlayoffHoleList).
+// Whether the playoff still has to take its holes from the round's (GM_Pick_PlayOffHole).
 static u8 GM_GetNeedToBuildPlayoffHoleList(void) {
     return gpGame->bNeedToBuildPlayoffHoleList;
 }
 
-// Sends UI message 31 (no values): from GUI_Init at the start of a hole, and when the last
-// pause-menu screen closes (GUI_OnControllerPresent).
-void GUI_SendMessage31(void) {
-    GameMsg_Send(31);
+// Tells the HUD that no controller is missing, as a hole starts or restarts. GUI_OnControllerPresent would
+// send it too, when the last pulled controller is back, but no controller is ever marked as pulled.
+void GUI_SendControllersPresent(void) {
+    GameMsg_Send(GAMEMSG_CONTROLLERS_PRESENT);
 }

@@ -740,7 +740,7 @@ typedef struct GAME_GLOBALS_t {
     f32  fFrameTime;            // 0x018  seconds per frame
     f32  fSecondTimer;          // 0x01C  adds up frame times to raise an event each second (gomainloop.c)
     s32  nFrameCount16ths;      // 0x020  nFrameCount in sixteenths of a frame
-    s32  nFrameCount;           // 0x024  frames counted (GM_GetElapsedHoleTime times a hole with it)
+    s32  nFrameCount;           // 0x024  frames counted
     s32  nRoundsStarted;        // 0x028  one more each time a round is set up
     s32  nNumPlayers;           // 0x02C
     s32  nController[NUM_PLAYER_SLOTS]; // 0x030  per player
@@ -878,7 +878,7 @@ typedef struct GameState {
     s32  nNumRoundsToPlay;      // 0x0E0  the event's round count (1 outside a tour event)
     s32  nPinSet[18];           // 0x0E4  per hole: which of its four pin positions (TGD_TerrainInfo.pin)
                                 //        is used
-    s32  nLastUpdateFrame;      // 0x12C  gSession.nFrameCount at the last GM_Update (GM_GetElapsedHoleTime)
+    s32  nLastUpdateFrame;      // 0x12C  gSession.nFrameCount at the last GM_Update or hole restart
     f32* pPinPos;               // 0x130  the current hole's pin (GoTerrainCollision.c sets it);
                                 //        speed golf measures the ball's distance to it
     u8   bNextHoleSet;          // 0x134  the next hole is already chosen (PlayNowMode.c): GUI_PauseMenuClosed
@@ -907,7 +907,7 @@ typedef struct GameState {
     s32  (*pfnGetHonors)(int ignore);   // 0x1D4  who plays next, leaving out player ignore
                                 //        (PLAYER_NONE: nobody left out, or nobody to play)
     u8   (*pfnHoleFinished)(int PlayerID, u8 predict);  // 0x1D8  the hole is over; predict 1 only
-                                //        asks (Gimme_Allowed)
+                                //        asks (GM_CanPlayerTapIn)
     u8   (*pfnGameFinished)(u8 predict);    // 0x1DC  the game is over
     u8   (*pfnGoToPlayoff)(u8 predict);     // 0x1E0  whether a playoff starts; nothing in the game
                                 //        calls the slot
@@ -941,8 +941,8 @@ typedef struct GameState {
     void (*pfnRestartHole)(void);   // 0x224  the hole restarts (GM_RestartHole)
     void (*pfnSwingUpdate)(int nPlayer);    // 0x228  every frame of the swing state
                                 //        (STATEFUNC_SwingUpdate)
-    void (*pfnResetShot)(int nPlayer);  // 0x22C  after a re-plan (STATEFUNC_SwingUpdate,
-                                //        STATEFUNC_GreenMorphUpdate)
+    void (*pfnResetShot)(int nPlayer);  // 0x22C  INPUT_RESET_SHOT, after any re-plan
+                                //        (STATEFUNC_SwingUpdate, STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
                                 //        the place-ball state (GM_RenderBallTarget)
     u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be

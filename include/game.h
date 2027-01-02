@@ -13,8 +13,8 @@
 // ---- the round -------------------------------------------------------------------------------
 
 extern s32 gCurrentPlayer;              // the player whose turn it is
-extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); modes 6, 7, 8,
-                                        // 22 and 26 put it back as they start
+extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); speed golf and
+                                        // the long-drive modes put it back as they are set up
 
 extern REPLAY_MOMENT_t gReplayData;     // the shot to replay or take back
 
@@ -557,30 +557,30 @@ u8   GM_FullRoundOfGolf(void);
 u8   GM_CurrentlyOnLastHole(void);
 int  GM_ConvertCourseAndHoleToPar5EagleIndex(int eCourse, int hole);
 u8   GM_UserHasEagledHole(int userID, int eCourse, int hole);
-int  GM_GetPar5EagleDate(int nSlot, int a, int b);
-u8   GM_IsShotOverLimit(int nPlayer, int nStrokes);
-u8   GM_CanPlayerTakeMulligan(int nPlayer);
+int  GM_GetPar5EagleDate(int userID, int eCourse, int hole);
+u8   GM_IsShotOverLimit(int PlayerID, int strokes);
+u8   GM_CanPlayerTakeMulligan(int PlayerID);
 void GM_ClearMulliganCounters(void);
-int  GM_GetMinPlayersForMode(int nMode);
+int  GM_GetMinPlayersForMode(int mode);
 void GM_SetSplitScreenForMode(void);
 char* GM_GetCourseName(void);                               // the course's folder name ("01_Peb")
-char* GameManager_GetHoleName(int nHole);                   // "HOLE_01".."HOLE_18"
+char* GM_GetHoleName(int hole);                             // "HOLE_01".."HOLE_18"
 u8   GM_IsValidPostShotGameType(void);
 int  GM_GetElapsedHoleTime(void);
-u8   Gimme_Allowed(int nPlayer);
-s32  GM_GetHonors(void);                                    // the first player to play
+u8   GM_CanPlayerTapIn(int PlayerID);
+s32  GM_GetHonors(void);                                    // the player to play next
 s32  GM_GetSecondHonors(void);                              // the player after that one
 void GM_InitBallsToTee(void);
 void GM_SetupGolfer_IfAllWaiting(void);
-u8   GM_IsBallOOB(int nPlayer, Ball* pBall);
+u8   GM_IsBallOOB(int PlayerID, Ball* ball);
 void GM_Pick_PlayOffHole(void);
-u8   GM_CheckForBallInHole(int nPlayer);
-u8   GM_RenderBallTarget(int nPlayer);
+u8   GM_CheckForBallInHole(int PlayerID);
+u8   GM_RenderBallTarget(int PlayerID);
 void GM_SetupDefaultProfile(void);
 void GM_BuildRandom18(void);
 u8   GM_Currently_SkillZoneMode(void);
 u8   GM_IsSpeedGolfMode(void);
-void GUI_SendMessage31(void);
+void GUI_SendControllersPresent(void);
 
 // GameUI.c
 
@@ -784,6 +784,7 @@ typedef enum GameMessage {
     GAMEMSG_GOLFER_UNLOCK = 27,             // a queued message's three values
     GAMEMSG_TOGGLE_MULLIGAN = 29,           // this, REPLAY and TAPIN: a button prompt shown or not
     GAMEMSG_TOGGLE_TARGET_INFO = 30,        // Player.nUISlot, shown or not
+    GAMEMSG_CONTROLLERS_PRESENT = 31,       // no controller is missing
     GAMEMSG_UPDATE_WIND = 32,
     GAMEMSG_SPECIAL_HUD = 33,               // a GUI_SpecialHudStats_t
     GAMEMSG_CADDIE_TIP = 34,                // CADDIETIP_*, a CaddieTip_StringIndex_t
@@ -1234,7 +1235,7 @@ u8   Lessons_IsShortBackswingLesson(void);
 void Lessons_RestartLesson(void);
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);
-u8   Lessons_OnEvent(int nPlayer, int nEvent);  // nonzero: the event's usual work is blocked
+u8   Lessons_OnEvent(int nPlayer, int nEvent);  // nonzero: the handler leaves work out (event.c)
 void Lessons_ChooseQuit(void);
 void Lessons_ChooseContinue(void);
 u8   Lessons_IsLucky(int nPlayer);

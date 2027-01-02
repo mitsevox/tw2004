@@ -1545,7 +1545,7 @@ static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 
 // Every backswing frame, for a human with the power boost option on: each press of the boost button
 // (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (nPowerBoost)
-// by one, up to 8, and sends event 0x2D. A running
+// by one, up to 8, and sends kEventID_TappaTappaTappa. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
 static void SW_vCheckForSwingBoost(int nPlayer) {
@@ -1562,7 +1562,7 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     if ((uButtons & Input_uiMap(INPUT_POWER_BOOST, 0)) && fMag > 93.0f) {
         if (gPlayers[nPlayer].swing.nPowerBoost < SWING_MAX_POWER_BOOST) {
             (gPlayers[nPlayer].swing.nPowerBoost)++;
-            EVENT_Trigger(nPlayer, 0x2D, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_TappaTappaTappa, 0, 0);
         }
     }
     if (gPlayers[nPlayer].swing.fPowerBoostDieTime > 0.0f) {
@@ -1638,10 +1638,11 @@ void SW_vCloseSpinWindow(int nPlayer) {
 }
 
 // Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
-// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
-// raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
-// (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
-// y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
+// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends
+// kEventID_SpinnaSpinnaSpinna, raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the
+// stick as the direction (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the
+// direction at x 128, y 255 (full y deflection), which stays until a press with the stick out of that dead
+// zone.
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;
@@ -1650,7 +1651,7 @@ static void SW_vUpdateSpinControl(int nPlayer) {
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     if (!(uButtons & Input_uiMap(INPUT_SPIN, 0))) return;
     if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
-    EVENT_Trigger(nPlayer, 0x2E, 0, 0);
+    EVENT_Trigger(nPlayer, kEventID_SpinnaSpinnaSpinna, 0, 0);
     nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     nY = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     if (gPlayers[nPlayer].swing.nSpinBoost == 0) {

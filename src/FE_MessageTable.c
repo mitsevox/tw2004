@@ -3087,7 +3087,7 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
     int nCourses = 0;
     int nRewards = 0;
     int nProfile = pArgs[0].i;
-    int aCourses[20] = {
+    int aCourses[COURSELIST_NUM_COURSES] = {
         COURSE_PEBBLE, COURSE_PRINCEVILLE, COURSE_SAWGRASS, COURSE_BLACK_ROCK_COVE, COURSE_PEBBLE,
         COURSE_BETHPAGE_BLACK, COURSE_ROYAL_BIRKDALE, COURSE_BAY_HILL, COURSE_THE_PREDATOR,
         COURSE_SPYGLASS_HILL, COURSE_POPPY_HILLS, COURSE_THE_HIGHLANDS, COURSE_SCOTTSDALE,
@@ -3109,7 +3109,7 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
         }
     }
     *(s32*)pArgs[8].p = nGolfers;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < COURSELIST_NUM_COURSES; i++) {
         if (gpSaveData[nProfile].aCourseUnlocked[aCourses[i]]) {
             nCourses++;
         }
@@ -3784,8 +3784,8 @@ static void GM_vFEMessage227_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 228: fills entry pArgs[2] of save slot pArgs[0]'s custom round pArgs[1] with a
-// random hole: a random course from a list of 20 (every course but Penguin Falls and Skillz; Pebble
-// Beach twice, so twice as likely) among those this profile or a cheat code (gpPasswordUnlocks) has
+// random hole: a random course from a list (every course but Penguin Falls and Skillz; Pebble Beach
+// twice, so twice as likely) among those this profile or a cheat code (gpPasswordUnlocks) has
 // unlocked, and a random hole number 0..17, both drawn again while the round already holds that course
 // and hole (the entry being filled counts too).
 static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
@@ -3793,7 +3793,7 @@ static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
     int nSlot = pArgs[0].i;
     int nRound = pArgs[1].i;
     int nEntry = pArgs[2].i;
-    s32 aCourses[20] = {
+    s32 aCourses[COURSELIST_NUM_COURSES] = {
         COURSE_PEBBLE, COURSE_PRINCEVILLE, COURSE_SAWGRASS, COURSE_BLACK_ROCK_COVE, COURSE_PEBBLE,
         COURSE_BETHPAGE_BLACK, COURSE_ROYAL_BIRKDALE, COURSE_BAY_HILL, COURSE_THE_PREDATOR,
         COURSE_SPYGLASS_HILL, COURSE_POPPY_HILLS, COURSE_THE_HIGHLANDS, COURSE_SCOTTSDALE,
@@ -3806,7 +3806,7 @@ static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
     u32 nFound;
     s8 nHoleNum;
 
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < COURSELIST_NUM_COURSES; i++) {
         if (gpSaveData[nSlot].aCourseUnlocked[aCourses[i]] ||
             gpPasswordUnlocks->aCourseUnlocked[aCourses[i]]) {
             nUnlocked++;
@@ -3815,7 +3815,7 @@ static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
 retry:
     nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nUnlocked + 1;
     nFound = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < COURSELIST_NUM_COURSES; i++) {
         if ((gpSaveData[nSlot].aCourseUnlocked[aCourses[i]] ||
              gpPasswordUnlocks->aCourseUnlocked[aCourses[i]]) &&
             ++nFound == nPick) {

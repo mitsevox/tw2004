@@ -83,7 +83,7 @@ void DiscCheck_SetCheckHoleFile(u8 bCheckHoleFile) {
 int DiscCheck_IsCourseOnDisc(void) {
     char szPath[128];
     char* szCourse = GM_GetCourseName();
-    char* szHole = GameManager_GetHoleName(Game_GetCurHoleNum());
+    char* szHole = GM_GetHoleName(Game_GetCurHoleNum());
 
     sprintf(szPath, "data\\%s", szCourse);
     if (DiscCheck_IsFileOnDisc(szPath)) {
