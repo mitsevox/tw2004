@@ -476,10 +476,10 @@ static void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vFEMessage765_Empty(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vEASBioCreate(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vEASBioGetRewardMessage(MsgArg* pArgs, MsgArg* pResult);
-static s32 MC_CallActionFnNumFilesOnCard(void* pArg);
-static s32 MC_CallActionFnDataCorrupt(void* pArg);
-static s32 MC_CallActionFnLoad(void* pArg);
-static s32 MC_CallActionFnSave(void* pArg);
+static s32 MC_CallActionFnNumFilesOnCard(void* pArgs);
+static s32 MC_CallActionFnDataCorrupt(void* pArgs);
+static s32 MC_CallActionFnLoad(void* pArgs);
+static s32 MC_CallActionFnSave(void* pArgs);
 
 // Runs message nMsg, which a menu screen's script sent, with the message's values (pArgs) and the place for
 // its answer (pResult).
@@ -4180,7 +4180,7 @@ static void GM_vGetCreatedGolferAttributeLevels(MsgArg* pArgs, MsgArg* pResult) 
     s8 nSpin = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_SPIN];
     s8 nRecovery = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_RECOVERY];
 
-    *(s32*)pArgs[1].p = (gpSaveData[pArgs[0].i].nTourCardLevel == 6) ? 4
+    *(s32*)pArgs[1].p = (gpSaveData[pArgs[0].i].nTourCardLevel == SAVE_TOP_TOUR_CARD_LEVEL) ? 4
                       : (nPower >= 75)                                ? 3
                       : (nPower >= 50)                                ? 2
                                                                       : 1;
@@ -4213,7 +4213,7 @@ static void GM_vGetMenuScriptValue1(MsgArg* pArgs, MsgArg* pResult) {
 // and approach (both reached, either value under), 3 putting, 4 spin, 5 recovery. Messages 270 and 271
 // read the list back, 272 empties it.
 static void GM_vBuildAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
-    int n = 0;
+    int nListed = 0;
     int i;
     f32 fPower = pArgs[1].f;
     f32 fStriking = pArgs[2].f;
@@ -4229,93 +4229,93 @@ static void GM_vBuildAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     s8 nRecovery = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_RECOVERY];
 
     gpFEProfile->nNumAttributeLevelUps = 0;
-    for (i = 0; i < 15; i++) {
-        gpFEProfile->aAttributeLevelUps[i][0] = -1;
-        gpFEProfile->aAttributeLevelUps[i][1] = -1;
+    for (i = 0; i < FE_MAX_ATTRIBUTE_LEVEL_UPS; i++) {
+        gpFEProfile->aAttributeLevelUps[i].nGroup = -1;
+        gpFEProfile->aAttributeLevelUps[i].nLevel = -1;
     }
     if (fPower < 50.0f && nPower >= 50) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 1;
-        gpFEProfile->aAttributeLevelUps[n][1] = 2;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_POWER;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 2;
+        nListed++;
     }
     if (fPower < 75.0f && nPower >= 75) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 1;
-        gpFEProfile->aAttributeLevelUps[n][1] = 3;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_POWER;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 3;
+        nListed++;
     }
     if (nStriking >= 50 && nApproach >= 50 && (fStriking < 50.0f || fApproach < 50.0f)) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 2;
-        gpFEProfile->aAttributeLevelUps[n][1] = 2;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_BALL_STRIKING;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 2;
+        nListed++;
     }
     if (nStriking >= 75 && nApproach >= 75 && (fStriking < 75.0f || fApproach < 75.0f)) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 2;
-        gpFEProfile->aAttributeLevelUps[n][1] = 3;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_BALL_STRIKING;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 3;
+        nListed++;
     }
     if (nStriking >= 100 && nApproach >= 100 && (fStriking < 100.0f || fApproach < 100.0f)) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 2;
-        gpFEProfile->aAttributeLevelUps[n][1] = 4;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_BALL_STRIKING;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 4;
+        nListed++;
     }
     if (fPutting < 50.0f && nPutting >= 50) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 3;
-        gpFEProfile->aAttributeLevelUps[n][1] = 2;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_PUTTING;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 2;
+        nListed++;
     }
     if (fPutting < 75.0f && nPutting >= 75) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 3;
-        gpFEProfile->aAttributeLevelUps[n][1] = 3;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_PUTTING;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 3;
+        nListed++;
     }
     if (fPutting < 100.0f && nPutting >= 100) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 3;
-        gpFEProfile->aAttributeLevelUps[n][1] = 4;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_PUTTING;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 4;
+        nListed++;
     }
     if (fSpin < 50.0f && nSpin >= 50) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 4;
-        gpFEProfile->aAttributeLevelUps[n][1] = 2;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_SPIN;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 2;
+        nListed++;
     }
     if (fSpin < 75.0f && nSpin >= 75) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 4;
-        gpFEProfile->aAttributeLevelUps[n][1] = 3;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_SPIN;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 3;
+        nListed++;
     }
     if (fSpin < 100.0f && nSpin >= 100) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 4;
-        gpFEProfile->aAttributeLevelUps[n][1] = 4;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_SPIN;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 4;
+        nListed++;
     }
     if (fRecovery < 50.0f && nRecovery >= 50) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 5;
-        gpFEProfile->aAttributeLevelUps[n][1] = 2;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_RECOVERY;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 2;
+        nListed++;
     }
     if (fRecovery < 75.0f && nRecovery >= 75) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 5;
-        gpFEProfile->aAttributeLevelUps[n][1] = 3;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_RECOVERY;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 3;
+        nListed++;
     }
     if (fRecovery < 100.0f && nRecovery >= 100) {
         gpFEProfile->nNumAttributeLevelUps++;
-        gpFEProfile->aAttributeLevelUps[n][0] = 5;
-        gpFEProfile->aAttributeLevelUps[n][1] = 4;
-        n++;
+        gpFEProfile->aAttributeLevelUps[nListed].nGroup = ATTRIBUTEGROUP_RECOVERY;
+        gpFEProfile->aAttributeLevelUps[nListed].nLevel = 4;
+        nListed++;
     }
 }
 
@@ -4329,8 +4329,8 @@ static void GM_vGetNumAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
 // group into the word pArgs[1] points at, the level reached into the word pArgs[2] points at (-1
 // and -1 past the list's end).
 static void GM_vGetAttributeLevelUp(MsgArg* pArgs, MsgArg* pResult) {
-    *(s32*)pArgs[1].p = gpFEProfile->aAttributeLevelUps[pArgs[0].i][0];
-    *(s32*)pArgs[2].p = gpFEProfile->aAttributeLevelUps[pArgs[0].i][1];
+    *(s32*)pArgs[1].p = gpFEProfile->aAttributeLevelUps[pArgs[0].i].nGroup;
+    *(s32*)pArgs[2].p = gpFEProfile->aAttributeLevelUps[pArgs[0].i].nLevel;
 }
 
 // Front-end message 272: empties the list GM_vBuildAttributeLevelUps made (its count,
@@ -4407,7 +4407,7 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
 
     MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
-    if (state.nSectorSize != 0x2000) {
+    if (state.nSectorSize != MC_SECTOR_SIZE) {
         *(s32*)pArgs[2].p = 1;
     } else {
         *(s32*)pArgs[2].p = 0;
@@ -4518,15 +4518,15 @@ static void GM_vMCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
 // the hole's record index); anything else leaves the result alone.
 static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
-    case 13:
+    case GM_SkillZoneTimed_mode:
         pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][2][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][2][pArgs[2].i].szName);
         break;
-    case 16:
+    case GM_SkillZoneTarget_mode:
         pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][0][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][0][pArgs[2].i].szName);
         break;
-    case 17:
+    case GM_SkillZoneTargetToTarget_mode:
         pResult->i = gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].nValue;
         strcpy(((MsgString*)pArgs[3].p)->pStr, gSession.aSkillZoneRecords[pArgs[0].i][1][pArgs[2].i].szName);
         break;
@@ -5271,11 +5271,11 @@ static void GM_vGbaReadCashAndStats(MsgArg* pArgs, MsgArg* pResult) {
     u32 i;
 
     if (Gba_GetState() != GBALINK_FAILED && Gba_GetState() != GBALINK_NOT_STARTED) {
-        Gba_StepPorts(0x70, 0);
+        Gba_StepPorts(FROMGC_REQUEST_CASHDATA, 0);
         if (Gba_GetState() != GBALINK_FAILED && Gba_GetState() != GBALINK_NOT_STARTED) {
             *(s32*)pArgs[0].p = Gba_GetCashOnGba();
-            for (i = 0; i < 4; i++) {
-                Gba_StepPorts(0xB0, i);
+            for (i = 0; i < GBA_NUM_STATS; i++) {
+                Gba_StepPorts(FROMGC_REQUEST_STATS, i);
                 if (Gba_GetState() == GBALINK_FAILED || Gba_GetState() == GBALINK_NOT_STARTED) break;
                 *(s32*)pArgs[1 + i].p = Gba_GetGbaStat();
             }
@@ -5569,31 +5569,31 @@ static void GM_vMCCallActionFn(MsgArg* pArgs, MsgArg* pResult) {
     char* szName = ((MsgString*)pArgs[4].p)->pStr;
 
     switch (nOp) {
-    case 0:
+    case MC_OP_SAVE:
         pos0.nPort = nPort;
         pos0.nSlot = nSlot;
         pos0.nIndex = n8;
         pResult->i = MC_CallActionFnSave(&pos0) == 0;
         break;
-    case 1:
+    case MC_OP_LOAD:
         posStr.pos.nPort = nPort;
         posStr.pos.nSlot = nSlot;
         posStr.pos.nIndex = n8;
         posStr.szName = szName;
         pResult->i = MC_CallActionFnLoad(&posStr) == 0;
         break;
-    case 3:
+    case MC_OP_DATA_CORRUPT:
         pos3.nPort = nPort;
         pos3.nSlot = nSlot;
         pos3.nIndex = n8;
         pResult->i = MC_CallActionFnDataCorrupt(&pos3);
         break;
-    case 2:
+    case MC_OP_NUM_FILES:
         card.nPort = nPort;
         card.nSlot = nSlot;
         pResult->i = MC_CallActionFnNumFilesOnCard(&card);
         break;
-    case 4:
+    case MC_OP_MEMORY_REQUIRED:
         cardName.nPort = nPort;
         cardName.nSlot = nSlot;
         cardName.szName = szName;
@@ -5865,38 +5865,38 @@ static void GM_vEASBioGetRewardMessage(MsgArg* pArgs, MsgArg* pResult) {
 // Operation 4 of the save kind MC_SetCurrentFileType picked: the space it needs on the card
 // (MC_BlocksNeededForSave for that kind: MC_MemoryRequiredForOptions, fn_800A270C, fn_800A2740,
 // EASBio_MCMemoryRequired). The payload starts with the card's port and slot (core/memcard.h).
-s32 MC_CallActionFnMemoryRequired(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[4](pArg);
+s32 MC_CallActionFnMemoryRequired(void* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].apfn[MC_OP_MEMORY_REQUIRED](pArgs);
 }
 
 // Picks the save kind the MC_CallActionFn* functions work on (the row of gMCFileTypeOps).
-void MC_SetCurrentFileType(int n) {
-    gMCCurrentFileType = n;
+void MC_SetCurrentFileType(MC_FileTypeE eFileType) {
+    gMCCurrentFileType = eFileType;
 }
 
 // Operation 2 of the save kind MC_SetCurrentFileType picked: its files on the card (a count, or
 // whether the file is there: fn_800A1758, MC_GetNumUser, fn_800A09EC, EASBio_MCFileExists). The payload is
 // the card (MCOpCard).
-static s32 MC_CallActionFnNumFilesOnCard(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[2](pArg);
+static s32 MC_CallActionFnNumFilesOnCard(void* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].apfn[MC_OP_NUM_FILES](pArgs);
 }
 
 // Operation 3 of the save kind MC_SetCurrentFileType picked: whether its file on the card is bad
 // data (fn_800A2630, fn_800A26A0, fn_800A2668, EASBio_MCIsDataCorrupt). The payload is an MCCardPos.
-static s32 MC_CallActionFnDataCorrupt(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[3](pArg);
+static s32 MC_CallActionFnDataCorrupt(void* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].apfn[MC_OP_DATA_CORRUPT](pArgs);
 }
 
 // Operation 1 of the save kind MC_SetCurrentFileType picked: load it from the card (MC_LoadOptions,
 // MC_LoadUser, MC_LoadReplay; 0 when it succeeds). The EA Sports Bio's row has none (NULL): it
 // must not be loaded this way. The payload is an MCCardPosStr (the card and a name).
-static s32 MC_CallActionFnLoad(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[1](pArg);
+static s32 MC_CallActionFnLoad(void* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].apfn[MC_OP_LOAD](pArgs);
 }
 
 // Operation 0 of the save kind MC_SetCurrentFileType picked: save it to the card (MC_SaveOptions,
 // MC_SaveUser, MC_SaveReplay, or the EA Sports Bio's record, EASBio_MCSaveFile; 0 when it succeeds). The
 // payload is an MCCardPos.
-static s32 MC_CallActionFnSave(void* pArg) {
-    return gMCFileTypeOps[gMCCurrentFileType].apfn[0](pArg);
+static s32 MC_CallActionFnSave(void* pArgs) {
+    return gMCFileTypeOps[gMCCurrentFileType].apfn[MC_OP_SAVE](pArgs);
 }

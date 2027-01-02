@@ -33,6 +33,27 @@ typedef enum GbaLinkState {
                                     // leaves it, and GBALINK_START follows
 } GbaLinkState;
 
+// What Gba_StepPorts can ask of a linked GBA: each is also the top byte of the command sent, except that
+// CASHXFER reads the cash first.
+typedef enum GbaRequest {
+    FROMGC_REQUEST_CASHDATA = 0x70,     // the cash it holds
+    FROMGC_REQUEST_SAVE_CASH = 0x71,    // that it saves its cash
+    FROMGC_REQUEST_CASHXFER = 0x90,     // cash from it
+    FROMGC_REQUEST_STATS = 0xB0,        // swap a GbaStat, which is added to the command's byte
+    FROMGC_REQUEST_CASH2GBA = 0xD0,     // cash to it
+    FROMGC_REQUEST_UNLOCKMASK = 0xD1,
+    FROMGC_REQUEST_SAVE_STAT = 0xD3     // that it saves its stats
+} GbaRequest;
+
+// The stats the link swaps.
+typedef enum GbaStat {
+    GBASTAT_BEST_ROUND = 0,
+    GBASTAT_HOLES_IN_ONE = 1,
+    GBASTAT_LONGEST_DRIVE = 2,
+    GBASTAT_LONGEST_PUTT = 3,
+    GBA_NUM_STATS
+} GbaStat;
+
 // The link's context block (0x20 bytes): the GameCube sends its own and reads the GBA's back in
 // 4-byte parts (GbaOpen, "GbaOpen"; GbaReadContext, "GbaReadContext").
 typedef struct GbaContext {

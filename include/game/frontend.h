@@ -296,9 +296,6 @@ void GM_vMCDeleteSave(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult);
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult);
 
-// (FE_MessageTable.c) The space a save of the kind MC_SetCurrentFileType picked needs on the card.
-s32  MC_CallActionFnMemoryRequired(void* pArg);
-
 extern u8 gbUnreadPausedWithoutScoreCard;   // set by the pause handler (GameUICommands.c GM_vPauseGame)
 extern u8 gbUICloseRequested;         // (uiProcessInterface.c) FEgolferanim.c's FE_IsGolferRenderAllowed
                                       // tests it

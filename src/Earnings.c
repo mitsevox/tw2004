@@ -615,7 +615,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
     }
     fProgress = GM_GetGameProgress(&gpSaveData[nProfile]);
     if (fProgress >= 100.0f) {
-        nLevel = 6;
+        nLevel = SAVE_TOP_TOUR_CARD_LEVEL;
     } else if (fProgress >= 60.0f) {
         nLevel = 5;
     } else if (fProgress >= 30.0f) {

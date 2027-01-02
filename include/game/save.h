@@ -332,6 +332,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define PAR5STAT_EAGLED 0       // the par 5 has been eagled
 #define PAR5STAT_DATE   1       // when
 
+#define SAVE_TOP_TOUR_CARD_LEVEL 6      // the highest SaveProfile.nTourCardLevel
+
 // A bit of SaveProfile.aUserFlags.
 #define USERFLAG_GBA_UNLOCKS 1  // the Game Boy Advance link's unlocks were given
 #define NUM_USERFLAGS 2
