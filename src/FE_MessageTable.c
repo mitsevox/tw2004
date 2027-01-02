@@ -3053,7 +3053,7 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     *(f32*)pArgs[3].p = GM_GetBonusProgress(&gpSaveData[nProfile]);
 
     n = 0;
-    for (i = 0; i < 3000; i++) {
+    for (i = 0; i < CRAP_MAX_ASSETS; i++) {
         if (BitArray_TestBit(gpSaveData[nProfile].aAssetOwned, i)) {
             n++;
         }
@@ -3121,14 +3121,14 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 173: how many of par-5 holes 0..70 save profile pArgs[0] has eagled
-// (UserInfo_GetPar5EagleStat's kind 0, bPar5Eagled); holes 71..74 (bPar5EagledExtra) are not counted.
+// (bPar5Eagled); holes 71..74 (bPar5EagledExtra) are not counted.
 static void GM_vPar5Eagles(MsgArg* pArgs, MsgArg* pResult) {
     int n;
     int i;
 
     n = 0;
-    for (i = 0; i < 71; i++) {
-        if (UserInfo_GetPar5EagleStat(&gpSaveData[pArgs[0].i], 0, i) == 1) {
+    for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
+        if (UserInfo_GetPar5EagleStat(&gpSaveData[pArgs[0].i], PAR5STAT_EAGLED, i) == 1) {
             n++;
         }
     }
@@ -4921,10 +4921,10 @@ static void GM_vIsCourseChoiceUnlocked(MsgArg* pArgs, MsgArg* pResult) {
             b = 1;
             break;
         case 2:
-            if (gpSaveData[i].bActive != 0 && gpSaveData[i].aCourseUnlocked[21] != 0) {
+            if (gpSaveData[i].bActive != 0 && gpSaveData[i].aCourseUnlocked[COURSE_NA] != 0) {
                 b = 1;
             }
-            if (gpPasswordUnlocks->aCourseUnlocked[21] != 0) {
+            if (gpPasswordUnlocks->aCourseUnlocked[COURSE_NA] != 0) {
                 b = 1;
             }
             break;
@@ -5454,10 +5454,10 @@ static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
-    if (!UserInfo_GetUserFlag(pProfile, 1)) {
+    if (!UserInfo_GetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS)) {
         Gba_UnlockProfileRewards();
         Gba_MarkUnlocksGranted();
-        UserInfo_SetUserFlag(pProfile, 1, 1);
+        UserInfo_SetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS, 1);
         pResult->i = 1;
         return;
     }

@@ -406,7 +406,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | uiProcessInterface.c | EA | runs the UI: controllers, commands, fades, number formatting |
 | uiPicture.c | ours | decodes and frees the pictures in the UI file's picture table *(both ends unverified)* |
 | uiProcessPolygon.c | T7 | the UI's polygon element, the loading screen and its progress bar, the start-up movies |
-| uiText.c | ours | a UI text element |
+| uiText.c | ours | the UI's text element *(last function's file unverified)* |
 | uiTransform.c | EA | the UI's transform stack *(first function's file unverified)* |
 | uiObject.c | T7 | 3D objects the in-round UI draws: the power boost and spin display |
 | StartupMessages.c | ours | the start-up screens' messages (23 slots): card checks, built-in sounds, the disc change |
@@ -421,14 +421,14 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 ### EA UI Studio library
 
 EA Tiburon's IStudio library (TW2005's paths: `Code/Tiburon/IStudio/`), the runtime the menu
-screens are built on: loaded screens, an event stack, byte-code scripts, rate functions. Built
+screens are built on: loaded screens, an action stack, byte-code scripts, rate functions. Built
 with one library-wide flag set (`UIS_CFLAGS` in `configure.py`). Header: `include/frontend/uistudio.h`.
 
 | File | Name | What it is |
 |---|---|---|
 | UISActionProcess.c | M03 | the action stack: screen loads, activations, events and hints queued to run later |
 | UISError.c | M03 | the error callback |
-| UISEvent.c | EA | the rate functions: each moves a screen variable to a target over time |
+| UISEvent.c | EA | the rate functions: each moves a screen variable to a target over time, or only runs a script at a set rate |
 | UISStack.c | M03 | the script interpreter (`UISStackProcess`) |
 | UIStudio.c | EA | the core: set-up, loading, activating, drawing and unloading screens; sending events |
 | UISUtils.c | M03 | finding screens and handlers, running a handler, text formatting, hints |
@@ -487,7 +487,8 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 | user.c | EA | allocates the five save profiles and the shared unlocks |
 | MC_Gc.c | EA | the GameCube memory card layer (CARD library) |
 | MC.c | EA | the game's side of the memory card: find, load, save |
-| TibExt.c | EA | glue between EA's libraries and the game: memory, clock, memory-card callbacks |
+| TibExt.c | EA | the game's memory and clock for EA's libraries |
+| SharedFileIOCallbacks.c | EA | the memory-card callbacks EA's shared file library calls |
 | gbacable.c | EA | the GBA link cable: link state and commands |
 | EASportsBio.c | EA | the game's side of EA Sports Bio |
 | EASBStorage.c | ours | the storage half of the EA Sports Bio library (may be several EA files) |

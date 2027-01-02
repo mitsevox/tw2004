@@ -729,21 +729,21 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
 }
 
 // Whether save profile nSlot has eagled par 5 b (counted from 0) of course a: the record's flag
-// (UserInfo_GetPar5EagleStat kind 0); 0 when the hole is not a par 5.
+// (UserInfo_GetPar5EagleStat); 0 when the hole is not a par 5.
 u8 GM_UserHasEagledHole(int nSlot, int a, int b) {
     int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
     if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], 0, i);
+        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_EAGLED, i);
     }
     return 0;
 }
 
-// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat kind 1); 0 when
+// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat); 0 when
 // the hole is not a par 5.
 int GM_GetPar5EagleDate(int nSlot, int a, int b) {
     int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
     if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], 1, i);
+        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_DATE, i);
     }
     return 0;
 }

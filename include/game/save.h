@@ -11,7 +11,7 @@
 #include "game/modes/rte.h"
 
 // Course numbers (gCourseNames, game.h, has their names). 0..20 are the courses of the course table
-// (gCourseInfo); the numbers after them are rounds whose 18 holes come from those courses.
+// (gCourseInfo), 21 is no course, and from 22 on they are rounds whose 18 holes come from those courses.
 typedef enum GM_CourseType_t {
     COURSE_PEBBLE = 0,
     COURSE_PRINCEVILLE = 1,
@@ -20,6 +20,7 @@ typedef enum GM_CourseType_t {
     COURSE_PENGUIN_FALLS = 4,
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_SAINTANDREWS = 15,
+    COURSE_NA = 21,                 // "NA": no course; its unlock is GM_vIsCourseChoiceUnlocked's choice 2
     COURSE_TIGERS_DREAM_18 = 22,    // "Tiger's Dream 18": row 0 of the compilation table
     COURSE_RANDOM_18 = 23,          // "Random 18": holes drawn at random (GM_BuildRandom18)
     COURSE_COMPILATION_1 = 24,      // "Compilation 1" .. "Compilation 6": rows 1..6 of the
@@ -214,22 +215,31 @@ typedef struct SkinChoice {
 LAYOUT_ASSERT(SkinChoice, 8);
 
 #define CRAP_NUM_SLIDERS 26     // the created golfer's body and face sliders
+#define CRAP_NUM_ITEM_SLOTS 53  // where the created golfer wears an asset, one in each
+#define CRAP_MAX_ASSETS 3000    // the most Create-A-Player assets a profile keeps bits for
+#define CRAP_NUM_ASSET_WORDS ((CRAP_MAX_ASSETS + 31) / 32)
+
+// What a custom animation of the created golfer is played for.
+typedef enum CustomAnim_Category_e {
+    CUSTOMANIM_GOOD_PUTT = 0,   // the strongest good reaction to a putt
+    CUSTOMANIM_BAD_PUTT = 1,    // one of the bad ones
+    CUSTOMANIM_SWING = 2        // the swing with the driver and the fairway woods
+} CustomAnim_Category_e;
+#define CRAP_MAX_CUSTOM_ANIMS 8     // of each kind of putt reaction
 
 // A golfer's look as kept outside the skins: SaveProfile.choices from 0x5500 (the created golfer),
 // or what Character.pChoices points at. SkinPart_ApplyBodyChoices fills it from the body's skin
 // or the skin from it; SkinPart_ApplyClubChoices gives the other six skins theirs;
 // char_tex_manager.c puts its logos on the model.
 typedef struct SkinChoices {
-    // The created golfer's three custom animation lists (fe_craputils.c FE_CrAP_AddCustomAnimation,
-    // FE_CrAP_RemoveCustomAnimation, FE_CrAP_IsCustomAnimationSelected; skalib.c
-    // AnimLib_ApplyCustomAnims plays them): lists 0 and 1 hold up to 8 animation names with a
-    // count, list 2 one name (its count is 0 or 1).
-    s8   nCustomAnims0;         // 0x000  names in aszCustomAnims0
-    char aszCustomAnims0[8][0x10];  // 0x001  list 0: group 5 style 7's reactions
-    s8   nCustomAnims1;         // 0x081  names in aszCustomAnims1
-    char aszCustomAnims1[8][0x10];  // 0x082  list 1: group 5 style 1's reactions
-    s8   nCustomAnims2;         // 0x102  1: szCustomAnim2 is set
-    char szCustomAnim2[0x10];   // 0x103  list 2: group 0's clip
+    // The created golfer's custom animations, by their clips' names. They replace the golfer's own
+    // (AnimLib_ApplyCustomAnims).
+    s8   nGoodPuttAnims;        // 0x000
+    char aGoodPuttAnims[CRAP_MAX_CUSTOM_ANIMS][0x10];   // 0x001  CUSTOMANIM_GOOD_PUTT
+    s8   nBadPuttAnims;         // 0x081
+    char aBadPuttAnims[CRAP_MAX_CUSTOM_ANIMS][0x10];    // 0x082  CUSTOMANIM_BAD_PUTT
+    s8   nSwingAnims;           // 0x102  0 or 1
+    char szSwingAnim[0x10];     // 0x103  CUSTOMANIM_SWING
     s8   bLeftHanded;           // 0x113  the created golfer is left-handed
                                 //        (FE_SetProfileLeftHanded; FEgolferanim.c hands it on with
                                 //        FE_CRAPSetHandednessForScreen)
@@ -237,9 +247,7 @@ typedef struct SkinChoices {
     SkinChoice aSets[116];      // 0x254  the body's, per set
     SkinChoice aSkinParts[6][10];   // 0x5F4  the six skins' of CharSkinSet
     SkinChoice aSkinSets[6][10];    // 0x7D4
-    s8   aSliders[CRAP_NUM_SLIDERS];    // 0x9B4  the sliders, in percent (CharSliders.c); set to 50 each when
-                                //        FE_CrAP_InitCrAPInfo clears the profile's 0x5500..0xB634
-                                //        (FE_CrAP_ResetSliders)
+    s8   aSliders[CRAP_NUM_SLIDERS];    // 0x9B4  the sliders, in percent (CharSliders.c)
     u8   unk9CE[2];
     LogoRecord aLogo[SAVE_NUM_LOGOS];   // 0x9D0  the user logos (textures "_usrtextr0".."_usrtextr4")
     u8   nGender;               // 0x5A7A  (the profile's 0xAF7A) the created golfer's gender
@@ -273,6 +281,19 @@ typedef struct REPLAY_MOMENT_t {
     s16    nStrokes;            // 0xF20  strokes on the hole before the shot
 } REPLAY_MOMENT_t;
 LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
+
+// The profile's par 5 eagles, by GM_ConvertCourseAndHoleToPar5EagleIndex. The last four, all on Penguin
+// Falls, are kept apart from the rest.
+#define SAVE_NUM_FIRST_PAR5S 71
+#define SAVE_NUM_EXTRA_PAR5S 4
+#define SAVE_NUM_PAR5S (SAVE_NUM_FIRST_PAR5S + SAVE_NUM_EXTRA_PAR5S)
+
+// What UserInfo_GetPar5EagleStat and UserInfo_SetPar5EagleStat get and set.
+#define PAR5STAT_EAGLED 0       // the par 5 has been eagled
+#define PAR5STAT_DATE   1       // when
+
+// A bit of SaveProfile.aUserFlags.
+#define USERFLAG_GBA_UNLOCKS 1  // the Game Boy Advance link's unlocks were given
 
 #define SAVE_NUM_RTE_AWARDS 75  // SaveProfile.aRTEAward: the real-time event award ids
 
@@ -361,12 +382,9 @@ typedef struct SaveProfile {
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
-    u8   bPar5Eagled[71];       // 0x05004  per par-5 hole 0..70 (GM_ConvertCourseAndHoleToPar5EagleIndex):
-                                //          1 once the profile has eagled it (Earnings.c);
-                                //          UserInfo_GetPar5EagleStat's kind 0
+    u8   bPar5Eagled[SAVE_NUM_FIRST_PAR5S];     // 0x05004  per par 5: the profile has eagled it
     u8   unk504B;
-    s32  nPar5EagleDate[71];    // 0x0504C  the same holes: the date of that eagle (packed by FE_DateToInt);
-                                //          UserInfo_GetPar5EagleStat's kind 1
+    s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
     s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
     s32  aMedal[29];           // 0x0516C  the best medal per challenge group (0 best, 3 none)
     u8   unk51E0[4];
@@ -398,17 +416,19 @@ typedef struct SaveProfile {
     s8   nDateMonth;            // 0x0AF7C  } a date, set and read by menu messages packed as
     s8   nDateDay;              // 0x0AF7D  } FE_DateToInt packs it (FE_CrAPMessages.c
     s16  nDateYear;             // 0x0AF7E  } GM_vSetCrAPGolferInfo, GM_vGetCrAPGolferInfo)
-    s32  aEquippedAssets[53];   // 0x0AF80  per slot: a Create-A-Player asset (FE_CrAPDB.c
+    s32  aEquippedAssets[CRAP_NUM_ITEM_SLOTS];  // 0x0AF80  per slot: a Create-A-Player asset (FE_CrAPDB.c
                                 //          FE_CrAP_GetEquippedAsset), -1 for none; an asset's itemSlot is its
                                 //          slot
     // Four bit arrays with a bit per Create-A-Player asset (BitArray_TestBit tests a bit).
-    u32  aAssetLocked[94];      // 0x0B054  the asset was locked (FE_CrAP_IsItemLocked) when last checked
-    u32  aAssetOwned[94];       // 0x0B1CC  owned: set for the level-0 assets and when bought
+    u32  aAssetLocked[CRAP_NUM_ASSET_WORDS];    // 0x0B054  the asset was locked (FE_CrAP_IsItemLocked)
+                                //          when last checked
+    u32  aAssetOwned[CRAP_NUM_ASSET_WORDS];     // 0x0B1CC  owned: set for the level-0 assets and when bought
                                 //          (GM_vPurchaseCrAPItem), cleared when sold; an asset of
                                 //          lock kind 0 stays locked until the bit its
                                 //          FE_CrAP_GetPartGMLockValByAssetNum names is set
-    u32  aAssetNew[94];         // 0x0B344  unlocked since it was last seen (GM_vCheckCrAPUnlocks)
-    u32  aAssetMarkedNew[94];   // 0x0B4BC  a new one the menus marked (GM_vMarkNewCrAPItem);
+    u32  aAssetNew[CRAP_NUM_ASSET_WORDS];       // 0x0B344  unlocked since it was last seen
+                                //          (GM_vCheckCrAPUnlocks)
+    u32  aAssetMarkedNew[CRAP_NUM_ASSET_WORDS]; // 0x0B4BC  a new one the menus marked (GM_vMarkNewCrAPItem);
                                 //          GM_vClearMarkedNewCrAPItems clears both bits
     TourSeason tour;            // 0x0B634
     u8   aRTETrophyFlags[RTE_NUM_EVENTS];  // 0x104D0  per real-time event, by the ids of
@@ -416,15 +436,12 @@ typedef struct SaveProfile {
                                 //          TrophyRoom_CountEventsInMonth counts the nonzero ones in
                                 //          a month
     u8   unk10546[0x10548 - 0x10546];
-    u32  aUserFlags[1];         // 0x10548  flag bits (UserInfo_SetUserFlag / UserInfo_GetUserFlag;
-                                //          menu messages 503 / 504); bit 1: the Game Boy Advance
-                                //          link's unlocks were given (GM_vGbaGrantUnlocks)
+    u32  aUserFlags[1];         // 0x10548  USERFLAG_* bits; the menus set and read bits by number too
     SponsorSlot aSponsor[11];   // 0x1054C  the sponsorship slots; cleared by the profile setup;
                                 //          FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor signed) and 11
                                 //          (so many slots signed) read them
-    u8   bPar5EagledExtra[4];   // 0x10578  par-5 holes 71..74, as bPar5Eagled: eagled
-                                //          (UserInfo_GetPar5EagleStat's kind 0)
-    s32  nPar5EagleDateExtra[4]; // 0x1057C  and their eagle dates, as nPar5EagleDate (kind 1)
+    u8   bPar5EagledExtra[SAVE_NUM_EXTRA_PAR5S];    // 0x10578  } the last par 5s, as bPar5Eagled and
+    s32  nPar5EagleDateExtra[SAVE_NUM_EXTRA_PAR5S]; // 0x1057C  } nPar5EagleDate
     u8   unk1058C[0x10600 - 0x1058C];
 } SaveProfile;
 LAYOUT_ASSERT(SaveProfile, 0x10600);
@@ -480,32 +497,27 @@ f32  GM_GetGameProgress(SaveProfile* pProfile);
 u8   GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward);
 
 // fe_craputils.c
-extern char gszNoLogoName[];     // "NoLogoName": a user logo's name until one is given
 void FE_CrAP_InitCrAPInfo(SaveProfile* pProfile);
-void UserInfo_UnlockGolfer(int nProfile, int nGolfer);        // unlock a golfer for the profile
-void UserInfo_SetUserFlag(SaveProfile* pProfile, int nBit, u8 bSet);    // set or clear bit nBit of aUserFlags
-u8   UserInfo_GetUserFlag(SaveProfile* pProfile, int nBit);  // bit nBit of pProfile->aUserFlags
-u8   UserInfo_IsGolferAvailable(int nProfile, int nGolfer);        // the golfer is unlocked for the profile
-void UserInfo_UnlockCourse(int nProfile, int nCourse);        // unlock a course (aCourseUnlocked)
-u8   UserInfo_IsCourseUnlocked(int nProfile, int nCourse);        // whether a course is unlocked
-void UserInfo_UnlockReward(int nProfile, int nReward);        // unlock a reward
-void UserInfo_UnlockCourseSlot21(int nProfile);     // set aCourseUnlocked[21] (no event)
+void UserInfo_UnlockGolfer(int nProfile, int golferID);
+void UserInfo_SetUserFlag(SaveProfile* pProfile, int flagType, u8 bVal);    // flagType is a USERFLAG_*
+u8   UserInfo_GetUserFlag(SaveProfile* pProfile, int flagType);
+u8   UserInfo_IsGolferAvailable(int nProfile, int golferID);
+void UserInfo_UnlockCourse(int nProfile, int courseID);
+u8   UserInfo_IsCourseUnlocked(int nProfile, int courseID);
+void UserInfo_UnlockReward(int nProfile, int nReward);
+void UserInfo_UnlockCourseSlot21(int nProfile);
 u8   UserInfo_IsCourseSlot21Unlocked(int nProfile);
-void UserInfo_UnlockCourseSlot22(int nProfile);     // and for aCourseUnlocked[22]
-u8   UserInfo_IsCourseSlot22Unlocked(int nProfile);
-int  UserInfo_GetNumLadderEventsWon(int nProfile);  // how many ladder events the profile has won
-// Add pName to list nKind
-void FE_CrAP_AddCustomAnimation(SaveProfile* pProfile, int nKind, char* pName);
-// Take pName out of list nKind
-void FE_CrAP_RemoveCustomAnimation(SaveProfile* pProfile, int nKind, char* pName);
-// pName is in list nKind (0..2)
-u8   FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int nKind, char* pName);
-void FE_SetStartingSponsor(s16 n);            // sign gStartingSponsor with sponsor n
-int  FE_GetStartingSponsor(void);             // gStartingSponsor's sponsor
-
-// par-5 eagle record i: kind 0 whether that hole is eagled (bPar5Eagled/bPar5EagledExtra), kind 1 the eagle's
-// date (nPar5EagleDate/nPar5EagleDateExtra); -1 for another kind.
-int  UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int nKind, int i);
-void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int nKind, int i, int nValue);  // and set it
+void UserInfo_UnlockTigersDream18(int nProfile);
+u8   UserInfo_IsTigersDream18Unlocked(int nProfile);
+int  UserInfo_GetNumLadderEventsWon(int nProfile);
+// category is a CustomAnim_Category_e.
+void FE_CrAP_AddCustomAnimation(SaveProfile* pProfile, int category, char* animName);
+void FE_CrAP_RemoveCustomAnimation(SaveProfile* pProfile, int category, char* animName);
+u8   FE_CrAP_IsCustomAnimationSelected(SaveProfile* pProfile, int category, char* animName);
+void FE_SetStartingSponsor(s16 nSponsor);
+int  FE_GetStartingSponsor(void);
+// statType is a PAR5STAT_*; any other gets -1 and sets nothing.
+int  UserInfo_GetPar5EagleStat(SaveProfile* pProfile, int statType, int courseAndHole);
+void UserInfo_SetPar5EagleStat(SaveProfile* pProfile, int statType, int courseAndHole, int iValue);
 
 #endif

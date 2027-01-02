@@ -1,9 +1,9 @@
-// UISEvent.c: the rate functions of EA's UI Studio library, the menu screens' runtime. Each moves a
-// screen variable towards a target over a set time.
+// UISEvent.c: the rate functions of EA's UI Studio library, the menu screens' runtime. Each one moves
+// a control's placement or color to a target over a set time, or only runs a script at a set rate.
 
 #include "frontend/uistudio.h"
 
-// Returns the index of a rate function, or the count when there is none.
+// The index of the rate function with this control info and ID, or NumRateFncs when there is none.
 u32 UISFindRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID) {
     u32 RateFnc;
     UISRateFncT* pRateFnc;
@@ -15,20 +15,22 @@ u32 UISFindRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID
     return RateFnc;
 }
 
-// fake match: an identity: x goes to the high word of a u64 and back down
-static inline u32 _SameWord(u32 x) {
-    return (u32)((u64)(s64)((u64)x << 32) >> 32);
+// fake match: an identity: uWord goes to the high word of a u64 and back down
+static inline u32 _SameWord(u32 uWord) {
+    return (u32)((u64)(s64)((u64)uWord << 32) >> 32);
 }
 
-// Loads a rate function that moves a variable to targValue in MSDur, replacing one with the same
-// ID. The step per tick is the distance left divided by the number of ticks.
+// Loads a rate function that moves one float of pSubControlInfo (animType, a UIS_ACTION_ value) to
+// targValue in MSDur ms, one step per tick, in place of any pControlInfo already has with this ID. The
+// script pAcelFnc can scale each step; the script pEndFnc runs at the end. Refused when MSDur is 0 or
+// the screen waits to be unloaded.
 void UISLoadAdvRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo,
                        UISControlInfoT* pSubControlInfo, u32 RateFncID, u8* pEndFnc, u8* pAcelFnc, u32 MSDur,
                        f32 targValue, u32 animType) {
-    char szMsg[256];
+    char strBuffer[256];
     u32 RateFnc;
     UISRateFncT* pRateFnc;
-    f32* p;
+    f32* pfModVal;
 
     // fake match: pInfo goes through six identity reads (the value is unchanged)
     pInfo = (UISInfoT*)_SameWord((u32)pInfo);
@@ -43,11 +45,11 @@ void UISLoadAdvRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pC
         return;
     }
     if (pScreen->bWaitingToBeUnloaded) {
-        sprintf(szMsg,
+        sprintf(strBuffer,
                 "Attempt to load rate function (ID: %d) ignored.  "
                 "The screen (Group: %d, Screen: %d) is being unloaded.",
                 RateFncID, pScreen->GroupID, pScreen->ScreenID);
-        RuntimeErrorFnc(0, "UISEvent.c", 107, szMsg);
+        RuntimeErrorFnc(0, "UISEvent.c", 107, strBuffer);
         return;
     }
     RateFnc = UISFindRateFnc(pInfo, pControlInfo, RateFncID);
@@ -67,27 +69,28 @@ void UISLoadAdvRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pC
     pRateFnc->AnimationData.iType = animType;
     pRateFnc->AnimationData.fEndValue = targValue;
     pRateFnc->AnimationData.pEndFnc = pEndFnc;
-    p = UISGetActionPtrValue(pRateFnc->AnimationData.iType, pRateFnc->AnimationData.pSubControlInfo);
-    // fake match: p goes through s64 and back, then through the high half of a u64 and back (unchanged)
-    p = (f32*)(u32)(s64)(s32)p;
-    p = (f32*)(u32)((((u64)(u32)p << 32) | (u64)(u32)p) >> 32);
-    pRateFnc->AnimationData.fStepValue = (targValue - *p) / ((f32)MSDur / (f32)pInfo->MSPerTick);
+    pfModVal = UISGetActionPtrValue(pRateFnc->AnimationData.iType, pRateFnc->AnimationData.pSubControlInfo);
+    // fake match: pfModVal goes through s64 and back, then through the high half of a u64 and back
+    pfModVal = (f32*)(u32)(s64)(s32)pfModVal;
+    pfModVal = (f32*)(u32)((((u64)(u32)pfModVal << 32) | (u64)(u32)pfModVal) >> 32);
+    pRateFnc->AnimationData.fStepValue = (targValue - *pfModVal) / ((f32)MSDur / (f32)pInfo->MSPerTick);
 }
 
-// Loads a rate function with no duration, replacing one with the same ID. Refused while the
-// screen is being unloaded.
+// Loads a rate function that moves nothing and runs the script pFnc every MSRate ms until it is
+// unloaded, in place of any pControlInfo already has with this ID. Refused when the screen waits to be
+// unloaded.
 void UISLoadRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pControlInfo, u32 RateFncID,
                     u8* pFnc, u32 MSRate) {
-    char szMsg[256];
+    char strBuffer[256];
     u32 RateFnc;
     UISRateFncT* pRateFnc;
 
     if (pScreen->bWaitingToBeUnloaded) {
-        sprintf(szMsg,
+        sprintf(strBuffer,
                 "Attempt to load rate function (ID: %d) ignored.  "
                 "The screen (Group: %d, Screen: %d) is being unloaded.",
                 RateFncID, pScreen->GroupID, pScreen->ScreenID);
-        RuntimeErrorFnc(0, "UISEvent.c", 151, szMsg);
+        RuntimeErrorFnc(0, "UISEvent.c", 151, strBuffer);
         return;
     }
     RateFnc = UISFindRateFnc(pInfo, pControlInfo, RateFncID);
@@ -103,18 +106,17 @@ void UISLoadRateFnc(UISInfoT* pInfo, UISScreenT* pScreen, UISControlInfoT* pCont
     pRateFnc->MSLastCount = 0;
     pRateFnc->pScreen = pScreen;
     pRateFnc->State = UISRATE_LOAD;
-    pRateFnc->AnimationData.iType = 0;
+    pRateFnc->AnimationData.iType = UIS_ACTION_NONE;
     pRateFnc->AnimationData.fEndValue = 0.0f;
     pRateFnc->AnimationData.pEndFnc = NULL;
 }
 
-// Marks a rate function as finished.
+// Marks a rate function as finished; UISRemoveUnNessaryRateFncs then drops it.
 void UISUnloadRateFnc(UISInfoT* pInfo, UISControlInfoT* pControlInfo, u32 RateFncID) {
     u32 RateFnc;
-    u32 n = pInfo->NumRateFncs;
 
     RateFnc = UISFindRateFnc(pInfo, pControlInfo, RateFncID);
-    if (RateFnc < n) {
+    if (RateFnc < pInfo->NumRateFncs) {
         pInfo->RateFncs[RateFnc].State = UISRATE_UNLOAD;
     }
 }

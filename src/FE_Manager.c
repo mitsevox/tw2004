@@ -608,7 +608,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         bLocked = BitArray_TestBit(pProfile->aAssetOwned, n) == 0;
         break;
     case 2:
-        bLocked = !UserInfo_GetUserFlag(pProfile, 1);
+        bLocked = !UserInfo_GetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS);
         break;
     case 3:
         bLocked = 1;
@@ -833,7 +833,7 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
         for (i = 0; i < NUM_ATTRS; i++) {
             pProfile->createdGolfer.tier[i] = 0;
         }
-        for (nSlot = 0; nSlot < 53; nSlot++) {
+        for (nSlot = 0; nSlot < CRAP_NUM_ITEM_SLOTS; nSlot++) {
             nAsset = FE_CrAP_GetEquippedAsset(nSlot);
             if (nAsset >= 0) {
                 nAttrA = FE_CrAP_GetPartAttributeUpgrade1ByAssetID(nAsset);
@@ -1278,11 +1278,11 @@ void FE_CrAP_EquipDefaults(void) {
         FE_CrAP_TurnOnPart(0xC, 6, 0);
         FE_CrAP_TurnOnPart(0xC, 7, 0);
         FE_CrAP_TurnOnPart(0xC, 4, 0);
-        for (i = 0; i < 8; i++) {
-            FE_CrAP_TurnOnPart(0xD, 0, i);
-            FE_CrAP_TurnOnPart(0xD, 1, i);
+        for (i = 0; i < CRAP_MAX_CUSTOM_ANIMS; i++) {
+            FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_GOOD_PUTT, i);
+            FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_BAD_PUTT, i);
         }
-        FE_CrAP_TurnOnPart(0xD, 2, 0);
+        FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_SWING, 0);
         FE_CrAP_SetTriggerAnims(1);
     }
 }

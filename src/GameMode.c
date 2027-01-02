@@ -1418,7 +1418,7 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
 f32 GM_GetGameProgress(SaveProfile* pProfile) {
     f32 f = 0.0f;
     int i;
-    for (i = 0; i < 25; i++) {
+    for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (pProfile->aLadderAward[i].bWon) {
             f += 1.0f;
         }
@@ -1441,8 +1441,8 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
             f += 0.5f;
         }
     }
-    for (i = 0; i < 75; i++) {
-        if (UserInfo_GetPar5EagleStat(pProfile, 0, i)) {
+    for (i = 0; i < SAVE_NUM_PAR5S; i++) {
+        if (UserInfo_GetPar5EagleStat(pProfile, PAR5STAT_EAGLED, i)) {
             f += 0.5f;
         }
     }

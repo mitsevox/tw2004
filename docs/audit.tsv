@@ -158,6 +158,7 @@ Replay.c	done	c84088a8	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
 SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
+SharedFileIOCallbacks.c	done	6fc1ba70	claude-review
 SitDev.c	done	8617b120	claude-review
 SitDevCommentaryZones.c	done	503eba0e	claude-review
 SitDevFile.c	done	a0fae2f2	claude-review
@@ -180,7 +181,7 @@ SunFlr_Gc.c	done	2f287aa6	claude-review
 SwapDisc.c	done	a7aa7545	claude-review
 Swing.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
-TibExt.c	open		
+TibExt.c	done	6fc1ba70	claude-review
 UAudContainers.c	done	b5058d88	claude-review
 UAudMem.c	done	c6fbaff8	claude-review
 UAudMemStack.c	done	6d2534bd	claude-review
@@ -189,9 +190,9 @@ UByteSwap.c	done	f6808074	claude-review
 UCirc.c	done	f961489e	claude-review
 UFont.c	done	ed994340	claude-review
 UFstPart.c	open		
-UISActionProcess.c	open		
-UISError.c	open		
-UISEvent.c	open		
+UISActionProcess.c	done	c322ce08	claude-review
+UISError.c	done	e67d408c	claude-review
+UISEvent.c	done	080ca7dc	claude-review
 UISStack.c	open		
 UISUtils.c	open		
 UIStudio.c	open		
@@ -212,7 +213,7 @@ char_skin.c	done	57a8c291	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	open		
 event.c	open		
-fe_craputils.c	open		
+fe_craputils.c	done	9b39ea5d	claude-review
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
 globals.c	done	f2c298ad	claude-review
@@ -244,14 +245,14 @@ startUp.c	open
 stateFunc.c	open		
 statemain.c	done	eee7aafb	claude-review
 target.c	open		
-uiArc.c	open		
+uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
-uiLoadFile.c	open		
+uiLoadFile.c	done	61b9095c	claude-review
 uiObject.c	open		
 uiPicture.c	done	98a74091	claude-review
 uiProcessInterface.c	open		
 uiProcessPolygon.c	open		
-uiText.c	open		
+uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review
