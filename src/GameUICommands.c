@@ -733,12 +733,12 @@ static void GM_vGetPlayerCurrentLieAngle(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 20: the wind's direction against player pArgs[0]'s aim, in eighths of a turn, as a float.
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
-    f32 fAim = gPlayers[pArgs[0].i].direction;
-    f32 vWind[4];
+    f32 plrAngle = gPlayers[pArgs[0].i].direction;
+    f32 windDir[4];
     f32 fAngle;
 
-    Wind_GetPhysicsWindVelocity(vWind);
-    fAngle = atan2f(-vWind[0], vWind[2]) - fAim;
+    Wind_GetPhysicsWindVelocity(windDir);
+    fAngle = atan2f(-windDir[0], windDir[2]) - plrAngle;
     while (fAngle < 0.0f) {
         fAngle += TWOPI;
     }
@@ -801,26 +801,26 @@ static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
 // played its shots out and, if it is on the golfer, the golfer must be done or almost done. A golfer who
 // isn't reacting, tapping in or taking the ball out of the hole is not waited for at all.
 static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
-    u8 bPostShotCamDone;
-    u8 bCamTrackingPlayer;
-    u8 bAnimPaused;
-    u8 bNotReactionAnim;
-    u8 bAnimAlmostDone;
+    u8 postShotCamDone;
+    u8 camTrackingPlayer;
+    u8 animPaused;
+    u8 isNotReactionAnimation;
+    u8 animAlmostDone;
 
     if (pArgs[0].i >= NUM_PLAYER_SLOTS) {
         pResult->i = 1;
         return;
     }
-    bPostShotCamDone = GolfCamera_IsPostShotCamDone(
+    postShotCamDone = GolfCamera_IsPostShotCamDone(
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
-    bCamTrackingPlayer = GolfCamera_IsCameraTrackingPlayer(
+    camTrackingPlayer = GolfCamera_IsCameraTrackingPlayer(
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
-    bAnimPaused = fn_80062C1C(gPlayers[pArgs[0].i].pCharacterAnim);
-    bNotReactionAnim = gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REACTION &&
+    animPaused = fn_80062C1C(gPlayers[pArgs[0].i].pCharacterAnim);
+    isNotReactionAnimation = gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REACTION &&
                        gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_TAP_IN &&
                        gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REMOVE_BALL;
-    bAnimAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pCharacterAnim) < gpCamTuning->fFadeTime;
-    if ((bPostShotCamDone && (!bCamTrackingPlayer || bAnimPaused || bAnimAlmostDone)) || bNotReactionAnim) {
+    animAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pCharacterAnim) < gpCamTuning->fFadeTime;
+    if ((postShotCamDone && (!camTrackingPlayer || animPaused || animAlmostDone)) || isNotReactionAnimation) {
         pResult->i = 1;
         return;
     }
@@ -1037,46 +1037,46 @@ static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
 // Message 43: the name of the golfer on row pArgs[0] of the PGA TOUR leaderboard, into the string
 // pArgs[1].
 static void GM_vLeaderboard_LastName(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
-    s32 nGolfer = GM_PgaTourSim_GetGolferIDFromEntrantID(0, nEntrant);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    s32 golferID = GM_PgaTourSim_GetGolferIDFromEntrantID(0, entrantID);
 
-    strcpy(((MsgString*)pArgs[1].p)->pStr, GM_PgaTourSim_GetNameFromGolferID(0, nGolfer));
+    strcpy(((MsgString*)pArgs[1].p)->pStr, GM_PgaTourSim_GetNameFromGolferID(0, golferID));
 }
 
 // Message 44: the place of the golfer on leaderboard row pArgs[0].
 static void GM_vLeaderboard_Position(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, nEntrant);
+    pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, entrantID);
 }
 
 // Message 45: whether the golfer on leaderboard row pArgs[0] shares the place.
 static void GM_vLeaderboard_Tied(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_IsEntrantTied(0, nEntrant);
+    pResult->i = GM_PgaTourSim_IsEntrantTied(0, entrantID);
 }
 
 // Message 46: the score against par of the golfer on leaderboard row pArgs[0].
 static void GM_vLeaderboard_Score(MsgArg* pArgs, MsgArg* pResult) {
-    int nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    int entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, nEntrant,
-            !GM_PgaTourSim_IsEntrantUser(0, nEntrant));
+    pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, entrantID,
+            !GM_PgaTourSim_IsEntrantUser(0, entrantID));
 }
 
 // Message 47: how many holes of the round the golfer on leaderboard row pArgs[0] has finished.
 static void GM_vLeaderboard_Hole(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_GetCurrentHoleFromEntrantID(0, nEntrant);
+    pResult->i = GM_PgaTourSim_GetCurrentHoleFromEntrantID(0, entrantID);
 }
 
 // Message 48: the strokes of the golfer on leaderboard row pArgs[0] in round pArgs[1].
 static void GM_vLeaderboard_RoundScore(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+    s32 entrantID = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
-    pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, nEntrant, pArgs[1].i);
+    pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, entrantID, pArgs[1].i);
 }
 
 // Message 49: the player's place on the leaderboard.
@@ -1108,15 +1108,15 @@ static void GM_vGetSpeedGolfHoleScore(MsgArg* pArgs, MsgArg* pResult) {
 // Message 53: the name of player pArgs[0]'s profile, into the string pArgs[1], or "User 1" and so on when
 // none is loaded.
 static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
-    int nSlot = gPlayers[pArgs[0].i].PlayerID;
+    int userID = gPlayers[pArgs[0].i].PlayerID;
     char szName[32];
 
-    if (gFEState.aLoaded[nSlot] == 0) {
-        sprintf(szName, "User %d", nSlot + 1);
+    if (gFEState.aLoaded[userID] == 0) {
+        sprintf(szName, "User %d", userID + 1);
         strcpy(((MsgString*)pArgs[1].p)->pStr, szName);
         return;
     }
-    strcpy(((MsgString*)pArgs[1].p)->pStr, gpSaveData[nSlot].szName);
+    strcpy(((MsgString*)pArgs[1].p)->pStr, gpSaveData[userID].szName);
 }
 
 // Message 54: whether player pArgs[0] is a CPU player.
@@ -1142,9 +1142,9 @@ static inline PgaEntrantMC* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant)
 
 // Message 56: the prize money of the golfer on leaderboard row pArgs[0].
 static void GM_vLeaderboard_Winnings(MsgArg* pArgs, MsgArg* pResult) {
-    PlayerNumber_t nPlayer = PLR_1_e;
+    PlayerNumber_t userID = PLR_1_e;
 
-    pResult->i = Tour_EntrantMC(nPlayer, GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i))->nWinnings;
+    pResult->i = Tour_EntrantMC(userID, GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i))->nWinnings;
 }
 
 // Message 57: the player's own prize money, from profile pArgs[0].
@@ -1407,15 +1407,15 @@ static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 76: looks at the card in port pArgs[0], slot pArgs[1] and answers how much space a saved replay
-// would still take there, 0 when the card already has the save file.
+// would still take there, 0 when the card already has the save file or can't be read.
 static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MCCardPos args;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    MC_ConnectCard(pos.nPort, pos.nSlot);
+    args.nPort = pArgs[0].i;
+    args.nSlot = pArgs[1].i;
+    MC_ConnectCard(args.nPort, args.nSlot);
     MC_SetCurrentFileType(MC_FILETYPE_REPLAY);
-    pResult->i = MC_CallActionFnMemoryRequired(&pos);
+    pResult->i = MC_CallActionFnMemoryRequired(&args);
     MC_Disconnect();
 }
 
@@ -1429,33 +1429,33 @@ static void GM_vIG_MCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Message 79: whether port pArgs[0] has a multitap.
+// Message 79: whether port pArgs[0] has a multitap, which is always 0.
 static void GM_vIG_Multitap(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_IsMultitapPluggedIn(pArgs[0].i);
 }
 
 // Message 80: whether port pArgs[0], slot pArgs[1] had a memory card when it was last looked at.
 static void GM_vIG_MCExists(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    MCCardState FEMCard;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
-    pResult->i = (card.uFlags & MC_CARD_PRESENT) != 0;
+    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    pResult->i = (FEMCard.uFlags & MC_CARD_PRESENT) != 0;
 }
 
 // Message 81: whether the card in port pArgs[0], slot pArgs[1] is formatted.
 static void GM_vIG_MCFormatted(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    MCCardState FEMCard;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
-    pResult->i = (card.uFlags & MC_CARD_FORMATTED) != 0;
+    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    pResult->i = (FEMCard.uFlags & MC_CARD_FORMATTED) != 0;
 }
 
 // Message 82: the free space on the card in port pArgs[0], slot pArgs[1], in whole sectors.
 static void GM_vIG_MCfreeMem(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    MCCardState FEMCard;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
-    pResult->i = card.nFreeBlocks;
+    MC_GetMC(&FEMCard, pArgs[0].i, pArgs[1].i);
+    pResult->i = FEMCard.nFreeBlocks;
 }
 
 // Message 83: how many replays the card in port pArgs[0], slot pArgs[1] holds, 0 if it can't be read.
@@ -1477,17 +1477,17 @@ static void GM_vIG_MCFormat(MsgArg* pArgs, MsgArg* pResult) {
 // Message 86: save the replay to the card in port pArgs[0], slot pArgs[1] as number pArgs[2], or as the first
 // free one if that is -1. Answers 0 or why it failed. The ball can't be given spin any more.
 static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MCCardPos sArgs;
     s32 nPlayer;
 
-    pos.nPort = pArgs[0].i;
-    pos.nSlot = pArgs[1].i;
-    pos.nIndex = pArgs[2].i;
+    sArgs.nPort = pArgs[0].i;
+    sArgs.nSlot = pArgs[1].i;
+    sArgs.nIndex = pArgs[2].i;
     nPlayer = gCurrentPlayer;
     if (nPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[nPlayer].swing.bCanSpin = 0;
     }
-    pResult->i = MC_SaveReplay(&pos);
+    pResult->i = MC_SaveReplay(&sArgs);
 }
 
 // Message 87: save the replay over number pArgs[2] on the card in port pArgs[0], slot pArgs[1]. Answers 0 or
@@ -1534,10 +1534,10 @@ static void GM_vIGMessage92_Empty(MsgArg* pArgs, MsgArg* pResult) {
 
 // Message 93: whether player pArgs[0] is setting up a shot and has not started the swing.
 static void GM_vGetPlayerShotSetup(MsgArg* pArgs, MsgArg* pResult) {
-    int nState = (s8)GOLFERSTATE_GetCurrentState(pArgs[0].i);
+    int currentState = (s8)GOLFERSTATE_GetCurrentState(pArgs[0].i);
 
-    if ((nState == GS_SHOT_SETUP || nState == GS_ZOOM || nState == GS_ELEVATOR || nState == GS_KNEE_CAM ||
-         nState == GS_SWING) &&
+    if ((currentState == GS_SHOT_SETUP || currentState == GS_ZOOM || currentState == GS_ELEVATOR ||
+         currentState == GS_KNEE_CAM || currentState == GS_SWING) &&
         gPlayers[pArgs[0].i].swing.nState == SW_IDLE_SWING) {
         pResult->i = 1;
         return;
@@ -1651,19 +1651,19 @@ static void GM_vGetSpeedGolfPoints(MsgArg* pArgs, MsgArg* pResult) {
 // Message 108: the next hole of the round, or -1 after the last, with its par into *pArgs[0] and its length
 // from player 0's tees into *pArgs[1].
 static void GM_vGM_NextHoleDetails(MsgArg* pArgs, MsgArg* pResult) {
-    int nHole;
-    s32 nPar = 0;
-    s32 nLength = 0;
+    int holeIndex;
+    s32 par = 0;
+    s32 yardage = 0;
 
-    nHole = GM_GetNextSelectedHole();
+    holeIndex = GM_GetNextSelectedHole();
 
-    if (nHole != -1) {
-        nPar = GM_GetHoleIndexPar(nHole);
-        nLength = GM_GetHoleIndexTeeDistance(nHole, gSession.nTeeSet[0]);
+    if (holeIndex != -1) {
+        par = GM_GetHoleIndexPar(holeIndex);
+        yardage = GM_GetHoleIndexTeeDistance(holeIndex, gSession.nTeeSet[0]);
     }
-    pResult->i = nHole;
-    *(s32*)pArgs[0].p = nPar;
-    *(s32*)pArgs[1].p = nLength;
+    pResult->i = holeIndex;
+    *(s32*)pArgs[0].p = par;
+    *(s32*)pArgs[1].p = yardage;
 }
 
 // Message 109: player 0's speed golf score so far, with this hole's seconds, strokes and score into
@@ -1794,9 +1794,9 @@ static void GM_vGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strlen(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Message 124: who holds place pArgs[2] (0 to 4) of a record table, into the string pArgs[3]. pArgs[0] is an
-// IG_RECORDS_* or anything else for the course's table, and pArgs[1] the kind of record (a HighScoreRecord).
-// In a target game or a long-drive contest it is the hole's own table for that game instead of the course's.
+// Message 124: who holds place pArgs[2] (0 to 4) for record pArgs[1] (a HighScoreRecord), into the string
+// pArgs[3]: in table pArgs[0], an IG_RECORDS_*, or else in the course's. The target, target-to-target and
+// timed target games and the long-drive contest have the hole's own table instead of the course's.
 static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == IG_RECORDS_HOLE_CONTEST) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s", HoleContest_GetPlaceName(pArgs[2].i));
@@ -1886,7 +1886,7 @@ static void GM_vFormatWithCommas(MsgArg* pArgs, MsgArg* pResult) {
 // before (16), and the multipliers themselves (100 to 104).
 static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
     PlayerNumber_t userID;
-    int nTourCard;
+    int tourCard;
 
     switch (pArgs[1].i) {
     case 0:
@@ -1989,26 +1989,26 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         switch (gpSaveData[userID].nTourCardLevel) {
         case 0:
         case 1:
-            nTourCard = EARN_MULT_TOUR;
+            tourCard = EARN_MULT_TOUR;
             break;
         case 2:
-            nTourCard = EARN_MULT_TOUR + 1;
+            tourCard = EARN_MULT_TOUR + 1;
             break;
         case 3:
-            nTourCard = EARN_MULT_TOUR + 2;
+            tourCard = EARN_MULT_TOUR + 2;
             break;
         case 4:
-            nTourCard = EARN_MULT_TOUR + 3;
+            tourCard = EARN_MULT_TOUR + 3;
             break;
         case 5:
-            nTourCard = EARN_MULT_TOUR + 4;
+            tourCard = EARN_MULT_TOUR + 4;
             break;
         case 6:
-            nTourCard = EARN_MULT_TOUR + 5;
+            tourCard = EARN_MULT_TOUR + 5;
             break;
         }
         GameMode4_IsEventRunning();
-        pResult->i = gEarningsTable.aMult[nTourCard];
+        pResult->i = gEarningsTable.aMult[tourCard];
         return;
     case 104:  // the TOUR card's level, where having none counts as 1
         userID = gPlayers[pArgs[0].i].PlayerID;
@@ -2019,26 +2019,26 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         switch (gpSaveData[userID].nTourCardLevel) {
         case 0:
         case 1:
-            nTourCard = 1;
+            tourCard = 1;
             break;
         case 2:
-            nTourCard = 2;
+            tourCard = 2;
             break;
         case 3:
-            nTourCard = 3;
+            tourCard = 3;
             break;
         case 4:
-            nTourCard = 4;
+            tourCard = 4;
             break;
         case 5:
-            nTourCard = 5;
+            tourCard = 5;
             break;
         case 6:
-            nTourCard = 6;
+            tourCard = 6;
             break;
         }
         GameMode4_IsEventRunning();
-        pResult->i = nTourCard;
+        pResult->i = tourCard;
         return;
     case 200:  // 2 if a tournament, an event, a mode or a trophy ball paid anything, else 1
         if (gPlayers[pArgs[0].i].money.tournMoneyThisCourse != 0
