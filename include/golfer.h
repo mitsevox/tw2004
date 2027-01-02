@@ -695,13 +695,13 @@ typedef enum ExitMode {
 #define SESSION_QUIT_WAIT         0x1000  // leaving the game stops the menus' audio and waits for the
                                           // textures being loaded
 #define SESSION_DEMO_SETUP        0x4000
+#define SESSION_DEMO_STAGED       0x8000  // with SESSION_DEMO_SETUP, a staged demo: every hole is Pebble
+                                          // Beach's 18th and the clubface is always square
+#define SESSION_DUMMY_PROFILE     0x20000 // the boot gives player 0 a profile named "Dummy"
 
 // GAME_GLOBALS_t.nPaused.
 #define SESSION_PAUSED                1     // the pause menu, or a menu that uses it
 #define SESSION_PAUSED_FOR_CONTROLLER 2     // until every pulled controller is back; nothing sets it
-#define SESSION_DEMO_STAGED       0x8000  // with SESSION_DEMO_SETUP, a staged demo: every hole is Pebble
-                                          // Beach's 18th and the clubface is always square
-#define SESSION_DUMMY_PROFILE     0x20000 // the boot gives player 0 a profile named "Dummy"
 
 typedef struct GAME_GLOBALS_t {
     u32  uFlags;                // 0x000  SESSION_

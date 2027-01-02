@@ -265,7 +265,7 @@ void GUI_PauseMenuClosed(void) {
             }
             gbEndOfHolePending = 0;
             for (j = 0; j < gNumPlayersSetUp; j++) {
-                gPlayers[j].ball.nLie = 0;
+                gPlayers[j].ball.nLie = LIE_TEE_e;
             }
             Gaud_StopComment();
         }
@@ -279,8 +279,9 @@ u8 GUI_IsPauseMenuOpen(void) {
     return gbPauseMenuOpen;
 }
 
-// Shows the message after a shot, a GUI_PostShotMessage; yardage is the number that goes with it, which for
-// a score is the strokes over par. The lessons have none.
+// Shows the message after a shot, a GUI_PostShotMessage; yardage is the number that goes with it: the
+// distance, the strokes over par (GUI_POST_SHOT_OVER_PAR) or how often the shot clock ran out, else 0. The
+// lessons show none.
 void GUI_StartPostShotUI(int type, f32 yardage, int PlayerID) {
     int value3;
     if (GM_GetModeType() != GM_Lessons_mode) {
@@ -759,13 +760,12 @@ void GUI_ShowLessonText(int nText) {
 void GUI_DetectControllerPull(void) {
 }
 
-// Called only to mark a controller that is already marked.
 static void GUI_SetControllerPulled(int nController) {
     gbControllerPulled[nController] = 1;
 }
 
-// A controller is plugged in. If it was the last one marked as pulled, the pause for that ends; if the game
-// was paused by the menu, or not at all, it is paused by the menu now.
+// A controller is plugged in. Nothing ever marks one as pulled (GUI_DetectControllerPull is empty), so the
+// body, which would end the pause for a pulled controller, never runs.
 void GUI_OnControllerPresent(int nController) {
     PlayerCtrl_t i;
     if (gbControllerPulled[nController]) {

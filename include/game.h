@@ -615,7 +615,8 @@ typedef enum GUI_PostShotMessage {
 // The queues of messages the HUD shows one at a time (GUI_QueUIMessageMessage).
 typedef enum GUI_MessageQue_t {
     GUI_QUEUE_PRIZE = 0,            // prize money: a GUI_PRIZE_* or a goal's own message, the amount
-    GUI_QUEUE_RECORD = 1,           // a record or a hole contest's result, the place
+    GUI_QUEUE_RECORD = 1,           // a record (2 the course's best, 4 the all-time best) or a hole
+                                    // contest's result
     GUI_QUEUE_TROPHY = 2,           // a trophy ball, its money
     GUI_QUEUE_UNLOCK = 3,           // a course or another reward
     GUI_QUEUE_GOLFER_UNLOCK = 4,    // the golfer
@@ -750,7 +751,7 @@ void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile);
 // A queued message. What the values mean depends on the queue.
 typedef struct GUI_MessageQueueElement {
     s32  nMessage;              // 0x0  which message
-    s32  nValue;                // 0x4  the money, the record's place or the like
+    s32  nValue;                // 0x4  the money, which record was beaten or the like
     s32  nProfile;              // 0x8  the save profile it is for
 } GUI_MessageQueueElement;
 

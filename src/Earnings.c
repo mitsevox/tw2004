@@ -474,8 +474,7 @@ void GM_Earnings_PayShotGoals(int nPlayer) {
                                         0, nProfile);
             } else {
                 GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayShotAwards[i]),
-                                        gPayShotAwardMoney[i],
-                                 nProfile);
+                                        gPayShotAwardMoney[i], nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gPayShotAwardMoney[i], NULL);
             gPlayers[nPlayer].money.trophyBallMoneyThisCourse += gPayShotAwardMoney[i];
@@ -533,8 +532,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
                                         0, nProfile);
             } else {
                 GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayPuttAwards[i]),
-                                        gPayPuttAwardMoney[i],
-                                 nProfile);
+                                        gPayPuttAwardMoney[i], nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gPayPuttAwardMoney[i], NULL);
             gPlayers[nPlayer].money.trophyBallMoneyThisCourse += gPayPuttAwardMoney[i];
@@ -560,8 +558,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
                                         0, nProfile);
             } else {
                 GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayHoleAwards[i]),
-                                        gPayHoleAwardMoney[i],
-                                 nProfile);
+                                        gPayHoleAwardMoney[i], nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gPayHoleAwardMoney[i], NULL);
             gPlayers[nPlayer].money.trophyBallMoneyThisCourse += gPayHoleAwardMoney[i];
@@ -615,8 +612,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
                                         0, nProfile);
             } else {
                 GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, Earnings_GetAwardMessageId(gPayHoleAwards[i]),
-                                        gPayHoleAwardMoney[i],
-                                 nProfile);
+                                        gPayHoleAwardMoney[i], nProfile);
             }
             GM_Earnings_AwardMoney(nPlayer, gHoleAwardMoney[i], NULL);
             gPlayers[nPlayer].money.trophyBallMoneyThisCourse += gHoleAwardMoney[i];
