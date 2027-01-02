@@ -1024,8 +1024,8 @@ BOOL SFIOValidateFilename(const char* pFilename) {
     return llSFIOValidateFilename(pFilename);
 }
 
-// Turns a string into full-width Shift-JIS, each character with its two bytes swapped; characters that are
-// Shift-JIS already are kept. The output gets no terminating 0. Nothing calls this or the next one.
+// Turns a string into full-width Shift-JIS, each character with its two bytes swapped. The output gets no
+// terminating 0. Nothing calls this or the next one.
 void SFIOStringToShiftJIS(const char* pSrc, u16* pDest) {
     u8 uDestPtr = 0;
     u16 uChar;
@@ -1037,7 +1037,7 @@ void SFIOStringToShiftJIS(const char* pSrc, u16* pDest) {
         0x6F, 0x62, 0x70, 0x50,                             // '{'-'~'
     };
     while ((uChar = *pSrc++) != 0) {
-        if (uChar > 0x80 && uChar <= 0x98) {    // the first byte of a Shift-JIS character
+        if (uChar > 0x80 && uChar <= 0x98) {  // never true: char is signed
             uChar = (uChar << 8) + *pSrc++;
         } else if (uChar > 'z') {
             uChar = aTrans[uChar - 0x5E] + 0x8100;
