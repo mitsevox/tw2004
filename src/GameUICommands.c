@@ -259,15 +259,15 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 
 // This file's helpers.
 static u8   IG_IsControllerInPlay(int nController);
-static void OnlineGolf_OnEndOfGame(int a, int b);
-static void OnlineGolf_SendChatData(int nPlayer, char* sz);
+static void OnlineGolf_OnEndOfGame_Empty(int nUnused1, int nUnused2);
+static void OnlineGolf_SendChatData(PlayerNumber_t ePlayerID, char* msg);
 static void Gaud_StartPlaylist14Comment(u16 commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist19Comment(u16 commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist17Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartLadderComment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartEventWonComment(u16 commentID, TCommentPlayMode mode);
 static void Gaud_StartPlaylist16Comment(u16 commentID, TCommentPlayMode mode);
 static void Gaud_StartPlaylist15Comment(u16 commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist20Comment(u16 commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist18Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartScenariosComment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartTourAwardComment(u16 commentID, TCommentPlayMode mode);
 
 // Runs round message nMsg with the message's values (pArgs) and a place for its answer (pResult).
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult) {
@@ -655,7 +655,7 @@ static void GM_vExitGame(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (OnlineGolf_bIsOnlineGame()) {
         STATEFUNC_NotifySkipOrQuit_Empty(6);
-        OnlineGolf_OnEndOfGame(0, 1);
+        OnlineGolf_OnEndOfGame_Empty(0, 1);
     }
 }
 
@@ -758,7 +758,8 @@ static void GM_vGetScoringMethod(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetScoringType();
 }
 
-// Message 23: the seconds spent on the hole so far.
+// Message 23: the seconds since the last frame of play or the hole's restart, not since the hole began: 0
+// during play.
 static void GM_vGetElapsedTimeSeconds(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetElapsedHoleTime();
 }
@@ -797,9 +798,9 @@ static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[gPlayers[pArgs[0].i].PlayerID].nCurrentCash;
 }
 
-// Message 27: whether there is nothing more to watch after player pArgs[0]'s shot. The camera must have
-// played its shots out and, if it is on the golfer, the golfer must be done or almost done. A golfer who
-// isn't reacting, tapping in or taking the ball out of the hole is not waited for at all.
+// Message 27: whether there is nothing more to watch after player pArgs[0]'s shot. Always so unless the
+// golfer is reacting, tapping in or taking the ball out of the hole. Then the camera must have played its
+// shots out and, if it is on the golfer, the golfer must be done or almost done.
 static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 postShotCamDone;
     u8 camTrackingPlayer;
@@ -1112,7 +1113,7 @@ static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
     int userID = gPlayers[pArgs[0].i].PlayerID;
     char szName[32];
 
-    if (gFEState.aLoaded[userID] == 0) {
+    if (gFEState.bLoaded[userID] == 0) {
         sprintf(szName, "User %d", userID + 1);
         strcpy(((MsgString*)pArgs[1].p)->pStr, szName);
         return;
@@ -1186,7 +1187,7 @@ static void GM_vGetSlotUserName(MsgArg* pArgs, MsgArg* pResult) {
     int nSlot = pArgs[0].i;
     char szName[32];
 
-    if (gFEState.aLoaded[nSlot] == 0) {
+    if (gFEState.bLoaded[nSlot] == 0) {
         sprintf(szName, "User %d", nSlot + 1);
         strcpy(((MsgString*)pArgs[1].p)->pStr, szName);
         return;
@@ -1699,8 +1700,8 @@ static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Message 113: the pause menu has closed: the game and its sound go on, and a lesson starts over
-// unless the screen is fading out.
+// Message 113: the pause menu has closed: the sound goes on, and unless the screen is fading out the game
+// does too and a lesson starts over.
 static void GM_vPauseMenuClosed(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_Pause(0);
     GUI_PauseMenuClosed();
@@ -2492,7 +2493,7 @@ static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
 // Message 180: the hole is on the other disc: black the view out, ask for the disc, wait for it, and have the
 // hole loaded again. Always answers 0.
 static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
-    View* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
+    CameraController_t* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
     f32 vZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     pResult->i = 0;
@@ -2744,10 +2745,10 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
         Gaud_StartPlaylist14Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_TOUR_AWARD:
-        Gaud_StartPlaylist18Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartTourAwardComment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_MEDAL:
-        Gaud_StartPlaylist20Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartScenariosComment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE8:
         Gaud_StartPlaylist15Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
@@ -2756,10 +2757,10 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
         Gaud_StartPlaylist16Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_EVENT_WON:
-        Gaud_StartPlaylist17Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartEventWonComment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_LADDER:
-        Gaud_StartPlaylist19Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartLadderComment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     }
 }
@@ -2920,8 +2921,8 @@ s32 GM_GetNumHolesRemainingInRound(void) {
     return n;
 }
 
-// The game has ended, for an online game. Empty: there is no online play.
-static void OnlineGolf_OnEndOfGame(int a, int b) {
+// Called when the player leaves an online game. Empty: there is no online play.
+static void OnlineGolf_OnEndOfGame_Empty(int nUnused1, int nUnused2) {
 }
 
 // Whether this is an online game. There is no online play.
@@ -2929,8 +2930,8 @@ u8 OnlineGolf_bIsOnlineGame(void) {
     return 0;
 }
 
-// Sends the chat text sz from player nPlayer to the others. Empty: there is no online play.
-static void OnlineGolf_SendChatData(int nPlayer, char* sz) {
+// Sends the chat text msg from player ePlayerID to the others. Empty: there is no online play.
+static void OnlineGolf_SendChatData(PlayerNumber_t ePlayerID, char* msg) {
 }
 
 // Say a line of one of the reward commentary's lists (messages 158 and 193).
@@ -2938,11 +2939,11 @@ static void Gaud_StartPlaylist14Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(14, commentID, mode);
 }
 
-static void Gaud_StartPlaylist19Comment(u16 commentID, TCommentPlayMode mode) {
+static void Gaud_StartLadderComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(19, commentID, mode);
 }
 
-static void Gaud_StartPlaylist17Comment(u16 commentID, TCommentPlayMode mode) {
+static void Gaud_StartEventWonComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(17, commentID, mode);
 }
 
@@ -2954,10 +2955,10 @@ static void Gaud_StartPlaylist15Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(15, commentID, mode);
 }
 
-static void Gaud_StartPlaylist20Comment(u16 commentID, TCommentPlayMode mode) {
+static void Gaud_StartScenariosComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(20, commentID, mode);
 }
 
-static void Gaud_StartPlaylist18Comment(u16 commentID, TCommentPlayMode mode) {
+static void Gaud_StartTourAwardComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(18, commentID, mode);
 }

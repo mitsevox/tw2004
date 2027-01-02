@@ -421,7 +421,7 @@ static void LLMath_Negate3(const f32* src, f32* dest);
 
 // Whether a height from the ground lookups means there is no ground (TER_NO_GROUND).
 static inline u8 Physics_IsNoGround(f32 fHeight) {
-    return fHeight < -60000.0f;
+    return fHeight < TER_MIN_GROUND_HEIGHT;
 }
 
 static inline f32 Physics_Clamp(f32 fValue, f32 fMin, f32 fMax) {

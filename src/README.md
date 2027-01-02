@@ -208,7 +208,7 @@ describe; static cameras and fly-bys come from the course data.
 |---|---|---|
 | GoViewCont.c | T6 | the four views: render camera and camera controller each |
 | GoDynamicCam.c | EA | camera shots, sequences and choices from the camera files, picked by situation |
-| gocamscripts.c | T6 | camera scripts: move from shot to shot, keep above ground, aim at ball and pin |
+| GoCamScripts.c | T7 | camera scripts: move from shot to shot, keep above ground, aim at ball and pin |
 | GoCamCont.c | T6 | each view's camera controller: camera mode, idle state |
 | GoStaticCam.c | EA | the course's static cameras and fly-by routes (`'Cact'`, `'CAMC'` objects) |
 | GoCamTuningVars.c | EA | the camera tuning values |
@@ -418,8 +418,8 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | FEObject.c | T7 | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
 | uiArc.c | ours | a UI arc or circle element |
 | FE_CrAPDB.c | EA | the Create-A-Player database (`'CR_A'`, `'CR_S'`) |
-| fe_hints.c | T6 *(unverified)* | sends the menus the messages that fill the EA Sports Bio screens *(where the file starts is unverified)* |
-| FE_CrAPMessages.c | ours | the Create-A-Player screens' message handlers |
+| fe_hints.c | T6 *(unverified)* | sends the menus the messages that fill the EA Sports Bio screens *(where the file starts and ends is unverified)* |
+| FE_CrAPMessages.c | T6/T7 | the Create-A-Player screens' message handlers |
 | FE_PGATourMessages.c | EA | the PGA TOUR menus: leaderboard, schedule, wrap-up, wins |
 | FE_TrophyRoom.c | ours | the trophy room: which awards are won, and when; sits just before GameMode22.c |
 | FE_LogoDesign.c | EA | the logo editor, and a logo laid out as a texture |

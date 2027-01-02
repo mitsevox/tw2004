@@ -925,7 +925,7 @@ void GM_CheckForShotChanges(int nPlayer) {
 // GUI_IsAwardUIAnimating reads is clear), and any button moves the display on (in split screen too);
 // for a CPU, any button on any pad does.
 void GM_DoPostShotInHoleUI(int nPlayer) {
-    View* pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
+    CameraController_t* pView = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]);
     f32   vOffset[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     if ((gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) && CameraController_IsFadeOutDone(pView)) {
         GM_EndOfGolferTurn(nPlayer);

@@ -111,6 +111,7 @@ void Gaud_Pause(u8 on);
 void Gaud_PlayGameUISound(u8 nUnused, int sndID);
 s32  Gaud_RewardCommentaryIsPlaying(void);
 void Gaud_StartFEMusic(int firstTime);
+void Gaud_StopMusic(void);
 u8   Gaud_GetCommentStatus(void);
 u8   Gaud_GetStreamingStatus(void);
 

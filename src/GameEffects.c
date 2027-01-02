@@ -260,7 +260,7 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
 void GameEffects_ScriptedGameBreakerBallHitTrigger(int playerID) {
     int startLie;
     f32 shotDist;
-    View* pCameraController;
+    CameraController_t* pCameraController;
     if ((!(gSession.uFlags & SESSION_DEMO_SETUP) || !(gSession.uFlags & SESSION_DEMO_STAGED))
         && gGameEffects.bGameBreaker) {
         if (Game_GetCourse() == COURSE_SKILLZ) {
@@ -333,9 +333,9 @@ u8 GameEffects_IsScriptedGameBreaker(int playerID) {
 void GameEffects_InFlightGameBreakerTrigger(int playerID) {
     int endLie;
     int startLie;
-    View* pCameraController;
+    CameraController_t* pCameraController;
     CameraSequence_t* pCameraSeq;
-    CamShot* newLink;
+    CameraChainLink* newLink;
     f32 shotDistance;
     f32 actualDistanceLeft;
     f32 interpTime;
