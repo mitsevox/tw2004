@@ -795,16 +795,23 @@ PsBallFx.c:
 	.data       start:0x8018C868 end:0x8018E988
 	.bss        start:0x801F1708 end:0x801F1790
 	.sdata      start:0x80281408 end:0x80281418
-	.sbss       start:0x80282018 end:0x80282020
 	.sdata2     start:0x80283F28 end:0x80283F48
 
+AudEngine.c:
+	.text       start:0x800A3E3C end:0x800A3FF4
+	.sbss       start:0x80282018 end:0x80282020
+
+AudMic.c:
+	.text       start:0x800A3FF4 end:0x800A4084
+	.sbss       start:0x80282020 end:0x80282028
+
 GameAudio.c:
-	.text       start:0x800A3E3C end:0x800A7AF0
+	.text       start:0x800A4084 end:0x800A7AF0
 	.rodata     start:0x80183AD8 end:0x80183B08
 	.data       start:0x8018E988 end:0x8018EB30
 	.bss        start:0x801F1790 end:0x801F17D0
 	.sdata      start:0x80281418 end:0x80281460
-	.sbss       start:0x80282020 end:0x80282058
+	.sbss       start:0x80282028 end:0x80282058
 	.sdata2     start:0x80283F48 end:0x80283F88
 
 hlaudemitter.c:

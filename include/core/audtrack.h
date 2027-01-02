@@ -627,7 +627,8 @@ extern s32 gSesSession;                   // the sound session, AUD_SESSION_* (h
 extern TSesHdr* gpSesBank0;               // bank 0, NULL: not loaded (hlaudsession.c)
 extern TSesHdr* gpSesBank1;               // bank 1, NULL: not loaded (hlaudsession.c)
 extern u32 gSesFlags;                     // SES_* (hlaudsession.c)
-extern u32 gAudFrameCount;                // the sequencer re-triggers notes when its low 4 bits are 0
+extern u32 gAudFrameCount;                // the engine's frames (AudEngine.c); the sequencer re-triggers
+                                          // notes when its low 4 bits are 0
 
 // The sound engine's locks (AudLock.c). szWho is a label for the caller; it is not used.
 void AudLock_Init(void);                          // set both locks up
@@ -668,6 +669,21 @@ void         Mas_SetOutputMode(u8 outputMode);
 void         Mas_SetSubmixChan(u8 submixChan, f32 attn);
 void         Mas_SetSubmixAll(u8 nchans, f32* attns);
 void         Mas_SetSubmixMuteAll(u32 chanmask);
+
+// AudEngine.c
+u8           Aud_InitOnce(u8 fps);
+void         Aud_Pause(u8 on, u8 spinupDelay);
+void         Aud_Mute(u8 globalMuted, u8 localMuted);
+void         Aud_SetOutputmode(u8 mode);
+void         Aud_SetSubmixAttn(u8 chan, f32 attn);
+void         Aud_SetSubmixAll(u8 nchans, f32* attns);
+
+// AudMic.c
+u8           Aud_MicInitOnce(void);               // always 1
+u8           Aud_MicInitSession(u8 nmics);        // always 1
+void         Aud_MicExitSession(void);
+void         Aud_MicSetRvbPreset(u8 micID, u8 presetID);
+void         Aud_MicCycle(void);
 
 // hlaudmic.c
 u8           Mic_InitModule(void);

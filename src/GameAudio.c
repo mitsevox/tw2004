@@ -98,15 +98,7 @@ u8 gbGameSoundPaused;
 u8 gbFirstFrameDue;                     // the next Gaud_Monitor is the front end's or the hole's first
 u8 gbMonitorRunning;                    // FirstFrameInit has run since the last Gaud_ExitFE or ExitHole
 u8 gbSoundOptionsApplied;               // the volume options were handed over once
-u8 gMicRvbPresets[4];                   // each listener's reverb preset; Aud_MicInitOnce clears two
-u8 gUnreadMicCount;                     // listeners in the session
 
-static void Aud_Mute(u8 globalMuted, u8 localMuted);
-static void Aud_SetOutputmode(u8 mode);
-static void Aud_SetSubmixAttn(u8 chan, f32 attn);
-static void Aud_SetSubmixAll(u8 nchans, f32* attns);
-static u8   Aud_MicInitOnce(void);
-static void Aud_MicSetRvbPreset(u8 micID, u8 presetID);
 static void FirstFrameInit(void);
 static void HeartBeatLoopCallback(u8 instID, u8 trkID, EAudTrkCBReason reason);
 static void UpdateCommentVolDucking(void);
@@ -128,93 +120,6 @@ static void Gaud_ExitRainSound(void);
 static u8   Gaud_GetAmbientStmStatus(void);
 static void Aud_EmiSetTrackStream(u8 instID, u8 trackID, int listID, int stmID, s32 mode);
 static void Aud_SesTmplOvrTrackRvbMode(s16 tmplID, u8 trackID, u8 reverbOn);
-
-// Starts the sound engine one step after another, for fps updates a second; stops at the first step
-// that fails and returns 0, else 1.
-static u8 Aud_InitOnce(u8 fps) {
-    u8 ok;
-
-    AudMem_Init();
-    if ((ok = HwVoice_InitModule()) && (ok = AudDma_InitModule()) && (ok = AudAram_InitModule())
-        && (ok = Rvb_InitModule()) && (ok = BootSound_InitModule()) && (ok = Mas_InitModule())
-        && (ok = Ses_InitModule()) && (ok = Emi_InitModule()) && (ok = Trk_InitModule())
-        && (ok = Seq_InitModule()) && (ok = Stm_InitModule()) && (ok = Mic_InitModule())
-        && (ok = Voc_InitModule()) && (ok = Mov_InitModule()) && (ok = Aud_EmiInitOnce())
-        && (ok = Aud_MicInitOnce())) {
-        BootSound_CopyToAram();
-        Mas_SetUpdateRate(fps);
-        ok = 1;
-    }
-    return ok;
-}
-
-// Pauses or resumes all sound. With spinupDelay (DiscError_WaitForDrive passes 1, this file 0)
-// resuming leaves the streamed voices paused for Stm_Tick to resume once the drive is fine.
-void Aud_Pause(u8 on, u8 spinupDelay) {
-    Ses_Pause(on, spinupDelay);
-}
-
-// Mutes the low 16 submix channels (globalMuted), the high 16 (localMuted), both or neither; a flag of
-// 0 unmutes its half.
-static void Aud_Mute(u8 globalMuted, u8 localMuted) {
-    s32 chanmask;
-
-    chanmask = 0;
-    if (globalMuted) {
-        chanmask |= 0xFFFF;
-    }
-    if (localMuted) {
-        chanmask |= 0xFFFF0000;
-    }
-    Mas_SetSubmixMuteAll(chanmask);
-}
-
-// Stores the sound output mode: 2 from start-up, and every caller passes 2 again. Nothing reads it.
-static void Aud_SetOutputmode(u8 mode) {
-    Mas_SetOutputMode(mode);
-}
-
-// Sets the volume of submix channel chan, which scales every track played through it; 1.0 leaves them
-// as they are.
-static void Aud_SetSubmixAttn(u8 chan, f32 attn) {
-    Mas_SetSubmixChan(chan, attn);
-}
-
-// Sets the volumes of submix channels 0 to nchans - 1.
-static void Aud_SetSubmixAll(u8 nchans, f32* attns) {
-    Mas_SetSubmixAll(nchans, attns);
-}
-
-// The listeners' set-up at boot, the last step of Aud_InitOnce: no listeners, and reverb preset 0 for
-// both views'. Always 1.
-static u8 Aud_MicInitOnce(void) {
-    Mem_set(gMicRvbPresets, 0, 2);
-    gUnreadMicCount = 0;
-    return 1;
-}
-
-// A sound session has nmics listeners, one per view. Always 1.
-static u8 Aud_MicInitSession(u8 nmics) {
-    gUnreadMicCount = nmics;
-    return 1;
-}
-
-static void Aud_MicExitSession(void) {
-    gUnreadMicCount = 0;
-}
-
-// Gives listener micID a reverb preset; passes it on to the engine, which does nothing with it, only
-// when it changes.
-static void Aud_MicSetRvbPreset(u8 micID, u8 presetID) {
-    if (gMicRvbPresets[micID] != presetID) {
-        gMicRvbPresets[micID] = presetID;
-        Mic_SetRvbPreset(micID, presetID);
-    }
-}
-
-// The listeners' step of each frame (Gaud_Cycle): nothing to do.
-static void Aud_MicCycle(void) {
-}
 
 // The first frame of a hole or of the front end (Gaud_Monitor). On a hole it starts the course's sounds:
 // the crowd's idle murmur (crowd reaction 0), the wind and the trees by the wind option, the rain

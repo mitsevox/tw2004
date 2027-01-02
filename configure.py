@@ -1033,6 +1033,8 @@ config.libs = [
             Object(Matching, "MC.c"),
             Object(Matching, "PsMgr.c"),
             Object(Matching, "PsBallFx.c"),
+            Object(Matching, "AudEngine.c"),
+            Object(Matching, "AudMic.c"),
             Object(Matching, "GameAudio.c"),
             Object(Matching, "hlaudemitter.c"),
             Object(Matching, "HLAudMaster.c"),

@@ -73,7 +73,6 @@ void Gaud_RestartMusic(void);
 void Aud_PlayBuiltInSound(u8 nSound);
 // Menu sound n: a step of the UI sound emitter's track 0, or for 1 and 6 of its track 1.
 void Gaud_PlayUISound(s32 n);
-void Aud_Pause(u8 on, u8 spinupDelay);
 void Gaud_Monitor(void);
 void Gaud_ActorDownloadCallback(TStreamData* pActorData, int nPosType);
 void Gaud_InitFE(void);
