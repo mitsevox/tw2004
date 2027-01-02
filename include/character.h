@@ -466,7 +466,7 @@ LAYOUT_ASSERT(TSkeletonAnimation, 0x100);
 // TSkeletonAnimation.uFlags bits.
 #define SKA_HAS_SWING_PROFILE  2        // a swing profile follows its tags
 #define SKA_IN_ARAM            4        // its frames, ranges and keys are in ARAM
-#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from the root
+#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from SKEL_BONE_ORIGIN
                                         // (Character_UpdateClubAttachment)
 
 // Which angles a bone's frames hold, for the two bits a bone has in p8BitAxes and p16BitAxes.
@@ -939,10 +939,10 @@ typedef struct Character {
     s32   nClubHeadBone;        // 0x16A0  SKEL_BONE_CLUBHEAD's index (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
     s32   nWristBone;           // 0x16A8  SKEL_BONE_RWRST's index (the left wrist's for a left-hander): the
-                                //         grip bone's parent without CHARACTER_CLUB_ON_ROOT
+                                //         grip bone's parent without CHARACTER_CLUB_ON_ORIGIN
                                 //         (Character_UpdateClubAttachment)
-    f32   qGripFromRoot[4];     // 0x16AC  } the grip bone's rotation and offset from the root while
-    f32   vGripFromRoot[4];     // 0x16BC  } CHARACTER_CLUB_ON_ROOT is set (Character_UpdateClubAttachment)
+    f32   qGripFromOrigin[4];   // 0x16AC  } the grip bone's rotation and offset from SKEL_BONE_ORIGIN while
+    f32   vGripFromOrigin[4];   // 0x16BC  } CHARACTER_CLUB_ON_ORIGIN is set (Character_UpdateClubAttachment)
     s32   nClub;                // 0x16CC  the club (Character_SelectGameClub)
     s32   nShotKind;            // 0x16D0  the player's shot kind (Character_SelectGameShotType)
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
@@ -997,7 +997,7 @@ typedef struct Character {
                                                 // textures, and the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
 #define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
-#define CHARACTER_CLUB_ON_ROOT          0x4000  // the club hangs from the model's first bone, placed by the
+#define CHARACTER_CLUB_ON_ORIGIN        0x4000  // the club hangs from the model's first bone, placed by the
                                                 // clip, not from the wrist (Character_UpdateClubAttachment)
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the

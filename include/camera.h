@@ -121,11 +121,11 @@ typedef enum CameraTracking_e {
     CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.Pos)
     CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
     CAMPOINT_GOLFER_FEET_LAGGED = 3,    // look-at only: the same, trailed (CameraScript_LagTargetPoint)
-    CAMPOINT_GOLFER_WAIST = 4,  // the golfer's waist (bone 1)
+    CAMPOINT_GOLFER_WAIST = 4,  // the golfer's hips (SKEL_BONE_ROOT)
     CAMPOINT_GOLFER_WAIST_LAGGED = 5,   // look-at only: the same, trailed
-    CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (bone 10)
+    CAMPOINT_GOLFER_HEAD = 6,   // the golfer's head (SKEL_BONE_HEAD)
     CAMPOINT_GOLFER_HEAD_LAGGED = 7,    // look-at only: the same, trailed
-    CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (bone 7)
+    CAMPOINT_GOLFER_CHEST = 8,  // camera only: the golfer's chest (SKEL_BONE_S4)
     CAMPOINT_AIM = 9,           // the aim: Player.originalTargetPos for the camera, Player.bouncePos
                                 // (trailed, CameraScript_LagAimMarker) for the look-at
     CAMPOINT_PIN = 10,          // the pin
@@ -184,8 +184,8 @@ typedef enum CameraHeightTracking_e {
     CAMHEIGHT_NONE = 0,         // the camera keeps the height its tracking gave it (fHeightOffset is not
                                 // added)
     CAMHEIGHT_GOLFER_FEET = 1,  // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
-    CAMHEIGHT_GOLFER_WAIST = 2, // the golfer's waist (bone 1)
-    CAMHEIGHT_GOLFER_HEAD = 3,  // the golfer's head (bone 10)
+    CAMHEIGHT_GOLFER_WAIST = 2, // the golfer's hips (SKEL_BONE_ROOT)
+    CAMHEIGHT_GOLFER_HEAD = 3,  // the golfer's head (SKEL_BONE_HEAD)
     CAMHEIGHT_ORIG_HEIGHT = 4,  // the camera's height before its tracking moved it this frame
     CAMHEIGHT_BALL = 5,         // the ball (DynamicCam_GetSmoothBallLocation)
     CAMHEIGHT_PIN = 6,          // the pin (left as it is without course data)

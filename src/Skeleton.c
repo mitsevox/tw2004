@@ -325,10 +325,10 @@ static void SKEL_SolveIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTarg
     }
 }
 
-// Poses again, with their matrices, the links that hang from a bone outside the chain (TIKBONE_KEPT)
-// and the links after them: a kept link goes to its kept place on the link before it (qKeptRot,
-// vKeptOffset), one after it to its bone's own local rotation and position. So a club bone parented to
-// the model's root follows the wrist the IK has moved. The other links are left as they are.
+// Poses again, with their matrices, the links that hang from a bone before the chain's first
+// (TIKBONE_KEPT) and the links after them: a kept link goes to its kept place on the link before it
+// (qKeptRot, vKeptOffset), one after it to its bone's own local rotation and position. So a club that hangs
+// from the model's first bone follows the wrist the IK has moved. The other links are left as they are.
 static void SKEL_TransformIKChainFromBones(TSkeleton* pSkeleton, TIKChain* pChain) {
     f32 vOffset[4];
     TIKBone* pLink;
@@ -413,7 +413,7 @@ static void SKEL_WeightFirstIKChain(TIKSkeleton* pIKSkeleton, f32 weight) {
 // Sets how strongly the IK solution is applied (weight, 0..1). At 0 or 1 the skeleton's pUsedRots are
 // the IK rotations (pIKRots) as they are; in between, the first chain's are scaled by the weight into
 // pWeightedRots and those are used. The hip offset is scaled too, into vHipOffsetWeighted. Nothing
-// without a skeleton or while the IK is off.
+// without an IK skeleton or while the IK is off.
 void SKEL_SetIKSolutionWeight(TIKSkeleton* pIKSkeleton, f32 weight) {
     if (pIKSkeleton == NULL || gSkelIKEnabled == 0) return;
     pIKSkeleton->fIKWeight = weight;
@@ -431,7 +431,7 @@ void SKEL_SetIKSolutionWeight(TIKSkeleton* pIKSkeleton, f32 weight) {
 
 // Sets the extra rotation (the quaternion rot) put on the right shoulder while the IK runs
 // (SKEL_PreTransformIKSkeleton): the club twist SW_vUIAdjustClub reads off the stick. Below full IK
-// weight it is scaled down by the weight. Nothing without a skeleton.
+// weight it is scaled down by the weight. Nothing without an IK skeleton.
 void SKEL_SetExtraRightShoulderRotation(TSkeleton* pSkeleton, f32* rot) {
     if (pSkeleton->pIKSkeleton != NULL) {
         Quat_Copy(rot, pSkeleton->pIKSkeleton->qShoulderRot);
@@ -446,7 +446,7 @@ void SKEL_SetExtraRightShoulderRotation(TSkeleton* pSkeleton, f32* rot) {
 // Before the bones are posed (Character_UpdateAnimation): while nShoulderFrames, which Swing.c sets to 4,
 // is above 0, puts the extra right-shoulder rotation (qShoulderRot) on the right shoulder's IK rotation
 // (the left's for a left-hander); SKEL_PostTransformIKSkeleton takes it off again and counts down.
-// Nothing without a skeleton, with the IK off or at no weight.
+// Nothing without an IK skeleton, with the IK off or at no weight.
 void SKEL_PreTransformIKSkeleton(TSkeleton* pSkeleton) {
     TIKSkeleton* pIKSkeleton = pSkeleton->pIKSkeleton;
     Quat Q;
@@ -461,7 +461,7 @@ void SKEL_PreTransformIKSkeleton(TSkeleton* pSkeleton) {
 }
 
 // Starts blending the IK out over 0.25 seconds when it has any weight; SKEL_PostTransformIKSkeleton runs
-// the blend. Nothing without a skeleton or while the IK is off.
+// the blend. Nothing without an IK skeleton or while the IK is off.
 void SKEL_RelaxIK(TIKSkeleton* pIKSkeleton) {
     if (pIKSkeleton == NULL || gSkelIKEnabled == 0) return;
     if (pIKSkeleton->fIKWeight > 0.0f) {
@@ -472,7 +472,7 @@ void SKEL_RelaxIK(TIKSkeleton* pIKSkeleton) {
 
 // Starts blending the IK out (relax, when it has any weight) or in (below full weight) over relaxTime
 // seconds; a negative time left (fIKBlendLeft) marks a blend in. SKEL_PostTransformIKSkeleton runs
-// it. Nothing without a skeleton or while the IK is off.
+// it. Nothing without an IK skeleton or while the IK is off.
 void SKEL_TransitionIK(TIKSkeleton* pIKSkeleton, u8 relax, f32 relaxTime) {
     if (pIKSkeleton == NULL || gSkelIKEnabled == 0) return;
     if (relax) {
@@ -493,7 +493,7 @@ void SKEL_TransitionIK(TIKSkeleton* pIKSkeleton, u8 relax, f32 relaxTime) {
 //    weight it stops here.
 // 2. Takes the extra right-shoulder rotation (qShoulderRot) back off, and puts a club whose place on the
 //    right wrist was kept back there (SKEL_TransformIKChainFromBones); while the clip places the club
-//    (CHARACTER_CLUB_ON_ROOT) and the weight is below 1, only part of the way, by the weight.
+//    (CHARACTER_CLUB_ON_ORIGIN) and the weight is below 1, only part of the way, by the weight.
 // 3. Solves the second chain (the left arm) so the left wrist reaches its place on the club
 //    (vLeftHandFromGrip), turns the wrist to its rotation on the club (qLeftHandFromGrip), rebuilds the
 //    bones from the left collarbone down and the club's test point, and resets the left arm's chain.
@@ -545,7 +545,7 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
         Quat_Copy(pGrip->vPos, vOldGrip);
     }
     SKEL_TransformIKChainFromBones(pSkeleton, pIKSkeleton->pChains);
-    if (pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         if (pIKSkeleton->fIKWeight > 0.0f && pIKSkeleton->fIKWeight < 1.0f) {
             Quat_Slerp(qOldGrip, pGrip->qRot, pIKSkeleton->fIKWeight);
             SKA_BlendVec3(pGrip->vPos, vOldGrip, pGrip->vPos, 1.0f - pIKSkeleton->fIKWeight);
@@ -578,8 +578,8 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
 // Records where the left wrist (the right one for a left-hander) sits on the club: its rotation from the
 // club's into the skeleton's qLeftHandFromGrip and its position into vLeftHandFromGrip, where
 // SKEL_PostTransformIKSkeleton puts it back each frame. A left-hander's club matrix has its x axis
-// flipped (SKEL_TransformBones); it is flipped back first. Nothing without a skeleton or while the IK is
-// off.
+// flipped (SKEL_TransformBones); it is flipped back first. Nothing without an IK skeleton or while the IK
+// is off.
 static void SKEL_SaveLeftHandGrip(Character* pChar) {
     f32 mInverse[4][4];
     f32 mFromGrip[4][4];

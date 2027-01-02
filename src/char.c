@@ -750,9 +750,9 @@ void Character_PlaceFeetOnGround(Character* pChar) {
     pChar->pModel->pBones[0].vLocalPos[1] = fY;
 }
 
-// Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (hip 0x36, knee 0x38,
-// ankle SKEL_BONE_RANKL, toe 0x3A), with bLeftLeg the left (0x44-0x48); the bones they move are then
-// transformed again.
+// Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (SKEL_BONE_RHIP,
+// SKEL_BONE_RKNEE, SKEL_BONE_RANKL, SKEL_BONE_RTOE), with bLeftLeg the left (SKEL_BONE_LHIP and on); the
+// bones they move are then transformed again.
 static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg) {
     TGD_TerrainInfo* pCourse;
     u32 auBits[4];
@@ -1045,7 +1045,7 @@ static Character* Character_Create(void) {
     pChar->nTargetState = CHARANIM_NONE;
     pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
-    pChar->uCharFlags = CHARACTER_CLUB_ON_ROOT;
+    pChar->uCharFlags = CHARACTER_CLUB_ON_ORIGIN;
     pChar->fUnread1 = 1.0f;
     pChar->fUnread2 = 0.5f;
     pChar->fUnread3 = 0.2f;
@@ -2144,41 +2144,41 @@ void Character_UpdateAll(f32 fTime) {
     }
 }
 
-// Hangs the club from the hand or from the root, as the clip says. With SKA_CLUB_IN_HAND the club
-// bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
-// otherwise it is parented to the root (CHARACTER_CLUB_ON_ROOT) and its rotation and offset from
-// the root are kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and
+// Hangs the club from the hand or from the model's first bone, as the clip says. With SKA_CLUB_IN_HAND the
+// club bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
+// otherwise it is parented to SKEL_BONE_ORIGIN (CHARACTER_CLUB_ON_ORIGIN) and its rotation and offset
+// from that bone are kept in qGripFromOrigin and vGripFromOrigin (for a left-hander turned half round and
 // mirrored in z). Returns 1 when the attachment changed, 0 when it already was that way.
 int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) {
     TSkeleton* pModel;
-    f32 qRoot[4];
+    f32 qOriginInverse[4];
     f32 vOffset[4];
     f32 qGrip[4];
     f32 qTurn[4];
 
     if (pClip->uFlags & SKA_CLUB_IN_HAND) {
-        if (pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
-            pChar->uCharFlags &= ~CHARACTER_CLUB_ON_ROOT;
+        if (pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
+            pChar->uCharFlags &= ~CHARACTER_CLUB_ON_ORIGIN;
             pChar->pModel->pBones[pChar->nGripBone].nParent = pChar->nWristBone;
             return 1;
         }
-    } else if (!(pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT)) {
+    } else if (!(pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN)) {
         pModel = pChar->pModel;
-        pChar->uCharFlags |= CHARACTER_CLUB_ON_ROOT;
+        pChar->uCharFlags |= CHARACTER_CLUB_ON_ORIGIN;
         pChar->pModel->pBones[pChar->nGripBone].nParent = 0;
-        Quat_Invert(pModel->pPoses[0].qRot, qRoot);
-        Quat_Multiply(pModel->pPoses[pChar->nGripBone].qRot, qRoot, pChar->qGripFromRoot);
+        Quat_Invert(pModel->pPoses[0].qRot, qOriginInverse);
+        Quat_Multiply(pModel->pPoses[pChar->nGripBone].qRot, qOriginInverse, pChar->qGripFromOrigin);
         if (Character_IsLeftHanded(pChar)) {
             Legacy_Quat_BuildFromPitch(PI, qTurn);
-            Quat_Multiply(pChar->qGripFromRoot, qTurn, qGrip);
-            Quat_Copy(qGrip, pChar->qGripFromRoot);
+            Quat_Multiply(pChar->qGripFromOrigin, qTurn, qGrip);
+            Quat_Copy(qGrip, pChar->qGripFromOrigin);
         }
         Char_Vec4Sub(pModel->pPoses[pChar->nGripBone].vPos, pModel->pPoses[0].vPos, vOffset);
         vOffset[3] = 0.0f;
-        Quat_RotateVector(qRoot, vOffset, pChar->vGripFromRoot);
-        pChar->vGripFromRoot[3] = 0.0f;
+        Quat_RotateVector(qOriginInverse, vOffset, pChar->vGripFromOrigin);
+        pChar->vGripFromOrigin[3] = 0.0f;
         if (Character_IsLeftHanded(pChar)) {
-            pChar->vGripFromRoot[2] = -pChar->vGripFromRoot[2];
+            pChar->vGripFromOrigin[2] = -pChar->vGripFromOrigin[2];
         }
         return 1;
     }

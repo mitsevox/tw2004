@@ -1178,9 +1178,9 @@ static void FE_SetupCharState(void) {
 }
 
 // The shown golfer's pre-bones callback (pfnPreBones, set by FE_vUpdateGolferAll), with bPinnedToSpot
-// set: pins him to his spot by zeroing the root bone's x, z and w, and moves the club bone
-// (with CHARACTER_CLUB_ON_ROOT) and the ball bone (when he holds the ball: Character_IsHoldingBall)
-// with it, keeping their offsets from it.
+// set: pins him to his spot by zeroing the x, z and w of his hips (SKEL_BONE_ROOT), and moves the
+// club bone (with CHARACTER_CLUB_ON_ORIGIN) and the ball bone (when he holds the ball:
+// Character_IsHoldingBall) with them, keeping their offsets from them.
 static void FE_CharPositionOverwrite(void) {
     f32 vClubPos[4];
     f32 vBallPos[4];
@@ -1201,14 +1201,14 @@ static void FE_CharPositionOverwrite(void) {
     if (bBallExists) {
         pBallBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1)];
     }
-    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         FE_Vec4Sub(pClubBone->vLocalPos, pWaistBone->vLocalPos, vClubPos);
     }
     if (bBallExists) {
         FE_Vec4Sub(pBallBone->vLocalPos, pWaistBone->vLocalPos, vBallPos);
     }
     // Each value minus itself: zero.
-    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         pClubBone->vLocalPos[0] -= pClubBone->vLocalPos[0];
         pClubBone->vLocalPos[2] -= pClubBone->vLocalPos[2];
         pClubBone->vLocalPos[3] -= pClubBone->vLocalPos[3];
@@ -1221,7 +1221,7 @@ static void FE_CharPositionOverwrite(void) {
     pWaistBone->vLocalPos[0] -= pWaistBone->vLocalPos[0];
     pWaistBone->vLocalPos[2] -= pWaistBone->vLocalPos[2];
     pWaistBone->vLocalPos[3] -= pWaistBone->vLocalPos[3];
-    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
         pClubBone->vLocalPos[0] += vClubPos[0];
         pClubBone->vLocalPos[2] += vClubPos[2];
         pClubBone->vLocalPos[3] += vClubPos[3];
