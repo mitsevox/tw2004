@@ -173,8 +173,8 @@ void FEObj_ObjectRender(u8 bOffscreen) {
         scaleMat[1][1] = gFEObjBallScaleY;
         scaleMat[2][2] = gFEObjBallScaleZ;
         if (bOffscreen) {
-            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, 384, 528, 0, DS_WRITE_ALL,
-                                         RENDERSURFACE_FORMAT_32BIT);
+            RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, SCREENCOPY_FE_WIDTH, SCREENCOPY_FE_HEIGHT,
+                                         0, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
         } else {
             RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT,
                                          gDispFrameCount & 1, DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);

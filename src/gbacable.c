@@ -6,7 +6,7 @@
 // - each port's link steps (GbaChannel.nStep: 0 wait for a GBA, 1 handshake and open, 2 linked,
 //   3 send our context, 4 the contexts differ), moved on by Gba_StepPorts; Gba_ReadPads probes the
 //   ports.
-// - the link state (Gba_SetState lists it) that Gba_UpdateLinkState runs once a frame, and the
+// - the link state (GbaLinkState) that Gba_UpdateLinkState runs once a frame, and the
 //   getters and setters FE_MessageTable.c's GM_vGba* handlers call (menu messages 592-594, 611,
 //   612, 623, 624, 629, 633, 653, 654, 748).
 // A command is one 32-bit word: the command byte on top, a 24-bit value (cash, a stat) below.
@@ -37,7 +37,7 @@ const u32 gGbaPadResetBits[GBA_NUM_CHANNELS] = {
     PAD_CHAN0_BIT, PAD_CHAN1_BIT, PAD_CHAN2_BIT, PAD_CHAN3_BIT
 };
 
-s32 gGbaLinkState = -1;    // the link state (Gba_SetState lists them); -1: never started
+s32 gGbaLinkState = GBALINK_NOT_STARTED;
 s32 gGbaPortInUse = -1;    // the port a GBA answered on (Gba_StepPorts); -1: none
 
 PADStatus gGbaPads[GBA_NUM_CHANNELS];         // Gba_ReadPads' pad buffer; nothing else reads it
@@ -115,7 +115,7 @@ static void Gba_InitChannels(void) {
 
     for (i = 0; i < GBA_NUM_CHANNELS; i++) {
         gGbaChannels[i].nStep = 0;
-        Gba_SetState(0x12);
+        Gba_SetState(GBALINK_FAILED);
         gGbaChannels[i].uProbe = 0x40;
         gGbaChannels[i].bNewPadWord = 0;
         gGbaChannels[i].nHandshakeCode = 0;
@@ -362,7 +362,7 @@ static void GbaOpen(s32 nChan) {
             gGbaChannels[nChan].uContextTick = uCmd;
             gGbaChannels[nChan].nStep = 2;
             OSReport("GbaOpen: Channel %d is connected!\n", nChan);
-            Gba_SetState(4);
+            Gba_SetState(GBALINK_LINKED);
         }
     }
 }
@@ -375,7 +375,7 @@ static void Gba_ResetAndOpen(s32 nChan) {
         if (GbaReadContext(nChan)) {
             GbaOpen(nChan);
         } else {
-            Gba_SetState(3);
+            Gba_SetState(GBALINK_NO_CONTEXT);
         }
     }
 }
@@ -401,13 +401,13 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
         OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_PADDATA' (chan=%d).\n",
                  nChan);
         gGbaChannels[nChan].nStep = 0;
-        Gba_SetState(0x12);
+        Gba_SetState(GBALINK_FAILED);
         return;
     }
     if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0x20) {
         OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_PADDATA' (chan=%d).\n", nChan);
         gGbaChannels[nChan].nStep = 0;
-        Gba_SetState(0x12);
+        Gba_SetState(GBALINK_FAILED);
         return;
     }
     gGbaChannels[nChan].bNewPadWord = 0;
@@ -419,7 +419,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
                      "(chan=%d).\n",
                      i + 1, GBA_NUM_CHANNELS, nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
     }
@@ -434,13 +434,13 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_CASHDATA' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0x80) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_CASHDATA' (chan=%d).\n", nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         gGbaChannels[nChan].uGbaCash = uWord & 0xFFFFFF;
@@ -456,14 +456,14 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_CASHXFER' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0xA0) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_CASHXFER_CONFIRM' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         gGbaChannels[nChan].nCashToMove = uWord & 0xFFFFFF;
@@ -474,14 +474,14 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_CASH2GBA' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0xE0) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_CASH2GBA_CONFIRM' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         gGbaChannels[nChan].nCashToMove = uWord & 0xFFFFFF;
@@ -511,14 +511,14 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_STATS' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != nWhich + 0xC0) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_STAT_TRANSFER' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         gGbaChannels[nChan].nGbaStat = uWord & 0xFFFFFF;
@@ -529,14 +529,14 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_SAVE_CASH' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0x81) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_CASH_SAVED' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         break;
@@ -546,14 +546,14 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_SAVE_STAT' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0xD4) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_STAT_SAVED' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         break;
@@ -564,14 +564,14 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
                 "GbaCommunication: An error occurred to command 'FROMGC_REQUEST_UNLOCKMASK' (chan=%d).\n",
                 nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         if (GbaReadOnline(nChan, &uWord) == 0 || uWord >> 24 != 0xD2) {
             OSReport("GbaCommunication: An error occurred in reading 'FROMGBA_UNLOCKMASK' (chan=%d).\n",
                      nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
         gGbaChannels[nChan].nUnlockMask = uWord & 0xFFFFFF;
@@ -589,7 +589,7 @@ static void GbaSetport(s32 nChan) {
     if (GbaWriteOnline(nChan, &uCmd) == 0) {
         OSReport("GbaSetport: An error occurred to command 'FROMGC_SETPORT' (chan=%d).\n", nChan);
         gGbaChannels[nChan].nStep = 0;
-        Gba_SetState(0x12);
+        Gba_SetState(GBALINK_FAILED);
         return;
     }
     for (i = 0; i < sizeof(GbaContext); i += 4) {
@@ -597,7 +597,7 @@ static void GbaSetport(s32 nChan) {
             OSReport("GbaSetport: An error occurred in writing  the %d(th) part of %d (chan=%d).\n", i + 1,
                      sizeof(GbaContext), nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
     }
@@ -605,13 +605,13 @@ static void GbaSetport(s32 nChan) {
         if (GbaReadOnline(nChan, (u32*)((u8*)&gGbaChannels[nChan].got + i)) == 0) {
             OSReport("GbaSetport: An error occurred in reading (chan=%d).\n", nChan);
             gGbaChannels[nChan].nStep = 0;
-            Gba_SetState(0x12);
+            Gba_SetState(GBALINK_FAILED);
             return;
         }
     }
     gGbaChannels[nChan].nStep = 2;
     OSReport("GbaSetPort: Channel %d is connected!\n", nChan);
-    Gba_SetState(4);
+    Gba_SetState(GBALINK_LINKED);
 }
 
 // Port step 4: tells the GBA its context is not ours (0x50000000, FROMGC_CONTEXT_DIFFER) and
@@ -623,10 +623,10 @@ static void Gba_SendContextDiffer(s32 nChan) {
     if (GbaWriteOnline(nChan, &uCmd) == 0) {
         OSReport("GbaSetport: An error occurred to command 'FROMGC_CONTEXT_DIFFER' (chan=%d).\n", nChan);
         gGbaChannels[nChan].nStep = 0;
-        Gba_SetState(0x10);
+        Gba_SetState(GBALINK_CONTEXT_DIFFERS);
     } else {
         gGbaChannels[nChan].nStep = 0;
-        Gba_SetState(0x10);
+        Gba_SetState(GBALINK_CONTEXT_DIFFERS);
     }
 }
 
@@ -660,7 +660,7 @@ void Gba_StepPorts(s32 nCmd, s32 nArg) {
                 } while (nErr != 0 && OSGetTick() - uStart < OS_TICKS_PER_MS * 800);
                 if (nErr == 0) {
                     pCh->nStep = 1;
-                    Gba_SetState(2);
+                    Gba_SetState(GBALINK_FOUND);
                     gGbaPortInUse = nChan;
                 }
                 break;
@@ -781,11 +781,7 @@ void Gba_PollLink(void) {
 }
 
 // Sets the GBA link state (gGbaLinkState), which Gba_UpdateLinkState runs once a frame and the
-// menus read (GM_vGbaGetLinkState): -1 never started; 0 start (GM_vGbaStartLink); 1 looking for a
-// GBA; 2 a GBA answered; 3 its context could not be read; 4 linked; 5 linked, idle; 6 take its
-// cash, then 7; 8 swap stats, then 9; 0xC-0xF raise a pending request; 0x10 the contexts differ;
-// 0x11 no GBA answered in 4 s; 0x12 a command failed, or the menus cancelled (Gba_InitChannels also
-// sets it, just before GM_vGbaStartLink sets 0).
+// menus read (GM_vGbaGetLinkState): a GbaLinkState.
 void Gba_SetState(s32 v) {
     gGbaLinkState = v;
 }
@@ -1005,27 +1001,27 @@ void Gba_UpdateLinkState(void) {
     s32 nOld;
     s32 nGot;
 
-    if (Gba_GetState() == 0) {
+    if (Gba_GetState() == GBALINK_START) {
         gGbaSearchStartTick = OSGetTick();
         Gba_ClearPortInUse();
         gGbaSearchDelayFrames = 15;
-        Gba_SetState(1);
-    } else if (Gba_GetState() == 1) {
+        Gba_SetState(GBALINK_SEARCHING);
+    } else if (Gba_GetState() == GBALINK_SEARCHING) {
         if (gGbaSearchDelayFrames == 0) {
             Gba_PollLink();
         } else {
             gGbaSearchDelayFrames--;
         }
         if (OSGetTick() - gGbaSearchStartTick > OS_TICKS_PER_MS * 4000) {
-            Gba_SetState(0x11);
+            Gba_SetState(GBALINK_NOT_FOUND);
         }
-    } else if (Gba_GetState() == 2) {
+    } else if (Gba_GetState() == GBALINK_FOUND) {
         Gba_PollLink();
-    } else if (Gba_GetState() == 4) {
+    } else if (Gba_GetState() == GBALINK_LINKED) {
         Gba_PollLink();
         Gba_SetCashToMove(0);
-        Gba_SetState(5);
-    } else if (Gba_GetState() == 5) {
+        Gba_SetState(GBALINK_IDLE);
+    } else if (Gba_GetState() == GBALINK_IDLE) {
         Gba_PollLink();
         if (Gba_IsSendCashPending()) {
             Gba_StepPorts(0xD0, 0);
@@ -1049,7 +1045,7 @@ void Gba_UpdateLinkState(void) {
             Gba_SetStatsUnsaved(0);
             Gba_SetSaveStatsPending(0);
         }
-    } else if (Gba_GetState() == 0x12) {
+    } else if (Gba_GetState() == GBALINK_FAILED) {
         if (Gba_IsCashUnsaved()) {
             pProfile = FE_GetCurrentProfile();
             pProfile->nCurrentCash -= Gba_GetCashToMove();
@@ -1064,16 +1060,16 @@ void Gba_UpdateLinkState(void) {
             pProfile->nLongestPutt = Gba_GetSavedProfileStat(3);
             Gba_SetStatsUnsaved(0);
         }
-    } else if (Gba_GetState() == 6) {
+    } else if (Gba_GetState() == GBALINK_TAKE_CASH) {
         Gba_StepPorts(0x90, 0);
-        if (Gba_GetState() != 0x12) {
+        if (Gba_GetState() != GBALINK_FAILED) {
             pProfile = FE_GetCurrentProfile();
             pProfile->nCurrentCash += Gba_GetCashToMove();
             Gba_StepPorts(0x71, 0);
             Gba_SetCashToMove(0);
-            Gba_SetState(7);
+            Gba_SetState(GBALINK_CASH_TAKEN);
         }
-    } else if (Gba_GetState() == 8) {
+    } else if (Gba_GetState() == GBALINK_SWAP_STATS) {
         bFailed = 0;
         pProfile = FE_GetCurrentProfile();
         Gba_SaveProfileStat(0, pProfile->nBestRound);
@@ -1084,7 +1080,7 @@ void Gba_UpdateLinkState(void) {
         // the best round: when ours is unset (<= 0), the GBA's if it is set (not 0 or 0xFF);
         // else the lower of the two
         Gba_StepPorts(0xB0, 0);
-        if (Gba_GetState() == 0x12) {
+        if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
         nOld = Gba_GetSavedProfileStat(0);
@@ -1099,21 +1095,21 @@ void Gba_UpdateLinkState(void) {
 
         // the GBA's count is added
         Gba_StepPorts(0xB0, 1);
-        if (Gba_GetState() == 0x12) {
+        if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
         pProfile->nHolesInOne += Gba_GetGbaStat();
 
         // the longest drive and the longest putt: the higher
         Gba_StepPorts(0xB0, 2);
-        if (Gba_GetState() == 0x12) {
+        if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
         if (Gba_GetSavedProfileStat(2) < Gba_GetGbaStat()) {
             pProfile->nLongestDrive = Gba_GetGbaStat();
         }
         Gba_StepPorts(0xB0, 3);
-        if (Gba_GetState() == 0x12) {
+        if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
         if (Gba_GetSavedProfileStat(3) < Gba_GetGbaStat()) {
@@ -1121,24 +1117,24 @@ void Gba_UpdateLinkState(void) {
         }
         if (bFailed == 0) {
             Gba_StepPorts(0xD3, 0);
-            Gba_SetState(9);
+            Gba_SetState(GBALINK_STATS_SWAPPED);
         }
-    } else if (Gba_GetState() == 7) {
+    } else if (Gba_GetState() == GBALINK_CASH_TAKEN) {
         Gba_PollLink();
-    } else if (Gba_GetState() == 9) {
+    } else if (Gba_GetState() == GBALINK_STATS_SWAPPED) {
         Gba_PollLink();
-    } else if (Gba_GetState() == 0xC) {
+    } else if (Gba_GetState() == GBALINK_SEND_CASH) {
         Gba_SetSendCashPending(1);
-        Gba_SetState(5);
-    } else if (Gba_GetState() == 0xD) {
+        Gba_SetState(GBALINK_IDLE);
+    } else if (Gba_GetState() == GBALINK_RESTORE_STATS) {
         Gba_SetRestoreStatsPending(1);
-        Gba_SetState(5);
-    } else if (Gba_GetState() == 0xE) {
+        Gba_SetState(GBALINK_IDLE);
+    } else if (Gba_GetState() == GBALINK_SAVE_CASH) {
         Gba_SetSaveCashPending(1);
-        Gba_SetState(5);
-    } else if (Gba_GetState() == 0xF) {
+        Gba_SetState(GBALINK_IDLE);
+    } else if (Gba_GetState() == GBALINK_SAVE_STATS) {
         Gba_SetSaveStatsPending(1);
-        Gba_SetState(5);
+        Gba_SetState(GBALINK_IDLE);
     } else {
         // the state is read once more with nothing done
         Gba_GetState();
