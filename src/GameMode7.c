@@ -51,7 +51,7 @@ void SpeedGolfPoints_Init(void) {
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_STROKES;
     gSpeedGolfUnused = 0;
-    gSession.nSplitScreen = gSplitScreen;
+    gSession.nSplitScreen = gbSplitScreen;
     gSpeedGolfEventLogCount = 0;
     Session_SetNumberOfPlayers(2);
 }

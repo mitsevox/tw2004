@@ -35,7 +35,7 @@ static f32 GM_OrderConstants(f32 x) {
 
 // Once, as the game starts.
 void GM_vInitModuleONCE(void) {
-    gSplitScreen = 0;
+    gbSplitScreen = 0;
     gCurrentPlayer = 0;
 }
 

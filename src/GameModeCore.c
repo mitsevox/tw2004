@@ -28,25 +28,25 @@ const CourseList gRandom18Courses = {{
 
 static GameState gGameState;
 GameState* gpGame = &gGameState;
-u8   gSplitScreen;
+u8   gbSplitScreen;
 s32  gCurrentPlayer;
 static char gszHoleName[8];                 // "HOLE_01" .. "HOLE_18" (GM_GetHoleName)
 
-static void  GM_SetSplitScreen(u8 b);
+static void  GM_SetSplitScreen(u8 bSplitScreen);
 static void  GM_BuildDream18(void);
 static void  GM_BuildCompilationCourse(int nCourse);
-static void  GM_DefaultNoOp(void);
+static void  GM_DefaultCallback_Empty(void);
 static s32   GM_DefaultGetHonors(int ignore);
 static u8    GM_DefaultHoleFinished(int PlayerID, u8 predict);
 static u8    GM_DefaultGameFinished(u8 predict);
 static u8    GM_DefaultGoToPlayoff(u8 predict);
-static void  GM_DefaultNoOpPlayer(int nPlayer);
+static void  GM_DefaultPlayerCallback_Empty(int nPlayer);
 static u8    GM_DefaultFalsePlayer(int nPlayer);
 static u8    GM_DefaultTrue(void);
 static u8    GM_DefaultTruePlayer(int nPlayer);
 static s32   GM_DefaultZeroPlayer(int nPlayer);
-static void  GM_DefaultSetTimer(int nPlayer, int nTime);
-static void  GM_DefaultCollisionActor(int PlayerID, int actorID);
+static void  GM_DefaultSetTimer_Empty(int nPlayer, int nTime);
+static void  GM_DefaultCollisionActor_Empty(int PlayerID, int actorID);
 static s32   GM_DefaultGreenType(int PlayerID, int nGreenIndex);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
@@ -98,48 +98,48 @@ void GM_SetModeType(int mode) {
     gpGame->nPreShotAnimationsMode = GM_ANIMS_SOME;
     gpGame->nPostShotAnimationsMode = GM_ANIMS_ON;
     gpGame->bUnreadGameFinished = 0;
-    gpGame->pfnInit = GM_DefaultNoOp;
-    gpGame->pfnShutdown = GM_DefaultNoOp;
-    gpGame->pfnSetupNextGolfer = GM_DefaultNoOp;
+    gpGame->pfnInit = GM_DefaultCallback_Empty;
+    gpGame->pfnShutdown = GM_DefaultCallback_Empty;
+    gpGame->pfnSetupNextGolfer = GM_DefaultCallback_Empty;
     gpGame->pfnGetHonors = GM_DefaultGetHonors;
     gpGame->pfnHoleFinished = GM_DefaultHoleFinished;
     gpGame->pfnGameFinished = GM_DefaultGameFinished;
     gpGame->pfnGoToPlayoff = GM_DefaultGoToPlayoff;
-    gpGame->pfnLoadHole = GM_DefaultNoOp;
-    gpGame->pfnEndHole = GM_DefaultNoOp;
-    gpGame->pfnStartGamePreData = GM_DefaultNoOp;
-    gpGame->pfnStartGamePostData = GM_DefaultNoOp;
-    gpGame->pfnEndGame = GM_DefaultNoOp;
+    gpGame->pfnLoadHole = GM_DefaultCallback_Empty;
+    gpGame->pfnEndHole = GM_DefaultCallback_Empty;
+    gpGame->pfnStartGamePreData = GM_DefaultCallback_Empty;
+    gpGame->pfnStartGamePostData = GM_DefaultCallback_Empty;
+    gpGame->pfnEndGame = GM_DefaultCallback_Empty;
     gpGame->pfnIsPuttForLead = GameAnalysis_IsPuttForLead;
     gpGame->pfnIsPuttForWin = GameAnalysis_IsPuttForWin;
     gpGame->pfnGetCurrentLead = GameAnalysis_GetCurrentEventLead;
     gpGame->pfnGetPotentialLead = GameAnalysis_GetPotentialEventLead;
     gpGame->pfnGetPotentialHoleResult = GameAnalysis_GetPotentialHoleResult;
-    gpGame->pfnEndTurnEndHoleNotGame = GM_DefaultNoOpPlayer;
-    gpGame->pfnScorecardClosed = GM_DefaultNoOp;
-    gpGame->pfnHoledOut = GM_DefaultNoOpPlayer;
-    gpGame->pfnShotOverLimit = GM_DefaultNoOpPlayer;
-    gpGame->pfnUpdate = GM_DefaultNoOp;
-    gpGame->pfnRestartHole = GM_DefaultNoOp;
-    gpGame->pfnSwingUpdate = GM_DefaultNoOpPlayer;
-    gpGame->pfnResetShot = GM_DefaultNoOpPlayer;
+    gpGame->pfnEndTurnEndHoleNotGame = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnScorecardClosed = GM_DefaultCallback_Empty;
+    gpGame->pfnHoledOut = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnShotOverLimit = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnUpdate = GM_DefaultCallback_Empty;
+    gpGame->pfnRestartHole = GM_DefaultCallback_Empty;
+    gpGame->pfnSwingUpdate = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnResetShot = GM_DefaultPlayerCallback_Empty;
     gpGame->pfnRenderBallTarget = GM_DefaultFalsePlayer;
     gpGame->pfnCheckControllerPulled = GM_DefaultTrue;
     gpGame->pfnOKToShoot = GM_DefaultTruePlayer;
-    gpGame->pfnBallCollision = GM_DefaultNoOpPlayer;
+    gpGame->pfnBallCollision = GM_DefaultPlayerCallback_Empty;
     gpGame->pfnTriggerSplash = GM_DefaultZeroPlayer;
-    gpGame->pfnCheckShotAwards = GM_DefaultNoOpPlayer;
-    gpGame->pfnEndGolferTurn = GM_DefaultNoOpPlayer;
-    gpGame->pfnInitialFlyByDone = GM_DefaultNoOpPlayer;
-    gpGame->pfnBallOOB = GM_DefaultNoOpPlayer;
-    gpGame->pfnMulligan = GM_DefaultNoOpPlayer;
+    gpGame->pfnCheckShotAwards = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnEndGolferTurn = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnInitialFlyByDone = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnBallOOB = GM_DefaultPlayerCallback_Empty;
+    gpGame->pfnMulligan = GM_DefaultPlayerCallback_Empty;
     gpGame->pfnPickTarget = GM_DefaultFalsePlayer;
-    gpGame->pfnSetTimer = GM_DefaultSetTimer;
-    gpGame->pfnHitBall = GM_DefaultNoOpPlayer;
+    gpGame->pfnSetTimer = GM_DefaultSetTimer_Empty;
+    gpGame->pfnHitBall = GM_DefaultPlayerCallback_Empty;
     gpGame->pfnPickPrevTarget = GM_DefaultFalsePlayer;
-    gpGame->pfnCollisionActor = GM_DefaultCollisionActor;
+    gpGame->pfnCollisionActor = GM_DefaultCollisionActor_Empty;
     gpGame->pfnGreenType = GM_DefaultGreenType;
-    gpGame->pfnPreShotInit = GM_DefaultNoOpPlayer;
+    gpGame->pfnPreShotInit = GM_DefaultPlayerCallback_Empty;
     gCurrentPlayer = 0;
     switch (GM_GetModeType()) {
     case GM_Stroke_mode:
@@ -467,10 +467,10 @@ int GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole) {
     return totalscore - totalpar;
 }
 
-// The player's score to par for the whole event. In the PGA TOUR it is that of entrant 0, the player's
-// own, over all the rounds so far. Elsewhere it is the round's, or in a playoff playoffrelscore, which
-// stays 0. The 0 at the end is for a mode whose setup leaves nCurrentRound alone, such as the lessons,
-// after the second or a later round of a tour event.
+// The player's score to par for the whole event. In the PGA TOUR it is that of PGA_USER_ENTRANT, over all
+// the rounds so far. Elsewhere it is the round's, or in a playoff playoffrelscore, which stays 0. The 0 at
+// the end is for a mode whose setup leaves nCurrentRound alone, such as the lessons, after the second or a
+// later round of a tour event.
 int GM_GetGolferRelativeCumulativeScore(int PlayerID, u8 bIncludeCurrentHole) {
     if (GM_Currently_PgaTourMode()) {
         return GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerID, PGA_USER_ENTRANT, bIncludeCurrentHole);
@@ -785,15 +785,15 @@ int GM_GetMinPlayersForMode(int mode) {
     return 0;
 }
 
-// Turns split screen on or off. gSplitScreen keeps the choice, which speed golf and the long-drive modes
+// Turns split screen on or off. gbSplitScreen keeps the choice, which speed golf and the long-drive modes
 // put back as they are set up.
 static void GM_SetSplitScreen(u8 bSplitScreen) {
-    gSplitScreen = bSplitScreen;
+    gbSplitScreen = bSplitScreen;
     gSession.nSplitScreen = bSplitScreen;
 }
 
 // Two-player speed golf and the long-drive race are always in split screen. Stroke play, match play and
-// skins leave it as it is, and no other mode has it.
+// skins keep it while nSplitScreen is 1 and otherwise turn it off. No other mode has it.
 void GM_SetSplitScreenForMode(void) {
     switch (GM_GetModeType()) {
     case GM_SpeedGolfMatch_mode:
@@ -1275,10 +1275,10 @@ static s32 GM_DefaultGreenType(int PlayerID, int nGreenIndex) {
     return TARGETTYPE_OPEN;
 }
 
-static void GM_DefaultCollisionActor(int PlayerID, int actorID) {
+static void GM_DefaultCollisionActor_Empty(int PlayerID, int actorID) {
 }
 
-static void GM_DefaultSetTimer(int nPlayer, int nTime) {
+static void GM_DefaultSetTimer_Empty(int nPlayer, int nTime) {
 }
 
 static s32 GM_DefaultZeroPlayer(int nPlayer) {
@@ -1297,7 +1297,7 @@ static u8 GM_DefaultFalsePlayer(int nPlayer) {
     return 0;
 }
 
-static void GM_DefaultNoOpPlayer(int nPlayer) {
+static void GM_DefaultPlayerCallback_Empty(int nPlayer) {
 }
 
 static u8 GM_DefaultGoToPlayoff(u8 predict) {
@@ -1316,7 +1316,7 @@ static s32 GM_DefaultGetHonors(int ignore) {
     return 0;
 }
 
-static void GM_DefaultNoOp(void) {
+static void GM_DefaultCallback_Empty(void) {
 }
 
 // Whether the playoff still has to take its holes from the round's (GM_Pick_PlayOffHole).

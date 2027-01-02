@@ -13,7 +13,7 @@
 // ---- the round -------------------------------------------------------------------------------
 
 extern s32 gCurrentPlayer;              // the player whose turn it is
-extern u8  gSplitScreen;                // the split-screen choice (GM_SetSplitScreen); speed golf and
+extern u8  gbSplitScreen;               // the split-screen choice (GM_SetSplitScreen); speed golf and
                                         // the long-drive modes put it back as they are set up
 
 extern REPLAY_MOMENT_t gReplayData;     // the shot to replay or take back
