@@ -2074,11 +2074,12 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* settings, CameraC
 
 // Starts newLink on the script. CAMINTERP_EASE_IN starts it at once, but counts as CAMINTERP_CUT when there
 // is no current shot or a swing shot that has no pPrev or is not the default swing camera. Any other move
-// with an interpTime makes it the next shot, reached from the current one; when another next shot was
-// waiting, from the camera as it is instead (pRecordShot), unless one of the three shots is pRecordShot.
-// The move takes longer when it would go faster than maxSpeed. Without an interpTime it starts at once, its
-// follow-on next. timeTrigger is the event the script asks for after timeTriggerTime. In single view the
-// shot's time mode sets half time, double time and the camera matrix mode.
+// with an interpTime and a current shot makes it the next shot, reached from the current one; when another
+// next shot was waiting, from the camera as it is instead (pRecordShot), unless one of the three shots is
+// pRecordShot. The move takes longer when it would go faster than maxSpeed. Without an interpTime or a
+// current shot it starts at once, its follow-on next. timeTrigger is the event the script asks for after
+// timeTriggerTime. In single view the time mode of the shot that is then current (newLink only if it
+// started at once) sets half time, double time and the camera matrix mode.
 void CameraScript_InterpToNewScript(CameraScriptSettings_t* settings, CameraChainLink* newLink,
                                     int ePlayerID, f32* cameraOrigin, f32* lookAt, int interpType,
                                     f32 interpTime, f32 maxSpeed, int timeTrigger,
