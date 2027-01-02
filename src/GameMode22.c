@@ -20,7 +20,7 @@ typedef struct GameMode22State {
 } GameMode22State;
 LAYOUT_ASSERT(GameMode22State, 0x1C);
 
-char gGameMode22DrivesLeftText[16] = "D";
+char gszGameMode22DrivesLeftText[16] = "D";
 GameMode22State gGameMode22 = {
     LONGDRIVE_VARIANT_TOTAL, 5, PLAYER_NONE, 0, 0.0f, PLAYER_NONE, LONGDRIVE_WINNER_FRAMES
 };
@@ -418,7 +418,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         nPoints += 100;
     }
 
-    // The longest drive so far, with lines of its own when it takes that from another player.
+    // The longest drive so far. Beating an earlier one adds lines, and more when it was another player's.
     if (nPoints > 0) {
         if (nLength > gGameMode22.fLongestDrive) {
             if (gGameMode22.fLongestDrive != 0.0f) {
@@ -584,8 +584,8 @@ u8 GameMode22_IsShowingWinner(void) {
 
 // The UI shows how many drives the current player has left.
 static void GameMode22_ShowDrivesLeft(int nPlayer) {
-    sprintf(gGameMode22DrivesLeftText, "%d", gGameMode22.nDrives - gPlayers[gCurrentPlayer].nDrivesTaken);
-    GUI_SendLongDriveText(gGameMode22DrivesLeftText);
+    sprintf(gszGameMode22DrivesLeftText, "%d", gGameMode22.nDrives - gPlayers[gCurrentPlayer].nDrivesTaken);
+    GUI_SendLongDriveText(gszGameMode22DrivesLeftText);
 }
 
 // Which of the long-drive records (aLongDriveRecords) are those of hole nHole: holes 3 to 7 have their own,

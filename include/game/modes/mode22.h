@@ -18,7 +18,7 @@ void GameMode22_SetNumDrives(s32 nDrives);      // how many drives each player g
 void GameMode22_SetVariant(s32 nVariant);
 s32  GameMode22_GetVariant(void);
 u8   GameMode22_IsActive(void);                 // game mode 22 is being played
-u8   GameMode22_IsShowingWinner(void);          // somebody has won and the hole has not ended yet
+u8   GameMode22_IsShowingWinner(void);          // somebody has won and is still being shown
 s32  GameMode22_GetHoleRecordIndex(s32 nHole);
 
 #endif
