@@ -16,7 +16,7 @@ static int gNetworkLoaderCount = -1;            // loaders registered; -1 while 
 static f32 isLeft(f32* P0, f32* P1, f32* P2);
 
 // fake match: never called, puts 0.0f first in the constant pool
-static f32 UNetwork_StrippedFn(f32 x) {
+static f32 Network_OrderConstants(f32 x) {
     if (x < 0.0f) {
         return 0.0f;
     }

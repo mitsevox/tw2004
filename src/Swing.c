@@ -222,7 +222,7 @@ u8 (*gSwingStateFns[SW_NUM_STATES])(int PlayerID) = {
     SW_vStateThroughSwing, SW_vStatePostSwing, SW_vStateCancelSwing,
 };
 
-static f32 Swing_StrippedFn(f32 x) {   // fake match: never called, puts 1.0f first among the constants
+static f32 SW_OrderConstants(f32 x) {   // fake match: never called, puts 1.0f first among the constants
     return x + 1.0f;
 }
 
@@ -1070,7 +1070,7 @@ void SW_vUIRender3D(int PlayerID) {
     }
 }
 
-static f32 Swing_StrippedFn2(f32 x) {   // fake match: never called, puts 2.0f among the constants here
+static f32 SW_OrderConstants2(f32 x) {   // fake match: never called, puts 2.0f among the constants here
     return x + 2.0f;
 }
 

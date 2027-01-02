@@ -199,7 +199,7 @@ static f32 SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTa
     return (f32)Math_Sqrt(LLMath_LengthSquared3(vMiss));
 }
 
-static f64 Skeleton_StrippedFn(f64 x) {   // fake match: never called, orders the 0.5 and 3.0 of sqrtf
+static f64 SKEL_OrderSqrtConstants(f64 x) {   // fake match: never called, orders the 0.5 and 3.0 of sqrtf
     return 0.5 * x * (3.0 - x);
 }
 

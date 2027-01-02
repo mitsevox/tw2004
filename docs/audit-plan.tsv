@@ -97,7 +97,7 @@ order	area	file	task	scope	state
 91	Golfers	AI_Core.c	pass	the whole file	done
 92	Golfers	Expert.c	pass	the whole file	done
 93	Golfers	Replay.c	pass	the whole file	done
-94	Golfers	Swing.c	chunk 1/3	Swing_StrippedFn .. SW_UpdateVibration	done
+94	Golfers	Swing.c	chunk 1/3	SW_OrderConstants .. SW_UpdateVibration	done
 95	Golfers	Swing.c	chunk 2/3	SW_vStateThroughSwing .. SW_vCalculateMishitAngle	done
 96	Golfers	Swing.c	chunk 3/3	SW_fPowerAdjustForDraw .. SW_vImpactForOnline_Empty	done
 97	Golfers	Swing.c	whole-file review	the whole file	done
@@ -105,10 +105,10 @@ order	area	file	task	scope	state
 99	Golfers	GamePlayer.c	pass	the whole file	done
 100	Golfers	ai_brain.c	pass	the whole file	done
 101	Golfers	emotion.c	pass	the whole file	done
-102	Golfers	Target.c	chunk 1/2	Target_StrippedFn .. PlaceBall_UpdateMomentums	done
+102	Golfers	Target.c	chunk 1/2	TARGET_OrderConstants .. PlaceBall_UpdateMomentums	done
 103	Golfers	Target.c	chunk 2/2	PlaceBall_MoveForward .. FO_spGetCurrentFont	done
 104	Golfers	Target.c	whole-file review	the whole file	done
-105	Golfers	stateFunc.c	chunk 1/3	stateFunc_StrippedFn .. STATEFUNC_ReplaySwingUpdate	done
+105	Golfers	stateFunc.c	chunk 1/3	STATEFUNC_OrderConstants .. STATEFUNC_ReplaySwingUpdate	done
 106	Golfers	stateFunc.c	chunk 2/3	STATEFUNC_ReplaySwingExit .. STATEFUNC_FadeToTapInInit	done
 107	Golfers	stateFunc.c	chunk 3/3	STATEFUNC_FadeToTapInUpdate .. LLMath_Subtract3	done
 108	Golfers	stateFunc.c	whole-file review	the whole file	done
@@ -142,7 +142,7 @@ order	area	file	task	scope	state
 136	Characters	char_state.c	pass	the whole file	done
 137	Characters	CharRend.c	pass	the whole file	done
 138	Characters	Skin.c	pass	the whole file	done
-140	Characters	char.c	chunk 1/5	char_StrippedFn .. Character_SetPreferedPos	done
+140	Characters	char.c	chunk 1/5	Character_OrderConstants .. Character_SetPreferedPos	done
 141	Characters	char.c	chunk 2/5	Character_PlaceFeetOnGround .. Character_BeginLoadTexturesCallbackIG	done
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	done
 143	Characters	char.c	chunk 4/5	Character_PlayClip .. SkeletalObject_UnregisterStreamClient	done
