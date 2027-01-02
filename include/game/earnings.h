@@ -146,7 +146,7 @@ typedef struct t_Earnings_BonusShot_Rule {
     s32  nBio;                  // 0x30  the EA Sports Bio accomplishment it posts (aBio), -1 none
 } t_Earnings_BonusShot_Rule;
 
-#define NUM_SHOT_GOALS 15
+#define NUM_SHOT_RULES 15
 
 // What a finished hole must show to earn an award, or a money prize (AWARD_MONEY_PRIZE). 0x24 bytes.
 typedef struct t_Earnings_BonusHole_Rule {
@@ -165,13 +165,13 @@ typedef struct t_Earnings_BonusHole_Rule {
     s32  nValue;                // 0x18  the money prize, else what ranks rules with the same id
     s8   nAward;                // 0x1C  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
                                 //        or AWARD_MONEY_PRIZE
-    s8   nPrizeMessage;         // 0x1D  kept with a money prize (gPuttPrizeMsgs)
+    s8   nPrizeMessage;         // 0x1D  kept with a money prize (gHolePrizeMsgs)
     u8   unk1E;                 // 0x1E
     u8   bEnabled;              // 0x1F
     s32  nBio;                  // 0x20  the EA Sports Bio accomplishment it posts (aBio), -1 none
 } t_Earnings_BonusHole_Rule;
 
-#define NUM_PUTT_GOALS 18
+#define NUM_HOLE_RULES 18
 
 // What the round must show, after a hole or when it is over, to earn an award, or a money prize
 // (AWARD_MONEY_PRIZE). The counts are minimums, 0 for any. 0x2C bytes.
@@ -199,13 +199,13 @@ typedef struct t_Earnings_BonusGame_Rule {
     s32  nValue;                // 0x20  the money prize, else what ranks rules with the same id
     s8   nAward;                // 0x24  the award it gives (GM_Earnings_AwardThisTrophyBallToUser),
                                 //        or AWARD_MONEY_PRIZE
-    s8   nPrizeMessage;         // 0x25  kept with a money prize (gHolePrizeMsgs)
+    s8   nPrizeMessage;         // 0x25  kept with a money prize (gGamePrizeMsgs)
     u8   unk26;                 // 0x26
     u8   bEnabled;              // 0x27
     s32  nBio;                  // 0x28  the EA Sports Bio accomplishment it posts (aBio), -1 none
 } t_Earnings_BonusGame_Rule;
 
-#define NUM_HOLE_GOALS 29
+#define NUM_GAME_RULES 29
 #define NUM_MINI_PRIZES 20
 #define MINI_PRIZE_ALL_TARGETS 999      // an nId below: the row with the prizes for hitting every target
 
@@ -268,15 +268,15 @@ typedef struct EarningsTable {
                                 //        it
     s32  nAllMedalsPrize;       // 0x9E4  paid with AWARD_ALL_MEDALS (PlayNowMode.c)
     u8   unk9E8[0x9F0 - 0x9E8];
-    s32  nLadderDone;           // 0x9F0  paid when the last ladder event is won
+    s32  nLadderDone;           // 0x9F0  paid with AWARD_WORLD_FINAL (LadderedMode.c)
     u8   unk9F4[0xA24 - 0x9F4];
     s32  nSpecialChallengePrize; // 0xA24  paid with AWARD_SPECIAL_CHALLENGE (PlayNowMode.c)
     u8   unkA28[0xA54 - 0xA28];
     BioAccomplishment aBio[NUM_BIO_ACCOMPLISHMENTS];    // 0xA54
     u8   unk181C[0x1860 - 0x181C];
-    t_Earnings_BonusShot_Rule aShotGoal[NUM_SHOT_GOALS];    // 0x1860
-    t_Earnings_BonusHole_Rule aPuttGoal[NUM_PUTT_GOALS];    // 0x1B6C
-    t_Earnings_BonusGame_Rule aHoleGoal[NUM_HOLE_GOALS];    // 0x1DF4
+    t_Earnings_BonusShot_Rule aShotRule[NUM_SHOT_RULES];    // 0x1860
+    t_Earnings_BonusHole_Rule aHoleRule[NUM_HOLE_RULES];    // 0x1B6C
+    t_Earnings_BonusGame_Rule aGameRule[NUM_GAME_RULES];    // 0x1DF4
 } EarningsTable;
 LAYOUT_ASSERT(EarningsTable, 0x22F0);
 
@@ -292,7 +292,7 @@ void GM_Earnings_AwardMoney(int winner, int moneyWon, CourseMoneyTracking* track
 int  GM_Earnings_GetStrokeWinnings(int winner, int loser, int pointsAhead, int* baseearned);
 int  GM_Earnings_GetStrokeWinningsTeam(int winner, int loser, int pointsAhead, int* baseearned);
 int  GM_Earnings_GetLadderWinnings(int winner, int loser, int pointsAhead, s32* baseearned);
-void GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney);
+void GM_Earnings_AwardDoubleMoney(int PlayerID, int nMoney);
 int  GM_GetHighestRatedGolfer(void);                // the highest earnings rating among the players
 int  GM_Earnings_RateGolfer(int PlayerID);
 int  GM_GetGolferMoneyRating(int golfer);
@@ -307,7 +307,7 @@ s32  GM_Earnings_ComputeBonusModifiers(s32 bonus, int PlayerID, u8 course, u8 te
                                        CourseMoneyTracking* tracking);
 f32  GM_Earnings_GetCourseModifier(void);
 int  GM_Earnings_ComputeTOURCardModifiers(int bonus, int PlayerID, CourseMoneyTracking* tracking);
-u8   GM_Earnings_AwardTrophyBall(int winner, int ball);     // whether the winner did not have it yet
+u8   GM_Earnings_AwardTrophyBall(int winner, TrophyBall_t ball);    // whether the winner did not have it yet
 s32  EarningsManager_GetEndOfShotTrophyBall(int PlayerID, Ball* ball, u8 predicted);
 s32  EarningsManager_GetEndOfHoleTrophyBall(int PlayerID, Ball* ball, u8 predicted);    // ball is not used
 u8   GM_Earnings_GiveAwardToUser(PlayerNumber_t PlayerID, Award* pAward);   // whether it was not won before
@@ -331,10 +331,10 @@ void GM_RecordIndividualShotStats(int PlayerID);
 void GM_RecordBonusShotStats(int PlayerID);
 void GM_RecordIndividualHoleStats(int PlayerID);
 void GM_RecordIndividualRoundStats(int PlayerID);
-s32  Earnings_GetNumAwards(void);                   // how many trophy balls the last goal check found
-s32  Earnings_GetShotAwardId(s32 i);
-s32  Earnings_GetPuttAwardId(s32 i);
-s32  Earnings_GetHoleAwardId(s32 i);
+s32  EarningsManager_GetNumTrophies(void);          // how many trophy balls the last check found
+s32  EarningsManager_GetShotTrophyIndex(s32 i);
+s32  EarningsManager_GetHoleTrophyIndex(s32 i);
+s32  EarningsManager_GetGameTrophyIndex(s32 i);
 u8   EarningsManager_CheckTrackingTigerStats(int PlayerID, TrophyBall_t trophy);
 
 #endif

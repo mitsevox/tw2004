@@ -376,6 +376,7 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 // awards (EarningsManager_CheckTrackingTigerStats); "season" ones count only tournaments played.
 typedef enum TrophyBall_t {
     AWARD_ALL_MEDALS = 12,          // a medal in every Play Now challenge group and a TOUR card
+    AWARD_WORLD_FINAL = 15,         // the ladder's last event won
     AWARD_FULL_PROGRESS = 22,       // given only with the game 100% complete (GM_GetGameProgress)
     AWARD_HOLES_IN_ONE = 23,        // more than 18 holes in one
     AWARD_SEASON_TOP_25 = 24,       // in the top 25 of every tournament of the season
@@ -475,7 +476,7 @@ typedef struct SaveProfile {
                                 //          first SAVE_NUM_GAME_AWARDS count in GM_GetGameProgress, the
                                 //          PGA TOUR and career awards in GM_GetBonusProgress
     REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
-                                //          0, 6, 9, 3 and 13
+                                //          0, 6, 9, 3 and 13 (GM_Earnings_AwardTrophyBall)
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from EarningsManager_CheckEndOfGameAwards; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)

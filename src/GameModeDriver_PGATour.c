@@ -283,7 +283,7 @@ static s32 GameModeDriverPGATour_GetPotentialHoleResult(int playerID) {
     return kGolferHoleResultUnknown;
 }
 
-// The player's prize from the tournament just played, for the cheque shown after it (GameUICommands.c).
+// The player's prize from the tournament just played, for the check shown after it (GameUICommands.c).
 PgaTour_WinInfo* GameModeDriverPGATour_GetWinInfo(void) {
     return &gPgaWinInfo;
 }
@@ -445,7 +445,7 @@ void GameModeDriverPGATour_CheckAdvanceTournament(PlayerNumber_t userID) {
     }
 }
 
-// Notes the player's place and share of the purse as it is split, for the cheque
+// Notes the player's place and share of the purse as it is split, for the check
 // (GameModeDriverPGATour_GetWinInfo). The money itself is paid by GameModeDriverPGATour_EndTournament.
 void GameModeDriverPGATour_AwardMoney(PlayerNumber_t userID, s32 cash) {
     gPgaWinInfo.placed = 1;

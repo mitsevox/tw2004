@@ -68,7 +68,7 @@ void GM_SetModeType(int mode) {
     gpGame->bShowYardage = 1;
     gpGame->bBallHitToggleUI = 1;
     gpGame->bStrokeLimit = 1;
-    gpGame->bPayRoundGoals = 1;
+    gpGame->bPayGameBonus = 1;
     gpGame->bDefaultScorecard = 1;
     gpGame->bDisplayScorecard = 1;
     gpGame->bAIPreshotSetup = 1;

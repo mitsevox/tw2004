@@ -1054,7 +1054,7 @@ typedef struct GameState {
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
     u8   bStrokeLimit;          // 0x272  a hole ends at GM_STROKE_LIMIT strokes
-    u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals
+    u8   bPayGameBonus;         // 0x273  the end of the game pays the game rules (Earnings.c)
                                 //        (EarningsManager_CheckEndOfGameAwards)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)

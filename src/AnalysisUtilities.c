@@ -246,7 +246,7 @@ u8 GameAnalysis_IsPredictedBallRecord(int playerID) {
 }
 
 // Whether the look-ahead ball (Player.estimatedBall) would earn a trophy ball, for the shot or, if it
-// ends in the cup, for the putt. 0 for a CPU player.
+// ends in the cup, for the hole. 0 for a CPU player.
 u8 GameAnalysis_IsPredictedBallTrophy(int playerID) {
     if (PLR_IsAIPlayer(playerID)) {
         return 0;
@@ -339,30 +339,30 @@ u32 GameAnalysis_IsShotForRecord(int playerID) {
 }
 
 // The trophy balls this shot could earn, a bit for each of the first SAVE_NUM_GAME_AWARDS of them.
-// The hole's goals are left out in a playoff.
+// The game rules are left out in a playoff.
 u32 GameAnalysis_IsShotForTrophyBall(int playerID) {
     u32 result = 0;
     u32 trophyIndex;
     int i;
 
     EarningsManager_GetEndOfShotBonus(playerID, NULL, 1);
-    for (i = 0; i < Earnings_GetNumAwards(); i++) {
-        trophyIndex = Earnings_GetShotAwardId(i);
+    for (i = 0; i < EarningsManager_GetNumTrophies(); i++) {
+        trophyIndex = EarningsManager_GetShotTrophyIndex(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
             result |= 1 << trophyIndex;
         }
     }
     EarningsManager_GetEndOfHoleBonus(playerID, 1);
-    for (i = 0; i < Earnings_GetNumAwards(); i++) {
-        trophyIndex = Earnings_GetPuttAwardId(i);
+    for (i = 0; i < EarningsManager_GetNumTrophies(); i++) {
+        trophyIndex = EarningsManager_GetHoleTrophyIndex(i);
         if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
             result |= 1 << trophyIndex;
         }
     }
     if (!gpGame->bInPlayoff) {
         EarningsManager_GetEndOfGameBonus(playerID, 1, 0);
-        for (i = 0; i < Earnings_GetNumAwards(); i++) {
-            trophyIndex = Earnings_GetHoleAwardId(i);
+        for (i = 0; i < EarningsManager_GetNumTrophies(); i++) {
+            trophyIndex = EarningsManager_GetGameTrophyIndex(i);
             if (trophyIndex <= SAVE_NUM_GAME_AWARDS - 1) {
                 result |= 1 << trophyIndex;
             }
@@ -847,7 +847,7 @@ int GameAnalysis_CountTotalHoleScores(int PlayerID, int relativeScore) {
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) <= relativeScore ||
-                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < -3)) {
+                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < RELATIVESCORE_ALBATROSS)) {
                 scorecount++;
             }
         }
@@ -880,7 +880,7 @@ int GameAnalysis_CountStreakHoleScores(int PlayerID, int relativeScore) {
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
             if (gPlayers[PlayerID].strokes[i] - GM_GetHoleIndexPar(i) <= relativeScore ||
-                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < -3)) {
+                (gPlayers[PlayerID].strokes[i] == 1 && relativeScore < RELATIVESCORE_ALBATROSS)) {
                 streak++;
             } else {
                 if (streak > bestStreak) {

@@ -245,7 +245,7 @@ void SpeedGolf_Init(void) {
     gpGame->pfnSetTimer = SpeedGolf_SetHoleTime;
     gpGame->bBallHitToggleUI = 0;
     gpGame->bStrokeLimit = 0;
-    gpGame->bPayRoundGoals = 0;
+    gpGame->bPayGameBonus = 0;
     gpGame->bCharacterPreshotReset = 0;
     gpGame->bGimmesAllowed = 0;
     gpGame->bAllowHoleRestart = 0;

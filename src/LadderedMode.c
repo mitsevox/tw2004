@@ -330,8 +330,9 @@ void GameMode4_WinEvent(void) {
             }
             if (bWorldFinal == 1) {
                 GUI_QueUIMessageMessage(GUI_QUEUE_MOVIE, 0x1A, 0, nProfile);
-                if (GM_Earnings_AwardTrophyBall(0, 15)) {
-                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, 15, gEarningsTable.nLadderDone, nProfile);
+                if (GM_Earnings_AwardTrophyBall(0, AWARD_WORLD_FINAL)) {
+                    GUI_QueUIMessageMessage(GUI_QUEUE_TROPHY, AWARD_WORLD_FINAL,
+                                            gEarningsTable.nLadderDone, nProfile);
                     GM_Earnings_AwardMoney(0, gEarningsTable.nLadderDone, NULL);
                     gPlayers[0].money.trophyBallMoneyThisCourse += gEarningsTable.nLadderDone;
                 }

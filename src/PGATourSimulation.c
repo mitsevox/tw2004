@@ -1803,7 +1803,7 @@ static void CalcBallStriking(int golferID, f32* pVal) {
 // Pays the prize money of one place: cash, the prizes of the rows it fills, is split evenly between the
 // splitNWays entrants who share it, from row splitStart of the score order on. Each share, in whole dollars,
 // is added to its golfer's month, season and career winnings. The player's is also kept for the prize
-// cheque shown after the tournament (GameModeDriverPGATour_AwardMoney).
+// check shown after the tournament (GameModeDriverPGATour_AwardMoney).
 static void SplitWinnings(PlayerNumber_t userID, int cash, int splitStart, int splitNWays) {
     int i;
     s32 splitCash;

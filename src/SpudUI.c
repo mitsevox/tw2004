@@ -136,7 +136,7 @@ static int _CountHoleScores(int playerID, int add) {
     return numCount;
 }
 
-// Holes scored above par + add (1 for double bogeys or worse).
+// Holes scored above par + add (RELATIVESCORE_BOGEY for double bogeys or worse).
 static int _CountOverHoleScores(int playerID, int add) {
     int i;
     int numCount = 0;
@@ -233,22 +233,22 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
         returnVal = gPlayers[PlayerID].longestputt;
         break;
     case GUI_SPUD_PARS:
-        returnVal = _CountHoleScores(PlayerID, 0);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_PAR);
         break;
     case GUI_SPUD_BIRDIES:
-        returnVal = _CountHoleScores(PlayerID, -1);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_BIRDIE);
         break;
     case GUI_SPUD_EAGLES:
-        returnVal = _CountHoleScores(PlayerID, -2);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_EAGLE);
         break;
     case GUI_SPUD_ALBATROSSES:
-        returnVal = _CountHoleScores(PlayerID, -3);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_ALBATROSS);
         break;
     case GUI_SPUD_BOGEYS:
-        returnVal = _CountHoleScores(PlayerID, 1);
+        returnVal = _CountHoleScores(PlayerID, RELATIVESCORE_BOGEY);
         break;
     case GUI_SPUD_DOUBLE_BOGEYS:
-        returnVal = _CountOverHoleScores(PlayerID, 1);
+        returnVal = _CountOverHoleScores(PlayerID, RELATIVESCORE_BOGEY);
         break;
     }
     return returnVal;
