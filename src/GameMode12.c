@@ -99,7 +99,7 @@ static void GameMode12_BallLanded(int nPlayer) {
         if (!GameMode12_IsSurfaceUsedUp(&nPoints, nHits)) {
             RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
                     ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
-                    gPlayers[nPlayer].ball.vPrev, &fScreenX, &fScreenY, NULL);
+                    gPlayers[nPlayer].ball.lastLocation, &fScreenX, &fScreenY, NULL);
             RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                                       &fScreenX, &fScreenY);
             if (nMultiplier > gPlayers[nPlayer].shotmultiplier) {
@@ -174,7 +174,7 @@ static s32 GameMode12_BallHitSurface(int nPlayer) {
     s32 nPoints;
     s32 nMeterPoints;
     s32 nMultiplier;
-    pSurface = PLAYER(nPlayer)->ball.pHitSurface;
+    pSurface = PLAYER(nPlayer)->ball.pLastCollisionSurface;
     gGameMode12Surface = -1;
     if (pSurface) {
         gGameMode12Surface = pSurface - gSurfaceTypes;

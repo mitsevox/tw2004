@@ -67,7 +67,7 @@ typedef enum CollisionEffect_t {
 
 // A row of gSurfaceTypes (0x44 bytes): how a ball behaves on one kind of ground.
 typedef struct TGD_MaterialInfo {
-    f32  impactV;               // 0x00  launch: share of the speed kept; + the ball's fLieModifier
+    f32  impactV;               // 0x00  launch: share of the speed kept; + the ball's lieModifier
                                 //       (Physics_GetLiePowerPercentage)
     f32  impactV_Modifier;      // 0x04  lie: size of the random lie quality (Physics_SetLie)
     f32  impactSpin;            // 0x08  launch: spin factor

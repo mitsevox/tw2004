@@ -64,30 +64,30 @@ static u8 CTIP_CheckWithWindTrigger(int nPlayer) {
 }
 
 // The lie keeps less than 75% of the shot's power. At RECOVERY 100 that is the lie as it was drawn
-// (fLieModifier), at 0 the best its surface can give, in between a mix of the two.
+// (lieModifier), at 0 the best its surface can give, in between a mix of the two.
 static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
     f32 fPower;
     f32 fSpread;
 
-    fPower = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV +
-                       0.01f * (gPlayers[nPlayer].ball.fLieModifier *
+    fPower = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.surfaceID].impactV +
+                       0.01f * (gPlayers[nPlayer].ball.lieModifier *
                                 PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
-    fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV_Modifier *
+    fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.surfaceID].impactV_Modifier *
               (100.0f - PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
     return fPower + fSpread < 75.0f;
 }
 
 static u8 CTIP_CheckRoughLieTrigger(int nPlayer) {
-    if (gPlayers[nPlayer].ball.nLie == LIE_ROUGH_HIGH_e || gPlayers[nPlayer].ball.nLie == LIE_ROUGH_e ||
-        gPlayers[nPlayer].ball.nLie == LIE_THICK_ROUGH_e) {
+    if (gPlayers[nPlayer].ball.lie == LIE_ROUGH_HIGH_e || gPlayers[nPlayer].ball.lie == LIE_ROUGH_e ||
+        gPlayers[nPlayer].ball.lie == LIE_THICK_ROUGH_e) {
         return 1;
     }
     return 0;
 }
 
 static u8 CTIP_CheckSandLieTrigger(int nPlayer) {
-    if (gPlayers[nPlayer].ball.nLie == LIE_SAND_HIGH_e || gPlayers[nPlayer].ball.nLie == LIE_SAND_MEDIUM_e ||
-        gPlayers[nPlayer].ball.nLie == LIE_SAND_DEEP_e) {
+    if (gPlayers[nPlayer].ball.lie == LIE_SAND_HIGH_e || gPlayers[nPlayer].ball.lie == LIE_SAND_MEDIUM_e ||
+        gPlayers[nPlayer].ball.lie == LIE_SAND_DEEP_e) {
         return 1;
     }
     return 0;

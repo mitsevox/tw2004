@@ -105,7 +105,7 @@ void GolfCamera_InitShotSetupCamera(CameraController_t* pCameraController, int e
     pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
     pCameraController->script.bFairwayFix = 0;
     gpGolfCamManager->fUnread = 0.0f;
-    startLie = gPlayers[ePlayerID].ball.nLie;
+    startLie = gPlayers[ePlayerID].ball.lie;
     sequence = pCameraController->pSequence;
     if (sequence != NULL && sequence->nStateType == CAMSTATE_PRE_SHOT && sequence->pNext != sequence
         && sequence->pNext != NULL && sequence->pNext->nStateType == CAMSTATE_SHOT_SETUP) {
@@ -970,7 +970,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(CameraController_t* pCameraController,
                     * (1.0f - gSpeedGolfRunCamEyeHeight[ePlayerID]);
             CamScript_KeepAboveGround(ePlayerID, pCameraOrigin, origCamPos, 1, NULL, &actualTerrainHeight,
                                       NULL, gpCamTuning->fGroundClearance);
-            pSurface = Ter_GetSupportingWorldMaterial(gPlayers[ePlayerID].ball.pCourse, pCameraOrigin);
+            pSurface = Ter_GetSupportingWorldMaterial(gPlayers[ePlayerID].ball.pTerrainData, pCameraOrigin);
             if (pSurface != NULL) {
                 uLieClass = pSurface->lieID;
             } else {
@@ -1104,10 +1104,10 @@ void GolfCamera_InitGreenCamera(CameraController_t* pCameraController, int ePlay
         }
         LLMath_Add3(pCameraOrigin, xLook, xLook);
         LLMath_CopyVec(xLook, pCameraController->vGreenStartLook);
-        LLMath_CopyVec(gPlayers[ePlayerID].ball.vPos, pCameraController->script.vCamPos);
+        LLMath_CopyVec(gPlayers[ePlayerID].ball.location, pCameraController->script.vCamPos);
         LLMath_CopyVec(&pTerrainGameData->pin[currentCup].x, pCameraController->script.vNextCamPos);
         pCameraController->customShot.fMaxHeight = 1.0f;
-        pCameraController->customShot.fMinHeight = gPlayers[ePlayerID].ball.vPos[1];
+        pCameraController->customShot.fMinHeight = gPlayers[ePlayerID].ball.location[1];
         pCameraController->script.pShot = NULL;
         pCameraController->script.pNextShot = NULL;
         CA_vSetCameraFieldOfView(
@@ -1298,7 +1298,7 @@ void GolfCamera_ProcessGreenRollCamera(CameraController_t* pCameraController, in
             fStartDist = gpCamTuning->fGreenRollDist;
         }
         if (pCameraController->script.fCamTime < fMoveTime) {
-            LLMath_Subtract3(gPlayers[ePlayerID].estimatedBall.vPos, &pTerrainGameData->pin[currentCup].x,
+            LLMath_Subtract3(gPlayers[ePlayerID].estimatedBall.location, &pTerrainGameData->pin[currentCup].x,
                              cupToBall);
             cupToBall[1] = 0.0f;
             if (cupToBall[0] != 0.0f || cupToBall[1] != 0.0f || cupToBall[2] != 0.0f) {
@@ -1306,11 +1306,11 @@ void GolfCamera_ProcessGreenRollCamera(CameraController_t* pCameraController, in
             }
             fMoveLeft = 1.0f - pCameraController->script.fCamTime / fMoveTime;
             LLMath_Scale3(fStartDist * (fMoveLeft * fMoveLeft), cupToBall, cupToBall);
-            LLMath_Add3(cupToBall, gPlayers[ePlayerID].estimatedBall.vPos, pCameraOrigin);
+            LLMath_Add3(cupToBall, gPlayers[ePlayerID].estimatedBall.location, pCameraOrigin);
         } else {
-            vec4flt_Copy3(gPlayers[ePlayerID].estimatedBall.vPos, pCameraOrigin);
+            vec4flt_Copy3(gPlayers[ePlayerID].estimatedBall.location, pCameraOrigin);
         }
-        pCameraOrigin[1] = gpCamTuning->fGreenRollHeight + gPlayers[ePlayerID].estimatedBall.vPos[1];
+        pCameraOrigin[1] = gpCamTuning->fGreenRollHeight + gPlayers[ePlayerID].estimatedBall.location[1];
         CamScript_Fade(&pCameraController->script, gSession.fFrameTime);
         pCameraController->script.fFadeTime += gSession.fFrameTime;
         pCameraController->script.fCamTime += gSession.fFrameTime;
@@ -1447,7 +1447,7 @@ void GolfCamera_InitPreShotCamera(CameraController_t* pCameraController, int ePl
     f32 timeTriggerTime = 0.0f;
     gpGolfCamManager->fUnread = 0.0f;
     pCameraController->script.bFairwayFix = 0;
-    startLie = gPlayers[ePlayerID].ball.nLie;
+    startLie = gPlayers[ePlayerID].ball.lie;
     pCameraController->pSequence = NULL;
     preShotCam =
             StaticCam_ChooseScript(ePlayerID, STATICCAM_EVENT_PRE_SHOT, 0, pCameraController->script.pShot);
@@ -1568,7 +1568,7 @@ void GolfCamera_InitSwingCamera(CameraController_t* pCameraController, int ePlay
     pCameraController->nSpecialSwingType = SPECIALSWING_NONE;
     gpGolfCamManager->bHeartBeatCam = 0;
     gpGolfCamManager->bShutterCam = 0;
-    startLie = gPlayers[ePlayerID].ball.nLie;
+    startLie = gPlayers[ePlayerID].ball.lie;
     if (pCameraController->pSwingSequence != NULL && !gSession.bReplay) {
         pCameraController->pSequence = pCameraController->pSwingSequence;
     } else if (pCameraController->pSequence != NULL
@@ -2067,15 +2067,16 @@ void GolfCamera_InitBallFlightCamera(CameraController_t* pCameraController, int 
     pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
     pCameraController->script.bFairwayFix = 0;
-    startLie = gPlayers[ePlayerID].ball.nLie;
-    if (gSession.bReplay && gPlayers[ePlayerID].estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e) {
+    startLie = gPlayers[ePlayerID].ball.lie;
+    if (gSession.bReplay && gPlayers[ePlayerID].estimatedBall.state == PHYSICS_BALLSTATE_BallDead_e) {
         // a replay whose look-ahead ball has stopped: that ball's surface and distance
-        if (gPlayers[ePlayerID].estimatedBall.nSurface >= 0) {
-            endLie = gSurfaceTypes[gPlayers[ePlayerID].estimatedBall.nSurface].lieID;
+        if (gPlayers[ePlayerID].estimatedBall.surfaceID >= 0) {
+            endLie = gSurfaceTypes[gPlayers[ePlayerID].estimatedBall.surfaceID].lieID;
         } else {
             endLie = SURFCLASS_OTHER_e;
         }
-        LLMath_Subtract3(gPlayers[ePlayerID].estimatedBall.vPos, gPlayers[ePlayerID].ball.vStart, shotPath);
+        LLMath_Subtract3(gPlayers[ePlayerID].estimatedBall.location,
+                         gPlayers[ePlayerID].ball.initialShotPosition, shotPath);
         shotDist = Math_Sqrt(LLMath_LengthSquared3(shotPath));
     } else {
         shotDist = EXPERT_PlrClubDistance(ePlayerID, gPlayers[ePlayerID].type, gPlayers[ePlayerID].club);
@@ -2228,8 +2229,8 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pCameraController, i
                 newLink =
                         StaticCam_ChooseScript(ePlayerID, STATICCAM_EVENT_PUTT, 0,
                                                pCameraController->script.pShot);
-            } else if (gPlayers[ePlayerID].ball.nState == PHYSICS_BALLSTATE_BallFlying_e) {
-                if (gPlayers[ePlayerID].ball.nCollideCount > 0) {
+            } else if (gPlayers[ePlayerID].ball.state == PHYSICS_BALLSTATE_BallFlying_e) {
+                if (gPlayers[ePlayerID].ball.collideCount > 0) {
                     newLink =
                             StaticCam_ChooseScript(ePlayerID, STATICCAM_EVENT_BALL_BOUNCED, 0,
                                                    pCameraController->script.pShot);
@@ -2406,9 +2407,9 @@ void GolfCamera_InitPostShotCamera(CameraController_t* pCameraController, int eP
     }
     pCameraController->script.nModeState = 0;
     if ((pCameraController->script.nRequestedEvent != CAMEVENT_WATER
-         && gPlayers[ePlayerID].ball.nLie != LIE_SAND_HIGH_e
-         && gPlayers[ePlayerID].ball.nLie != LIE_SAND_MEDIUM_e
-         && gPlayers[ePlayerID].ball.nLie != LIE_SAND_DEEP_e)
+         && gPlayers[ePlayerID].ball.lie != LIE_SAND_HIGH_e
+         && gPlayers[ePlayerID].ball.lie != LIE_SAND_MEDIUM_e
+         && gPlayers[ePlayerID].ball.lie != LIE_SAND_DEEP_e)
         || pCameraController->script.fCamTime >= gpCamTuning->fPostShotSandWait) {
         if (GolfCamera_ShowPostShotAnimations(pCameraController)) {
             GolfCamera_ChooseReactionCam(pCameraController, ePlayerID, STATICCAM_EVENT_POST_SHOT);
@@ -2473,7 +2474,7 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pCameraController, int
     }
     if (pCameraController->script.bFairwayFix
         && CamScript_DoesScriptTrackBall(pCameraController->script.pShot)) {
-        LLMath_Subtract3(pCameraOrigin, gPlayers[ePlayerID].ball.vPos, camToBall);
+        LLMath_Subtract3(pCameraOrigin, gPlayers[ePlayerID].ball.location, camToBall);
         camToBall[1] = 0.0f;
         offset = (f32)Math_Sqrt(LLMath_LengthSquared3(camToBall)) / 30.0f;
         offset = (offset < 0.5f) ? 0.5f : ((offset > 5.0f) ? 5.0f : offset);
@@ -3043,8 +3044,8 @@ int GolfCamera_NumCompletedReplayCams(CameraController_t* pCameraController) {
 // down. The slope is the height over the x distance alone, and with no x distance the answer is no.
 static u8 GolfCamera_SteepSlopeCamCheckSlope(CameraController_t* pCameraController, int ePlayerID,
                                              f32 inclineSlope, f32 declineSlope) {
-    f32 dx = gPlayers[ePlayerID].targetPos[0] - gPlayers[ePlayerID].ball.vPos[0];
-    f32 dy = gPlayers[ePlayerID].targetPos[1] - gPlayers[ePlayerID].ball.vPos[1];
+    f32 dx = gPlayers[ePlayerID].targetPos[0] - gPlayers[ePlayerID].ball.location[0];
+    f32 dy = gPlayers[ePlayerID].targetPos[1] - gPlayers[ePlayerID].ball.location[1];
     f32 slope;
     if (fabs(dx) < 1e-6f) {
         return 0;
@@ -3068,7 +3069,7 @@ static u8 GolfCamera_SteepSlopeCamCheckCollision(CameraController_t* pCameraCont
     f32 surfaceNormal[4];
     const TGD_MaterialInfo* pSurfaceInfo;
     TGD_ObjectInstanceInfo* pSurfaceObject;
-    return Ter_CheckForGroundCollision(gPlayers[ePlayerID].ball.pCourse, pCameraController->vOrigin,
+    return Ter_CheckForGroundCollision(gPlayers[ePlayerID].ball.pTerrainData, pCameraController->vOrigin,
                                        gPlayers[ePlayerID].targetPos, collisionPoint, surfaceNormal,
                                        &pSurfaceInfo, &pSurfaceObject);
 }
@@ -3123,7 +3124,7 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pCameraCo
     int nMaxTries;
     int maxIter;
     u8 lookingUp;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     int iter;
     u8 done;
     u8 almostDone;
@@ -3144,9 +3145,9 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pCameraCo
         nMaxTries = gSteepSlopeCamLastTries;
     }
     maxIter = (nMaxTries > 2) ? nMaxTries : 2;
-    offsetPlayerPos[0] = gpCamTuning->fSteepSlopeOffsetX + gPlayers[ePlayerID].ball.vPos[0];
-    offsetPlayerPos[1] = gpCamTuning->fSteepSlopeHeight + gPlayers[ePlayerID].ball.vPos[1];
-    offsetPlayerPos[2] = gPlayers[ePlayerID].ball.vPos[2];
+    offsetPlayerPos[0] = gpCamTuning->fSteepSlopeOffsetX + gPlayers[ePlayerID].ball.location[0];
+    offsetPlayerPos[1] = gpCamTuning->fSteepSlopeHeight + gPlayers[ePlayerID].ball.location[1];
+    offsetPlayerPos[2] = gPlayers[ePlayerID].ball.location[2];
     offsetPlayerPos[3] = 0.0f;
     LLMath_Subtract3(targetPos, offsetPlayerPos, lookVect);
     if (lookVect[0] != 0.0f || lookVect[1] != 0.0f || lookVect[2] != 0.0f) {
@@ -3169,7 +3170,7 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pCameraCo
     done = 0;
     almostDone = 0;
     while (!done && iter < maxIter) {
-        camPos[1] = (pBall->vPos[1] + 0.1f <= camPos[1]) ? camPos[1] : pBall->vPos[1] + 0.1f;
+        camPos[1] = (pBall->location[1] + 0.1f <= camPos[1]) ? camPos[1] : pBall->location[1] + 0.1f;
         LLMath_CopyVec3(pCameraController->vOrigin, prevCamPos);
         LLMath_CopyVec3(pCameraController->vLookPoint, prevTarget);
         LLMath_CopyVec3(camPos, pCameraController->vOrigin);
@@ -3177,8 +3178,8 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pCameraCo
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateRenderCtxTransformationMatrices(RC_spGetCurrentRenderCtx());
         gotCollision =
-                Ter_CheckForGroundCollision(pBall->pCourse, camPos, targetPos, collisionPoint, surfaceNormal,
-                                            &pSurfaceInfo, &pSurfaceObject);
+                Ter_CheckForGroundCollision(pBall->pTerrainData, camPos, targetPos, collisionPoint,
+                                            surfaceNormal, &pSurfaceInfo, &pSurfaceObject);
         CameraController_BallIsOnScreen(ePlayerID);
         if (gotCollision || almostDone) {
             distBack += gpCamTuning->fSteepSlopeBackStep;
@@ -3809,15 +3810,16 @@ static void GolfCamera_ChooseReactionCam(CameraController_t* pCameraController, 
     f32 speed = 100.0f;
     int timeTrigger = CAMEVENT_NONE;
     f32 timeTriggerTime = 0.0f;
-    int startLie = gPlayers[ePlayerID].ball.nLie;
+    int startLie = gPlayers[ePlayerID].ball.lie;
     int endLie;
     f32 shotDist;
-    if (gPlayers[ePlayerID].ball.nSurface >= 0) {
-        endLie = gSurfaceTypes[gPlayers[ePlayerID].estimatedBall.nSurface].lieID;
+    if (gPlayers[ePlayerID].ball.surfaceID >= 0) {
+        endLie = gSurfaceTypes[gPlayers[ePlayerID].estimatedBall.surfaceID].lieID;
     } else {
         endLie = SURFCLASS_OTHER_e;
     }
-    LLMath_Subtract3(gPlayers[ePlayerID].estimatedBall.vPos, gPlayers[ePlayerID].ball.vStart, shotPath);
+    LLMath_Subtract3(gPlayers[ePlayerID].estimatedBall.location,
+                     gPlayers[ePlayerID].ball.initialShotPosition, shotPath);
     shotPath[1] = 0.0f;
     shotDist = Math_Sqrt(LLMath_LengthSquared3(shotPath));
     if (!DynamicCam_ChoosePairedSequenceOrCamera(ePlayerID, 1, &pairedSeq, &newLink) && newLink == NULL) {
@@ -3945,13 +3947,13 @@ void GolfCamera_ChooseSpecialSwing(CameraController_t* pCameraController, int eP
     f32 shotPower;
     pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
-        if (ePlayerID == 0 && gPlayers[ePlayerID].ball.nLie == LIE_TEE_e) {
+        if (ePlayerID == 0 && gPlayers[ePlayerID].ball.lie == LIE_TEE_e) {
             pCameraController->nSpecialSwingType = SPECIALSWING_3_SWINGS;
             SW_KillVibration(ePlayerID);
             Gaud_InitSpecialShot(ePlayerID);
             return;
         }
-        if (ePlayerID == 1 && gPlayers[ePlayerID].ball.nLie == LIE_TEE_e) {
+        if (ePlayerID == 1 && gPlayers[ePlayerID].ball.lie == LIE_TEE_e) {
             pCameraController->nSpecialSwingType = SPECIALSWING_SUPER_SWING;
             SW_KillVibration(ePlayerID);
             Gaud_InitSpecialShot(ePlayerID);
@@ -3972,11 +3974,11 @@ void GolfCamera_ChooseSpecialSwing(CameraController_t* pCameraController, int eP
         useSpecialSwing = 0;
     } else if (!gpGame->bAllowSpecialSwings) {
         useSpecialSwing = 0;
-    } else if (gPlayers[ePlayerID].ball.nLie != LIE_TEE_e && gPlayers[ePlayerID].club > CLUB_7WOOD_e) {
+    } else if (gPlayers[ePlayerID].ball.lie != LIE_TEE_e && gPlayers[ePlayerID].club > CLUB_7WOOD_e) {
         useSpecialSwing = 0;
-    } else if (gPlayers[ePlayerID].ball.nLie == LIE_SAND_HIGH_e
-               || gPlayers[ePlayerID].ball.nLie == LIE_SAND_MEDIUM_e
-               || gPlayers[ePlayerID].ball.nLie == LIE_SAND_DEEP_e) {
+    } else if (gPlayers[ePlayerID].ball.lie == LIE_SAND_HIGH_e
+               || gPlayers[ePlayerID].ball.lie == LIE_SAND_MEDIUM_e
+               || gPlayers[ePlayerID].ball.lie == LIE_SAND_DEEP_e) {
         useSpecialSwing = 0;
     } else if (gPlayers[ePlayerID].type != SHOT_TYPE_DRIVE_e) {
         useSpecialSwing = 0;
@@ -4019,7 +4021,7 @@ void GolfCamera_ChooseSpecialSwing(CameraController_t* pCameraController, int eP
             }
         }
         if (pCameraController->nSpecialSwingType == SPECIALSWING_SUPER_SWING
-            && (gPlayers[ePlayerID].ball.nLie != LIE_TEE_e || !driverOrWood)) {
+            && (gPlayers[ePlayerID].ball.lie != LIE_TEE_e || !driverOrWood)) {
             pCameraController->nSpecialSwingType = SPECIALSWING_MATRIX;
             gpGolfCamManager->nNextSpecialSwing[ePlayerID] = SPECIALSWING_3_SWINGS;
         }
@@ -4347,7 +4349,7 @@ u8 GolfCamera_IsBallFlightPaused(CameraController_t* pCameraController, int ePla
         return 0;
     }
     LLMath_Subtract3(pCameraController->vLookPoint, pCameraController->vOrigin, cameraToTarget);
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, pCameraController->vOrigin, cameraToBall);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, pCameraController->vOrigin, cameraToBall);
     cameraToTarget[1] = 0.0f;
     cameraToBall[1] = 0.0f;
     if (cameraToTarget[0] != 0.0f || cameraToTarget[1] != 0.0f || cameraToTarget[2] != 0.0f) {

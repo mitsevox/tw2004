@@ -2535,7 +2535,7 @@ void Character_AlignShotWithTarget(int PlayerID, u8 resetPos, u8 initIK) {
 }
 
 static inline f32* Player_GetBallPos(int PlayerID) {
-    return gPlayers[PlayerID].ball.vPos;
+    return gPlayers[PlayerID].ball.location;
 }
 
 // Puts the golfer at its player's ball, facing the target. With CHARACTER_INIT_IK it then takes its stance:
@@ -2633,7 +2633,7 @@ static void Character_SetupForShot(TCharacter* pCharacter) {
         dy = pCharacter->pSkeleton->pBones[SKEL_BONE_ORIGIN].vLocalPos[1] - y;
         SKEL_TranslateIKChainY(pCharacter->pSkeleton, &pCharacter->pSkeleton->pIKSkeleton->pChains[0], dy);
         SKEL_TranslateIKChainY(pCharacter->pSkeleton, &pCharacter->pSkeleton->pIKSkeleton->pChains[1], dy);
-        LLMath_Add(gPlayers[pCharacter->nPlayer].ball.vPos, dX, targetPos);
+        LLMath_Add(gPlayers[pCharacter->nPlayer].ball.location, dX, targetPos);
         LLMath_Add(targetPos, dZ, targetPos);
         targetPos[1] += gClubStanceOffsets[pCharacter->nClubClass][1];
         SKEL_InitIKSkeleton(pCharacter, targetPos, resetPos);

@@ -114,9 +114,9 @@ s32 GameModeStroke_GetHonors(int ignore) {
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (i != ignore && !PLR_HoledOut(i) && !PLAYER(i)->playercut &&
-            PLAYER(i)->ball.nLie != LIE_GREEN_e) {
-            x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-            y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+            PLAYER(i)->ball.lie != LIE_GREEN_e) {
+            x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+            y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
             dist = Math_Sqrt(x * x + y * y);
             if (dist > farthestDist) {
                 farthestDist = dist;
@@ -129,8 +129,8 @@ s32 GameModeStroke_GetHonors(int ignore) {
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i != ignore && !PLR_HoledOut(i) && !PLAYER(i)->playercut) {
-                x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-                y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+                x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+                y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
                 if (dist > farthestDist) {
                     farthestDist = dist;

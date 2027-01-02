@@ -114,17 +114,17 @@ void REPLAY_GetSpin(int nPlayer, f32* forwardSpin, f32* sideSpin) {
 // the replay on. The player keeps estimatedBall and how the golfer reacted (replayFlags,
 // timedReactionDist), which the replay repeats.
 void REPLAY_Play(int nPlayer) {
-    Ball ballCopy;
+    PhysicsBall_t ballCopy;
     u32 oldReplayFlags;
     f32 oldReactionDist;
 
     if (gReplayData.bShotSaved) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        Mem_cpy(&ballCopy, &gPlayers[nPlayer].estimatedBall, sizeof(Ball));
+        Mem_cpy(&ballCopy, &gPlayers[nPlayer].estimatedBall, sizeof(PhysicsBall_t));
         oldReplayFlags = gPlayers[nPlayer].replayFlags;
         oldReactionDist = gPlayers[nPlayer].timedReactionDist;
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
-        Mem_cpy(&gPlayers[nPlayer].estimatedBall, &ballCopy, sizeof(Ball));
+        Mem_cpy(&gPlayers[nPlayer].estimatedBall, &ballCopy, sizeof(PhysicsBall_t));
         gPlayers[nPlayer].replayFlags = oldReplayFlags;
         gPlayers[nPlayer].timedReactionDist = oldReactionDist;
         gPlayers[nPlayer].replayFlags |= REPLAYFLAG_REPLAYING;

@@ -31,7 +31,8 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { COURSE_WALLABY_CREEK, 18, 2 },
 };
 
-// The sound of the club hitting the ball: its variation set by Player.club, its variation by Ball.nLie.
+// The sound of the club hitting the ball: its variation set by the club, its variation by
+// the ball's lie.
 const u8 gClubHitSoundSets[CLUB_MAX_e] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
 };
@@ -95,7 +96,8 @@ u8 gbScoreCardSoundOff;                 // Gaud_OnScoreCard has switched the sou
 u8 gbHoleSoundOver;                     // the hole is over: the ambience is not started again
 u8 gbRepickStream;                      // Gaud_Monitor is to pick what streams again
 u8 gbGameSoundPaused;
-u8 gbFirstFrameDue;                     // the next Gaud_Monitor is the front end's or the hole's first
+u8 gbFirstFrameDue;                     // the next Gaud_Monitor runs FirstFrameInit: set at start-up, and as
+                                        // the front end or a hole is set up
 u8 gbMonitorRunning;                    // FirstFrameInit has run since the last Gaud_ExitFE or ExitHole
 u8 gbSoundOptionsApplied;               // the volume options were handed over once
 
@@ -119,10 +121,10 @@ static void Gaud_InitRainSound(f32 intensity);
 static void Gaud_ExitRainSound(void);
 static u8   Gaud_GetAmbientStmStatus(void);
 
-// The first frame of a hole or of the front end (Gaud_Monitor). On a hole it starts the course's sounds:
-// the crowd's idle murmur (crowd reaction 0), the wind and the trees by the wind option, the rain
-// when it rains, and the flag at the pin, flapping by the wind option too. Then it lets Gaud_Monitor do
-// the rest of its work.
+// The first frame of the start-up screens, of the front end or of a hole (Gaud_Monitor). On a hole it
+// starts the course's sounds: the crowd's idle murmur (crowd reaction 0), the wind and the trees by the wind
+// option, the rain when it rains, and the flag at the pin, flapping by the wind option too. Then it lets
+// Gaud_Monitor do the rest of its work.
 static void FirstFrameInit(void) {
     u8 windlevel;
 
@@ -137,7 +139,7 @@ static void FirstFrameInit(void) {
             Gaud_InitRainSound(Weather_GetRainStrength());
         }
         gFlagEmitter = Aud_EmiAdd(9, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_WORLD, NULL);
-        Aud_EmiSet3DPos(gFlagEmitter, &gPlayers[0].ball.pCourse->pin[Game_CurrentPinSet()].x, NULL, 0);
+        Aud_EmiSet3DPos(gFlagEmitter, &gPlayers[0].ball.pTerrainData->pin[Game_CurrentPinSet()].x, NULL, 0);
         Aud_EmiSetTrackVarRangeTmpl(9, 0, windlevel);
     }
     gbMonitorRunning = 1;
@@ -497,9 +499,9 @@ void Gaud_Cycle(void) {
     }
 }
 
-// Once a frame from the main loop, in the front end too: FirstFrameInit on the first; then picks what
-// streams again when asked (after a pause), and updates the crowd's build-up, the music's volume under
-// commentary and the streams.
+// Once a frame from the main loop, in the start-up screens and the front end too: FirstFrameInit on the
+// first; then picks what streams again when asked (after a pause), and updates the crowd's build-up, the
+// music's volume under commentary and the streams.
 void Gaud_Monitor(void) {
     if (gbFirstFrameDue) {
         gbFirstFrameDue = 0;
@@ -651,7 +653,7 @@ void Gaud_InitHole(void) {
         ps->nSwingEmitter = Aud_EmiAdd(1, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
         Aud_EmiSet3DPos(ps->nSwingEmitter, plr->Pos, NULL, 0);
         ps->nBallEmitter = Aud_EmiAdd(2, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
-        Aud_EmiSet3DPos(ps->nBallEmitter, plr->ball.vPos, NULL, 0);
+        Aud_EmiSet3DPos(ps->nBallEmitter, plr->ball.location, NULL, 0);
         Aud_EmiSetTrackStatus(ps->nBallEmitter, 0, 1);
         ps->nEffectsEmitterLeft = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW,
                                              HeartBeatLoopCallback);
@@ -960,13 +962,13 @@ void Gaud_SwingBallHit(u8 playerID) {
     } else {
         Aud_EmiSetTrackAttenuation(emidswing, 1, 1.0f);
     }
-    Aud_EmiSet3DPos(emidswing, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emidswing, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackVarRange(emidswing, 1, gClubHitSoundSets[plr->club]);
     if ((gameMode == GM_LongDrive_mode || gameMode == GM_LongDriveRace_mode)
         && SW_vGetNonPowerAttributeAffectedShotPower(playerID) > 1.0f) {
         Aud_EmiSetTrackVariation(emidswing, 1, 5);
     } else {
-        Aud_EmiSetTrackVariation(emidswing, 1, gLieHitSoundVariations[plr->ball.nLie]);
+        Aud_EmiSetTrackVariation(emidswing, 1, gLieHitSoundVariations[plr->ball.lie]);
     }
     Aud_EmiSetTrackStatus(emidswing, 1, 1);
     if (playcrowdonhit && gHeldCrowdReaction != CROWD_REACTION_NONE) {
@@ -995,15 +997,15 @@ void Gaud_BallBounce(u8 playerID) {
     u8 emid;
 
     plr = &gPlayers[playerID];
-    psurf = plr->ball.pHitSurface;
+    psurf = plr->ball.pLastCollisionSurface;
     ps = &gPlayerSounds[plr->viewControllerID[0]];
     thistime = TI_sReadCounter(TI_COUNTER_GAME);
     elapsedTime = TI_fConvertTimeDifToSeconds(thistime, ps->tLast);
     ps->tLast = thistime;
-    if ((plr->ball.nCollideCount == 0
-         || (plr->ball.nCollideCount > 0 && elapsedTime >= 0.2f))
+    if ((plr->ball.collideCount == 0
+         || (plr->ball.collideCount > 0 && elapsedTime >= 0.2f))
         && psurf != NULL) {
-        fSpeed = plr->ball.fSpeed;
+        fSpeed = plr->ball.speed;
         if (fSpeed < 0.0f) {
             fSpeed = -fSpeed;
         }
@@ -1016,7 +1018,7 @@ void Gaud_BallBounce(u8 playerID) {
                 if (attn > 2.0f) {
                     attn = 2.0f;
                 }
-                Aud_EmiAliasSet3DPos(EMI_ALIAS_SKILLZ_HOLE3, plr->ball.vPos, NULL, 0);
+                Aud_EmiAliasSet3DPos(EMI_ALIAS_SKILLZ_HOLE3, plr->ball.location, NULL, 0);
                 Aud_EmiAliasSetTrackStep(EMI_ALIAS_SKILLZ_HOLE3, 0, psurf->uiSwingSoundID - 1,
                                          AUD_STEP_ALWAYS);
                 Aud_EmiAliasSetTrackAttenuation(EMI_ALIAS_SKILLZ_HOLE3, 0, attn);
@@ -1028,7 +1030,7 @@ void Gaud_BallBounce(u8 playerID) {
                 if (attn > 1.0f) {
                     attn = 1.0f;
                 }
-                Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+                Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
                 Aud_EmiSetTrackStep(emid, 0, psurf->soundID, AUD_STEP_ALWAYS);
                 Aud_EmiSetTrackAttenuation(emid, 0, attn);
             }
@@ -1056,7 +1058,7 @@ void Gaud_BallInCup(u8 playerID) {
 
     plr = &gPlayers[playerID];
     emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackAttenuation(emid, 0, 2.0f);
     which = Misc_RandFunc(RANDOM_AUDIO) & 1;
     Aud_EmiSetTrackStep(emid, 0, which == 0 ? 26 : 28, AUD_STEP_ALWAYS);
@@ -1070,7 +1072,7 @@ void Gaud_BallHitPole(u8 playerID) {
 
     plr = &gPlayers[playerID];
     emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackAttenuation(emid, 0, 1.0f);
     Aud_EmiSetTrackStep(emid, 0, 23, AUD_STEP_ALWAYS);
 }
@@ -1082,7 +1084,7 @@ void Gaud_BallHitMetalTarget(u8 playerID) {
 
     plr = &gPlayers[playerID];
     emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackAttenuation(emid, 0, 1.0f);
     Aud_EmiSetTrackStep(emid, 0, 23, AUD_STEP_ALWAYS);
 }
@@ -1106,7 +1108,7 @@ void Gaud_CameraShake(u8 playerID, u8 filter) {
     }
 }
 
-// The UI's text-fall sound (UI command 160): the camera-shake sound, on view 0's effects pair.
+// The UI's text-fall sound (message 160): the camera-shake sound, on view 0's effects pair.
 void Gaud_TextFall(void) {
     u8 emidL;
     u8 emidR;
@@ -1490,7 +1492,7 @@ void Gaud_ExitCrowdReactionSound(void) {
     }
 }
 
-// The UI asks for a quick cheer (UI commands 114 and 158): crowd reaction 2 at once, in a mode with a crowd.
+// The UI asks for a quick cheer (messages 114 and 158): crowd reaction 2 at once, in a mode with a crowd.
 // It is never held back, and the crowd's build-ups go on.
 void Gaud_FireQuickCheer(void) {
     if (gbCrowdInMode) {
@@ -1621,7 +1623,7 @@ void Gaud_Pause(u8 on) {
     }
 }
 
-// Plays one of the in-game UI's sounds: step sndID of the UI sound emitter's track 0. UI command 106 passes
+// Plays one of the in-game UI's sounds: step sndID of the UI sound emitter's track 0. Message 106 passes
 // nUnused as it gets it.
 void Gaud_PlayGameUISound(u8 nUnused, int sndID) {
     Aud_EmiSetTrackStep(gUISoundEmitter, 0, sndID, AUD_STEP_ALWAYS);

@@ -82,7 +82,7 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
     }
     switch (situation) {
     case SITDEV_EVENT_HIT_TREE:
-        if (gPlayers[PlayerID].ball.nCollideCount > 0) {
+        if (gPlayers[PlayerID].ball.collideCount > 0) {
             return;
         }
         break;
@@ -122,7 +122,8 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
         SitDev_SetupStateVector(ePlayer, situation);
         if (situation == SITDEV_EVENT_BALL_PREDICTION_DONE ||
             situation == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE) {
-            LLMath_Subtract3(gPlayers[PlayerID].estimatedBall.vPos, gPlayers[PlayerID].ball.vStart, delta);
+            LLMath_Subtract3(gPlayers[PlayerID].estimatedBall.location,
+                             gPlayers[PlayerID].ball.initialShotPosition, delta);
             delta[1] = 0.0f;
             nInches = 36.0f * (f32)Math_Sqrt(LLMath_LengthSquared3(delta));
             _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_1, nInches,

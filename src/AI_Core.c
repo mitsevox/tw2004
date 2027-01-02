@@ -258,7 +258,7 @@ void AI_ChooseTarget(int nPlayer) {
             fDist = Math_Sqrt(fDX * fDX + fDZ * fDZ);
             nShotKind = EXPERT_ChooseShotType(nPlayer, fDist);
             nClub = EXPERT_ChooseClub(nPlayer, nShotKind, fDist, 0);
-            nAttribute = EXPERT_AccuracyType(nPlayer, nClub, pPlayer->ball.nLie, nShotKind);
+            nAttribute = EXPERT_AccuracyType(nPlayer, nClub, pPlayer->ball.lie, nShotKind);
             nSkill = PLR_GetStat(pPlayer, nAttribute, ATTR_TOTAL);
             if (PLR_IsAIPlayer(nPlayer)) {
                 // A golfer with a low IQ thinks itself better than it is, by up to 40 points, or 10

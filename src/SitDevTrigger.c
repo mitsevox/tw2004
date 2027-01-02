@@ -163,7 +163,7 @@ static u8 SitDev_SuppressAction(Action* a, int iFileIndex, int PlayerID, u8 situ
         if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nCompilation) return 1;
         if (PlayNow_IsChallengeRunning()) {
             if (iFileIndex == 21) return 1;
-            if (iFileIndex == 22 && gPlayers[PlayerID].ball.nLie != LIE_TEE_e) return 1;
+            if (iFileIndex == 22 && gPlayers[PlayerID].ball.lie != LIE_TEE_e) return 1;
         }
     }
     if (gGameEffects.bGameBreaker

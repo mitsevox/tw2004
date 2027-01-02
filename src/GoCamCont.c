@@ -368,7 +368,7 @@ static u8 CameraController_PointIsOnScreen(int ePlayerID, f32* worldPoint, f32 e
 
 // Whether the player's ball is on his screen, at least a tenth of the screen in from the edges.
 u8 CameraController_BallIsOnScreen(int ePlayerID) {
-    return CameraController_PointIsOnScreen(ePlayerID, gPlayers[ePlayerID].ball.vPos, 0.1f);
+    return CameraController_PointIsOnScreen(ePlayerID, gPlayers[ePlayerID].ball.location, 0.1f);
 }
 
 // The player whose golfer the current view does not draw (CameraController_HideGolfer), or -2.
@@ -430,9 +430,9 @@ static u8 CameraController_HideGolfer(int ePlayerID, int viewID) {
 // Posts CAMEVENT_BALL_LOW while the player's ball is coming down, near the ground and has not hit
 // anything yet.
 void CameraController_CheckForEvents(CameraController_t* pCameraController, int ePlayerID) {
-    if (gPlayers[ePlayerID].ball.vVel[1] < 0.0f
-        && gPlayers[ePlayerID].ball.fHeight < gpCamTuning->fBallLowEventHeight
-        && gPlayers[ePlayerID].ball.nCollideCount < 1) {
+    if (gPlayers[ePlayerID].ball.linearVelocity[1] < 0.0f
+        && gPlayers[ePlayerID].ball.altitude < gpCamTuning->fBallLowEventHeight
+        && gPlayers[ePlayerID].ball.collideCount < 1) {
         CameraController_PostEvent(pCameraController, CAMEVENT_BALL_LOW, ePlayerID);
     }
 }
@@ -589,7 +589,7 @@ void CameraController_PostEvent(CameraController_t* pCameraController, int event
         }
     }
     if (event == CAMEVENT_COLLISION) {
-        if (!(Ter_GetSupportingWorldData(Ter_GetTGD(), gPlayers[ePlayerID].ball.vPos, &pSurface, vNormal)
+        if (!(Ter_GetSupportingWorldData(Ter_GetTGD(), gPlayers[ePlayerID].ball.location, &pSurface, vNormal)
               < TER_MIN_GROUND_HEIGHT)
             && pSurface != NULL
             && (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e)) {

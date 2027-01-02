@@ -99,7 +99,7 @@ u8 GameModeSkillZoneBase_PickTarget(int PlayerID) {
 
 // The target nearest the player's ball.
 s8 GameModeSkillZoneBase_GetGreenIndexHit(int PlayerID) {
-    f32* pBallPos = gPlayers[PlayerID].ball.vPos;
+    f32* pBallPos = gPlayers[PlayerID].ball.location;
     s8 i;
     s8 bestCup = 0;
     f32 bestDist = LLMath_DistanceBetween3(gSkillZoneCups[0], pBallPos);

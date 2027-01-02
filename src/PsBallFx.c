@@ -519,7 +519,7 @@ void PsBallFx_StartSpecialShotTrail(int nPlayer, int bOn) {
     if (!bOn || gPlayers[nPlayer].club > CLUB_7WOOD_e) {
         return;
     }
-    LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, vPos);
+    LLMath_CopyVec(gPlayers[nPlayer].ball.location, vPos);
     vec4flt_Copy3(vPos, gPsBallFxEmitterParams[BALLEMITTER_EXPLOSION_1].vPos);
     pEmitter = FstPart_CreateEmitter(&gPsBallFxEmitterParams[BALLEMITTER_EXPLOSION_1]);
     if (pEmitter != NULL) {
@@ -536,7 +536,7 @@ void PsBallFx_StartSpecialShotTrail(int nPlayer, int bOn) {
 
 // Plays a ball effect at the ball: starts each of its emitters that fStrength is enough for. They face the
 // way the ball is moving (bFaceVelocity), or the way the player is aiming.
-void PsBallFx_PlayEffect(int nEffect, Ball* pBall, int nPlayer, u8 bFaceVelocity, f32 fStrength) {
+void PsBallFx_PlayEffect(int nEffect, PhysicsBall_t* pBall, int nPlayer, u8 bFaceVelocity, f32 fStrength) {
     ParticleParams* pParams;
     int i;
     PsEmitter* pEmitter;
@@ -545,9 +545,10 @@ void PsBallFx_PlayEffect(int nEffect, Ball* pBall, int nPlayer, u8 bFaceVelocity
         if (gPsBallFxEffectEmitters[nEffect][i].nEmitter != BALLEMITTER_NONE
             && fStrength >= gPsBallFxEffectEmitters[nEffect][i].fMinStrength) {
             pParams = &gPsBallFxEmitterParams[gPsBallFxEffectEmitters[nEffect][i].nEmitter];
-            vec4flt_Copy3(pBall->vPos, pParams->vPos);
+            vec4flt_Copy3(pBall->location, pParams->vPos);
             if (bFaceVelocity) {
-                pParams->fYaw = -atan2f(-gPlayers[nPlayer].ball.vVel[0], gPlayers[nPlayer].ball.vVel[2]);
+                pParams->fYaw = -atan2f(-gPlayers[nPlayer].ball.linearVelocity[0],
+                                        gPlayers[nPlayer].ball.linearVelocity[2]);
             } else {
                 pParams->fYaw = -gPlayers[nPlayer].direction;
             }
@@ -562,7 +563,7 @@ void PsBallFx_PlayEffect(int nEffect, Ball* pBall, int nPlayer, u8 bFaceVelocity
 // The player hits the ball, with any club but the putter: the spray of sand or grass of the surface it lay
 // on. A full swing or a punch with an iron or a wedge, off the tee, the fairway or the rough, also cuts a
 // divot, and a ball on its tee sends the tee flying.
-void PsBallFx_HitBall(Ball* pBall, int nPlayer) {
+void PsBallFx_HitBall(PhysicsBall_t* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
     const TGD_MaterialInfo* pSurface;
@@ -570,9 +571,9 @@ void PsBallFx_HitBall(Ball* pBall, int nPlayer) {
     if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
         return;
     }
-    vPos[0] = pBall->vPos[0];
-    vPos[1] = pBall->vPos[1];
-    vPos[2] = pBall->vPos[2];
+    vPos[0] = pBall->location[0];
+    vPos[1] = pBall->location[1];
+    vPos[2] = pBall->location[2];
     vPos[3] = 1.0f;
     if (TER_NO_GROUND != Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal)) {
         if (0.375f != pSurface->precession) {
@@ -580,18 +581,18 @@ void PsBallFx_HitBall(Ball* pBall, int nPlayer) {
         }
         PsBallFx_PlayEffect(pSurface->uiSwingEffectID, pBall, nPlayer, 0, 0.0f);
     }
-    if ((gPlayers[nPlayer].ball.nLie == LIE_FAIRWAY_e || gPlayers[nPlayer].ball.nLie == LIE_FAIRWAY_TIGHT_e
-         || gPlayers[nPlayer].ball.nLie == LIE_ROUGH_HIGH_e || gPlayers[nPlayer].ball.nLie == LIE_ROUGH_e
-         || gPlayers[nPlayer].ball.nLie == LIE_TEE_e)
+    if ((gPlayers[nPlayer].ball.lie == LIE_FAIRWAY_e || gPlayers[nPlayer].ball.lie == LIE_FAIRWAY_TIGHT_e
+         || gPlayers[nPlayer].ball.lie == LIE_ROUGH_HIGH_e || gPlayers[nPlayer].ball.lie == LIE_ROUGH_e
+         || gPlayers[nPlayer].ball.lie == LIE_TEE_e)
         && pSurface != NULL
         && (pSurface->lieID == SURFCLASS_TEE_e || pSurface->lieID == SURFCLASS_FAIRWAY_e
             || pSurface->lieID == SURFCLASS_ROUGH_e || pSurface->lieID == SURFCLASS_THICK_ROUGH_e)
         && gPlayers[nPlayer].club > CLUB_7WOOD_e
         && (gPlayers[nPlayer].type == SHOT_TYPE_DRIVE_e || gPlayers[nPlayer].type == SHOT_TYPE_PUNCH_e)) {
-        DynObj_ShotDivotHoleAdd(pBall->vPos, nPlayer);
-        DynObj_DivotAdd(pBall->vPos, nPlayer);
+        DynObj_ShotDivotHoleAdd(pBall->location, nPlayer);
+        DynObj_DivotAdd(pBall->location, nPlayer);
     }
-    if (gPlayers[nPlayer].ball.nLie == LIE_TEE_e) {
+    if (gPlayers[nPlayer].ball.lie == LIE_TEE_e) {
         DynObj_TeeStruck(nPlayer);
     }
 }
@@ -599,17 +600,17 @@ void PsBallFx_HitBall(Ball* pBall, int nPlayer) {
 // The ball has hit something. On a surface: notes the sand or water it touched on this shot, plays the
 // surface's effect and the game mode's, as strong as the ball's speed into the ground, and extends the sand
 // trail. Then the ball's pitch mark.
-void PsBallFx_BallCollision(Ball* pBall, int nPlayer) {
+void PsBallFx_BallCollision(PhysicsBall_t* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
     const TGD_MaterialInfo* pGround;
     const TGD_MaterialInfo* pSurface;
     f32 fImpactSpeed;
 
-    vPos[0] = pBall->vPos[0];
-    pSurface = gPlayers[nPlayer].ball.pHitSurface;
-    vPos[1] = pBall->vPos[1];
-    vPos[2] = pBall->vPos[2];
+    vPos[0] = pBall->location[0];
+    pSurface = gPlayers[nPlayer].ball.pLastCollisionSurface;
+    vPos[1] = pBall->location[1];
+    vPos[2] = pBall->location[2];
     vPos[3] = 1.0f;
     if (pSurface != NULL) {
         if (0.375f != pSurface->precession) {
@@ -622,7 +623,7 @@ void PsBallFx_BallCollision(Ball* pBall, int nPlayer) {
             gPlayers[nPlayer].hitWaterThisShot = 1;
         }
         Ter_GetSupportingWorldData(Ter_GetTGD(), vPos, &pGround, vNormal);
-        fImpactSpeed = LLMath_DotProduct3(gPlayers[nPlayer].ball.vVel, vNormal);
+        fImpactSpeed = LLMath_DotProduct3(gPlayers[nPlayer].ball.linearVelocity, vNormal);
         if (fImpactSpeed < 0.0f) {
             fImpactSpeed *= -1.0f;
         }
@@ -630,14 +631,14 @@ void PsBallFx_BallCollision(Ball* pBall, int nPlayer) {
         PsBallFx_PlayEffect(gpGame->pfnTriggerSplash(nPlayer), pBall, nPlayer, 1, fImpactSpeed);
         PsBallFx_TriggerTrail(pBall, nPlayer);
     }
-    DynObj_PitchMarkAdd(pBall->vPos, nPlayer);
+    DynObj_PitchMarkAdd(pBall->location, nPlayer);
 }
 
 // Extends a sand trail to the ball once it has moved on: a pair of vertices across its direction, and their
 // two indices on the end of the trail's triangle strip. Far from the last pair, or after a turn of more than
 // 90 degrees, two more indices come first, which break the strip. Once all the vertices are in use each new
 // pair takes the place of the oldest, whose indices are dropped from the strip's start.
-static void PsBallFx_ExtendSandTrail(int nTrail, Ball* pBall, f32* pDir) {
+static void PsBallFx_ExtendSandTrail(int nTrail, PhysicsBall_t* pBall, f32* pDir) {
     s32 nNextVert;
     s32 nNextIndex;
     s32 nVert;
@@ -650,10 +651,10 @@ static void PsBallFx_ExtendSandTrail(int nTrail, Ball* pBall, f32* pDir) {
     nNextVert = gpPsBallFxState->aNextVerts[nTrail];
     nNextIndex = gpPsBallFxState->aNextIndices[nTrail];
     nVerts = gpPsBallFxState->aVertCounts[nTrail];
-    if (LLMath_SquareDistanceBetween3(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]) < 0.001f) {
+    if (LLMath_SquareDistanceBetween3(pBall->location, gpPsBallFxState->aLastPositions[nTrail]) < 0.001f) {
         return;
     }
-    vec4flt_Copy3(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]);
+    vec4flt_Copy3(pBall->location, gpPsBallFxState->aLastPositions[nTrail]);
     if (nNextVert + 2 <= PSBALLFX_MAX_TRAIL_VERTS) {
         nVert = nNextVert;
         nLastVert = (nNextVert != 0) ? nNextVert - 2 : PSBALLFX_MAX_TRAIL_VERTS - 2;
@@ -663,12 +664,12 @@ static void PsBallFx_ExtendSandTrail(int nTrail, Ball* pBall, f32* pDir) {
         nLastVert = PSBALLFX_MAX_TRAIL_VERTS - 2;
         nNextVert = 2;
     }
-    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 0] = pBall->vPos[0] - 0.01f * pDir[2];
-    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 1] = pBall->vPos[1];
-    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 2] = pBall->vPos[2] + 0.01f * pDir[0];
-    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 3] = pBall->vPos[0] + 0.01f * pDir[2];
-    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 4] = pBall->vPos[1];
-    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 5] = pBall->vPos[2] - 0.01f * pDir[0];
+    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 0] = pBall->location[0] - 0.01f * pDir[2];
+    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 1] = pBall->location[1];
+    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 2] = pBall->location[2] + 0.01f * pDir[0];
+    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 3] = pBall->location[0] + 0.01f * pDir[2];
+    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 4] = pBall->location[1];
+    gpPsBallFxState->apPositions[nTrail][nVert * 3 + 5] = pBall->location[2] - 0.01f * pDir[0];
     gpPsBallFxState->apColors[nTrail][nVert * 4 + 0] = 5;
     gpPsBallFxState->apColors[nTrail][nVert * 4 + 1] = 5;
     gpPsBallFxState->apColors[nTrail][nVert * 4 + 2] = 5;
@@ -742,7 +743,7 @@ static void PsBallFx_ExtendSandTrail(int nTrail, Ball* pBall, f32* pDir) {
 }
 
 // Extends the sand trail behind a ball that is moving over a bunker. Split screen has no trail.
-void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
+void PsBallFx_TriggerTrail(PhysicsBall_t* pBall, int nPlayer) {
     f32 vPos[4];
     f32 vNormal[4];
     f32 vDir[4];
@@ -751,15 +752,15 @@ void PsBallFx_TriggerTrail(Ball* pBall, int nPlayer) {
     if (gSession.nSplitScreen) {
         return;
     }
-    vPos[0] = pBall->vPos[0];
-    vPos[1] = pBall->vPos[1];
-    vPos[2] = pBall->vPos[2];
+    vPos[0] = pBall->location[0];
+    vPos[1] = pBall->location[1];
+    vPos[2] = pBall->location[2];
     vPos[3] = 1.0f;
     if (TER_NO_GROUND == Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal)
         || 0.375f != pSurface->precession || (SurfaceClass_t)pSurface->lieID != SURFCLASS_SAND_e) {
         return;
     }
-    LLMath_CopyVec(gPlayers[nPlayer].ball.vVel, vDir);
+    LLMath_CopyVec(gPlayers[nPlayer].ball.linearVelocity, vDir);
     vDir[1] = 0.0f;
     if (vDir[0] != 0.0f || vDir[2] != 0.0f) {
         LLMath_Normalize3(vDir, vDir);
@@ -779,14 +780,16 @@ void PsBallFx_Draw(void) {
 
     pEmitter = gpPsBallFxState->pBallTrailEmitter[0];
     if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
-        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.vPos, pEmitter->params.vPos);
-        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.vPos,
+        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.location,
+                       pEmitter->params.vPos);
+        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.location,
                        gpPsBallFxState->pBallTrailEmitter[0]->mToWorld[3]);
     }
     pEmitter = gpPsBallFxState->pBallTrailEmitter[1];
     if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
-        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos, pEmitter->params.vPos);
-        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos,
+        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.location,
+                       pEmitter->params.vPos);
+        LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.location,
                        gpPsBallFxState->pBallTrailEmitter[1]->mToWorld[3]);
     }
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);

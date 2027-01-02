@@ -335,19 +335,19 @@ static f32 GoDynObj_StrippedFn(f32 x) {
 // (where DynObj_DrawBallMarkers marks it, outside split screen) or in the cup. Nor is the ball of a golfer
 // who takes it out of the cup while the current view hides that golfer.
 static u8 DynObj_bDrawBall(int PlayerID) {
-    int nLie = gPlayers[PlayerID].ball.nLie;
+    int nLie = gPlayers[PlayerID].ball.lie;
     u32 lieID;
 
     if (nLie == LIE_OUT_OF_BOUNDS_e) {
-        if (gPlayers[PlayerID].ball.nSurface < 0 || gPlayers[PlayerID].ball.nSurface >= NUM_SURFACE_TYPES) {
+        if (gPlayers[PlayerID].ball.surfaceID < 0 || gPlayers[PlayerID].ball.surfaceID >= NUM_SURFACE_TYPES) {
             return 0;
         }
-        lieID = gSurfaceTypes[gPlayers[PlayerID].ball.nSurface].lieID;
+        lieID = gSurfaceTypes[gPlayers[PlayerID].ball.surfaceID].lieID;
         if (lieID == SURFCLASS_WATER_e || lieID == SURFCLASS_HIDES_BALL_e
             || lieID == SURFCLASS_WATER_OOB_e) {
             return 0;
         }
-        if (gPlayers[PlayerID].ball.fHeight > 0.5f) {
+        if (gPlayers[PlayerID].ball.altitude > 0.5f) {
             return 0;
         }
     }
@@ -385,7 +385,7 @@ static u8 DynObj_bDrawShadow(int PlayerID) {
 
 // Whether the player's ball is shown by its marker: on the green, while the player waits.
 static u8 DynObj_bDrawMarker(int PlayerID) {
-    if (gPlayers[PlayerID].ball.nLie == LIE_GREEN_e && GOLFERSTATE_GetCurrentState(PlayerID) == GS_WAIT &&
+    if (gPlayers[PlayerID].ball.lie == LIE_GREEN_e && GOLFERSTATE_GetCurrentState(PlayerID) == GS_WAIT &&
         DynObj_bAltShotDrawBall(PlayerID)) {
         return 1;
     }
@@ -433,7 +433,7 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
     vPos[3] = 1.0f;
     fGround = Ter_GetSupportingGroundData(Ter_GetTGD(), vPos, &pSurface, vNormal);
     if (TER_NO_GROUND != fGround && pSurface->lieID == SURFCLASS_GREEN_e && fGround - pPos[1] < 0.02f &&
-        (f32)Math_Sqrt(LLMath_LengthSquared3(gPlayers[nPlayer].ball.vVel)) >= 10.0f) {
+        (f32)Math_Sqrt(LLMath_LengthSquared3(gPlayers[nPlayer].ball.linearVelocity)) >= 10.0f) {
         if (gpDynObjState->apPitchMark[gpDynObjState->nNextPitchMark] == NULL) {
             def.nActorId = 0;
             def.nType = DYNOBJ_TYPE_BASE;
@@ -619,14 +619,14 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
             pBallLogoModel = NULL;
             pBallLogoModelSide = NULL;
         }
-        if (gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallDead_e
-            && gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallWaiting_e) {
+        if (gPlayers[i].ball.state != PHYSICS_BALLSTATE_BallDead_e
+            && gPlayers[i].ball.state != PHYSICS_BALLSTATE_BallWaiting_e) {
             deltaTime = FRAME_RATE / 60.0f;
             deltaTime *= FRAME_RATE * gSession.fFrameTime;
             deltaTime *= gRealBallRadiusInchesSquared;
             fTurn = 60.0f;
             fTurn *= deltaTime / 36.0f;
-            LLMath_Scale3(fTurn, gPlayers[i].ball.vSpin, rotationAxis);
+            LLMath_Scale3(fTurn, gPlayers[i].ball.angularVelocity, rotationAxis);
             Quat_BuildFromVector(rotationAxis, rotQuat);
             Quat_Multiply(gPlayers[i].ballRot, rotQuat, endRot);
             Quat_Copy(endRot, gPlayers[i].ballRot);
@@ -647,7 +647,7 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
             }
         }
         fDistanceSquared = LLMath_SquareDistanceBetween3(RC_spGetCurrentRenderCtxCamera()->mViewToWorld[3],
-                                                         gPlayers[i].ball.vPos);
+                                                         gPlayers[i].ball.location);
         if (fDistanceSquared > 2500.0f) {
             Object_SetLod(pBallBaseModel, 2);
             if (pBallLogoModel != NULL) {
@@ -696,19 +696,19 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
                     / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
             pBallLogoModelSide->mScale[2][2] = gGolfBallScale;
         }
-        LLMath_CopyVec(gPlayers[i].ball.vPos, pBallBaseModel->mObjToWorld[3]);
+        LLMath_CopyVec(gPlayers[i].ball.location, pBallBaseModel->mObjToWorld[3]);
         pBallBaseModel->mObjToWorld[3][3] = 1.0f;
         if (pBallLogoModel != NULL) {
-            LLMath_CopyVec(gPlayers[i].ball.vPos, pBallLogoModel->mObjToWorld[3]);
+            LLMath_CopyVec(gPlayers[i].ball.location, pBallLogoModel->mObjToWorld[3]);
             pBallLogoModel->mObjToWorld[3][3] = 1.0f;
         }
         if (pBallLogoModelSide != NULL) {
-            LLMath_CopyVec(gPlayers[i].ball.vPos, pBallLogoModelSide->mObjToWorld[3]);
+            LLMath_CopyVec(gPlayers[i].ball.location, pBallLogoModelSide->mObjToWorld[3]);
             pBallLogoModelSide->mObjToWorld[3][3] = 1.0f;
         }
-        if (gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallFlying_e && gPlayers[i].ball.nSurface >= 0) {
+        if (gPlayers[i].ball.state != PHYSICS_BALLSTATE_BallFlying_e && gPlayers[i].ball.surfaceID >= 0) {
             offsetPct = 1.0f
-                    - (gPlayers[i].ball.fLieModifier + gSurfaceTypes[gPlayers[i].ball.nSurface].impactV);
+                    - (gPlayers[i].ball.lieModifier + gSurfaceTypes[gPlayers[i].ball.surfaceID].impactV);
             pBallBaseModel->mObjToWorld[3][1] -= 2.0f * (offsetPct * gRealBallRadiusInches / 36.0f);
             if (pBallLogoModel != NULL) {
                 pBallLogoModel->mObjToWorld[3][1] -= 2.0f * (offsetPct * gRealBallRadiusInches / 36.0f);
@@ -783,7 +783,7 @@ static f32 DynObj_GetBallPixels(int player) {
     pRenderCtx = RC_spGetCurrentRenderCtx();
     spCamera_p = RC_spGetRenderCtxCamera(pRenderCtx);
     ballModelRadius = gpDynObjState->pBallModel->pModel->apLod[0]->pInfo->fRadius * gGolfBallScale;
-    LLMath_CopyVec(gPlayers[player].ball.vPos, &topOfBall.x);
+    LLMath_CopyVec(gPlayers[player].ball.location, &topOfBall.x);
     topOfBall.w = 1.0f;
     LLMath_mat44fltMultiply(spCamera_p->mWorldToView, &topOfBall, &topOfBallInViewSpace);
     LLMath_CopyVec(&topOfBallInViewSpace.x, &bottomOfBallInViewSpace.x);

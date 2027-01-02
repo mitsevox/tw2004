@@ -83,15 +83,15 @@ order	area	file	task	scope	state
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	done
 78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Gaud_RestartMusic	done
 78	Audio	AudSession.c	pass	the whole file	done
-79	Audio	GameAudio.c	whole-file review	the whole file	open
+79	Audio	GameAudio.c	whole-file review	the whole file	done
 80	Ball physics	Wind.c	pass	the whole file	done
 81	Ball physics	DynObjBallHit.c	pass	the whole file	done
 82	Ball physics	MaterialTypes.c	pass	the whole file	done
 83	Ball physics	Physics.c	chunk 1/4	Physics_IsNoGround .. Physics_GetShotData	done
 84	Ball physics	Physics.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	done
 85	Ball physics	Physics.c	chunk 3/4	Physics_GetSpinShare .. Physics_SetBallPosition	done
-86	Ball physics	Physics.c	chunk 4/4	Physics_InitBall .. LLMath_Negate3	open
-87	Ball physics	Physics.c	whole-file review	the whole file	open
+86	Ball physics	Physics.c	chunk 4/4	Physics_InitBall .. LLMath_Negate3	done
+87	Ball physics	Physics.c	whole-file review	the whole file	done
 88	Golfers	statemain.c	pass	the whole file	done
 89	Golfers	StateGolfer.c	pass	the whole file	done
 91	Golfers	AI_Core.c	pass	the whole file	done

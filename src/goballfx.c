@@ -36,31 +36,31 @@ void BFX_StartFrame(void) {
 
 // Draws a player's ball marker: a quad 0.04 across in the player's color, 0.01 above the ground
 // under the ball; nothing where there is no ground.
-void BFX_vRender(Ball* pBall, int id) {
+void BFX_vRender(PhysicsBall_t* pBall, int id) {
     u16 aIndices[4] = {0, 1, 2, 3};
     DynRenderFill fill;
     f32 fGround;
     f32 fHalfSize;
     int i;
 
-    fGround = Ter_GetSupportingWorldHeight(Ter_GetTGD(), pBall->vPos);
+    fGround = Ter_GetSupportingWorldHeight(Ter_GetTGD(), pBall->location);
     if (TER_NO_GROUND != fGround) {
         RenderState_SetBankTexture(gpBallMarkerBank, gpBallMarkerTex);
         RenderState_SetCameraMatrices();
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         fHalfSize = 0.02f;
-        gBallMarkerVerts[id][0] = pBall->vPos[0] - fHalfSize;
+        gBallMarkerVerts[id][0] = pBall->location[0] - fHalfSize;
         gBallMarkerVerts[id][1] = 0.01f + fGround;
-        gBallMarkerVerts[id][2] = pBall->vPos[2] - fHalfSize;
-        gBallMarkerVerts[id][3] = pBall->vPos[0] - fHalfSize;
+        gBallMarkerVerts[id][2] = pBall->location[2] - fHalfSize;
+        gBallMarkerVerts[id][3] = pBall->location[0] - fHalfSize;
         gBallMarkerVerts[id][4] = 0.01f + fGround;
-        gBallMarkerVerts[id][5] = pBall->vPos[2] + fHalfSize;
-        gBallMarkerVerts[id][6] = pBall->vPos[0] + fHalfSize;
+        gBallMarkerVerts[id][5] = pBall->location[2] + fHalfSize;
+        gBallMarkerVerts[id][6] = pBall->location[0] + fHalfSize;
         gBallMarkerVerts[id][7] = 0.01f + fGround;
-        gBallMarkerVerts[id][8] = pBall->vPos[2] - fHalfSize;
-        gBallMarkerVerts[id][9] = pBall->vPos[0] + fHalfSize;
+        gBallMarkerVerts[id][8] = pBall->location[2] - fHalfSize;
+        gBallMarkerVerts[id][9] = pBall->location[0] + fHalfSize;
         gBallMarkerVerts[id][10] = 0.01f + fGround;
-        gBallMarkerVerts[id][11] = pBall->vPos[2] + fHalfSize;
+        gBallMarkerVerts[id][11] = pBall->location[2] + fHalfSize;
         for (i = 0; i < 4; i++) {
             gBallMarkerVertColors[id][i][0] = gBallMarkerPlayerColors[id][0];
             gBallMarkerVertColors[id][i][1] = gBallMarkerPlayerColors[id][1];
