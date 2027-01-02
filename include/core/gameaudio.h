@@ -11,7 +11,8 @@
 // sounds remember from frame to frame.
 typedef struct PlayerSound {
     u8   nSwingEmitter;         // 0x0    emitter id (EMI_NONE: none), sound 1: the swing (track 0 the
-                                //        club's swish, track 1 the club hitting the ball)
+                                //        club's swish, track 1 the club hitting the ball, track 2 the
+                                //        power boost)
     u8   nBallEmitter;          // 0x1    emitter id, sound 2: the ball (bounces, the cup, the pole)
     u8   nEffectsEmitterLeft;   // 0x2    } emitter ids, sound 4 left and right of the listener: the
     u8   nEffectsEmitterRight;  // 0x3    } effects (zoom, heartbeat, slow motion, special shots,
