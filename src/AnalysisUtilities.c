@@ -979,7 +979,7 @@ int GameAnalysis_CountTotalPutts(int PlayerID) {
     return puttcount;
 }
 
-// Which way the wind blows against the player's aim, a SitDev_WindDirections_t. Each of the four ways
+// Which way the wind blows, seen along the player's aim, a SitDev_WindDirections_t. Each of the four ways
 // takes in 45 degrees to either side; a wind of 6 mph or less has none.
 int GameAnalysis_vGetPlayerWindDirection(int PlayerID) {
     f32 windDir[4];
