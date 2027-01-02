@@ -45,12 +45,12 @@ TIKLinkParams gIKLeftArmLinks[5] = {
     {SKEL_BONE_LWRST, 0.0f, -1, 0.0f, 0.0f},
 };
 TIKChainParams gIKChainParams[2] = {
-    {gIKRightArmLinks, 10, 20, 0.01f},
-    {gIKLeftArmLinks, 5, 20, 0.01f},
+    {gIKRightArmLinks, sizeof(gIKRightArmLinks) / sizeof(gIKRightArmLinks[0]), 20, 0.01f},
+    {gIKLeftArmLinks, sizeof(gIKLeftArmLinks) / sizeof(gIKLeftArmLinks[0]), 20, 0.01f},
 };
 TIKChainParams gIKChainParamsSplit[2] = {
-    {gIKRightArmLinksSplit, 7, 10, 0.01f},
-    {gIKLeftArmLinks, 5, 20, 0.01f},
+    {gIKRightArmLinksSplit, sizeof(gIKRightArmLinksSplit) / sizeof(gIKRightArmLinksSplit[0]), 10, 0.01f},
+    {gIKLeftArmLinks, sizeof(gIKLeftArmLinks) / sizeof(gIKLeftArmLinks[0]), 20, 0.01f},
 };
 // Per club class, the names Character_SetClubStatesForCharacter dresses the clubs by: the part, then
 // the head, shaft and grip sets, each with its variant.
@@ -95,7 +95,7 @@ static TCharacter* Character_Create(void);
 static void  Character_SetSkin(TCharacter* pCharacter, Skin* pSkin);
 static void  Character_SetPreferedPos(TCharacter* pCharacter);
 static void  Character_FreeClubSkinSets(CharSkinSet* pSet);
-f32 (*Character_GetRootMatrix(TCharacter* pCharacter))[4];                  // the hips' matrix
+static f32 (*Character_GetRootMatrix(TCharacter* pCharacter))[4];                  // the hips' matrix
 static TCharacter* Character_Add(TCharacter* pCharacter);
 static void  Character_UpdateTestPoints(TCharacter* pCharacter);
 static f32   Character_GetTerrainHeightAndNormal(TCharacter* pCharacter, f32* testPoint, f32** pNormal);
@@ -123,8 +123,8 @@ static void  LLMath_Subtract3(f32* src1, f32* src2, f32* dest);
 static void  Character_SwapTexEntries(u8* pData, int nBytes);
 static void  Character_SwapTexPalettes(u8* pData, int nBytes);
 static void  LLMath_Add(f32* src1, f32* src2, f32* dest);
-f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID))[4];
-f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pCharacter, int boneIndex))[4];
+static f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID))[4];
+static f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pCharacter, int boneIndex))[4];
 static void  CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 nSize);
 static void  CharSkinRef_Free(void* p);
 static void  Character_SelectShotType(TCharacter* pCharacter, int shotType);
@@ -132,13 +132,15 @@ static void  Character_SelectShotType(TCharacter* pCharacter, int shotType);
 s32 gCharTexStreamedPlayer;     // the player Character_PrepareForRendering dressed last; -1 none
 s32 gNumCharacters;             // how many characters gCharacters holds
 
-TIKInit gIKInit = { gIKChainParams, 2 };             // a golfer's IK chains
-TIKInit gIKInitSplit = { gIKChainParamsSplit, 2 };   // the same in split screen
+// a golfer's IK chains
+TIKInit gIKInit = { gIKChainParams, sizeof(gIKChainParams) / sizeof(gIKChainParams[0]) };
+// the same in split screen
+TIKInit gIKInitSplit = { gIKChainParamsSplit, sizeof(gIKChainParamsSplit) / sizeof(gIKChainParamsSplit[0]) };
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 // The clubs: one set, or one per view in split screen.
 CharSkinSet* gClubSkinSets[VIEWCONTROLLER_NUM_COURSE_VIEWS] = { NULL, NULL };
 
-u64 gClubBoneIds[CLUBCLASS_NUM];   // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+u64 gClubBoneIds[CLUBCLASS_NUM];   // the club bones' names, each as one number ("IGdriver", -, ...)
 TCharacter* gCharacters[MAX_CHARACTERS];   // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
@@ -1068,7 +1070,7 @@ static TCharacter* Character_Create(void) {
     pCharacter->nClipKey = CLIPKEY_DRIVE;
     pCharacter->nSlot = ANIM_SLOT_MALE;
     pCharacter->nTexBankSlot = -1;
-    pCharacter->fNearFade = 1.0f;
+    pCharacter->fUnreadNearFade = 1.0f;
     pCharacter->nEmotion = SKAEMOTION_NEUTRAL;
     pCharacter->nPlayer = -1;
     pCharacter->uId = 0;
@@ -1084,7 +1086,7 @@ static TCharacter* Character_Create(void) {
     pCharacter->nUnreadPlayerOrder = 0;
     pCharacter->fMaxShadowDist = pCharacter->fMaxVisibleDist = 1073741824.0f;
     pCharacter->pCurClip = NULL;
-    pCharacter->pMorphLib = NULL;
+    pCharacter->pUnreadMorphLib = NULL;
     pCharacter->aDynTexSlot[0] = -1;
     pCharacter->apDynTex[0] = NULL;
     pCharacter->aDynTexSlot[1] = -1;
@@ -1886,7 +1888,7 @@ static TCharacter* Character_CreateFromMem(u8* pData, int nUnused, int nClubSet,
 
 static void CharSkinRef_Init(Skin* pSkin, CharSkinRef* pRef, s32 nSize) {
     pRef->nUnreadSize = nSize;
-    pRef->pSkin = pSkin;
+    pRef->pUnreadSkin = pSkin;
 }
 
 static void CharSkinRef_Free(void* p) {
@@ -2020,7 +2022,7 @@ static void Character_CalculateClipPoints(TCharacter* pCharacter) {
 // current view and near enough to be drawn. A golfer counts as out of view except in the view of its own
 // player, PlayerID; with CHARACTER_NO_PLAYER any view will do. Also keeps the nearest the hips have come to
 // the camera (fNearestCamDist) and how near the body is, 1 up to 6 units deep and falling to 0 at 15
-// (fNearFade).
+// (fUnreadNearFade).
 void Character_ClipTest(TCharacter* pCharacter, int PlayerID) {
     f32 (*pMat)[4];
     f32 fDistInViewSpace;
@@ -2061,13 +2063,13 @@ void Character_ClipTest(TCharacter* pCharacter, int PlayerID) {
     }
     fDistInViewSpace *= CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera());
     if (pCharacter->nClipResult == CLIP_OUT_OF_VIEW) {
-        pCharacter->fNearFade = 0.0f;
+        pCharacter->fUnreadNearFade = 0.0f;
     } else if (fDistInViewSpace > 15.0f) {
-        pCharacter->fNearFade = 0.0f;
+        pCharacter->fUnreadNearFade = 0.0f;
     } else if (fDistInViewSpace < 6.0f) {
-        pCharacter->fNearFade = 1.0f;
+        pCharacter->fUnreadNearFade = 1.0f;
     } else {
-        pCharacter->fNearFade = 1.0f - (fDistInViewSpace - 6.0f) / 9.0f;
+        pCharacter->fUnreadNearFade = 1.0f - (fDistInViewSpace - 6.0f) / 9.0f;
     }
 }
 
@@ -2198,7 +2200,7 @@ void Character_PlayClip(TCharacter* pCharacter, TSkeletonAnimation* pClip, int b
     if (Character_IsHuman(pCharacter)) {
         Character_UpdateClubAttachment(pCharacter, pClip);
     }
-    pCharacter->pMorphLib = NULL;
+    pCharacter->pUnreadMorphLib = NULL;
     if (bNoBlend) {
         SKABlendData_Shutdown(&pNode, 0);
         SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 0);
@@ -2737,8 +2739,8 @@ void Character_RegisterGolferStreamClientIG(void) {
 // Makes the menus' golfer (gpCrAPState->pLoadingGolfer) from its 'CHR ' object. The UI file goes to ARAM
 // meanwhile, so that the object can be copied into its buffer and freed first. The golfer is put in its
 // place with a wedge, playing a clip of FESKA_DISPLAY, and the created golfers' models get the profile's
-// look. Unless the menus want another golfer by now, it also takes its dynamic textures; a created golfer
-// that was to have one group of them gets two.
+// look. Unless the menus want another golfer by now, it also takes its dynamic textures: two groups, as
+// every golfer made in the menus has (Character_Create).
 static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     TStreamData* pCopy;
     TCharacter* pCharacter;
@@ -3347,13 +3349,13 @@ u8 Character_IsHuman(TCharacter* pCharacter) {
 }
 
 // The matrix of a bone, or for a left-hander of the same bone on the body's other side.
-f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID))[4] {
+static f32 (*Character_GetBoneMatrixSwapIfLefty(TCharacter* pCharacter, ReferencedBoneID boneID))[4] {
     return Character_GetBoneMatrix_FromIndex(pCharacter,
                                              SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, boneID));
 }
 
 // The matrix of one of the model's bones. Anything but a golfer gives its bone 1 whichever is asked for.
-f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pCharacter, int boneIndex))[4] {
+static f32 (*Character_GetBoneMatrix_FromIndex(TCharacter* pCharacter, int boneIndex))[4] {
     if (pCharacter == NULL) {
         return NULL;
     }
@@ -3397,7 +3399,7 @@ static f32 Character_ComputeMaxVisableShadowDistance(TCharacter* pCharacter, int
            (1.0f / CA_fGetCameraFieldOfViewRatio(RC_spGetCurrentRenderCtxCamera()));
 }
 
-f32 (*Character_GetRootMatrix(TCharacter* pCharacter))[4] {
+static f32 (*Character_GetRootMatrix(TCharacter* pCharacter))[4] {
     return Character_GetBoneMatrix(pCharacter, SKEL_BONE_ROOT);
 }
 

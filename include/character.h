@@ -896,7 +896,8 @@ typedef struct TCharacter {
     s32   nCourseLights;        // 0x040  entries in pCourseLights
     struct LightParams* pCourseLights; // 0x044  its light settings, by course, then LIGHTPARAMS_*
                                 //        (CharacterRender_GetLightEntry); freed with it (Character_Free)
-    s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
+    s32   nTexBankSlot;         // 0x048  always -1: a texture bank slot (LLTexGrp.c) Character_Free
+                                //        would free
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
     TX_STextureGroup* pBank;    // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
@@ -958,7 +959,7 @@ typedef struct TCharacter {
     f32   fMaxVisibleDist;      // 0x1660  }   (100 and 200, or 50 and 100), scaled by the lens
                                 //         (Character_ComputeMaxVisableShadowDistance,
                                 //         Character_ComputeMaxVisableDistance)
-    f32   fNearFade;            // 0x1664  Character_ClipTest: 1 near the camera, fading to 0 from
+    f32   fUnreadNearFade;      // 0x1664  Character_ClipTest: 1 near the camera, fading to 0 from
                                 //         6 to 15 units deep (not read)
     f32   vSphereCenter[3];     // 0x1668  } its bounding sphere, tested against the camera
     f32   fSphereRadius;        // 0x1674  }   (Character_ClipTest)
@@ -995,9 +996,9 @@ typedef struct TCharacter {
                                 //         updates (it sets -1 first, so all four each time); -1
                                 //         from Character_SetPosition
     TSkeletonAnimation* pCurClip; // 0x1788  the clip Character_PickClip picked
-    struct MtaLib* pMorphLib;   // 0x178C  the morph library the morph player plays
-                                //         (CharacterState_AddMorphBlendData); cleared by
-                                //         Character_PlayClip
+    struct MtaLib* pUnreadMorphLib; // 0x178C  the morph library the morph player plays
+                                //         (CharacterState_AddMorphBlendData), cleared as a new
+                                //         body clip starts; not read
     TSkeletonAnimation* pReactionClip; // 0x1790  the clip kept for the reactions and IGSKA_REMOVE_BALL:
                                 //         CharacterState_AddSKABlendData picks it once and plays it
                                 //         again; cleared by STATEFUNC_ClearReactionClip

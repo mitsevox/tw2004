@@ -264,7 +264,7 @@ void CharacterState_AddSKABlendData(TCharacter* pCharacter, u8 reset, eIGSkaStat
         transitionTime += dt;
     }
     CharacterState_SetTransition(&pCharacter->anim, transitionStateID, transitionTime);
-    pCharacter->pMorphLib = NULL;
+    pCharacter->pUnreadMorphLib = NULL;
     if (pClip != NULL && pClip->pMtaLib != NULL) {
         CharacterState_PlayClipMorphs(pCharacter, pClip->pMtaLib, reset, fDelay);
     }
@@ -321,7 +321,7 @@ static void CharacterState_AddMorphBlendData(TCharacter* pCharacter, MtaLib* pLi
         transitionTime += dt;
     }
     CharacterState_SetTransition(&pCharacter->morphAnim, transitionStateID, transitionTime);
-    pCharacter->pMorphLib = pLib;
+    pCharacter->pUnreadMorphLib = pLib;
     if (gSession.nGameType == GAMESTATE_FE_RUN && pCharacter->pSliderDefs != NULL) {
         CharSlider_UpdateCharacterBasedOnSliderValues(pCharacter->pSliderDefs, pCharacter->pSkeleton,
                                                       pCharacter->pSkin,

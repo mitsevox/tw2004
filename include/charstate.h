@@ -670,7 +670,7 @@ LAYOUT_ASSERT(SkinListEntry, 0x10);
 // (CharSkinRef_Init fills it).
 typedef struct CharSkinRef {
     s32  nUnreadSize;           // 0x0  the struct's size, 8; not read
-    Skin* pSkin;                // 0x4
+    Skin* pUnreadSkin;          // 0x4  the skin; not read
 } CharSkinRef;
 LAYOUT_ASSERT(CharSkinRef, 8);
 
