@@ -730,7 +730,8 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] EA's vector-scale helpers take the scale first** (TW07 `LLMath_Scale3(float, const float*,
   float*)`): Vec3_Scale / LLMath_Scale fixed in 149 calls; Physics_BallFlying became exact.
 - **[verified] The late `void*` parameter copy also fixes argument-setup order** (hlaudtrackstm
-  Stm_SendSilenceToVoices 84.5 -> 100: memset's `li r4,0` ahead of its size).
+  Stm_SendSilenceToVoices 84.5 -> 100: memset's `li r4,0` ahead of its size). Its plain form is a `void*`
+  parameter: `f(void* pTrack) { TPerf* pperf = pTrack; ...`.
 - **[verified, negative] Parameter order does not move StaticCam_GetFlybyInformation** (all 364
   float placements).
 - **[verified] A callee's parameter order sets its callers' argument schedule**, even when every
@@ -1272,7 +1273,7 @@ Which lever first, by symptom (each has its entry below):
   folds every constant condition and no backend pass removes a compare.
 - **[verified, fake-match class] Volatile loads keep their order in both scheduling passes**, a
   way to pin independent loads the last pass reorders: Stm_Tick 99.10 -> 100 with
-  `((volatile TPerf*)pTrack)->u.stm.pStream` / `.uReadPos` and
+  `((volatile TPerf*)pperf)->u.stm.pStream` / `.uReadPos` and
   `((volatile TStmPlayListEntry*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
   subset: any two of them, or one more (uLength), do not match.
 - **[verified, fake-match class] The "load deletion" pass removes an unused `li` only when

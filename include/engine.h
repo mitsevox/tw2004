@@ -1936,12 +1936,14 @@ void Gaud_InitCrowdReactionSound(int nMusic, int a);
 void Gaud_OnScoreCard(u8 a, u8 b);
 void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
 void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
-// What a new commentary line does when one is already playing (Gaud_StartComment's mode).
+// What a new commentary line does when one is already playing (Gaud_StartComment's mode). The sound
+// engine plays any stream by these modes, the music too.
 typedef enum TCommentPlayMode {
     COMMENT_PLAY_NEXT = 0,      // plays when the other ends
     COMMENT_PLAY_IF_IDLE = 1,   // is dropped, and so is any line waiting
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
+typedef TCommentPlayMode EStmPlayMode;      // the same modes for any stream (Stm_SetStream)
 void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
 void GameMode26_StartComment(s32 p0, s32 p1);   // GameMode26.c: Gaud_StartComment(8, p0, p1)
 void Gaud_StopComment(void);
