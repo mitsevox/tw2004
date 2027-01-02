@@ -620,80 +620,78 @@ void Gaud_ExitFE(void) {
     gbMonitorRunning = 0;
 }
 
-// Sets up a hole's sounds (GoEntry.c, before play): each view's emitters (the swing and the ball at
-// the player, the effects pair gEffectsEmitterOffset either side, the first with HeartBeatLoopCallback), the
-// in-game UI sounds (sound 10, gUISoundEmitter), the commentary (sound 5, gCommentaryEmitter), the music or
-// ambience (SetStreamingContext) and the crowd pair (sound 7, gCrowdEmitterOffset either side).
-// Hole 3 of Skillz gets reverb preset 17 and reverb on the ball's track 0 and the swing's
-// tracks 0 to 2. Then resumes the sound and resets the flags; the crowd plays in modes 0-2, 4, 5,
-// 10, 18-21 and 23-25 (gbCrowdInMode).
+// Sets up a hole's sounds once it is loaded (GoEntry.c): each view's emitters (the swing and the ball at the
+// player, the effects pair gEffectsEmitterOffset to either side), the in-game UI's, the commentary's, the
+// music's or the ambience's (SetStreamingContext) and the crowd's pair, gCrowdEmitterOffset to either side.
+// Hole 3 of Skillz asks for reverb preset 17, with reverb on the ball's landings and on the swing's tracks.
+// Then resumes the sound and resets the flags, among them whether the game mode has a crowd.
 void Gaud_InitHole(void) {
-    PlayerSound* pView;
-    Player* pPlayer;
-    int nViews;
-    int nCourse;
-    int nMode;
-    u8 n;
+    PlayerSound* ps;
+    Player* plr;
+    int nviews;
+    int courseID;
+    int gameMode;
+    u8 holeID;
     int i;
-    f32 vPos[3];
+    f32 pos[4];
 
-    nViews = (gSession.nSplitScreen != 0) + 1;
-    nCourse = Game_GetCourse();
-    nMode = GM_GetModeType();
-    n = Game_GetCurHoleNum();
-    pView = gPlayerSounds;
-    pPlayer = gPlayers;
+    nviews = (gSession.nSplitScreen != 0) + 1;
+    courseID = Game_GetCourse();
+    gameMode = GM_GetModeType();
+    holeID = Game_GetCurHoleNum();
+    ps = gPlayerSounds;
+    plr = gPlayers;
     if (gbSoundOptionsApplied == 0) {
         Gaud_SetCommentLevel(0.2f * (s8)gSession.options.nCommentaryVolume);
         Aud_SetOutputmode(2);
         gbSoundOptionsApplied = 1;
     }
-    vPos[0] = 0.0f;
-    vPos[1] = 0.0f;
-    vPos[2] = 0.0f;
-    for (i = 0; i < nViews; i++, pPlayer++, pView++) {
-        pView->nSwingEmitter = Aud_EmiAdd(1, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
-        Aud_EmiSet3DPos(pView->nSwingEmitter, pPlayer->Pos, NULL, 0);
-        pView->nBallEmitter = Aud_EmiAdd(2, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
-        Aud_EmiSet3DPos(pView->nBallEmitter, pPlayer->ball.vPos, NULL, 0);
-        Aud_EmiSetTrackStatus(pView->nBallEmitter, 0, 1);
-        pView->nEffectsEmitterLeft = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME,
-                                                AUD_POSMODE_VIEW, HeartBeatLoopCallback);
-        pView->nEffectsEmitterRight = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME,
-                                                 AUD_POSMODE_VIEW, NULL);
-        vPos[0] = -gEffectsEmitterOffset;
-        vPos[1] = 0.0f;
-        vPos[2] = 0.0f;
-        Aud_EmiSet3DPos(pView->nEffectsEmitterLeft, vPos, NULL, 0);
-        vPos[0] = gEffectsEmitterOffset;
-        Aud_EmiSet3DPos(pView->nEffectsEmitterRight, vPos, NULL, 0);
+    pos[0] = 0.0f;
+    pos[1] = 0.0f;
+    pos[2] = 0.0f;
+    for (i = 0; i < nviews; i++, plr++, ps++) {
+        ps->nSwingEmitter = Aud_EmiAdd(1, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
+        Aud_EmiSet3DPos(ps->nSwingEmitter, plr->Pos, NULL, 0);
+        ps->nBallEmitter = Aud_EmiAdd(2, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
+        Aud_EmiSet3DPos(ps->nBallEmitter, plr->ball.vPos, NULL, 0);
+        Aud_EmiSetTrackStatus(ps->nBallEmitter, 0, 1);
+        ps->nEffectsEmitterLeft = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW,
+                                             HeartBeatLoopCallback);
+        ps->nEffectsEmitterRight = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW,
+                                              NULL);
+        pos[0] = -gEffectsEmitterOffset;
+        pos[1] = 0.0f;
+        pos[2] = 0.0f;
+        Aud_EmiSet3DPos(ps->nEffectsEmitterLeft, pos, NULL, 0);
+        pos[0] = gEffectsEmitterOffset;
+        Aud_EmiSet3DPos(ps->nEffectsEmitterRight, pos, NULL, 0);
     }
-    vPos[0] = 0.0f;
-    vPos[1] = 0.0f;
-    vPos[2] = 1.0f;
+    pos[0] = 0.0f;
+    pos[1] = 0.0f;
+    pos[2] = 1.0f;
     gUISoundEmitter = Aud_EmiAdd(10, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
-    Aud_EmiSet3DPos(gUISoundEmitter, vPos, NULL, 0);
+    Aud_EmiSet3DPos(gUISoundEmitter, pos, NULL, 0);
     gGameAudioStreamContext = STM_CONTEXT_NONE;
     gCommentaryEmitter = EMI_NONE;
     gAmbienceEmitter = EMI_NONE;
     gMusicEmitter = EMI_NONE;
     gbStartAmbience = 0;
-    vPos[0] = 0.0f;
-    vPos[1] = 0.0f;
-    vPos[2] = 10.0f;
+    pos[0] = 0.0f;
+    pos[1] = 0.0f;
+    pos[2] = 10.0f;
     gCommentaryEmitter = Aud_EmiAdd(5, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
-    Aud_EmiSet3DPos(gCommentaryEmitter, vPos, NULL, 0);
+    Aud_EmiSet3DPos(gCommentaryEmitter, pos, NULL, 0);
     Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
     SetStreamingContext();
     gCrowdEmitterRight = Aud_EmiAdd(7, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
-    vPos[0] = gCrowdEmitterOffset;
-    vPos[1] = 0.0f;
-    vPos[2] = 0.0f;
-    Aud_EmiSet3DPos(gCrowdEmitterRight, vPos, NULL, 0);
+    pos[0] = gCrowdEmitterOffset;
+    pos[1] = 0.0f;
+    pos[2] = 0.0f;
+    Aud_EmiSet3DPos(gCrowdEmitterRight, pos, NULL, 0);
     gCrowdEmitterLeft = Aud_EmiAdd(7, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW, NULL);
-    vPos[0] = -gCrowdEmitterOffset;
-    Aud_EmiSet3DPos(gCrowdEmitterLeft, vPos, NULL, 0);
-    if (nCourse == COURSE_SKILLZ && n == 2) {
+    pos[0] = -gCrowdEmitterOffset;
+    Aud_EmiSet3DPos(gCrowdEmitterLeft, pos, NULL, 0);
+    if (courseID == COURSE_SKILLZ && holeID == 2) {
         Aud_MicSetRvbPreset(0, 17);
         Aud_SesTmplOvrTrackRvbMode(2, 0, 1);
         Aud_SesTmplOvrTrackRvbMode(1, 0, 1);
@@ -714,23 +712,23 @@ void Gaud_InitHole(void) {
     gbCommentWasPlaying = 0;
     gbCrowdFollowsBall = 0;
     gSpecialShotSoundsLeft = 0;
-    gbCrowdInMode = ((1 << nMode) & (1 << GM_Stroke_mode | 1 << GM_Match_mode | 1 << GM_Skins_mode |
-                                    1 << GM_Laddered_mode | 1 << GM_PlayNow_mode | 1 << GM_Replay_mode |
-                                    1 << GM_Stableford_mode | 1 << GM_BestBall_mode |
-                                    1 << GM_FourBall_mode | 1 << GM_AlternateShot_mode |
-                                    1 << GM_PgaTour_mode | 1 << GM_Realtime_mode |
-                                    1 << GM_Battle_mode)) != 0;
+    gbCrowdInMode = ((1 << gameMode) & (1 << GM_Stroke_mode | 1 << GM_Match_mode | 1 << GM_Skins_mode |
+                                        1 << GM_Laddered_mode | 1 << GM_PlayNow_mode | 1 << GM_Replay_mode |
+                                        1 << GM_Stableford_mode | 1 << GM_BestBall_mode |
+                                        1 << GM_FourBall_mode | 1 << GM_AlternateShot_mode |
+                                        1 << GM_PgaTour_mode | 1 << GM_Realtime_mode |
+                                        1 << GM_Battle_mode)) != 0;
 }
 
-// After a hole's play (GoEntry.c): deletes the ambience emitter (or stops the music) and the
-// commentary emitter; stops the crowd, the zoom, the GameBreaker, slow motion, the special shot,
-// the top-of-arc build-up, the wind, the rain and the trees; forgets every other emitter
-// (Aud_ExitSession frees them) and unmutes. Gaud_Monitor stops until the next hole.
+// After a hole's play (GoEntry.c): deletes the ambience's emitter, or stops the music, and deletes the
+// commentary's; stops the crowd, the zoom, the GameBreaker, slow motion, the special shot, the top-of-arc
+// build-up, the wind, the rain and the trees; forgets every other emitter (the sound session's end frees
+// them) and unmutes. Gaud_Monitor does nothing until the next first frame.
 void Gaud_ExitHole(void) {
-    int nViews;
+    int nviews;
     int i;
 
-    nViews = gSession.nSplitScreen ? 2 : 1;
+    nviews = gSession.nSplitScreen ? 2 : 1;
     gbWindRainActorAdded = 0;
     if (gGameAudioStreamContext == STM_CONTEXT_AMBIENCE) {
         Aud_EmiDel(gAmbienceEmitter);
@@ -749,7 +747,7 @@ void Gaud_ExitHole(void) {
     Gaud_ExitWindSound();
     Gaud_ExitRainSound();
     Gaud_ExitTreeSound();
-    for (i = 0; i < nViews; i++) {
+    for (i = 0; i < nviews; i++) {
         gPlayerSounds[i].nSwingEmitter = EMI_NONE;
         gPlayerSounds[i].nBallEmitter = EMI_NONE;
         gPlayerSounds[i].nEffectsEmitterLeft = EMI_NONE;
@@ -773,460 +771,454 @@ void Gaud_ExitHole(void) {
     Aud_Mute(0, 0);
 }
 
-// The hole is over (event 1): UpdateStreaming no longer restarts the ambience (gbHoleSoundOver).
+// The hole is over (event 1): UpdateStreaming no longer starts the ambience.
 void Gaud_EndHole(void) {
     gbHoleSoundOver = 1;
 }
 
-// A swing is about to start (STATEFUNC_SwingInit): resets the swing sound flags, stops the crowd
-// reaction and the special shot's sounds, silences every track of the effects pair, deletes the
-// flag's sound when the flag is out, and parks the swing emitter at the club head (bone 0x53),
-// silent (step 1), for Gaud_UpdtSwing.
-void Gaud_InitSwing(u8 nPlayer) {
-    PlayerSound* pView;
-    Player* pPlayer;
-    u8 nId;
-    f32 vPos[3];
+// A player is about to swing (STATEFUNC_SwingInit): stops the last shot's crowd reaction, special swing
+// camera and effects sounds, deletes the flag's sound when the flag is out of the hole, and puts the swing
+// emitter at the club head, without the swish (step 1), for Gaud_UpdtSwing.
+void Gaud_InitSwing(u8 playerID) {
+    PlayerSound* ps;
+    Player* plr;
+    u8 emid;
+    f32 pos[4];
 
-    pView = &gPlayerSounds[gPlayers[nPlayer].viewControllerID[0]];
-    pPlayer = &gPlayers[nPlayer];
+    ps = &gPlayerSounds[gPlayers[playerID].viewControllerID[0]];
+    plr = &gPlayers[playerID];
     gbSuspenseReactionDone = 0;
     gbSpecialShotHitDue = 0;
-    nId = pView->nSwingEmitter;
+    emid = ps->nSwingEmitter;
     gSpecialShotSoundsLeft = 0;
     gbGameBreakerSoundOn = 0;
     gUnreadCrowdReaction = CROWD_REACTION_NONE;
     Gaud_ExitCrowdReactionSound();
-    Gaud_ExitSpecialShot(nPlayer);
-    Aud_EmiSetAllTrackStatus(pView->nEffectsEmitterLeft, 0);
-    Aud_EmiSetAllTrackStatus(pView->nEffectsEmitterRight, 0);
-    if (ViewController_GetIndexedViewController(gPlayers[nPlayer].viewControllerID[0])->bFlagOut) {
+    Gaud_ExitSpecialShot(playerID);
+    Aud_EmiSetAllTrackStatus(ps->nEffectsEmitterLeft, 0);
+    Aud_EmiSetAllTrackStatus(ps->nEffectsEmitterRight, 0);
+    if (ViewController_GetIndexedViewController(gPlayers[playerID].viewControllerID[0])->bFlagOut) {
         Aud_EmiDel(gFlagEmitter);
         gFlagEmitter = EMI_NONE;
     }
-    Character_GetBonePos(pPlayer->pCharacterAnim, 0x53, vPos);
-    Aud_EmiSet3DPos(nId, vPos, NULL, 0);
-    Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
-    pView->fUnread = 0.0f;
-    pView->fSwingFrameTime = 1.0f / FRAME_RATE;
-    pView->nLastSwingState = 0;
+    Character_GetBonePos(plr->pCharacterAnim, SKEL_BONE_CLUBHEAD, pos);
+    Aud_EmiSet3DPos(emid, pos, NULL, 0);
+    Aud_EmiSetTrackStep(emid, 0, 1, AUD_STEP_IF_NEW);
+    ps->fUnread = 0.0f;
+    ps->fSwingFrameTime = 1.0f / FRAME_RATE;
+    ps->nLastSwingState = SW_IDLE_SWING;
 }
 
-// The swish of the club in the backswing and downswing (swing states 1 and 3): its pitch and
-// volume follow how fast the club head (bone 0x53) moves.
-void Gaud_UpdtSwing(u8 nPlayer) {
-    Player* pPlayer;
-    PlayerSound* pView;
-    u8 nId;
-    int nState;
-    s32 nLastState;
-    f32 fSpeed;
-    f32 fPitch;
-    f32 fVolume;
-    f32 vPos[4];
-    f32 vLast[4];
+// Each frame of a swing with any club but the putter: the swish of the club (step 0 of the swing emitter's
+// track 0) in the backswing and the downswing, its pitch and volume by how fast the club head moves. Quieter
+// with a wedge, and in the backswing. Out of those two, and on the downswing's first frame, there is no
+// swish (step 1).
+void Gaud_UpdtSwing(u8 playerID) {
+    Player* plr;
+    PlayerSound* ps;
+    u8 emid;
+    int swingstate;
+    s32 lastswingstate;
+    f32 clubheadvel;
+    f32 pitch;
+    f32 attn;
+    f32 pos[4];
+    f32 lastpos[4];
 
-    pPlayer = &gPlayers[nPlayer];
-    pView = &gPlayerSounds[pPlayer->viewControllerID[0]];
-    nId = pView->nSwingEmitter;
-    if (nId != EMI_NONE) {
-        Character_GetBonePos(pPlayer->pCharacterAnim, 0x53, vPos);
-        Aud_EmiSet3DPos(nId, vPos, vLast, 0);
-        nState = pPlayer->swing.nState;
-        if (nState == 1 || nState == 3) {
-            if (pView->fSwingFrameTime > 0.0f) {
-                nLastState = pView->nLastSwingState;
-                if (nLastState == 1 && nLastState != nState) {
-                    Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
+    plr = &gPlayers[playerID];
+    ps = &gPlayerSounds[plr->viewControllerID[0]];
+    emid = ps->nSwingEmitter;
+    if (emid != EMI_NONE) {
+        Character_GetBonePos(plr->pCharacterAnim, SKEL_BONE_CLUBHEAD, pos);
+        Aud_EmiSet3DPos(emid, pos, lastpos, 0);
+        swingstate = plr->swing.nState;
+        if (swingstate == SW_BACK_SWING || swingstate == SW_DOWN_SWING) {
+            if (ps->fSwingFrameTime > 0.0f) {
+                lastswingstate = ps->nLastSwingState;
+                if (lastswingstate == SW_BACK_SWING && lastswingstate != swingstate) {
+                    Aud_EmiSetTrackStep(emid, 0, 1, AUD_STEP_IF_NEW);
                 } else {
-                    fSpeed = LLMath_DistanceBetween3(vPos, vLast) / (FRAME_RATE * pView->fSwingFrameTime);
-                    fPitch = fSpeed * gSwishPitchScale;
-                    fVolume = fSpeed * gSwishVolumeScale;
-                    fPitch = (fPitch <= gSwishMinPitch) ? gSwishMinPitch : fPitch;
-                    fPitch = (fPitch <= gSwishMaxPitch) ? fPitch : gSwishMaxPitch;
-                    fVolume = (fVolume <= gSwishMinVolume) ? gSwishMinVolume : fVolume;
-                    fVolume = (fVolume <= gSwishMaxVolume) ? fVolume : gSwishMaxVolume;
-                    if (pPlayer->club > 17) {
-                        fVolume *= 0.35f;
+                    clubheadvel = LLMath_DistanceBetween3(pos, lastpos) / (FRAME_RATE * ps->fSwingFrameTime);
+                    pitch = clubheadvel * gSwishPitchScale;
+                    attn = clubheadvel * gSwishVolumeScale;
+                    pitch = (pitch <= gSwishMinPitch) ? gSwishMinPitch : pitch;
+                    pitch = (pitch <= gSwishMaxPitch) ? pitch : gSwishMaxPitch;
+                    attn = (attn <= gSwishMinVolume) ? gSwishMinVolume : attn;
+                    attn = (attn <= gSwishMaxVolume) ? attn : gSwishMaxVolume;
+                    if (plr->club > CLUB_9IRON_e) {
+                        attn *= 0.35f;
                     }
-                    if (pPlayer->swing.nState == 1) {
-                        fVolume *= 0.35f;
+                    if (plr->swing.nState == SW_BACK_SWING) {
+                        attn *= 0.35f;
                     }
-                    Aud_EmiSetTrackStep(nId, 0, 0, AUD_STEP_IF_NEW);
-                    Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
-                    Aud_EmiSetTrackPitchFactor(nId, 0, fPitch);
+                    Aud_EmiSetTrackStep(emid, 0, 0, AUD_STEP_IF_NEW);
+                    Aud_EmiSetTrackAttenuation(emid, 0, attn);
+                    Aud_EmiSetTrackPitchFactor(emid, 0, pitch);
                 }
-                pView->nLastSwingState = pPlayer->swing.nState;
+                ps->nLastSwingState = plr->swing.nState;
             }
         } else {
-            Aud_EmiSetTrackStep(nId, 0, 1, AUD_STEP_IF_NEW);
+            Aud_EmiSetTrackStep(emid, 0, 1, AUD_STEP_IF_NEW);
         }
         if (gGameEffects.bSlowMo) {
-            pView->fSwingFrameTime = gSession.fFrameTime / gGameEffects.fSlowMo;
+            ps->fSwingFrameTime = gSession.fFrameTime / gGameEffects.fSlowMo;
         } else {
-            pView->fSwingFrameTime = gSession.fFrameTime;
+            ps->fSwingFrameTime = gSession.fFrameTime;
         }
     }
 }
 
-// The club hits the ball (the swing states, and Gaud_ExitSpecialShot when it was held back). While
-// gSpecialShotSoundsLeft counts down after Gaud_InitSpecialShot, plays only the special camera's sound
-// (track 4 of the effects pair: range 1, or by camera kind on the last count; SPECIALSWING_SUPER_SWING
-// starts slow motion instead). Otherwise the hit sound, track 1 of the swing emitter at the ball: its
-// variation set by club (gClubHitSoundSets), its variation by lie (gLieHitSoundVariations; variation
-// 5 in modes 22 and 26 when the shot's power is over 1), twice as loud after a special swing camera,
-// which adds its whoosh (track 5 of the effects pair). A scripted GameBreaker starts the slow-motion
-// sound; otherwise a crowd reaction held back meanwhile plays now. Marks the swing for the crowd
-// build-up (gbCrowdFollowsBall).
-void Gaud_SwingBallHit(u8 nPlayer) {
-    Player* pPlayer;
-    PlayerSound* pView;
-    TSkeletonAnimation* pClip;
-    u64 uName;
-    int nKind;
-    int nMode;
-    u8 nIdSwing;
-    u8 nIdA;
-    u8 nIdB;
-    u8 bRestore;
-    u8 n;
-    u8 nCrowd;
+// The club hits the ball, in the swing itself or in one of the special swing camera's replays of it, or that
+// camera ends with the hit's sound still to come (Gaud_ExitSpecialShot).
+// - For the first gSpecialShotSoundsLeft hits the camera's own sound plays in the hit's place, track 4 of the
+//   effects pair: variation set 1, but at the last of them the set goes by the kind of camera, and most
+//   kinds have none. The super swing's last one starts the slow-motion sound too.
+// - Then the hit: track 1 of the swing emitter at the ball, by club and lie (gClubHitSoundSets,
+//   gLieHitSoundVariations; variation 5 in the long-drive contests for more than full power). After a special
+//   swing camera it is twice as loud, with track 5 of the effects pair on top. From here on the crowd
+//   follows the ball (UpdateCrowdBuildup).
+// A scripted GameBreaker starts the slow-motion sound at every hit; without one, a crowd reaction held back
+// until now plays with the hit.
+void Gaud_SwingBallHit(u8 playerID) {
+    Player* plr;
+    PlayerSound* ps;
+    TSkeletonAnimation* clip;
+    u64 clipname;
+    int swtype;
+    int gameMode;
+    u8 emidswing;
+    u8 emidL;
+    u8 emidR;
+    u8 playcrowdonhit;
+    u8 rangeID;
+    u8 slowMoVarID;
 
-    pPlayer = &gPlayers[nPlayer];
-    pView = &gPlayerSounds[pPlayer->viewControllerID[0]];
-    nIdSwing = pView->nSwingEmitter;
-    nIdA = pView->nEffectsEmitterLeft;
-    nIdB = pView->nEffectsEmitterRight;
-    nKind = GolfCamera_GetSpecialSwingType(ViewController_GetCameraControl(pPlayer->viewControllerID[0]));
-    bRestore = 1;
-    nMode = GM_GetModeType();
+    plr = &gPlayers[playerID];
+    ps = &gPlayerSounds[plr->viewControllerID[0]];
+    emidswing = ps->nSwingEmitter;
+    emidL = ps->nEffectsEmitterLeft;
+    emidR = ps->nEffectsEmitterRight;
+    swtype = GolfCamera_GetSpecialSwingType(ViewController_GetCameraControl(plr->viewControllerID[0]));
+    playcrowdonhit = 1;
+    gameMode = GM_GetModeType();
     if (GameEffects_IsScriptedMomentOn()) {
-        Gaud_InitSlowMo(nPlayer, 0);
-        bRestore = 0;
+        Gaud_InitSlowMo(playerID, 0);
+        playcrowdonhit = 0;
     }
     if (gSpecialShotSoundsLeft > 0) {
-        n = 1;
+        rangeID = 1;
         if (gSpecialShotSoundsLeft == 1) {
-            switch (nKind) {
+            switch (swtype) {
             case SPECIALSWING_3_SWINGS:
-                n = 2;
+                rangeID = 2;
                 break;
             case SPECIALSWING_2_SWINGS:
             case SPECIALSWING_3_SWINGS_SLOW_LAST:
-                n = 3;
+                rangeID = 3;
                 break;
             case SPECIALSWING_SUPER_SWING:
-                nCrowd = 1;
-                if (gPlayers[nPlayer].pCharacterAnim != NULL) {
-                    pClip = gPlayers[nPlayer].pCharacterAnim->pCurClip;
-                    if (pClip != NULL) {
-                        // the clip name's first 8 characters as one u64
-                        uName = *(u64*)pClip->szName;
-                        if (uName == 0x67646C66756C3332ULL || uName == 0x66646C66756C3332ULL) {
-                            nCrowd = 2;
+                slowMoVarID = 1;
+                if (gPlayers[playerID].pCharacterAnim != NULL) {
+                    clip = gPlayers[playerID].pCharacterAnim->pCurClip;
+                    if (clip != NULL) {
+                        // two swings have a slow-motion sound of their own
+                        clipname = *(u64*)clip->szName;
+                        if (clipname == 'gdlful32' || clipname == 'fdlful32') {
+                            slowMoVarID = 2;
                         }
                     }
                 }
-                Gaud_InitSlowMo(nPlayer, nCrowd);
+                Gaud_InitSlowMo(playerID, slowMoVarID);
                 break;
             default:
-                n = 0;
+                rangeID = 0;
                 break;
             }
         }
-        if (n) {
-            Aud_EmiSetTrackVarRange(nIdA, 4, n);
-            Aud_EmiSetTrackVarRange(nIdB, 4, n);
-            Aud_EmiSetTrackStatus(nIdA, 4, 1);
-            Aud_EmiSetTrackStatus(nIdB, 4, 1);
+        if (rangeID) {
+            Aud_EmiSetTrackVarRange(emidL, 4, rangeID);
+            Aud_EmiSetTrackVarRange(emidR, 4, rangeID);
+            Aud_EmiSetTrackStatus(emidL, 4, 1);
+            Aud_EmiSetTrackStatus(emidR, 4, 1);
         }
         gSpecialShotSoundsLeft--;
         return;
     }
     if (gbSpecialShotHitDue) {
-        if (nKind == SPECIALSWING_SUPER_SWING) {
-            Aud_EmiSetTrackVarRange(nIdA, 5, 2);
-            Aud_EmiSetTrackVarRange(nIdB, 5, 2);
+        if (swtype == SPECIALSWING_SUPER_SWING) {
+            Aud_EmiSetTrackVarRange(emidL, 5, 2);
+            Aud_EmiSetTrackVarRange(emidR, 5, 2);
         } else {
-            Aud_EmiSetTrackVarRange(nIdA, 5, 0);
-            Aud_EmiSetTrackVarRange(nIdB, 5, 0);
+            Aud_EmiSetTrackVarRange(emidL, 5, 0);
+            Aud_EmiSetTrackVarRange(emidR, 5, 0);
         }
-        Aud_EmiSetTrackAttenuation(nIdSwing, 1, 2.0f);
-        Aud_EmiSetTrackStatus(nIdA, 5, 1);
-        Aud_EmiSetTrackStatus(nIdB, 5, 1);
+        Aud_EmiSetTrackAttenuation(emidswing, 1, 2.0f);
+        Aud_EmiSetTrackStatus(emidL, 5, 1);
+        Aud_EmiSetTrackStatus(emidR, 5, 1);
         gbSpecialShotHitDue = 0;
     } else {
-        Aud_EmiSetTrackAttenuation(nIdSwing, 1, 1.0f);
+        Aud_EmiSetTrackAttenuation(emidswing, 1, 1.0f);
     }
-    Aud_EmiSet3DPos(nIdSwing, pPlayer->ball.vPos, NULL, 0);
-    Aud_EmiSetTrackVarRange(nIdSwing, 1, gClubHitSoundSets[pPlayer->club]);
-    if ((nMode == GM_LongDrive_mode || nMode == GM_LongDriveRace_mode)
-        && SW_vGetNonPowerAttributeAffectedShotPower(nPlayer) > 1.0f) {
-        Aud_EmiSetTrackVariation(nIdSwing, 1, 5);
+    Aud_EmiSet3DPos(emidswing, plr->ball.vPos, NULL, 0);
+    Aud_EmiSetTrackVarRange(emidswing, 1, gClubHitSoundSets[plr->club]);
+    if ((gameMode == GM_LongDrive_mode || gameMode == GM_LongDriveRace_mode)
+        && SW_vGetNonPowerAttributeAffectedShotPower(playerID) > 1.0f) {
+        Aud_EmiSetTrackVariation(emidswing, 1, 5);
     } else {
-        Aud_EmiSetTrackVariation(nIdSwing, 1, gLieHitSoundVariations[pPlayer->ball.nLie]);
+        Aud_EmiSetTrackVariation(emidswing, 1, gLieHitSoundVariations[plr->ball.nLie]);
     }
-    Aud_EmiSetTrackStatus(nIdSwing, 1, 1);
-    if (bRestore && gHeldCrowdReaction != CROWD_REACTION_NONE) {
+    Aud_EmiSetTrackStatus(emidswing, 1, 1);
+    if (playcrowdonhit && gHeldCrowdReaction != CROWD_REACTION_NONE) {
         Gaud_InitCrowdReactionSound(gHeldCrowdReaction, 1);
         gHeldCrowdReaction = CROWD_REACTION_NONE;
         gbGameBreakerSoundOn = 0;
     }
     gbCrowdFollowsBall = 1;
-    pView->tLast = TI_sReadCounter(TI_COUNTER_GAME);
+    ps->tLast = TI_sReadCounter(TI_COUNTER_GAME);
 }
 
-// The ball lands or bounces (event.c's events 35 to 38): the impact sound of the surface it hit
-// (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
-// at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
-// On hole 3 of Skillz a surface with a swing sound plays that instead, under EMI_ALIAS_SKILLZ_HOLE3, at
-// up to twice the volume. In the long-drive modes (22, 26) the bonus fairway has a sound of its own
-// too (GameMode26_PlayBonusFairwaySound). Always ends the top-of-arc build-up.
-void Gaud_BallBounce(u8 nPlayer) {
-    Player* pPlayer;
-    PlayerSound* pView;
-    const TGD_MaterialInfo* pSurface;
-    u64 tNow;
-    f32 fElapsed;
-    f32 fSpeed;
-    f32 fVolume;
-    u8 nId;
+// The ball lands on the ground, an object, a tree or the flagstick (events 35 to 38): the landing sound of
+// what it hit (a step of the ball emitter), louder the faster the ball; water always plays at full volume. A
+// landing too soft makes none, nor does one within 0.2 s of the last, but for the shot's first. On hole 3
+// of Skillz a surface can have a sound of that hole's own instead (EMI_ALIAS_SKILLZ_HOLE3), up to twice as
+// loud. In the long-drive contests the bonus fairway adds its sound (GameMode26_PlayBonusFairwaySound).
+// Any landing ends the crowd's top-of-arc build-up.
+void Gaud_BallBounce(u8 playerID) {
+    Player* plr;
+    PlayerSound* ps;
+    const TGD_MaterialInfo* psurf;
+    u64 thistime;
+    f32 elapsedTime;
+    f32 speed;
+    f32 attn;
+    u8 emid;
 
-    pPlayer = &gPlayers[nPlayer];
-    pSurface = pPlayer->ball.pHitSurface;
-    pView = &gPlayerSounds[pPlayer->viewControllerID[0]];
-    tNow = TI_sReadCounter(TI_COUNTER_GAME);
-    fElapsed = TI_fConvertTimeDifToSeconds(tNow, pView->tLast);
-    pView->tLast = tNow;
-    if ((pPlayer->ball.nCollideCount == 0
-         || (pPlayer->ball.nCollideCount > 0 && fElapsed >= 0.2f))
-        && pSurface != NULL) {
-        fSpeed = pPlayer->ball.fSpeed;
-        if (fSpeed < 0.0f) {
-            fSpeed = -fSpeed;
+    plr = &gPlayers[playerID];
+    psurf = plr->ball.pHitSurface;
+    ps = &gPlayerSounds[plr->viewControllerID[0]];
+    thistime = TI_sReadCounter(TI_COUNTER_GAME);
+    elapsedTime = TI_fConvertTimeDifToSeconds(thistime, ps->tLast);
+    ps->tLast = thistime;
+    if ((plr->ball.nCollideCount == 0
+         || (plr->ball.nCollideCount > 0 && elapsedTime >= 0.2f))
+        && psurf != NULL) {
+        speed = plr->ball.fSpeed;
+        if (speed < 0.0f) {
+            speed = -speed;
         }
-        fVolume = gBounceVolumeScale * fSpeed;
-        fVolume = fVolume * fVolume;
-        if (fVolume > 0.1f) {
+        attn = gBounceVolumeScale * speed;
+        attn = attn * attn;
+        if (attn > 0.1f) {
             if (Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2
-                && pSurface->uiSwingSoundID != 0) {
-                fVolume *= 2.0f;
-                if (fVolume > 2.0f) {
-                    fVolume = 2.0f;
+                && psurf->uiSwingSoundID != 0) {
+                attn *= 2.0f;
+                if (attn > 2.0f) {
+                    attn = 2.0f;
                 }
-                Aud_EmiAliasSet3DPos(EMI_ALIAS_SKILLZ_HOLE3, pPlayer->ball.vPos, NULL, 0);
-                Aud_EmiAliasSetTrackStep(EMI_ALIAS_SKILLZ_HOLE3, 0, pSurface->uiSwingSoundID - 1,
+                Aud_EmiAliasSet3DPos(EMI_ALIAS_SKILLZ_HOLE3, plr->ball.vPos, NULL, 0);
+                Aud_EmiAliasSetTrackStep(EMI_ALIAS_SKILLZ_HOLE3, 0, psurf->uiSwingSoundID - 1,
                                          AUD_STEP_ALWAYS);
-                Aud_EmiAliasSetTrackAttenuation(EMI_ALIAS_SKILLZ_HOLE3, 0, fVolume);
+                Aud_EmiAliasSetTrackAttenuation(EMI_ALIAS_SKILLZ_HOLE3, 0, attn);
             } else {
-                nId = gPlayerSounds[pPlayer->viewControllerID[0]].nBallEmitter;
-                if (pSurface->soundID == MATERIAL_SOUND_WATER) {
-                    fVolume = 1.0f;
+                emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
+                if (psurf->soundID == MATERIAL_SOUND_WATER) {
+                    attn = 1.0f;
                 }
-                if (fVolume > 1.0f) {
-                    fVolume = 1.0f;
+                if (attn > 1.0f) {
+                    attn = 1.0f;
                 }
-                Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
-                Aud_EmiSetTrackStep(nId, 0, pSurface->soundID, AUD_STEP_ALWAYS);
-                Aud_EmiSetTrackAttenuation(nId, 0, fVolume);
+                Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+                Aud_EmiSetTrackStep(emid, 0, psurf->soundID, AUD_STEP_ALWAYS);
+                Aud_EmiSetTrackAttenuation(emid, 0, attn);
             }
             if (GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode) {
-                GameMode26_PlayBonusFairwaySound(nPlayer);
+                GameMode26_PlayBonusFairwaySound(playerID);
             }
         }
     }
     Gaud_ExitTopOfArcBuildup();
 }
 
-void Gaud_BallStopped(u8 nPlayer) {
-    Emotion_ResetSuspenseMeter(nPlayer);
+// The ball comes to rest (event 32): the crowd's build-ups end.
+void Gaud_BallStopped(u8 playerID) {
+    Emotion_ResetSuspenseMeter(playerID);
     ExitCrowdBuildup();
     Gaud_ExitTopOfArcBuildup();
 }
 
-// The ball drops in the cup (event 33): one of two cup sounds at random (steps 0x1A and 0x1C of the
-// ball emitter), at twice the volume, at the ball.
-void Gaud_BallInCup(u8 nPlayer) {
-    Player* pPlayer;
-    u8 nId;
-    u8 nRand;
+// The ball drops in the cup (event 33): one of two sounds at random, steps of the ball emitter, at twice the
+// volume.
+void Gaud_BallInCup(u8 playerID) {
+    Player* plr;
+    u8 emid;
+    u8 which;
 
-    pPlayer = &gPlayers[nPlayer];
-    nId = gPlayerSounds[pPlayer->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
-    Aud_EmiSetTrackAttenuation(nId, 0, 2.0f);
-    nRand = Misc_RandFunc(RANDOM_AUDIO) & 1;   // one of two sounds at random
-    Aud_EmiSetTrackStep(nId, 0, nRand == 0 ? 0x1A : 0x1C, AUD_STEP_ALWAYS);
+    plr = &gPlayers[playerID];
+    emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
+    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSetTrackAttenuation(emid, 0, 2.0f);
+    which = Misc_RandFunc(RANDOM_AUDIO) & 1;
+    Aud_EmiSetTrackStep(emid, 0, which == 0 ? 26 : 28, AUD_STEP_ALWAYS);
 }
 
-// The ball hits the flagstick (event 38): step 0x17 of the ball emitter at full volume, at the
-// ball.
-void Gaud_BallHitPole(u8 nPlayer) {
-    Player* pPlayer;
-    u8 nId;
+// The ball hits the flagstick (event 38, after Gaud_BallBounce): a step of the ball emitter at full volume.
+void Gaud_BallHitPole(u8 playerID) {
+    Player* plr;
+    u8 emid;
 
-    pPlayer = &gPlayers[nPlayer];
-    nId = gPlayerSounds[pPlayer->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
-    Aud_EmiSetTrackAttenuation(nId, 0, 1.0f);
-    Aud_EmiSetTrackStep(nId, 0, 0x17, AUD_STEP_ALWAYS);
+    plr = &gPlayers[playerID];
+    emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
+    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSetTrackAttenuation(emid, 0, 1.0f);
+    Aud_EmiSetTrackStep(emid, 0, 23, AUD_STEP_ALWAYS);
 }
 
-// The ball hits a world object, a target game's target (event 39): the same sound as
-// Gaud_BallHitPole (step 0x17 of the ball emitter, full volume).
-void Gaud_BallHitMetalTarget(u8 nPlayer) {
-    Player* pPlayer;
-    u8 nId;
+// The ball hits an actor on the course (event 39): the flagstick's sound.
+void Gaud_BallHitMetalTarget(u8 playerID) {
+    Player* plr;
+    u8 emid;
 
-    pPlayer = &gPlayers[nPlayer];
-    nId = gPlayerSounds[pPlayer->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(nId, pPlayer->ball.vPos, NULL, 0);
-    Aud_EmiSetTrackAttenuation(nId, 0, 1.0f);
-    Aud_EmiSetTrackStep(nId, 0, 0x17, AUD_STEP_ALWAYS);
+    plr = &gPlayers[playerID];
+    emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
+    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSetTrackAttenuation(emid, 0, 1.0f);
+    Aud_EmiSetTrackStep(emid, 0, 23, AUD_STEP_ALWAYS);
 }
 
-// The camera-shake sound: variation set 3 of track 1 on the player's view's effects pair. With
-// bLimit at most once every 300 frames.
-void Gaud_CameraShake(u8 nPlayer, u8 bLimit) {
-    Player* pPlayer;
-    u8 nIdA;
-    u8 nIdB;
+// The camera shakes: variation set 3 of track 1 on the player's view's effects pair. With filter
+// (PostFx_SetBlur, which can ask each frame) at most once in 300 frames.
+void Gaud_CameraShake(u8 playerID, u8 filter) {
+    Player* plr;
+    u8 emidL;
+    u8 emidR;
 
-    pPlayer = &gPlayers[nPlayer];
-    nIdA = gPlayerSounds[pPlayer->viewControllerID[0]].nEffectsEmitterLeft;
-    nIdB = gPlayerSounds[pPlayer->viewControllerID[0]].nEffectsEmitterRight;
-    if (!bLimit || gCameraShakeSoundFrame == 0 || gCameraShakeSoundFrame + 300 < gSession.nFrameCount) {
+    plr = &gPlayers[playerID];
+    emidL = gPlayerSounds[plr->viewControllerID[0]].nEffectsEmitterLeft;
+    emidR = gPlayerSounds[plr->viewControllerID[0]].nEffectsEmitterRight;
+    if (!filter || gCameraShakeSoundFrame == 0 || gCameraShakeSoundFrame + 300 < gSession.nFrameCount) {
         gCameraShakeSoundFrame = gSession.nFrameCount;
-        Aud_EmiSetTrackVarRange(nIdA, 1, 3);
-        Aud_EmiSetTrackVarRange(nIdB, 1, 3);
-        Aud_EmiSetTrackStatus(nIdA, 1, 1);
-        Aud_EmiSetTrackStatus(nIdB, 1, 1);
+        Aud_EmiSetTrackVarRange(emidL, 1, 3);
+        Aud_EmiSetTrackVarRange(emidR, 1, 3);
+        Aud_EmiSetTrackStatus(emidL, 1, 1);
+        Aud_EmiSetTrackStatus(emidR, 1, 1);
     }
 }
 
-// A UI script command's sound: the camera-shake sound (range 3 of track 1) on view 0's effects
-// pair, with no limit.
+// The UI's text-fall sound (UI command 160): the camera-shake sound, on view 0's effects pair.
 void Gaud_TextFall(void) {
-    u8 nIdA;
-    u8 nIdB;
+    u8 emidL;
+    u8 emidR;
 
-    nIdA = gPlayerSounds[0].nEffectsEmitterLeft;
-    nIdB = gPlayerSounds[0].nEffectsEmitterRight;
-    Aud_EmiSetTrackVarRange(nIdA, 1, 3);
-    Aud_EmiSetTrackVarRange(nIdB, 1, 3);
-    Aud_EmiSetTrackStatus(nIdA, 1, 1);
-    Aud_EmiSetTrackStatus(nIdB, 1, 1);
+    emidL = gPlayerSounds[0].nEffectsEmitterLeft;
+    emidR = gPlayerSounds[0].nEffectsEmitterRight;
+    Aud_EmiSetTrackVarRange(emidL, 1, 3);
+    Aud_EmiSetTrackVarRange(emidR, 1, 3);
+    Aud_EmiSetTrackStatus(emidL, 1, 1);
+    Aud_EmiSetTrackStatus(emidR, 1, 1);
 }
 
-// Plays text ditty n (variation set n of track 7 on view 0's two emitters); a UI script command
-// picks n.
-void Gaud_PlayTextDitty(int n) {
-    u8 nIdA;
-    u8 nIdB;
+// Plays the tune of a score animation (IG_vPlayShotScoreAnimSound picks type): variation set type of track 7
+// on view 0's effects pair.
+void Gaud_PlayTextDitty(int type) {
+    u8 emidL;
+    u8 emidR;
 
-    nIdA = gPlayerSounds[0].nEffectsEmitterLeft;
-    nIdB = gPlayerSounds[0].nEffectsEmitterRight;
-    Aud_EmiSetTrackVarRange(nIdA, 7, n);
-    Aud_EmiSetTrackVarRange(nIdB, 7, n);
-    Aud_EmiSetTrackStatus(nIdA, 7, 1);
-    Aud_EmiSetTrackStatus(nIdB, 7, 1);
+    emidL = gPlayerSounds[0].nEffectsEmitterLeft;
+    emidR = gPlayerSounds[0].nEffectsEmitterRight;
+    Aud_EmiSetTrackVarRange(emidL, 7, type);
+    Aud_EmiSetTrackVarRange(emidR, 7, type);
+    Aud_EmiSetTrackStatus(emidL, 7, 1);
+    Aud_EmiSetTrackStatus(emidR, 7, 1);
 }
 
-// Starts the shot clock's ticking (track 1 of EMI_ALIAS_TARGET_GAMES); the timed target game starts it
-// for the last 10 seconds.
+// Starts the ticking of the timed target game's clock, for its last ten seconds.
 void Gaud_StartShotClock(void) {
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 1, 1);
 }
 
-// Stops the shot clock's ticking (track 1 of EMI_ALIAS_TARGET_GAMES): when added time lifts a player's clock
-// back above 10 seconds, when the time runs out, and when a target game ends a shot.
+// Stops the clock's ticking: in the timed target game when a shot wins time enough, the time runs out or the
+// hole is restarted; in the capture and HORSE games when the ball is hit or the shot clock runs out.
 void Gaud_StopShotClock(void) {
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 1, 0);
 }
 
-// The target games' points sound (variation set 0 of EMI_ALIAS_TARGET_GAMES's track 0): modes 13, 16 and 17
-// play it when a ball that lands off the targets (surface below 0x85) still pays points.
+// The target games' points: the timed, the target and the target-to-target game pay for a ball that ended
+// off the targets.
 void Gaud_MoneyAward(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 0);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' bullseye sound (variation set 1 of EMI_ALIAS_TARGET_GAMES's track 0): a ball in a
-// target's centre (modes 13 to 17).
+// The target games: the ball ended in the centre of a target that counts.
 void Gaud_BullsEye(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 1);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' multiplier sound (variation set 2 of EMI_ALIAS_TARGET_GAMES's track 0):
-// GameMode_SkillZoneBase.c plays it when a player's shotmultiplier (2, 3 or 5) is above 1.
+// The target games: the player's next ball is a bonus ball, worth 2, 3 or 5 times the points
+// (GameModeSkillZoneBase_SetupBonusBall).
 void Gaud_MultiplierBonus(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 2);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' ring sound (variation set 3 of EMI_ALIAS_TARGET_GAMES's track 0): a ball on a
-// target but outside its centre (modes 13 to 17).
+// The target games: the ball ended in one of the rings round the centre of a target that counts.
 void Gaud_ScoreInRing(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 3);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// Mode 15 (HORSE on the targets): variation set 4 of EMI_ALIAS_TARGET_GAMES's track 0, played when a UI
-// command voids the current shot (GameModeSkillZoneHorse_ShotClockOut) and the leader's opponent
-// takes a letter.
+// The HORSE target game: the shot clock ran out with a target to match, and the leader's opponent takes a
+// letter (GameModeSkillZoneHorse_ShotClockOut).
 void Gaud_LetterForfeit(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 4);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// The target games' closed-target sound (variation set 6 of EMI_ALIAS_TARGET_GAMES's track 0): the
-// ball found a target that pays nothing any more, already paid 4 times (modes 13 and 16) or held at the
-// best closeness (mode 14).
+// The target games: the ball ended on a target that pays nothing any more. The timed and the target game
+// close one after SKILLZONE_MAX_TARGET_HITS hits by the player, the capture game after a hit in its centre.
 void Gaud_TargetClosedOut(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 6);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// Mode 15 (HORSE on the targets): variation set 7 of EMI_ALIAS_TARGET_GAMES's track 0, played when a player
-// misses the leader's target, or matches it too far out, and takes a letter.
+// The HORSE target game: the player did not match the leader's shot and takes a letter.
 void Gaud_LetterGained(void) {
     Aud_EmiAliasSetTrackVarRange(EMI_ALIAS_TARGET_GAMES, 0, 7);
     Aud_EmiAliasSetTrackStatus(EMI_ALIAS_TARGET_GAMES, 0, 1);
 }
 
-// Event 45's sound, empty; nPlayer is unused.
-void Gaud_Tappa(u8 nPlayer) {
+// A tap of the power boost in the backswing (event 45): no sound.
+void Gaud_Tappa(u8 playerID) {
 }
 
-// Event 46's sound, empty; nPlayer is unused.
-void Gaud_Spina(u8 nPlayer) {
+// A tap of spin while the ball flies (event 46): no sound.
+void Gaud_Spina(u8 playerID) {
 }
 
-// The power boost's feedback (event 47, when the swing has a power boost and a club 0 to 5): track
-// 2 of the player's swing emitter.
-void Gaud_PlayTappaFeedback(u8 nPlayer) {
-    u8 nId;
+// The downswing starts with a power boost built up and a driver in hand (event 47): track 2 of the player's
+// swing emitter.
+void Gaud_PlayTappaFeedback(u8 playerID) {
+    u8 emid;
 
-    nId = gPlayerSounds[gPlayers[nPlayer].viewControllerID[0]].nSwingEmitter;
-    if (nId != EMI_NONE) {
-        Aud_EmiSetTrackStatus(nId, 2, 1);
+    emid = gPlayerSounds[gPlayers[playerID].viewControllerID[0]].nSwingEmitter;
+    if (emid != EMI_NONE) {
+        Aud_EmiSetTrackStatus(emid, 2, 1);
     }
 }
 
-// The GameBreaker starts: the heartbeat (track 2 of the player's view's effects pair;
-// HeartBeatLoopCallback rumbles its first beat), the high half of the channels muted, and the
-// flag's, crowd and ambience emitters silenced. b also starts the slow-motion
-// sound. Nothing while it is already on (gbGameBreakerSoundOn) or the sound is paused (gbGameSoundPaused,
-// Gaud_Pause).
-void Gaud_InitGameBreaker(u8 nPlayer, u8 b) {
-    PlayerSound* pView;
+// The GameBreaker starts (events 61 and 63): the heartbeat on the player's view's effects pair, its first
+// beat rumbled here, the submix channels from 16 up muted, and the flag, the crowd and the ambience's track 0
+// silenced. A predicted one starts the slow-motion sound as well; a scripted one leaves that to the hit
+// (Gaud_SwingBallHit). Nothing when it is on already or the sound is paused.
+void Gaud_InitGameBreaker(u8 playerID, u8 predicted) {
+    PlayerSound* ps;
 
-    pView = &gPlayerSounds[gPlayers[nPlayer].viewControllerID[0]];
+    ps = &gPlayerSounds[gPlayers[playerID].viewControllerID[0]];
     if (gbGameSoundPaused || gbGameBreakerSoundOn) return;
-    HeartBeatLoopCallback(pView->nEffectsEmitterLeft, 2, AUD_TRKCB_LOOPED);
-    Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 2, 1);
-    Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 2, 1);
+    HeartBeatLoopCallback(ps->nEffectsEmitterLeft, 2, AUD_TRKCB_LOOPED);
+    Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 2, 1);
+    Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 2, 1);
     Aud_Mute(0, 1);
     Aud_EmiSetTrackAttenuation(gFlagEmitter, 0, 0.0f);
     Aud_EmiSetTrackAttenuation(gCrowdEmitterRight, 0, 0.0f);
@@ -1242,22 +1234,22 @@ void Gaud_InitGameBreaker(u8 nPlayer, u8 b) {
     Aud_EmiSetTrackAttenuation(gCrowdEmitterLeft, 4, 0.0f);
     Aud_EmiSetTrackAttenuation(gCrowdEmitterLeft, 5, 0.0f);
     Aud_EmiSetTrackAttenuation(gAmbienceEmitter, 0, 0.0f);
-    if (b) {
-        Gaud_InitSlowMo(nPlayer, 0);
+    if (predicted) {
+        Gaud_InitSlowMo(playerID, 0);
     }
     gbGameBreakerSoundOn = 1;
 }
 
-// The GameBreaker ends: the heartbeat stops, the channels are unmuted, the flag's and ambience
-// emitters go back to full and the crowd to gCrowdVolume, and a crowd reaction held back meanwhile
-// (gHeldCrowdReaction) plays. Nothing while the sound is paused (gbGameSoundPaused, Gaud_Pause).
-void Gaud_ExitGameBreaker(u8 nPlayer) {
-    PlayerSound* pView;
+// The GameBreaker ends (events 62 and 64): the heartbeat stops, what Gaud_InitGameBreaker muted and silenced
+// comes back, the crowd at gCrowdVolume, and a crowd reaction held back meanwhile plays. Nothing while the
+// sound is paused.
+void Gaud_ExitGameBreaker(u8 playerID) {
+    PlayerSound* ps;
 
-    pView = &gPlayerSounds[gPlayers[nPlayer].viewControllerID[0]];
+    ps = &gPlayerSounds[gPlayers[playerID].viewControllerID[0]];
     if (gbGameSoundPaused == 0) {
-        Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 2, 0);
-        Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 2, 0);
+        Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 2, 0);
+        Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 2, 0);
         Aud_Mute(0, 0);
         Aud_EmiSetTrackAttenuation(gFlagEmitter, 0, 1.0f);
         Aud_EmiSetTrackAttenuation(gCrowdEmitterRight, 0, gCrowdVolume);
@@ -1281,101 +1273,102 @@ void Gaud_ExitGameBreaker(u8 nPlayer) {
     }
 }
 
-// The zoom camera's sound: track 0 of the player's view's emitters 2 and 3, until Gaud_ExitCamZoom.
-void Gaud_InitCamZoom(u8 nPlayer) {
-    PlayerSound* pView;
+// The camera zooms in on the ball (event 48): track 0 of the player's view's effects pair, until
+// Gaud_ExitCamZoom.
+void Gaud_InitCamZoom(u8 playerID) {
+    PlayerSound* ps;
 
-    pView = &gPlayerSounds[gPlayers[nPlayer].viewControllerID[0]];
-    Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 0, 1);
-    Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 0, 1);
+    ps = &gPlayerSounds[gPlayers[playerID].viewControllerID[0]];
+    Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 0, 1);
+    Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 0, 1);
 }
 
-// Stops the zoom camera's sound (track 0 of the player's view's effects pair) that Gaud_InitCamZoom
-// started.
-void Gaud_ExitCamZoom(u8 nPlayer) {
-    PlayerSound* pView;
+// The camera's zoom is over (event 49): stops its sound.
+void Gaud_ExitCamZoom(u8 playerID) {
+    PlayerSound* ps;
 
-    pView = &gPlayerSounds[gPlayers[nPlayer].viewControllerID[0]];
-    Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 0, 0);
-    Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 0, 0);
+    ps = &gPlayerSounds[gPlayers[playerID].viewControllerID[0]];
+    Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 0, 0);
+    Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 0, 0);
 }
 
-// A special swing camera starts (view 0's, View.nSpecialSwingType). Outside speed golf (modes 6 to 8)
-// it mutes the high channels and, by kind, plays a swoosh (a variation set of track 1 on view 0's
-// emitters 2 and 3), the slow-motion sound or the heartbeat camera's; gSpecialShotSoundsLeft tells
-// Gaud_SwingBallHit what to play on the next swing sounds.
-void Gaud_InitSpecialShot(u8 nPlayer) {
-    PlayerSound* pView;
-    int nKind;
-    u8 bPlay;
-    u8 n;
+// A special swing camera was picked for the hit that follows (GolfCamera_ChooseSpecialSwing; never in split
+// screen, so the view is 0). Outside speed golf: mutes the submix channels from 16 up, starts the camera's
+// sound by its kind (a swoosh, track 1 of the effects pair, for the matrix, zoom and slow swing cameras; the
+// heartbeat and the slow-motion sound; or nothing), and sets how many hits Gaud_SwingBallHit gives to the
+// camera before the real one sounds: one for each time the swing is shown before the ball flies.
+void Gaud_InitSpecialShot(u8 playerID) {
+    PlayerSound* ps;
+    int swtype;
+    u8 swooshnow;
+    u8 range;
 
-    pView = &gPlayerSounds[0];
-    nKind = GolfCamera_GetSpecialSwingType(ViewController_GetCameraControl(0));
-    bPlay = 1;
-    n = 0;
+    ps = &gPlayerSounds[0];
+    swtype = GolfCamera_GetSpecialSwingType(ViewController_GetCameraControl(0));
+    swooshnow = 1;
+    range = 0;
     if (GM_GetModeType() < GM_SpeedGolfMatch_mode || GM_GetModeType() > GM_SpeedGolf_mode) {
         Aud_Mute(0, 1);
-        switch (nKind) {
+        switch (swtype) {
         case SPECIALSWING_MATRIX:
         case SPECIALSWING_MATRIX_REVERSE:
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_SUPER_ZOOM:
         case SPECIALSWING_SUPER_ZOOM_REVERSE:
-            n = 2;
+            range = 2;
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_SLOW_BACKSWING:
         case SPECIALSWING_SLOW_DOWNSWING:
-            Gaud_InitSlowMo(nPlayer, 2);
+            Gaud_InitSlowMo(playerID, 2);
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_3SCREEN:
-            bPlay = 0;
+            swooshnow = 0;
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_HEART_BEAT:
-            Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 2, 1);
-            Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 2, 1);
-            Aud_EmiSetTrackVarRange(pView->nEffectsEmitterLeft, 6, 5);
-            Aud_EmiSetTrackVarRange(pView->nEffectsEmitterRight, 6, 5);
-            Aud_EmiSetTrackVariation(pView->nEffectsEmitterLeft, 6, 0);
-            Aud_EmiSetTrackVariation(pView->nEffectsEmitterRight, 6, 1);
-            Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 6, 1);
-            Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 6, 1);
-            Gaud_InitSlowMo(nPlayer, 2);
-            bPlay = 0;
+            Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 2, 1);
+            Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 2, 1);
+            Aud_EmiSetTrackVarRange(ps->nEffectsEmitterLeft, 6, 5);
+            Aud_EmiSetTrackVarRange(ps->nEffectsEmitterRight, 6, 5);
+            Aud_EmiSetTrackVariation(ps->nEffectsEmitterLeft, 6, 0);
+            Aud_EmiSetTrackVariation(ps->nEffectsEmitterRight, 6, 1);
+            Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 6, 1);
+            Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 6, 1);
+            Gaud_InitSlowMo(playerID, 2);
+            swooshnow = 0;
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_9SCREEN:
-            bPlay = 0;
+            swooshnow = 0;
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_MATRIX_LONG:
-            n = 1;
+            range = 1;
             gSpecialShotSoundsLeft = 1;
             break;
         case SPECIALSWING_3_SWINGS:
         case SPECIALSWING_3_SWINGS_SLOW_LAST:
         case SPECIALSWING_SUPER_SWING:
-            bPlay = 0;
+            swooshnow = 0;
             gSpecialShotSoundsLeft = 3;
             break;
         case SPECIALSWING_2_SWINGS:
-            bPlay = 0;
+            swooshnow = 0;
             gSpecialShotSoundsLeft = 2;
             break;
         default:
-            bPlay = 0;
+            swooshnow = 0;
             gSpecialShotSoundsLeft = 0;
             break;
         }
-        if (bPlay) {
-            Aud_EmiSetTrackVarRange(pView->nEffectsEmitterLeft, 1, n);
-            Aud_EmiSetTrackVarRange(pView->nEffectsEmitterRight, 1, n);
-            Aud_EmiSetTrackStatus(pView->nEffectsEmitterLeft, 1, 1);
-            Aud_EmiSetTrackStatus(pView->nEffectsEmitterRight, 1, 1);
+        if (swooshnow) {
+            Aud_EmiSetTrackVarRange(ps->nEffectsEmitterLeft, 1, range);
+            Aud_EmiSetTrackVarRange(ps->nEffectsEmitterRight, 1, range);
+            Aud_EmiSetTrackStatus(ps->nEffectsEmitterLeft, 1, 1);
+            Aud_EmiSetTrackStatus(ps->nEffectsEmitterRight, 1, 1);
         }
         gbSpecialShotHitDue = 1;
     }

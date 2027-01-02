@@ -571,11 +571,12 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
 }
 
 // Gives the character its skeleton (model) and looks up the bones the swing needs: the club head
-// (0x53), the club bone (SKEL_BONE_IGDRIVER: the trail's grip end) and the right wrist (0x15).
+// (SKEL_BONE_CLUBHEAD), the club bone (SKEL_BONE_IGDRIVER: the trail's grip end) and the right wrist
+// (0x15).
 void Character_SetSkeleton(Character* pChar, CharModel* pModel) {
     if (pChar != NULL) {
         pChar->pModel        = pModel;
-        pChar->nClubHeadBone = CharModel_GetBoneIndex(pChar->pModel, 0x53);
+        pChar->nClubHeadBone = CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
         pChar->nGripBone     = CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_IGDRIVER);
         pChar->nWristBone    = CharModel_GetBoneIndexMapped(pChar->pModel, 0x15);
     }
@@ -1839,7 +1840,7 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
     Character_SetPreferedPos(pChar);
     if (bGolfer) {
         pChar->pClubSet = gClubSkinSets[nSet];
-        pChar->nClubHeadBone = CharModel_GetBoneIndex(pChar->pModel, 0x53);
+        pChar->nClubHeadBone = CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
         pChar->fMaxShadowDist = 100.0f;
         pChar->fMaxVisibleDist = 200.0f;
     } else {
@@ -2431,15 +2432,15 @@ static int Character_IsCrAPGolfer(int nPlayer) {
 
 // With a club set, sets the character's club class (0 the drivers, 1 the fairway woods, 2 the putter,
 // 3 irons 1-5, 4 irons 6-9, 5 the wedges; Character_SelectGameClub maps the clubs) and moves the club
-// head bone (0x53) to the club's length for that class (the set's aHeadHeights, the bone's y offset).
-// Nothing without a model or club set, or for a slot outside 0-2.
+// head bone (SKEL_BONE_CLUBHEAD) to the club's length for that class (the set's aHeadHeights, the bone's y
+// offset). Nothing without a model or club set, or for a slot outside 0-2.
 void Character_SelectClub(Character* pChar, int nClass) {
     int nClubHeadBone;
 
     if (pChar == NULL || pChar->pModel == NULL || pChar->nSlot < 0 || pChar->nSlot >= 3) {
         return;
     }
-    nClubHeadBone = CharModel_GetBoneIndex(pChar->pModel, 0x53);
+    nClubHeadBone = CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_CLUBHEAD);
     if (pChar->pClubSet != NULL) {
         pChar->nClubClass = nClass;
         pChar->pModel->pBones[nClubHeadBone].vLocalPos[1] = pChar->pClubSet->aHeadHeights[pChar->nClubClass];

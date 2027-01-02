@@ -338,7 +338,7 @@ void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
 // The bone names, by bone id (the first is empty, and a NULL follows the last);
 // SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
 // rwrst (the right wrist), 0x36 rhip, 0x38 rknee, SKEL_BONE_RANKL, 0x3A rtoe, 0x44-0x48 the left leg's
-// (lhip, lthitwst, lknee, SKEL_BONE_LANKL, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
+// (lhip, lthitwst, lknee, SKEL_BONE_LANKL, ltoe), SKEL_BONE_IGDRIVER, SKEL_BONE_CLUBHEAD,
 // SKEL_BONE_GBALL1. The model loader (SKEL_LoadFromMem) copies the first 8 bytes of SKEL_BONE_GBALL1's
 // name into each bone it adds as the bone's uId.
 extern char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1];
@@ -350,6 +350,7 @@ typedef enum SkelBoneId {
     SKEL_BONE_RANKL = 0x39,       // "rankl": the right ankle
     SKEL_BONE_LANKL = 0x47,       // "lankl": the left one
     SKEL_BONE_IGDRIVER = 0x52,    // "IGdriver": the club bone, gripped; a club skin's bones start at it
+    SKEL_BONE_CLUBHEAD = 0x53,    // "clubhead"
     SKEL_BONE_GBALL1 = 0x54,      // "GBall1": the ball in the golfer's hand
     SKEL_BONE_RBOOB = 0x57,       // "rboob"
     SKEL_BONE_LBOOB = 0x58        // "lboob"
@@ -897,7 +898,7 @@ typedef struct Character {
     s32   bPosed;               // 0x1698  1 once SKN_PoseCharacter has posed its skins (0 for a
                                 //         character found by id); cleared when an update is skipped
     s32   nClubClass;           // 0x169C  the club class for clip lookups (Char_SetClip; 1 looks up as 0)
-    s32   nClubHeadBone;        // 0x16A0  bone 0x53's index: the club head (the swing trail's end)
+    s32   nClubHeadBone;        // 0x16A0  SKEL_BONE_CLUBHEAD's index: the club head (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
     s32   nWristBone;           // 0x16A8  bone 0x15's index, the right wrist (CharModel_GetBoneIndexMapped):
                                 //         the grip bone's parent (Character_UpdateClubAttachment restores it after flag 0x4000)

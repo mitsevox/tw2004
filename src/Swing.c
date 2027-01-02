@@ -817,7 +817,7 @@ void SW_vUIBlurReset(int nPlayer) {
     gPlayers[nPlayer].swing.nNumInBlurQueue = 0;
 }
 
-// Each frame (gomainloop), record the club for its trail: the club head (bone 0x53) and grip
+// Each frame (gomainloop), record the club for its trail: the club head (SKEL_BONE_CLUBHEAD) and grip
 // (SKEL_BONE_IGDRIVER) positions go on the front of the 25-entry history (prevClub), dropping the
 // oldest. When the head has moved more than 0.3 since the last entry (and the history is not
 // empty), five in-between entries are added instead, each blended from the last entry to now with
@@ -837,7 +837,7 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
     f32        v8[4];
     Character*   pObj = gPlayers[nPlayer].pCharacterAnim;
     SwingData* pSw  = &gPlayers[nPlayer].swing;
-    int        nHead = CharModel_GetBoneIndex(pObj->pModel, 0x53);
+    int        nHead = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_CLUBHEAD);
     int        nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     f32        f;                  // the head's move, then the blend step
     f32        fLen;
@@ -904,7 +904,7 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // lessons mode (11), with the stick hard left (8) or right (9).
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pCharacterAnim;
-    int        nBone = CharModel_GetBoneIndex(pObj->pModel, 0x53);
+    int        nBone = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_CLUBHEAD);
     SwingData* pSw;
     int        nStickX;
     u8*        pPad;
