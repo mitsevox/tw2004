@@ -648,11 +648,11 @@ void CameraController_LagSideVector(f32* current, f32* desired, f32* result) {
                       : LLMath_DotProduct3(currentNorm, desiredNorm) > 1.0f ? 1.0f
                       : LLMath_DotProduct3(currentNorm, desiredNorm));
     angleDiff *= 0.2f;
-    vec4flt_CrossProduct(currentNorm, desiredNorm, rotationAxis);
+    LLMath_CrossProduct3W0(currentNorm, desiredNorm, rotationAxis);
     if (rotationAxis[0] != 0.0f || rotationAxis[1] != 0.0f || rotationAxis[2] != 0.0f) {
         LLMath_Normalize3(rotationAxis, rotationAxis);
     }
-    Vec3_Scale(angleDiff, rotationAxis, rotationAxis);
+    LLMath_Scale3(angleDiff, rotationAxis, rotationAxis);
     Quat_BuildFromVector(rotationAxis, rotationQuat);
     currentNorm[3] = 0.0f;
     Quat_RotateVector(rotationQuat, currentNorm, result);
@@ -674,11 +674,11 @@ static void CameraController_ComputeCurrentSideVector(CameraController_t* pCamer
     if (targetToPos[0] != 0.0f || targetToPos[1] != 0.0f || targetToPos[2] != 0.0f) {
         LLMath_Normalize3(targetToPos, targetToPos);
     }
-    vec4flt_CrossProduct(upVector, targetToPos, crossP);
+    LLMath_CrossProduct3W0(upVector, targetToPos, crossP);
     if (pCameraController->script.pShot == NULL) {
         pCameraController->script.fRoll = 0.0f;
     }
-    Vec3_Scale(pCameraController->script.fRoll, targetToPos, targetToPos);
+    LLMath_Scale3(pCameraController->script.fRoll, targetToPos, targetToPos);
     Quat_BuildFromVector(targetToPos, rotationQuat);
     crossP[3] = 0.0f;
     Quat_RotateVector(rotationQuat, crossP, pCameraController->vSide);

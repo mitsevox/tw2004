@@ -82,7 +82,7 @@ void GM_vFEMessage405_Empty(MsgArg* pArgs, MsgArg* pResult) {
 void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     SkinChoices* userCrapInfo = &FE_GetCurrentProfile()->choices;
     int sliderID = pArgs[0].i;
-    Character* pChar;
+    TCharacter* pChar;
 
     userCrapInfo->aSliders[sliderID] = pArgs[1].i;
     if (gpCrAPState->pShown == NULL) {
@@ -92,7 +92,7 @@ void GM_vSetCRAPSlider(MsgArg* pArgs, MsgArg* pResult) {
     if (pChar == NULL) {
         return;
     }
-    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
+    CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pSkeleton, pChar->pSkin,
                                                   CRAP_NUM_SLIDERS, userCrapInfo->aSliders,
                                                   &pChar->morphBlend);
     FE_CrAP_TurnOnPart(CRAP_CATEGORY_SLIDERS, 0, sliderID);

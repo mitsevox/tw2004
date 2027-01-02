@@ -119,7 +119,7 @@ void LF_vSetLightingEnvironment(TGD_LightingData* xpLightingData_p) {
 // Works out the angle between the key light and the camera's view, and does nothing with it.
 void LF_vSetDynamicLightModifiers(void) {
     LF_spGetCurrentLightFogEnvironment();
-    LF_fComputeAngleBetweenLightAndCamera(LI_LIGHT_KEY, Camera_GetCurrentLens());
+    LF_fComputeAngleBetweenLightAndCamera(LI_LIGHT_KEY, RC_spGetCurrentRenderCtxCamera());
 }
 
 // Gives the current environment's lights a character's settings: each light's intensity, and the

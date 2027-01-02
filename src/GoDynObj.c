@@ -15,7 +15,7 @@
 #define DYNOBJ_MPH_TO_YARDS_PER_SECOND 0.48888f
 
 // The ball logos' texture names, by logo number (TCharacterStyle.nBallLogo).
-char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13] = {
+char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][SKA_NAME_LENGTH + 1] = {
     "LogoBENHapex",
     "LogoCALLhxb",
     "LogoCALLhxr",
@@ -45,7 +45,9 @@ char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13] = {
     "LogoCYBM",
 };
 // The texture on each player's ball logo models, which DynObj_LoadBallLogos fills with the chosen logo.
-char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][13] = {"logoea", "logonike", "logotitl", "logostrt"};
+char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][SKA_NAME_LENGTH + 1] = {
+    "logoea", "logonike", "logotitl", "logostrt"
+};
 
 // The scale the ball and its logo models are drawn at.
 f32 gGolfBallScale = 1.0f;
@@ -163,7 +165,7 @@ void DynObj_CloseModule(void) {
 void DynObj_InitForHole(void) {
     int i;
     int id;
-    Character* pFlag;
+    TCharacter* pFlag;
 
     if (gpDynObjState->pBallModel == NULL) {
         gpDynObjState->pBallModel = Object_Create(((DynObjModelRef*)Resources_Get('TEO ', TEO_BALL))->pModel);
@@ -624,7 +626,7 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
             deltaTime *= gRealBallRadiusInchesSquared;
             fTurn = 60.0f;
             fTurn *= deltaTime / 36.0f;
-            Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, rotationAxis);
+            LLMath_Scale3(fTurn, gPlayers[i].ball.vSpin, rotationAxis);
             Quat_BuildFromVector(rotationAxis, rotQuat);
             Quat_Multiply(gPlayers[i].ballRot, rotQuat, endRot);
             Quat_Copy(endRot, gPlayers[i].ballRot);
@@ -644,7 +646,7 @@ static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
                 Quat_QuatToMatrix(gPlayers[i].ballRot, pBallLogoModelSide->mRotation);
             }
         }
-        fDistanceSquared = LLMath_SquareDistanceBetween3(Camera_GetCurrentLens()->mViewToWorld[3],
+        fDistanceSquared = LLMath_SquareDistanceBetween3(RC_spGetCurrentRenderCtxCamera()->mViewToWorld[3],
                                                          gPlayers[i].ball.vPos);
         if (fDistanceSquared > 2500.0f) {
             Object_SetLod(pBallBaseModel, 2);
@@ -910,7 +912,7 @@ static void DynObj_UpdateDivot(int nPlayer) {
     Wind_GetPhysicsWindVelocity(vWind);
     LLMath_Scale(DYNOBJ_MPH_TO_YARDS_PER_SECOND * 0.3f, vWind, vWind);
     LLMath_Add3(vWind, pMgr->vVel, vMove);
-    Vec3_Scale(pMgr->fFlightTime, vMove, vMove);
+    LLMath_Scale3(pMgr->fFlightTime, vMove, vMove);
     vMove[1] = vMove[1] + -4.9f * pMgr->fFlightTime * pMgr->fFlightTime;
     LLMath_Add3(vMove, pMgr->vStart, pMgr->vPos);
     pMgr->bActive = 1;
@@ -1056,7 +1058,7 @@ static void DynObj_UpdateTee(int nPlayer) {
         Wind_GetPhysicsWindVelocity(vWind);
         LLMath_Scale(DYNOBJ_MPH_TO_YARDS_PER_SECOND, vWind, vWind);
         LLMath_Add3(vWind, pMgr->vVel, vMove);
-        Vec3_Scale(pMgr->fFlightTime, vMove, vMove);
+        LLMath_Scale3(pMgr->fFlightTime, vMove, vMove);
         vMove[1] = vMove[1] + -4.9f * pMgr->fFlightTime * pMgr->fFlightTime;
         LLMath_Add3(vMove, pMgr->vStart, pMgr->vPos);
         pMgr->bActive = 1;
@@ -1104,7 +1106,7 @@ int DynObj_GetGolfBallLogoIndex(const char* name) {
 }
 
 // Whether the tag of the character's clip is set.
-int Character_IsTagValid(const Character* pCharacter, u64 tag) {
+int Character_IsTagValid(const TCharacter* pCharacter, u64 tag) {
     return pCharacter->aTags[tag].bSet;
 }
 

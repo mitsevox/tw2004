@@ -458,7 +458,7 @@ void SF_vUpdateSunFlare(s32 iViewportID) {
 
     pViewport = RC_spGetCurrentRenderCtxViewport();
     pFrameBuffer = RC_spGetCurrentRenderCtxFrameBuffer();
-    Camera_GetCurrentLens();
+    RC_spGetCurrentRenderCtxCamera();
     FB_fGetFrameBufferWidth(pFrameBuffer);
     VM_fGetViewportWidth(pViewport);
     FB_fGetFrameBufferHeight(pFrameBuffer);

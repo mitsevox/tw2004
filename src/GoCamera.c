@@ -63,8 +63,8 @@ void Camera_SetCameraPositionAndTarget(CA_SCamera* spCamera_p, f32* xCameraPosit
             spCamera_p->mViewToWorld[0][3] = 0.0f;
             LLMath_Normalize3(spCamera_p->mViewToWorld[0], spCamera_p->mViewToWorld[0]);
         }
-        vec4flt_CrossProduct(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
-                             spCamera_p->mViewToWorld[1]);
+        LLMath_CrossProduct3W0(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
+                               spCamera_p->mViewToWorld[1]);
     }
     LLMath_InvertNormalized(spCamera_p->mViewToWorld, spCamera_p->mWorldToView);
 }
@@ -88,8 +88,8 @@ void Camera_SetCameraPositionAndTargetWithSideVector(CA_SCamera* spCamera_p, f32
         spCamera_p->mViewToWorld[0][2] = xSideVector_p[2];
         spCamera_p->mViewToWorld[0][3] = 0.0f;
         LLMath_Normalize3(spCamera_p->mViewToWorld[0], spCamera_p->mViewToWorld[0]);
-        vec4flt_CrossProduct(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
-                             spCamera_p->mViewToWorld[1]);
+        LLMath_CrossProduct3W0(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
+                               spCamera_p->mViewToWorld[1]);
     }
     LLMath_InvertNormalized(spCamera_p->mViewToWorld, spCamera_p->mWorldToView);
 }
@@ -121,8 +121,8 @@ void Camera_SetCameraPositionAndTargetWithOffsetAndScale(CA_SCamera* spCamera_p,
             spCamera_p->mViewToWorld[0][3] = 0.0f;
             LLMath_Normalize3(spCamera_p->mViewToWorld[0], spCamera_p->mViewToWorld[0]);
         }
-        vec4flt_CrossProduct(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
-                             spCamera_p->mViewToWorld[1]);
+        LLMath_CrossProduct3W0(spCamera_p->mViewToWorld[2], spCamera_p->mViewToWorld[0],
+                               spCamera_p->mViewToWorld[1]);
     }
     LLMath_InvertNormalized(spCamera_p->mViewToWorld, spCamera_p->mWorldToView);
 

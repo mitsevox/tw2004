@@ -41,13 +41,13 @@ Objects delivered by UStream
 | `Cnet` | Network_DownloadDataPNB | asm | none seen | asm; dispatches the course's sub-chunks to the loaders registered with `Network_RegisterLoadNetworkCallback` (below) |
 | `txf ` | TG_vStreamCallback | asm | none seen | asm; `TXG ` texture groups, [formats/txg-textures.md](formats/txg-textures.md) |
 | `sfn ` | FO_LoadFontStreamCallback | sweep | none seen | asm |
-| `SAC ` | Character_LoadSacFromStream | char.c (sweep block) | swapped: AnimLib_MergeOverlay > SKA_SwapClip > BYTESWAP_SWAPDATA | little-endian on disc |
+| `SAC ` | Character_LoadSacFromStream | char.c (sweep block) | swapped: SKALIB_LoadSacClips > SKA_SwapClip > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CLB ` (2) | Character_ClubStreamCallbackIG, Character_ClubStreamCallbackFE | char.c (asm) | swapped: Character_CreateClubSkinSet > BYTESWAP_SWAPDATA | little-endian on disc |
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |
 | `SKLO` | SkeletalObject_StreamCallback | char.c (sweep block) | swapped: Character_CreateFromMem > BYTESWAP_SWAPDATA | little-endian on disc |
 | `MAL ` | MtaLib_LoadBankCallback | sweep | swapped: MtaLib_LoadBank > ByteSwap_Records | little-endian on disc |
-| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `TSKALibrary`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
-| `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `TSKABank` is used in place, its clip offsets turned into 32-bit pointers. |
+| `SAL ` | SKALIB_LibraryStreamCallback | skalib.c | swapped: SKALIB_LoadLibrary > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `TSKALibrary`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
+| `BNK ` | SKALIB_BankStreamCallback | skalib.c | swapped later | the handler only stashes the file; `SKALIB_InstallBank` > `SKALIB_LoadBank` swaps it (`SKALIB_SwapBankHeader`, SKA_SwapClip per clip); yes: `TSKABank` is used in place, its clip offsets turned into 32-bit pointers. |
 | `stat` | GolferStats_StreamCallback | GamePlayer.c | swapped: GolferStats_ByteSwapClubNames > BYTESWAP_SWAPDATA | yes: copied over `gGolferTable[34]` (`GolferData_t`); only 0x98..0x140 of each record is swapped, in 8-byte units; the u32 at 0x90 is not. A |
 | `rcrd` | RECORDS_LoadFromStream | globals.c | none seen | yes: copied straight over `gSession.aCourseRecord`, big-endian |
 | `ter ` | Ter_HoleDataLoadCallback | GoTerrain.c | none seen | asm |

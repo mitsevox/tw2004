@@ -579,9 +579,9 @@ void Emotion_UpdateSuspenseMeter(int ePlayerID) {
             estimateGood = pem->nPredictedType == EMOTION_GOOD
                            && pem->nPredictedStrength >= EMOTIONSTRENGTH_LOW;
             pem->bSuspenseActive = 1;
-            Vec3_Scale(1.0f / dist, vecBallToCup, vecBallToCup);
+            LLMath_Scale3(1.0f / dist, vecBallToCup, vecBallToCup);
             // fSpeed is in yards a second and vVel in inches a 60th of one
-            Vec3_Scale(1.0f / ((12.0f * (3.0f * pball->fSpeed)) / 60.0f), pball->vVel, vecBallVel);
+            LLMath_Scale3(1.0f / ((12.0f * (3.0f * pball->fSpeed)) / 60.0f), pball->vVel, vecBallVel);
             if (vecBallToCup[0] * vecBallVel[0] + vecBallToCup[2] * vecBallVel[2] < 0.866f
                     && !estimateGood) {
                 pem->bBallOffLine = 1;

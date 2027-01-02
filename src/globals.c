@@ -11,7 +11,7 @@
 
 #define DRIVER_MODEL_NIKE 2     // gDriverModelNames: the one Tiger Woods plays
 
-char gDriverModelNames[7][13] = {
+char gDriverModelNames[7][SKA_NAME_LENGTH + 1] = {
     "cl_bbsd", "cv_lnchr", "nike", "ping_si3", "tm_420", "tm_r580", "ts_z350",
 };
 

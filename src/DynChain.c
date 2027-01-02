@@ -278,35 +278,35 @@ static void DynChain_DoBoobSimulation(TSkeleton* pModel, DynChain* pChain, f32 f
     // Pull it toward its place, and down.
     LLMath_Subtract3(vRest, pChain->pLinks->vPosition, vToRest);
     fLag = Math_Sqrt(LLMath_LengthSquared3(vToRest));
-    Vec3_Scale(fDelta, vToRest, vToRest);
+    LLMath_Scale3(fDelta, vToRest, vToRest);
     LLMath_Add3(pChain->pLinks->vVelocity, vToRest, pChain->pLinks->vVelocity);
     pChain->pLinks->vVelocity[1] -= 0.018f * fDelta;
     fSpeed = Math_Sqrt(LLMath_LengthSquared3(pChain->pLinks->vVelocity));
     if (fSpeed > fMaxSpeed) {
         fSpeed = fMaxSpeed;
         LLMath_Normalize3(pChain->pLinks->vVelocity, pChain->pLinks->vVelocity);
-        Vec3_Scale(fMaxSpeed, pChain->pLinks->vVelocity, pChain->pLinks->vVelocity);
+        LLMath_Scale3(fMaxSpeed, pChain->pLinks->vVelocity, pChain->pLinks->vVelocity);
     }
     if (fLag > fMaxLag) {
         // Too far off: put it at the limit, moving toward its place.
         LLMath_Normalize3(vToRest, vToRest);
-        Vec3_Scale(-fMaxLag, vToRest, vOffset);
+        LLMath_Scale3(-fMaxLag, vToRest, vOffset);
         LLMath_Add3(vRest, vOffset, pChain->pLinks->vPosition);
         LLMath_Subtract3(vRest, pChain->pLinks->vPosition, vToRest);
         LLMath_Normalize3(vToRest, vToRest);
-        Vec3_Scale(fSpeed, vToRest, pChain->pLinks->vVelocity);
+        LLMath_Scale3(fSpeed, vToRest, pChain->pLinks->vVelocity);
     }
     fDrag = -0.069f * fDelta;
     if (fabs(fDrag) < fabs(fSpeed)) {
         LLMath_Normalize3(pChain->pLinks->vVelocity, vDrag);
-        Vec3_Scale(fDrag, vDrag, vDrag);
+        LLMath_Scale3(fDrag, vDrag, vDrag);
         LLMath_Add3(pChain->pLinks->vVelocity, vDrag, pChain->pLinks->vVelocity);
         LLMath_Add3(pChain->pLinks->vVelocity, pChain->pLinks->vPosition, pChain->pLinks->vPosition);
     }
 
     // Take out the part of its offset along the bone's y axis.
     LLMath_Subtract3(vRest, pChain->pLinks->vPosition, vToRest);
-    Vec3_Scale(LLMath_DotProduct3(vToRest, vY), vY, vAlongY);
+    LLMath_Scale3(LLMath_DotProduct3(vToRest, vY), vY, vAlongY);
     LLMath_Add3(vAlongY, pChain->pLinks->vPosition, pChain->pLinks->vPosition);
     LLMath_Subtract3(pChain->pLinks->vPosition, pModel->pMatrices[pChain->nBone][3], vToTip);
     LLMath_Normalize3(vToTip, vToTip);
@@ -318,7 +318,7 @@ static void DynChain_DoBoobSimulation(TSkeleton* pModel, DynChain* pChain, f32 f
             (vFacing[2] - vToTip[2]) * (vFacing[2] - vToTip[2]) > 0.00001f) {
         LLMath_Normalize3(vToTip, vToTip);
         LLMath_Normalize3(vFacing, vFacing);
-        vec4flt_CrossProduct(vToTip, vFacing, vAxis);
+        LLMath_CrossProduct3W0(vToTip, vFacing, vAxis);
         fAngle = acosf(LLMath_DotProduct3(vToTip, vFacing));
         if (fAngle > 0.00001f) {
             LLMath_Normalize3(vAxis, vAxis);
@@ -382,7 +382,7 @@ static void DynChain_UpdateTail(TSkeleton* pModel, DynChain* pChain, f32 fDelta)
     DynChain_RotateVector(pModel->pMatrices[pChain->nBone], vUnitZ, vZ);
     LLMath_Normalize3(vZ, vZ);
     vec4flt_Copy3(pModel->pMatrices[pChain->nBone][3], vLimit);
-    Vec3_Scale(0.025f, vZ, vLimitOffset);
+    LLMath_Scale3(0.025f, vZ, vLimitOffset);
     LLMath_Add3(vLimit, vLimitOffset, vLimit);
 
     // Each link's offset to the next bone as the model stands now.
@@ -469,7 +469,7 @@ static void DynChain_UpdateTail(TSkeleton* pModel, DynChain* pChain, f32 fDelta)
             if ((f32)Math_Sqrt((vWasToNext[0] - vNowToNext[0]) * (vWasToNext[0] - vNowToNext[0]) +
                                (vWasToNext[1] - vNowToNext[1]) * (vWasToNext[1] - vNowToNext[1]) +
                                (vWasToNext[2] - vNowToNext[2]) * (vWasToNext[2] - vNowToNext[2])) > 0.001f) {
-                vec4flt_CrossProduct(vWasToNext, vNowToNext, vAxis);
+                LLMath_CrossProduct3W0(vWasToNext, vNowToNext, vAxis);
                 fAngle = acosf(LLMath_DotProduct3(vNowToNext, vWasToNext));
                 if (fabs(fAngle) > 0.01f) {
                     if (0.0f != vAxis[0] || 0.0f != vAxis[1] || 0.0f != vAxis[2]) {
@@ -777,7 +777,7 @@ static void DynChain_UpdateSleeve(TSkeleton* pModel, DynChain* pChain, f32 fDelt
         fBendShare *= fModelBend;
         LLMath_CopyVec(vSleeve, vDown);
         vDown[1] = vDown[1] - 1.0f;
-        vec4flt_CrossProduct(vSleeve, vDown, vAxis);
+        LLMath_CrossProduct3W0(vSleeve, vDown, vAxis);
         if (0.0f != vAxis[0] || 0.0f != vAxis[1] || 0.0f != vAxis[2]) {
             LLMath_Normalize3(vAxis, vAxisDir);
             LLMath_Scale(DEG(gpDynChainVars->fSleeveMaxBend) * fBendShare, vAxisDir, vTurn);
@@ -835,15 +835,15 @@ static void DynChain_UpdateSleeve(TSkeleton* pModel, DynChain* pChain, f32 fDelt
                 if (!(fabsf(vUpperArm[0]) < 0.001f) || !(fabsf(vUpperArm[1]) < 0.001f) ||
                     !(fabsf(vUpperArm[2]) < 0.001f)) {
                     LLMath_Normalize3(vUpperArm, vUpperArmDir);
-                    vec4flt_CrossProduct(vUpperArmDir, vBentDir, vSide);
+                    LLMath_CrossProduct3W0(vUpperArmDir, vBentDir, vSide);
                     if (!(fabsf(vSide[0]) < 0.001f) || !(fabsf(vSide[1]) < 0.001f) ||
                         !(fabsf(vSide[2]) < 0.001f)) {
                         LLMath_Normalize3(vSide, vSide);
-                        vec4flt_CrossProduct(vSide, vBentDir, vAxis);
+                        LLMath_CrossProduct3W0(vSide, vBentDir, vAxis);
                         if (!(fabsf(vAxis[0]) < 0.001f) || !(fabsf(vAxis[1]) < 0.001f) ||
                             !(fabsf(vAxis[2]) < 0.001f)) {
                             LLMath_Normalize3(vAxis, vAxis);
-                            Vec3_Scale(gpDynChainVars->fSleeveAxisMix, vSide, vSide);
+                            LLMath_Scale3(gpDynChainVars->fSleeveAxisMix, vSide, vSide);
                             LLMath_Add3(vSide, vAxis, vAxis);
                             if (!(fabsf(vAxis[0]) < 0.001f) || !(fabsf(vAxis[1]) < 0.001f) ||
                                 !(fabsf(vAxis[2]) < 0.001f)) {

@@ -122,15 +122,18 @@ u64  TI_sReadCounter(int nCounter);     // the reading, running or not
 f32  TI_fConvertTimeDifToSeconds(u64 sTimeValue1_p, u64 sTimeValue2_p);    // seconds from the second
                                         // reading to the first (gomainloop.c)
 void TI_vResetCounter(int nCounter);    // the reading back to 0, running or not
-// Pack up to 12 characters of pName into a 64-bit code (base 40, table gSKANameCodes), stored with
-// its bytes reversed; returns 0, 1 for a name past 12 characters, 2 when a character was replaced.
-int   SKA_PackName(u64* pId, const char* pName);
-// And back: the 12 characters a code in this machine's byte order was made from (table
-// gSKANameChars); szName takes 13 bytes. SKA_PackName's own codes go through SKA_UnpackSwappedName.
+#define SKA_NAME_LENGTH     12      // the characters a name code holds
+#define SKA_NAME_NUM_CHARS  40      // the characters it can be made of (gSKANameChars), '\0' among them
+#define SKA_NAME_NUM_CODES  128     // the characters gSKANameCodes has a digit or -1 for
+// Pack up to SKA_NAME_LENGTH characters of szName into a 64-bit code (table gSKANameCodes), stored with
+// its bytes reversed; returns 0, 1 for a longer name, else 2 when a character was replaced.
+int   SKA_PackName(u64* pId, const char* szName);
+// And back: the characters a code in this machine's byte order was made from (table gSKANameChars);
+// szName takes SKA_NAME_LENGTH + 1. SKA_PackName's own codes go through SKA_UnpackSwappedName.
 void  SKA_UnpackName(u64* pId, char* szName);
 void  SKA_UnpackSwappedName(u64* pId, char* szName);      // for a code stored with its bytes reversed
-extern char gSKANameChars[40];                   // the 40 characters a name code is made of
-extern s32  gSKANameCodes[128];                  // each character's code, -1 for none
+extern char gSKANameChars[SKA_NAME_NUM_CHARS];   // the character of each digit of a name code
+extern s32  gSKANameCodes[SKA_NAME_NUM_CODES];                  // each character's digit, -1 for none
 
 // UMemPool.c: a pool of fixed-size nodes carved from one block of the game's heap: the header,
 // padded to the pool's alignment, then the nodes. A free node holds the next free one in its first
@@ -250,7 +253,7 @@ void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 double pow(double x, double y);
 f32  powf(f32 x, f32 y);                // pow rounded to a float
-void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut);   // cross product
+void LLMath_CrossProduct3W0(f32* A, f32* B, f32* dest);   // dest = the cross product, dest[3] = 0
 
 // MathQuat.c: quaternions, four floats x, y, z, w. A quaternion turns a vector as Quat_RotateVector
 // does, the same as the row vector times Quat_QuatToMatrix's matrix; Q1 x Q2 turns by Q1, then Q2.
@@ -300,7 +303,9 @@ f32  LLMath_DistanceBetween3(f32* A, f32* B);         // distance between two po
 
 // ---- textures --------------------------------------------------------------------------------
 
-// One level of a texture (12 bytes; char.c Character_SwapTexEntries byte-swaps four of them).
+#define TX_TEXTURE_MAX_MIPS 4
+
+// One level of a texture (12 bytes).
 typedef struct TX_STextureGroupMipmap {
     u32  uPixels;               // 0x0  where its pixels start in the bank's pPixels
     s16  nQuadWords;            // 0x4  its size in 16-byte blocks
@@ -313,7 +318,7 @@ typedef struct TX_STextureGroupMipmap {
 typedef struct TX_STextureGroupTexture {
     u64  uName;                 // 0x00  its name, packed (FEtm_PackName; TX_uiFindTextureIndexFromID
                                 //       finds a texture by it)
-    TX_STextureGroupMipmap aMips[4]; // 0x08  its levels
+    TX_STextureGroupMipmap aMips[TX_TEXTURE_MAX_MIPS]; // 0x08  its levels
     u16  nWidth;                // 0x38  (GXInitTexObj in TX_spParseTextureGroupFromStream)
     u16  nHeight;               // 0x3A
     s16  nPalette;              // 0x3C  its row in the bank's pPalettes, -1 when it has no palette
@@ -673,6 +678,7 @@ int DVDClose(DVDFileInfo* pInfo);
 #define FILE_NUM_FILES      32      // files open at once (a handle is a slot of gDiscFiles)
 #define FILE_NUM_REQUESTS   8       // reads that can wait at each priority
 #define FILE_PATH_SIZE      0x80    // a path in the disc's form, its terminator included
+#define DVD_SECTOR_SIZE     0x800   // the disc is read in whole sectors
 
 // A read's priority: the reader takes the first read queued at the lowest number that has one.
 #define FILE_PRIORITY_HIGH  0       // the sound streams' reads (File_ReadAsyncEx)
@@ -2096,10 +2102,8 @@ void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the engine 
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
-// char.c: sets bits of the player's character's uCharFlags.
-void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);
-void Character_PrepareForRendering(int nPlayer);
-void Vec3_Scale(f32 f, f32* pIn, f32* pOut);   // scale a vector (paired singles)
+void Character_PrepareForRendering(int whichPlayer);
+void LLMath_Scale3(f32 Amul, f32* A, f32* dest);    // dest = A x Amul (x, y, z)
 
 void GameEffects_SetHalfTime(u8 on, int ePlayerID);
 void GameEffects_SetDoubleTime(u8 on, int ePlayerID);

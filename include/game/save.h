@@ -290,12 +290,12 @@ typedef enum CustomAnim_Category_e {
 #define CRAP_MAX_CUSTOM_ANIMS 8     // of each kind of putt reaction
 
 // A golfer's look as kept outside the skins: SaveProfile.choices from 0x5500 (the created golfer),
-// or what Character.pChoices points at. SkinPart_ApplyBodyChoices fills it from the body's skin
+// or what TCharacter.pChoices points at. SkinPart_ApplyBodyChoices fills it from the body's skin
 // or the skin from it; SkinPart_ApplyClubChoices gives the six club skins theirs;
 // char_tex_manager.c puts its logos on the model.
 typedef struct SkinChoices {
     // The created golfer's custom animations, by their clips' names. They replace the golfer's own
-    // (AnimLib_ApplyCustomAnims).
+    // (SKALIB_ApplyCustomAnims).
     s8   nGoodPuttAnims;        // 0x000
     char aGoodPuttAnims[CRAP_MAX_CUSTOM_ANIMS][0x10];   // 0x001  CUSTOMANIM_GOOD_PUTT
     s8   nBadPuttAnims;         // 0x081

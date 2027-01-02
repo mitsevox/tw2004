@@ -16,7 +16,7 @@
 #include "unsorted/cull.h"
 
 static int  CharacterRender_GetLightEntry(void);
-static void CharacterRender_GetPosition(Character* pChar, f32* pOut);
+static void CharacterRender_GetPosition(TCharacter* pChar, f32* pOut);
 
 s32 gCharRendCurrentBuffer;     // written by CharacterRender_SetCurrentBuffer, read nowhere else
 CharBoneLines gCharRendBoneLines;       // CharacterRender_DrawBoneLine's line and mesh object, per view
@@ -47,7 +47,7 @@ void CharacterRender_RenderSetup(u32 flags) {
 }
 
 // Draws the "shadow" part of the character's skin and of its current club's skin.
-static void CharacterRender_DrawShadowParts(Character* pChar) {
+static void CharacterRender_DrawShadowParts(TCharacter* pChar) {
     u64 uShadow;
     s32 nParts;
     int i;
@@ -73,7 +73,7 @@ static void CharacterRender_DrawShadowParts(Character* pChar) {
 }
 
 // Draws every part but "shadow" of the character's skin and of its current club's skin.
-void CharacterRender_DrawParts(Character* pChar) {
+void CharacterRender_DrawParts(TCharacter* pChar) {
     u64 uShadow;
     s32 nParts;
     int i;
@@ -91,7 +91,7 @@ void CharacterRender_DrawParts(Character* pChar) {
 }
 
 // Draws every part but "shadow" of the character's current club's skin, when it has one.
-void CharacterRender_DrawClubParts(Character* pChar) {
+void CharacterRender_DrawClubParts(TCharacter* pChar) {
     u64 uShadow;
     Skin* pSkin;
     s32 nShadow;
@@ -120,7 +120,7 @@ static f32 CharRend_OrderConstants(f32 x) {     // fake match: never called, put
 // Draws the character and its club: only their "shadow" parts with SKIN_DRAW_SHADOW (the color handed over is
 // not used), else the other parts, lit by LF_ENV_DEFAULT (SKIN_DRAW_LIGHT_SET_3) or by LF_ENV_CHARACTERS with
 // its own settings for the course. The darker the ground under it, the dimmer it is lit, down to half.
-void CharacterRender_Render(Character* pCharacter, u32 flags) {
+void CharacterRender_Render(TCharacter* pCharacter, u32 flags) {
     static f32 vShadowColor[4] = { 128.0f, 128.0f, 128.0f, 128.0f };
     f32 vPos[3];
     f32 vColor[4];
@@ -194,7 +194,7 @@ void CharacterRender_Render(Character* pCharacter, u32 flags) {
     LI_ResetLights();
 }
 
-// The entry of Character.pCourseLights that fits the current hole: the course's, but the target games
+// The entry of TCharacter.pCourseLights that fits the current hole: the course's, but the target games
 // (COURSE_SKILLZ) have entries of their own for some holes and borrow other courses' for the rest.
 static int CharacterRender_GetLightEntry(void) {
     int nCourse;
@@ -232,20 +232,20 @@ static int CharacterRender_GetLightEntry(void) {
 // Poses the character's skin and its current club's on its model, ready to draw. The skin's morph targets are
 // blended too, but not in a split-screen round. bPosed stays 0 for a character with no player. flags is not
 // read.
-void CharacterRender_PreRender(Character* pCharacter, u32 flags) {
+void CharacterRender_PreRender(TCharacter* pCharacter, u32 flags) {
     Skin* pClub;
 
     if (gSession.nSplitScreen == 0 || gSession.nGameType == GAMESTATE_FE_RUN) {
         SkinMorph_Update(pCharacter->pSkin, pCharacter->nView);
     }
-    SKN_BuildMatrices(pCharacter->pSkin, pCharacter->pModel, 0, 0, pCharacter->nView);
+    SKN_BuildMatrices(pCharacter->pSkin, pCharacter->pSkeleton, 0, 0, pCharacter->nView);
     SKN_SetChannelMatrices(pCharacter->pSkin, pCharacter->nView);
     SkinPart_UpdateSkin_Empty(pCharacter->pSkin, pCharacter->nView);
     if (pCharacter->pClubSet != NULL) {
         pClub = pCharacter->pClubSet->apSkins[pCharacter->nClubClass];
         if (pClub != NULL) {
-            SKN_BuildMatrices(pClub, pCharacter->pModel,
-                              SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER)
+            SKN_BuildMatrices(pClub, pCharacter->pSkeleton,
+                              SKEL_GetBoneIDIndex(pCharacter->pSkeleton, SKEL_BONE_IGDRIVER)
                                   - SKEL_BONE_IGDRIVER,
                               SKEL_BONE_IGDRIVER, pCharacter->nView);
             SKN_SetChannelMatrices(pClub, pCharacter->nView);
@@ -280,7 +280,7 @@ void CharacterRender_CloseModule(void) {
 
 // Draws a gray, untextured line from bone 1 of the character's model to bone 7, in view nView. Nothing for
 // a model without a bone 7, or for a view that is not one of the course's.
-static void CharacterRender_DrawBoneLine(Character* pChar, int nView) {
+static void CharacterRender_DrawBoneLine(TCharacter* pChar, int nView) {
     f32* apPositions[3];
     DynRenderFill fill;
     TSkeleton* pModel;
@@ -289,7 +289,7 @@ static void CharacterRender_DrawBoneLine(Character* pChar, int nView) {
     if (nView < 0 || nView >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {
         return;
     }
-    pModel = pChar->pModel;
+    pModel = pChar->pSkeleton;
     if (pModel->nBones <= 1 || pModel->nBones <= 7) {
         return;
     }
@@ -328,7 +328,7 @@ void CharacterRender_DrawBoneLines(int nView) {
     int i;
 
     for (i = 0; i < gNumCharacters; i++) {
-        if (!Character_IsGolfer(gCharacters[i]) && !(gCharacters[i]->uCharFlags
+        if (!Character_IsHuman(gCharacters[i]) && !(gCharacters[i]->uCharFlags
                                                      & (CHARACTER_NOT_DRAWN | CHARACTER_HIDDEN))) {
             CharacterRender_DrawBoneLine(gCharacters[i], nView);
         }
@@ -402,8 +402,8 @@ void LI_vApplyLightingEnvironment(LI_SLightingEnvironment* spLightingEnvironment
 }
 
 // Copies the character's position (its root bone's) to pOut; nothing without a character.
-static void CharacterRender_GetPosition(Character* pChar, f32* pOut) {
+static void CharacterRender_GetPosition(TCharacter* pChar, f32* pOut) {
     if (pChar != NULL) {
-        LLMath_CopyVec(pChar->pModel->pBones[0].vLocalPos, pOut);
+        LLMath_CopyVec(pChar->pSkeleton->pBones[0].vLocalPos, pOut);
     }
 }

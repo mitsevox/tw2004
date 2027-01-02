@@ -168,10 +168,10 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Unrolled loops: the guard tells you the counter's type and the bound's form.** CW
   unrolls counted loops and puts a guard in front. With an `int` counter and a constant bound the
   guard folds away; declared `s32` (a `long`) it stays as `li rX, 0; cmpwi rX, N; bge`
-  (skalib.c `AnimLib_BuildCb`, `SKALIB_InitModule`). With a variable bound, `for (i = 0; i < p->n; i++)`
+  (skalib.c `SKALIB_BuildMergedLibraryCallback`, `SKALIB_InitModule`). With a variable bound, `for (i = 0; i < p->n; i++)`
   inside an `if` followed by more code gives `cmpw i, n; bge`, while the original's
   `cmpwi n, 0; ble` came from the bound held in a local or written `p->n > i`
-  (`SKALIB_SetBudgets`, `AnimLib_FreeWorkCopies`). Tested in isolation.
+  (`SKALIB_SetBudgets`, `SKALIB_FreeWorkCopies`). Tested in isolation.
 - **[verified] Runs of identical stores are unrolled loops.** CW at -O4 fully unrolls small
   constant-count loops (10 link checks, 12 attribute stores, 19 flag bytes - the last as 18
   stores plus a one-iteration remainder loop) and unrolls a 34-iteration loop by two. Writing
@@ -236,9 +236,10 @@ The fixes that come up most often. Each points to its full entry below.
   the unroll to the backend (srwi scheme instead of cmpwi 8). A `PlayerNumber_t` counter does the same
   without a pragma: GameMode22_DecideWinner.
 - **[verified, fake-match class] A copy in the loop condition extends a parameter's life without a
-  copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pArg)->nRecords; i++)`, statements before the loop
-  on pArg: pArg and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
-  (char MtaLib_SwapAndLink 2 -> 0).
+  copy**: `for (i = 0; i < (pLib = (MtaLib*)(void*)pData)->nRecords; i++)`, statements before the
+  loop on pData: pData and pLib get one register, the copy vanishes, the entry block keeps EA's `li` first
+  (char MtaLib_SwapAndLink 2 -> 0). Without it the nearest is a `void*` parameter with `MtaLib* pLib =
+  pData;` as the first local: only that `li` and the `addi` after it trade places.
 
 ### Registers, declaration order and the stack
 
@@ -268,7 +269,7 @@ The fixes that come up most often. Each points to its full entry below.
   at the top of the function got r28 while the same pointer declared bare and assigned on the
   next line got r31 (the original). When a function is otherwise exact but the callee-saved
   numbers are off, try moving initializers out of the declarations (and vice versa).
-- **[verified] A parameter can be copied to a local.** `ClipBank_Load` kept its data pointer in the
+- **[verified] A parameter can be copied to a local.** `SKALIB_LoadBank` kept its data pointer in the
   lowest saved register only when the parameter was copied into a local declared last.
 - **[verified] One variable, two jobs.** When the original reuses one FPR for two unrelated values
   (a distance, later a blend step), the source reused one local. A local reused as a temporary
@@ -283,7 +284,7 @@ The fixes that come up most often. Each points to its full entry below.
   copying it to a local first gives a different slot order (GUI_StartPostShotUI, GameMsg_Send3Ints).
 - **[verified] An initialiser placed after early exits is in an inner block.** A local array copied
   from `.rodata` only after the function's first checks means `if (ok) { u32 aPad[4] = {0}; ... }`,
-  not a declaration at the top (`AnimLib_MergeOverlay`).
+  not a declaration at the top (`SKALIB_LoadSacClips`).
 - **[other project]** Register choice rules seen on CodeWarrior 1.3.2: a temporary goes in the
   lowest free register; a variable that is modified in place keeps its own register; a value
   used once gets folded into the instruction that uses it. A single wrong register with all else
@@ -461,7 +462,7 @@ The fixes that come up most often. Each points to its full entry below.
   time; copying it into a local hoists it, which the original did not do.
 - **[verified] Extra spilled address temps mean array indexing, not a pointer.** Four more stack
   words holding `&table[n].field` addresses went away only when `pStats->x` was written
-  `lbl_801C6008[nSlot].x` (`AnimLib_PlanBank`, frame 0x140 -> 0x150 like the original).
+  `gUnreadClipBankStats[nSlot].x` (`SKALIB_PlanBank`, frame 0x140 -> 0x150 like the original).
 - **[verified] Struct array through a typed local.** `ShotObj* pObj = (ShotObj*)h; pObj->events[i].f`
   gives `add; lfs off(r)`; the same through raw pointer arithmetic gives `addi; lfsx`.
 - **[verified] Check struct sizes against the multiply.** Array indexing shows the element size:
@@ -485,7 +486,7 @@ The fixes that come up most often. Each points to its full entry below.
   loop body (CW strength-reduces it to the same walking pointer) gives the original's direct
   `addi r31, r3, gTable@l`. Two functions went 93/95 -> 100 (`AI_TargetsClear`,
   `GolferStats_ByteSwapClubNames`). A local set at the top of each iteration, `pSlot = &gTable[i];`, is
-  as good as indexing and gives the same direct `addi` (skalib `AnimLib_FreeCopies`, 96.0 -> 100;
+  as good as indexing and gives the same direct `addi` (skalib `SKALIB_FreeFileCopies`, 96.0 -> 100;
   fully indexed was worse there).
 - **[verified] A loop over the players with a separate base and offset register** (`addi rB,
   gPlayers@l` before the loop, `add rP, rB, rOff` inside, `addi rOff, rOff, 0xEF8`) comes from
@@ -649,7 +650,7 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] Pass the expression, not the variable just stored.** `p = x + n; f(p);` gives
   `add r30; mr r3, r30`; `p = x + n` used later with the call written `f(x + n)` gives the
-  original's `add r3; mr r30, r3` (skalib `ClipBank_Load`, 99.76 -> 100).
+  original's `add r3; mr r30, r3` (skalib `SKALIB_LoadBank`, 99.76 -> 100).
 - **[verified] Assign-then-fix each global in turn.** `a = x; a = align(a); b = y; b = align(b);`
   and `a = x; b = y; a = align(a); b = align(b);` schedule the same, but only the first gives the
   original's temporary registers (skalib `SKALIB_InitModule`, 98.54 -> 100).
@@ -743,7 +744,7 @@ The fixes that come up most often. Each points to its full entry below.
   kept each load after the previous store, so EA's parameters were not const. UISScreen fn_8016C270
   aligned 191 -> 153 (non-const pArgs through the whole script-call chain).
 - **[verified] EA's late parameter copy (`mr r0,r3 ... mr rN,r0`): copy the parameter into a local
-  through `void*`**: `Character* pChar = (Character*)(void*)pArg;`. A plain copy or a same-type cast
+  through `void*`**: `TCharacter* pChar = (TCharacter*)(void*)pArg;`. A plain copy or a same-type cast
   is coalesced back into the parameter; the `void*` detour survives. Where the copy is declared
   matters. char Character_BeginLoadTexturesCallbackFE 22 -> 0, Character_BeginSwapTexturesCallbackFE 23 -> 0, Character_BeginLoadTexturesCallbackIG 21 -> 0 diffs.
 
@@ -1392,9 +1393,10 @@ Which lever first, by symptom (each has its entry below):
 - **[verified] The frontend keeps a variable's name only for its FIRST web; each later independent
   web becomes a frontend temp** (@N, numbered after the loop IVs and CSE temps, in first-def order,
   and coloured before every local). Both directions are levers: a fresh local per job stays a
-  local (char Character_LoadTextures: k/m for the second name loop, 28 -> 0; skalib AnimLib_PlanBank `pWork`,
+  local (char Character_LoadTextures: k/m for the second name loop, 28 -> 0; skalib SKALIB_PlanBank
+  `pCurOverlay`,
   own `n`; LLTex TX_spParseTextureGroupFromStream palette counter k); reusing a variable makes the
-  later web a temp (skalib AnimLib_MergeOverlay: i also as the overlay search counter gives EA's
+  later web a temp (skalib SKALIB_LoadSacClips: i also as the overlay search counter gives EA's
   `mr` IV copy, 97.36 -> 100). Giving a pointer an earlier dummy use turns its later array webs
   into temps (uiProcessInterface UI_ReadControllers: `pPressed = &n38; pButtons = (u32*)(void*)pPressed;
   *pButtons = 0;`, 99.94 -> 100).
@@ -1418,11 +1420,11 @@ Which lever first, by symptom (each has its entry below):
   per call, which fixed the saved-FPR order of the loop constants: Particle_DrawParticles 99.36 ->
   100 (`fRed = Calc(Read(v10 * t + v0), v20)` for each channel; a named copy local does nothing).
 - **[verified] Spill slots are handed out in vreg order** (locals in reverse declaration order),
-  so declaration order sets EA's slot map (skalib AnimLib_PlanBank; uiArc's f64 corners). A local
-  declared inside a loop body numbers after all function-level ones (AnimLib_MergeOverlay n50Al:
-  the spill tie goes to the higher vreg). A value that is stored and read back (`nClips +=
+  so declaration order sets EA's slot map (skalib SKALIB_PlanBank; uiArc's f64 corners). A local
+  declared inside a loop body numbers after all function-level ones, and the spill tie goes to the higher
+  vreg (SKALIB_LoadSacClips nRangeAramBytes; declared last of the function's 32-bit locals it matches too). A value that is stored and read back (`nClips +=
   nLibClips; nClipsAll = nClips;` instead of the sum into nClipsAll) turns the reload into a copy
-  (load deletion) and moves the variable's allocator priority: AnimLib_PlanBank 57 -> 0 aligned.
+  (load deletion) and moves the variable's allocator priority: SKALIB_PlanBank 57 -> 0 aligned.
 - **[verified] The spill cost**: each def costs its loop weight, each use twice its loop weight
   (named vregs all agree); when every node is stuck, the lowest cost / remaining neighbours is
   picked and coloured last (UISScreen fn_8016A2D4: one store inside a loop made uEvt cost

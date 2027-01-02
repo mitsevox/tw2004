@@ -238,6 +238,8 @@ extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 // memory of both is given back; the second's contents are lost. The card is read into the first
 // (MC_LoadOptionsFromFirstCardFound also reads into the second), and MC.c builds what it writes in the
 // second.
+#define MC_IMAGE_READ   0       // SKALIB_LendBankMemory's nImage
+#define MC_IMAGE_WRITE  1
 extern MC_SAVEFILE_t* gpMCUserWriteImage; // } the second image
 extern MC_SAVEFILE_t* gpMCWriteImage; // }
 extern MC_SAVEFILE_t* gpMCReplayWriteImage; // }

@@ -36,7 +36,7 @@ void CharacterSkin_FreeAll(void) {
     if (gSession.nSplitScreen == 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
             SKN_FreeRenderData(gPlayers[i].pCharacterAnim->pSkin);
-            SKEL_SetSkinningMatrices(gPlayers[i].pCharacterAnim->pModel, NULL, 0);
+            SKEL_SetSkinningMatrices(gPlayers[i].pCharacterAnim->pSkeleton, NULL, 0);
         }
     }
 }
@@ -61,15 +61,15 @@ void CharacterSkin_LoadOnlyPlayer(int nPlayer) {
             for (i = 0; i < gSession.nNumPlayers; i++) {
                 if (i != nPlayer) {
                     SKN_FreeRenderData(gPlayers[i].pCharacterAnim->pSkin);
-                    SKEL_SetSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pModel, NULL, 0);
+                    SKEL_SetSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pSkeleton, NULL, 0);
                 }
             }
             SKN_AllocRenderData(gPlayers[nPlayer].pCharacterAnim->pSkin, 1);
             gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~CHARACTER_CLEARED_ON_SKIN_LOAD;
-            SKEL_SetSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pModel,
+            SKEL_SetSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pSkeleton,
                                      gPlayers[nPlayer].pCharacterAnim->pSkin->pSkinMatrices,
                                      gPlayers[nPlayer].pCharacterAnim->pSkin->pModel->nBones);
-            SKEL_UpdateAllSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pModel);
+            SKEL_UpdateAllSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pSkeleton);
         }
     }
 }
