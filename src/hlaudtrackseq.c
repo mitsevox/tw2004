@@ -13,8 +13,9 @@ static u8 Ses_IsFrontEndSession(void);
 static TTone* Ses_GetInstrumentTone(TInstr* pinstr, u8 toneID);
 static f32 Mas_GetUpdateRateScale(void);
 
-// Picks a track's next variation the way its template asks (VARIATION_*). One that may not come twice in a
-// row gives way to the next in order. A set forced on the template becomes the track's first.
+// Picks a track's next variation the way its template asks (VARIATION_*), after switching the track to the
+// set forced on the template, if there is one. A variation that may not come twice in a row gives way to the
+// next in order.
 static void AutoSelectVariation(TPerf* pperf) {
     TTrack* ptrk;
     u8 var;
@@ -113,8 +114,9 @@ static void OnEnd(TTrackCmd* pcmd, TPerf* pperf) {
 // Plays tone nIndex of the track's instrument at volume nValue (0-127), lowered by the track's distance and
 // the instrument's submix channel; nothing when that leaves 0. It takes the first channel, from the one
 // after the last note's on, that is free or whose voice is easier to steal than the new one's or among the
-// first to be stolen (VOC_STEAL_FIRST); with none, the note is lost. In play, the swing sound's track 0 is
-// never stolen. The settings other events made for the next note go with it.
+// first to be stolen (VOC_STEAL_FIRST); with none, the note is lost. A channel holding a looping note whose
+// voice was stolen is not free. In play, the swing sound's track 0 is never stolen. The settings other
+// events made for the next note go with it.
 static void OnKeyOn(TTrackCmd* pcmd, TPerf* pperf) {
     TTrack* ptrk = pperf->pTmpl;
     f32 attnCumul;
@@ -299,12 +301,12 @@ static void OnModPitch(TTrackCmd* pcmd, TPerf* pperf) {
 
 // The next note's attack (nIndex 0) or decay (1).
 static void OnModADSRVol(TTrackCmd* pcmd, TPerf* pperf) {
-    u8 n;
+    u8 nIndex;
 
-    n = pcmd->nIndex;
-    pperf->params.aAdsr[n] = pcmd->nValue;
-    pperf->params.flags.b.bAttack = n == 0;
-    pperf->params.flags.b.bDecay = n == 1;
+    nIndex = pcmd->nIndex;
+    pperf->params.aAdsr[nIndex] = pcmd->nValue;
+    pperf->params.flags.b.bAttack = nIndex == 0;
+    pperf->params.flags.b.bDecay = nIndex == 1;
 }
 
 // Where in its sample the next note starts; no voice reads it.
@@ -463,7 +465,7 @@ void Seq_Step(TPerf* pperf, u8 step, u8 debounce) {
 }
 
 // Switches a track to set rangeID of its variations. If the template picks variations it picks one there,
-// and the track starts over from its first event.
+// and the track starts over from its first event; a set forced on the template then takes rangeID's place.
 void Seq_SetVariationRange(TPerf* pperf, u8 rangeID) {
     TTrack* ptrk;
 
