@@ -217,7 +217,7 @@ order	area	file	task	scope	state
 214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	done
 215	Situation scripts and commentary	SitDevTrigger.c	pass	the whole file	done
 216	Situation scripts and commentary	SitDevMisc.c	pass	the whole file	done
-217	Situation scripts and commentary	event.c	chunk 1/2	EVENT_InitForGame .. EVENT_BallHitDelayed	open
+217	Situation scripts and commentary	event.c	chunk 1/2	EVENT_InitForGame .. EVENT_BallHitDelayed	done
 218	Situation scripts and commentary	event.c	chunk 2/2	EVENT_Trigger .. GameEffects_GetCurrentTriggerType	open
 219	Situation scripts and commentary	event.c	whole-file review	the whole file	open
 220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
