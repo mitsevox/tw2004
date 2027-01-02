@@ -1153,7 +1153,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     FE_CrAP_UnequipSlot(8);
     FE_CrAP_UnequipSlot(11);
     FE_CrAP_UnequipSlot(12);
-    FE_CrAP_UnequipSlot(13);
+    FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     FE_CrAP_UnequipSlot(14);
     if (Misc_RandFunc(RANDOM_GAME) % 100 < 30) {
         FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_CATEGORY_JEWELRY, 0);
@@ -1173,7 +1173,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
         nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_CATEGORY_EYEWEAR, 0);
         FE_CrAP_TurnOnPart(CRAP_CATEGORY_EYEWEAR, 0, Misc_RandFunc(RANDOM_GAME) % nCount);
     } else {
-        FE_CrAP_UnequipSlot(13);
+        FE_CrAP_UnequipSlot(CRAP_SLOT_EYEWEAR);
     }
 }
 

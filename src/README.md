@@ -416,7 +416,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | uiEATrax.c | T03/T7 | the EA Trax music display (song names sliding in) |
 | FEObject.c | T7 | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
 | uiArc.c | ours | a UI arc or circle element |
-| FE_CrAPDB.c | EA | the Create-A-Player database (`'CR_A'`, `'CR_S'`) |
+| FE_CrAPDB.c | EA | the Create-A-Player database (`'CR_A'`, `'CR_S'`) *(its last seven functions, which send the EA Sports Bio screens' messages: file unverified)* |
 | FE_CrAPMessages.c | ours | the Create-A-Player screens' message handlers |
 | FE_PGATourMessages.c | EA | the PGA TOUR menus: leaderboard, schedule, wrap-up, wins |
 | FE_TrophyRoom.c | ours | the trophy room: which awards are won, and when; sits just before GameMode22.c |
