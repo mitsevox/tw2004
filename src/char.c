@@ -1302,7 +1302,7 @@ void Character_AddTextureLoadRequest(Character* pChar, void (*pfnBegin)(Characte
 // to its dynamic textures (SkinPart_DropUnusedTextures, SkinPart_QueueMissingTextures).
 void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
     Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
-    void* pModel = pChar->apDynTex[pChar->nCurDynTex];
+    DynTexGroupT* pModel = pChar->apDynTex[pChar->nCurDynTex];
 
     FE_SetTextureSwapDue(0);
     pChar->pDynTex = pModel;
@@ -1334,7 +1334,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     int j;
     Skin* pSkin;
     Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
-    void* pModel;
+    DynTexGroupT* pModel;
 
     FE_SetTextureSwapState(1);
     pModel = pChar->apDynTex[1 - pChar->nCurDynTex];
@@ -1363,7 +1363,7 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
 void Character_ExecuteTextureSwapFE(Character* pChar) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int i;
-    void* pModel;
+    DynTexGroupT* pModel;
 
     if (FE_IsTextureSwapDue()) {
         FE_SetTextureSwapDue(0);
@@ -1399,7 +1399,7 @@ void Character_EndSwapTexturesCallbackFE(Character* pChar) {
 static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     Character* pChar = (Character*)(void*)pArg;  // fake match: a redundant copy
     u64 uGlove;
-    void* pModel;
+    DynTexGroupT* pModel;
 
     pModel = pChar->apDynTex[pChar->nCurDynTex];
     pChar->pDynTex = pModel;

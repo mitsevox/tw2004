@@ -509,7 +509,7 @@ static void UI_DrawLoadingBarTile(int nPoint) {
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBankTexture(gpUILoadingBarBank, gpUILoadingBarTexture);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
@@ -519,8 +519,8 @@ static void UI_DrawLoadingBarTile(int nPoint) {
     afColour[1] = 0.5f;
     afColour[2] = 0.5f;
     afColour[3] = 0.5f;
-    RenderView_SetColor(afColour);
-    RenderView_MakeQuad(afXY, NULL, gUILoadingBarTilePos[nPoint][0], gUILoadingBarTilePos[nPoint][1],
+    PR_vSetCurrentColor(afColour);
+    PR_vFillVerticesWith2DRect(afXY, NULL, gUILoadingBarTilePos[nPoint][0], gUILoadingBarTilePos[nPoint][1],
                 gUILoadingBarTilePos[nPoint][0] + 0.125f, gUILoadingBarTilePos[nPoint][1] + 0.142f);
     if (nPoint < 4) {
         afUV[0] = 0.25f * nPoint;
@@ -665,9 +665,9 @@ static void UI_DrawFullScreenPicture(LLPict* pPict, f32 fAlpha) {
     afColour[1] = 0.5f;
     afColour[2] = 0.5f;
     afColour[3] = 0.5f * fAlpha;
-    RenderView_MakeQuad(NULL, afXY, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vFillVerticesWith2DRect(NULL, afXY, 0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_MakePictUV(afUV, pPict);
-    RenderView_SetColor(afColour);
+    PR_vSetCurrentColor(afColour);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, afXY, NULL, afUV, 2);
     UI_SetCurrentRenderCtxFrameBuffer(pOldFrameBuffer);
 }

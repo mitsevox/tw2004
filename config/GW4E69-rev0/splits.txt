@@ -134,11 +134,16 @@ LLInput_Gc.c:
 	.bss        start:0x801A36A0 end:0x801A3728
 
 GoRenderCtx_Gc.c:
-	.text       start:0x800136F4 end:0x800143B8
-	.data       start:0x80186AD8 end:0x80186BD8
+	.text       start:0x800136F4 end:0x800142A4
+	.data       start:0x80186AD8 end:0x80186AF0
 	.sdata      start:0x80280DF0 end:0x80280DF8
-	.sbss       start:0x80281C90 end:0x80281CA0
+	.sbss       start:0x80281C90 end:0x80281C98
 	.sdata2     start:0x80282B58 end:0x80282B80
+
+LLInput.c:
+	.text       start:0x800142A4 end:0x800143B8
+	.data       start:0x80186AF0 end:0x80186BD8
+	.sbss       start:0x80281C98 end:0x80281CA0
 
 StreamManager.c:
 	.text       start:0x800143B8 end:0x80015470

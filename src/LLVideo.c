@@ -181,8 +181,8 @@ static void LLVideo_DarkenScreen(int nFlags) {
     colour[1] = 0.0f;
     colour[2] = 0.0f;
     colour[3] = bFade ? 0.1f : 0.5f;
-    RenderView_SetColor(colour);
-    RenderView_MakeQuad(xy, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vSetCurrentColor(colour);
+    PR_vFillVerticesWith2DRect(xy, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     DL_vWaitForEndOfDrawing();
     if (bFade) {
@@ -194,7 +194,7 @@ static void LLVideo_DarkenScreen(int nFlags) {
     for (i = 0; i < nFrames; i++) {
         if (bFade && i >= nFrames - 2) {
             colour[3] = 0.5f;
-            RenderView_SetColor(colour);
+            PR_vSetCurrentColor(colour);
         }
         RenderView_FrameStart_Empty();
         Displ_FrameStart();
@@ -206,7 +206,7 @@ static void LLVideo_DarkenScreen(int nFlags) {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         }
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_SetDrawFlags(DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
@@ -397,7 +397,7 @@ static void LLVideo_SetupRender(void) {
     RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
     RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
-    RenderView_SetColor(NULL);
+    PR_vSetCurrentColor(NULL);
     gpVideoSlots->nSavedAddMode = FO_eGetCurrentAddMode();
     FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
     FO_SetScreenScale(1.0f, 1.0f);
@@ -466,7 +466,7 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
             RenderState_Flush();
             if (bFirst) {
-                RenderView_MakeQuad(xy, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+                PR_vFillVerticesWith2DRect(xy, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
                 RenderView_MakePictUV(uv, &pVideo->pict);
                 bFirst = 0;
             }
@@ -551,7 +551,7 @@ void RenderState_SetPicture(LLPict* pPict) {
     gRenderState.uFlags |= DS_TEXTURE_PICTURE;
 }
 
-// Fills the texture coordinates of a two-corner screen quad (RenderView_MakeQuad's layout, four
+// Fills the texture coordinates of a two-corner screen quad (PR_vFillVerticesWith2DRect's layout, four
 // floats a corner) for drawing pPict: (0, 0) to (fMaxU, fMaxV), the part of its texture the picture
 // covers.
 void RenderView_MakePictUV(f32* pUV, LLPict* pPict) {

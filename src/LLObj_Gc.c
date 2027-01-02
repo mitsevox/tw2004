@@ -27,20 +27,20 @@ static void LLObj_CreateMeshParts(UObjModelRoot* pRoot, UObjMesh* pMesh, u8* pCm
 static void LLObj_CopyArraySet(UObjModelRoot* pRoot, int nSet);
 static void LLObj_FreeArraySet(UObjModelRoot* pRoot, int nSet);
 static int  LLObj_CreateMesh(UObjModelRoot* pRoot, UObjMesh* pMesh, int nUnused, u8** ppData, u8** ppFree);
-static int  LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pRenderCtx, f32* pDepth, int nClipView,
+static int  LLObj_ClipObjectGetDepth(UObjMesh* pMesh, RC_SRenderCtx* pRenderCtx, f32* pDepth, int nClipView,
                                      f32 fScale);
-static void RC_TransformModelToView(Camera* pRenderCtx, const Vec3* pModel, Vec3* pView);
+static void RC_TransformModelToView(RC_SRenderCtx* pRenderCtx, const Vec3* pModel, Vec3* pView);
 static Sphere* LLObj_GetBoundingSphere(UObjMesh* pMesh);
 static void ObjArraySet_Init(UObjArraySet* pSet, int nType, void* pInitData);
 static void ObjArraySet_Shutdown(UObjArraySet* pSet);
-static f32  RC_GetRenderCtxWideViewCosY(Camera* pRenderCtx);
-static f32  RC_GetRenderCtxWideViewSinY(Camera* pRenderCtx);
-static f32  RC_GetRenderCtxWideViewCosX(Camera* pRenderCtx);
-static f32  RC_GetRenderCtxWideViewSinX(Camera* pRenderCtx);
-static f32  RC_fGetRenderCtxHalfFieldOfViewCosY(Camera* spRenderCtx_p);
-static f32  RC_fGetRenderCtxHalfFieldOfViewSinY(Camera* spRenderCtx_p);
-static f32  RC_fGetRenderCtxHalfFieldOfViewCosX(Camera* spRenderCtx_p);
-static f32  RC_fGetRenderCtxHalfFieldOfViewSinX(Camera* spRenderCtx_p);
+static f32  RC_GetRenderCtxWideViewCosY(RC_SRenderCtx* pRenderCtx);
+static f32  RC_GetRenderCtxWideViewSinY(RC_SRenderCtx* pRenderCtx);
+static f32  RC_GetRenderCtxWideViewCosX(RC_SRenderCtx* pRenderCtx);
+static f32  RC_GetRenderCtxWideViewSinX(RC_SRenderCtx* pRenderCtx);
+static f32  RC_fGetRenderCtxHalfFieldOfViewCosY(RC_SRenderCtx* spRenderCtx_p);
+static f32  RC_fGetRenderCtxHalfFieldOfViewSinY(RC_SRenderCtx* spRenderCtx_p);
+static f32  RC_fGetRenderCtxHalfFieldOfViewCosX(RC_SRenderCtx* spRenderCtx_p);
+static f32  RC_fGetRenderCtxHalfFieldOfViewSinX(RC_SRenderCtx* spRenderCtx_p);
 
 // Builds a model from its stream data. The model, its meshes and their tables of children are one
 // block; the parts and vertex arrays are allocated apart.
@@ -262,7 +262,7 @@ int LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pRenderCtx, f32 fDist, f32 fH
 
 // LLObj_ClipObject, which also gives how far in front of the camera the sphere's center is (pDepth may
 // be NULL).
-static int LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pRenderCtx, f32* pDepth, int nClipView,
+static int LLObj_ClipObjectGetDepth(UObjMesh* pMesh, RC_SRenderCtx* pRenderCtx, f32* pDepth, int nClipView,
                                     f32 fScale) {
     Sphere sphere;
     Vec4 vPos;
@@ -279,7 +279,7 @@ static int LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pRenderCtx, f32* pD
     return LLObj_ClipSphere(&sphere, pRenderCtx, nClipView);
 }
 
-static void RC_TransformModelToView(Camera* pRenderCtx, const Vec3* pModel, Vec3* pView) {
+static void RC_TransformModelToView(RC_SRenderCtx* pRenderCtx, const Vec3* pModel, Vec3* pView) {
     Vec4 vPos;
 
     vec4flt_Copy3(&pModel->x, &vPos.x);
@@ -289,7 +289,7 @@ static void RC_TransformModelToView(Camera* pRenderCtx, const Vec3* pModel, Vec3
 }
 
 // Where a mesh's bounding sphere, scaled by fScale, is in the view: LLObj_ClipSphere's answer.
-int LLObj_ClipObject(UObjMesh* pMesh, Camera* pRenderCtx, int nClipView, f32 fScale) {
+int LLObj_ClipObject(UObjMesh* pMesh, RC_SRenderCtx* pRenderCtx, int nClipView, f32 fScale) {
     Sphere sphere;
 
     RC_TransformModelToView(pRenderCtx, (Vec3*)LLObj_GetBoundingSphere(pMesh), (Vec3*)&sphere);
@@ -300,7 +300,7 @@ int LLObj_ClipObject(UObjMesh* pMesh, Camera* pRenderCtx, int nClipView, f32 fSc
 // Where a sphere, already in camera space, is in the view (CLIP_*). One that reaches past the far clip
 // distance counts as out of view. A flat camera tells only whether it is in view at all, as
 // CLIP_CROSSES_SIDE, and ignores nClipView.
-int LLObj_ClipSphere(Sphere* pSphere, Camera* pRenderCtx, int nClipView) {
+int LLObj_ClipSphere(Sphere* pSphere, RC_SRenderCtx* pRenderCtx, int nClipView) {
     f32 fSinX, fCosX, fSinY, fCosY;
     f32 fAcross, fAlong, fDist;
     int nClip;
@@ -450,47 +450,47 @@ void vec4flt_Copy3(const f32* src, f32* dest) {
     dest[2] = src[2];
 }
 
-static f32 RC_GetRenderCtxWideViewCosY(Camera* pRenderCtx) {
+static f32 RC_GetRenderCtxWideViewCosY(RC_SRenderCtx* pRenderCtx) {
     return pRenderCtx->fCosWideViewY;
 }
 
-static f32 RC_GetRenderCtxWideViewSinY(Camera* pRenderCtx) {
+static f32 RC_GetRenderCtxWideViewSinY(RC_SRenderCtx* pRenderCtx) {
     return pRenderCtx->fSinWideViewY;
 }
 
-static f32 RC_GetRenderCtxWideViewCosX(Camera* pRenderCtx) {
+static f32 RC_GetRenderCtxWideViewCosX(RC_SRenderCtx* pRenderCtx) {
     return pRenderCtx->fCosWideViewX;
 }
 
-static f32 RC_GetRenderCtxWideViewSinX(Camera* pRenderCtx) {
+static f32 RC_GetRenderCtxWideViewSinX(RC_SRenderCtx* pRenderCtx) {
     return pRenderCtx->fSinWideViewX;
 }
 
-static f32 RC_fGetRenderCtxHalfFieldOfViewCosY(Camera* spRenderCtx_p) {
+static f32 RC_fGetRenderCtxHalfFieldOfViewCosY(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->fCosHalfViewY;
 }
 
-static f32 RC_fGetRenderCtxHalfFieldOfViewSinY(Camera* spRenderCtx_p) {
+static f32 RC_fGetRenderCtxHalfFieldOfViewSinY(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->fSinHalfViewY;
 }
 
-static f32 RC_fGetRenderCtxHalfFieldOfViewCosX(Camera* spRenderCtx_p) {
+static f32 RC_fGetRenderCtxHalfFieldOfViewCosX(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->fCosHalfViewX;
 }
 
-static f32 RC_fGetRenderCtxHalfFieldOfViewSinX(Camera* spRenderCtx_p) {
+static f32 RC_fGetRenderCtxHalfFieldOfViewSinX(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->fSinHalfViewX;
 }
 
-f32 RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p) {
+f32 RC_fGetRenderCtxNearZClip(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->fNearZ;
 }
 
-f32 RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p) {
+f32 RC_fGetRenderCtxFarZClip(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->fFarZ;
 }
 
-CA_SCamera* RC_spGetRenderCtxCamera(Camera* spRenderCtx_p) {
+CA_SCamera* RC_spGetRenderCtxCamera(RC_SRenderCtx* spRenderCtx_p) {
     return spRenderCtx_p->pLens;
 }
 

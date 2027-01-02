@@ -56,7 +56,7 @@ void SF_vPlatformVPClose(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInf
 // Copies the depth buffer around the sun into the one of the view's copies that is read three frames
 // later. The window of pixels has the sun in its middle and is cut to the view.
 void SF_vCopyZBufferZone(s32 iViewport_p) {
-    void* pRenderCtx;
+    struct RC_SRenderCtx* pRenderCtx;
     int nSunX;
     f32 vPoint[4];
     int nSunY;

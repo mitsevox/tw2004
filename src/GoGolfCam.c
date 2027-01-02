@@ -1029,8 +1029,8 @@ void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
 // Camera 4, the green camera (STATEFUNC_GreenInit and GreenMorphInit): the ball and the pin go into
 // the script (script.vCamPos, vNextCamPos) as the two ends it turns between, the current camera and
 // a point 1 along its look are kept (vGreenStartPos, vGreenStartLook) to move in from, and the lens
-// goes to 30 degrees. The turn (fCamTime) starts at 2 with button 0x30 held, else at 0; vViewScale
-// back to 1.
+// goes to 30 degrees. The turn (fCamTime) starts at 2, behind the pin, with
+// INPUT_GREEN_MORPH_FROM_PIN held, else at 0, behind the ball; vViewScale back to 1.
 void GolfCamera_InitGreenCamera(View* pView, int nPlayer) {
     f32 v[4];
     f32* pCam;
@@ -1044,7 +1044,7 @@ void GolfCamera_InitGreenCamera(View* pView, int nPlayer) {
         pView->vViewScale[0] = 1.0f;
         pView->vViewScale[1] = 1.0f;
         pView->vViewScale[2] = 1.0f;
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x30, 1)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_GREEN_MORPH_FROM_PIN, 1)) {
             pView->script.fCamTime = 2.0f;
         } else {
             pView->script.fCamTime = 0.0f;
@@ -1071,10 +1071,10 @@ void GolfCamera_InitGreenCamera(View* pView, int nPlayer) {
 }
 
 // Camera 4's tick. While customShot.fMaxHeight is under 1 the camera moves in from where it started
-// (vGreenStartPos/vGreenStartLook to vOrigin/vLookPoint) while button 0x2E or 0x30 is held, and back
-// out without. In place, those buttons grow vViewScale[1] and buttons 0x31/0x32 turn the camera round
-// between the ball and the pin (fCamTime is its angle, -2..2). The camera stays above the ground and
-// over the ball.
+// (vGreenStartPos/vGreenStartLook to vOrigin/vLookPoint) while INPUT_GREEN_MORPH or
+// INPUT_GREEN_MORPH_FROM_PIN is held, and back out without. In place, those buttons grow vViewScale[1]
+// and the INPUT_GREEN_ORBIT_ buttons turn the camera round between the ball and the pin (fCamTime
+// is its angle, -2..2). The camera stays above the ground and over the ball.
 void GolfCamera_ProcessGreenCamera(View* pView, int nPlayer) {
     f32 vOld[4];
     f32 vA[4];
@@ -1091,8 +1091,9 @@ void GolfCamera_ProcessGreenCamera(View* pView, int nPlayer) {
     vec4flt_Copy3(pCam, vOld);
     if (pView->customShot.fMaxHeight < 1.0f) {
         pView->vViewScale[1] = 1.001f;
-        if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2E, 1))
-            || (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x30, 1))) {
+        if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_GREEN_MORPH, 1))
+            || (Input_ReadControlPad(gPlayers[nPlayer].Controller)
+                & Input_uiMap(INPUT_GREEN_MORPH_FROM_PIN, 1))) {
             pView->customShot.fMaxHeight += gpCamTuning->fGreenCamMoveInSpeed * gSession.fFrameTime;
         } else {
             pView->customShot.fMaxHeight -= gpCamTuning->fGreenCamMoveInSpeed * gSession.fFrameTime;
@@ -1104,8 +1105,9 @@ void GolfCamera_ProcessGreenCamera(View* pView, int nPlayer) {
         PostFx_SetScreenDimmingPercentage(gPlayers[nPlayer].viewControllerID[0],
                                           pView->customShot.fMaxHeight);
     } else {
-        if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x2E, 1))
-            || (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x30, 1))) {
+        if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_GREEN_MORPH, 1))
+            || (Input_ReadControlPad(gPlayers[nPlayer].Controller)
+                & Input_uiMap(INPUT_GREEN_MORPH_FROM_PIN, 1))) {
             if (pView->vViewScale[1] + gpCamTuning->fGreenCamScaleSpeed * gSession.fFrameTime
                 < gpCamTuning->fGreenCamMaxScale) {
                 pView->vViewScale[1] += gpCamTuning->fGreenCamScaleSpeed * gSession.fFrameTime;
@@ -1118,12 +1120,12 @@ void GolfCamera_ProcessGreenCamera(View* pView, int nPlayer) {
         }
         PostFx_SetScreenDimmingPercentage(gPlayers[nPlayer].viewControllerID[0], 1.0f);
     }
-    if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x31, 1)) {
+    if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_GREEN_ORBIT_PLUS, 1)) {
         pView->script.fCamTime += gpCamTuning->fGreenCamOrbitSpeed * gSession.fFrameTime;
         if (pView->script.fCamTime >= 2.0f) {
             pView->script.fCamTime -= 4.0f;
         }
-    } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x32, 1)) {
+    } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_GREEN_ORBIT_MINUS, 1)) {
         pView->script.fCamTime -= gpCamTuning->fGreenCamOrbitSpeed * gSession.fFrameTime;
         if (pView->script.fCamTime < -2.0f) {
             pView->script.fCamTime = 4.0f + pView->script.fCamTime;
@@ -3585,7 +3587,8 @@ u8 GolfCamera_ChooseSuperSwing(View* pView, int nPlayer) {
     return bOn;
 }
 
-// The knee (green-reading) camera zooming in while button 4 is held (STATEFUNC_KneeCamUpdate):
+// The knee (green-reading) camera zooming in while INPUT_KNEE_CAM_ZOOM is held
+// (STATEFUNC_KneeCamUpdate):
 // customShot.fDist steps up by 0.1 a frame, but stays at most 3 short of the flat distance from the
 // ball (Pos) to the aim point (originalTargetPos), and not below 0.
 void GolfCamera_ZoomGreenCamera(View* pView, int nPlayer) {
@@ -3602,8 +3605,8 @@ void GolfCamera_ZoomGreenCamera(View* pView, int nPlayer) {
     }
 }
 
-// The knee camera zooming back out while button 4 is up (STATEFUNC_KneeCamUpdate): customShot.fDist
-// steps down by 0.1 a frame, not below 0.
+// The knee camera zooming back out while INPUT_KNEE_CAM_ZOOM is up (STATEFUNC_KneeCamUpdate):
+// customShot.fDist steps down by 0.1 a frame, not below 0.
 void GolfCamera_UnZoomGreenCamera(View* pView, int nPlayer) {
     pView->customShot.fDist -= 0.1f;
     if (pView->customShot.fDist < 0.0f) {

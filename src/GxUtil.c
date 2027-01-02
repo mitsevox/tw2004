@@ -34,13 +34,13 @@ void GxUtil_ClearAlphaRect(u8 bClear, f32 fLeft, f32 fTop, f32 fRight, f32 fBott
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
         RenderState_SetDrawFlags(0);
-        RenderView_MakeQuad(aVerts, NULL, fLeft, fTop, fRight, fBottom);
+        PR_vFillVerticesWith2DRect(aVerts, NULL, fLeft, fTop, fRight, fBottom);
         vColor[0] = 0.0f;
         vColor[1] = 0.0f;
         vColor[2] = 0.0f;
         vColor[3] = 0.0f;
-        RenderView_SetColor(vColor);
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentColor(vColor);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_Flush();
         PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, NULL, 2);
         DS_vEnableZBufferUpdate(1);

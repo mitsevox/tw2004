@@ -721,12 +721,13 @@ void CameraController_ResetAimMarkerInSwingCamera(View* pView, int nPlayer) {
 
 // Puts the point pPos through the camera onto the screen: pX and pY from 0 to 1 across it, pZ its
 // depth. 0 when the point is behind the camera.
-u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32* pX, f32* pY, f32* pZ) {
+u8 RC_vComputeRenderCtxWorldToPrimitiveCoordinate(RC_SRenderCtx* pCamera, f32* pPos, f32* pX, f32* pY,
+                                                  f32* pZ) {
     f32 v[4];
     u8 bInFront = 1;
 
     pPos[3] = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)pCamera)->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
+    LLMath_mat44fltMultiply(pCamera->mWorldToScreen, (Vec4*)pPos, (Vec4*)v);
     if (v[3] >= 0.0f) {
         bInFront = 0;
     }

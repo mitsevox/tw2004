@@ -394,7 +394,7 @@ static void Ter_BuildPatchLists(void* pHoleData) {
     s32 eClipMethod;
     s32 nFirstObject = 0;
     u32 uPinBit = 1 << Game_CurrentPinSet();
-    void* pCamera = RC_spGetCurrentRenderCtx();
+    RC_SRenderCtx* pCamera = RC_spGetCurrentRenderCtx();
     s32 uFlags;
     f32 fRadius;
     f32 fDist;
@@ -1123,7 +1123,7 @@ static void Ter_DrawFarClipPatches(void) {
     }
     if (bAny) {
         Ter_SetZWrite(0);
-        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        pLens = (*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
         CA_vSetCameraFarZ(pLens, 25.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
@@ -2320,7 +2320,7 @@ static void Ter_DrawGrassPatchesPass3(void) {
 // camera less its radius (at least 0).
 static void Ter_BuildGrassPatchList(void* pUnused) {
     Ter_PatchReference* pPatch;
-    void* pCamera;
+    RC_SRenderCtx* pCamera;
     Ter_PatchReference* pGrass;
     int i;
     View* pView;
@@ -2450,13 +2450,13 @@ void RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]) {
 
 // The current render context's viewport (RC_spGetRenderCtxViewport).
 VM_SViewport* RC_spGetCurrentRenderCtxViewport(void) {
-    return RC_spGetRenderCtxViewport(*(void**)gppCurrentRenderCtx);
+    return RC_spGetRenderCtxViewport(*gppCurrentRenderCtx);
 }
 
 // Works out the current render context's transformation matrices again
 // (RC_vUpdateRenderCtxTransformationMatrices).
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void) {
-    RC_vUpdateRenderCtxTransformationMatrices(*(void**)gppCurrentRenderCtx);
+    RC_vUpdateRenderCtxTransformationMatrices(*gppCurrentRenderCtx);
 }
 
 // Works out the current render camera's screen values and projection again

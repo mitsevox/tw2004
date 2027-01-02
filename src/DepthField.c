@@ -123,20 +123,20 @@ static void DF_vDrawBufferToScreen(int nPlayer) {
     vColor[1] = gDFSettings[nPlayer].vColor[1];
     vColor[2] = gDFSettings[nPlayer].vColor[2];
     vColor[3] = gDFSettings[nPlayer].fMaxAlpha * gDFSettings[nPlayer].fAmount;
-    pRect = RC_spGetCurrentRenderCtx()->pRect;
+    pRect = RC_spGetCurrentRenderCtx()->pViewport;
     fLeft = pRect->fLeft;
     fTop = pRect->fTop;
     fRight = fLeft + pRect->fWidth;
     fBottom = fTop + pRect->fHeight;
     RenderState_SetTexture(&gDFScreenCopyTex);
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(0);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(1);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     for (i = 0; i < DF_NUM_PASSES; i++) {
-        RenderView_MakeQuad(aVerts, aUVs, 0.0f, 0.0f, 1.0f, 1.0f);
+        PR_vFillVerticesWith2DRect(aVerts, aUVs, 0.0f, 0.0f, 1.0f, 1.0f);
         bOdd = i % 2;
         aUVs[0] = fLeft;
         fOffset = gDFPassShift * ((f32)(DF_NUM_PASSES - i) / (gDFPassShiftDivisor * (f32)(i + 1)));
@@ -165,7 +165,7 @@ static void DF_vDrawBufferToScreen(int nPlayer) {
         vColor[2] = gDFSettings[nPlayer].vColor[2];
         vColor[3] = gDFSettings[nPlayer].fMaxAlpha * gDFSettings[nPlayer].fAmount /
                     (gDFPassAlphaDivisor * (f32)(i + 1));
-        RenderView_SetColor(vColor);
+        PR_vSetCurrentColor(vColor);
         RenderState_SetConstantAlpha(255.0f * vColor[3]);
         RenderState_Flush();
         PR_vAddPrimsToDisplayList(PR_RECTANGLES, aVerts, NULL, aUVs, 2);

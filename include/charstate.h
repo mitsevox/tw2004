@@ -186,9 +186,9 @@ LAYOUT_ASSERT(SkinSetVariant, 0x18);
 // One of a set variant's options.
 typedef struct SkinSetOption {
     u64  uId;                   // 0x00  its name code
-    u8   aRecolor[0x2C - 8];    // 0x08  the option's colour matrix, three rows of three f32
-                                //       (LLDynTex.c recolours the texture with it; the CrAP
-                                //       screen reads its rows as RGB colours, 0..1);
+    f32  aRecolor[3][3];        // 0x08  the option's color matrix, a row per input channel
+                                //       (LLDynTex.c recolors the texture with it; the CrAP
+                                //       screen reads its rows as RGB colors, 0..1);
                                 //       SkinPart_GetSetOptionData gives its address
     s32  nRecolorMode;          // 0x2C  how LLDynTex.c applies it
 } SkinSetOption;
@@ -644,18 +644,11 @@ LAYOUT_ASSERT(SkinIterArgs, 8);
 // An entry of the lists SkinPart_ListChosenTextures and SkinPart_ListAllTextures build: each name code once.
 typedef struct SkinListEntry {
     u64  uId;                   // 0x0
-    u8*  pRecolor;              // 0x8  its color matrix (SkinSetOption.aRecolor, from
+    f32  (*pRecolor)[3];        // 0x8  its color matrix (SkinSetOption.aRecolor, from
                                 //      SkinPart_ApplySetsToMaterialEntry), or NULL
     s32  nRecolorMode;          // 0xC  and its mode
 } SkinListEntry;
 LAYOUT_ASSERT(SkinListEntry, 0x10);
-
-// What SkinPart_SetupMaterials is given (by char.c and FEgolferanim.c).
-typedef struct SkinTarget {
-    u8   unk0[4];
-    TexBank* pBank;             // 0x4  passed on to HwsMaterial_SetupMaterial: its materials'
-                                //      textures come from it
-} SkinTarget;
 
 // An 8-byte record Character_CreateClubSkinSet makes for each skin of a CharSkinSet
 // (CharSkinRef_Init fills it).
@@ -683,7 +676,7 @@ typedef struct CharSkinSet {
 // (CharacterTex_TakePoolEntries) and give back (CharacterTex_ReleasePoolEntries), and the
 // character whose textures are being loaded.
 typedef struct CharPoolEntry {
-    void* pDynTex;              // 0x0  a dynamic texture (DynTexGroupT, LLDynTex.c)
+    struct DynTexGroupT* pDynTex;   // 0x0  a dynamic texture group (LLDynTex.c)
     u8    bUsed;                // 0x4  taken by a character
     u8    unk5[3];
 } CharPoolEntry;
@@ -765,7 +758,7 @@ void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOpti
 void  SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant);
 void  SkinPart_ChooseSet(Skin* pSkin, int nSet, int nVariant, int nOption);
 // SkinSetOption.aRecolor, or NULL
-u8*   SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption);
+f32 (*SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption))[3];
 s32   SkinPart_FindPart(Skin* pSkin, u64 uId);
 s32   SkinPart_FindPartVariant(Skin* pSkin, int nPart, u64 uId);
 s32   SkinPart_FindSet(Skin* pSkin, u64 uId);
@@ -778,7 +771,7 @@ void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions
                                                     s8* sliderValues, struct TSKABlendData* pNode);
 void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
 CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);
-void  SkinPart_SetupMaterials(Skin* pSkin, SkinTarget* pTarget);
+void  SkinPart_SetupMaterials(Skin* pSkin, struct DynTexGroupT* pDynTex);
 void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
 void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);
 void  SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices);
@@ -798,7 +791,7 @@ s32   SkinPart_GetNumParts(Skin* pSkin);
 s32   SkinPart_GetPartVariant(Skin* pSkin, int nPart, int nCopy);
 s32   SkinPart_GetPartOption(Skin* pSkin, int nPart, int nCopy);
 void  SkinPart_MarkAllOptions(Skin* pSkin);
-s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, u8** ppOut, s32* pnOut,
+s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, f32 (**ppOut)[3], s32* pnOut,
                                         int nCopy);
 u8    SkinIter_IsValid(SkinIter* pIter);
 void  SkinIter_Next(SkinIter* pIter);

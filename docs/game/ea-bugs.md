@@ -405,4 +405,6 @@ BreakLine_InitForHole's LLMath_CopyVec of the pin into the 3-float vPin (the fou
 first vertex's color, which BreakLine_Reset sets before a line is drawn);
 UIStudio.c UISProcessEvent's `== 1` on a masked ControllerDisable bit, which holds for controller 0
 only (it lets a negative event past a disabled controller, and the one caller, uiProcessInterface.c,
-sends button events 0 to 15).
+sends button events 0 to 15);
+stateFunc.c STATEFUNC_SwingUpdate's Input_AnyPadPressed(Controller), which takes the controller's number
+for a mask of buttons (only the idle timer delayTime starts again on it, and nothing else reads that).

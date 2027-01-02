@@ -24,7 +24,7 @@ u8 gbPausedWithoutScoreCard;    // GameUICommands.c GM_vPauseGame: the scorecard
 UIDelayedHint gUIDelayedHint;   // a value a message hands back to the UI as a hint 3 frames later
 UIState gUIState;               // the UI's controller input, exit fade and picture table
 
-// Per controller: frames Input_uiMap(0x20, 1)'s button has been held in play; past 10
+// Per controller: frames INPUT_SPIN has been held in play; past 10
 // UI_ReadControllers sends GUI_SendButtonHeld.
 s32 gUIButtonHeldFrames[8] = {0};
 // The UI event each controller button sends when pressed (UI_ReadControllers).
@@ -143,7 +143,7 @@ void UI_DrawInterface(s32 nTicks) {
     s32 aArgs[1];
 
     if (gbUIRunning) {
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vEnableZBufferUpdate(0);
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
@@ -151,7 +151,7 @@ void UI_DrawInterface(s32 nTicks) {
         if (gbUIFirstMenuDraw && gSession.nGameType == GAMESTATE_FE_RUN) {
             UI_ClearFirstMenuDraw();
         }
-        RenderView_SetColor(NULL);
+        PR_vSetCurrentColor(NULL);
         RenderView_SetScale(1.0f / SCREEN_WIDTH, 1.0f / SCREEN_HEIGHT);
         FO_vSetCurrentAddMode(FO_ADD_AT_ONCE);
         FO_SetWordWrap(1);
@@ -203,8 +203,8 @@ void UI_SetControllerEnabled(s32 n, s32 b) {
 // Unless blocked, fading out (bFadeToBlack) or a movie is queued, each enabled controller's newly
 // pressed buttons send their gUIButtonEvents event (UISProcessEvent; in play not while nPaused is 2
 // or 3), and in the menus any held button sends hint 0x22; in play each such controller is also
-// reported present (GUI_OnControllerPresent), and holding Input_uiMap(0x20, 1)'s
-// button over 10 frames sends GUI_SendButtonHeld.
+// reported present (GUI_OnControllerPresent), and holding INPUT_SPIN over
+// 10 frames sends GUI_SendButtonHeld.
 static void UI_ReadControllers(void) {
     f32 fOne;
     s32 aArgs[1];
@@ -327,7 +327,7 @@ static void UI_ReadControllers(void) {
                     GUI_OnControllerPresent(k);
                 }
                 if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-                    uMask = Input_uiMap(0x20, 1);
+                    uMask = Input_uiMap(INPUT_SPIN, 1);
                     uButtons = Input_ReadControlPad(k);
                     if (uButtons & uMask) {
                         gUIButtonHeldFrames[k]++;

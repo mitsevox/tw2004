@@ -250,7 +250,7 @@ void LI_vUseLightingEnvironment(LI_SLightingEnvironment* spLightingEnvironment_p
 // space). The chip only has point lights, so each directional light goes very far out along its
 // direction, which is turned into camera space first.
 void LI_SetGXObjectLights(TObject* pObj) {
-    Camera* pRenderCtx = RC_spGetCurrentRenderCtx();
+    RC_SRenderCtx* pRenderCtx = RC_spGetCurrentRenderCtx();
     GXColor color;
     f32 vDirection[4];
     f32 mWorldToObject[4][4];

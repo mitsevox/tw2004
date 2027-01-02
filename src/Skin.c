@@ -339,7 +339,7 @@ void RC_ApplyCurrentViewport(void) {
 }
 
 // Makes the render context's viewport (left, top, width, height) the one drawn to.
-void RC_ApplyViewport(void* pRenderCtx) {
+void RC_ApplyViewport(struct RC_SRenderCtx* pRenderCtx) {
     VM_SViewport* pRect;
 
     pRect = RC_spGetRenderCtxViewport(pRenderCtx);

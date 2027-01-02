@@ -461,7 +461,7 @@ void GR_DrawGreenGrid(int nView) {
             RenderState_SetDrawFlags(DS_DRAW_FOG | DS_DRAW_BLENDED);
         }
         RenderState_SetClipMode(GX_CLIP_ENABLE);
-        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        pLens = (*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
         CA_vSetCameraFarZ(pLens, 500.0f + fAC);
         RC_UpdateCurrentScreenMatrices();

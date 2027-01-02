@@ -86,7 +86,7 @@ void ViewController_Delete(int iViewControllerID) {
 // fly-by, by the yaw, pitch and roll the controller keeps in its look point. Then rebuilds the
 // render context's screen values and its transformation matrices.
 void ViewController_Update(int iViewControllerID) {
-    void* pRenderContext;
+    struct RC_SRenderCtx* pRenderContext;
     View* pCameraController;
 
     pRenderContext = ViewController_GetRenderContext(iViewControllerID);
@@ -119,7 +119,7 @@ void ViewController_Update(int iViewControllerID) {
     RC_vUpdateRenderCtxTransformationMatrices(pRenderContext);
 }
 
-void* ViewController_GetRenderContext(int iViewControllerID) {
+struct RC_SRenderCtx* ViewController_GetRenderContext(int iViewControllerID) {
     return ViewController_GetDataPtr(iViewControllerID)->pRenderContext;
 }
 
