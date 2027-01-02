@@ -1,9 +1,8 @@
-// GoGolfCam.c: the golf cameras. Each camera mode (CameraController_t.nCurCamera) has an init, called by
-// CameraController_SetCameraMode, and a per-frame process, called by CameraController_Idle; both
-// drive the view's camera script (GoCamScripts.c). CameraMode_t lists the modes. Also here: the special
-// swing cameras picked at the hit (CameraController_t.nSpecialSwingType: matrix, super zoom, swing replays,
-// comic, heartbeat, shutter) and the shared camera state (gpGolfCamManager), with a per-course
-// elevator camera height.
+// GoGolfCam.c: the golf cameras. Each camera mode (CameraMode_t) but CAMMODE_STILL has an init, called by
+// CameraController_SetCameraMode, and a per-frame process, called by CameraController_Idle. Most of them
+// drive the view's camera script (GoCamScripts.c). Also here: the special swing cameras
+// (CameraController_t.nSpecialSwingType: matrix, super zoom, swing replays, comic, heartbeat, shutter) and
+// the shared camera state (gpGolfCamManager), with a per-course elevator camera height.
 
 #include "golfer.h"
 #include "ball.h"
@@ -30,7 +29,7 @@ static int      GolfCamera_LimitPositionChange(f32* fromPos, f32* toPos, f32* ne
 static CameraChainLink* GolfCamera_GetAlternateSwingCamera(int num, int ePlayerID);
 static void     GolfCamera_UpdateSwingSlowMoCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                                    f32* lookAt, int ePlayerID);
-static f32      GolfCamera_GetTimeToNextShot(CameraController_t* pView);
+static f32      GolfCamera_GetTimeToNextShot(CameraController_t* pCameraController);
 static f32      GolfCamera_UpdateMatrixCamera(CameraController_t* pCameraController, f32* cameraOrigin,
                                               f32* lookAt, int ePlayerID);
 static f32      GolfCamera_UpdateSuperZoomCamera(CameraController_t* pCameraController, f32* cameraOrigin,
@@ -4250,133 +4249,118 @@ u8 GolfCamera_IsPreShotCamReadyForFade(CameraController_t* pCameraController, in
     return 0;
 }
 
-// End the pre-shot camera now: set script.nModeState, which GolfCamera_IsPreShotCamReadyForFade takes
-// as ready (STATEFUNC_PreShotUpdate).
-void GolfCamera_ForcePreShotEnding(CameraController_t* pView) {
-    pView->script.nModeState = 1;
+// Ends the pre-shot camera now (GolfCamera_IsPreShotCamReadyForFade).
+void GolfCamera_ForcePreShotEnding(CameraController_t* pCameraController) {
+    pCameraController->script.nModeState = 1;
 }
 
-// Does the next shot (else the current one) look at the golfer: its nLookAtKind the ball's spot or
-// one of his points (CamScript_DoesScriptTrackGolfer)? 0 with neither.
-u8 GolfCamera_IsCameraTrackingPlayer(CameraController_t* pView) {
-    if (pView->script.pNextShot != NULL) {
-        return CamScript_DoesScriptTrackGolfer(pView->script.pNextShot) != 0;
+// Whether the next shot, or without one the current one, looks at the golfer.
+u8 GolfCamera_IsCameraTrackingPlayer(CameraController_t* pCameraController) {
+    if (pCameraController->script.pNextShot != NULL) {
+        return CamScript_DoesScriptTrackGolfer(pCameraController->script.pNextShot) != 0;
     }
-    if (pView->script.pShot != NULL) {
-        return CamScript_DoesScriptTrackGolfer(pView->script.pShot) != 0;
+    if (pCameraController->script.pShot != NULL) {
+        return CamScript_DoesScriptTrackGolfer(pCameraController->script.pShot) != 0;
     }
     return 0;
 }
 
-// Set bSkipFancyPreshotCams, which skips the fancy pre-shot cameras (GolfCamera_InitPreShotCamera and
-// GolfCamera_IsThereACameraGoingToBeTimeTriggered read it); GM_PlayerTakeMulligan and
-// STATEFUNC_PreShotUpdate set it.
-void GolfCamera_SetSkipFancyPreshotCams(CameraController_t* pView, int a) {
-    pView->bSkipFancyPreshotCams = a;
+// Sets whether the pre-shot camera leaves out its fancy shots.
+void GolfCamera_SetSkipFancyPreshotCams(CameraController_t* pCameraController, int bOn) {
+    pCameraController->bSkipFancyPreshotCams = bOn;
 }
 
-// Is the shot set-up camera done (STATEFUNC_ShotSetupUpdate): no current shot, no next shot queued,
-// or more than 5 seconds on this one.
-u8 GolfCamera_IsSetUpCameraDone(CameraController_t* pView) {
-    if (pView->script.pShot == NULL || pView->script.pNextShot == NULL || pView->script.fCamTime > 5.0f) {
+// Whether the shot set-up camera is done: it has no shot, or none to go to, or has been on its way for more
+// than 5 seconds.
+u8 GolfCamera_IsSetUpCameraDone(CameraController_t* pCameraController) {
+    if (pCameraController->script.pShot == NULL || pCameraController->script.pNextShot == NULL
+        || pCameraController->script.fCamTime > 5.0f) {
         return 1;
     }
     return 0;
 }
 
-// The special swing camera (CameraController_t.nSpecialSwingType) GolfCamera_ChooseSpecialSwing chose for
-// this shot; the special-shot audio (Gaud_InitSpecialShot and the rest) asks.
-int GolfCamera_GetSpecialSwingType(CameraController_t* pView) {
-    return pView->nSpecialSwingType;
+// The special swing camera picked for this shot (CameraSpecialSwings_t).
+int GolfCamera_GetSpecialSwingType(CameraController_t* pCameraController) {
+    return pCameraController->nSpecialSwingType;
 }
 
-// Turn the camera script's matrix mode (bScriptMatrixMode) on or off; while on,
-// GolfCamera_IsFreezeTimeActive answers yes. Unlike the other setters it does not test for the shared
-// state.
-void GolfCamera_SetCameraMatrixMode(int a) {
-    gpGolfCamManager->bScriptMatrixMode = a;
+// Sets the camera script's matrix mode, for a shot with SHOTTIME_MATRIX.
+void GolfCamera_SetCameraMatrixMode(int bOn) {
+    gpGolfCamManager->bScriptMatrixMode = bOn;
 }
 
-// The camera script's matrix mode (bScriptMatrixMode, GolfCamera_SetCameraMatrixMode).
+// Whether the camera script's matrix mode is on.
 u8 GolfCamera_IsScriptMatrixModeOn(void) {
     return gpGolfCamManager->bScriptMatrixMode;
 }
 
-// Set bShowPostShotAnims: whether the golfer's post-shot animations are shown
-// (GolfCamera_ShowPostShotAnimations reads it).
-void GolfCamera_SetPostShowPostShotAnimations(CameraController_t* pView, int a) {
-    pView->bShowPostShotAnims = a;
+// Sets whether the golfer's post-shot animations are shown.
+void GolfCamera_SetPostShowPostShotAnimations(CameraController_t* pCameraController, int bOn) {
+    pCameraController->bShowPostShotAnims = bOn;
 }
 
-// Are the golfer's post-shot animations shown (bShowPostShotAnims,
-// GolfCamera_SetPostShowPostShotAnimations)?
-u8 GolfCamera_ShowPostShotAnimations(CameraController_t* pView) {
-    return pView->bShowPostShotAnims;
+// Whether the golfer's post-shot animations are shown.
+u8 GolfCamera_ShowPostShotAnimations(CameraController_t* pCameraController) {
+    return pCameraController->bShowPostShotAnims;
 }
 
-// Set bShowRemoveBall (whether the post-shot ball removal is shown); STATEFUNC_InTheHoleUpdate sets
-// it and reads it back (GolfCamera_ShowPostRemoveBall).
-void GolfCamera_SetPostShowRemoveBall(CameraController_t* pView, int a) {
-    pView->bShowRemoveBall = a;
+// Sets whether the golfer taking the ball out of the hole is shown.
+void GolfCamera_SetPostShowRemoveBall(CameraController_t* pCameraController, int bOn) {
+    pCameraController->bShowRemoveBall = bOn;
 }
 
-// Is the post-shot ball removal shown (bShowRemoveBall, GolfCamera_SetPostShowRemoveBall)?
-u8 GolfCamera_ShowPostRemoveBall(CameraController_t* pView) {
-    return pView->bShowRemoveBall;
+// Whether the golfer taking the ball out of the hole is shown.
+u8 GolfCamera_ShowPostRemoveBall(CameraController_t* pCameraController) {
+    return pCameraController->bShowRemoveBall;
 }
 
-// Stop every special swing camera when a putt is conceded (STATEFUNC_ConcededInit): the comic
-// camera (GolfCamera_TurnOffComicCam), the slow-motion swing, the matrix and the heart beat cameras.
-void GolfCamera_AbortAllSpecialSwings(CameraController_t* pView, int nPlayer) {
-    GolfCamera_TurnOffComicCam(pView, nPlayer);
+// Turns the comic, slow-motion swing, matrix and heartbeat cameras off, when a hole is conceded.
+void GolfCamera_AbortAllSpecialSwings(CameraController_t* pCameraController, int ePlayerID) {
+    GolfCamera_TurnOffComicCam(pCameraController, ePlayerID);
     GolfCamera_DisableSlowMoSingCam();
     GolfCamera_DisableMatrixCam();
     GolfCamera_DisableHeartBeatCam();
 }
 
-// Should the ball's flight wait this frame (GM_SimulateBallMovement skips its physics steps when
-// gpGame->nPostShotAnimationsMode is not GM_ANIMS_OFF): the ball is behind the camera on the flat
-// (the look and to-ball directions' dot product not above 0) and the camera follows the golfer
-// (GolfCamera_IsCameraTrackingPlayer). Never without a current shot, for a
-// CAMSTATE_SWING shot, or once script.fScriptTime passes 5.
-u8 GolfCamera_IsBallFlightPaused(CameraController_t* pView, int nPlayer) {
-    f32 vLook[4];
-    f32 vBall[4];
-    if (pView->script.pShot == NULL) {
+// Whether the ball is to wait in its flight: the camera looks at the golfer, and the ball is not in front
+// of it, heights aside. Not in a CAMSTATE_SWING shot or without a shot, nor once script.fScriptTime is past
+// 5.
+u8 GolfCamera_IsBallFlightPaused(CameraController_t* pCameraController, int ePlayerID) {
+    f32 cameraToTarget[4];
+    f32 cameraToBall[4];
+    if (pCameraController->script.pShot == NULL) {
         return 0;
     }
-    if (pView->script.pShot->nStateType == CAMSTATE_SWING) {
+    if (pCameraController->script.pShot->nStateType == CAMSTATE_SWING) {
         return 0;
     }
-    if (pView->script.fScriptTime > 5.0f) {
+    if (pCameraController->script.fScriptTime > 5.0f) {
         return 0;
     }
-    LLMath_Subtract3(pView->vLookPoint, pView->vOrigin, vLook);
-    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, pView->vOrigin, vBall);
-    vLook[1] = 0.0f;
-    vBall[1] = 0.0f;
-    if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
-        LLMath_Normalize3(vLook, vLook);
+    LLMath_Subtract3(pCameraController->vLookPoint, pCameraController->vOrigin, cameraToTarget);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, pCameraController->vOrigin, cameraToBall);
+    cameraToTarget[1] = 0.0f;
+    cameraToBall[1] = 0.0f;
+    if (cameraToTarget[0] != 0.0f || cameraToTarget[1] != 0.0f || cameraToTarget[2] != 0.0f) {
+        LLMath_Normalize3(cameraToTarget, cameraToTarget);
     }
-    if (vBall[0] != 0.0f || vBall[1] != 0.0f || vBall[2] != 0.0f) {
-        LLMath_Normalize3(vBall, vBall);
+    if (cameraToBall[0] != 0.0f || cameraToBall[1] != 0.0f || cameraToBall[2] != 0.0f) {
+        LLMath_Normalize3(cameraToBall, cameraToBall);
     }
-    if (LLMath_DotProduct3(vLook, vBall) > 0.0f) {
+    if (LLMath_DotProduct3(cameraToTarget, cameraToBall) > 0.0f) {
         return 0;
     }
-    return GolfCamera_IsCameraTrackingPlayer(pView);
+    return GolfCamera_IsCameraTrackingPlayer(pCameraController);
 }
 
-// The golfer-done-animating cut has been made (script.nModeState, set by
-// GolfCamera_CutToGolferDoneAnimatingCam); CameraController_HideGolfer asks in CAMMODE_POST_SHOT and
-// CAMMODE_IN_HOLE.
-u8 GolfCamera_IsGolferDoneAnimating(CameraController_t* pView) {
-    return pView->script.nModeState != 0;
+// Whether the post-shot or in-hole camera has gone to the golfer (GolfCamera_CutToGolferDoneAnimatingCam)
+// or is to stay where it is.
+u8 GolfCamera_IsGolferDoneAnimating(CameraController_t* pCameraController) {
+    return pCameraController->script.nModeState != 0;
 }
 
-// Clear the shared state's special camera flags at 0x54..0x5B (the matrix camera, the script's matrix
-// mode, the comic camera, the super zoom, the slow-motion swing, the heart beat and the rest), if
-// the state exists. The hole loader (HoleLoader_PostHoleInit) calls it.
+// A hole has been loaded: turns the special cameras and the script's matrix mode off.
 void GolfCamera_ResetSpecialCameraStates(void) {
     if (gpGolfCamManager != NULL) {
         gpGolfCamManager->bMatrixCam = 0;
@@ -4390,26 +4374,23 @@ void GolfCamera_ResetSpecialCameraStates(void) {
     }
 }
 
-// Is the zoom-to-aim camera done (STATEFUNC_ZoomUpdate): in CAMMODE_ZOOM_TO_AIM and
-// CAMMODE_GREEN_ZOOM_TO_AIM once script.fModeProgress
-// reaches 1; in any other mode at once.
-u8 GolfCamera_IsZoomCamDone(CameraController_t* pView, int nPlayer) {
-    if (pView->nCurCamera == CAMMODE_ZOOM_TO_AIM) {
-        return pView->script.fModeProgress >= 1.0f;
+// Whether the zoom-to-aim camera has made its move. In any other camera mode it has.
+u8 GolfCamera_IsZoomCamDone(CameraController_t* pCameraController, int ePlayerID) {
+    if (pCameraController->nCurCamera == CAMMODE_ZOOM_TO_AIM) {
+        return pCameraController->script.fModeProgress >= 1.0f;
     }
-    if (pView->nCurCamera == CAMMODE_GREEN_ZOOM_TO_AIM) {
-        return pView->script.fModeProgress >= 1.0f;
+    if (pCameraController->nCurCamera == CAMMODE_GREEN_ZOOM_TO_AIM) {
+        return pCameraController->script.fModeProgress >= 1.0f;
     }
     return 1;
 }
 
-// The time left before the camera script moves on to its next shot (script.fInterpTime less fCamTime); 0
-// with no next shot queued.
-static f32 GolfCamera_GetTimeToNextShot(CameraController_t* pView) {
-    if (pView->script.pNextShot == NULL) {
+// The seconds until the camera has come to its next shot; 0 without one.
+static f32 GolfCamera_GetTimeToNextShot(CameraController_t* pCameraController) {
+    if (pCameraController->script.pNextShot == NULL) {
         return 0.0f;
     }
-    return pView->script.fInterpTime - pView->script.fCamTime;
+    return pCameraController->script.fInterpTime - pCameraController->script.fCamTime;
 }
 
 // Adds src1 and src2 into dest: x, y and z.
