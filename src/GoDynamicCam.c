@@ -2009,8 +2009,8 @@ static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, 
     }
 }
 
-// The shot's highest height maxHeight, times 10 on three holes: the Predator's hole 12 and Black Rock
-// Cove's holes 13 and 15 (Game_GetCourse, Game_GetCurHoleNum).
+// The shot's highest height maxHeight, times 10 on three holes: the Predator's 13th and Black Rock Cove's
+// 14th and 16th (Game_GetCurHoleNum counts from 0).
 static f32 DynamicCam_fAdjustMaxHeightByHole(f32 maxHeight) {
     if (Game_GetCourse() == COURSE_PREDATOR && Game_GetCurHoleNum() == 12) {
         return 10.0f * maxHeight;

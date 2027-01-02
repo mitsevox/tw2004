@@ -1177,7 +1177,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* surfaceNormal, TGD_Material
     f32 Vc[4];      // the ball's velocity at that point
     f32 Vt[4];      // its part along the surface: the slide
     f32 Nt[4];      // the slide's direction
-    f32 Pnt[4];     // the blow the ball takes
+    f32 Pnt[4];     // the blow the ball gives; it takes the opposite
     f32 fRimX;
     f32 fRimZ;
     f32 fBent;
