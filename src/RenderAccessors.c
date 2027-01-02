@@ -28,7 +28,7 @@ f32 VM_fGetViewportLeft(VM_SViewport* pViewport) {
 
 // The viewport a render context draws into.
 VM_SViewport* RC_spGetRenderCtxViewport(RC_SRenderCtx* pRenderCtx) {
-    return pRenderCtx->pRect;
+    return pRenderCtx->pViewport;
 }
 
 // Hands GX every group of gRenderState that a setter changed since the last time, then the texture

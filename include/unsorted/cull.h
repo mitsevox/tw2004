@@ -24,8 +24,8 @@ typedef struct {
 typedef struct RC_SRenderCtx {
     f32  vClearColor[4];            // 0x000  what RC_ClearRenderCtxScreen fills the screen with
     CA_SCamera* pLens;              // 0x010
-    VM_SViewport* pRect;            // 0x014  the part of the frame buffer it draws into
-    FB_SFrameBuffer* pBuf;          // 0x018
+    VM_SViewport* pViewport;        // 0x014  the part of the frame buffer it draws into
+    FB_SFrameBuffer* pFrameBuffer;  // 0x018
     f32  mModelToWorld[4][4];       // 0x01C
     f32  mViewToScreen[4][4];       // 0x05C  the projection
     f32  mViewToScreenTransposed[4][4];     // 0x09C  the same, as the GameCube library takes it

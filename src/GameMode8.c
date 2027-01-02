@@ -43,7 +43,7 @@ typedef struct SGEvent {
 // one's own; 28 the replay reaches the green; 29 the replay holed while the other plays; 30 to 32
 // out of bounds, hazard and sand on the replay; 33 three holes won in a row, 34 more; 35 a win after
 // three or more losses; 37 fewer strokes than the other on the hole; 38 the replay's first shot; 39
-// back to the tee (button 0x25); 40 lost (points ran out) and 41 won that way. 15, 16 and 36 are
+// back to the tee (INPUT_BACK_TO_TEE); 40 lost (points ran out) and 41 won that way. 15, 16 and 36 are
 // not given.
 SGEvent gSpeedGolfEvents[42] = {
     {(u64)1 << 0, 50}, {(u64)1 << 1, 100}, {(u64)1 << 2, 150},
@@ -946,12 +946,12 @@ static void SpeedGolf_ReadSticks(int nPlayer) {
 }
 
 // A human player's controls each frame of the run (SpeedGolf_RunUpdate), until both players have
-// finished the hole (SpeedGolfPoints_HoleFinished): the sticks (SpeedGolf_ReadSticks); buttons 0x1A
-// or 0x1B, and 0x1C or 0x1D, trigger events 0x16 to 0x19 (EVENT_Trigger). The run tips
+// finished the hole (SpeedGolfPoints_HoleFinished): the sticks (SpeedGolf_ReadSticks); the
+// INPUT_PLACE_BALL_ buttons trigger events 0x16 to 0x19 (EVENT_Trigger). The run tips
 // (SpeedGolf_ShowRunTip): with nSGFlags bit 21 (the first hole) tip 1 at once unless the stick is
 // already moving; with bit 22 or 23, tip 2 or 3 as soon as the stick moves, shown for 239 frames
 // (bit 24); otherwise tip 1 comes back after 179 frames without the stick and goes when it moves.
-// The pace fRunPace rises by gSpeedGolfPaceBoost with button 0x24 (nRunPaceIdleFrames back to 0),
+// The pace fRunPace rises by gSpeedGolfPaceBoost with INPUT_RUN_PACE (nRunPaceIdleFrames back to 0),
 // else falls a frame by gSpeedGolfPaceDecay, or gSpeedGolfPaceIdleDecay once nRunPaceIdleFrames
 // passes gSpeedGolfPaceIdleTime seconds, scaled by the frame time; nRunPaceIdleFrames only counts
 // up in mode 7 (SpeedGolf_UpdatePlayers), so in mode 8 the pace always falls at the slow rate.
@@ -959,14 +959,16 @@ static void SpeedGolf_UpdateHumanRun(int nPlayer) {
     f32 fStep;
     if (!SpeedGolfPoints_HoleFinished(nPlayer, 1)) {
         SpeedGolf_ReadSticks(nPlayer);
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x1A, 1)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_LEFT, 1)) {
             EVENT_Trigger(nPlayer, 0x16, 0, -1);
-        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x1B, 1)) {
+        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
+                   & Input_uiMap(INPUT_PLACE_BALL_RIGHT, 1)) {
             EVENT_Trigger(nPlayer, 0x17, 0, -1);
         }
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x1C, 1)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_FORWARD, 1)) {
             EVENT_Trigger(nPlayer, 0x18, 0, -1);
-        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x1D, 1)) {
+        } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
+                   & Input_uiMap(INPUT_PLACE_BALL_BACK, 1)) {
             EVENT_Trigger(nPlayer, 0x19, 0, -1);
         }
         if (gPlayers[nPlayer].nSGFlags & 0x200000) {
@@ -1007,7 +1009,7 @@ static void SpeedGolf_UpdateHumanRun(int nPlayer) {
             }
         }
         fStep = FRAME_RATE / 60.0f * (FRAME_RATE * gSession.fFrameTime);
-        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(0x24, 0)) {
+        if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_RUN_PACE, 0)) {
             gPlayers[nPlayer].fRunPace += gSpeedGolfPaceBoost;
             gPlayers[nPlayer].nRunPaceIdleFrames = 0;
         } else if (gPlayers[nPlayer].nRunPaceIdleFrames > (s32)(FRAME_RATE * gSpeedGolfPaceIdleTime)) {
@@ -1093,7 +1095,7 @@ static void SpeedGolf_UpdateCpuRun(Player* p) {
 // (PlaceBall_UpdateMomentums), the arrow to the ball is updated (SpeedGolf_ShowBallDirection), and
 // the ball's distance to the runner or the camera, whichever is less, is checked: within 5 of a
 // ball at rest the golfer arrives (Pos, run flag off, swing HUD on, prompts off, state 1, in mode
-// 7 when gSpeedGolfCanSwitchToShot allows); within 5 of a moving ball a human's button 0x23 stops
+// 7 when gSpeedGolfCanSwitchToShot allows); within 5 of a moving ball a human's INPUT_DROP_BALL stops
 // it at the last droppable spot (the prompt shows until then).
 static void SpeedGolf_RunUpdate(int nPlayer) {
     Player* p = &gPlayers[nPlayer];
@@ -1405,7 +1407,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
         } else if (fDist < 5.0f) {
             if (!PLR_IsAIPlayer(nPlayer)) {
                 if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
-                    & Input_uiMap(0x23, 0)) {
+                    & Input_uiMap(INPUT_DROP_BALL, 0)) {
                     if (gPlayers[nPlayer].ball.nState != 1) {
                         Physics_DropBall(pBall, gBallDropSpot[nPlayer]);
                         gPlayers[nPlayer].ball.nState = 1;
@@ -1449,7 +1451,7 @@ u8 SpeedGolf_IsStartXYHeld(int nPlayer) {
 // is out or going out (nSGFlags bits 13, 14): a player who has holed out (bit 8) takes 5 points a
 // second (every 60 frames, nSGPointsTimer) from one still playing, which can knock that one out
 // (both to state 26); the pace's idle count nRunPaceIdleFrames goes up; a human who has not
-// finished and can afford event 39 may press button 0x25 (not while Start, X and Y are held,
+// finished and can afford event 39 may press INPUT_BACK_TO_TEE (not while Start, X and Y are held,
 // SpeedGolf_IsStartXYHeld) in state 24, or with the ball off the tee, not holed and in bounds
 // outside states 2, 3, 4, 8 and 10, to pay event 39 and start the hole again from the tee (state
 // 1). Mode 8: player 0 may do the same for free, with only the tee, cup and out-of-bounds test.
@@ -1496,7 +1498,7 @@ static void SpeedGolf_UpdatePlayers(void) {
                 if (!PLR_IsAIPlayer(nPlayer) && !SpeedGolfPoints_HoleFinished(nPlayer, 1) &&
                     gSpeedGolfEvents[0x27].nPoints + gPlayers[nPlayer].nSGPoints > 0) {
                     if ((Input_ReadControlPad(gPlayers[nPlayer].Controller)
-                         & Input_uiMap(0x25, 0)) &&
+                         & Input_uiMap(INPUT_BACK_TO_TEE, 0)) &&
                         !SpeedGolf_IsStartXYHeld(nPlayer) &&
                         ((s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_SPEED_GOLF_RUN ||
                          (gPlayers[nPlayer].ball.nLie != 0 && gPlayers[nPlayer].ball.nLie != LIE_INCUP_e &&
@@ -1527,7 +1529,7 @@ static void SpeedGolf_UpdatePlayers(void) {
             }
         } else if (GM_GetModeType() == GM_SpeedGolf_mode) {
             i = PLR_1_e;
-            if ((Input_ReadControlPad(gPlayers[i].Controller) & Input_uiMap(0x25, 0))
+            if ((Input_ReadControlPad(gPlayers[i].Controller) & Input_uiMap(INPUT_BACK_TO_TEE, 0))
                 && !SpeedGolf_IsStartXYHeld(i) &&
                 ((s8)GOLFERSTATE_GetCurrentState(i) == GS_SPEED_GOLF_RUN ||
                  (gPlayers[i].ball.nLie != 0 && gPlayers[i].ball.nLie != LIE_INCUP_e &&
@@ -1940,7 +1942,7 @@ static void SpeedGolf_ShowReady(void) {
     GameMsg_SendInt(16, 1);
 }
 
-// Game message 44: the prompt to stop the ball (button 0x23) for a HUD slot (Player.nUISlot): 1
+// Game message 44: the prompt to stop the ball (INPUT_DROP_BALL) for a HUD slot (Player.nUISlot): 1
 // shows it while the runner is within 5 of a moving ball, 0 hides it.
 static void SpeedGolf_ShowStopBallPrompt(s32 nSlot, s32 bShow) {
     GameMsg_Send2Ints(44, nSlot, bShow);

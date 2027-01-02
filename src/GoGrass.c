@@ -393,7 +393,7 @@ static void Grass_CopyTopTexture(void) {
 // Grass_BeginRender loads the texture as the blades' ground colour.
 static void Grass_RenderTopTexture(void) {
     u8 bOld;
-    void* pCamera;
+    struct RC_SRenderCtx* pCamera;
 
     pCamera = RC_spGetCurrentRenderCtx();
     RC_vSetCurrentRenderCtx(gpGrassMgr->pCamera);
@@ -411,9 +411,9 @@ static void Grass_RenderTopTexture(void) {
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
     RenderState_SetCameraMatrices();
     RenderState_Flush();
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(0);
-    RenderView_SetColor(gGrassTopClearColor);
+    PR_vSetCurrentColor(gGrassTopClearColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
@@ -441,9 +441,9 @@ static void Grass_RenderTopTexture(void) {
 // A debug view: the top texture drawn on a screen rectangle at half brightness. Grass_Render calls
 // it only when bDebugTopTexture is set, which nothing does.
 static void Grass_DrawTopTextureDebug(void) {
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED);
-    RenderView_SetColor(gGrassDebugColor);
+    PR_vSetCurrentColor(gGrassDebugColor);
     DS_vEnableZBufferUpdate(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 128);
     GXLoadTexObj(&gGrassTopTexObj, 0);

@@ -187,8 +187,8 @@ void UI_Obj_RenderBoostUI(int nObj) {
     aRect[1][3] = 1.0f;
 
     // clear the depth under the object's corner of the screen
-    RenderView_SetUseCurrentMatrices(0);
-    RenderView_SetColor(aBlack);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
+    PR_vSetCurrentColor(aBlack);
     RC_ApplyCurrentViewport();
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
@@ -218,7 +218,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     fBoost = (f32)gPlayers[nPlayer].swing.nPowerBoost / 8.0f;
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
     DS_vEnableZBufferUpdate(1);
-    RenderView_SetUseCurrentMatrices(1);
+    PR_vSetCurrentUsage(PR_USAGE_3D);
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GREATER, 1);
 
@@ -231,7 +231,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
         aXYZ[i][2] = aQuad[i][2] + gUIObjSettings[nObj].aPlacementSettings[2];
         aXYZ[i][3] = 1.0f;
     }
-    RenderView_SetColor(aBase);
+    PR_vSetCurrentColor(aBase);
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
 
     // the same, grown by the boost level, in the level's colour
@@ -246,7 +246,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     if (gPlayers[nPlayer].swing.nPowerBoost > 0) {
         Vec3Copy(gBoostLevelColours[gPlayers[nPlayer].swing.nPowerBoost - 1], aColour);
     }
-    RenderView_SetColor(aColour);
+    PR_vSetCurrentColor(aColour);
     RenderState_Flush();
     PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
 
@@ -277,7 +277,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
                 aColour[2] = gBoostLevelColours[i][2];
                 aColour[3] = 1.0f - (gUIObjBoostRingSize[i] - fFade) / (fMax - fFade);
             }
-            RenderView_SetColor(aColour);
+            PR_vSetCurrentColor(aColour);
             PR_vAddPrimsToDisplayList(GX_TRIANGLESTRIP, aXYZ[0], NULL, aUV[0], 4);
             gUIObjBoostRingSize[i] += gUIObjSettings[0].aBoostRingSettings[2];
         }

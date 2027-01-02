@@ -139,7 +139,7 @@ typedef struct GrassManager {
                                 //       freed
     struct GrassChunkData* apNetworkData[10]; // 0x20  each chunk's data, byte-swapped in place
     struct TNetwork*       apNetworks[10]; // 0x48  the grass networks
-    void*        pCamera;       // 0x70  the grass's render camera, made from the three below
+    struct RC_SRenderCtx* pCamera;  // 0x70  the grass's render camera, made from the three below
                                 //       (Grass_CreateTopCamera)
     CA_SCamera*  pLens;         // 0x74  a flat lens, 20 x 20
     FB_SFrameBuffer* pFrameBuf; // 0x78  256 x 256

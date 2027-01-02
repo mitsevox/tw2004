@@ -942,6 +942,7 @@ config.libs = [
             Object(Matching, "LLFont.c"),
             Object(Matching, "UFont.c"),
             Object(Matching, "GoRenderCtx_Gc.c"),
+            Object(Matching, "LLInput.c"),
             Object(Matching, "StreamManager.c"),
             Object(Matching, "LLDisSt_Gc.c"),
             Object(Matching, "LLPrims_Gc.c"),

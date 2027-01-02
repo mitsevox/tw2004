@@ -1,12 +1,9 @@
-// GoRenderCtx_Gc.c: the render contexts. A render context (RC_SRenderCtx) is a camera's lens, the
-// frame buffer and the part of it to draw into, with the matrices and clipping values worked out from
-// them. Here are making one, choosing the current one, clearing its screen and handing its viewport and
-// clip distances to the renderer; then the color and quad helpers of the 2D view, and the map from the
-// game's buttons to the pads' ones.
+// GoRenderCtx_Gc.c: the render contexts (RC_SRenderCtx): a camera's lens, a frame buffer and the part
+// of it to draw into, with the matrices and clipping values worked out from them; then the color and
+// quad helpers of the 2D view.
 
 #include "game_types.h"
 #include "engine.h"
-#include "pad.h"
 #include "unsorted/cull.h"
 
 static void RC_vUpdateRenderCtxScreenMatricesAndInfo(RC_SRenderCtx* spRenderCtx_p);
@@ -14,7 +11,7 @@ static void RC_OnRenderCtxScreenUpdated_Empty(RC_SRenderCtx* spRenderCtx_p);
 static void RC_StoreRenderCtxTransformationMatrix(RC_SRenderCtx* spRenderCtx_p, f32 (*xTransMatrix_p)[4]);
 static void RC_vSetRenderCtxViewport(RC_SRenderCtx* spRenderCtx_p, VM_SViewport* spViewport_p);
 static void RC_SetDefaultRenderCtx(RC_SRenderCtx* spRenderCtx_p);
-static void RenderState_SetClipZFromRenderCtx(RC_SRenderCtx* pCamera);
+static void RenderState_SetClipZFromRenderCtx(RC_SRenderCtx* pRenderCtx);
 static f32  VM_GetViewportHeightRatio(VM_SViewport* spViewport_p);
 static f32  VM_GetViewportWidthRatio(VM_SViewport* spViewport_p);
 static f32  VM_fGetViewportOneOverHeightRatio(VM_SViewport* spViewport_p);
@@ -30,10 +27,9 @@ static f32  CA_fGetCameraNearZ(CA_SCamera* spCamera_p);
 
 #define ONE_OVER_LN_2 1.442695f
 
-s8    gInputControlSet;        // the row of gInputButtonMap in use
-void* gpCurrentRenderCtx[2];    // [0]: the current render context; [1] is not used
+RC_SRenderCtx* gpCurrentRenderCtx;
 
-void** gppCurrentRenderCtx = gpCurrentRenderCtx;
+RC_SRenderCtx** gppCurrentRenderCtx = &gpCurrentRenderCtx;
 
 void RC_vInitModule(void) {
     RC_vSetCurrentRenderCtx(NULL);
@@ -44,8 +40,8 @@ void RC_vCloseModule(void) {
 
 // Makes a render context with no model matrix and the default clear color, its screen matrices worked
 // out.
-void* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
-                           VM_SViewport* spViewport_p) {
+RC_SRenderCtx* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffer_p,
+                                    VM_SViewport* spViewport_p) {
     RC_SRenderCtx* spRenderCtx;
 
     spRenderCtx = Circular_MemAllocFunc(sizeof(RC_SRenderCtx), MEMTYPE_LOW, 16, "GoRenderCtx_Gc.c", 96);
@@ -57,9 +53,7 @@ void* RC_spCreateRenderCtx(CA_SCamera* spCamera_p, FB_SFrameBuffer* spFrameBuffe
     return spRenderCtx;
 }
 
-// fake match: stands in for a function the linker stripped, whose constants come first in the file's
-// pool: 0.0, 0.5, 1.0, 16773216, 512, 448. Its real body is unknown.
-static f32 GoRenderCtx_Gc_StrippedFn(f32 x) {
+static f32 RC_OrderConstants(f32 x) {   // fake match: never called, orders the float constants
     if (x < 0.5f) {
         x = 0.0f;
     }
@@ -72,24 +66,24 @@ static f32 GoRenderCtx_Gc_StrippedFn(f32 x) {
     return x;
 }
 
-void RC_vReleaseRenderCtx(void* spRenderCtx_p) {
+void RC_vReleaseRenderCtx(RC_SRenderCtx* spRenderCtx_p) {
     Circular_MemFreeFunc(spRenderCtx_p);
 }
 
 // Hands the render context's viewport and clip distances to the renderer.
-void RC_ApplyRenderCtxToRenderState(RC_SRenderCtx* pCamera) {
-    RenderState_SetViewport(pCamera);
+void RC_ApplyRenderCtxToRenderState(RC_SRenderCtx* spRenderCtx_p) {
+    RenderState_SetViewport(spRenderCtx_p);
     RenderState_Flush();
-    RenderState_SetClipZFromRenderCtx(pCamera);
+    RenderState_SetClipZFromRenderCtx(spRenderCtx_p);
 }
 
 // Clears the whole screen by drawing a rectangle over it: the color and alpha to the render
 // context's clear color with RC_CLEAR_WRITE_COLOR, the depth with RC_CLEAR_KEEP_DEPTH_WRITE. Then
 // leaves the renderer writing color only, with the usual depth test.
-void RC_ClearRenderCtxScreen(RC_SRenderCtx* pCamera, u32 uFlags) {
+void RC_ClearRenderCtxScreen(RC_SRenderCtx* spRenderCtx_p, u32 uFlags) {
     f32 aCorners[2][4];
 
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(0);
     if (!(uFlags & RC_CLEAR_KEEP_DEPTH_WRITE)) {
         DS_vEnableZBufferUpdate(0);
@@ -104,10 +98,10 @@ void RC_ClearRenderCtxScreen(RC_SRenderCtx* pCamera, u32 uFlags) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_Flush();
-    RenderView_MakeQuad(aCorners[0], NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vFillVerticesWith2DRect(aCorners[0], NULL, 0.0f, 0.0f, 1.0f, 1.0f);
     aCorners[0][2] = 0.0f;
     aCorners[1][2] = 0.0f;
-    RenderView_SetColor(pCamera->vClearColor);
+    PR_vSetCurrentColor(spRenderCtx_p->vClearColor);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aCorners[0], NULL, NULL, 2);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -130,8 +124,8 @@ static void RC_vUpdateRenderCtxScreenMatricesAndInfo(RC_SRenderCtx* spRenderCtx_
     f32 xTmpNormPoint[4];
 
     spCamera = spRenderCtx_p->pLens;
-    spViewport = spRenderCtx_p->pRect;
-    spFrameBuffer = spRenderCtx_p->pBuf;
+    spViewport = spRenderCtx_p->pViewport;
+    spFrameBuffer = spRenderCtx_p->pFrameBuffer;
     spRenderCtx_p->fTanHalfFov = Math_Tan(CA_fGetCameraFieldOfView(spCamera) * 0.5f);
     spRenderCtx_p->fOneOverTanHalfFov = 1.0f / spRenderCtx_p->fTanHalfFov;
     FB_fGetFrameBufferHeight(spFrameBuffer);
@@ -204,25 +198,23 @@ static void RC_vUpdateRenderCtxScreenMatricesAndInfo(RC_SRenderCtx* spRenderCtx_
 
 // Rebuilds the matrices from the model to the view and to the screen, after the model matrix or the
 // lens changed.
-void RC_vUpdateRenderCtxTransformationMatrices(void* spRenderCtx_p) {
-    RC_SRenderCtx* spRenderCtx = spRenderCtx_p;
-
-    if (spRenderCtx->bIdentityModel) {
-        LLMath_CopyMat44(spRenderCtx->pLens->mWorldToView, spRenderCtx->mModelToView);
-        LLMath_CopyMat44(spRenderCtx->mWorldToScreen, spRenderCtx->mModelToScreen);
+void RC_vUpdateRenderCtxTransformationMatrices(RC_SRenderCtx* spRenderCtx_p) {
+    if (spRenderCtx_p->bIdentityModel) {
+        LLMath_CopyMat44(spRenderCtx_p->pLens->mWorldToView, spRenderCtx_p->mModelToView);
+        LLMath_CopyMat44(spRenderCtx_p->mWorldToScreen, spRenderCtx_p->mModelToScreen);
     } else {
-        LLMath_mat44fltMultiplyList(spRenderCtx->pLens->mWorldToView, spRenderCtx->mModelToWorld,
-                                    spRenderCtx->mModelToView, 4);
-        LLMath_mat44fltMultiplyList(spRenderCtx->mWorldToScreen, spRenderCtx->mModelToWorld,
-                                    spRenderCtx->mModelToScreen, 4);
+        LLMath_mat44fltMultiplyList(spRenderCtx_p->pLens->mWorldToView, spRenderCtx_p->mModelToWorld,
+                                    spRenderCtx_p->mModelToView, 4);
+        LLMath_mat44fltMultiplyList(spRenderCtx_p->mWorldToScreen, spRenderCtx_p->mModelToWorld,
+                                    spRenderCtx_p->mModelToScreen, 4);
     }
-    LLMath_Transpose44(spRenderCtx->mModelToView, spRenderCtx->mModelToViewTransposed);
+    LLMath_Transpose44(spRenderCtx_p->mModelToView, spRenderCtx_p->mModelToViewTransposed);
 }
 
 static void RC_OnRenderCtxScreenUpdated_Empty(RC_SRenderCtx* spRenderCtx_p) {
 }
 
-void RC_vSetCurrentRenderCtx(void* spCurrentRenderCtx_p) {
+void RC_vSetCurrentRenderCtx(RC_SRenderCtx* spCurrentRenderCtx_p) {
     *gppCurrentRenderCtx = spCurrentRenderCtx_p;
 }
 
@@ -234,7 +226,7 @@ void RC_UpdateRenderCtxScreen(RC_SRenderCtx* spRenderCtx_p) {
 }
 
 // Draws from now on with the model matrix xTransMatrix_p (NULL: the identity).
-void RC_vSetRenderCtxTransformationMatrix(void* spRenderCtx_p, f32 (*xTransMatrix_p)[4]) {
+void RC_vSetRenderCtxTransformationMatrix(RC_SRenderCtx* spRenderCtx_p, f32 (*xTransMatrix_p)[4]) {
     RC_StoreRenderCtxTransformationMatrix(spRenderCtx_p, xTransMatrix_p);
     RC_vUpdateRenderCtxTransformationMatrices(spRenderCtx_p);
 }
@@ -250,11 +242,11 @@ static void RC_StoreRenderCtxTransformationMatrix(RC_SRenderCtx* spRenderCtx_p, 
 }
 
 static void RC_vSetRenderCtxViewport(RC_SRenderCtx* spRenderCtx_p, VM_SViewport* spViewport_p) {
-    spRenderCtx_p->pRect = spViewport_p;
+    spRenderCtx_p->pViewport = spViewport_p;
 }
 
 void RC_vSetRenderCtxFrameBuffer(RC_SRenderCtx* spRenderCtx_p, FB_SFrameBuffer* spFrameBuffer_p) {
-    spRenderCtx_p->pBuf = spFrameBuffer_p;
+    spRenderCtx_p->pFrameBuffer = spFrameBuffer_p;
 }
 
 void RC_vSetRenderCtxCamera(RC_SRenderCtx* spRenderCtx_p, CA_SCamera* spCamera_p) {
@@ -262,7 +254,7 @@ void RC_vSetRenderCtxCamera(RC_SRenderCtx* spRenderCtx_p, CA_SCamera* spCamera_p
 }
 
 FB_SFrameBuffer* RC_spGetRenderCtxFrameBuffer(RC_SRenderCtx* spRenderCtx_p) {
-    return spRenderCtx_p->pBuf;
+    return spRenderCtx_p->pFrameBuffer;
 }
 
 // No model matrix, and a dark blue clear color.
@@ -276,19 +268,19 @@ static void RC_SetDefaultRenderCtx(RC_SRenderCtx* spRenderCtx_p) {
     spRenderCtx_p->fUnread2 = 16773216.0f;
 }
 
-static void RenderState_SetClipZFromRenderCtx(RC_SRenderCtx* pCamera) {
-    gRenderState.fNearZ = RC_fGetRenderCtxNearZClip(pCamera);
-    gRenderState.fFarZ = RC_fGetRenderCtxFarZClip(pCamera);
+static void RenderState_SetClipZFromRenderCtx(RC_SRenderCtx* pRenderCtx) {
+    gRenderState.fNearZ = RC_fGetRenderCtxNearZClip(pRenderCtx);
+    gRenderState.fFarZ = RC_fGetRenderCtxFarZClip(pRenderCtx);
 }
 
 // Hands the renderer the render context's viewport, in the frame buffer's units, and the same area in
 // screen pixels to clip drawing to.
-void RenderState_SetViewport(void* pCamera) {
+void RenderState_SetViewport(RC_SRenderCtx* pRenderCtx) {
     VM_SViewport* pViewport;
     FB_SFrameBuffer* pFrameBuffer;
 
-    pViewport = RC_spGetRenderCtxViewport(pCamera);
-    pFrameBuffer = RC_spGetRenderCtxFrameBuffer(pCamera);
+    pViewport = RC_spGetRenderCtxViewport(pRenderCtx);
+    pFrameBuffer = RC_spGetRenderCtxFrameBuffer(pRenderCtx);
     gRenderState.fViewportLeft = FB_fGetFrameBufferOffsetX(pFrameBuffer)
             + VM_fGetViewportLeft(pViewport) * FB_fGetFrameBufferWidth(pFrameBuffer);
     gRenderState.fViewportTop = FB_fGetFrameBufferOffsetY(pFrameBuffer)
@@ -373,16 +365,17 @@ static f32 FB_fGetFrameBufferOneOverWidthRatio(FB_SFrameBuffer* spFrameBuffer_p)
     return spFrameBuffer_p->fOneOverWidthRatio;
 }
 
-// The color of the view's vertices from now on (r, g, b, a); NULL: the default gray.
-void RenderView_SetColor(f32* pColor) {
-    if (pColor == NULL) {
-        RenderView_SetDefaultColor();
+// The color of primitives drawn without one of their own from now on (r, g, b, a); NULL: the default
+// gray.
+void PR_vSetCurrentColor(const f32* xColor_p) {
+    if (xColor_p == NULL) {
+        PR_vSetDefaultCurrentColor();
         return;
     }
-    LLMath_CopyVec(pColor, gpRenderView->vColor);
+    LLMath_CopyVec(xColor_p, gpRenderView->vColor);
 }
 
-void RenderView_SetDefaultColor(void) {
+void PR_vSetDefaultCurrentColor(void) {
     gpRenderView->vColor[0] = 0.5f;
     gpRenderView->vColor[1] = 0.5f;
     gpRenderView->vColor[2] = 0.5f;
@@ -391,33 +384,32 @@ void RenderView_SetDefaultColor(void) {
 
 // Fills a rectangle's two corners and their texture coordinates, the whole texture across it: four
 // floats a vertex, as the view draws them. Either may be NULL.
-void RenderView_MakeQuad(f32* pCorners, f32* pUVs, f32 x0, f32 y0, f32 x1, f32 y1) {
-    if (pCorners != NULL) {
-        pCorners[0] = x0;
-        pCorners[1] = y0;
-        pCorners[2] = 0.0f;
-        pCorners[3] = 1.0f;
-        pCorners[4] = x1;
-        pCorners[5] = y1;
-        pCorners[6] = 0.0f;
-        pCorners[7] = 1.0f;
+void PR_vFillVerticesWith2DRect(f32* xpVertices_p, f32* xpUVs_p, f32 fRectLeft_p, f32 fRectTop_p,
+                                f32 fRectRight_p, f32 fRectBottom_p) {
+    if (xpVertices_p != NULL) {
+        xpVertices_p[0] = fRectLeft_p;
+        xpVertices_p[1] = fRectTop_p;
+        xpVertices_p[2] = 0.0f;
+        xpVertices_p[3] = 1.0f;
+        xpVertices_p[4] = fRectRight_p;
+        xpVertices_p[5] = fRectBottom_p;
+        xpVertices_p[6] = 0.0f;
+        xpVertices_p[7] = 1.0f;
     }
-    if (pUVs != NULL) {
-        pUVs[0] = 0.0f;
-        pUVs[1] = 0.0f;
-        pUVs[2] = 0.0f;
-        pUVs[3] = 1.0f;
-        pUVs[4] = 1.0f;
-        pUVs[5] = 1.0f;
-        pUVs[6] = 0.0f;
-        pUVs[7] = 1.0f;
+    if (xpUVs_p != NULL) {
+        xpUVs_p[0] = 0.0f;
+        xpUVs_p[1] = 0.0f;
+        xpUVs_p[2] = 0.0f;
+        xpUVs_p[3] = 1.0f;
+        xpUVs_p[4] = 1.0f;
+        xpUVs_p[5] = 1.0f;
+        xpUVs_p[6] = 0.0f;
+        xpUVs_p[7] = 1.0f;
     }
 }
 
-// Whether the view draws with the viewport and matrices already set (the render context's) instead of
-// its own, which span the screen.
-void RenderView_SetUseCurrentMatrices(int bUseCurrent) {
-    gpRenderView->bUseCurrentMatrices = bUseCurrent;
+void PR_vSetCurrentUsage(PR_EUsage eUsage_p) {
+    gpRenderView->nUsage = eUsage_p;
 }
 
 f32 CA_fGetCameraFarZ(CA_SCamera* spCamera_p) {
@@ -437,56 +429,4 @@ f32 Math_Tan(f32 x) {
 
     fTan = tan(x);
     return fTan;
-}
-
-// The pads' button mask for each of the game's buttons, a row per control set (there is only one).
-// fake match: aligned(8), which a table of u32 would not be.
-u32 gInputButtonMap[][INPUT_NUM_BUTTONS] __attribute__((aligned(8))) = {
-    {
-        0xFFFF, PAD_BUTTON_Y, PAD_BUTTON_Y, PAD_BUTTON_A, PAD_BUTTON_X, PAD_BUTTON_A, PAD_BUTTON_Y,
-        PAD_BUTTON_A, PAD_BUTTON_X, PAD_TRIGGER_R, PAD_TRIGGER_L, PAD_BUTTON_LEFT, PAD_BUTTON_RIGHT,
-        PAD_BUTTON_UP, PAD_BUTTON_DOWN, PAD_BUTTON_LEFT, PAD_BUTTON_RIGHT, PAD_BUTTON_UP,
-        PAD_BUTTON_DOWN, PAD_TRIGGER_L, PAD_BUTTON_LEFT, PAD_BUTTON_RIGHT, PAD_BUTTON_A,
-        PAD_BUTTON_Y, PAD_BUTTON_B, PAD_BUTTON_X, PAD_BUTTON_LEFT, PAD_BUTTON_RIGHT, PAD_BUTTON_UP,
-        PAD_BUTTON_DOWN, PAD_BUTTON_B, PAD_TRIGGER_Z, PAD_TRIGGER_Z, 0, PAD_BUTTON_Y, PAD_BUTTON_A,
-        PAD_TRIGGER_L, PAD_BUTTON_X, PAD_BUTTON_A, PAD_BUTTON_LEFT, PAD_BUTTON_RIGHT, PAD_BUTTON_UP,
-        PAD_BUTTON_DOWN, 0, PAD_TRIGGER_L, PAD_BUTTON_X, PAD_TRIGGER_L, PAD_BUTTON_A, PAD_TRIGGER_R,
-        PAD_BUTTON_Y, PAD_BUTTON_X, PAD_TRIGGER_L, PAD_TRIGGER_R, PAD_BUTTON_B, 0, 0, 0, 0
-    },
-};
-
-// Chooses the row of gInputButtonMap that Input_uiMap reads.
-void Input_vSelectControlSet(s8 set) {
-    gInputControlSet = set;
-}
-
-// The pads' button mask for one of the game's buttons, to test against Input_ReadControlPad: pressed
-// this frame, or held.
-u32 Input_uiMap(int nButton, u8 held) {
-    if (held) {
-        return gInputButtonMap[gInputControlSet][nButton] << 16;
-    }
-    return gInputButtonMap[gInputControlSet][nButton];
-}
-
-// Whether any pad has one of these buttons held or pressed (0: any button at all).
-u8 Input_AnyPadPressed(u32 whichbutton) {
-    u8 return_value = 0;
-    int i = 0;
-
-    do {
-        if ((whichbutton == 0 && Input_ReadControlPad(i) != 0) || (whichbutton & Input_ReadControlPad(i))) {
-            return_value = 1;
-        }
-        i++;
-    } while (i < INPUT_NUM_PADS);
-    return return_value;
-}
-
-void Input_vStopAllVibration(void) {
-    int i;
-
-    for (i = 0; i < INPUT_NUM_PADS; i++) {
-        Input_vStopVibration(i);
-    }
 }

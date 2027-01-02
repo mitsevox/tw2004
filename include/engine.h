@@ -841,6 +841,12 @@ LAYOUT_ASSERT(BufferPool, 0x14080);
 extern BufferPool* gpBufferPool;
 BufferPoolBlock* BufferPool_GetFreeBlock(void);
 
+// What primitives are drawn for (ViewState.nUsage).
+typedef enum PR_EUsage {
+    PR_USAGE_2D = 0,            // in the 2D view: its own viewport and matrices
+    PR_USAGE_3D = 1             // with the viewport and matrices the renderer already has
+} PR_EUsage;
+
 // The 2D view primitives are drawn in (gRenderView, reached through gpRenderView).
 typedef struct ViewState {
     f32  mProjection[4][4];     // 0x000  positions run from 0 to 1 across and down the viewport
@@ -851,7 +857,7 @@ typedef struct ViewState {
     s32  nHeight;               // 0x07C  }
     f32  mUnreadViewport[4][4]; // 0x080  from a position in the view to pixels
     u8   unkC0[0xD0 - 0xC0];
-    s32  bUseCurrentMatrices;   // 0x0D0  draw with the viewport and matrices GX has, not these
+    s32  nUsage;                // 0x0D0  PR_EUsage (PR_vSetCurrentUsage)
     f32  fLeft;                 // 0x0D4  } the viewport as fractions of the screen
     f32  fTop;                  // 0x0D8  }
     f32  fWidth;                // 0x0DC  }
@@ -885,7 +891,7 @@ void RenderView_SetScale(f32 fX, f32 fY);
 #define PR_RECTANGLES 0xA1
 
 // Draw in the view: four floats a vertex in each array. Without xpColors_p the view's color is used
-// (RenderView_SetColor); without xpUVs_p nothing is textured.
+// (PR_vSetCurrentColor); without xpUVs_p nothing is textured.
 void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p,
                                int iNumberOfVertices_p);
 
@@ -1852,28 +1858,73 @@ void Input_vSetVibrationStatus(int joyPad, int vibOn);  // the pad may rumble or
 void Input_vUpdate(void);                       // read the controllers, once a frame
 Controller_StickInfo* Input_sGetStickInfo(int joyPad);  // the pad's sticks and triggers, 0-255
 u32  Input_ReadControlPad(int joyPad);          // buttons: held << 16 | pressed this frame
-void RenderState_SetDrawFlags(int a);
-// A screen quad: RenderView_MakeQuad fills its corners (x0, y0)-(x1, y1), RenderView_SetColor sets
+void RenderState_SetDrawFlags(int uFlags);     // DS_DRAW_*
+// A screen quad: PR_vFillVerticesWith2DRect fills its corners, PR_vSetCurrentColor sets
 // its color (four floats), PR_vAddPrimsToDisplayList draws it as PR_RECTANGLES.
-void RenderView_SetColor(f32* pColour);
-void RenderView_SetDefaultColor(void);  // GoRenderCtx_Gc.c: the default vertex colour
-void RenderView_MakeQuad(f32* pXY, f32* pUV, f32 x0, f32 y0, f32 x1, f32 y1);
-void RenderView_SetUseCurrentMatrices(int a);
+void PR_vSetCurrentColor(const f32* xColor_p);
+void PR_vSetDefaultCurrentColor(void);  // GoRenderCtx_Gc.c: the default vertex color
+void PR_vFillVerticesWith2DRect(f32* xpVertices_p, f32* xpUVs_p, f32 fRectLeft_p, f32 fRectTop_p,
+                                f32 fRectRight_p, f32 fRectBottom_p);
+void PR_vSetCurrentUsage(PR_EUsage eUsage_p);
 // LLVideo.c's render helpers (the movies and the menus draw pictures with them).
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
 void RenderView_MakePictUV(f32* pUV, struct LLPict* pPict);  // a quad's UVs covering pPict
 void FO_vSetCurrentColor(s32 nColor);           // the next strings' color
 void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 1, 2 or 30 frames
+
+// LLInput.c: the game's own buttons, each with a pad button mask in gInputButtonMap (Input_uiMap). The
+// numbers missing here are in the table too, but no code asks for them. Nothing starts GS_GREEN,
+// GS_KNEE_CAM or GS_GREEN_MORPH, so the buttons marked with them do nothing in play.
+typedef enum uiMapButton {
+    INPUT_ANY = 0,              // any button
+    INPUT_GREEN_CAM = 2,        // } GS_GREEN: either one held keeps the green camera
+    INPUT_GREEN_CAM_ALT = 3,    // }
+    INPUT_KNEE_CAM_ZOOM = 4,    // GS_KNEE_CAM: held, the camera zooms in
+    INPUT_REVERSE_PUTT = 5,     // held: the reverse putt view, on a putt
+    INPUT_RESET_SHOT = 6,       // plan the shot again
+    INPUT_ELEVATOR_CAM = 7,     // held: stay in the elevator camera
+    INPUT_ZOOM_CAM = 8,         // held: the zoom camera; tapped: the mid-hole flyover
+    INPUT_NEXT_CLUB = 9,        // EVENT_NextClub
+    INPUT_PREV_CLUB = 10,       // EVENT_PrevClub
+    INPUT_AIM_LEFT = 11,        // } move the aim point
+    INPUT_AIM_RIGHT = 12,       // }
+    INPUT_AIM_FORWARD = 13,     // }
+    INPUT_AIM_BACK = 14,        // }
+    INPUT_KNEE_CAM = 19,        // GS_KNEE_CAM: held, the knee camera stays
+    INPUT_DOUBLE_TIME = 22,     // } held while the ball flies: the game runs faster or slower
+    INPUT_HALF_TIME = 23,       // }
+    INPUT_REPLAY = 24,          // watch the shot again
+    INPUT_MULLIGAN = 25,        // take the shot back
+    INPUT_PLACE_BALL_LEFT = 26, // } move the spot the ball is placed at, and the runner in speed golf
+    INPUT_PLACE_BALL_RIGHT = 27,    // }
+    INPUT_PLACE_BALL_FORWARD = 28,  // }
+    INPUT_PLACE_BALL_BACK = 29, // }
+    INPUT_SHOT_TYPE = 30,       // the next shot type
+    INPUT_POWER_BOOST = 31,     // tapped in the backswing: more power
+    INPUT_SPIN = 32,            // after impact: more spin
+    INPUT_DROP_BALL = 35,       // place the ball; in speed golf, stop it
+    INPUT_RUN_PACE = 36,        // tapped in speed golf: run faster
+    INPUT_BACK_TO_TEE = 37,     // in speed golf: start the hole again
+    INPUT_GREEN_MORPH = 46,     // GS_GREEN_MORPH: held, the putt-line view from behind the ball
+    INPUT_ALT_SWING_CAM = 47,   // tapped: the next swing camera; held: the elevator camera. With
+                                // bTargetCycling: the next target
+    INPUT_GREEN_MORPH_FROM_PIN = 48,    // GS_GREEN_MORPH: held, the same from behind the pin
+    INPUT_GREEN_ORBIT_PLUS = 49,    // } GS_GREEN_MORPH: turn the view round
+    INPUT_GREEN_ORBIT_MINUS = 50,   // }
+    INPUT_GOLFER_TURN_PLUS = 51,    // } turn the golfer on the create-a-player screen
+    INPUT_GOLFER_TURN_MINUS = 52,   // }
+    INPUT_GOLFER_ZOOM = 53,     // held: move in on the golfer
+    INPUT_NUM_BUTTONS = 58
+} uiMapButton;
+
 void Input_vSelectControlSet(s8 set);                   // the row of gInputButtonMap to use
-u32  Input_uiMap(int nButton, u8 held);                  // a button's mask, for the pressed or held half
-                                                        // of Input_ReadControlPad
-extern s8   gInputControlSet;          // GoRenderCtx_Gc.c: the row of gInputButtonMap in use
-                                        // (Input_vSelectControlSet)
-#define INPUT_NUM_BUTTONS 58            // the game's buttons, each with a pad mask in gInputButtonMap
+// The pad mask of button Button (uiMapButton), for the held or the pressed half of Input_ReadControlPad.
+u32  Input_uiMap(u32 Button, u8 held);
+extern s8   gInputControlSet;           // the row of gInputButtonMap in use
 extern u32  gInputButtonMap[][INPUT_NUM_BUTTONS];
-u8   Input_AnyPadPressed(u32 whichbutton);              // any pad has one of these buttons down (0: any)
-void Input_vStopAllVibration(void);                     // GoRenderCtx_Gc.c: every pad's rumble off
+u8   Input_AnyPadPressed(u32 whichbutton);              // any pad has one of these buttons (0: any)
+void Input_vStopAllVibration(void);                     // every pad's rumble off
 
 // ---- events, sound, effects ------------------------------------------------------------------
 
