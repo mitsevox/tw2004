@@ -336,14 +336,25 @@ typedef enum FE_CrAP_Asset_Category_e {
 } FE_CrAP_Asset_Category_e;
 #define CRAP_NUM_CATEGORIES 24
 
+// The subcategories of CRAP_CATEGORY_EQUIPMENT, by their index.
+typedef enum FE_eCrAPEquipmentSubcategories {
+    CRAP_EQUIPMENT_DRIVERS = 0,
+    CRAP_EQUIPMENT_FAIRWAY_WOODS = 1,
+    CRAP_EQUIPMENT_IRONS = 2,
+    CRAP_EQUIPMENT_WEDGES = 3,
+    CRAP_EQUIPMENT_PUTTERS = 4,
+    CRAP_EQUIPMENT_SHAFTS = 5,
+    CRAP_EQUIPMENT_BALLS = 6,
+    CRAP_EQUIPMENT_GRIPS = 7
+} FE_eCrAPEquipmentSubcategories;
+
 #define CRAP_MAX_SUBCATEGORIES 64   // in a category: one with this many is taken as having none
 // What FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex returns for no real subcategory.
 #define CRAP_SUBCATEGORY_ALL (-1)   // the one that lists the whole category (gCrAPAllSubcategoryNames)
 #define CRAP_SUBCATEGORY_NONE 0x40  // no such subcategory
 
 // Where the golfer wears an asset (FE_CrAP_Asset_t.itemSlot), one in each: an entry of
-// SaveProfile.aEquippedAssets. 5 to 8, 11, 12 and 14 are for jewelry and the miscellaneous assets, 44 to 51
-// for the equipment.
+// SaveProfile.aEquippedAssets. 5 to 8, 11, 12 and 14 are for jewelry and the miscellaneous assets.
 typedef enum FE_CrAP_Asset_Slot_e {
     CRAP_SLOT_NONE = -1,
     CRAP_SLOT_HEADWEAR = 2,
@@ -351,7 +362,15 @@ typedef enum FE_CrAP_Asset_Slot_e {
     CRAP_SLOT_HAIR = 16,
     CRAP_SLOT_HAIR_COLOR = 22,
     CRAP_SLOT_FACIAL_HAIR_COLOR = 23,
-    CRAP_SLOT_FACE = 25
+    CRAP_SLOT_FACE = 25,
+    CRAP_SLOT_DRIVER = 44,
+    CRAP_SLOT_FAIRWAY_WOODS = 45,
+    CRAP_SLOT_IRONS = 46,
+    CRAP_SLOT_WEDGES = 47,
+    CRAP_SLOT_PUTTER = 48,
+    CRAP_SLOT_SHAFTS = 49,
+    CRAP_SLOT_GRIPS = 50,
+    CRAP_SLOT_BALL = 51
 } FE_CrAP_Asset_Slot_e;
 
 // Where an asset's color comes from (FE_CrAP_GetPartColorRGBA): itself, or its first tint, by the color's
