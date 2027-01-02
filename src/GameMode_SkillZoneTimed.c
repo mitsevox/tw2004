@@ -563,7 +563,7 @@ static u8 GameModeSkillZoneTimed_HoleFinished(int PlayerID, u8 predict) {
     return 1;
 }
 
-// The ball hit a bonus object on its way: the points multiplier goes up by 2 to 6.
+// The ball hit an object on its way: the points multiplier goes up by 2 to 6.
 static void GameModeSkillZoneTimed_CollisionActor(int PlayerID, int actorID) {
     s32 nIndex = GameModeSkillZoneBase_GetBonusIndex(actorID);
     PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, &gPlayers[PlayerID].ball, PlayerID, 0, 0.0f);
