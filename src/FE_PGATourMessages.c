@@ -71,7 +71,7 @@ void PGALeaderboard_GetRow(MsgArg* pArgs, MsgArg* pResult) {
 
     if (nRow == -1) {
         if (GM_PgaTourSim_GetNumEntrants(nPlayer) > 0) {
-            nEntrant = 0;
+            nEntrant = PGA_USER_ENTRANT;
             bShow = 1;
         }
     } else if (nRow < GM_PgaTourSim_GetNumEntrants(nPlayer)) {

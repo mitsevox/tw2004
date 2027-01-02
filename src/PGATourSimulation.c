@@ -1208,7 +1208,7 @@ static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t nPlayer, int nRou
         break;
     }
 
-    // A green in regulation: fGIRPct percent of holes.
+    // A green in regulation: the pro's historical percent of holes.
     bGIR = 0;
     if (Misc_RandFuncf(RANDOM_GAME) * 100.0f < pPro->stat[GM_PGA_STAT_GIR]) {
         bGIR = 1;
@@ -1253,7 +1253,7 @@ static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t nPlayer, int nRou
     }
     pStats->nPutts += (u16)nPutts;
 
-    // A fairway on a par 4 or 5: fFairwayPct percent of them.
+    // A fairway on a par 4 or 5: the pro's historical percent of them.
     if (nPar >= 4) {
         bHit = 0;
         if (Misc_RandFuncf(RANDOM_GAME) * 100.0f < pPro->stat[GM_PGA_STAT_FAIRWAYS]) {
@@ -1263,7 +1263,7 @@ static void GM_PgaTourSim_SimEntrantStatsOnHole(PlayerNumber_t nPlayer, int nRou
         pStats->nFairwaysPossible++;
     }
 
-    // A bunker on one hole in ten not under par, saved fSandSavePct percent of the time.
+    // A bunker on one hole in ten not under par, saved the pro's historical percent of the time.
     if (nStrokes >= nPar && Misc_RandFuncf(RANDOM_GAME) < 0.1f) {
         bHit = 0;
         if (Misc_RandFuncf(RANDOM_GAME) * 100.0f < pPro->stat[GM_PGA_STAT_SAVES]) {
