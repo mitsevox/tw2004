@@ -33,6 +33,10 @@ LAYOUT_ASSERT(FE_MovieInfoEntry, 0x108);
 
 #define FE_NUM_MOVIES    6      // the length of the movie queue
 
+// What FEState.nMode can be besides a game mode.
+#define FE_MODE_AWARD_REPLAY      27    // a trophy ball's replay
+#define FE_MODE_LESSONS_TOUR_CARD 28    // the lessons, for a player who has a TOUR card
+
 // The front end's state (gFEState, 0x660 bytes).
 typedef struct FEState {
     u8  aLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
@@ -47,8 +51,8 @@ typedef struct FEState {
     u8  bDemoStarting;          // 0x011  the menus start the demo (GM_vStartDemo); cleared as a
                                 //        game starts (FE_vExitUI)
     u8  unk12[2];
-    s32 nMode;                  // 0x014  the game mode the menus start in (FE_vExitUI): the
-                                //        session's, or 4, 23, 27 or 28
+    s32 nMode;                  // 0x014  the game mode the menus start in, kept by FE_vExitUI
+                                //        as they start a game, or FE_MODE_*
     u8  bTourCardWithheld;      // 0x018  while clear a profile stored without a TOUR card gets
                                 //        level 1 (GM_vStoreProfileInSlot); set by FE_vOpenONCE,
                                 //        cleared by the "THEKITCHENSINK" cheat code
@@ -340,9 +344,14 @@ typedef enum FE_CrAP_Asset_Category_e {
     CRAP_PART_HEADWEAR = 0,
     CRAP_PART_SHIRTS = 1,
     CRAP_PART_PANTS = 2,        // and shorts
+    CRAP_PART_HAIR = 3,
     CRAP_PART_SHOES = 7,
     CRAP_PART_EYEWEAR = 8,
+    CRAP_PART_FACE = 10,        // with its make-up, scars and tattoos
     CRAP_PART_CLUBS = 12,       // and balls
+    CRAP_PART_ANIMATIONS = 13,  // the swing and putt reactions; its subcategories are CUSTOMANIM_*
+    CRAP_PART_HAIR_COLOR = 14,
+    CRAP_PART_FACE_HAIR_COLOR = 15,
     CRAP_PART_JEWELRY = 19,     // and watches
     CRAP_PART_MISCELLANEOUS = 20
 } FE_CrAP_Asset_Category_e;
@@ -590,19 +599,19 @@ s32  FE_CrAP_GetNextUnlockVal(s32 nKind, s32 nAfter);
 void FE_CrAP_UnequipSlot(s16 nSlot);
 SaveProfile* FE_GetCurrentProfile(void);         // the profile being worked on
 u8   FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
-int  FE_DateToInt(int nMonth, int nDay, int nYear);  // nDay * 1000000 + nMonth * 10000 + nYear
+int  FE_DateToInt(int month, int day, int year);     // day * 1000000 + month * 10000 + year
 PlayerNumber_t FE_GetCurrUserID(void);       // its player slot
 u8   FE_movieIsQueueEmpty(void);
 int  FE_GetSaleIDFromSaleCategory(int saleCategory);     // its index in FEProfile's sale arrays
 void FE_CrAP_SetupLockedAssets(SaveProfile* pProfile);    // note which assets are locked (aAssetLocked)
 void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile);
-void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 nPart, int nChance);
+void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesirable);
 void FE_CrAP_RandomizeFace(SaveProfile* pProfile);
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile);
-// A random b and choice of part nPart; returns the choice
-// (FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem)
-int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 nPart, int nChance);
-int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 nPart, int b, int nChance);
+// Put a random choice on a part; they return it
+int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 category, int defaultPercent);
+int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
+                                                     int defaultPercent);
 u8   FE_bIsLicensedGolfer(Golfer_t golferNum);   // one of the 16 licensed golfers
 void FE_SetupSaleInfo(void);                 // pick the day's sale items
 FE_MovieInfoEntry* FE_movieGetFreeEntry(void);   // the next free place in the movie queue
@@ -611,7 +620,7 @@ void FE_BackupProfileClaimRow(int nSlot);
 void FE_BackupProfile(int nSlot);
 void FE_SwapBackupRows(int nRowA, int nRowB); // (pProfileBackups)
 GolferData_t* FE_spGetGolfer(Golfer_t golferNum); // a golfer's record (created golfers: the profile's)
-void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
+void FE_IntToDate(int date, int* month, int* day, int* year);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
 void FE_vOpenONCE(void);
 void FE_movieFade(void);

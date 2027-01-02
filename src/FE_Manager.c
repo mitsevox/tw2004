@@ -14,6 +14,8 @@
 #include "game/modes/challenge.h"
 #include "game/modes/ladder.h"
 
+#define CRAP_MAX_AVAILABLE_ASSETS 250    // the choices a random pick from a part keeps
+
 FEState gFEState;               // the front end's state: player slots, backup rows, the movie queue
 FEProfile* gpFEProfile;         // the profile the menus work on, while the front end runs
 u32 gFEBackupAramAddr;          // the profile backups' ARAM address while they are there (0: not)
@@ -308,7 +310,7 @@ static void FE_CloseManager(void) {
     Circular_MemFreeFunc(gpFEProfile);
 }
 
-// Backs up every active player slot's profile, each into the row with the slot's number.
+// Backs up the active profiles of player slots 0 to 3, each into the row with the slot's number.
 void FE_BackupAllProfiles(void) {
     int i;
     for (i = 0; i < FE_NUM_BACKUP_ROWS; i++) {
@@ -703,34 +705,32 @@ u8 FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile) {
     return isLocked;
 }
 
-// Packs a date into one number: day * 1000000 + month * 10000 + year (FE_IntToDate unpacks it).
-int FE_DateToInt(int nMonth, int nDay, int nYear) {
-    int nDate = nYear;
-    nDate += nMonth * 10000;
-    nDate += nDay * 1000000;
-    return nDate;
+// Packs a date into one number, DDMMYYYY read as a decimal number.
+int FE_DateToInt(int month, int day, int year) {
+    int date = year;
+    date += month * 10000;
+    date += day * 1000000;
+    return date;
 }
 
-// Unpacks a date FE_DateToInt packed into its month, day and year.
-void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear) {
-    *pDay = nDate / 1000000;
-    nDate -= *pDay * 1000000;
-    *pMonth = nDate / 10000;
-    nDate -= *pMonth * 10000;
-    *pYear = nDate;
+// Unpacks a date FE_DateToInt packed.
+void FE_IntToDate(int date, int* month, int* day, int* year) {
+    *day = date / 1000000;
+    date -= *day * 1000000;
+    *month = date / 10000;
+    date -= *month * 10000;
+    *year = date;
 }
 
-// Notes which Create-A-Player assets are locked for pProfile, one bit each in aAssetLocked
-// (FE_CrAP_IsItemLocked, each tested with its own gender made current); nothing before the asset
-// database is loaded (menu message GM_vCheckCrAPUnlocks).
+// Tests every Create-A-Player asset's lock again and keeps the answers in the profile (aAssetLocked).
 void FE_CrAP_SetupLockedAssets(SaveProfile* pProfile) {
     int i;
-    int nCount;
-    s8 nSaved;
+    int numDBEntries;
+    s8 savedGender;
     if (FE_CrAP_IsCrAPDBLoaded()) {
-        nSaved = FE_CrAP_GetCurrentGender();
-        nCount = FE_CrAP_GetNumEntriesInCrAPDB();
-        for (i = 0; i < nCount; i++) {
+        savedGender = FE_CrAP_GetCurrentGender();
+        numDBEntries = FE_CrAP_GetNumEntriesInCrAPDB();
+        for (i = 0; i < numDBEntries; i++) {
             FE_CrAP_SetCurrentGender(FE_CrAP_GetAssetGender(i));
             if (FE_CrAP_IsItemLocked(i, pProfile)) {
                 BitArray_SetBit(pProfile->aAssetLocked, i);
@@ -738,89 +738,87 @@ void FE_CrAP_SetupLockedAssets(SaveProfile* pProfile) {
                 BitArray_ClearBit(pProfile->aAssetLocked, i);
             }
         }
-        FE_CrAP_SetCurrentGender(nSaved);
+        FE_CrAP_SetCurrentGender(savedGender);
     }
 }
 
-// ---- the created golfer's parts -----------------------------------------------------------------
-
-// pProfile's created golfer's equipment tiers, from the equipment in the 53 slots of the profile
-// being worked on (FE_CrAP_GetEquippedAsset reads that profile, not pProfile; every caller passes
-// it): each slot can raise up to two attributes' tiers.
+// Works out the created golfer's equipment tiers: each worn asset can raise two attributes, and the best
+// tier an attribute is raised to counts. What is worn is read from the profile the menus work on.
 void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
     s32 i;
-    int nAsset;
-    s16 nSlot;
-    int nAttrA;
-    int nAttrB;
-    int nTierA;
-    int nTierB;
+    int assetID;
+    s16 iSlot;
+    int statIndex1;
+    int statIndex2;
+    int statMod1;
+    int statMod2;
     if (FE_CrAP_IsCrAPDBLoaded()) {
         for (i = 0; i < NUM_ATTRS; i++) {
             pProfile->createdGolfer.modLevel[i] = 0;
         }
-        for (nSlot = 0; nSlot < CRAP_NUM_ITEM_SLOTS; nSlot++) {
-            nAsset = FE_CrAP_GetEquippedAsset(nSlot);
-            if (nAsset >= 0) {
-                nAttrA = FE_CrAP_GetPartAttributeUpgrade1ByAssetID(nAsset);
-                nAttrB = FE_CrAP_GetPartAttributeUpgrade2ByAssetID(nAsset);
-                nTierA = FE_CrAP_GetPartAttributeModifier1ByAssetID(nAsset);
-                nTierB = FE_CrAP_GetPartAttributeModifier2ByAssetID(nAsset);
-                if (nAttrA >= 0 && pProfile->createdGolfer.modLevel[nAttrA] < nTierA) {
-                    pProfile->createdGolfer.modLevel[nAttrA] = nTierA;
+        for (iSlot = 0; iSlot < CRAP_NUM_ITEM_SLOTS; iSlot++) {
+            assetID = FE_CrAP_GetEquippedAsset(iSlot);
+            if (assetID >= 0) {
+                statIndex1 = FE_CrAP_GetPartAttributeUpgrade1ByAssetID(assetID);
+                statIndex2 = FE_CrAP_GetPartAttributeUpgrade2ByAssetID(assetID);
+                statMod1 = FE_CrAP_GetPartAttributeModifier1ByAssetID(assetID);
+                statMod2 = FE_CrAP_GetPartAttributeModifier2ByAssetID(assetID);
+                if (statIndex1 >= 0 && pProfile->createdGolfer.modLevel[statIndex1] < statMod1) {
+                    pProfile->createdGolfer.modLevel[statIndex1] = statMod1;
                 }
-                if (nAttrB >= 0 && pProfile->createdGolfer.modLevel[nAttrB] < nTierB) {
-                    pProfile->createdGolfer.modLevel[nAttrB] = nTierB;
+                if (statIndex2 >= 0 && pProfile->createdGolfer.modLevel[statIndex2] < statMod2) {
+                    pProfile->createdGolfer.modLevel[statIndex2] = statMod2;
                 }
             }
         }
     }
 }
 
-// Only part 10 (the face) has undesirable choices: scars, tattoos, acne, old age and make-up.
-static u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
-    switch (nPart) {
-    case 10:
-        if (stricmp(pAsset->szName, "Cheek Scar & Tat") == 0) {
+// Whether a random golfer should seldom get the asset: one of the faces with scars, tattoos, acne, age
+// or showy make-up.
+static u8 FE_CrAP_IsAssetUndesirable(s16 category, CrAPAsset* asset) {
+    switch (category) {
+    case CRAP_PART_FACE:
+        if (stricmp(asset->szName, "Cheek Scar & Tat") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Facial Tattoo") == 0) {
+        if (stricmp(asset->szName, "Facial Tattoo") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Acne") == 0) {
+        if (stricmp(asset->szName, "Acne") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Weathered") == 0) {
+        if (stricmp(asset->szName, "Weathered") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Old") == 0) {
+        if (stricmp(asset->szName, "Old") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Gold Makeup") == 0) {
+        if (stricmp(asset->szName, "Gold Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Beauty 4") == 0) {
+        if (stricmp(asset->szName, "Beauty 4") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Punk") == 0) {
+        if (stricmp(asset->szName, "Punk") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Punk Makeup") == 0) {
+        if (stricmp(asset->szName, "Punk Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Alt Punk") == 0) {
+        if (stricmp(asset->szName, "Alt Punk") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Alt Punk Makeup") == 0) {
+        if (stricmp(asset->szName, "Alt Punk Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Pink Makeup") == 0) {
+        if (stricmp(asset->szName, "Pink Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Old Makeup") == 0) {
+        if (stricmp(asset->szName, "Old Makeup") == 0) {
             return 1;
         }
-        if (stricmp(pAsset->szName, "Old") == 0) {      // "Old" is tested twice
+        if (stricmp(asset->szName, "Old") == 0) {
             return 1;
         }
         break;
@@ -828,35 +826,33 @@ static u8 FE_CrAP_IsAssetUndesirable(s16 nPart, CrAPAsset* pAsset) {
     return 0;
 }
 
-// Puts a random choice on part nPart: a desirable one (not FE_CrAP_IsAssetUndesirable) nChance
-// percent of the time, else an undesirable one; only choices FE_CrAP_IsAssetAvailableForUser
-// allows, and nothing changes when none fits.
-void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 nPart, int nChance) {
-    int aChoices[250];
-    u32 bDesirable = (int)(Misc_RandFunc(RANDOM_GAME) % 100) < nChance;
-    int nFound = 0;
-    int nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, 0);
+// Puts a random owned and unlocked choice on a part: percentDesirable percent of the time one that is not
+// undesirable (FE_CrAP_IsAssetUndesirable), else one that is. The part stays as it is when there is none.
+void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 category, int percentDesirable) {
+    int availableAssets[CRAP_MAX_AVAILABLE_ASSETS];
+    u32 useDesirable = (int)(Misc_RandFunc(RANDOM_GAME) % 100) < percentDesirable;
+    int numAvailableAssets = 0;
+    int numAssets = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, 0);
     int i;
-    int nAsset;
-    CrAPAsset* pAsset;
-    for (i = 0; i < nCount; i++) {
-        nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, 0, i);
-        pAsset = FE_CrAP_GetAssetFromAssetIndex(nAsset);
-        if (bDesirable && !FE_CrAP_IsAssetUndesirable(nPart, pAsset)
-            && FE_CrAP_IsAssetAvailableForUser(nAsset)) {
-            aChoices[nFound++] = i;
-        } else if (!bDesirable && FE_CrAP_IsAssetUndesirable(nPart, pAsset)
-                   && FE_CrAP_IsAssetAvailableForUser(nAsset)) {
-            aChoices[nFound++] = i;
+    int assetID;
+    CrAPAsset* asset;
+    for (i = 0; i < numAssets; i++) {
+        assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, 0, i);
+        asset = FE_CrAP_GetAssetFromAssetIndex(assetID);
+        if (useDesirable && !FE_CrAP_IsAssetUndesirable(category, asset)
+            && FE_CrAP_IsAssetAvailableForUser(assetID)) {
+            availableAssets[numAvailableAssets++] = i;
+        } else if (!useDesirable && FE_CrAP_IsAssetUndesirable(category, asset)
+                   && FE_CrAP_IsAssetAvailableForUser(assetID)) {
+            availableAssets[numAvailableAssets++] = i;
         }
     }
-    if (nFound) {
-        FE_CrAP_TurnOnPart(nPart, 0, aChoices[Misc_RandFunc(RANDOM_GAME) % nFound]);
+    if (numAvailableAssets) {
+        FE_CrAP_TurnOnPart(category, 0, availableAssets[Misc_RandFunc(RANDOM_GAME) % numAvailableAssets]);
     }
 }
 
-// The asset is named one of eight bright colours (White, Bright Red, Orange, Pink, Yellow, Green,
-// Purple, Blue).
+// Whether a hair color is one few people have.
 static u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
@@ -888,7 +884,7 @@ static u8 FE_CrAP_IsCrazyHairColor(CrAPAsset* pAsset) {
     return 0;
 }
 
-// Anything worn on the head but a plain hat (one worn backwards counts) or a visor.
+// Whether headwear is anything but a visor or a hat worn forwards.
 static u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
@@ -903,7 +899,7 @@ static u8 FE_CrAP_IsCrazyHat(CrAPAsset* pAsset) {
     return 1;
 }
 
-// The same test as FE_CrAP_IsCrazyHairColor.
+// The same test for the color of facial hair.
 static u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
     if (pAsset == NULL) {
         return 0;
@@ -935,15 +931,8 @@ static u8 FE_CrAP_IsCrazyFaceHairColor(CrAPAsset* pAsset) {
     return 0;
 }
 
-// A random look for the created golfer (menu message GM_vRandomizeCrAPLookInFaceShot, and
-// FE_CrAP_RandomizeAll): random parts 10, 9 and 16; hair (part 3) with a 10% chance of corn rows,
-// an afro or a mohawk; parts 4, 5 and 6 on a random choice 20%, 10% and 10% of the time, else their
-// first; part 14 a crazy colour (FE_CrAP_IsCrazyHairColor) one time in five, and part 15 the same
-// choice 90% of the time, else its own pick; a hat (part 0) 40% of the time, a crazy one
-// (FE_CrAP_IsCrazyHat) one time in five, else part 0's first choice. Slots 5..8 and 11..14 are
-// emptied, then parts 19 and 20 are put on 30% of the time each; 20% of the time part 19 gets a
-// choice drawn from the count of its subcategory 3 but turned on in subcategory 0; and part 8 5% of
-// the time (else slot 13 emptied).
+// Gives the created golfer a random head: face, hair and colors, now and then a hat, jewelry or eyewear.
+// Wild hair, colors and hats are kept rare.
 void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     char szDebug[256];
     u8 bPicking;
@@ -953,27 +942,27 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     int nPick;
     int nPrev;
     CrAPAsset* pAsset;
-    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 10, 0);
+    FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_FACE, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 9, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 16, 0);
 
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 10;
     bPicking = 1;
-    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(3, 0);
+    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_HAIR, 0);
     while (bPicking) {
         nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(3, 0, nPick);
+        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HAIR, 0, nPick);
         if (bChance && pAsset &&
             (stricmp(pAsset->szName, "Corn Rows") == 0 || stricmp(pAsset->szName, "Afro") == 0 ||
              stricmp(pAsset->szName, "Mohawk") == 0)) {
-            FE_CrAP_TurnOnPart(3, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_PART_HAIR, 0, nPick);
             bPicking = 0;
         }
         if (!bChance &&
             (pAsset == NULL || (stricmp(pAsset->szName, "Corn Rows") != 0 &&
                                 stricmp(pAsset->szName, "Afro") != 0 &&
                                 stricmp(pAsset->szName, "Mohawk") != 0))) {
-            FE_CrAP_TurnOnPart(3, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_PART_HAIR, 0, nPick);
             bPicking = 0;
         }
     }
@@ -1014,36 +1003,37 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
 
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 80;
     bPicking = 1;
-    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(14, 0);
+    nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_HAIR_COLOR, 0);
     while (bPicking) {
         nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(14, 0, nPick);
+        pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HAIR_COLOR, 0, nPick);
         if (bChance && !FE_CrAP_IsCrazyHairColor(pAsset)) {
-            FE_CrAP_TurnOnPart(14, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_PART_HAIR_COLOR, 0, nPick);
             bPicking = 0;
         }
         if (!bChance && FE_CrAP_IsCrazyHairColor(pAsset)) {
-            FE_CrAP_TurnOnPart(14, 0, nPick);
+            FE_CrAP_TurnOnPart(CRAP_PART_HAIR_COLOR, 0, nPick);
             bPicking = 0;
         }
         nPrev = nPick;
     }
     bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 90;
     if (bChance) {
-        FE_CrAP_TurnOnPart(15, 0, nPrev);
+        FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, nPrev);
     } else {
         bChance = Misc_RandFunc(RANDOM_GAME) % 100 < 80;
         bPicking = 1;
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(15, 0);
+        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(CRAP_PART_FACE_HAIR_COLOR, 0);
         while (bPicking) {
             nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-            pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(15, 0, nPick);
+            pAsset = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_FACE_HAIR_COLOR, 0,
+                                                                                nPick);
             if (bChance && !FE_CrAP_IsCrazyFaceHairColor(pAsset)) {
-                FE_CrAP_TurnOnPart(15, 0, nPick);
+                FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, nPick);
                 bPicking = 0;
             }
             if (!bChance && FE_CrAP_IsCrazyFaceHairColor(pAsset)) {
-                FE_CrAP_TurnOnPart(15, 0, nPick);
+                FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, nPick);
                 bPicking = 0;
             }
         }
@@ -1068,7 +1058,7 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
         }
         nAsset = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(CRAP_PART_HEADWEAR, 0,
                                                                                  nPick);
-        sprintf(szDebug, "I hate everone: %d", nAsset);     // a leftover debug line; never shown
+        sprintf(szDebug, "I hate everone: %d", nAsset);     // never shown
     } else {
         FE_CrAP_TurnOnPart(CRAP_PART_HEADWEAR, 0, 0);
     }
@@ -1103,9 +1093,8 @@ void FE_CrAP_RandomizeFace(SaveProfile* pProfile) {
     }
 }
 
-// A whole random created golfer (menu message GM_vRandomizeCrAPGolferInIdleShot): every subcategory
-// of part 12 (clubs and balls) but 4 at its first choice, FE_SetCrapClub(0), random parts 1, 2 and
-// 7, then part 7 again in subcategory 1 or 2, and a random look (FE_CrAP_RandomizeFace).
+// Makes a whole random created golfer: the first choice of most kinds of club and ball, and random
+// clothes and looks.
 void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 1, 0);
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 2, 0);
@@ -1114,7 +1103,7 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 6, 0);
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 7, 0);
     FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 0, 0);
-    FE_SetCrapClub(0);
+    FE_SetCrapClub(CLUBCLASS_DRIVER);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_SHIRTS, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_PANTS, 0);
     FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, CRAP_PART_SHOES, 0);
@@ -1123,81 +1112,78 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile) {
     FE_CrAP_RandomizeFace(pProfile);
 }
 
-// Part nPart at a random subcategory (FE_CrAP_GetNumberOfSubcategoryIndicesForCategory; 0 when it
-// has none), then a random choice in it (FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem with the
-// same nChance), which is returned.
-int FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 nPart, int nChance) {
-    int nCount = FE_CrAP_GetNumberOfSubcategoryIndicesForCategory(nPart);
-    int nPick;
-    if (nCount > 0) {
-        nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
+// Puts a random choice from a random subcategory on a part and returns it, as
+// FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem does.
+int FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 category, int defaultPercent) {
+    int numSubcats = FE_CrAP_GetNumberOfSubcategoryIndicesForCategory(category);
+    int randSubcat;
+    if (numSubcats > 0) {
+        randSubcat = Misc_RandFunc(RANDOM_GAME) % numSubcats;
     } else {
-        nPick = 0;
+        randSubcat = 0;
     }
-    return FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(pProfile, nPart, nPick, nChance);
+    return FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(pProfile, category, randSubcat, defaultPercent);
 }
 
-// Part nPart, subcategory b at a random choice, which is returned (-1: nothing was picked). With a
-// chance of nChance percent the part is left alone, except in the demo set-up (SESSION_DEMO_SETUP),
-// where it gets its first choice. Outside that mode only choices FE_CrAP_IsAssetAvailableForUser
-// allows are drawn (at most 250; none: the first choice).
-int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 nPart, int b, int nChance) {
-    int aChoices[250];
-    int nFound = 0;
-    int nCount;
+// Puts a random owned and unlocked choice from a part's subcategory on it (the first when none is) and
+// returns it. defaultPercent percent of the time it leaves the part as it is and returns -1. In the demo
+// set-up every choice can be drawn, and the first stands in for leaving the part.
+int FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 category, int subcategory,
+                                                    int defaultPercent) {
+    int availableAssets[CRAP_MAX_AVAILABLE_ASSETS];
+    int numAvailableAssets = 0;
+    int numAssets;
     int i;
-    int nPick;
+    int randItem;
     FE_CrAP_GetNumEntriesInCrAPDB();
-    if ((int)(Misc_RandFunc(RANDOM_GAME) % 100) + 1 <= nChance) {
+    if ((int)(Misc_RandFunc(RANDOM_GAME) % 100) + 1 <= defaultPercent) {
         if (gSession.uFlags & SESSION_DEMO_SETUP) {
-            FE_CrAP_TurnOnPart(nPart, b, 0);
+            FE_CrAP_TurnOnPart(category, subcategory, 0);
             return 0;
         }
         return -1;
     }
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, b);
-        if (nCount != 0) {
-            nPick = Misc_RandFunc(RANDOM_GAME) % nCount;
-            FE_CrAP_TurnOnPart(nPart, b, nPick);
-            return nPick;
+        numAssets = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subcategory);
+        if (numAssets != 0) {
+            randItem = Misc_RandFunc(RANDOM_GAME) % numAssets;
+            FE_CrAP_TurnOnPart(category, subcategory, randItem);
+            return randItem;
         }
     } else {
-        nCount = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(nPart, b);
-        for (i = 0; i < nCount; i++) {
+        numAssets = FE_CrAP_GetNumberOfEntriesForCategoryAndSubcategoryIndex(category, subcategory);
+        for (i = 0; i < numAssets; i++) {
             if (FE_CrAP_IsAssetAvailableForUser(
-                    FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(nPart, b, i))) {
-                aChoices[nFound] = i;
-                nFound++;
+                    FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subcategory,
+                                                                                    i))) {
+                availableAssets[numAvailableAssets] = i;
+                numAvailableAssets++;
             }
-            if (nFound == 250) break;
+            if (numAvailableAssets == CRAP_MAX_AVAILABLE_ASSETS) break;
         }
-        if (nFound == 0) {
-            FE_CrAP_TurnOnPart(nPart, b, 0);
+        if (numAvailableAssets == 0) {
+            FE_CrAP_TurnOnPart(category, subcategory, 0);
             return 0;
         }
-        nPick = Misc_RandFunc(RANDOM_GAME) % nFound;
-        FE_CrAP_TurnOnPart(nPart, b, aChoices[nPick]);
-        return aChoices[nPick];
+        randItem = Misc_RandFunc(RANDOM_GAME) % numAvailableAssets;
+        FE_CrAP_TurnOnPart(category, subcategory, availableAssets[randItem]);
+        return availableAssets[randItem];
     }
     return -1;
 }
 
-// Only while the menus work on their working copy (bCopy): with the Create-A-Player trigger
-// animations off, a random part 9, then the first choice of parts 3 (hair), 14, 15, 16 and of every
-// subcategory of part 12 (clubs and balls), choices 0..7 of part 13's subcategories 0 and 1 and the
-// first of its subcategory 2. Called when the menu golfer is golfer 7 or 29 and its textures are
-// set up (FEgolferanim.c FE_StreamFunc_TexturesInit).
+// Gives the created golfer a plain start, only while the menus work on their copy of the profile: the
+// first choice of hair, its colors, clubs, balls and swing, and the first putt reactions.
 void FE_CrAP_EquipDefaults(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int i;
     if (gpFEProfile->bCopy) {
         FE_CrAP_SetTriggerAnims(0);
         FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(pProfile, 9, 0);
-        FE_CrAP_TurnOnPart(3, 0, 0);
-        FE_CrAP_TurnOnPart(0xE, 0, 0);
-        FE_CrAP_TurnOnPart(0xF, 0, 0);
-        FE_CrAP_TurnOnPart(0x10, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_PART_HAIR, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_PART_HAIR_COLOR, 0, 0);
+        FE_CrAP_TurnOnPart(CRAP_PART_FACE_HAIR_COLOR, 0, 0);
+        FE_CrAP_TurnOnPart(16, 0, 0);
         FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 0, 0);
         FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 1, 0);
         FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 2, 0);
@@ -1207,23 +1193,17 @@ void FE_CrAP_EquipDefaults(void) {
         FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 7, 0);
         FE_CrAP_TurnOnPart(CRAP_PART_CLUBS, 4, 0);
         for (i = 0; i < CRAP_MAX_CUSTOM_ANIMS; i++) {
-            FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_GOOD_PUTT, i);
-            FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_BAD_PUTT, i);
+            FE_CrAP_TurnOnPart(CRAP_PART_ANIMATIONS, CUSTOMANIM_GOOD_PUTT, i);
+            FE_CrAP_TurnOnPart(CRAP_PART_ANIMATIONS, CUSTOMANIM_BAD_PUTT, i);
         }
-        FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_SWING, 0);
+        FE_CrAP_TurnOnPart(CRAP_PART_ANIMATIONS, CUSTOMANIM_SWING, 0);
         FE_CrAP_SetTriggerAnims(1);
     }
 }
 
-// Leaves the menus for a game (menu message GM_vSetupPlayers). In game modes 5 and 11, when slot 0
-// holds a profile its backup row becomes row 0 and player 0 plays the created golfer (unless
-// gpFEProfile->bGolferPicked is set); else player 0 plays golfer 0. Each player slot is a CPU player
-// (no profile, no bag), a loaded profile (a created golfer brings its own bag), a CPU controller (no
-// profile) or a table golfer with its bag (its save slot still marked active); slots past the players
-// have no profile. Then the menus' return mode (gFEState.nMode): the game mode, or 4 (a ladder event),
-// 23 (PGA TOUR), 27 (mode 10 with gpFEProfile->bAwardReplay set) or 28 (lessons with a TOUR card).
-// Last: bDemoStarting cleared, the fade to black started, the demo off, and the front end's audio and
-// ladder closed (Gaud_ExitFE, GameMode4_ExitFE_Empty).
+// Sets the players up as the menus start a game. In Play Now and the lessons player 0 plays the created
+// golfer of their profile, unless they picked another. Only players who are not the computer have an
+// active profile. Notes the mode the menus come back in, and starts the fade to black.
 void FE_vExitUI(void) {
     int i;
     if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
@@ -1264,10 +1244,10 @@ void FE_vExitUI(void) {
         gFEState.nMode = GM_PgaTour_mode;
     }
     if (gpFEProfile->bAwardReplay && GM_GetModeType() == GM_Replay_mode) {
-        gFEState.nMode = 27;
+        gFEState.nMode = FE_MODE_AWARD_REPLAY;
     }
     if (gFEState.nMode == GM_Lessons_mode && gpSaveData[gpFEProfile->nSlot].nTourCardLevel > 0) {
-        gFEState.nMode = 28;
+        gFEState.nMode = FE_MODE_LESSONS_TOUR_CARD;
     }
     gFEState.bDemoStarting = 0;
     gUIState.bFadeToBlack = 1;
@@ -1276,11 +1256,7 @@ void FE_vExitUI(void) {
     GameMode4_ExitFE_Empty();
 }
 
-// ---- the profile backups in ARAM ---------------------------------------------------------------
-
-// Moves the profile backups (gFEState.pProfileBackups) out to ARAM (allocated once, kept in
-// gFEBackupAramAddr) and frees their main memory; nothing when they are not in main memory
-// (FE_vCloseModule).
+// Moves the profile backups out to ARAM as the front end closes, and frees their main memory.
 static void FE_MoveBackupsToARAM(void) {
     if (gFEState.pProfileBackups != NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
@@ -1293,9 +1269,8 @@ static void FE_MoveBackupsToARAM(void) {
     }
 }
 
-// Gives the profile backups (gFEState.pProfileBackups) main memory again, cleared, and copies them
-// back from ARAM if they were there, freeing the ARAM (FE_vInitModule). Nothing when they are already
-// in main memory.
+// Gives the profile backups main memory again and copies them back from ARAM, if they were there; else they
+// start cleared.
 static void FE_RestoreBackupsFromARAM(void) {
     if (gFEState.pProfileBackups == NULL) {
         gFEBackupSize = FE_BACKUP_SIZE;
@@ -1311,8 +1286,7 @@ static void FE_RestoreBackupsFromARAM(void) {
     }
 }
 
-// Whether attribute nAttr is one of the hidden ones (ATTR_AGGRESSION, ATTR_IQ, ATTR_SPEED), which
-// FE_CloseManager keeps from the golfer table when it copies a created golfer in.
+// Whether an attribute is one of the hidden ones, which a created golfer takes from the golfer table.
 static u8 FE_IsHiddenAttribute(int nAttr) {
     int bHidden = 0;
     if (nAttr == ATTR_AGGRESSION || nAttr == ATTR_IQ || nAttr == ATTR_SPEED) {
