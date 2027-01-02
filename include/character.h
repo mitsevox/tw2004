@@ -595,8 +595,12 @@ typedef enum SKATagT {
     SKATAG_SWING_START = 0,     // the backswing starts
     SKATAG_SWING_TOP = 1,       // the top of the backswing
     SKATAG_BALL_HIT = 2,        // the club meets the ball
+    SKATAG_BALL_RELEASED = 3,   // the ball leaves the golfer's hand: dropped, put on the tee or thrown
+    SKATAG_BALL_PICKED_UP = 4,  // the golfer has taken the ball out of the cup
     SKATAG_SHAKE_FIRST = 5,     // } the moments the camera shakes at (CameraController_Idle): ten tags, each
-    SKATAG_SHAKE_LAST = 14      // } shaking it once
+    SKATAG_SHAKE_LAST = 14,     // } shaking it once
+    SKATAG_GRASS_START = 16,    // } the golfer lets grass fall to see the wind: from the first to the
+    SKATAG_GRASS_STOP = 17      // } second
 } SKATagT;
 
 // One of a clip's tags: a moment something happens at.
@@ -792,19 +796,11 @@ typedef struct Character {
     s32   nGolferId;            // 0x00C  its golfer's id (Character_CreateFromMem; its texture
                                 //        file is numbered nGolferId + 1; 7 and 29 are the created
                                 //        golfers)
-    u32   uCharFlags;           // 0x010  1 hidden (skipped by the update and the draw), 2 the
-                                //        flagstick (hidden while the view has the flag out), 4 /
-                                //        8 / 0x200 / 0x10000 shot set-up requests
-                                //        (Character_SetupForShot), 0x40 asleep, not drawn
-                                //        (Character_Sleep; also while its textures are given
-                                //        back), 0x80 its club or shot kind changed
-                                //        (Character_InitNewClubAndShotType; state 5 clears it),
-                                //        0x100 the animation runs 5 times as fast,
-                                //        CHARACTER_CLEARED_ON_SKIN_LOAD, 0x400 a flag
+    u32   uCharFlags;           // 0x010  CHARACTER_*; also 4 / 8 / 0x200 / 0x10000 shot set-up
+                                //        requests (Character_SetupForShot), 0x400 a flag
                                 //        of its CHR object, 0x1000 cleared each frame
                                 //        (Character_PreRenderAll), 0x4000 the club hangs from the
-                                //        root (Character_UpdateClubAttachment), 0x8000 the putt
-                                //        stance follows the slope (CharacterState_AddSKABlendData)
+                                //        root (Character_UpdateClubAttachment)
     f32   fNearestCamDist;      // 0x014  the nearest the root has come to the camera
                                 //        (Character_ClipTest); set to 2^30 (never) by
                                 //        Character_UpdateAnimation; for a character that is not a
@@ -954,6 +950,11 @@ typedef struct Character {
 } Character;
 
 // Character.uCharFlags bits.
+#define CHARACTER_HIDDEN                0x01    // not drawn and not animated
+#define CHARACTER_HIDE_WITH_FLAG_OUT    0x02    // the flag: CHARACTER_HIDDEN while the view has the flag out
+                                                // (Character_PreRenderAll)
+#define CHARACTER_NOT_DRAWN             0x40    // not drawn: a golfer asleep (Character_Sleep) or without its
+                                                // textures, and the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
 #define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
@@ -1126,7 +1127,7 @@ void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonS
 void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
-int   Character_IsTagValid(Character* pChar, u64 tag);  // the character's animation has this tag
+int   Character_IsTagValid(const Character* pCharacter, u64 tag);  // its clip's tag is set (GoDynObj.c)
 // char_state.c: the golfer's animation states.
 void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
 CharacterAnimStateE CharacterState_GetCurrentSKAState(Character* pCharacter);

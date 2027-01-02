@@ -1,10 +1,9 @@
 #ifndef FRONTEND_UISTUDIO_H
 #define FRONTEND_UISTUDIO_H
 
-// EA's UI Studio library: the runtime the menu screens are built on. It keeps the loaded screens, a
-// stack of pending actions, and "rate functions" that move a screen variable towards a target
-// over a set time. The front end reaches it through FrontEnd.pHandler (game/frontend.h).
-// The comments in the UIS sources call a control (UISControlT) a node.
+// EA's UI Studio library: the runtime the menu screens are built on. It keeps the loaded screens, a stack of
+// pending actions, and "rate functions" that move a screen variable towards a target over a set time. The
+// comments in the UIS sources call a control (UISControlT) a node.
 
 #include "game_types.h"
 #include "platform.h"
@@ -347,8 +346,8 @@ typedef struct UISObj_t {
     s16 bInitialized;               // 0x02: whether the object is set up now (_ParseInitialize); once set,
                                     //       a static object's stays 1
     union {
-        u32* pData;                 //       the handler's variable, as an offset into the
-                                    //       screen file
+        u32* pData;                 //       a word that holds the handler's variable as an
+                                    //       offset into the screen file
         u32 nNode;                  //       the linked control
     };                              // 0x04
 } UISObjT;

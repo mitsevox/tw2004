@@ -450,7 +450,7 @@ s32 GameModeSkillZoneTargetToTarget_GetShotEarned(s32 PlayerID) {
     return gTargetToTargetShotPoints;
 }
 
-// Which marker model a target shows: 0 for the player's next one, 1 for the others.
+// A target's TargetType: TARGETTYPE_OPEN for the player's next one, TARGETTYPE_CLOSED for the others.
 static s32 GameModeSkillZoneTargetToTarget_GreenType(int PlayerID, int iGreenIndex) {
     return iGreenIndex != gPlayers[PlayerID].currentGreenIndex;
 }
