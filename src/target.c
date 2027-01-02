@@ -880,7 +880,7 @@ f32 gPlaceBallMarkerColor[4] = { 0.4f, 0.4f, 0.4f, 0.5f };
 // bobbing marker and its shadow at the placement point, the marker kept inside the camera's view, and
 // below it the distances to the tee and the hole, in another color when the spot is out of bounds or
 // not a valid drop. When the mode's pfnRenderBallTarget says so, only the marker is drawn, and only
-// with nSGFlags's bit 0 set.
+// while the golfer runs to the ball (PLAYER_SG_RUNNING).
 static void PlaceBall_RenderBallTarget(int nPlayer) {
     char  szText[128];
     f32   aMarker[4][4];
@@ -956,7 +956,7 @@ static void PlaceBall_RenderBallTarget(int nPlayer) {
         return;
     }
     if (gpGame->pfnRenderBallTarget(nPlayer)) {
-        if (!(gPlayers[nPlayer].nSGFlags & 1) || gSession.nPaused != 0) {
+        if (!(gPlayers[nPlayer].nSGFlags & PLAYER_SG_RUNNING) || gSession.nPaused != 0) {
             return;
         }
         bBall = 1;

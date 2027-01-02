@@ -1322,7 +1322,7 @@ void STATEFUNC_SimulateUpdate(int nPlayer) {
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_REPLAY, 0)) &&
             !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) &&
             (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED && !GUI_IsAwardUIAnimating() &&
-            !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
+            !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)) {
             if (gPlayers[nPlayer].estimatedBall.nState != 0) {
                 gPlayers[nPlayer].estimatedBall.nState = 1;
             }
@@ -1540,7 +1540,7 @@ static void STATEFUNC_ShowYardageUpdate(int nPlayer) {
                 !(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN) &&
                 (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED &&
                 !GUI_IsAwardUIAnimating() &&
-                !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
+                !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)) {
                 lbl_80281E10 = 1;
                 GUI_HidePostShotUI(nPlayer);
                 REPLAY_Play(nPlayer);

@@ -214,7 +214,7 @@ void DynObj_InitForHole(void) {
             pFlag->uCharFlags |= 2;
         }
         if (GM_Currently_SkillZoneMode()) {
-            pFlag->uCharFlags |= 0x40;
+            pFlag->uCharFlags |= CHARACTER_NOT_DRAWN;
         }
     }
     gpDynObjState->fTeeSpeed = 7.0f;

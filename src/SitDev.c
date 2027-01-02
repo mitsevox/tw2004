@@ -52,8 +52,8 @@ void SitDev_vUnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('sscr');
 }
 
-// Queues a situation event for a player (0xFF, no player in particular, counts as player 0; a
-// negative player queues nothing). Some events are dropped:
+// Queues a situation event for a player (EVENT_NO_PLAYER counts as player 0; a negative player
+// queues nothing). Some events are dropped:
 // - the flyover in custom, random, dream and regional rounds;
 // - a tree hit once the ball has already hit something;
 // - the break line passing the cup, after the first time since the turn began or the shot was set up;
@@ -68,7 +68,7 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
     f32 delta[3];
     int nInches;
 
-    if (PlayerID == 0xFF) {
+    if (PlayerID == EVENT_NO_PLAYER) {
         ePlayer = 0;
     } else if (PlayerID >= 0) {
         ePlayer = PlayerID;

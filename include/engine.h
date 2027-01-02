@@ -119,7 +119,8 @@ void TI_vStartCounter(int nCounter);    // starts, or resumes from where it stop
 u8   TI_bCounterIsRunning(int nCounter);
 u64  TI_sStopCounter(int nCounter);     // stops; returns the reading
 u64  TI_sReadCounter(int nCounter);     // the reading, running or not
-f32  TI_fConvertTimeDifToSeconds(u64 uNow, u64 uLast); // seconds between two readings (gomainloop.c)
+f32  TI_fConvertTimeDifToSeconds(u64 sTimeValue1_p, u64 sTimeValue2_p);    // seconds from the second
+                                        // reading to the first (gomainloop.c)
 void TI_vResetCounter(int nCounter);    // the reading back to 0, running or not
 // Pack up to 12 characters of pName into a 64-bit code (base 40, table gSKANameCodes), stored with
 // its bytes reversed; returns 0, 1 for a name past 12 characters, 2 when a character was replaced.
@@ -2095,6 +2096,7 @@ u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
     kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
+    kEventID_Idle = 26,             // once a second of game time, from the main loop
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
@@ -2113,6 +2115,8 @@ typedef enum EVENTID_e {
     kEventID_NewAnimationPlayed = 72,   // a golfer starts a clip (char_state.c); nArg: eIGSkaStates
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
 } EVENTID_e;
+#define EVENT_NO_PLAYER 0xFF    // the player of an event that is no one player's (SitDev_QueueEvent takes
+                                // it as player 0)
 typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   // event.c's table
 // Through the event table gEventHandlers. pData: the ball, a position, or NULL; nArg goes to the
 // handler (the landings: 1 the real ball, else the AI's simulated one; most callers pass -1).

@@ -792,12 +792,11 @@ typedef struct Character {
     s32   nGolferId;            // 0x00C  its golfer's id (Character_CreateFromMem; its texture
                                 //        file is numbered nGolferId + 1; 7 and 29 are the created
                                 //        golfers)
-    u32   uCharFlags;           // 0x010  1 hidden (skipped by the update and the draw), 2 the
+    u32   uCharFlags;           // 0x010  CHARACTER_HIDDEN, 2 the
                                 //        flagstick (hidden while the view has the flag out), 4 /
                                 //        8 / 0x200 / 0x10000 shot set-up requests
-                                //        (Character_SetupForShot), 0x40 asleep, not drawn
-                                //        (Character_Sleep; also while its textures are given
-                                //        back), 0x80 its club or shot kind changed
+                                //        (Character_SetupForShot), CHARACTER_NOT_DRAWN,
+                                //        0x80 its club or shot kind changed
                                 //        (Character_InitNewClubAndShotType; state 5 clears it),
                                 //        0x100 the animation runs 5 times as fast,
                                 //        CHARACTER_CLEARED_ON_SKIN_LOAD, 0x400 a flag
@@ -954,6 +953,9 @@ typedef struct Character {
 } Character;
 
 // Character.uCharFlags bits.
+#define CHARACTER_HIDDEN                0x1     // skipped by the update and the draw
+#define CHARACTER_NOT_DRAWN             0x40    // nor is its shadow: a golfer asleep between turns or without
+                                                // its textures, or the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
 #define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
