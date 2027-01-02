@@ -184,7 +184,7 @@ s32 MC_LoadOptionsFromFirstCardFound(void) {
         }
     }
     if (bFound) {
-        fn_8009F02C();
+        MC_RestoreSaveImages();
         Mem_cpy(gpMCWriteImage, gpMCReadImage, MC_BUFFER_SIZE);
         if (gpMCWriteImage->uFlags & MC_SAVE_OPTIONS) {
             Mem_cpy(&gSession.options, &gpMCWriteImage->options, sizeof(GAME_OPTIONS_t));

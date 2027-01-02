@@ -1599,9 +1599,9 @@ void CharacterTex_WaitEndOfTextureLoader(void) {
 }
 
 // The 'SAC ' handler: an animation library merged over the one of the slot the object's id names.
-// The overlay library is little-endian on disc; AnimLib_MergeOverlay swaps it.
+// The overlay library is little-endian on disc; SKALIB_LoadSacClips swaps it.
 static void Character_LoadSacFromStream(TStreamData* pObject) {
-    AnimLib_MergeOverlay(pObject->pData, pObject->uId);
+    SKALIB_LoadSacClips(pObject->pData, pObject->uId);
     Circular_MemFreeFunc(pObject);
 }
 
@@ -1818,14 +1818,14 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
         BYTESWAP_SWAPDATA(&pPeek, (u8*)&nBank, 4, 4);
         pPeek = pData + 0x13C;
         BYTESWAP_SWAPDATA(&pPeek, (u8*)&uLibFlags, 4, 4);
-        if (pChar->nSlot == ANIM_SLOT_OTHER || nBank != 0 || (uLibFlags & 1)) {
+        if (pChar->nSlot == ANIM_SLOT_OTHER || nBank != 0 || (uLibFlags & SKALIB_OWN_CLIPS)) {
             pCopy = Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 0x40, "char.c", 0xE54);
         } else {
             pCopy = Circular_MemAllocFunc(nSize, MEMTYPE_HIGH, 0x40, "char.c", 0xE57);
         }
         Mem_cpy(pCopy, pData, nSize);
         pLib = AnimLib_Load(pCopy, SKALIB_GetBank(pChar->nSlot));
-        if (pLib->pBank != NULL || (pLib->uFlags & 1)) {
+        if (pLib->pBank != NULL || (pLib->uFlags & SKALIB_OWN_CLIPS)) {
             pChar->pLib = pLib;
         } else {
             gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].pWork = pLib;
@@ -1839,7 +1839,7 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
                 nId + ANIM_SLOT_NUM;
             gLibSlots[pChar->nSlot].aOverlays[gLibSlots[pChar->nSlot].nOverlays].bCustomAnims = bLook;
             gLibSlots[pChar->nSlot].nOverlays++;
-            pChar->pLib = Circular_MemAllocFunc(0x2800, MEMTYPE_LOW, 0x40, "char.c", 0xE75);
+            pChar->pLib = Circular_MemAllocFunc(SKALIB_MERGED_BYTES, MEMTYPE_LOW, 0x40, "char.c", 0xE75);
         }
         pData += nSize;
     } else {

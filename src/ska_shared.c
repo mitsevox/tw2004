@@ -524,7 +524,7 @@ static void SKA_SwapTracks(ClipTrack* pTracks, int nTracks) {
     ByteSwap_Records(&pSrc, &pDest, aTrack, 4, nTracks);
 }
 
-// Byte-swaps the clip at pData and everything after it in place. AnimLib_MergeOverlay then copies the
+// Byte-swaps the clip at pData and everything after it in place. SKALIB_LoadSacClips then copies the
 // clip out piece by piece, part of it to ARAM, so this points the clip only at the pieces that needs, and
 // SKA_PatchMemory finishes the copy.
 void SKA_SwapClip(u8* pData) {

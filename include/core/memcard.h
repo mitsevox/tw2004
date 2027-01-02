@@ -181,8 +181,10 @@ extern s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS]; // slots per port (1)
 extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 
 // Two save file images, each reached through three pointers. MC_Gc.c allocates them, or borrows
-// skalib's scratch memory, and parks them in ARAM between uses. MC.c reads the card into the
+// clip bank memory (SKALIB_LendBankMemory), and parks them in ARAM between uses. MC.c reads the card into the
 // first and builds what it writes in the second.
+#define MC_IMAGE_READ   0       // SKALIB_LendBankMemory's nImage
+#define MC_IMAGE_WRITE  1
 extern SaveImage* gpMCUserWriteImage; // } the second image
 extern SaveImage* gpMCWriteImage; // }
 extern SaveImage* gpMCReplayWriteImage; // }
@@ -240,8 +242,8 @@ s32  fn_8009E918(s32 nPort, s32 nSlot);     // format the card
 void MC_RegisterStreamClients(void);
 void MC_UnRegisterStreamClients(void);
 s32  fn_8009EE28(s32 nPort, s32 nSlot);
-u32  fn_8009EF90(void);
-void fn_8009F02C(void);             // bring the images back, the first one from ARAM (MC_ParkSaveImages)
+u32  MC_GetSaveImageSize(void);     // gMCSaveAramSize
+void MC_RestoreSaveImages(void);    // bring the images back, the first one from ARAM (MC_ParkSaveImages)
 // Up to nMax names of the card's files whose name holds pPattern, into apName; how many in pnFound.
 s32  MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 nMax, s32* pnFound);
 // Read from open file nFile at the file position, moving it on. arg3 is not used (SFIO_vReadCallback

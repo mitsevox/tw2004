@@ -470,7 +470,7 @@ static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKAL
                     continue;
                 }
                 pClub = (TSKALIBClub*)(pOverlay->pTree + pStyle[nClub]);
-                if (pClub->uFlags & 1) {
+                if (pClub->uFlags & SKALIBCLUB_ADD_LIBRARY) {
                     AnimStream_SizeLibClips(nPlayer, pLib, i, i, nStyle, nStyle, nClub, nClub);
                 }
                 if (pClub->nDefault >= 0) {

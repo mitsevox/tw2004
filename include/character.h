@@ -1206,7 +1206,7 @@ void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pPart, char* 
 struct TSKALibrary {
     s32    aGroups[64];         // 0x000  each group's node (eIGSkaStates; the first IGSKA_NUM are used)
     u64    uId;                 // 0x100  must match the clip bank's when the clips live there
-    s32    nUnread;             // 0x108  copied from library to library (AnimLib_MergeOverlay); not read
+    s32    nUnread;             // 0x108  copied from library to library (SKALIB_LoadSacClips); not read
     s32    nDefault;            // 0x10C  the leaf used when a group has nothing
     s32    nTreeSize;           // 0x110
     s32    nClips;              // 0x114  entries in ppClips
@@ -1215,18 +1215,23 @@ struct TSKALibrary {
     void** ppClips;             // 0x120  clip pointers (TSkeletonAnimation)
     s16*   pIndex;              // 0x124  record of each clip
     void*  pFile;               // 0x128  the loaded file this library sits in
-    s32    nBuiltSize;          // 0x12C  a golfer's merged library: the size AnimLib_MergeOverlay
-                                //        built it to
+    s32    nUnreadSize;         // 0x12C  a golfer's merged library: its size; not read
     struct ClipRecord* pRecords;    // 0x130
     u8*    pClipData;           // 0x134  the library's own clips
     struct TSKABank* pBank;     // 0x138  set in the file: the clips are in a bank instead
-    u32    uFlags;              // 0x13C  1: the library carries its own clips
-    s32    nClipBytes;          // 0x140  its clips' bytes (AnimLib_TrimToFit; the banks' budget is
-                                //        shared out by them)
+    u32    uFlags;              // 0x13C  SKALIB_OWN_CLIPS
+    s32    nClipBytes;          // 0x140  its clips' bytes (SKALIB_PlanBank; the male and female
+                                //        slots share a budget by them)
     s16    unk144;              // 0x144
     s16    nIndexEntries;       // 0x146  entries in pIndex as loaded
 };
 LAYOUT_ASSERT(TSKALibrary, 0x148);
+
+// TSKALibrary.uFlags bits.
+#define SKALIB_OWN_CLIPS  1     // its clips follow it in its file (pClipData)
+
+// The memory each golfer's merged library is built in (SKALIB_LoadSacClips), its size not checked.
+#define SKALIB_MERGED_BYTES  0x2800
 
 // The clip tree's node for a group.
 typedef struct TSKALIBStateHeader {
@@ -1251,9 +1256,12 @@ typedef struct TSKALIBClub {
     s16 nDefault;               // 0x02  the club's default leaf
     s16 aKeys[SKALIB_NUM_KEYS]; // 0x04  each key's leaf
     u8  unk1A[2];
-    u32 uFlags;                 // 0x1C  1: AnimStream also takes the character's base clips here
+    u32 uFlags;                 // 0x1C  SKALIBCLUB_ADD_LIBRARY
 } TSKALIBClub;
 LAYOUT_ASSERT(TSKALIBClub, 0x20);
+
+// TSKALIBClub.uFlags bits.
+#define SKALIBCLUB_ADD_LIBRARY  1       // an overlay's: AnimStream.c also takes the slot library's clips
 
 // A leaf of the clip tree: the clips to choose from in one place.
 typedef struct AnimLeaf {
@@ -1289,7 +1297,7 @@ LAYOUT_ASSERT(ClipRecord, 0x24);
                                         // in a golfer's merged library: it is in the slot's stream file, not
                                         // the golfer's (AnimStream.c)
 #define CLIPRECORD_STREAMED      0x4    // AnimStream.c reads it when it is needed (streaming is never on)
-#define CLIPRECORD_IN_BANK       0x8    // copied into the slot's clip bank (AnimLib_MergeOverlay)
+#define CLIPRECORD_IN_BANK       0x8    // copied into the slot's clip bank (SKALIB_LoadSacClips)
 #define CLIPRECORD_FROM_OVERLAY  0x10   // merged into an earlier overlay's clip of the same name
 
 // Whether a clip was merged into another library's: pClip is then that record.
@@ -1301,12 +1309,13 @@ LAYOUT_ASSERT(ClipRecord, 0x24);
 typedef struct TSKABank {
     u64    uId;                 // 0x00  a library's clips are in it when their uIds match; a
                                 //       planned bank counts the bytes copied in here instead
-                                //       (AnimLib_MergeOverlay)
+                                //       (SKALIB_LoadSacClips)
     s32    nClips;              // 0x08
     s32    unkC;                // 0x0C
     void** ppClips;             // 0x10
     void*  pFile;               // 0x14  the loaded file, while the bank owns it
-    u8*    pRecords;            // 0x18  a planned bank: where its records go
+    u8*    pUnreadClipBytes;    // 0x18  a planned bank: room for a byte a clip, after ppClips' table;
+                                //       not used
     u32    unk1C;               // 0x1C
 } TSKABank;
 LAYOUT_ASSERT(TSKABank, 0x20);
@@ -1318,12 +1327,13 @@ typedef struct LibOverlay {
     u32    nSize;               // 0x08
     Character* pChar;           // 0x0C  the golfer it was loaded for
     s32    nStreamId;           // 0x10  the 'SAC ' stream id of its clips: nGolferId + ANIM_SLOT_NUM, -1 once
-                                //       merged (AnimLib_MergeOverlay)
+                                //       merged (SKALIB_LoadSacClips)
     s32    nGolferId;           // 0x14  nStreamId - ANIM_SLOT_NUM, kept while merged (AnimLib_ReloadSlot)
     u8     bCustomAnims;        // 0x18  the golfer was made in Create-A-Player: the player's custom
                                 //       animations go in (AnimLib_ApplySlotCustomAnims)
     u8     unk19[3];
-    s32    nTree;               // 0x1C  the tree size before a merge
+    s32    nTreeSize;           // 0x1C  the bytes of pWork's tree as loaded: its own nTreeSize is then the
+                                //       merged library's
 } LibOverlay;
 LAYOUT_ASSERT(LibOverlay, 0x20);
 
@@ -1346,7 +1356,7 @@ typedef struct LibSlot {
     LibOverlay aOverlays[LIBSLOT_MAX_OVERLAYS]; // 0x00C
     s32        nOverlays;       // 0x14C
     s32        nCopied;         // 0x150  clips copied into the slot's bank so far: the next
-                                //        TSKABank.ppClips entry (AnimLib_MergeOverlay)
+                                //        TSKABank.ppClips entry (SKALIB_LoadSacClips)
     u8*        pEnd;            // 0x154  the end of the slot's clip bank records
 } LibSlot;
 LAYOUT_ASSERT(LibSlot, 0x158);
@@ -1367,14 +1377,14 @@ typedef struct BuildCtx {
     ClipRecord* pRecords;       // 0x4
 } BuildCtx;
 
-// What was spent on each slot's clip bank, kept for reference.
+// What was spent on each slot's clip bank. Nothing reads it.
 typedef struct SlotStats {
     s32 nBudget;                // 0x00  bytes the bank may use
-    s32 nUnreadCopiedBytes;     // 0x04  clip bytes copied into the bank; not read
+    s32 nCopiedBytes;           // 0x04  clip bytes copied into the bank
     s32 nBytes;                 // 0x08  clip bytes wanted before trimming
     s32 nTrimmed;               // 0x0C  bytes the trim took off
     s32 nKeep;                  // 0x10  clips per leaf it settled on
-    s32 nMaxUsers;              // 0x14
+    s32 nMaxUsers;              // 0x14  MergeCtx.nMaxUsers
 } SlotStats;
 LAYOUT_ASSERT(SlotStats, 0x18);
 
@@ -1399,7 +1409,7 @@ extern u8          gSKAAramKeysSpace[0x6290];  // the staging buffers' space (se
 extern u8          gSKAAramRangesSpace[0x6290];
 extern u8          gSKAAram16BitFrameSpace[0x1DC];
 extern u8          gSKAAram8BitFrameSpace[0x1DC];
-extern SlotStats   gClipBankStats[ANIM_SLOT_NUM];
+extern SlotStats   gUnreadClipBankStats[ANIM_SLOT_NUM];
 extern TSKABank*   gClipBanks[ANIM_SLOT_NUM];   // the clip bank of each slot
 extern TSKALibrary* gBankLibs[ANIM_SLOT_NUM];   // the library of each slot, when its clips are in the bank
 extern LibSlot     gLibSlots[ANIM_SLOT_NUM];
@@ -1415,26 +1425,26 @@ extern u8*         gpSKAAram8BitFrame;    // } what is copied to or from a clip 
 extern u8*         gpSKAAram16BitFrame;   // }   these buffers (32-aligned)
 extern u8*         gpSKAAramRanges;       // }
 extern u8*         gpSKAAramKeys;         // }
-extern u8          gSlotsDoubleBuffered;        // double buffering: libraries alternate between slots 0 and 1
+extern u8          gSlotsDoubleBuffered;        // the male and female slots take turns at being reloaded
 extern u32         gClipBankBudget;        // bytes of clips a slot may keep
 extern TStreamData* gClipBankRestoreFile;       // the buffer banks are brought back from ARAM into
 extern u8          gSacReloading;
 u32  SKALIB_GetCurSlot(void);           // the current slot (gCurLibSlot)
-int  Skalib_HasOverlays(int nSlot);     // the slot has overlay libraries
+int  SKALIB_HasOverlays(int nSlot);     // the slot has overlay libraries
 extern s32         gWalkGroup;        // where the walk of two clip trees is: group, emotion, club, key
 extern s32         gWalkEmotion;
 extern s32         gWalkClub;
 extern s32         gWalkKey;
-extern s16*        gBuildGroupNode;        // the group, emotion and club node being built
-extern s16*        gBuildEmotionNode;
-extern s16*        gBuildClubNode;
+extern TSKALIBStateHeader* gBuildGroupNode;        // the group, emotion and club node being built
+extern TSKALIBEmotion*     gBuildEmotionNode;
+extern TSKALIBClub*        gBuildClubNode;
 extern u32         gLentBankAram[2];     // ARAM copy of each lent bank area
 extern u32         gLentBankAramSizes[2];     // its size
 #define LASTREACTION_NUM_PLAYERS  4
 extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][CLUBCLASS_NUM][16]; // the last clip name played:
                                         // [player][reaction kind][emotion][club]
 extern u32         gAnimLibClearedInMenus;
-extern f32         gSlot0BankShare;
+extern f32         gMaleBankShare;      // the male slot's part of the two slots' budget, 0..1
 
 // The clip choice (skalib.c, char.c).
 void* AnimLib_Pick(int nPlayer, TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, u32* pFlags,
@@ -1450,15 +1460,15 @@ void  Character_BeginLoadTexturesCallbackFE(Character* pChar);
 void  Character_EndLoadTexturesCallbackFE(Character* pChar);
 void  Character_BeginSwapTexturesCallbackFE(Character* pChar);
 void  Character_EndSwapTexturesCallbackFE(Character* pChar);
-s32  AnimLib_MergeOverlay(u8* pData, int nSlot);   // skalib.c; char.c's 'SAC ' handler
+s32  SKALIB_LoadSacClips(u8* pData, int nStreamId);    // skalib.c; char.c's 'SAC ' handler
 void  AnimLib_FreeWorkCopies(void);
 void  AnimLib_ReloadSlot(void);
 void* SKALIB_FindClipByName(TSKALibrary* pLib, const char* szName);  // a clip by name (NULL: none)
 TSKALibrary* AnimLib_GetCharOverlay(Character* pChar);  // the overlay library loaded for the character
 TSKALibrary* AnimLib_GetCharSlotLib(Character* pChar);  // the library of the character's animation slot
 TSKABank* SKALIB_GetBank(u32 nSlot);
-u8*       Skalib_LendBankMemory(int n);
-void      Skalib_ReclaimBankMemory(int n);
+u8*       SKALIB_LendBankMemory(int nImage);       // for a save file image (MC_IMAGE_)
+void      SKALIB_ReclaimBankMemory(int nImage);
 void      AnimLib_ApplySlotCustomAnims(int nSlot);
 void      Skalib_PlanBanks(void);
 TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank);
