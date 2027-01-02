@@ -1063,7 +1063,7 @@ static void GM_PgaTourSim_SimEntrantScoresOnHole(PlayerNumber_t userID, int roun
     }
     strokes = (s32)(0.5f + fStrokes);
     strokes = strokes > 1 ? strokes : 1;
-    pEntrant_NonMC->nHoleStrokes[holeNum] = strokes > 10 ? 10 : strokes;
+    pEntrant_NonMC->nHoleStrokes[holeNum] = strokes > GM_STROKE_LIMIT ? GM_STROKE_LIMIT : strokes;
 }
 
 // The entrant's strokes on all 18 holes of the round, finished or not.

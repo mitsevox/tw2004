@@ -718,7 +718,7 @@ int GM_GetPar5EagleDate(int userID, int eCourse, int hole) {
 // Whether a hole is given up after this many strokes: both the player's option and the mode have to ask
 // for the limit. PlayerID is not read.
 u8 GM_IsShotOverLimit(int PlayerID, int strokes) {
-    if (gSession.bStrokeLimit && gpGame->bStrokeLimit && strokes >= 10) {
+    if (gSession.bStrokeLimit && gpGame->bStrokeLimit && strokes >= GM_STROKE_LIMIT) {
         return 1;
     }
     return 0;

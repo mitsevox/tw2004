@@ -562,7 +562,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
 }
 
 // At the end of a round, for a human player with an active profile; nothing in speed golf
-// (GM_IsSpeedGolfMode) or with mulligans. GameManager calls it after the round's last hole outside a
+// (GM_IsSpeedGolfMode) or with mulligans. GameMode.c calls it after the round's last hole outside a
 // playoff (bRoundOver 0) and, with gpGame->bPayRoundGoals, when the game is over (bRoundOver 1).
 // Without bRoundOver the round records are checked first (HighScoreRecords_GetEndOfGameRecord), with a
 // message for each new best (kind 2 or 4 in lbl_80200448, ids in lbl_802004C0). Then the hole goals
@@ -850,10 +850,11 @@ static u8 Earnings_TestBit(u32 uMask, int nBit) {
 // lbl_80200380 after the multipliers, message ids lbl_802003F8), keeping of goals with the same
 // nonzero id only the biggest nValue. Nothing is found in the demo set-up (SESSION_DEMO_SETUP), for
 // a player who cannot earn (GM_Earnings_AwardShotBonusToUser), during a challenge that is not a
-// ladder event, or with mulligans. While it runs the holes still to come count 999 strokes and
-// putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities or Earnings_CheckPuttAwards) the
-// hole counts one more stroke and putt (the ball dropping now), flag tests 2 and 5 are skipped, the
-// PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is posted.
+// ladder event, or with mulligans. While it runs the holes still to come count HOLE_NOT_FINISHED
+// strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities or
+// Earnings_CheckPuttAwards) the hole counts one more stroke and putt (the ball dropping now), flag
+// tests 2 and 5 are skipped, the PGA TOUR awards (23..38) are left out and no EA Sports Bio
+// accomplishment is posted.
 void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     s32 aPrizeIds[10];
     s32 aAwardIds[10];
@@ -872,8 +873,8 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = 999;
-        gPlayers[nPlayer].putts[i] = 999;
+        gPlayers[nPlayer].strokes[i] = HOLE_NOT_FINISHED;
+        gPlayers[nPlayer].putts[i] = HOLE_NOT_FINISHED;
     }
     if (bPreview) {
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
@@ -1028,9 +1029,10 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
 // the 18th hole of a full round; with bRoundOver (the game over) only the others. Nothing is found
 // in the demo set-up (SESSION_DEMO_SETUP), for a player who cannot earn
 // (GM_Earnings_AwardShotBonusToUser) or with mulligans. While it runs the holes still to come count
-// 999 strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities) this hole counts
-// one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and the others)
-// predict, the PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is posted.
+// HOLE_NOT_FINISHED strokes and putts (0 afterwards). With bPreview (a what-if from AnalysisUtilities)
+// this hole counts one more stroke and putt, the whole-round tests (GM_Earnings_CheckEagleEveryPar5 and
+// the others) predict, the PGA TOUR awards (23..38) are left out and no EA Sports Bio accomplishment is
+// posted.
 void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     s32 aPrizeIds[10];
     s32 aAwardIds[10];
@@ -1050,8 +1052,8 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
-        gPlayers[nPlayer].strokes[i] = 999;
-        gPlayers[nPlayer].putts[i] = 999;
+        gPlayers[nPlayer].strokes[i] = HOLE_NOT_FINISHED;
+        gPlayers[nPlayer].putts[i] = HOLE_NOT_FINISHED;
     }
     if (bPreview) {
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
