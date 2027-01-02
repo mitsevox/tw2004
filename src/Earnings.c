@@ -1356,8 +1356,8 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int PlayerID, u8 predicted) {
     return 0;
 }
 
-// Whether the player's profile has won every PGA TOUR tournament. With predicted, whether all but one are
-// won and holing this ball wins the one being played.
+// Whether the player's profile has won every PGA TOUR tournament. With predicted the answer is always no: a
+// putt is only ever one for the win in a round with other players, and the PGA TOUR's has none.
 static u8 GM_Earnings_CheckWinAllTournaments(int PlayerID, u8 predicted) {
     SaveProfile* pProfile;
     int i;
@@ -1390,8 +1390,8 @@ static u8 GM_Earnings_CheckWinAllTournaments(int PlayerID, u8 predicted) {
     return 0;
 }
 
-// Whether the player's profile has won a PGA TOUR tournament. With predicted, whether holing this ball wins
-// the one being played.
+// Whether the player's profile has won a PGA TOUR tournament. With predicted the answer is always no, as in
+// GM_Earnings_CheckWinAllTournaments.
 static u8 GM_Earnings_CheckFirstTournamentWin(int PlayerID, u8 predicted) {
     SaveProfile* pProfile;
     int i;

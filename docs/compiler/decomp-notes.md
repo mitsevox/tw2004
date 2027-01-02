@@ -245,7 +245,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A value computed before a call and kept in a saved register gets its own local.**
   `nMoney *= 2;` puts the shift after the following call (58.5%); `s32 nPaid = nMoney * 2;` is
   exact (Earnings `GM_Earnings_AwardDoubleMoney`). Reusing locals for a second value swaps float registers
-  (Earnings `fn_800D6A70`, 99.9% until separate locals).
+  (Earnings `GM_Earnings_ComputeBonusModifiers`, 99.9% until separate locals).
 - **[verified] Locals take the higher volatile registers in declaration order; compiler
   temporaries take the lower ones.** In GetHonors' sort all 5040 orders of 7 variables gave two
   outcomes: only the relative order of `nScore` and `nHigh` mattered.
