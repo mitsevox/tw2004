@@ -2154,7 +2154,8 @@ typedef enum EVENTID_e {
     kEventID_FastMotionEnd = 56,
     kEventID_StartSuperZoomCam = 57,            // the golfer is frozen at impact
     kEventID_EndSuperZoomCam = 58,
-    kEventID_SpecialSwingEnded = 59,            // value 1: a special swing is over; 0: none, or a replay's
+    kEventID_SpecialSwingEnded = 59,            // value 1: a special swing is over; 0: there was none (the
+                                                // ball is hit without, or a replay's swing is over)
     kEventID_BallPredictionDone = 60,           // the look-ahead ball has come to the end of the shot
     kEventID_ScriptedGameBreakerStarted = 61,   // also as a pause of one ends (GameEffects.c)
     kEventID_ScriptedGameBreakerEnd = 62,       // also as it is paused
@@ -2168,7 +2169,8 @@ typedef enum EVENTID_e {
     kEventID_ScoreCardDone = 70,                // the end-of-hole scorecard was closed
     kEventID_AnimationSkinReset = 71,           // never fired
     kEventID_NewAnimationPlayed = 72,           // a golfer starts a clip; value: an eIGSkaStates
-    kEventID_EstimatedBallFirstBounce = 73,     // the look-ahead ball hits something for the first time
+    kEventID_EstimatedBallFirstBounce = 73,     // the look-ahead ball hits something for the first time;
+                                                // value: always 1
     kEventID_FlyByEvent = 74,                   // a flyover of the hole starts
     kEventID_BallHitDelayed = 75,               // 48 frames after the hit, the ball still moving
     kEventID_NUMEVENTS = 76

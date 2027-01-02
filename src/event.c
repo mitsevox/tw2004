@@ -96,16 +96,17 @@ static void EVENT_Delay(int PlayerID, EVENTID_e eventID, void* position_p, int v
 }
 
 // The player lets the stick back to its center and gives a backswing up. It asks the lessons about another
-// event, kEventID_MoveTargetBack, so they block it where they block that one: in all but lessons 6 and 7.
+// event, kEventID_MoveTargetBack, so they block it where they block that one: in all but the chip and putt
+// lessons (6 and 7).
 static void EVENT_PracticeSwing(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     if (!Lessons_OnEvent(PlayerID, kEventID_MoveTargetBack)) {
         SitDev_QueueEvent(PlayerID, 2, SITDEV_EVENT_PRACTICE_SWING);
     }
 }
 
-// The ball is struck (Physics_ShotImpact); a simulated one does not count. A shot whose special swing is
-// shown again or slowed comes here twice: STATEFUNC_ReplaySwingUpdate fires the event too, just before the
-// strike. In the demo of the long-drive race the strike starts the demo's two minutes over.
+// The ball is struck (Physics_ShotImpact); a simulated one does not count. Outside a replay, a shot whose
+// special swing is shown again or slowed comes here twice: STATEFUNC_ReplaySwingUpdate fires the event too,
+// just before the strike. In the demo of the long-drive race the strike starts the demo's two minutes over.
 static void EVENT_HitBall(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     if (value == 1) {
         if (GM_GetModeType() == GM_LongDriveRace_mode && (gSession.uFlags & SESSION_DEMO_SETUP)) {
@@ -270,14 +271,16 @@ static void EVENT_RotateLeft(int PlayerID, EVENTID_e eventID, void* position_p, 
     }
 }
 
-// The aim point moves away while the button is held. The lessons block it, but for 6 and 7.
+// The aim point moves away while the button is held. Of the lessons only the chip and the putt (6 and 7)
+// allow it.
 static void EVENT_MoveTargetForward(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     if (!Lessons_OnEvent(PlayerID, kEventID_MoveTargetForward)) {
         Target_MoveForward(PlayerID);
     }
 }
 
-// The aim point moves closer while the button is held. The lessons block it, but for 6 and 7.
+// The aim point moves closer while the button is held. Of the lessons only the chip and the putt (6 and 7)
+// allow it.
 static void EVENT_MoveTargetBack(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     if (!Lessons_OnEvent(PlayerID, kEventID_MoveTargetBack)) {
         Target_MoveBack(PlayerID);
@@ -567,9 +570,8 @@ static void EVENT_StartSuperZoomCam(int PlayerID, EVENTID_e eventID, void* posit
 static void EVENT_EndSuperZoomCam(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
 }
 
-// A special swing's cameras are done (value 1), or the ball is hit with none (0; also as a special swing
-// ends in a replay). After a special swing with a driver or a wood the ball explodes off and leaves a
-// trail.
+// A special swing's cameras are done (value 1), or there was none (0): the ball is hit without, or a replay's
+// swing is over. After a special swing with a driver or a wood the ball explodes off and leaves a trail.
 static void EVENT_SpecialSwingEnded(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     PsBallFx_StartSpecialShotTrail(PlayerID, value);
     if (value == 1) {
