@@ -914,7 +914,7 @@ u8 GM_PgaTourSim_IsEntrantTied(PlayerNumber_t userID, int entrantID) {
 
 // Takes the player's strokes so far on the hole being played, after each stroke and penalty (GameMode.c).
 // A playoff hole's are kept apart, so they do not change the score the player was tied on.
-void GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t userID, int strokes) {
+void GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t playerID, int strokes) {
     PgaTourSim_Entrant_NonMC_t* pEntrant_NonMC = GetEntrantNonMCPtr(PGA_USER_ENTRANT);
 
     if (pEntrant_NonMC->bInPlayoff) {
@@ -1385,8 +1385,8 @@ s32 GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(PlayerNumber_t userID, int hol
     return result;
 }
 
-// Works every statistic and its ranking out again if the counts have changed. The getters of a
-// statistic's value, row and place all call it first.
+// Works every statistic and its ranking out again if they are marked as out of date (gbStatsDirty). The
+// getters of a statistic's value, row and place all call it first.
 static void CalcAllStatsIfDirty(PlayerNumber_t userID) {
     if (gbStatsDirty) {
         CalcAllStats(userID);
@@ -1660,7 +1660,8 @@ static u8 CalcPuttingAvg(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
     return SafeDivide(pStatCounts->nGIRPutts, pStatCounts->nGreensHit, pVal);
 }
 
-// Sand saves: of the holes on which the golfer was in a bunker, the percent finished in par or better.
+// Sand saves: the saves as a percent of the holes on which the golfer was in a bunker. The player's save is
+// par or better on such a hole; a pro's is made up (GM_PgaTourSim_SimEntrantStatsOnHole).
 static u8 CalcSandSave(GM_Pga_StatCounts* pStatCounts, f32* pVal) {
     return SafeDividePct(pStatCounts->nBunkerSaves, pStatCounts->nBunkers, pVal);
 }

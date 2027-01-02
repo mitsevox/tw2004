@@ -109,8 +109,8 @@ typedef struct GM_Pga_ScoreSortData {
     PlayerNumber_t nPlayer;     // whose profile
 } GM_Pga_ScoreSortData;
 extern GM_Pga_ScoreSortData gPgaScoreSort;
-// Per simple statistic: the Calc function that works it out from a golfer's counts.
 typedef u8 (*CalcStat)(GM_Pga_StatCounts* pStatCounts, f32* pVal);
+// Per simple statistic: the Calc function that works it out from a golfer's counts.
 extern CalcStat gPgaSimpleStatCalcs[GM_PGA_STAT_SIMPLE_COUNT];
 // Per statistic: its sort comparison, StatRankDecreasing (higher is better) or StatRankIncreasing (lower).
 extern s32 (*gPgaStatCompares[GM_PGA_STAT_COUNT])(const void* arg1, const void* arg2);
@@ -165,7 +165,7 @@ s32   GM_PgaTourSim_GetRoundScoreFromEntrantID(PlayerNumber_t userID, int entran
 u8    GM_PgaTourSim_GetWasCutFromEntrantID(PlayerNumber_t userID, int entrantID);
 s32   GM_PgaTourSim_GetEntrantIDFromScoreRow(PlayerNumber_t userID, int row);
 u8    GM_PgaTourSim_IsEntrantTied(PlayerNumber_t userID, int entrantID);
-void  GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t userID, int strokes);
+void  GM_PgaTourSim_SetUserEntrantHoleStrokes(PlayerNumber_t playerID, int strokes);
 void  GM_PgaTourSim_AdvancePlayer(PlayerNumber_t userID, int holeNum);
 void  GM_PgaTourSim_AdvanceField(PlayerNumber_t userID);
 s32   GM_PgaTourSim_GetCurrentHoleFromEntrantID(PlayerNumber_t userID, int entrantID);
