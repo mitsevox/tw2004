@@ -120,7 +120,7 @@ order	area	file	task	scope	state
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	done
 119	Characters	Skeleton.c	whole-file review	the whole file	done
 120	Characters	skalib.c	chunk 1/3	SKALIB_FindClipByName .. SKALIB_DropMarkedClipsCallback	done
-121	Characters	skalib.c	chunk 2/3	AnimLib_ResolveRecord .. AnimLib_MergeOverlay	open
+121	Characters	skalib.c	chunk 2/3	SKALIB_BuildMergedLibraryCallback .. SKALIB_LoadSacClips	open
 122	Characters	skalib.c	chunk 3/3	AnimLib_FreeWorkCopies .. AnimLib_GetCharSlotLib	open
 123	Characters	skalib.c	whole-file review	the whole file	open
 124	Characters	SkinMorph.c	pass	the whole file	done

@@ -70,7 +70,7 @@ static void EVENT_RestartHole(int nPlayer, int nEvent, void* pData, int nArg) {
 }
 
 // kEventID_BeginTurn (a player's turn begins): queues a situation event for the commentary scripts unless a
-// lesson blocks it, then always hands out the animation stream slots (AnimStream_AssignSlots).
+// lesson blocks it.
 static void EVENT_BeginTurn(int nPlayer, int nEvent, void* pData, int nArg) {
     if (!Lessons_OnEvent(nPlayer, kEventID_BeginTurn)) {
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_BEGIN_TURN);
@@ -187,7 +187,7 @@ static void EVENT_NextClub(int nPlayer, int nEvent, void* pData, int nArg) {
     Character_InitNewClubAndShotType(nPlayer);
     gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].type] = gPlayers[nPlayer].club;
     if (gSession.nSplitScreen) {
-        fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+        GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
     }
 }
 
@@ -232,7 +232,7 @@ static void EVENT_PrevClub(int nPlayer, int nEvent, void* pData, int nArg) {
     Character_InitNewClubAndShotType(nPlayer);
     gPlayers[nPlayer].preferredClub[gPlayers[nPlayer].type] = gPlayers[nPlayer].club;
     if (gSession.nSplitScreen) {
-        fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+        GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
     }
 }
 
@@ -244,7 +244,7 @@ static void EVENT_NextShotType(int nPlayer, int nEvent, void* pData, int nArg) {
         GM_GetModeType() == GM_LongDrive_mode) return;
     NextShotType(nPlayer);
     if (gSession.nSplitScreen) {
-        fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+        GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
     }
 }
 

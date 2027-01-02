@@ -52,7 +52,7 @@ DEF = re.compile(r'^(?:asm |static |inline )*[A-Za-z_][^;=(]*?\b([A-Za-z_]\w*)\s
 
 
 # The first line of a definition or prototype at column 0: a signature split over several lines, and
-# a function returning a pointer to an array (`f32 (*Fn(Character* pChar))[4] {`), count too.
+# a function returning a pointer to an array (`f32 (*Fn(TCharacter* pChar))[4] {`), count too.
 DEF_START = re.compile(r'^(?:asm |static |inline )*[A-Za-z_][\w \t*]*?(?:\(\s*\*\s*)?\b([A-Za-z_]\w*)\s*\(')
 
 

@@ -1,24 +1,18 @@
-// AnimStream.c: the golfer animation stream. Instead of keeping every clip of animation groups 1 and
-// 5 (the reactions) in memory, it keeps one clip per player, style and club class in one of two
-// buffer slots (the first two players to play hold one each) and reads the next clip from disc
-// (data\CharStrm\*.sac) in the background while the current one plays, so the clips take turns.
-// char.c sets it up (AnimStream_Init, AnimStream_SizeSlotClips, AnimStream_AllocBuffers,
-// AnimStream_ReadFirstClips), skalib.c's AnimLib_Pick plays from it (AnimStream_GetClip) and the main
-// loop drives the reads (AnimStream_Update). AnimStream_Init turns streaming off in every case, so no
-// clip is streamed. The file also holds the base-40 name codes (SKA_PackName, SKA_UnpackName,
-// SKA_UnpackSwappedName).
+// AnimStream.c: reading the golfers' pre-shot and reaction clips from disc while they play, rather than
+// keeping them all in memory (AnimStream). AnimStream_Init always turns this off, so it never happens. Also
+// the packed name codes of clips, parts and textures (SKA_PackName).
 
 #include "game.h"
 #include "endian.h"
 
-static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub);
-static void AnimStream_OnReadDone(int nBytes, int nError);
+static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nGroupIndex, int nEmotion, int nClub);
+static void AnimStream_ReadDoneCallback(int nBytes, int nError);
 static void AnimStream_EndRead(u8 bForce);
 static void AnimStream_OnReadNowDone(int nBytes, int nError);
 static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKALibrary* pLib);
 static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark);
-static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, int nLast, int nStyleFirst,
-                                    int nStyleLast, int nClubFirst, int nClubLast);
+static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirstGroup, int nLastGroup,
+                                    int nFirstEmotion, int nLastEmotion, int nFirstClub, int nLastClub);
 static void AnimStream_ReadPlayerClips(int nPlayer);
 static void AnimStream_ReadSharedClips(int nSlot);
 static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset);
@@ -28,18 +22,16 @@ static u8 AnimStream_CanReplaceClip(int nPlayer, TSkeletonAnimation* pClip);
 
 char gAnimStreamRoot[8] = "";          // the folder the stream files' paths start from (empty)
 
-// The stream's state, allocated by AnimStream_Init.
 AnimStream* gpAnimStream;
 
-// The animation groups the stream handles and each one's index in its tables.
-AnimStreamGroup gAnimStreamGroups[2] = {
+// The groups whose clips the stream reads, and the place each has in its tables.
+AnimStreamGroup gAnimStreamGroups[ANIMSTREAM_NUM_GROUPS] = {
     { IGSKA_PRESHOT, 0 },
     { IGSKA_REACTION, 1 },
 };
 
-// Allocates the stream's state with no buffers and no player slots. Streaming is off with a
-// controller of type 8, in game mode 11, in one kind of split screen or with two or more players,
-// and in the end it is turned off in every case.
+// Sets up the stream as a round starts, with no buffers and no player in a slot, and turns it off: the last
+// line does so whatever the tests before it find (an online player, a lesson, more than one player).
 void AnimStream_Init(void) {
     int i;
     int nPlayer;
@@ -50,11 +42,11 @@ void AnimStream_Init(void) {
     gpAnimStream = Circular_MemAllocFunc(sizeof(AnimStream), MEMTYPE_LOW, 0, "AnimStream.c", 158);
     gpAnimStream->pReadBuf = NULL;
     gpAnimStream->pReadClips = NULL;
-    gpAnimStream->pRead = NULL;
-    gpAnimStream->nBytes = sizeof(AnimStream);
-    gpAnimStream->nState = 0;
-    for (i = 0; i < 2; i++) {
-        for (j = 0; j < 2; j++) {
+    gpAnimStream->pStaging = NULL;
+    gpAnimStream->nUnreadBytes = sizeof(AnimStream);
+    gpAnimStream->nState = ANIMSTREAM_IDLE;
+    for (i = 0; i < ANIMSTREAM_NUM_SLOTS; i++) {
+        for (j = 0; j < ANIMSTREAM_NUM_GROUPS; j++) {
             for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < CLUBCLASS_NUM; m++) {
                     gpAnimStream->bufs[i][j][k][m].pData = NULL;
@@ -65,10 +57,10 @@ void AnimStream_Init(void) {
     }
     for (nPlayer = 0; nPlayer < NUM_PLAYER_SLOTS; nPlayer++) {
         gpAnimStream->players[nPlayer].nSlot = -1;
-        for (j = 0; j < 2; j++) {
+        for (j = 0; j < ANIMSTREAM_NUM_GROUPS; j++) {
             for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < CLUBCLASS_NUM; m++) {
-                    gpAnimStream->players[nPlayer].clips[j][k][m].nNext = -1;
+                    gpAnimStream->players[nPlayer].clips[j][k][m].nCurrent = -1;
                     gpAnimStream->players[nPlayer].clips[j][k][m].nMaxSize = -1;
                     gpAnimStream->players[nPlayer].clips[j][k][m].bReadNext = 0;
                 }
@@ -96,18 +88,17 @@ void AnimStream_Init(void) {
     gpAnimStream->bOn = 0;
 }
 
-// Frees the stream: the read buffer, every clip buffer, then the state itself.
 void AnimStream_Close(void) {
     int i;
     int j;
     int k;
     int m;
 
-    if (gpAnimStream->pRead != NULL) {
-        Circular_MemFreeFunc(gpAnimStream->pRead);
+    if (gpAnimStream->pStaging != NULL) {
+        Circular_MemFreeFunc(gpAnimStream->pStaging);
     }
-    for (i = 0; i < 2; i++) {
-        for (j = 0; j < 2; j++) {
+    for (i = 0; i < ANIMSTREAM_NUM_SLOTS; i++) {
+        for (j = 0; j < ANIMSTREAM_NUM_GROUPS; j++) {
             for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < CLUBCLASS_NUM; m++) {
                     if (gpAnimStream->bufs[i][j][k][m].pData != NULL) {
@@ -121,27 +112,28 @@ void AnimStream_Close(void) {
     gpAnimStream = NULL;
 }
 
-// Whether the clips of a group, style and club class are streamed: only with streaming on, only
-// for the default key, and IGSKA_REACTION only for the putter or SKAEMOTION_BEST.
-u8 AnimStream_IsStreamed(int nGroup, int nStyle, int nClub, int nKey) {
+// Whether a group's clips for an emotion, a club class and a key come from the stream. With the stream off,
+// and outside a round, where there is none, never. It would be the pre-shot routines, and the reactions to
+// putts and the best ones to other shots, for no key of their own (nKey -1).
+u8 AnimStream_IsStreamed(int nGroup, int nEmotion, int nClub, int nKey) {
     int i;
 
     if (gpAnimStream == NULL) return 0;
     if (gpAnimStream->bOn == 0) return 0;
-    if (nStyle < 0 || nClub < 0) return 0;
+    if (nEmotion < 0 || nClub < 0) return 0;
     if (nKey >= 0) return 0;
-    if (nGroup == IGSKA_REACTION && nClub != CLUBCLASS_PUTTER && nStyle != SKAEMOTION_BEST) return 0;
+    if (nGroup == IGSKA_REACTION && nClub != CLUBCLASS_PUTTER && nEmotion != SKAEMOTION_BEST) return 0;
     if (nGroup == IGSKA_PRESHOT) return 1;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         if (nGroup == gAnimStreamGroups[i].nGroup) return 1;
     }
     return 0;
 }
 
-// The index of an animation group in the stream's tables, -1 when it is not streamed.
+// A group's place in the stream's tables, -1 when its clips are never streamed.
 static int AnimStream_GetGroupIndex(int nGroup) {
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         if (nGroup == gAnimStreamGroups[i].nGroup) {
             return gAnimStreamGroups[i].nIndex;
         }
@@ -149,10 +141,10 @@ static int AnimStream_GetGroupIndex(int nGroup) {
     return -1;
 }
 
-// The animation group at an index of the stream's tables, -1 for none.
+// The group at a place in the stream's tables, -1 for none.
 static int AnimStream_GetGroup(int nIndex) {
     int i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         if (nIndex == gAnimStreamGroups[i].nIndex) {
             return gAnimStreamGroups[i].nGroup;
         }
@@ -160,45 +152,41 @@ static int AnimStream_GetGroup(int nIndex) {
     return -1;
 }
 
-// Once a frame from the main loop, in game type 6 with streaming on: ends a read that is done
-// (AnimStream_EndRead, only if its clip is free to replace), and when no read is going (pReadBuf NULL)
-// starts the next one: the first clip set marked for reading (bReadNext == 1) of the player holding
-// a slot, trying the slot after the one the first player to play (GM_GetHonors) holds first, then
-// the slots before it. A set whose read does not start (AnimStream_StartRead returns 0) is passed
-// over.
+// Called each frame; does nothing with the stream off. It would finish the read under way and start the next
+// one marked, the clips of the player who is not up next first.
 void AnimStream_Update(void) {
-    int nStart;
+    int nFirstSlot;
     int nSlot;
     int i;
-    int nStyle;
+    int nEmotion;
     int nClub;
     int nPlayer;
-    int nFirst;
+    int nNextPlayer;
 
     if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE) return;
     if (gpAnimStream == NULL) return;
     if (gpAnimStream->bOn == 0) return;
-    if (gpAnimStream->nState == 2) {
+    if (gpAnimStream->nState == ANIMSTREAM_READ) {
         AnimStream_EndRead(0);
     }
     if (gpAnimStream->pReadBuf != NULL) return;
-    nFirst = GM_GetHonors();
-    if (nFirst == PLAYER_NONE) return;
-    if ((nStart = gpAnimStream->players[nFirst].nSlot) < 0) {
-        nStart = 0;
+    nNextPlayer = GM_GetHonors();
+    if (nNextPlayer == PLAYER_NONE) return;
+    if ((nFirstSlot = gpAnimStream->players[nNextPlayer].nSlot) < 0) {
+        nFirstSlot = 0;
     }
-    nStart++;
-    nStart %= 2;
-    for (nSlot = nStart; nSlot < 2; nSlot++) {
+    nFirstSlot++;
+    nFirstSlot %= ANIMSTREAM_NUM_SLOTS;
+    for (nSlot = nFirstSlot; nSlot < ANIMSTREAM_NUM_SLOTS; nSlot++) {
         nPlayer = AnimStream_FindSlotPlayer(nSlot);
         if (nPlayer < 0 || gpAnimStream->pReadBuf != NULL) break;
-        for (i = 0; i < 2; i++) {
-            for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+        for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
+            for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                    if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext == 1) {
-                        gpAnimStream->pReadBuf = &gpAnimStream->bufs[nSlot][i][nStyle][nClub];
-                        gpAnimStream->pReadClips = &gpAnimStream->players[nPlayer].clips[i][nStyle][nClub];
-                        if (AnimStream_StartRead(nSlot, nPlayer, i, nStyle, nClub) == 0) {
+                    if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext == 1) {
+                        gpAnimStream->pReadBuf = &gpAnimStream->bufs[nSlot][i][nEmotion][nClub];
+                        gpAnimStream->pReadClips = &gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub];
+                        if (AnimStream_StartRead(nSlot, nPlayer, i, nEmotion, nClub) == 0) {
                             gpAnimStream->pReadBuf = NULL;
                             gpAnimStream->pReadClips = NULL;
                             continue;
@@ -210,17 +198,17 @@ void AnimStream_Update(void) {
         }
     }
     if (gpAnimStream->pReadBuf != NULL) return;
-    for (nSlot = 0; nSlot < nStart; nSlot++) {
+    for (nSlot = 0; nSlot < nFirstSlot; nSlot++) {
         nPlayer = AnimStream_FindSlotPlayer(nSlot);
         if (nPlayer < 0) return;
         if (gpAnimStream->pReadBuf != NULL) return;
-        for (i = 0; i < 2; i++) {
-            for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+        for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
+            for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                    if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext == 1) {
-                        gpAnimStream->pReadBuf = &gpAnimStream->bufs[nSlot][i][nStyle][nClub];
-                        gpAnimStream->pReadClips = &gpAnimStream->players[nPlayer].clips[i][nStyle][nClub];
-                        if (AnimStream_StartRead(nSlot, nPlayer, i, nStyle, nClub) == 0) {
+                    if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext == 1) {
+                        gpAnimStream->pReadBuf = &gpAnimStream->bufs[nSlot][i][nEmotion][nClub];
+                        gpAnimStream->pReadClips = &gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub];
+                        if (AnimStream_StartRead(nSlot, nPlayer, i, nEmotion, nClub) == 0) {
                             gpAnimStream->pReadBuf = NULL;
                             gpAnimStream->pReadClips = NULL;
                             continue;
@@ -233,28 +221,22 @@ void AnimStream_Update(void) {
     }
 }
 
-// In game type 6 with streaming on: waits (calling GO_vMinimalMainLoop) while a read is in progress, then
-// ends it with AnimStream_EndRead(1), so its clip is stored even if the golfer is playing the old
-// one. Called on the way out of a hole.
+// Called as a hole closes; does nothing with the stream off. It would finish the read under way.
 void AnimStream_WaitForRead(void) {
     if (gSession.nGameType != GAMESTATE_IG_PLAY_HOLE || gpAnimStream == NULL || gpAnimStream->bOn
         == 0) return;
-    while (gpAnimStream->nState == 1) {
+    while (gpAnimStream->nState == ANIMSTREAM_READING) {
         GO_vMinimalMainLoop();
     }
-    if (gpAnimStream->nState == 2) {
+    if (gpAnimStream->nState == ANIMSTREAM_READ) {
         AnimStream_EndRead(1);
     }
 }
 
-// Starts reading a player's next clip of a group (by index), style and club class into the read
-// buffer, when the set has two or more clips (they take turns: nNext advances and wraps). The clip
-// comes from the shared stream file (CLIPRECORD_FROM_LIBRARY) or the golfer's own; the read runs in the
-// background and AnimStream_OnReadDone ends it. Returns 1 when the read started, 0 when the set has
-// fewer than two clips or the read could not start (the file is closed again; nState stays 1). The
-// caller has set the buffer and the clip set (pReadBuf, pReadClips); nSlot is not used.
-static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, int nClub) {
-    Character* pChar;
+// Never reached. Would start reading the next of a player's clips for a group, an emotion and a club class,
+// in turn, into the staging buffer; 0 when there is only one clip or the read does not start.
+static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nGroupIndex, int nEmotion, int nClub) {
+    TCharacter* pChar;
     TSKALibrary* pLib;
     ClipRecord* pRec;
     u32 uOffset;
@@ -262,33 +244,35 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, i
     u32 uLen;
     s32 nCount;
     u32 uFlags;
-    s32 nFirst;
+    s32 nRecord;
     char szPath[256];
 
     uFlags = 0;
     pLib = gPlayers[nPlayer].pCharacterAnim->pLib;
-    AnimLib_Find(pLib, AnimStream_GetGroup(nIndex), nStyle, nClub, 0, &nCount, &uFlags, NULL, &nFirst);
+    AnimLib_Find(pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub, 0, &nCount, &uFlags, NULL,
+                 &nRecord);
     if (nCount < 2) return 0;
-    gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext++;
-    if (gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext >= nCount) {
-        gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext = 0;
+    gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent++;
+    if (gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent >= nCount) {
+        gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent = 0;
     }
     pChar = gPlayers[nPlayer].pCharacterAnim;
-    nFirst += gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].nNext;
-    pRec = &pChar->pRecords[nFirst];
+    nRecord += gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent;
+    pRec = &pChar->pRecords[nRecord];
     AnimStream_GetFilePath((pRec->uFlags & CLIPRECORD_FROM_LIBRARY) != 0, pChar->nSlot, nPlayer, szPath);
     uOffset = pRec->nFileOffset;
     gpAnimStream->hFile = File_Open(szPath);
-    gpAnimStream->nState = 1;
+    gpAnimStream->nState = ANIMSTREAM_READING;
     gpAnimStream->nReadPlayer = nPlayer;
     uFileSize = File_GetLength(gpAnimStream->hFile);
     if (uFileSize < uOffset + gpAnimStream->pReadBuf->nSize) {
         uLen = uFileSize - uOffset;
-        uLen -= uLen & 0x7FF;
+        uLen -= uLen & (DVD_SECTOR_SIZE - 1);
     } else {
         uLen = gpAnimStream->pReadBuf->nSize;
     }
-    if (File_ReadAsync(gpAnimStream->hFile, gpAnimStream->pRead, uLen, uOffset, AnimStream_OnReadDone) < 0) {
+    if (File_ReadAsync(gpAnimStream->hFile, gpAnimStream->pStaging, uLen, uOffset,
+                       AnimStream_ReadDoneCallback) < 0) {
         File_Close(gpAnimStream->hFile);
         gpAnimStream->hFile = -1;
         return 0;
@@ -296,47 +280,38 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nIndex, int nStyle, i
     return 1;
 }
 
-// AnimStream_StartRead's completion callback: the read is done (nState 2) and got nBytes bytes.
-// nError is not looked at.
-static void AnimStream_OnReadDone(int nBytes, int nError) {
-    gpAnimStream->nState  = 2;
-    gpAnimStream->nResult = nBytes;
+static void AnimStream_ReadDoneCallback(int nBytes, int nError) {
+    gpAnimStream->nState = ANIMSTREAM_READ;
+    gpAnimStream->nReadBytes = nBytes;
 }
 
-// Ends the current read: closes the file and, when bForce is set or the clip in the set's buffer is
-// free to replace (AnimStream_CanReplaceClip), copies what was read (if anything) into that buffer,
-// prepares it (SKA_LoadFromMem), clears the set's read mark (bReadNext) and goes idle (nState 0).
-// Otherwise the read stays done (nState 2) and a later call stores it.
+// Never reached. Would put the clip just read in its buffer, in place of the one there; while the golfer is
+// using that one it waits for a later call, unless bForce.
 static void AnimStream_EndRead(u8 bForce) {
     if (gpAnimStream->hFile >= 0) {
         File_Close(gpAnimStream->hFile);
         gpAnimStream->hFile = -1;
     }
     if (bForce || AnimStream_CanReplaceClip(gpAnimStream->nReadPlayer, gpAnimStream->pReadBuf->pData)) {
-        if (gpAnimStream->nResult > 0) {
-            Mem_cpy(gpAnimStream->pReadBuf->pData, gpAnimStream->pRead, gpAnimStream->nResult);
+        if (gpAnimStream->nReadBytes > 0) {
+            Mem_cpy(gpAnimStream->pReadBuf->pData, gpAnimStream->pStaging, gpAnimStream->nReadBytes);
             SKA_LoadFromMem(gpAnimStream->pReadBuf->pData, NULL, 16);
         }
         gpAnimStream->pReadClips->bReadNext = 0;
         gpAnimStream->pReadClips = NULL;
-        gpAnimStream->nState = 0;
+        gpAnimStream->nState = ANIMSTREAM_IDLE;
         gpAnimStream->pReadBuf = NULL;
     }
 }
 
-// With streaming on: ends a done read (stored at once), waits for one in progress and ends it
-// (stored if its clip is free). Then, with three or more players, gives the first two to play
-// (GM_GetHonors, GM_GetSecondHonors) one of the stream's two slots each when they have none, taking
-// it from its holder; both the new holder and the old one get all their clip sets marked for
-// reading, and the first player's marked clips are read at once (AnimStream_ReadPlayerClips). The
-// slot loops have no break: when neither slot is held by the other of the two, the player takes
-// slot 0 and then slot 1, and slot 0 is left with nobody. Called by Character_ReloadSacFiles and an
-// event.c handler.
+// Called before each hole after the first and as each turn begins; does nothing with the stream off.
+// With more than two players it would give the next two to play a slot each, taken from the players who have
+// them.
 void AnimStream_AssignSlots(void) {
     int nFirst;
     int nSecond;
     int i;
-    int nOther;
+    int nHolder;
 
     if (gpAnimStream == NULL) {
         return;
@@ -344,28 +319,28 @@ void AnimStream_AssignSlots(void) {
     if (gpAnimStream->bOn == 0) {
         return;
     }
-    if (gpAnimStream->nState == 2) {
+    if (gpAnimStream->nState == ANIMSTREAM_READ) {
         AnimStream_EndRead(1);
     }
-    while (gpAnimStream->nState == 1) {
+    while (gpAnimStream->nState == ANIMSTREAM_READING) {
         GO_vMinimalMainLoop();
     }
-    if (gpAnimStream->nState == 2) {
+    if (gpAnimStream->nState == ANIMSTREAM_READ) {
         AnimStream_EndRead(0);
     }
-    if (gSession.nNumPlayers > 2) {
+    if (gSession.nNumPlayers > ANIMSTREAM_NUM_SLOTS) {
         nFirst = GM_GetHonors();
         nSecond = GM_GetSecondHonors();
         if (nFirst != PLAYER_NONE) {
             if (gpAnimStream->players[nFirst].nSlot < 0) {
-                for (i = 0; i < 2; i++) {
-                    nOther = AnimStream_FindSlotPlayer(i);
-                    if (nOther != nSecond) {
+                for (i = 0; i < ANIMSTREAM_NUM_SLOTS; i++) {
+                    nHolder = AnimStream_FindSlotPlayer(i);
+                    if (nHolder != nSecond) {
                         AnimStream_MarkPlayerClips(nFirst, 1);
                         gpAnimStream->players[nFirst].nSlot = i;
-                        if (nOther >= 0) {
-                            gpAnimStream->players[nOther].nSlot = -1;
-                            AnimStream_MarkPlayerClips(nOther, 1);
+                        if (nHolder >= 0) {
+                            gpAnimStream->players[nHolder].nSlot = -1;
+                            AnimStream_MarkPlayerClips(nHolder, 1);
                         }
                     }
                 }
@@ -374,14 +349,14 @@ void AnimStream_AssignSlots(void) {
         }
         if (nSecond != PLAYER_NONE) {
             if (gpAnimStream->players[nSecond].nSlot < 0) {
-                for (i = 0; i < 2; i++) {
-                    nOther = AnimStream_FindSlotPlayer(i);
-                    if (nOther != nSecond && nOther != nFirst) {
+                for (i = 0; i < ANIMSTREAM_NUM_SLOTS; i++) {
+                    nHolder = AnimStream_FindSlotPlayer(i);
+                    if (nHolder != nSecond && nHolder != nFirst) {
                         AnimStream_MarkPlayerClips(nSecond, 1);
                         gpAnimStream->players[nSecond].nSlot = i;
-                        if (nOther >= 0) {
-                            gpAnimStream->players[nOther].nSlot = -1;
-                            AnimStream_MarkPlayerClips(nOther, 1);
+                        if (nHolder >= 0) {
+                            gpAnimStream->players[nHolder].nSlot = -1;
+                            AnimStream_MarkPlayerClips(nHolder, 1);
                         }
                     }
                 }
@@ -390,50 +365,46 @@ void AnimStream_AssignSlots(void) {
     }
 }
 
-// Sets the read mark (bReadNext) of each of a player's streamed clip sets that has buffers to
-// bMark. AnimStream_AssignSlots marks them all (bMark = 1) when a player's slot changes hands, so
-// the new slot's buffers get the player's clips.
+// Never reached. Would mark all of a player's streamed clips to be read, or not.
 static void AnimStream_MarkPlayerClips(int nPlayer, u8 bMark) {
     int i;
-    int nStyle;
+    int nEmotion;
     int nClub;
     int nGroup;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         nGroup = AnimStream_GetGroup(i);
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                if (AnimStream_IsStreamed(nGroup, nStyle, nClub, -1) &&
-                    gpAnimStream->bufs[0][i][nStyle][nClub].nSize > 0) {
-                    gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext = bMark;
+                if (AnimStream_IsStreamed(nGroup, nEmotion, nClub, -1) &&
+                    gpAnimStream->bufs[0][i][nEmotion][nClub].nSize > 0) {
+                    gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = bMark;
                 }
             }
         }
     }
 }
 
-// Marks a player's clip set for a group, style and club class to have its next clip read (bReadNext
-// = 1); nothing for a group that is not streamed. nSlot (the player's slot) is not used, and the
-// club class comes before the style.
-static void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, int nStyle) {
-    int nIndex = AnimStream_GetGroupIndex(nGroup);
-    if (nIndex >= 0) {
-        gpAnimStream->players[nPlayer].clips[nIndex][nStyle][nClub].bReadNext = 1;
+// Never reached. Would mark a player's clips for a group, a club class and an emotion to have the next one
+// read.
+static void AnimStream_MarkClips(int nPlayer, int nSlot, int nGroup, int nClub, int nEmotion) {
+    int nGroupIndex = AnimStream_GetGroupIndex(nGroup);
+    if (nGroupIndex >= 0) {
+        gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].bReadNext = 1;
     }
 }
 
-// With streaming on, works out the largest clip (rounded up to 2 KB) of each of a player's streamed
-// clip sets, flagging the clips' records as streamed (CLIPRECORD_STREAMED): from the overlay library's
-// default clips where it has the set, and from the base library's (AnimStream_SizeLibClips) for every
-// group, style or club class the overlay lacks or whose club node asks for them too (flag 1).
+// Never reached. Would mark the clips a player streams (CLIPRECORD_STREAMED) and find the size of the largest
+// for each group, emotion and club class: the golfer's own clips (pOverlay), and the shared ones (pLib) where
+// the golfer has none or keeps both.
 static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKALibrary* pLib) {
     int i;
     int nGroup;
-    int nStyle;
+    int nEmotion;
     int nClub;
     int nNode;
-    s16* pGroup;
-    s16* pStyle;
+    TSKALIBStateHeader* pGroupNode;
+    TSKALIBEmotion* pEmotionNode;
     s16* pIndex;
     int k;
     AnimLeaf* pLeaf;
@@ -442,36 +413,36 @@ static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKAL
     ClipRecord* pRec;
 
     if (gpAnimStream->bOn == 0) return;
-    for (i = 0; i < 2; i++) {
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize = 0;
+                gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize = 0;
             }
         }
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
         nGroup = gAnimStreamGroups[i].nGroup;
         nNode = pOverlay->aGroups[nGroup];
         if (nNode < 0) {
-            AnimStream_SizeLibClips(nPlayer, pLib, i, i, 0, SKAEMOTION_NUM - 1, 0, 5);
+            AnimStream_SizeLibClips(nPlayer, pLib, i, i, 0, SKAEMOTION_NUM - 1, 0, CLUBCLASS_NUM - 1);
             continue;
         }
-        pGroup = (s16*)(pOverlay->pTree + nNode);
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
-            if (pGroup[1 + nStyle] < 0) {
-                AnimStream_SizeLibClips(nPlayer, pLib, i, i, nStyle, nStyle, 0, 5);
+        pGroupNode = (TSKALIBStateHeader*)(pOverlay->pTree + nNode);
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
+            if (pGroupNode->aEmotions[nEmotion] < 0) {
+                AnimStream_SizeLibClips(nPlayer, pLib, i, i, nEmotion, nEmotion, 0, CLUBCLASS_NUM - 1);
                 continue;
             }
-            pStyle = (s16*)(pOverlay->pTree + pGroup[1 + nStyle]);
+            pEmotionNode = (TSKALIBEmotion*)(pOverlay->pTree + pGroupNode->aEmotions[nEmotion]);
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                if (!AnimStream_IsStreamed(nGroup, nStyle, nClub, -1)) continue;
-                if (pStyle[nClub] < 0) {
-                    AnimStream_SizeLibClips(nPlayer, pLib, i, i, nStyle, nStyle, nClub, nClub);
+                if (!AnimStream_IsStreamed(nGroup, nEmotion, nClub, -1)) continue;
+                if (pEmotionNode->aClubs[nClub] < 0) {
+                    AnimStream_SizeLibClips(nPlayer, pLib, i, i, nEmotion, nEmotion, nClub, nClub);
                     continue;
                 }
-                pClub = (TSKALIBClub*)(pOverlay->pTree + pStyle[nClub]);
-                if (pClub->uFlags & 1) {
-                    AnimStream_SizeLibClips(nPlayer, pLib, i, i, nStyle, nStyle, nClub, nClub);
+                pClub = (TSKALIBClub*)(pOverlay->pTree + pEmotionNode->aClubs[nClub]);
+                if (pClub->uFlags & SKALIBCLUB_ADD_LIBRARY) {
+                    AnimStream_SizeLibClips(nPlayer, pLib, i, i, nEmotion, nEmotion, nClub, nClub);
                 }
                 if (pClub->nDefault >= 0) {
                     pLeaf = (AnimLeaf*)(pOverlay->pTree + pClub->nDefault);
@@ -481,11 +452,11 @@ static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKAL
                         pRec->uFlags |= CLIPRECORD_STREAMED;
                         nSize = pRec->nFileBytes;
                         if (pRec->nFileBytes
-                            > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
-                            if (nSize % 0x800 != 0) {
-                                nSize += 0x800 - nSize % 0x800;
+                            > gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize) {
+                            if (nSize % DVD_SECTOR_SIZE != 0) {
+                                nSize += DVD_SECTOR_SIZE - nSize % DVD_SECTOR_SIZE;
                             }
-                            gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize = nSize;
+                            gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize = nSize;
                         }
                         pIndex++;
                     }
@@ -495,18 +466,17 @@ static void AnimStream_SizePlayerClips(int nPlayer, TSKALibrary* pOverlay, TSKAL
     }
 }
 
-// With streaming on, goes through a player's library over a range of the stream's groups (by
-// index), styles and club classes: marks the records of each streamed clip set's default clips
-// (CLIPRECORD_STREAMED) and keeps the set's largest clip size, rounded up to 0x800 bytes.
-static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, int nLast, int nStyleFirst,
-                                    int nStyleLast, int nClubFirst, int nClubLast) {
+// Never reached. AnimStream_SizePlayerClips's part for the shared clips, over a range of groups (by their
+// place in the stream's tables), emotions and club classes.
+static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirstGroup, int nLastGroup,
+                                    int nFirstEmotion, int nLastEmotion, int nFirstClub, int nLastClub) {
     int nGroup;
     int i;
-    int nStyle;
+    int nEmotion;
     int nClub;
     int nNode;
-    s16* pGroup;
-    s16* pStyle;
+    TSKALIBStateHeader* pGroupNode;
+    TSKALIBEmotion* pEmotionNode;
     s16* pIndex;
     int k;
     AnimLeaf* pLeaf;
@@ -515,18 +485,18 @@ static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, 
     ClipRecord* pRec;
 
     if (gpAnimStream->bOn == 0) return;
-    for (i = nFirst; i <= nLast; i++) {
+    for (i = nFirstGroup; i <= nLastGroup; i++) {
         nGroup = gAnimStreamGroups[i].nGroup;
         nNode = pLib->aGroups[nGroup];
         if (nNode < 0) continue;
-        pGroup = (s16*)(pLib->pTree + nNode);
-        for (nStyle = nStyleFirst; nStyle <= nStyleLast; nStyle++) {
-            if (pGroup[1 + nStyle] < 0) continue;
-            pStyle = (s16*)(pLib->pTree + pGroup[1 + nStyle]);
-            for (nClub = nClubFirst; nClub <= nClubLast; nClub++) {
-                if (!AnimStream_IsStreamed(nGroup, nStyle, nClub, -1)) continue;
-                if (pStyle[nClub] < 0) continue;
-                pClub = (TSKALIBClub*)(pLib->pTree + pStyle[nClub]);
+        pGroupNode = (TSKALIBStateHeader*)(pLib->pTree + nNode);
+        for (nEmotion = nFirstEmotion; nEmotion <= nLastEmotion; nEmotion++) {
+            if (pGroupNode->aEmotions[nEmotion] < 0) continue;
+            pEmotionNode = (TSKALIBEmotion*)(pLib->pTree + pGroupNode->aEmotions[nEmotion]);
+            for (nClub = nFirstClub; nClub <= nLastClub; nClub++) {
+                if (!AnimStream_IsStreamed(nGroup, nEmotion, nClub, -1)) continue;
+                if (pEmotionNode->aClubs[nClub] < 0) continue;
+                pClub = (TSKALIBClub*)(pLib->pTree + pEmotionNode->aClubs[nClub]);
                 if (pClub->nDefault < 0) continue;
                 pLeaf = (AnimLeaf*)(pLib->pTree + pClub->nDefault);
                 pIndex = &pLib->pIndex[pLeaf->nFirst];
@@ -534,11 +504,12 @@ static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, 
                     pRec = &pLib->pRecords[*pIndex];
                     pRec->uFlags |= CLIPRECORD_STREAMED;
                     nSize = pRec->nFileBytes;
-                    if (pRec->nFileBytes > gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize) {
-                        if (nSize % 0x800 != 0) {
-                            nSize += 0x800 - nSize % 0x800;
+                    if (pRec->nFileBytes
+                        > gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize) {
+                        if (nSize % DVD_SECTOR_SIZE != 0) {
+                            nSize += DVD_SECTOR_SIZE - nSize % DVD_SECTOR_SIZE;
                         }
-                        gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize = nSize;
+                        gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize = nSize;
                     }
                     pIndex++;
                 }
@@ -547,90 +518,86 @@ static void AnimStream_SizeLibClips(int nPlayer, TSKALibrary* pLib, int nFirst, 
     }
 }
 
-// With streaming on, adds up the bytes each player's clips need, gives each group, style and club
-// class two buffers as big as the largest player's clips, and the read buffer as big as the
-// largest of all.
+// Does nothing with the stream off. It would allocate each slot's buffers, one for each group, emotion and
+// club class, big enough for any player's clip there, and the staging buffer.
 void AnimStream_AllocBuffers(void) {
-    int nMax = 0;
+    int nLargest = 0;
     int i;
-    int nStyle;
+    int nEmotion;
     int nClub;
     int nPlayer;
-    int nSize;
-    int nClip;
+    int nBufSize;
+    int nClipSize;
     int j;
 
     if (gpAnimStream->bOn == 0) return;
     for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
-        gpAnimStream->aPlayerBytes[nPlayer] = 0;
+        gpAnimStream->aUnreadPlayerBytes[nPlayer] = 0;
     }
-    for (i = 0; i < 2; i++) {
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                nSize = 0;
+                nBufSize = 0;
                 for (nPlayer = 0; nPlayer < gSession.nNumPlayers; nPlayer++) {
-                    gpAnimStream->aPlayerBytes[nPlayer] +=
-                        gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize;
-                    nClip = gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize;
-                    if (nClip > nMax) {
-                        nMax = nClip;
+                    gpAnimStream->aUnreadPlayerBytes[nPlayer] +=
+                        gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize;
+                    nClipSize = gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize;
+                    if (nClipSize > nLargest) {
+                        nLargest = nClipSize;
                     }
-                    if (nClip > nSize) {
-                        nSize = nClip;
+                    if (nClipSize > nBufSize) {
+                        nBufSize = nClipSize;
                     }
                 }
-                if (nSize > 0) {
-                    for (j = 0; j < 2; j++) {
-                        gpAnimStream->bufs[j][i][nStyle][nClub].pData =
-                            Circular_MemAllocFunc(nSize, MEMTYPE_LOW, 64, "AnimStream.c", 1005);
-                        gpAnimStream->bufs[j][i][nStyle][nClub].nSize = nSize;
-                        gpAnimStream->nBytes += nSize;
+                if (nBufSize > 0) {
+                    for (j = 0; j < ANIMSTREAM_NUM_SLOTS; j++) {
+                        gpAnimStream->bufs[j][i][nEmotion][nClub].pData =
+                            Circular_MemAllocFunc(nBufSize, MEMTYPE_LOW, 64, "AnimStream.c", 1005);
+                        gpAnimStream->bufs[j][i][nEmotion][nClub].nSize = nBufSize;
+                        gpAnimStream->nUnreadBytes += nBufSize;
                     }
                 }
             }
         }
     }
-    if (nMax > 0) {
-        gpAnimStream->pRead = Circular_MemAllocFunc(nMax, MEMTYPE_LOW, 64, "AnimStream.c", 1018);
-        gpAnimStream->nReadSize = nMax;
-        gpAnimStream->nBytes += nMax;
+    if (nLargest > 0) {
+        gpAnimStream->pStaging = Circular_MemAllocFunc(nLargest, MEMTYPE_LOW, 64, "AnimStream.c", 1018);
+        gpAnimStream->nUnreadStagingSize = nLargest;
+        gpAnimStream->nUnreadBytes += nLargest;
     }
 }
 
-// With streaming on, sets up the streamed clips of each player whose character uses this
-// animation slot (-1: every player), from the character's overlay library and its slot's library.
-void AnimStream_SizeSlotClips(int nSlot) {
+// Does nothing with the stream off. It would size the streamed clips of the players whose golfers use an
+// animation slot (ANIM_SLOT_; -1 for all).
+void AnimStream_SizeSlotClips(int nAnimSlot) {
     int i;
 
     if (gpAnimStream->bOn == 0) return;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if (nSlot == -1 || nSlot == gPlayers[i].pCharacterAnim->nSlot) {
+        if (nAnimSlot == -1 || nAnimSlot == gPlayers[i].pCharacterAnim->nSlot) {
             AnimStream_SizePlayerClips(i, AnimLib_GetCharOverlay(gPlayers[i].pCharacterAnim),
                                        AnimLib_GetCharSlotLib(gPlayers[i].pCharacterAnim));
         }
     }
 }
 
-// The clip AnimLib_Pick plays when AnimStream_IsStreamed says the position is streamed: the buffer
-// of the player's slot for a group, style and club class (style 0's when that style has none). A
-// player without a slot first takes slot nPlayer from whoever holds it; players 2 and up can not,
-// and get NULL. The set is then marked for its next clip to be read, and the character's key frame
-// buffers are emptied.
-void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub) {
-    int nIndex;
-    int nOther;
+// Never reached: it is only called for a streamed clip (AnimStream_IsStreamed). Would give the clip in the
+// player's buffer, or the neutral one where the emotion has none, and mark the next one to be read.
+void* AnimStream_GetClip(int nPlayer, int nGroup, int nEmotion, int nClub) {
+    int nGroupIndex;
+    int nHolder;
     void* pData;
     int i;
-    int nUseStyle = nStyle;
+    int nUsedEmotion = nEmotion;
 
-    nIndex = AnimStream_GetGroupIndex(nGroup);
+    nGroupIndex = AnimStream_GetGroupIndex(nGroup);
     if (gpAnimStream->players[nPlayer].nSlot == -1) {
-        if (nPlayer < 2) {
-            for (i = nPlayer; i < 2; i++) {
-                nOther = AnimStream_FindSlotPlayer(i);
-                if (nOther != nPlayer) {
+        if (nPlayer < ANIMSTREAM_NUM_SLOTS) {
+            for (i = nPlayer; i < ANIMSTREAM_NUM_SLOTS; i++) {
+                nHolder = AnimStream_FindSlotPlayer(i);
+                if (nHolder != nPlayer) {
                     gpAnimStream->players[nPlayer].nSlot = i;
-                    gpAnimStream->players[nOther].nSlot = -1;
+                    gpAnimStream->players[nHolder].nSlot = -1;
                     break;
                 }
             }
@@ -638,38 +605,38 @@ void* AnimStream_GetClip(int nPlayer, int nGroup, int nStyle, int nClub) {
             return NULL;
         }
     }
-    pData = gpAnimStream->bufs[gpAnimStream->players[nPlayer].nSlot][nIndex][nStyle][nClub].pData;
+    pData = gpAnimStream->bufs[gpAnimStream->players[nPlayer].nSlot][nGroupIndex][nEmotion][nClub].pData;
     if (pData == NULL) {
-        pData = gpAnimStream->bufs[gpAnimStream->players[nPlayer].nSlot][nIndex][0][nClub].pData;
-        nUseStyle = 0;
+        pData = gpAnimStream->bufs[gpAnimStream->players[nPlayer].nSlot][nGroupIndex]
+                                  [SKAEMOTION_NEUTRAL][nClub].pData;
+        nUsedEmotion = SKAEMOTION_NEUTRAL;
     }
-    AnimStream_MarkClips(nPlayer, gpAnimStream->players[nPlayer].nSlot, nGroup, nClub, nUseStyle);
+    AnimStream_MarkClips(nPlayer, gpAnimStream->players[nPlayer].nSlot, nGroup, nClub, nUsedEmotion);
     Character_ClearKeyFrameBuffers(gPlayers[nPlayer].pCharacterAnim);
     return pData;
 }
 
-// With streaming on, starts each of every player's streamed clip sets at a random clip.
+// Does nothing with the stream off. It would start each of the players' streamed clips at a random one.
 void AnimStream_RandomizeClips(void) {
     int i;
-    int nIndex;
-    int nStyle;
+    int nGroupIndex;
+    int nEmotion;
     int nClub;
-    Character* pChar;
+    TCharacter* pChar;
     s32 nCount;
     u32 uFlags;
 
     if (gpAnimStream->bOn != 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
             pChar = gPlayers[i].pCharacterAnim;
-            for (nIndex = 0; nIndex < 2; nIndex++) {
-                for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+            for (nGroupIndex = 0; nGroupIndex < ANIMSTREAM_NUM_GROUPS; nGroupIndex++) {
+                for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                     for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                        if (gpAnimStream->players[i].clips[nIndex][nStyle][nClub].nMaxSize > 0) {
-                            AnimLib_Find(pChar->pLib, AnimStream_GetGroup(nIndex), nStyle, nClub, 0, &nCount,
-                                         &uFlags,
-                                         NULL, NULL);
+                        if (gpAnimStream->players[i].clips[nGroupIndex][nEmotion][nClub].nMaxSize > 0) {
+                            AnimLib_Find(pChar->pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub, 0,
+                                         &nCount, &uFlags, NULL, NULL);
                             if (nCount > 0) {
-                                gpAnimStream->players[i].clips[nIndex][nStyle][nClub].nNext =
+                                gpAnimStream->players[i].clips[nGroupIndex][nEmotion][nClub].nCurrent =
                                     Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
                             }
                         }
@@ -680,22 +647,21 @@ void AnimStream_RandomizeClips(void) {
     }
 }
 
-// With streaming on, reads the current clip of each of a player's marked clip sets (bReadNext) into
-// the buffers of the player's slot and clears the mark, waiting for each read: first the clips from
-// the golfer's own stream file, then those from the shared file of the character's animation slot.
+// Never reached. Would read all of a player's marked clips at once, waiting for each: the golfer's own file
+// first, then the one the golfers of the same animation slot share.
 static void AnimStream_ReadPlayerClips(int nPlayer) {
-    Character* pChar;
+    TCharacter* pChar;
     TSKALibrary* pLib;
     ClipRecord* pRecords;
     int nSlot;
     int i;
-    int nStyle;
+    int nEmotion;
     int nClub;
     int nAnimSlot;
     u32 uFileSize;
     s32 nCount;
     u32 uFlags;
-    s32 nFirst;
+    s32 nRecord;
     char szPath[256];
 
     uFlags = 0;
@@ -708,23 +674,24 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
     AnimStream_GetFilePath(0, pChar->nSlot, nPlayer, szPath);
     gpAnimStream->hFile = File_Open(szPath);
     uFileSize = File_GetLength(gpAnimStream->hFile);
-    for (i = 0; i < 2; i++) {
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize > 0 &&
-                    gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext != 0) {
-                    AnimLib_Find(pLib, AnimStream_GetGroup(i), nStyle, nClub, 0, &nCount, &uFlags, NULL,
-                                 &nFirst);
+                if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0 &&
+                    gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext != 0) {
+                    AnimLib_Find(pLib, AnimStream_GetGroup(i), nEmotion, nClub, 0, &nCount, &uFlags, NULL,
+                                 &nRecord);
                     if (nCount > 0) {
-                        nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
-                        if (!(pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY)) {
+                        nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
+                        if (!(pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY)) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
-                                        gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData,
-                                        gpAnimStream->bufs[nSlot][i][nStyle][nClub].nSize,
-                                        pRecords[nFirst].nFileOffset);
-                            gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData =
-                                SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData, NULL, 16);
-                            gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext = 0;
+                                        gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData,
+                                        gpAnimStream->bufs[nSlot][i][nEmotion][nClub].nSize,
+                                        pRecords[nRecord].nFileOffset);
+                            gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData =
+                                SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData, NULL,
+                                                16);
+                            gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = 0;
                         }
                     }
                 }
@@ -737,23 +704,24 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
     AnimStream_GetFilePath(1, nAnimSlot, 0, szPath);
     gpAnimStream->hFile = File_Open(szPath);
     uFileSize = File_GetLength(gpAnimStream->hFile);
-    for (i = 0; i < 2; i++) {
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
+    for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize > 0 &&
-                    gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext != 0) {
-                    AnimLib_Find(pLib, AnimStream_GetGroup(i), nStyle, nClub, 0, &nCount, &uFlags, NULL,
-                                 &nFirst);
+                if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0 &&
+                    gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext != 0) {
+                    AnimLib_Find(pLib, AnimStream_GetGroup(i), nEmotion, nClub, 0, &nCount, &uFlags, NULL,
+                                 &nRecord);
                     if (nCount > 0) {
-                        nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
-                        if (pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY) {
+                        nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
+                        if (pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY) {
                             AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
-                                        gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData,
-                                        gpAnimStream->bufs[nSlot][i][nStyle][nClub].nSize,
-                                        pRecords[nFirst].nFileOffset);
-                            gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData =
-                                SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nStyle][nClub].pData, NULL, 16);
-                            gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].bReadNext = 0;
+                                        gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData,
+                                        gpAnimStream->bufs[nSlot][i][nEmotion][nClub].nSize,
+                                        pRecords[nRecord].nFileOffset);
+                            gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData =
+                                SKA_LoadFromMem(gpAnimStream->bufs[nSlot][i][nEmotion][nClub].pData, NULL,
+                                                16);
+                            gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext = 0;
                         }
                     }
                 }
@@ -768,7 +736,7 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
 // of their streamed clip sets from their golfer's own stream file (the clips not in the shared
 // files), then from the two shared files.
 void AnimStream_ReadFirstClips(void) {
-    Character* pChar;
+    TCharacter* pChar;
     int nPlayer;
     TSKALibrary* pLib;
     ClipRecord* pRecords;
@@ -783,7 +751,7 @@ void AnimStream_ReadFirstClips(void) {
 
     uFlags = 0;
     if (gpAnimStream->bOn == 0) return;
-    for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < 2; nPlayer++) {
+    for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < ANIMSTREAM_NUM_SLOTS; nPlayer++) {
         gpAnimStream->players[nPlayer].nSlot = nPlayer;
         pChar = gPlayers[nPlayer].pCharacterAnim;
         pLib = pChar->pLib;
@@ -791,14 +759,14 @@ void AnimStream_ReadFirstClips(void) {
         AnimStream_GetFilePath(0, pChar->nSlot, nPlayer, szPath);
         gpAnimStream->hFile = File_Open(szPath);
         uFileSize = File_GetLength(gpAnimStream->hFile);
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
             for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                     if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize > 0) {
                         AnimLib_Find(pLib, AnimStream_GetGroup(i), nStyle, nClub, 0, &nCount, &uFlags, NULL,
                                      &nFirst);
                         if (nCount > 0) {
-                            nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
+                            nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nCurrent;
                             if (!(pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY)) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
                                             gpAnimStream->bufs[nPlayer][i][nStyle][nClub].pData,
@@ -824,7 +792,7 @@ void AnimStream_ReadFirstClips(void) {
 // With streaming on, reads the current clip of each streamed clip set that sits in shared stream
 // file nSlot, for the first two players whose character uses that animation slot.
 static void AnimStream_ReadSharedClips(int nSlot) {
-    Character* pChar;
+    TCharacter* pChar;
     int nPlayer;
     TSKALibrary* pLib;
     ClipRecord* pRecords;
@@ -843,19 +811,19 @@ static void AnimStream_ReadSharedClips(int nSlot) {
     AnimStream_GetFilePath(1, nSlot, 0, szPath);
     gpAnimStream->hFile = File_Open(szPath);
     uFileSize = File_GetLength(gpAnimStream->hFile);
-    for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < 2; nPlayer++) {
+    for (nPlayer = 0; nPlayer < gSession.nNumPlayers && nPlayer < ANIMSTREAM_NUM_SLOTS; nPlayer++) {
         pChar = gPlayers[nPlayer].pCharacterAnim;
         if (nSlot != pChar->nSlot) continue;
         pLib = pChar->pLib;
         pRecords = pChar->pRecords;
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < ANIMSTREAM_NUM_GROUPS; i++) {
             for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                     if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize > 0) {
                         AnimLib_Find(pLib, AnimStream_GetGroup(i), nStyle, nClub, 0, &nCount, &uFlags, NULL,
                                      &nFirst);
                         if (nCount > 0) {
-                            nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nNext;
+                            nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nCurrent;
                             pRec = &pRecords[nFirst];
                             if (pRec->uFlags & CLIPRECORD_FROM_LIBRARY) {
                                 AnimStream_ReadNow(gpAnimStream->hFile, uFileSize,
@@ -882,7 +850,7 @@ static void AnimStream_ReadSharedClips(int nSlot) {
 static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u32 uOffset) {
     if (uFileSize < uOffset + uLen) {
         uLen = uFileSize - uOffset;
-        uLen -= uLen & 0x7FF;
+        uLen -= uLen & (DVD_SECTOR_SIZE - 1);
     }
     gpAnimStream->bReadDone = 0;
     File_ReadAsync(hFile, pDst, uLen, uOffset, AnimStream_OnReadNowDone);
@@ -895,7 +863,7 @@ static void AnimStream_ReadNow(int hFile, u32 uFileSize, void* pDst, u32 uLen, u
 // looked at.
 static void AnimStream_OnReadNowDone(int nBytes, int nError) {
     gpAnimStream->bReadDone = 1;
-    gpAnimStream->nResult   = nBytes;
+    gpAnimStream->nReadBytes   = nBytes;
 }
 
 // The player holding stream slot nId (0 or 1), -1 for none.

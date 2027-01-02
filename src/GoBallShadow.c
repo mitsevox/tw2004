@@ -60,7 +60,7 @@ void BS_vRender(Ball* pBall, int iPlayer_p) {
         vAwayFromLight[2] = pBall->vPos[2] - gSession.vSunPos[2];
         vAwayFromLight[3] = 1.0f;
         LLMath_Normalize3(vAwayFromLight, vAwayFromLight);
-        Vec3_Scale(gBallShadowOffset, vAwayFromLight, vAwayFromLight);
+        LLMath_Scale3(gBallShadowOffset, vAwayFromLight, vAwayFromLight);
         gBallShadowVerts[0] = vAwayFromLight[0] + (pBall->vPos[0] - gBallShadowHalfSize);
         gBallShadowVerts[1] = 0.005f + fGround;
         gBallShadowVerts[2] = vAwayFromLight[2] + (pBall->vPos[2] - gBallShadowHalfSize);

@@ -1030,19 +1030,20 @@ static s32 fn_8009EF68(s32 nPort, s32 nSlot) {
     return fn_8009EECC(nPort, nSlot, MC_BACKUP_NAME);
 }
 
-u32 fn_8009EF90(void) {
+// The memory a save file image takes: what is parked in ARAM.
+u32 MC_GetSaveImageSize(void) {
     return gMCSaveAramSize;
 }
 
-// Park the save file images: copy the first to ARAM, then give the memory back. In game type 6
-// the images are skalib's two lent clip bank areas, which get their own contents back from ARAM.
+// Park the save file images: copy the first to ARAM, then give the memory back. While a
+// hole is played the images are in clip bank memory, which gets its clips back (SKALIB_ReclaimBankMemory).
 void MC_ParkSaveImages(void) {
     if (gpMCReadImage != NULL) {
         gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
         GoARAM_WaitTransfer(GoARAM_CopyToAram(gpMCReadImage, gMCSaveAramAddress, gMCSaveAramSize));
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            Skalib_ReclaimBankMemory(0);
-            Skalib_ReclaimBankMemory(1);
+            SKALIB_ReclaimBankMemory(MC_IMAGE_READ);
+            SKALIB_ReclaimBankMemory(MC_IMAGE_WRITE);
         } else {
             Circular_MemFreeFunc(gpMCReadImage);
             Circular_MemFreeFunc(gpMCWriteImage);
@@ -1062,9 +1063,9 @@ void MC_UnparkSaveImages(void) {
     if (gpMCReadImage == NULL) {
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
             gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
-                (MC_SAVEFILE_t*)Skalib_LendBankMemory(0);
+                (MC_SAVEFILE_t*)SKALIB_LendBankMemory(MC_IMAGE_READ);
             gpMCWriteImage = gpMCReplayWriteImage = gpMCUserWriteImage =
-                (MC_SAVEFILE_t*)Skalib_LendBankMemory(1);
+                (MC_SAVEFILE_t*)SKALIB_LendBankMemory(MC_IMAGE_WRITE);
         } else {
             gpMCReadImage = gpMCReplayReadImage = gpMCUserReadImage =
                 Circular_MemAllocFunc(gMCSaveAramSize, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 2805);

@@ -87,7 +87,7 @@ s32 gFELastDrawnGolfer = -1;        // } the golfer and profile slot last drawn 
 s32 gFELastDrawnSlot = -1;          // } a load, so he is given his ball and textures again
 f32 lbl_80281348 = 0.918f;          // the share of the 448-line frame FE_RenderGolfer sets for screen kind 3
 
-Character* gFEGolferChars[CRAP_NUM_GOLFERS];    // per golfer slot: its starting character (NULL)
+TCharacter* gFEGolferChars[CRAP_NUM_GOLFERS];   // per golfer slot: its starting character (NULL)
 TGD_LightingData* gFEGolferLights;  // the golfer's lights ('LITE' stream object, FE_lite_vStreamCallback)
 CrAPState* gpCrAPState;             // the menu golfer's state (allocated by FE_CharMgrInit)
 
@@ -559,7 +559,7 @@ void FE_vUpdateGolferAll(void) {
     LightParams params;
     LightParams* pLight;
     View* pView;
-    Character* pChar;
+    TCharacter* pChar;
     f32 fEnd;
     f32 fTime;
     f32 f180;
@@ -1065,7 +1065,7 @@ static void FE_RenderGolfer(u8 bFull) {
 
 // Set the golfer shown up for the screen kind (nScreenKind; nSetupKind notes the kind he was set up
 // for): facing front, and on kinds 0, 1, 2 and 4 his morph state reset, a club selected (5 or 3), his
-// first clip (Char_SetClip 0) played and the club switched to the one that clip holds (its uClubBoneId
+// first clip (Character_PickClip 0) played and the club switched to the one that clip holds (its uClubBoneId
 // in gClubBoneIds; 0 if none); kinds 1 and 4 take the profile's handedness
 // (FE_CRAPSetHandednessForScreen). Kind 3 (create-a-player) clears its queued animation and close-up
 // state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in from 0
@@ -1088,7 +1088,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
+        pClip = Character_PickClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1113,7 +1113,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
+        pClip = Character_PickClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1159,7 +1159,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
+        pClip = Character_PickClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1193,7 +1193,7 @@ static void FE_CharPositionOverwrite(void) {
     TBone* pBallBone;
     u8 bBallExists;
 
-    pModel = gpCrAPState->pShown->pChar->pModel;
+    pModel = gpCrAPState->pShown->pChar->pSkeleton;
     pWaistBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_ROOT)];
     pClubBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_IGDRIVER)];
     SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1);  // the bone found is not used
@@ -1375,7 +1375,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 
 // Start the shown golfer's next animation and switch the CrAP camera to it (bNoBlend: cut instead
 // of blending). In a club or ball close-up (nRenderState) that is his close-up clip
-// (Char_SetClip 8) with camera 3 or 4. Otherwise it is his current clip again while nAnimRepeats
+// (Character_PickClip 8) with camera 3 or 4. Otherwise it is his current clip again while nAnimRepeats
 // repeats are left, else the camera kind's idle clip (FE_CrapGetIdleAnim); nIdleCount counts the
 // idles, and after the fifth (not zoomed) the clip is picked with club 2 instead of 0, the zoom is
 // reset and on camera kinds 0 and 2 he turns back to face front (bPadLocked keeps the pad from
@@ -1394,7 +1394,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
         } else {
             Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_PUTTER);
         }
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
+        pClip = Character_PickClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
         gpCrAPState->szCurAnim[0] = '\0';
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, !bNoBlend, 0.5f);
         Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
@@ -1442,15 +1442,15 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 }
 
 // The shown golfer's idle clip for the CrAP camera kind (nCamIdleState): clip 11 for kind 1, 7 for
-// kind 2, else 1 (Char_SetClip).
+// kind 2, else 1 (Character_PickClip).
 static TSkeletonAnimation* FE_CrapGetIdleAnim(void) {
     if (gpCrAPState->nCamIdleState == 1) {
-        return Char_SetClip(gpCrAPState->pShown->pChar, 11, SKAEMOTION_NEUTRAL, NULL);
+        return Character_PickClip(gpCrAPState->pShown->pChar, 11, SKAEMOTION_NEUTRAL, NULL);
     }
     if (gpCrAPState->nCamIdleState == 2) {
-        return Char_SetClip(gpCrAPState->pShown->pChar, 7, SKAEMOTION_NEUTRAL, NULL);
+        return Character_PickClip(gpCrAPState->pShown->pChar, 7, SKAEMOTION_NEUTRAL, NULL);
     }
-    return Char_SetClip(gpCrAPState->pShown->pChar, 1, SKAEMOTION_NEUTRAL, NULL);
+    return Character_PickClip(gpCrAPState->pShown->pChar, 1, SKAEMOTION_NEUTRAL, NULL);
 }
 
 // Turn the golfer by fTurn radians: fTargetFacing is where he should face, fFacing where he faces;
@@ -1786,7 +1786,7 @@ void FE_RestartClubIdleAnim(void) {
     TSkeletonAnimation* pClip;
 
     Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
-    pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
+    pClip = Character_PickClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
     if (pClip != NULL) {
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 0, 0.5f);
     }
@@ -1813,7 +1813,7 @@ static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
             }
         }
         Character_SetLeftHanded(gpCrAPState->pShown->pChar, bLefty);
-        Character_SetSkeleton(gpCrAPState->pShown->pChar, gpCrAPState->pShown->pChar->pModel);
+        Character_SetSkeleton(gpCrAPState->pShown->pChar, gpCrAPState->pShown->pChar->pSkeleton);
     }
 }
 

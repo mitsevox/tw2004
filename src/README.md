@@ -290,7 +290,7 @@ choice, and the golfer's streamed textures and clothes.
 | AnimBlender.c | EA | blend trees (`TSKABlendData`) and the animation player (`TSKATime`) |
 | char_state.c | T6 | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |
-| AnimStream.c | EA | clip streaming for groups 1 and 5 (turned off in every case); base-40 name codes |
+| AnimStream.c | EA | reading the pre-shot and reaction clips from disc as they play (always turned off); packed name codes |
 | SkinPart.c | EA | a skin's parts (e.g. the glove), variants, options and sets |
 | CharSliders.c | EA | the created golfer's body and face sliders: definitions, bone scales and morph-target weights |
 | hwsBurn.c | EA | "burns" a skin description into one block |

@@ -9,10 +9,10 @@
 #include "platform.h"
 #include "engine.h"
 
-struct Character;
+struct TCharacter;
 struct DynTexGroupT;
 
-// Where a character's textures come from and go to (0x14 bytes): Character's fields from pBank to
+// Where a character's textures come from and go to (0x14 bytes): TCharacter's fields from pBank to
 // pDynTex.
 typedef struct DynTexLoadInfoT {
     TX_STextureGroup* pBank;    // 0x00  the character's own bank: every texture's description, its
@@ -28,9 +28,9 @@ LAYOUT_ASSERT(DynTexLoadInfoT, 0x14);
 // char.c's Character_AddTextureLoadRequest fills one in.
 typedef struct DynTexLoadRequestT {
     DynTexLoadInfoT* pLoadInfo; // 0x00  the character's (at its pBank)
-    void (*pfnBegin)(struct Character* pChar);  // 0x04  run as the request starts
-    struct Character* pChar;    // 0x08
-    void (*pfnEnd)(struct Character* pChar);    // 0x0C  run when its textures are in (or it has
+    void (*pfnBegin)(struct TCharacter* pChar);  // 0x04  run as the request starts
+    struct TCharacter* pChar;   // 0x08
+    void (*pfnEnd)(struct TCharacter* pChar);   // 0x0C  run when its textures are in (or it has
                                                 //       no texture file)
     u8    bUsed;                // 0x10  queued or running
     u8    unk11[3];

@@ -250,7 +250,7 @@ void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 double pow(double x, double y);
 f32  powf(f32 x, f32 y);                // pow rounded to a float
-void vec4flt_CrossProduct(f32* pA, f32* pB, f32* pOut);   // cross product
+void LLMath_CrossProduct3W0(f32* pA, f32* pB, f32* pOut); // cross product
 
 // MathQuat.c: quaternions, four floats x, y, z, w. A quaternion turns a vector as Quat_RotateVector
 // does, the same as the row vector times Quat_QuatToMatrix's matrix; Q1 x Q2 turns by Q1, then Q2.
@@ -673,6 +673,7 @@ int DVDClose(DVDFileInfo* pInfo);
 #define FILE_NUM_FILES      32      // files open at once (a handle is a slot of gDiscFiles)
 #define FILE_NUM_REQUESTS   8       // reads that can wait at each priority
 #define FILE_PATH_SIZE      0x80    // a path in the disc's form, its terminator included
+#define DVD_SECTOR_SIZE     0x800   // the disc is read in whole sectors
 
 // A read's priority: the reader takes the first read queued at the lowest number that has one.
 #define FILE_PRIORITY_HIGH  0       // the sound streams' reads (File_ReadAsyncEx)
@@ -2097,10 +2098,10 @@ void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitter
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
-// char.c: sets bits of the player's character's uCharFlags.
-void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);
+// char.c: has the player's golfer set up for its shot on its next update
+void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK);
 void Character_PrepareForRendering(int nPlayer);
-void Vec3_Scale(f32 f, f32* pIn, f32* pOut);   // scale a vector (paired singles)
+void LLMath_Scale3(f32 f, f32* pIn, f32* pOut); // scale a vector (paired singles)
 
 void GameEffects_SetHalfTime(u8 bOn, int nPlayer);
 void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
@@ -2126,6 +2127,10 @@ typedef enum EVENTID_e {
     kEventID_RotateRight = 19,      // }
     kEventID_MoveTargetForward = 20,    // }
     kEventID_MoveTargetBack = 21,   // }
+    kEventID_PlaceBallRotateLeft = 22,      // } the buttons that move the spot the ball is placed at, every
+    kEventID_PlaceBallRotateRight = 23,     // } frame they are held; the first two move it left and
+    kEventID_PlaceBallMoveTargetForward = 24,   // } right, they do not turn it
+    kEventID_PlaceBallMoveTargetBack = 25,  // }
     kEventID_Idle = 26,             // once a second of game time, from the main loop
     kEventID_TopOfArc = 28,         // the ball starts to come down
     kEventID_FirstBounce = 29,
@@ -2139,10 +2144,12 @@ typedef enum EVENTID_e {
     kEventID_TappaTappaTappa = 45,      // a press for the power boost
     kEventID_SpinnaSpinnaSpinna = 46,   // a press for spin on the ball in flight
     kEventID_BeganDownSwing = 47,       // a human's downswing starts
+    kEventID_EndCameraZoom = 49,    // a zooming camera has arrived, or GS_ZOOM ends
     kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
     kEventID_SlowMotionEnd = 54,
     kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above
     kEventID_FastMotionEnd = 56,
+    kEventID_SpecialSwingEnded = 59,    // a special swing camera is done, or the ball is hit without one
     kEventID_ScriptedGameBreakerStarted = 61,   // also as a pause of one ends (GameEffects.c)
     kEventID_ScriptedGameBreakerEnd = 62,       // also as it is paused
     kEventID_PredictedGameBreakerStarted = 63,
@@ -2152,6 +2159,7 @@ typedef enum EVENTID_e {
     EVENT_UNLOCKED_NEW_COURSE = 67,
     kEventID_ScoreCardDone = 70,            // the end-of-hole scorecard was closed (GameUI.c)
     kEventID_NewAnimationPlayed = 72,   // a golfer starts a clip (char_state.c); nArg: eIGSkaStates
+    kEventID_FlyByEvent = 74,           // a flyover of the hole starts
     EVENT_BALL_HIT_DELAYED = 75     // 48 frames after the hit, the ball still moving (SitDevMisc.c)
 } EVENTID_e;
 #define EVENT_NO_PLAYER 0xFF    // the player of an event that is no one player's (SitDev_QueueEvent takes

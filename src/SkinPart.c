@@ -15,7 +15,7 @@ char* gBurnAllVariantParts[2] = {"Glove", NULL};
 u8    gSkinChangeAllCopies;     // a new choice goes into all four copies of a skin's choices, not only
                                 // into the newest
 
-static void  SkinPart_ChooseBodyPartVariant(Character* pChar, int nPart, int nVariant);
+static void  SkinPart_ChooseBodyPartVariant(TCharacter* pChar, int nPart, int nVariant);
 static s32   SkinPart_GetNumPartVariants(Skin* pSkin, int nPart);
 static s32   SkinPart_GetNumPartOptions(Skin* pSkin, int nPart, int nVariant);
 static void  SkinPart_ChoosePartOption(Skin* pSkin, int nPart, int nOption);
@@ -52,7 +52,7 @@ static void  SkinPart_InitChangeAllCopies(void);
 // Copies a golfer's look between the body's skin and pChoices: while pChoices holds no choice yet
 // (every nVariant -1) what the skin draws goes into it; otherwise its choices go into all four copies
 // of the skin's.
-void SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices) {
+void SkinPart_ApplyBodyChoices(TCharacter* pChar, SkinChoices* pChoices) {
     u8 bEmpty;
     int i;
     int k;
@@ -91,7 +91,7 @@ void SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices) {
 }
 
 // Gives the six club skins their choices from pChoices, in all four copies.
-void SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices) {
+void SkinPart_ApplyClubChoices(TCharacter* pChar, SkinChoices* pChoices) {
     int i;
     int j;
 
@@ -109,7 +109,7 @@ void SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices) {
 // Burns the body's skin down to the look it has on (SkinBurn_BurnSkin). The parts named in
 // gBurnAllVariantParts keep every variant, so the glove can still come off for a putt and go back on
 // (stateFunc.c). char.c burns a golfer that is made with a created golfer's look.
-void SkinPart_BurnBodySkin(Character* pChar) {
+void SkinPart_BurnBodySkin(TCharacter* pChar) {
     s32 aAllVariantParts[2];
     char** ppName;
     int nParts;
@@ -127,13 +127,13 @@ void SkinPart_BurnBodySkin(Character* pChar) {
     SkinBurn_BurnSkin(pChar->pSkin, aAllVariantParts, gBurnKeptMorphs);
 }
 
-static void SkinPart_ChooseBodyPartVariant(Character* pChar, int nPart, int nVariant) {
+static void SkinPart_ChooseBodyPartVariant(TCharacter* pChar, int nPart, int nVariant) {
     if (pChar == NULL || pChar->pSkin == NULL) return;
     SkinPart_ChoosePartVariant(pChar->pSkin, nPart, nVariant);
 }
 
 // Picks a variant of a part of the body's skin by their names (the glove on or off).
-void SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pPart, char* pVariant) {
+void SkinPart_ChooseBodyPartVariantByName(TCharacter* pChar, char* pPart, char* pVariant) {
     u64 uId;
     int nPart;
     int nVariant;
@@ -148,7 +148,7 @@ void SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pPart, char* p
 
 // Picks a set's variant and option of the body's skin by their names (char.c: the shirt and the
 // glove); pOption NULL chooses no option. Does nothing while the skin has no model.
-void SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption) {
+void SkinPart_ChooseBodySetByName(TCharacter* pChar, char* pSet, char* pVariant, char* pOption) {
     int nSet;
     int nVariant;
     int nOption;
@@ -164,7 +164,7 @@ void SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, 
 
 // Picks a variant of a part of a club skin (nClubClass: CLUBCLASS_DRIVER to CLUBCLASS_WEDGE) by their
 // name codes; a variant not found becomes variant 0. Does nothing while the body's skin has no model.
-void SkinPart_ChooseClubPartVariant(Character* pChar, int nClubClass, u64 uPart, u64 uVariant) {
+void SkinPart_ChooseClubPartVariant(TCharacter* pChar, int nClubClass, u64 uPart, u64 uVariant) {
     int nPart;
     int nVariant;
     Skin* pSkin;
@@ -186,7 +186,7 @@ void SkinPart_ChooseClubPartVariant(Character* pChar, int nClubClass, u64 uPart,
 
 // Picks a set's variant and option of a club skin by their name codes: the club's head, shaft or grip. A
 // variant or an option not found becomes the first. Does nothing while the body's skin has no model.
-void SkinPart_ChooseClubSet(Character* pChar, int nClubClass, u64 uSet, u64 uVariant, u64 uOption) {
+void SkinPart_ChooseClubSet(TCharacter* pChar, int nClubClass, u64 uSet, u64 uVariant, u64 uOption) {
     int nSet;
     int nVariant;
     Skin* pSkin;
@@ -210,7 +210,7 @@ void SkinPart_ChooseClubSet(Character* pChar, int nClubClass, u64 uSet, u64 uVar
 
 // Makes the clubs left- or right-handed: every set of the six club skins that has a "DefaultL" variant
 // gets it when bOn, else its first variant. Each keeps the option last chosen for it.
-void SkinPart_SetClubsLeftHanded(Character* pChar, u8 bOn) {
+void SkinPart_SetClubsLeftHanded(TCharacter* pChar, u8 bOn) {
     int i;
     int j;
     int nSets;
@@ -242,7 +242,7 @@ void SkinPart_SetClubsLeftHanded(Character* pChar, u8 bOn) {
 }
 
 // SkinPart_ChooseSet on the character's body skin; does nothing while the skin has no model.
-void SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption) {
+void SkinPart_ChooseBodySet(TCharacter* pChar, int nSet, int nVariant, int nOption) {
     if (pChar == NULL || pChar->pSkin == NULL) return;
     if (pChar->pSkin->pModel != NULL) {
         SkinPart_ChooseSet(pChar->pSkin, nSet, nVariant, nOption);

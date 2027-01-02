@@ -571,7 +571,7 @@ static void SpeedGolf_CountdownInit(int nPlayer) {
         GUI_ShowTogglePlayer2UI(1);
     }
     SpeedGolf_SendMessage19(gPlayers[nPlayer].nUISlot, 1);
-    fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+    GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
     GUI_ToggleTargetInfo(gPlayers[nPlayer].nUISlot, 0);
     gPlayers[nPlayer].nSGFlags &= ~(0x100000 | PLAYER_SG_RUNNING);
     SpeedGolf_ShowPoints(gPlayers[nPlayer].nUISlot, gPlayers[nPlayer].nSGPoints, 1);
@@ -944,7 +944,7 @@ static void SpeedGolf_ReadSticks(int nPlayer) {
 
 // A human player's controls each frame of the run (SpeedGolf_RunUpdate), until both players have
 // finished the hole (SpeedGolfPoints_HoleFinished): the sticks (SpeedGolf_ReadSticks); the
-// INPUT_PLACE_BALL_ buttons trigger events 0x16 to 0x19 (EVENT_Trigger). The run tips
+// INPUT_PLACE_BALL_ buttons trigger the kEventID_PlaceBall events. The run tips
 // (SpeedGolf_ShowRunTip): with nSGFlags bit 21 (the first hole) tip 1 at once unless the stick is
 // already moving; with bit 22 or 23, tip 2 or 3 as soon as the stick moves, shown for 239 frames
 // (bit 24); otherwise tip 1 comes back after 179 frames without the stick and goes when it moves.
@@ -957,16 +957,16 @@ static void SpeedGolf_UpdateHumanRun(int nPlayer) {
     if (!SpeedGolfPoints_HoleFinished(nPlayer, 1)) {
         SpeedGolf_ReadSticks(nPlayer);
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x16, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateLeft, 0, -1);
         } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
                    & Input_uiMap(INPUT_PLACE_BALL_RIGHT, 1)) {
-            EVENT_Trigger(nPlayer, 0x17, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateRight, 0, -1);
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x18, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetForward, 0, -1);
         } else if (Input_ReadControlPad(gPlayers[nPlayer].Controller)
                    & Input_uiMap(INPUT_PLACE_BALL_BACK, 1)) {
-            EVENT_Trigger(nPlayer, 0x19, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetBack, 0, -1);
         }
         if (gPlayers[nPlayer].nSGFlags & 0x200000) {
             gPlayers[nPlayer].nSGFlags &= ~0x200000;

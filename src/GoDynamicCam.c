@@ -618,7 +618,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
             scaleAmount = origToNewPosLength * (1.0f - (maxLag - origToNewPosLength) / maxLag);
             scaleAmount = scaleAmount * scaleAmount;
         }
-        Vec3_Scale(scaleAmount, origToNewPosNormalized, origToNewPos);
+        LLMath_Scale3(scaleAmount, origToNewPosNormalized, origToNewPos);
         LLMath_Add3(origPosition, origToNewPos, position);
     }
 }
@@ -848,7 +848,7 @@ static void DynamicCam_TrackOffset(CamShot* link, int ePlayerID, CameraScriptSet
                     scaleAmount = gpCamTuning->fTrackOffsetStartScale - scaleAmount
                             * (gpCamTuning->fTrackOffsetStartScale - gpCamTuning->fTrackOffsetEndScale);
                 }
-                Vec3_Scale(scaleAmount, curToNewPosition, curToNewPosition);
+                LLMath_Scale3(scaleAmount, curToNewPosition, curToNewPosition);
                 LLMath_Add3(curToNewPosition, origCamPos, position);
             }
         } else {
@@ -989,11 +989,11 @@ static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, Camera
     }
     angleDiffInRad = acosf(LLMath_DotProduct3(ballToOldPosNorm, ballToNewPosNorm));
     rotationScaleAmount = angleDiffInRad * rotationScaleAmount;
-    vec4flt_CrossProduct(ballToOldPosNorm, ballToNewPosNorm, rotAxis);
+    LLMath_CrossProduct3W0(ballToOldPosNorm, ballToNewPosNorm, rotAxis);
     if (rotAxis[0] != 0.0f || rotAxis[1] != 0.0f || rotAxis[2] != 0.0f) {
         LLMath_Normalize3(rotAxis, rotAxis);
     }
-    Vec3_Scale(rotationScaleAmount, rotAxis, rotAxis);
+    LLMath_Scale3(rotationScaleAmount, rotAxis, rotAxis);
     Quat_BuildFromVector(rotAxis, rotationQuat);
     ballToOldPosNorm[3] = 0.0f;
     Quat_RotateVector(rotationQuat, ballToOldPosNorm, ballToRotPos);
@@ -1004,7 +1004,7 @@ static void DynamicCam_TrackBallVelocityLag(CamShot* link, int ePlayerID, Camera
         ballToRotPosNorm[1] = 0.0f;
         ballToRotPosNorm[2] = 0.0f;
     }
-    Vec3_Scale(oldDistance + diffLength, ballToRotPosNorm, ballToRotPos);
+    LLMath_Scale3(oldDistance + diffLength, ballToRotPosNorm, ballToRotPos);
     LLMath_Add3(ballLocation, ballToRotPos, position);
 }
 
@@ -1097,7 +1097,7 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_RANKL, rightFootPos);
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_LANKL, leftFootPos);
         LLMath_Add3(rightFootPos, leftFootPos, footCenterPos);
-        Vec3_Scale(0.5f, footCenterPos, footCenterPos);
+        LLMath_Scale3(0.5f, footCenterPos, footCenterPos);
         vec4flt_Copy3(footCenterPos, position);
         break;
     case CAMPOINT_GOLFER_HEAD:
@@ -1464,7 +1464,7 @@ static u8 DynamicCamSearchForPairedSequence(char* animName, CameraSequence_t** p
 }
 
 // The sequence or shot paired with the golfer's animation (DynamicCamSearchForPairedSequence): with
-// checkReaction the clip in Character.pReactionClip when there is one, else the clip he is playing
+// checkReaction the clip in TCharacter.pReactionClip when there is one, else the clip he is playing
 // (pCurClip). While the GameBreaker letterbox is up (GameEffects_IsLetterboxOn) the name with "LB" in
 // front is tried first. 1 when one is found; *pSequence and *pLink are cleared first, and a NULL out
 // pointer gives 0.
@@ -1825,7 +1825,7 @@ static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* se
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_RANKL, rightFootPos);
         Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_LANKL, leftFootPos);
         LLMath_Add3(rightFootPos, leftFootPos, footCenterPos);
-        Vec3_Scale(0.5f, footCenterPos, footCenterPos);
+        LLMath_Scale3(0.5f, footCenterPos, footCenterPos);
         position[1] = footCenterPos[1];
         break;
     case CAMHEIGHT_GOLFER_WAIST:
@@ -1866,7 +1866,7 @@ static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* se
     }
     for (i = 0; i < iBallUpdatesThisFrame; i++) {
         LLMath_Subtract3(smoothBallPos, settings->vLastBallPos, oldToNewBall);
-        Vec3_Scale((f32)(i + 1) / (f32)iBallUpdatesThisFrame, oldToNewBall, oldToNewBall);
+        LLMath_Scale3((f32)(i + 1) / (f32)iBallUpdatesThisFrame, oldToNewBall, oldToNewBall);
         LLMath_Add3(settings->vLastBallPos, oldToNewBall, ballPosition);
         position[1] = ballPosition[1];
         position[1] += link->fHeightOffset;
@@ -1931,11 +1931,11 @@ static void DynamicCam_ClampBallVelocity(f32* ballVelocity, f32* camPos, f32* ba
         LLMath_Normalize3(ballVelocity2D, ballVelocity2D);
     }
     if (fabsf(acosf(LLMath_DotProduct3(ballVelocity2D, ballVelocity))) > gpCamTuning->fMaxFlightTilt) {
-        vec4flt_CrossProduct(ballVelocity, ballVelocity2D, rotationAxis);
+        LLMath_CrossProduct3W0(ballVelocity, ballVelocity2D, rotationAxis);
         if (0.0f != rotationAxis[0] || 0.0f != rotationAxis[1] || 0.0f != rotationAxis[2]) {
             LLMath_Normalize3(rotationAxis, rotationAxis);
         }
-        Vec3_Scale(gpCamTuning->fMaxFlightTilt, rotationAxis, rotationAxis);
+        LLMath_Scale3(gpCamTuning->fMaxFlightTilt, rotationAxis, rotationAxis);
         Quat_BuildFromVector(rotationAxis, rotationQuat);
         ballVelocity2D[3] = 0.0f;
         Quat_RotateVector(rotationQuat, ballVelocity2D, ballVelocity);

@@ -404,11 +404,11 @@ void StreamManagerIngame_SetupSacFiles(void) {
     int nPlayer;
 
     StreamManagerIngame_ClearStreamFileNames();
-    if (Skalib_HasOverlays(ANIM_SLOT_MALE) != 0) {
+    if (SKALIB_HasOverlays(ANIM_SLOT_MALE) != 0) {
         StreamManagerIngame_AddStreamFileName(gszStreamMaleSacFile, StreamManagerGlobals_BeginStreamCallback,
                                               StreamManagerGlobals_EndStreamCallback);
     }
-    if (Skalib_HasOverlays(ANIM_SLOT_FEMALE) != 0) {
+    if (SKALIB_HasOverlays(ANIM_SLOT_FEMALE) != 0) {
         StreamManagerIngame_AddStreamFileName(gszStreamFemaleSacFile,
                                               StreamManagerGlobals_BeginStreamCallback,
                                               StreamManagerGlobals_EndStreamCallback);

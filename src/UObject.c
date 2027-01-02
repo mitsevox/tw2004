@@ -101,7 +101,7 @@ static void Object_Render(TObject* pObj) {
 
     nLod = Object_GetLod(pObj);
     pMesh = pObj->pModel->apLod[nLod];
-    fFov = Camera_GetCurrentLens()->fFov;
+    fFov = RC_spGetCurrentRenderCtxCamera()->fFov;
     fMax = 0.75f * fFov * VM_fGetViewportHeightOverWidth(RC_spGetCurrentRenderCtxViewport());
     RC_vSetCurrentRenderCtxTransformationMatrix(pObj->mObjToWorld);
     fView = fFov <= fMax ? fFov : fMax;

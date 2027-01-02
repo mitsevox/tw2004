@@ -159,17 +159,17 @@ LAYOUT_ASSERT(GolferData_t, 0x140);
 // stack by GOLFERSTATE_Push/Pop/Switch/Set.
 typedef enum GolferState {
     GS_NONE                = 0,
-    GS_PRE_SHOT            = 1,     // walking up and addressing the ball
+    GS_PRE_SHOT            = 1,     // the pre-shot routine; the ball may be dropped or teed up
     GS_SHOT_SETUP          = 2,     // a CPU thinks here; a human goes straight to GS_SWING
     GS_ZOOM                = 3,     // zoom-to-aim camera
     GS_ELEVATOR            = 4,     // elevator (raised) camera
-    GS_GREEN               = 5,     // green camera
-    GS_GREEN_WATCH_ROLL    = 6,     // the putt preview
+    GS_GREEN               = 5,     // the green camera; nothing starts it
+    GS_GREEN_WATCH_ROLL    = 6,     // the putt preview; nothing starts it
     GS_GREEN_REVERSE_PUTT  = 7,     // reverse-putt camera
-    GS_KNEE_CAM            = 8,     // CAMMODE_KNEE, popped once its button is released
-    GS_GREEN_MORPH         = 9,     // the putt-line view
-    GS_SWING               = 10,    // over the ball with the HUD: the stick swing
-    GS_REPLAY_SWING        = 11,    // the swing animation playing out to impact
+    GS_KNEE_CAM            = 8,     // the knee-high camera; nothing starts it
+    GS_GREEN_MORPH         = 9,     // the putt-line view; nothing starts it
+    GS_SWING               = 10,    // over the ball, and the swing up to the hit
+    GS_REPLAY_SWING        = 11,    // the swing shown again up to the hit
     GS_SIMULATE            = 12,    // ball in flight
     GS_IN_THE_HOLE         = 13,
     GS_SHOW_YARDAGE        = 14,    // ball at rest, not holed
@@ -431,8 +431,8 @@ typedef struct Player {
     f32  ballRot[4];            // 0xB4C  a quaternion, identity at setup
     Ball estimatedBall;         // 0xB5C  a copy of the ball: as it lay before the shot, then the look-ahead
                                 //        copy launched with it (STATEFUNC_SimulateInit)
-    Character* pCharacterAnim;  // 0xC18  the golfer on screen
-    f32  timer;                 // 0xC1C  seconds a CPU has spent in state 2
+    TCharacter* pCharacterAnim;  // 0xC18  the golfer on screen
+    f32  timer;                 // 0xC1C  seconds a CPU has spent in GS_SHOT_SETUP
     f32  delayTime;             // 0xC20  seconds in the swing state without a button or a swing; starts again
                                 //        at 10
     s32  driveDist;             // 0xC24  added to GM_Pga_StatCounts.totalDriveDistance at the end of a hole
@@ -1006,7 +1006,8 @@ typedef struct GameState {
     u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)
-    u8   bAIPreshotSetup;       // 0x276  re-plan the shot as the swing begins
+    u8   bAIPreshotSetup;       // 0x276  the game plans each shot (STATEFUNC_PreShotInit) and sets
+                                //        up its aim marker (STATEFUNC_ShotSetupInit)
     u8   bCharacterPreshotReset; // 0x277  the golfer is reset before the shot (stateFunc.c)
     u8   bGimmesAllowed;        // 0x278  this mode allows gimmes
     u8   bAllowHoleRestart;     // 0x279  the hole may be restarted (GM_RestartHole)
@@ -1039,7 +1040,7 @@ typedef struct GameState {
     u8   unk28F;
     s32  nPreShotAnimationsMode;    // 0x290  GM_AllowAnimationsTypes_t: the golfer's pre-shot
                                 //        animation (GM_DoPreshotAnimation); not GM_ANIMS_OFF: the shot
-                                //        setup starts animation 2, and a CPU's uses
+                                //        setup starts CHARANIM_STAND, and a CPU's uses
                                 //        CAMMODE_SHOT_SETUP
                                 //        (STATEFUNC_ShotSetupInit)
     s32  nPostShotAnimationsMode;   // 0x294  GM_AllowAnimationsTypes_t: the golfer's reaction after

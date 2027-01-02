@@ -158,7 +158,7 @@ static void BreakLine_Render(int viewport) {
                     LLMath_Normalize3(ballVec, ballVec);
                 }
                 angle = acosf(LLMath_DotProduct3(ballVec, idVec));
-                vec4flt_CrossProduct(ballVec, idVec, dirVec);
+                LLMath_CrossProduct3W0(ballVec, idVec, dirVec);
                 angle = angle * (dirVec[1] < 0.0f ? -1.0f : 1.0f);
                 sinp = sinf(angle);
                 cosp = cosf(angle);
@@ -389,7 +389,7 @@ void BreakLine_GetCaddyTipInfo(int viewport, f32* pForwardBack, f32* pRightLeft)
     }
     fbDist = dotProd * ballToPerfectDist;
     lrDist = ballToPerfectDist * sinf(acosf(dotProd));
-    vec4flt_CrossProduct(cupVec, perfectVec, crossProd);
+    LLMath_CrossProduct3W0(cupVec, perfectVec, crossProd);
     fbDist = fbDist - ballToCupDist;
     if (crossProd[1] < 0.0f) {
         fSign = 1.0f;
