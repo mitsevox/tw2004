@@ -2116,7 +2116,7 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pView, int nPlayer) 
             || ((pView->script.pShot == NULL || pView->script.fCamTime > pView->script.pShot->fLength)
                 && (pView->script.pNextShot == NULL || pView->pSwingShot != pView->script.pShot)))) {
         if (gSession.bReplay || PLR_IsAIPlayer(nPlayer)) {
-            if (gPlayers[nPlayer].club == 25) {
+            if (gPlayers[nPlayer].club == CLUB_PUTTER_e) {
                 pShot = StaticCam_ChooseScript(nPlayer, STATICCAM_EVENT_PUTT, 0, pView->script.pShot);
             } else if (gPlayers[nPlayer].ball.nState == 2) {
                 if (gPlayers[nPlayer].ball.nCollideCount > 0) {

@@ -1268,14 +1268,16 @@ void     CamScript_RunFlybyCamera(int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                   CameraScriptSettings_t* settings, CameraChainLink* linkStorage,
                                   u8 forceReset, f32 timeStep);
 void     CamScript_Fade(CameraScriptSettings_t* settings, f32 timeStep);
-void     CameraScript_RecordCurrentCam(CameraChainLink* pShot, f32* pCam, f32* pSub, int nPlayer,
-                                       CameraScriptSettings_t* pScript, u8 bView1);
-void     CameraScript_InterpToNewScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer,
-                                        f32* pCam, f32* pSub, int nInterpType, f32 fInterpTime, f32 fMaxSpeed,
-                                        int nTimeTrigger, f32 fTimeTriggerTime);
-u8       CameraScript_SnapToScript(CameraScriptSettings_t* pScript, CameraChainLink* pShot);
-void     CameraScript_LagAimMarker(int nPlayer, f32* pSub, f32* pCam, CameraChainLink* pShot, u8 bClose,
-                                   u8 bLimit, f32 fRate, f32 fMinDist, f32 fYShare);
+void     CameraScript_RecordCurrentCam(CameraChainLink* link, f32* origin, f32* lookat, int ePlayerID,
+                                       CameraScriptSettings_t* settings, u8 PIP);
+void     CameraScript_InterpToNewScript(CameraScriptSettings_t* settings, CameraChainLink* newLink,
+                                        int ePlayerID, f32* cameraOrigin, f32* lookAt, int interpType,
+                                        f32 interpTime, f32 maxSpeed, int timeTrigger,
+                                        f32 timeTriggerTime);
+u8       CameraScript_SnapToScript(CameraScriptSettings_t* settings, CameraChainLink* link);
+void     CameraScript_LagAimMarker(int ePlayerID, f32* lookAt, f32* position, CameraChainLink* script,
+                                   u8 adjustForHeight, u8 keepFlat, f32 lagAmount,
+                                   f32 distFromCamKeepFlat, f32 heightLagAmount);
 void     CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut, f32* pCam, int nPlayer,
                                          CameraChainLink* pShot, f32* pSub, f32* pHeight);
 void     CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32* pSub, int nPlayer,
@@ -1283,7 +1285,7 @@ void     CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, 
 // how far the ball's flight has run
 f32      CamScript_EstimateBallFlightPercent(int nPlayer, CameraScriptSettings_t* pScript);
 u8       CamScript_SkipLookBackCam(CameraScriptSettings_t* pScript, CameraChainLink* pShot, int nPlayer);
-void     CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPlayer);
+void     CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int ePlayerID);
 u8       CameraScript_IsDefaultSwingCam(CameraChainLink* pShot, int nPlayer, f32* pCam);
 // Keep pNew above the ground (by fClearance); the out values are optional (NULL): pbFound any
 // ground under pNew, pfGround the ground height used, pbRaised pNew was raised.
