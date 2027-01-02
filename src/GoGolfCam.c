@@ -2682,8 +2682,8 @@ void GolfCamera_InitGolferBoneCamera(View* pView, int nPlayer) {
     CameraController_StartScriptOfKind(pView, nPlayer, CAMSTATE_ANY_SECOND_VIEW);
 }
 
-// The golfer bone camera's tick: the camera 0.5 out along the golfer's bone 10's z axis and 0.1 up its
-// y axis, looking at the bone (0.1 up its y axis); the view's vSide is the bone's x axis, negated. The
+// The golfer bone camera's tick: the camera 0.5 out along the z axis of the golfer's SKEL_BONE_HEAD and 0.1
+// up its y axis, looking at the bone (0.1 up its y axis); the view's vSide is the bone's x axis, negated. The
 // script is not run.
 void GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer) {
     f32* pCam;

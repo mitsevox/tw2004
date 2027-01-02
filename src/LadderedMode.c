@@ -25,7 +25,7 @@ typedef struct LadderEvent {
     s32 nCourse;                // 0x08
     s32 nTeeSet;                // 0x0C
     s32 nPins;                  // 0x10  the pin set plus 1 (0: no change)
-    s32 nHoles;                 // 0x14  the hole set: 1 all, 2 the front nine, 3 the back nine
+    s32 nHoles;                 // 0x14  GM_HoleSelectType_t: all or a nine
     s32 nChallenge;             // 0x18  the Play Now challenge plus 1 (0: a match)
     s32 bNotPlayedHere;         // 0x1C  neither a match nor a challenge
     s32 nReward;                // 0x20  the reward it unlocks plus 1 (0: none)
@@ -95,7 +95,7 @@ int GameMode4_GetEventCourse(int nEvent) {
     return gLadderEvents[nEvent].nCourse;
 }
 
-// The event's hole set, as GM_SelectHoleSet takes it.
+// The event's holes, a GM_HoleSelectType_t.
 int GameMode4_GetEventHoles(int nEvent) {
     return gLadderEvents[nEvent].nHoles;
 }

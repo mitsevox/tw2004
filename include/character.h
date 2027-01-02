@@ -205,10 +205,10 @@ typedef struct TSkeleton {
     u32       aPosUpdateBits[4]; // 0x024  }   position only where the second is, then sets them all
     BonePose* pPoses;           // 0x034  one per bone; freed with the model
     TIKSkeleton* pIKSkeleton;   // 0x038
-    u8        aBone[SKEL_NUM_BONE_IDS];   // 0x03C  each bone id's index
+    u8        aBoneIndex[SKEL_NUM_BONE_IDS]; // 0x03C  each bone id's index
                                 //        (SKEL_GetBoneIDIndex), or SKEL_NO_BONE;
                                 //        SKEL_GenerateBoneLookupTable fills it in by name
-    u8        aBone2[SKEL_NUM_BONE_IDS];  // 0x095  by bone index, the index SKEL_GetBoneIDSwapIfLefty
+    u8        aSwapIndex[SKEL_NUM_BONE_IDS]; // 0x095  by bone index, the index SKEL_GetBoneIDSwapIfLefty
                                 //        gives while bLeftHanded is set
                                 //        (SKEL_GenerateLeftHandedTable: itself, or the other bone
                                 //        of a pair)
@@ -229,13 +229,14 @@ typedef struct TSkeleton {
                                 //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
     f32       qLeftShoulderRest[4]; // 0x750  }
-    void*     pSkinPoses;       // 0x760  the skin's bone poses, only tested: SKEL_UpdateSkinningMatrix does
+    BonePose* pSkinPoses;       // 0x760  the skin's bone poses, only tested: SKEL_UpdateSkinningMatrix does
                                 //        nothing unless this and the next two are set
     f32     (*pWorld2Bone)[4][4]; // 0x764  the default world-to-bone matrices
     f32     (*pSkinMatrices)[4][4]; // 0x768  a matrix per bone, made from pWorld2Bone
                                     //        (SKEL_UpdateSkinningMatrix)
-    s32       nSkinMatrices;    // 0x76C
+    s32       nSkinMatrices;    // 0x76C  the matrices in pSkinMatrices
 } TSkeleton;
+LAYOUT_ASSERT(TSkeleton, 0x770);
 
 // ---- bones that swing on their own (DynChain.c) ----------------------------------------------
 
@@ -465,7 +466,7 @@ LAYOUT_ASSERT(TSkeletonAnimation, 0x100);
 // TSkeletonAnimation.uFlags bits.
 #define SKA_HAS_SWING_PROFILE  2        // a swing profile follows its tags
 #define SKA_IN_ARAM            4        // its frames, ranges and keys are in ARAM
-#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from the root
+#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from SKEL_BONE_ORIGIN
                                         // (Character_UpdateClubAttachment)
 
 // Which angles a bone's frames hold, for the two bits a bone has in p8BitAxes and p16BitAxes.
@@ -885,7 +886,8 @@ typedef struct Character {
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
     void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
     void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)
-    struct Skin* apSkins[7];    // 0x0C0  its skins: the body's, then its attachments' (Character_GolferStreamCallbackIG)
+    struct Skin* apSkins[1 + CLUBCLASS_NUM];    // 0x0C0  its skins: the body's, then its clubs'
+                                //        (Character_GolferStreamCallbackIG)
     s32   nSkins;               // 0x0DC
     u8    bTexLoaded;           // 0x0E0  its textures are in: set by Character_EndLoadTexturesCallbackIG,
                                 //        cleared by CharacterTex_ReleasePoolEntries
@@ -938,10 +940,10 @@ typedef struct Character {
     s32   nClubHeadBone;        // 0x16A0  SKEL_BONE_CLUBHEAD's index (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
     s32   nWristBone;           // 0x16A8  SKEL_BONE_RWRST's index (the left wrist's for a left-hander): the
-                                //         grip bone's parent without CHARACTER_CLUB_ON_ROOT
+                                //         grip bone's parent without CHARACTER_CLUB_ON_ORIGIN
                                 //         (Character_UpdateClubAttachment)
-    f32   qGripFromRoot[4];     // 0x16AC  } the grip bone's rotation and offset from the root while
-    f32   vGripFromRoot[4];     // 0x16BC  } CHARACTER_CLUB_ON_ROOT is set (Character_UpdateClubAttachment)
+    f32   qGripFromOrigin[4];   // 0x16AC  } the grip bone's rotation and offset from SKEL_BONE_ORIGIN while
+    f32   vGripFromOrigin[4];   // 0x16BC  } CHARACTER_CLUB_ON_ORIGIN is set (Character_UpdateClubAttachment)
     s32   nClub;                // 0x16CC  the club (Character_SelectGameClub)
     s32   nShotKind;            // 0x16D0  the player's shot kind (Character_SelectGameShotType)
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
@@ -996,7 +998,7 @@ typedef struct Character {
                                                 // textures, and the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
 #define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
-#define CHARACTER_CLUB_ON_ROOT          0x4000  // the club hangs from the model's first bone, placed by the
+#define CHARACTER_CLUB_ON_ORIGIN        0x4000  // the club hangs from the model's first bone, placed by the
                                                 // clip, not from the wrist (Character_UpdateClubAttachment)
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
@@ -1029,7 +1031,8 @@ extern char gClubGripVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
 // Skeleton.c
 extern f32 gSkelIdentityQuat[4];             // the identity rotation (quaternion), set by SKEL_InitModule
 extern u8  gSkelIKEnabled;                // the swing IK may run (SKEL_EnableIK)
-extern u8  gSkelLeftHandedPairs[42][2];         // pairs of standard bones (SKEL_GenerateLeftHandedTable reads the first 41)
+#define SKEL_NUM_LEFT_HANDED_PAIRS  41
+extern u8  gSkelLeftHandedPairs[SKEL_NUM_LEFT_HANDED_PAIRS][2]; // each arm, hand and leg bone with its partner
 
 // AnimStream.c: the animation groups it streams clips for (groups 1 and 5, the reactions), and the
 // index each has in its tables.
@@ -1141,33 +1144,33 @@ void  SKEL_TranslateIKChainY(TSkeleton* pSkeleton, TIKChain* pChain, f32 fMoveY)
 void  SKEL_SetExtraRightShoulderRotation(TSkeleton* pSkeleton, f32* rot);   // rot a quaternion
 void  SKEL_RelaxIK(TIKSkeleton* pIKSkeleton);
 void  SKEL_TransitionIK(TIKSkeleton* pIKSkeleton, u8 relax, f32 relaxTime);
-void  SKEL_ResetBoneScales(TSkeleton* pModel);
+void  SKEL_ResetBoneScales(TSkeleton* pSkeleton);
 #define SKEL_SCALE_X  1     // SKEL_ScaleBone's uAxes
 #define SKEL_SCALE_Z  2
 #define SKEL_SCALE_Y  4
-void  SKEL_ScaleBone(TSkeleton* pModel, int nBone, u32 uAxes, f32 fScale);
+void  SKEL_ScaleBone(TSkeleton* pSkeleton, int nBone, u32 uAxes, f32 fScale);
 void  SKEL_InitModule(void);
 void  SKEL_CloseModule(void);
-void  SKEL_Free(TSkeleton* pModel);
-int   SKEL_GetBoneIDFromNameID(TSkeleton* pModel, u64 uId);
-void  SKEL_UpdateDynChain(TSkeleton* pModel, struct DynChain* pChain, f32 fDelta);
-void  SKEL_SetSkinBonePoses(TSkeleton* pModel, void* p);
-void  SKEL_SetSkinningMatrices(TSkeleton* pModel, f32 (*pMatrices)[4][4], s32 nMatrices);
-void  SKEL_SetDefaultWorld2BoneMatrices(TSkeleton* pModel, f32 (*pMatrices)[4][4]);
-void  SKEL_UpdateSkinningMatrix(TSkeleton* pModel, f32 (*pMtx)[4], int nBone);
-void  SKEL_UpdateAllSkinningMatrices(TSkeleton* pModel);
+void  SKEL_Free(TSkeleton* pSkeleton);
+int   SKEL_GetBoneIDFromNameID(TSkeleton* pSkeleton, u64 boneName);
+void  SKEL_UpdateDynChain(TSkeleton* pSkeleton, struct DynChain* pChain, f32 fDelta);
+void  SKEL_SetSkinBonePoses(TSkeleton* pSkeleton, BonePose* pPoses);
+void  SKEL_SetSkinningMatrices(TSkeleton* pSkeleton, f32 (*pMatrices)[4][4], s32 nMatrices);
+void  SKEL_SetDefaultWorld2BoneMatrices(TSkeleton* pSkel, f32 (*pMat)[4][4]);
+void  SKEL_UpdateSkinningMatrix(TSkeleton* pSkeleton, f32 (*bone2World)[4], int index);
+void  SKEL_UpdateAllSkinningMatrices(TSkeleton* pSkeleton);
 void       SKEL_EnableIK(u8 enable);
 void       SKEL_PreTransformIKSkeleton(TSkeleton* pSkeleton);
 void       SKEL_PostTransformIKSkeleton(Character* pChar);
 f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bResetPos);
-TSkeleton* SKEL_LoadFromMem(u8* pData, s8 nExtra, TIKInit* pIKInit, int bLeftHanded);
-void       SKEL_TransformBones(TSkeleton* pModel, u32* aBoneBits);  // poses the bones set in it
-void       SKEL_UpdateState(TSkeleton* pModel, TSkeletonState* pPose, u8 bTransform);
-void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
-                           TSkeletonState* pOut, f32 fT);
-void       SKEL_InitHalfJoints(TSkeleton* pModel, TSkeletonState* pPose);
-void       vec4flt_Zero(f32* pVec);
-void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
+TSkeleton* SKEL_LoadFromMem(u8* pData, s8 numExtraBones, TIKInit* pIKInit, int leftHanded);
+void       SKEL_TransformBones(TSkeleton* pSkeleton, u32* changed);  // poses the bones set in changed
+void       SKEL_UpdateState(TSkeleton* pSkeleton, TSkeletonState* pSkeletonState, u8 bTransform);
+void       SKEL_BlendPoses(int nFirstBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
+                           TSkeletonState* pOut, f32 fWeight);
+void       SKEL_InitHalfJoints(TSkeleton* pSkeleton, TSkeletonState* pSkeletonState);
+void       vec4flt_Zero(f32* vec);
+void       BitArray_CopyArray(u32* sourceArray, u32* destArray, u32 numBits);
 int   Character_IsTagValid(const Character* pCharacter, u64 tag);  // its clip's tag is set (GoDynObj.c)
 // char_state.c: the golfer's animation states.
 void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);

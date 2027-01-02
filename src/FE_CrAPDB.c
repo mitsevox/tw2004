@@ -1599,7 +1599,7 @@ static int FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins) {
         apSkins[3] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
         apSkins[4] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
         apSkins[5] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
-        return 6;
+        return CLUBCLASS_NUM;
     }
     if (stricmp(szCategory, "drivers") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];

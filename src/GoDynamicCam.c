@@ -442,8 +442,8 @@ void DynamicCam_DeInit(void) {
 // (CameraDynamicTracking_e; timeStep only for the lagging ball-flight camera), then keeps it between the
 // shot's least and most height over the ground:
 // - The ground: on a shot's first frame (CameraScript_SnapToScript) it is measured under the camera
-//   and kept in settings->fGroundHeight (the course's floor when there is none); on course 12's hole
-//   10, within 40 of the player's tee, the lowest ground there (Ter_GetLowestGroundHeight), else
+//   and kept in settings->fGroundHeight (the course's floor when there is none); on The Highlands'
+//   11th hole, within 40 of the player's tee, the lowest ground there (Ter_GetLowestGroundHeight), else
 //   CamScript_GuessBestPlayableHeight, for a ball-flight shot that is neither a swing camera nor
 //   looks at the golfer at least the lower of the pin and the tee. The next shot and later frames
 //   take fGroundHeight. Without course data it is 0, or in the front end (game type 3) the shot's
@@ -507,7 +507,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
     pTerrainGameData = Ter_GetTGD();
     if (pTerrainGameData != NULL) {
         if (CameraScript_SnapToScript(settings, link) && link != settings->pNextShot) {
-            if (Game_GetCourse() == 12 && Game_GetCurHoleNum() == 10) {
+            if (Game_GetCourse() == COURSE_THE_HIGHLANDS && Game_GetCurHoleNum() == 10) {
                 LLMath_Subtract3(&pTerrainGameData->tee[gSession.nTeeSet[ePlayerID]].x, position, vTeeOffset);
                 vTeeOffset[1] = 0.0f;
                 if ((f32)Math_Sqrt(LLMath_LengthSquared3(vTeeOffset)) < 40.0f) {
@@ -2009,10 +2009,10 @@ static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, 
     }
 }
 
-// The shot's highest height maxHeight, times 10 on three holes: course 9's hole 12 and Black Rock
-// Cove's holes 13 and 15 (Game_GetCourse, Game_GetCurHoleNum).
+// The shot's highest height maxHeight, times 10 on three holes: The Predator's 13th and Black Rock
+// Cove's 14th and 16th.
 static f32 DynamicCam_fAdjustMaxHeightByHole(f32 maxHeight) {
-    if (Game_GetCourse() == 9 && Game_GetCurHoleNum() == 12) {
+    if (Game_GetCourse() == COURSE_THE_PREDATOR && Game_GetCurHoleNum() == 12) {
         return 10.0f * maxHeight;
     }
     if (Game_GetCourse() == COURSE_BLACK_ROCK_COVE

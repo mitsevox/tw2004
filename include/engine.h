@@ -243,7 +243,7 @@ void Misc_CloseModule(void);            // drops the kept normal value (Misc_Ran
 f32  Misc_RandFuncg(eRandomType type);
 f32  Misc_RandFuncf(eRandomType type);  // a float in [0, 1)
 
-f32  Math_Sqrtf(f32 x);                // square root (Skeleton.c); x itself when x <= 0
+f32  sqrtf(f32 x);                     // square root (Skeleton.c); x itself when x <= 0
 f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
 f32  Math_Floor(f32 x);                // floor, as a float (GoTerrain.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)
@@ -1944,9 +1944,10 @@ LAYOUT_ASSERT(PADStatus, 0xC);
 
 #define INPUT_NUM_PADS 4          // the controller ports
 
+#define INPUT_STICK_CENTER 0x80   // a stick axis at rest (Controller_StickInfo)
+
 // A pad's sticks and triggers rescaled to 0-255 with a dead zone of 15 (Input_vUpdate). A stick's y
 // grows as it is pulled back.
-#define INPUT_STICK_CENTER 0x80   // a stick axis at rest
 typedef struct Controller_StickInfo {
     u8  nSubStickX;               // 0x00  the C stick
     u8  nSubStickY;               // 0x01
@@ -2106,6 +2107,7 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    kEventID_EndGame = 5,           // the round is over
     kEventID_PracticeSwing = 9,     // a backswing is called off (Swing.c)
     kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
     kEventID_Idle = 26,             // once a second of game time, from the main loop

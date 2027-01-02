@@ -1083,7 +1083,7 @@ config.libs = [
             Object(Matching, "GameHoleContests.c"),
             Object(Matching, "GameMode.c"),
             Object(Matching, "GameEffects.c"),
-            Object(Matching, "GameRound.c"),
+            Object(Matching, "GameModeCore.c"),
             Object(Matching, "GameUI.c"),
             Object(Matching, "GameMessages.c"),
             Object(Matching, "SpudUI.c"),

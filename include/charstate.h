@@ -191,7 +191,7 @@ typedef struct SkinSetOption {
                                 //       (LLDynTex.c recolors the texture with it; the CrAP
                                 //       screen reads its rows as RGB colors, 0..1);
                                 //       SkinPart_GetSetOptionRecolor gives its address
-    s32  nRecolorMode;          // 0x2C  how LLDynTex.c applies it
+    s32  nRecolorMode;          // 0x2C  how LLDynTex.c applies it (DynTexRecolorMode)
 } SkinSetOption;
 LAYOUT_ASSERT(SkinSetOption, 0x30);
 
@@ -212,10 +212,11 @@ LAYOUT_ASSERT(SkinBlock, 0x50);
 
 // A skin's description (SkinModel.pDesc), as loaded from its file.
 typedef struct SkinDesc {
-    s32  nVersion;              // 0x000  8
-    s32  nMinorVersion;         // 0x004  0: its material entries have the old layout
+    s32  nVersion;              // 0x000  SKINDESC_VERSION
+    s32  nMinorVersion;         // 0x004  SKINDESC_MINOR_VERSION; 0: its material entries have
+                                //        the old layout
     s32  nSize;                 // 0x008  a burnt one's size, in bytes (HwsBurn_BuildDesc)
-    u32  uFlags;                // 0x00C  bit 1: its offsets are pointers now
+    u32  uFlags;                // 0x00C  SKINDESC_FIXED_UP
     s32  nMaterials;            // 0x010  entries in pMaterialEntries and pMaterials
     SkinMaterialEntry* pMaterialEntries;    // 0x014
     SkinMaterial* pMaterials;   // 0x018  HwsMaterial_Create allocates them when NULL
@@ -264,6 +265,12 @@ typedef struct SkinDesc {
     u8   unkBC[0x120 - 0xBC];
 } SkinDesc;
 LAYOUT_ASSERT(SkinDesc, 0x120);
+
+#define SKINDESC_VERSION        8
+#define SKINDESC_MINOR_VERSION  1
+
+// SkinDesc.uFlags bits.
+#define SKINDESC_FIXED_UP  1        // its offsets are pointers now (SkinPart_FixupDesc)
 
 // A channel of the skin's matrices (SKINCHANNEL_MATRICES): SKN_SetChannelMatrices makes it stand for them
 // each frame.
@@ -362,9 +369,10 @@ typedef struct SkinMorphWork {
 } SkinMorphWork;
 LAYOUT_ASSERT(SkinMorphWork, 0x1023C);
 
-// The four copies a skin keeps of its choices (Skin.aParts, Skin.aSets). A new choice goes into all four
-// at once or, with SkinPart_SetChangeAllCopies off (the front end, but for a golfer just streamed in),
-// into the newest only, from which char.c passes it down copy by copy as its textures load.
+// The four copies a skin keeps of its choices (Skin.aParts, Skin.aSets). A part or set picked goes into all
+// four at once or, with SkinPart_SetChangeAllCopies off (the front end, but for a golfer just streamed in),
+// into the newest only, from which char.c passes it down copy by copy as its textures load. A whole saved
+// look (SkinPart_ApplyBodyChoices, SkinPart_ApplyClubChoices) always goes into all four.
 typedef enum SkinChoiceCopy {
     SKINCHOICE_DRAWN = 0,       // what is drawn
     SKINCHOICE_LOADED = 1,      // what the last texture load to finish was for
@@ -649,12 +657,11 @@ typedef struct SkinIterArgs {
 } SkinIterArgs;
 LAYOUT_ASSERT(SkinIterArgs, 8);
 
-// An entry of the lists SkinPart_ListChosenTextures and SkinPart_ListAllTextures build: each name code once.
+// A texture on the lists SkinPart_ListChosenTextures and SkinPart_ListAllTextures build, each name once.
 typedef struct SkinListEntry {
-    u64  uId;                   // 0x0
-    f32  (*pRecolor)[3];        // 0x8  its color matrix (SkinSetOption.mRecolor, from
-                                //      SkinPart_ApplySetsToMaterialEntry), or NULL
-    s32  nRecolorMode;          // 0xC  and its mode
+    u64  uId;                   // 0x0  its name code
+    f32  (*pRecolor)[3];        // 0x8  the color matrix to recolor it with (SkinSetOption.mRecolor), or NULL
+    s32  nRecolorMode;          // 0xC  how (DynTexRecolorMode); not set without a matrix
 } SkinListEntry;
 LAYOUT_ASSERT(SkinListEntry, 0x10);
 
@@ -781,7 +788,7 @@ void  SkinPart_ChooseClubSet(Character* pChar, int nClubClass, u64 uSet, u64 uVa
 void  SkinPart_SetClubsLeftHanded(Character* pChar, u8 bOn);
 void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption);
 void  SkinPart_Init(void);
-void  SkinPart_Shutdown(void);
+void  SkinPart_Shutdown_Empty(void);
 
 s32   SkinPart_GetNumParts(Skin* pSkin);
 void  SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant);
@@ -816,18 +823,18 @@ void  SkinPart_ShutdownSkin_Empty(Skin* pSkin);
 void  SkinPart_UpdateSkin_Empty(Skin* pSkin, int nView);
 
 void  SkinPart_SetupMaterials(Skin* pSkin, struct DynTexGroupT* pDynTex);
-s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, f32 (**ppOut)[3], s32* pnOut,
-                                        int nCopy);
+s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, f32 (**ppRecolor)[3],
+                                        s32* pnRecolorMode, int nCopy);
 s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);
-void  SkinPart_DropUnusedTextures(Skin** apSkins, int nSkins, struct DynTexGroupT* pTex);
-void  SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, struct DynTexGroupT* pTex, u64* aIds,
-                                    int nIds);
+void  SkinPart_DropUnusedTextures(Skin** apSkins, int nSkins, struct DynTexGroupT* pDynTex);
+void  SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, struct DynTexGroupT* pDynTex,
+                                    u64* aAllOptionParts, int nAllOptionParts);
 void  SkinPart_DropSetVariantTextures(Skin* pSkin, int nSet, int nVariant, int nOption,
-                                      struct DynTexGroupT* pTex);
+                                      struct DynTexGroupT* pDynTex);
 void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
-void  SkinPart_SetChangeAllCopies(u8 b);
+void  SkinPart_SetChangeAllCopies(u8 bAll);
 u8    SkinPart_GetChangeAllCopies(void);
-void  SkinPart_InitTextures(Skin* pSkin, TX_STextureGroup* pBank, int nSize, int nSize2);
+void  SkinPart_InitTextures_Empty(Skin* pSkin, TX_STextureGroup* pBank, int nUnused1, int nUnused2);
 
 u8    SkinIter_IsValid(SkinIter* pIter);
 void  SkinIter_Next(SkinIter* pIter);

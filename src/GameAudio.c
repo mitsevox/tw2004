@@ -51,11 +51,11 @@ f32 lbl_8018E988[MAS_NUM_SUBMIX_CHANS] = {
 };
 
 GameAudioCourseSound gGameAudioCourseSounds[9] = {
-    { 12, 3, 0 },
-    { 12, 4, 0 },
-    { 12, 9, 0 },
-    { 12, 10, 0 },
-    { 12, 11, 0 },
+    { COURSE_THE_HIGHLANDS, 3, 0 },
+    { COURSE_THE_HIGHLANDS, 4, 0 },
+    { COURSE_THE_HIGHLANDS, 9, 0 },
+    { COURSE_THE_HIGHLANDS, 10, 0 },
+    { COURSE_THE_HIGHLANDS, 11, 0 },
     { COURSE_SAINTANDREWS, 1, 1 },
     { COURSE_SAINTANDREWS, 18, 1 },
     { COURSE_WALLABY_CREEK, 2, 2 },
@@ -907,7 +907,7 @@ void Gaud_InitSwing(u8 nPlayer) {
     pView->nLastSwingState = SW_IDLE_SWING;
 }
 
-// The swish of the club in the backswing and downswing (swing states 1 and 3): its pitch and
+// The swish of the club in the backswing and downswing (SW_BACK_SWING, SW_DOWN_SWING): its pitch and
 // volume follow how fast the club head (SKEL_BONE_CLUBHEAD) moves.
 void Gaud_UpdtSwing(u8 nPlayer) {
     Player* pPlayer;

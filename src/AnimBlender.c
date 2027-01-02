@@ -336,7 +336,8 @@ void SKABlender_Update(Character* pChar, TSKABlendData* pNode, TSkeleton* pModel
     nChannel = SKABlender_GetCurrentChannel(pNode, fTime);
     if (nChannel < 0 && pNode->nFormat == SKABLENDFORMAT_SKELETON) {
         // Between two clips, when the first has the club in the hand and the second has it hang from the
-        // root, give the first one's pose the club from the root too, so that the club does not jump.
+        // model's first bone, give the first one's pose the club's place from that bone too, so that the
+        // club does not jump.
         pChild0 = pNode->u.blender.apChild[0];
         if (pChild0 != NULL) {
             pChild1 = pNode->u.blender.apChild[1];
@@ -354,8 +355,8 @@ void SKABlender_Update(Character* pChar, TSKABlendData* pNode, TSkeleton* pModel
                     if ((pFirstClip->uFlags & SKA_CLUB_IN_HAND) &&
                         !(pSecondClip->uFlags & SKA_CLUB_IN_HAND)) {
                         pPose = pFirst->pPose;
-                        LLMath_CopyVec(pChar->qGripFromRoot, pPose->aBones[pChar->nGripBone].qRot);
-                        LLMath_CopyVec(pChar->vGripFromRoot, pPose->aBones[pChar->nGripBone].vPos);
+                        LLMath_CopyVec(pChar->qGripFromOrigin, pPose->aBones[pChar->nGripBone].qRot);
+                        LLMath_CopyVec(pChar->vGripFromOrigin, pPose->aBones[pChar->nGripBone].vPos);
                     }
                 }
             }

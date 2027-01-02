@@ -674,7 +674,7 @@ static void EVENT_PredictedGameBreakerEnd(int nPlayer, int nEvent, void* pData, 
     Gaud_ExitGameBreaker(nPlayer);
 }
 
-// Event 5 (GameMode.c, GameMode11.c: the round is over): counts a game played in the player's
+// Event kEventID_EndGame (GameMode.c, GameMode11.c: the round is over): counts a game played in the player's
 // stats (EASBio_IncrementGamesPlayed) unless the session is the demo (gSession.bDemo), and queues
 // a commentary situation event.
 static void EVENT_EndGame(int nPlayer, int nEvent, void* pData, int nArg) {

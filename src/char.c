@@ -750,9 +750,9 @@ void Character_PlaceFeetOnGround(Character* pChar) {
     pChar->pModel->pBones[0].vLocalPos[1] = fY;
 }
 
-// Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (hip 0x36, knee 0x38,
-// ankle SKEL_BONE_RANKL, toe 0x3A), with bLeftLeg the left (0x44-0x48); the bones they move are then
-// transformed again.
+// Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (SKEL_BONE_RHIP,
+// SKEL_BONE_RKNEE, SKEL_BONE_RANKL, SKEL_BONE_RTOE), with bLeftLeg the left (SKEL_BONE_LHIP and on); the
+// bones they move are then transformed again.
 static void Character_IKLegsToGround(Character* pChar, u8 bRightLeg, u8 bLeftLeg) {
     TGD_TerrainInfo* pCourse;
     u32 auBits[4];
@@ -1045,7 +1045,7 @@ static Character* Character_Create(void) {
     pChar->nTargetState = CHARANIM_NONE;
     pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
-    pChar->uCharFlags = CHARACTER_CLUB_ON_ROOT;
+    pChar->uCharFlags = CHARACTER_CLUB_ON_ORIGIN;
     pChar->fUnread1 = 1.0f;
     pChar->fUnread2 = 0.5f;
     pChar->fUnread3 = 0.2f;
@@ -1254,13 +1254,12 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     TX_vInitEmptyDataTextureGroup(&pChar->texBank, pChar->pTexEntries, pChar->pPalettes, pChar->pGXObjs,
                                   pChar->pGXTluts, pChar->nTexEntries, pChar->nPalettes);
     pChar->pBank = &pChar->texBank;
-    SkinPart_InitTextures(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
+    SkinPart_InitTextures_Empty(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
     sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
     pChar->hFile = File_Open(pChar->szTexFile);
 }
 
-// Copies every skin's newest choices (copy 3, see SkinPart_SetChangeAllCopies) down to copy 2, as a
-// texture load starts.
+// Copies every skin's choices from SKINCHOICE_NEWEST down to SKINCHOICE_LOADING, as a texture load starts.
 static void Character_CopySkinChoices3To2(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
@@ -1268,7 +1267,7 @@ static void Character_CopySkinChoices3To2(Character* pChar) {
     }
 }
 
-// Copies every skin's choices from copy 2 down to copy 1, as a texture load ends.
+// Copies every skin's choices from SKINCHOICE_LOADING down to SKINCHOICE_LOADED, as a texture load ends.
 static void Character_CopySkinChoices2To1(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
@@ -1276,8 +1275,8 @@ static void Character_CopySkinChoices2To1(Character* pChar) {
     }
 }
 
-// Copies every skin's choices from copy 1 down to copy 0, the one shown, and flags each skin's
-// choices changed (SKIN_CHOICES_CHANGED).
+// Copies every skin's choices from SKINCHOICE_LOADED down to SKINCHOICE_DRAWN and flags them changed
+// (SKIN_CHOICES_CHANGED).
 static void Character_CopySkinChoices1To0(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
@@ -1324,8 +1323,8 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
 }
 
 // The front end's end callback of a texture load (the golfer that came in): passes the skins'
-// choices down to copy 0, puts the profile's logos on the model in use, and sets the menu's bNewTextures
-// (FE_SetNewTexturesFlag).
+// choices down to SKINCHOICE_DRAWN, puts the profile's logos on the model in use, and sets the menu's
+// bNewTextures (FE_SetNewTexturesFlag).
 void Character_EndLoadTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
@@ -1368,8 +1367,8 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
 }
 
 // Once a swap is due (FE_IsTextureSwapDue, set by Character_EndSwapTexturesCallbackFE): switches the
-// character to its other model, the one the swap loaded, passes the skins' choices down to copy 0
-// and puts the profile's logos and the skins on it.
+// character to its other model, the one the swap loaded, passes the skins' choices down to
+// SKINCHOICE_DRAWN and puts the profile's logos and the skins on it.
 void Character_ExecuteTextureSwapFE(Character* pChar) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int i;
@@ -1391,8 +1390,9 @@ void Character_ExecuteTextureSwapFE(Character* pChar) {
     }
 }
 
-// The front end's end callback of a texture swap: passes the skins' choices down to copy 1, flags
-// the swap due (FE_SetTextureSwapDue) and, unless the menu delays it (FE_GetDelayTextureSwap), swaps now.
+// The front end's end callback of a texture swap: passes the skins' choices down to
+// SKINCHOICE_LOADED, flags the swap due (FE_SetTextureSwapDue) and, unless the menu delays it
+// (FE_GetDelayTextureSwap), swaps now.
 void Character_EndSwapTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     FE_SetTextureSwapState(2);
@@ -1426,9 +1426,9 @@ static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     DynTex_BeginAsyncLoading(pModel);
 }
 
-// The in-game end callback of a texture load: passes the skins' choices down to copy 0, puts the
-// created golfer's logos on the model in use, marks the character's textures loaded (bTexLoaded) and
-// clears the pool's queued character.
+// The in-game end callback of a texture load: passes the skins' choices down to
+// SKINCHOICE_DRAWN, puts the created golfer's logos on the model in use, marks the character's textures
+// loaded (bTexLoaded) and clears the pool's queued character.
 static void Character_EndLoadTexturesCallbackIG(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);
@@ -2144,41 +2144,41 @@ void Character_UpdateAll(f32 fTime) {
     }
 }
 
-// Hangs the club from the hand or from the root, as the clip says. With SKA_CLUB_IN_HAND the club
-// bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
-// otherwise it is parented to the root (CHARACTER_CLUB_ON_ROOT) and its rotation and offset from
-// the root are kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and
+// Hangs the club from the hand or from the model's first bone, as the clip says. With SKA_CLUB_IN_HAND the
+// club bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
+// otherwise it is parented to SKEL_BONE_ORIGIN (CHARACTER_CLUB_ON_ORIGIN) and its rotation and offset
+// from that bone are kept in qGripFromOrigin and vGripFromOrigin (for a left-hander turned half round and
 // mirrored in z). Returns 1 when the attachment changed, 0 when it already was that way.
 int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) {
     TSkeleton* pModel;
-    f32 qRoot[4];
+    f32 qOriginInverse[4];
     f32 vOffset[4];
     f32 qGrip[4];
     f32 qTurn[4];
 
     if (pClip->uFlags & SKA_CLUB_IN_HAND) {
-        if (pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
-            pChar->uCharFlags &= ~CHARACTER_CLUB_ON_ROOT;
+        if (pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN) {
+            pChar->uCharFlags &= ~CHARACTER_CLUB_ON_ORIGIN;
             pChar->pModel->pBones[pChar->nGripBone].nParent = pChar->nWristBone;
             return 1;
         }
-    } else if (!(pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT)) {
+    } else if (!(pChar->uCharFlags & CHARACTER_CLUB_ON_ORIGIN)) {
         pModel = pChar->pModel;
-        pChar->uCharFlags |= CHARACTER_CLUB_ON_ROOT;
+        pChar->uCharFlags |= CHARACTER_CLUB_ON_ORIGIN;
         pChar->pModel->pBones[pChar->nGripBone].nParent = 0;
-        Quat_Invert(pModel->pPoses[0].qRot, qRoot);
-        Quat_Multiply(pModel->pPoses[pChar->nGripBone].qRot, qRoot, pChar->qGripFromRoot);
+        Quat_Invert(pModel->pPoses[0].qRot, qOriginInverse);
+        Quat_Multiply(pModel->pPoses[pChar->nGripBone].qRot, qOriginInverse, pChar->qGripFromOrigin);
         if (Character_IsLeftHanded(pChar)) {
             Legacy_Quat_BuildFromPitch(PI, qTurn);
-            Quat_Multiply(pChar->qGripFromRoot, qTurn, qGrip);
-            Quat_Copy(qGrip, pChar->qGripFromRoot);
+            Quat_Multiply(pChar->qGripFromOrigin, qTurn, qGrip);
+            Quat_Copy(qGrip, pChar->qGripFromOrigin);
         }
         Char_Vec4Sub(pModel->pPoses[pChar->nGripBone].vPos, pModel->pPoses[0].vPos, vOffset);
         vOffset[3] = 0.0f;
-        Quat_RotateVector(qRoot, vOffset, pChar->vGripFromRoot);
-        pChar->vGripFromRoot[3] = 0.0f;
+        Quat_RotateVector(qOriginInverse, vOffset, pChar->vGripFromOrigin);
+        pChar->vGripFromOrigin[3] = 0.0f;
         if (Character_IsLeftHanded(pChar)) {
-            pChar->vGripFromRoot[2] = -pChar->vGripFromRoot[2];
+            pChar->vGripFromOrigin[2] = -pChar->vGripFromOrigin[2];
         }
         return 1;
     }
@@ -2328,7 +2328,7 @@ void Character_InitIG(void) {
 // and the dynamic texture pool.
 void Character_CloseIG(void) {
     SKN_ShutdownTris();
-    SkinPart_Shutdown();
+    SkinPart_Shutdown_Empty();
     AnimStream_Close();
     CharacterSkin_Close();
     CharacterTex_Close();
@@ -2357,7 +2357,7 @@ void Character_InitFE(void) {
 // SKN_Shutdown and HwsRender_FreeVertexBuffer free their buffers.
 void Character_CloseFE(void) {
     CharacterTex_Close();
-    SkinPart_Shutdown();
+    SkinPart_Shutdown_Empty();
     SKN_Shutdown();
     HwsRender_FreeVertexBuffer();
 }
@@ -2739,7 +2739,7 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
                 pChar->apSkins[4] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
                 pChar->apSkins[5] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
                 pChar->apSkins[6] = pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
-                pChar->nSkins = 7;
+                pChar->nSkins = 1 + CLUBCLASS_NUM;
                 Character_LoadTextures(pChar, pChar->apSkins, pChar->nSkins);
             }
         }
@@ -2791,7 +2791,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;
-        pChar->nSkins = 7;
+        pChar->nSkins = 1 + CLUBCLASS_NUM;
         pChar->apSkins[0] = pChar->pSkin;
         pChar->apSkins[1] = pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         pChar->apSkins[2] = pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
@@ -2935,9 +2935,9 @@ static void Character_RequestClothesUpdateIG(int n) {
 
 // Each frame in game (gomainloop, outside game types 1 and 3): every player
 // Character_RequestClothesUpdateIG flagged has its golfer dressed again once the GPU is idle
-// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from copy 1 to copy 0
-// (Character_CopySkinChoices1To0) and its skins' materials set up again for its current dynamic
-// texture (SkinPart_SetupMaterials); the flag is cleared.
+// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from
+// SKINCHOICE_LOADED to SKINCHOICE_DRAWN (Character_CopySkinChoices1To0) and its skins' materials set up
+// again for its current dynamic texture (SkinPart_SetupMaterials); the flag is cleared.
 void Character_UpdateClothesIG(void) {
     int j;
     Character* pChar;
@@ -3489,16 +3489,16 @@ static f32 Vec4_Dot(f32* pA, f32* pB) {
 // A bone id's index in the model's skeleton (SKEL_NO_BONE: the model has no such bone).
 // SKEL_GetBoneIDSwapIfLefty is the form that swaps sides for a left-hander.
 int SKEL_GetBoneIDIndex(TSkeleton* pModel, int nBone) {
-    return pModel->aBone[nBone];
+    return pModel->aBoneIndex[nBone];
 }
 
 // A bone id's index in the model's skeleton; while the model is left-handed (bLeftHanded) it goes
-// through aBone2 to the bone of the other side, so right-hand bone ids find the left hand's bones.
+// through aSwapIndex to the bone of the other side, so right-hand bone ids find the left hand's bones.
 int SKEL_GetBoneIDSwapIfLefty(TSkeleton* pModel, int nBone) {
     if (pModel->bLeftHanded) {
-        return pModel->aBone2[pModel->aBone[nBone]];
+        return pModel->aSwapIndex[pModel->aBoneIndex[nBone]];
     }
-    return pModel->aBone[nBone];
+    return pModel->aBoneIndex[nBone];
 }
 
 // a - b into out (three floats)
