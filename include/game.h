@@ -641,9 +641,28 @@ typedef enum CaddieTip_StringIndex_t {
     CADDIETIP_TEXT_FLOP_SHOT = 30
 } CaddieTip_StringIndex_t;
 void GUI_ShowCaddieTipWindow(u8 show, int textID);
-void GUI_OnControllerPresent(int nController);      // GameMessages.c: clears its gControllerPulled mark
+void GUI_ShowChallengeIntro(int nGroup);
+void GUI_ShowRealtimeEventIntro(int nGroup);
+void GUI_ShowHoleContestIntro(int nContest);
+void GUI_CaddieTipWindowIsOpen(void);
+u8   GUI_IsCaddieTipWindowOpen(void);
+void GUI_CaddieTipWindowClosed(void);
+u8   GUI_IsEndGameUiShowing(void);
+void GUI_MoveTargetInfo(int nX, int nY, int nPlayer);
+void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches,
+                          f32 fPowerPercent);
+void GUI_ShowLessonText(int nText);
+void GUI_DetectControllerPull(void);
+void GUI_OnControllerPresent(int nController);
+void GUI_ClearControllersPulled(void);
+u8   GUI_AreTrophysOrRecordsQueued(void);
+void GUI_SetMessageQueHeld(u8 bHeld);
+void GUI_StartAwardUI(void);
+u8   GUI_IsAwardUIAnimating(void);
+void GUI_MuteForScoreCard(void);
+void GUI_SetUnreadFlag(u8 b);
 
-// The display state (GameUI.c's data; GameMessages.c uses some of it). Twelve
+// The display state (GameUI.c's data). Twelve
 // queues of display items, each with its count; the pump shows the newest item of the first
 // non-empty queue.
 typedef struct UIQueueItem {
@@ -666,7 +685,7 @@ extern UIQueueItem gQueue8Messages[UI_QUEUE_LEN]; // queue 8 (gNumQueue8Messages
 extern UIQueueItem gQueue9Messages[UI_QUEUE_LEN]; // queue 9 (gNumQueue9Messages)
 extern UIQueueItem gEventWonMessages[UI_QUEUE_LEN]; // queue 10 (gNumEventWonMessages)
 extern UIQueueItem gLadderMessages[UI_QUEUE_LEN]; // queue 11 (gNumLadderMessages)
-extern u8          gControllerPulled[9];        // per controller: pulled out (GameMessages.c)
+extern u8          gControllerPulled[9];        // per controller: pulled out
 
 extern u8  gbUnreadUIFlag;
 extern u8  gbEndOfHolePending;              // a next hole is pending (end-of-hole screen)
@@ -709,14 +728,6 @@ extern u8  gPostShotUIAnimating[3];
 extern u8  gbPauseMenuOpen;
 
 // GameMessages.c
-void GUI_ShowChallengeIntro(int nGroup);
-void GUI_ShowRealtimeEventIntro(int nGroup);
-void GUI_ShowHoleContestIntro(int nContest);
-u8   GUI_IsCaddieTipWindowOpen(void);
-u8   GUI_IsEndGameUiShowing(void);
-void GUI_DetectControllerPull(void);
-u8   GUI_AreTrophysOrRecordsQueued(void);
-u8   GUI_IsAwardUIAnimating(void);
 void GameMsg_Send3Ints(int nMsg, int nA, int nB, int nC);      // send a message with three ints
 void GUI_UpdateUIData6(void);
 void GUI_UpdateUIData4(void);
@@ -749,17 +760,6 @@ void GUI_UpdateLongDriveScore(int nPlayer, int nScore, int nLength, int nKind, i
                               int nPoints, f32 fValue6);
 void GUI_SendLongDriveVariant(int nVariant);                // message 89 with a value
 void GUI_SendLongDriveText(char* pStr);           // message 90 with a string
-void GUI_CaddieTipWindowIsOpen(void);
-void GUI_CaddieTipWindowClosed(void);
-void GUI_MoveTargetInfo(int nX, int nY, int nPlayer);
-void GUI_UpdateTargetInfo(int nPlayer, f32 fYardage, f32 fElevFeet, f32 fElevInches,
-                          f32 fPowerPercent);
-void GUI_ShowLessonText(int nText);
-void GUI_ClearControllersPulled(void);
-void GUI_SetMessageQueHeld(u8 bHeld);
-void GUI_StartAwardUI(void);
-void GUI_MuteForScoreCard(void);
-void GUI_SetUnreadFlag(u8 b);
 void GameMsg_ClearPending(void);
 void GameMsg_SendPendingMenus(void);
 void GameMsg_SendPending(void);

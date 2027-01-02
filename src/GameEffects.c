@@ -787,7 +787,7 @@ u8 GameEffects_ScriptedGBDidIt(Ball* pBall, int nPlayer, u8 bNext) {
     return 0;
 }
 
-// Pauses or resumes a GameBreaker that is up (the pause menu, the mid-hole fly-by, GameMessages.c):
+// Pauses or resumes a GameBreaker that is up (the pause menu, the mid-hole fly-by, GameUI.c):
 // bPaused toggles, with the end event as it pauses (0x3E scripted, 0x40 predicted) and the start
 // event as it resumes (0x3D, 0x3F). The argument is not read.
 void GameEffects_Pause(int a) {
