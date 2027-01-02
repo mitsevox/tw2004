@@ -1,4 +1,4 @@
-// card.h: the parts of Nintendo's CARD library (the memory card) that EA's code calls: MC_Gc.c in
+// card.h: the parts of Nintendo's CARD library (the memory card) that EA's code calls: mostly MC_Gc.c in
 // the game (core/memcard.h) and llSharedFileIO.c in EA's save library.
 
 #ifndef CORE_CARD_H

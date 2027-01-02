@@ -74,8 +74,9 @@ typedef enum MCError {
     MC_ERR_BADDATA      = -18,  // the file read back is not a good save (MC_LoadFile finds its comment or
                                 // images out of place, or MC_SaveGameIsValid rejects it); also a bad
                                 // position (MC_SeekFile) and most of the EA Sports Bio library's errors
-    MC_ERR_MOUNTED      = -22,  // MC_MountCard: the card was mounted already (callers treat it as 0,
-                                // but do not unmount after)
+    MC_ERR_MOUNTED      = -22,  // MC_MountCard: the card was mounted already, and is again. MC.c,
+                                // MC_NumEASaveGames and MC_CheckSaveGame_WithRestore treat it as 0, but
+                                // do not unmount after
     MC_ERR_NOPERM       = -23,  // CARD_RESULT_NOPERM
     MC_ERR_BROKEN       = -24,  // CARD_RESULT_BROKEN
     MC_ERR_IOERROR      = -25,  // CARD_RESULT_IOERROR; MC_RefreshCardState, MC_WriteFile and
@@ -233,8 +234,10 @@ extern s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS]; // slots per port (1)
 extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 
 // Two save file images, each reached through three pointers. MC_Gc.c allocates them, or borrows
-// skalib's scratch memory, and parks them in ARAM between uses. MC.c reads the card into the first
-// (MC_LoadOptionsFromFirstCardFound into the second) and builds what it writes in the second.
+// skalib.c's clip bank memory while a hole is played. Between uses the first is parked in ARAM and the
+// memory of both is given back; the second's contents are lost. The card is read into the first
+// (MC_LoadOptionsFromFirstCardFound also reads into the second), and MC.c builds what it writes in the
+// second.
 extern MC_SAVEFILE_t* gpMCUserWriteImage; // } the second image
 extern MC_SAVEFILE_t* gpMCWriteImage; // }
 extern MC_SAVEFILE_t* gpMCReplayWriteImage; // }
@@ -272,7 +275,7 @@ extern u32   gMCCRCTable[MC_CRC_TABLE_SIZE]; // the save checksum's CRC table (M
 extern MC_EATITLEINFO_t* gpMCEATitles;  // the 'eagm' list (MC_FreeEAGameList frees it)
 extern s32   gMCNumEATitles;    // its number of entries
 extern u32   gMCSaveAramSize;  // the size parked in ARAM (MC_SAVE_ARAM_SIZE)
-extern u32   gMCSaveAramAddress; // the ARAM address they are parked at (0: none yet)
+extern u32   gMCSaveAramAddress; // the ARAM address the first image is parked at (0: none yet)
 extern TStreamData* gpMCIconObject;     // the 'MCI ' object (MC_LoadIconCallback)
 extern TStreamData* gpMCBannerObject;   // the 'MCB ' object (MC_LoadBannerCallback)
 

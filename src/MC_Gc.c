@@ -764,7 +764,7 @@ static s32 MC_SetIconAndBanner(s32 port, s32 slot, CARDFileInfo* pFile) {
 }
 
 // Fills in the start of a save file: its two comment lines, the game's name and "Users and Options", and
-// the icon and the banner from the stream's objects, each unless its pointer is NULL.
+// the icon and the banner from the stream's objects.
 void MC_FillSaveFileHeader(char* szGameName, char* szComment, u8* pIcon, u8* pBanner) {
     memset(szGameName, 0, CARD_COMMENT_LINE_SIZE);
     memset(szComment, 0, CARD_COMMENT_LINE_SIZE);
@@ -810,8 +810,8 @@ s32 MC_SaveFile(s32 port, s32 slot, const char* name, void* data, s32 size,
     return 0;
 }
 
-// Deletes file name from the card; the EA Sports Bio's by its number (gMCEASBFile). 0 with no name. A card
-// with an I/O error noted is left alone.
+// Deletes file name from the card; the EA Sports Bio's by its number (gMCEASBFile). A card with an I/O
+// error noted is left alone.
 s32 MC_DeleteFile(s32 port, s32 slot, const char* name) {
     int nChan;
     s32 nResult;
@@ -993,7 +993,7 @@ static s32 MC_CheckSaveAndBackup(s32 port, s32 slot, const char* name, const cha
 }
 
 // Mounts the card, checks the save file and its backup (MC_CheckSaveAndBackup), and unmounts the card if
-// it was not mounted before. A card that fails MC_CheckCardReady is left mounted.
+// it was not mounted before.
 s32 MC_CheckSaveGame_WithRestore(s32 port, s32 slot) {
     s32 nMount;
     s32 nResult;
@@ -1122,9 +1122,9 @@ s32 MC_WriteFile(s32 fd, void* pBuffer, u32 uiNumBytes) {
     return 0;
 }
 
-// Moves the file position to iOffset, counted from the start or from where it is. An offset above
-// MC_MAX_FILE_POSITION, or below 0 from the start, gives MC_ERR_BADDATA and puts the position at the
-// start. fd is not used.
+// Moves the file position to iOffset, counted from the start; nothing asks for a move from where it is. An
+// offset below 0 or above MC_MAX_FILE_POSITION gives MC_ERR_BADDATA and puts the position at the start. fd
+// is not used.
 s32 MC_SeekFile(s32 fd, s32 iOffset, u8 bSeekFromStart) {
     if (bSeekFromStart) {
         if (iOffset < 0) {
