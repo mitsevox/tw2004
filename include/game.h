@@ -925,7 +925,7 @@ s32  GetCellIndexFromDate(u16 nDate);
 
 #define SKILLZONE_MAX_TARGET_HITS         4     // modes 13 and 16: how often a target scores
 #define SKILLZONETARGET_NUM_BALLS         20    // mode 16: the balls a player starts with
-#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17
+#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17: the same
 
 // Which part of a target a surface is (GameModeSkillZoneBase_GetBullsEyeColor).
 typedef enum SZ_BullsEyeColors_t {
@@ -943,6 +943,7 @@ enum {
     SKILLZONE_TEXT_NEW_TARGET = 201,    // mode 13: a target not hit before
     SKILLZONE_TEXT_ALL_TARGETS = 202,   // the prize for hitting every target
     SKILLZONE_TEXT_SHORT_DRIVE = 203,   // a drive shorter than the player's longest
+    SKILLZONE_TEXT_WRONG_TARGET = 208,  // modes 15 and 17: not the target the player had to hit
     SKILLZONE_TEXT_LONG_DRIVE = 214     // past the drive line
 };
 
@@ -984,8 +985,8 @@ int  GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer);         // GameMo
 s32  GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer);              // GameMode_SkillZoneCapture.c
 s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
-s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer);       // GameMode_SkillZoneTargetToTarget.c
-s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 nPlayer); // GameMode_SkillZoneTargetToTarget.c
+s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 PlayerID);      // GameMode_SkillZoneTargetToTarget.c
+s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 PlayerID); // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
 s32  GameModeSkillZoneTimed_GetTimeEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
 s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 nPlayer);           // GameMode_SkillZoneTimed.c

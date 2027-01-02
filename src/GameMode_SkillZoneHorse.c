@@ -279,7 +279,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                             nMsg = 0x10;
                         }
                     } else {
-                        GameMsg_Send5Ints(0x33, 0, 0, 0, 0xD0, 1);
+                        GameMsg_Send5Ints(0x33, 0, 0, 0, SKILLZONE_TEXT_WRONG_TARGET, 1);
                         if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                             nMsg = 0xA;
                         } else {

@@ -118,7 +118,7 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | GameEffects.c GameEffects_TargetGameBreakerTrigger | tests mode 16 twice; if 13 was meant, mode 13 never gets the scripted GameBreaker | intent only (TW07 has names, no bodies) |
 | GameMessages.c GameMsg_SendPending | bit 1 sends the player from 0 (GUI_StartPostShotUI from 1) | the disc's UI script for message 5 type 15 |
 | GameMessages.c gGameMsgPendingValue | one value shared by three pending messages | a frame setting two of bits 1 / 0x10 / 0x20; message 0x62's use in the UI |
-| GameMode_SkillZoneTarget.c / GameMode_SkillZoneTargetToTarget.c | the all-targets prize pays again on every later hit (mode 13 pays once) | intent only |
+| GameMode_SkillZoneTarget.c / GameMode_SkillZoneTargetToTarget.c | the all-targets prize pays again on every later hit (mode 13 pays once); in mode 17 only for players 1 to 3, as the hole ends when player 0 has hit them all | intent only |
 | GameMode_SkillZoneTargetToTarget.c HoleFinished | checks only player 0's targets | whether the front end can start mode 17 with 2+ players |
 | GameMode6.c | no first-hole tips, no restart hook, stroke limit on (modes 7 / 8 differ) | intent only |
 | GameUICommands.c GM_vGetOption / GM_vSetOption | option numbers differ past 4; set 5 stores the music level without the volume | the disc's UI script (which numbers the in-round menu sends) |
