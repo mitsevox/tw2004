@@ -47,6 +47,9 @@ LAYOUT_ASSERT(Ter_PatchReference, 0x34);
 #define TER_PATCH_F1_PASS_1 0x40    // drawn in TER_PASS_1
 #define TER_PATCH_F1_LAKE   0x80    // a lake's surface, drawn in TER_PASS_LAKES
 
+// Flag byte 3 of a patch's own mesh.
+#define TER_PATCH_F3_GRASS  0x08    // it may have grass (Ter_BuildGrassPatchList)
+
 // Ter_PatchReference.uGroundFlags2.
 #define TER_GROUND_F2_LAYER_0 0x01  // } it has this layer
 #define TER_GROUND_F2_LAYER_1 0x02  // }
@@ -272,7 +275,8 @@ typedef struct Ter_TerrainRendererMgr {
     s32          eTerrainFilterMag;             // 0x11B4  } read them
     s32          eObjectFilterMin;              // 0x11B8  }
     s32          eObjectFilterMag;              // 0x11BC  }
-    Ter_PatchReference* xpGrassPatchList;       // 0x11C0
+    Ter_PatchReference* xpGrassPatchList;       // 0x11C0  iNumGrassPatches of them: the patches drawn
+                                                //         for the color of the grass (Ter_DrawGrassGround)
     s32          iNumGrassPatches;              // 0x11C4
 } Ter_TerrainRendererMgr;
 LAYOUT_ASSERT(Ter_TerrainRendererMgr, 0x11C8);
@@ -329,16 +333,8 @@ void Ter_vUnregisterStreamClients(void);
 void Ter_StopCrowdCheerAnimation(u8 bReset);
 f32  Ter_fCurrentCrowdCheerLength(void);
 f32  Ter_fCurrentCrowdCheerIntensity(void);
-f32  Math_Floor(f32 x);            // floor
 void Ter_ParseTeeActor(struct TStreamData* pObject);       // a tee's position (TerPosData)
 u8   Ter_ParseCupActor(struct TStreamData* pObject);       // a pin's position (TerPosData)
-void RenderState_SetBlendFactors(int a, int b);     // renderer state: nBlendSrc and nBlendDst
-void RenderState_SetConstantAlphaOn(u8 b);             // renderer state
-void RenderState_SetConstantAlpha(u8 b);             // renderer state
-void RenderState_SetClipMode(int a);            // renderer state: nClipMode
-void RenderState_SetFogStart(f32 f);
-void RenderState_SetFogEnd(f32 f);
-void RenderState_SetFogColour(u8 r, u8 g, u8 b);
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
 void Ter_DeInitForHole(void);
@@ -346,9 +342,7 @@ void Ter_StartCrowdCheerAnimation(f32 fIntensity, f32 fDuration, f32 fDelay);
 void Ter_UpdateObjectRenderStateForCollision(u16 uiPatchNum, u16 uiObjectListNum);
 void Ter_OrientFlagForWindDirection(void);
 void Ter_DrawGrassGround(void);
-u8   Ter_SetManageZUpdate(u8 b);
+u8   Ter_SetManageZUpdate(u8 bOn);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
-void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
-void RC_UpdateCurrentScreenMatrices(void);
 
 #endif

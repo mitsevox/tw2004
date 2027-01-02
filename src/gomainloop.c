@@ -259,7 +259,7 @@ static void GO_vSetGenericFrameStates(void) {
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetFogStart(FG_FOG_START(FG_DEFAULT_DISTANCE));
     RenderState_SetFogEnd(FG_FOG_END(FG_DEFAULT_DISTANCE));
-    RenderState_SetFogColour(fRed, fGreen, fBlue);
+    RenderState_SetFogColor(fRed, fGreen, fBlue);
     RenderState_Flush();
 }
 

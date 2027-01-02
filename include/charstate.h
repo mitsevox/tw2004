@@ -724,9 +724,9 @@ void  SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirs
 void  SKN_SetChannelMatrices(Skin* pSkin, int nView);
 
 // ---- posing and drawing the characters (CharRend.c) ----
-void  CharacterRender_SetCurrentBuffer(s32 iBuffer);
+void  CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p);
 void  CharacterRender_StartNewFrame(void);
-void  CharacterRender_RenderSetup(u32 uFlags);
+void  CharacterRender_RenderSetup(u32 flags);
 void  SKN_PoseCharacter(Character* pChar, int nUnused);
 void  SKN_DrawCharacter(Character* pChar, u32 uFlags);  // SKIN_DRAW_*
 void  SKN_DrawCharacterParts(Character* pChar);         // all but the shadow, with its club's

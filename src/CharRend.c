@@ -20,29 +20,24 @@ static void SKN_GetCharPosition(Character* pChar, f32* pOut);
 s32 gCharRendCurrentBuffer;     // written by CharacterRender_SetCurrentBuffer, read nowhere else
 SkinTris gSkinBoneTris;         // SKN_DrawBoneTri's triangle and mesh object, per view
 
-// Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):
-// gomainloop.c passes the video field's parity (gDispFrameCount & 1) each frame outside start-up; when
-// the value equals that parity, which with that one caller is always, the stored value flips
-// instead. Nothing reads it.
-void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
-    s32 iNew;
+// Notes which of two buffers this frame's characters are for. Nothing reads it. Given this frame's video
+// field, as its one caller does, it takes the other buffer to the last frame's.
+void CharacterRender_SetCurrentBuffer(s32 iOBFBuffer_p) {
+    s32 nBuffer;
 
-    iNew = iBuffer;
-    if (iNew == (s32)(gDispFrameCount & 1)) {
-        iNew = gCharRendCurrentBuffer ^ 1;
+    nBuffer = iOBFBuffer_p;
+    if (nBuffer == (s32)(gDispFrameCount & 1)) {
+        nBuffer = gCharRendCurrentBuffer ^ 1;
     }
-    gCharRendCurrentBuffer = iNew;
+    gCharRendCurrentBuffer = nBuffer;
 }
 
-// Starts a frame of character drawing: empty. Character_PreRenderAll
-// and FEgolferanim.c call it first.
+// Called before a frame's characters are posed. Does nothing.
 void CharacterRender_StartNewFrame(void) {
 }
 
-// Sets the renderer up for drawing the characters: the identity model matrix, the render context's
-// matrices and the camera's, blend source alpha over inverse source alpha. Character_RenderAll and
-// shadow.c call it first, with the flags they draw with, which it does not read.
-void CharacterRender_RenderSetup(u32 uFlags) {
+// Sets the renderer up for drawing characters. flags, the SKIN_DRAW_* they are drawn with, is not read.
+void CharacterRender_RenderSetup(u32 flags) {
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     RC_vUpdateCurrentRenderCtxTransformationMatrices();
     RenderState_SetCameraMatrices();

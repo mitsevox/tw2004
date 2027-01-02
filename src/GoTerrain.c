@@ -32,7 +32,7 @@ static void  Ter_DrawPatchPass(int nRenderPass);
 static void  Ter_DrawPatchLayer3(void);
 static void  Ter_DrawObjects(void);
 static void  Ter_DrawPanoramaList(UObjModelRoot* pHoleData, u32 nList);
-static void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
+static void  LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 static s32   Ter_CompareObjectDistance(const void* pA, const void* pB);
 static void  Ter_SetZWrite(int bOn);
 static void  RenderState_ChangeDrawFlags(u32 uClear, u32 uSet);
@@ -51,10 +51,13 @@ static void  Ter_ResetObjectRenderState(void);
 static UObjMeshBounds* Ter_GetMeshBounds(UObjMesh* pMesh);
 static u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
 static void  LF_vInitStandardLightingEnvironment(void);
+static void  LF_ApplyFogToRenderState(void);
+static void  LF_UpdateFogColorForCamera(void);
+static void  LF_SetFogSettings(FG_SFogEnvironment* pSettings);
 static void  Ter_DrawGrassGroundLayer0(int nRenderPass);
 static void  Ter_DrawGrassGroundLayer3(void);
-static void  Ter_BuildGrassPatchList(void* pUnused);
-static void  LLMath_Subtract(f32* pA, f32* pB, f32* pOut);
+static void  Ter_BuildGrassPatchList(UObjModelRoot* pHoleData);
+static void  LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
 
 static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode);
 static f32       Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh);
@@ -63,7 +66,7 @@ static s32       Ter_GetMeshFlags(UObjMesh* pNode, s32 n);
 static UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n);
 static s32       Ter_GetMeshChildCount(UObjMesh* pNode);
 static UObjMesh* Ter_GetHoleModelRoot(UObjModelRoot* pHoleData);
-static UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround);
+static UObjMesh* Ter_GetMeshParent(UObjMesh* pNode);
 static s32       Ter_GetMeshDrawFlags(UObjMesh* pMesh);
 
 Ter_TerrainRendererMgr gTerRenderer;
@@ -311,7 +314,7 @@ static void Ter_DrawView(UObjModelRoot* pHoleData, int nView) {
     CA_SCamera* pLens;
     f32 vToPin[4];
     f32 vDiff[4];
-    f32 fDistSquared;
+    f32 fDistanceSquared;
     f32 fTanHalfViewX;
     f32 fTanHalfViewY;
 
@@ -330,9 +333,9 @@ static void Ter_DrawView(UObjModelRoot* pHoleData, int nView) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         LLMath_Subtract(gPlayers[i].ball.vPos, gTerRenderer.xCameraReferencePos, vDiff);
         vDiff[1] = 0.0f;
-        fDistSquared = LLMath_LengthSquared3(vDiff);
-        if (fDistSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {
-            gTerRenderer.fXZDistanceToClosestBallSquared = fDistSquared;
+        fDistanceSquared = LLMath_LengthSquared3(vDiff);
+        if (fDistanceSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {
+            gTerRenderer.fXZDistanceToClosestBallSquared = fDistanceSquared;
         }
     }
     LLMath_Subtract3(gPlayers[ViewController_GetActivePlayerNumber(gTerRenderer.iCurrentViewContext)].Pos,
@@ -381,10 +384,10 @@ static void Ter_BuildPatchLists(UObjModelRoot* pHoleData) {
     s32 eClipMethod;
     s32 nFirstObject = 0;
     u32 uPinBit = 1 << Game_CurrentPinSet();
-    RC_SRenderCtx* pCamera = RC_spGetCurrentRenderCtx();
+    RC_SRenderCtx* pRenderCtx = RC_spGetCurrentRenderCtx();
     s32 uFlags;
     f32 fRadius;
-    f32 fDist;
+    f32 fDistance;
     int i;
     int j;
     int k;
@@ -431,19 +434,19 @@ static void Ter_BuildPatchLists(UObjModelRoot* pHoleData) {
                     iRenderPass = TER_PASS_0;
                 }
                 fRadius = Ter_GetMeshBoundingSphere(pMesh)[3];
-                fDist = LLMath_DistanceBetween3(gTerRenderer.xCameraReferencePos,
-                                                Ter_GetMeshBoundingSphere(pMesh))
-                        - fRadius;
-                if (fDist < 0.0f) {
-                    fDist = 0.0f;
+                fDistance = LLMath_DistanceBetween3(gTerRenderer.xCameraReferencePos,
+                                                    Ter_GetMeshBoundingSphere(pMesh))
+                            - fRadius;
+                if (fDistance < 0.0f) {
+                    fDistance = 0.0f;
                 }
-                eClipMethod = LLObj_GetMeshClipMethod(pMesh, pCamera, fDist,
+                eClipMethod = LLObj_GetMeshClipMethod(pMesh, pRenderCtx, fDistance,
                                                       gTerRenderer.fCameraMinHalfFieldOfViewTan,
                                                       ViewController_GetCameraControl(
                                                           gTerRenderer.iCurrentViewContext)->vViewScale[1]);
                 if (eClipMethod != DC_CLIP_OUT_OF_VIEW) {
                     pPatch = &gTerRenderer.pPatchList[gTerRenderer.iTotalPatches++];
-                    Ter_FillPatchReference(pMesh, eClipMethod, iRenderPass, pPatch, fDist);
+                    Ter_FillPatchReference(pMesh, eClipMethod, iRenderPass, pPatch, fDistance);
                     if (pPatch->pObjects != NULL) {
                         Ter_AddPatchObjects(pPatch, nFirstObject);
                     }
@@ -2141,7 +2144,7 @@ void Ter_DrawGrassGround(void) {
     UObjModelRoot* pHoleData = gTerRenderer.pCurrentHoleData;
     CA_SCamera* pLens = Camera_GetCurrentLens();
     f32 vDiff[4];
-    f32 fDistSquared;
+    f32 fDistanceSquared;
     f32 fTanHalfViewX;
     f32 fTanHalfViewY;
 
@@ -2165,9 +2168,9 @@ void Ter_DrawGrassGround(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         LLMath_Subtract(gPlayers[i].ball.vPos, gTerRenderer.xCameraReferencePos, vDiff);
         vDiff[1] = 0.0f;
-        fDistSquared = LLMath_LengthSquared3(vDiff);
-        if (fDistSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {
-            gTerRenderer.fXZDistanceToClosestBallSquared = fDistSquared;
+        fDistanceSquared = LLMath_LengthSquared3(vDiff);
+        if (fDistanceSquared < gTerRenderer.fXZDistanceToClosestBallSquared) {
+            gTerRenderer.fXZDistanceToClosestBallSquared = fDistanceSquared;
         }
     }
     fTanHalfViewX = Math_Tan(0.5f * pLens->fFov);
@@ -2265,55 +2268,54 @@ static void Ter_DrawGrassGroundLayer3(void) {
     RenderState_Flush();
 }
 
-// Builds the grass list: every patch of this frame in list 0x80 of uGroundFlags2, or whose ground's
-// drawn mesh (Ter_GetGroundDrawMesh) has flag 8 in flag byte 3, and whose drawn mesh is not off screen
-// (clip method 3), is copied to xpGrassPatchList with that clip method and its distance from the
-// camera less its radius (at least 0).
-static void Ter_BuildGrassPatchList(void* pUnused) {
+// Builds the grass list: a copy of each patch of the last view that may have grass (layer 3 or
+// TER_PATCH_F3_GRASS) and is in view of the current camera, with its distance and clip method for it.
+// pHoleData is not read.
+static void Ter_BuildGrassPatchList(UObjModelRoot* pHoleData) {
     Ter_PatchReference* pPatch;
-    RC_SRenderCtx* pCamera;
-    Ter_PatchReference* pGrass;
+    RC_SRenderCtx* pRenderCtx;
+    Ter_PatchReference* pGrassPatch;
     int i;
     View* pView;
     f32 fRadius;
-    f32 fDist;
-    s32 nClip;
+    f32 fDistance;
+    s32 eClipMethod;
 
-    // pUnused: the one caller, Ter_DrawGrassGround, passes the hole data, which this function does not read
-    pCamera = RC_spGetCurrentRenderCtx();
+    pRenderCtx = RC_spGetCurrentRenderCtx();
     gTerRenderer.iNumGrassPatches = 0;
-    pGrass = gTerRenderer.xpGrassPatchList;
+    pGrassPatch = gTerRenderer.xpGrassPatchList;
     for (i = 0; i < gTerRenderer.iTotalPatches; i++) {
         pPatch = &gTerRenderer.pPatchList[i];
         if ((pPatch->uGroundFlags2 & TER_GROUND_F2_LAYER_3)
-            || (Ter_GetMeshFlags(Ter_GetGroundDrawMesh(pPatch->pGround), 3) & 8)) {
-            fRadius = Ter_GetMeshBoundingSphere(Ter_GetGroundDrawMesh(pPatch->pGround))[3];
-            fDist = LLMath_DistanceBetween3(gTerRenderer.xCameraReferencePos,
-                                             Ter_GetMeshBoundingSphere(
-                                                     Ter_GetGroundDrawMesh(pPatch->pGround)))
-                    - fRadius;
-            if (fDist < 0.0f) {
-                fDist = 0.0f;
+            || (Ter_GetMeshFlags(Ter_GetMeshParent(pPatch->pGround), 3) & TER_PATCH_F3_GRASS)) {
+            fRadius = Ter_GetMeshBoundingSphere(Ter_GetMeshParent(pPatch->pGround))[3];
+            fDistance = LLMath_DistanceBetween3(gTerRenderer.xCameraReferencePos,
+                                                Ter_GetMeshBoundingSphere(Ter_GetMeshParent(pPatch->pGround)))
+                        - fRadius;
+            if (fDistance < 0.0f) {
+                fDistance = 0.0f;
             }
             pView = ViewController_GetCameraControl(gTerRenderer.iCurrentViewContext);
-            nClip = LLObj_GetMeshClipMethod(Ter_GetGroundDrawMesh(pPatch->pGround), pCamera, fDist,
-                                            gTerRenderer.fCameraMinHalfFieldOfViewTan, pView->vViewScale[1]);
-            if (nClip != DC_CLIP_OUT_OF_VIEW) {
-                Mem_cpy(pGrass, pPatch, sizeof(Ter_PatchReference));
-                pGrass->eClipMethod = nClip;
-                pGrass->fDistance = fDist;
-                pGrass++;
+            eClipMethod = LLObj_GetMeshClipMethod(Ter_GetMeshParent(pPatch->pGround), pRenderCtx, fDistance,
+                                                  gTerRenderer.fCameraMinHalfFieldOfViewTan,
+                                                  pView->vViewScale[1]);
+            if (eClipMethod != DC_CLIP_OUT_OF_VIEW) {
+                Mem_cpy(pGrassPatch, pPatch, sizeof(Ter_PatchReference));
+                pGrassPatch->eClipMethod = eClipMethod;
+                pGrassPatch->fDistance = fDistance;
+                pGrassPatch++;
                 gTerRenderer.iNumGrassPatches++;
             }
         }
     }
 }
 
-// Sets boManageZUpdate and returns what it was.
-u8 Ter_SetManageZUpdate(u8 b) {
+// Sets whether the terrain's drawing turns depth writes on and off itself (Ter_SetZWrite); returns what it
+// was.
+u8 Ter_SetManageZUpdate(u8 bOn) {
     u8 bOld = gTerRenderer.boManageZUpdate;
 
-    gTerRenderer.boManageZUpdate = b;
+    gTerRenderer.boManageZUpdate = bOn;
     return bOld;
 }
 
@@ -2321,59 +2323,48 @@ f32 Math_Floor(f32 x) {
     return floor(x);
 }
 
-// ---- the renderer's state ----
-
-// Turns the constant alpha on (1) or off (0), applied with the next RenderState_Apply: on, the TEV
-// stages take the draw's alpha from RenderState_SetConstantAlpha's value (times the texture's)
-// instead of the vertex colour's.
-void RenderState_SetConstantAlphaOn(u8 b) {
-    gRenderState.bConstantAlpha = b;
+// With bOn, the next draws take their alpha from RenderState_SetConstantAlpha's value instead of from
+// their vertices.
+void RenderState_SetConstantAlphaOn(u8 bOn) {
+    gRenderState.bConstantAlpha = bOn;
     gRenderState.uChanged |= DS_CHANGED_CONSTANT_ALPHA;
 }
 
-// Sets the fog's end distance, applied with the next RenderState_Apply.
-void RenderState_SetFogEnd(f32 f) {
-    gRenderState.fFogEnd = f;
+void RenderState_SetFogEnd(f32 fEnd) {
+    gRenderState.fFogEnd = fEnd;
     gRenderState.uChanged |= DS_CHANGED_FOG;
 }
 
-// Sets the fog's start distance, applied with the next RenderState_Apply.
-void RenderState_SetFogStart(f32 f) {
-    gRenderState.fFogStart = f;
+void RenderState_SetFogStart(f32 fStart) {
+    gRenderState.fFogStart = fStart;
     gRenderState.uChanged |= DS_CHANGED_FOG;
 }
 
-// Sets the fog colour (0..255 each; its alpha is always 0x80), applied with the next
-// RenderState_Apply.
-void RenderState_SetFogColour(u8 r, u8 g, u8 b) {
-    gRenderState.fogColor.r = r;
-    gRenderState.fogColor.g = g;
-    gRenderState.fogColor.b = b;
+void RenderState_SetFogColor(u8 nRed, u8 nGreen, u8 nBlue) {
+    gRenderState.fogColor.r = nRed;
+    gRenderState.fogColor.g = nGreen;
+    gRenderState.fogColor.b = nBlue;
     gRenderState.fogColor.a = 0x80;
     gRenderState.uChanged |= DS_CHANGED_FOG;
 }
 
-// Sets the blend source and destination factors, applied with the next RenderState_Apply.
-void RenderState_SetBlendFactors(int a, int b) {
-    gRenderState.nBlendSrc = a;
-    gRenderState.nBlendDst = b;
+void RenderState_SetBlendFactors(int nBlendSrc, int nBlendDst) {
+    gRenderState.nBlendSrc = nBlendSrc;
+    gRenderState.nBlendDst = nBlendDst;
     gRenderState.uChanged |= DS_CHANGED_BLEND;
 }
 
-// Sets the GX clip mode, applied with the next RenderState_Apply.
-void RenderState_SetClipMode(int a) {
-    gRenderState.nClipMode = a;
+void RenderState_SetClipMode(int nClipMode) {
+    gRenderState.nClipMode = nClipMode;
     gRenderState.uChanged |= DS_CHANGED_CLIP_MODE;
 }
 
-// The constant alpha, 0..255, used while RenderState_SetConstantAlphaOn is on.
-void RenderState_SetConstantAlpha(u8 b) {
-    gRenderState.nConstantAlpha = b;
+void RenderState_SetConstantAlpha(u8 nAlpha) {
+    gRenderState.nConstantAlpha = nAlpha;
     gRenderState.uChanged |= DS_CHANGED_CONSTANT_ALPHA;
 }
 
-// Clears the draw flags uClear, then sets uSet (DS_DRAW_*),
-// applied with the next RenderState_Apply.
+// Clears the draw flags uClear, then sets uSet (DS_DRAW_*).
 static void RenderState_ChangeDrawFlags(u32 uClear, u32 uSet) {
     gRenderState.uDrawFlags &= ~uClear;
     gRenderState.uDrawFlags |= uSet;
@@ -2385,47 +2376,38 @@ void SD_SetShaderTypeParameters(int nType, void* pData) {
     gSDShaderObjectInterfaces[nType].pfnSetParameters(pData);
 }
 
-// Where n frames falls in a cycle of fPeriod seconds, in seconds.
+// How many seconds into a cycle of fPeriod seconds, rounded to whole frames, frame n falls.
 f32 Ter_GetTimeInCycle(u32 n, f32 fPeriod) {
     return FRAME_TIME * (f32)(n % (u32)(FRAME_RATE * (0.5f / FRAME_RATE + fPeriod)));
 }
 
-static void LF_ApplyFogToRenderState(void);
-static void LF_UpdateFogColourForCamera();
-static void LF_SetFogSettings(FG_SFogEnvironment* pSettings);
-
-// Gives the current render camera the model matrix pMtx (NULL: the identity).
-void RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]) {
-    RC_vSetRenderCtxTransformationMatrix(*gppCurrentRenderCtx, pMtx);
+// Gives the current render context the model matrix xTransMatrix_p (NULL: the identity) and rebuilds its
+// matrices. Draws use them once RenderState_SetCameraMatrices has run.
+void RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*xTransMatrix_p)[4]) {
+    RC_vSetRenderCtxTransformationMatrix(*gppCurrentRenderCtx, xTransMatrix_p);
 }
 
-// The current render context's viewport (RC_spGetRenderCtxViewport).
 VM_SViewport* RC_spGetCurrentRenderCtxViewport(void) {
     return RC_spGetRenderCtxViewport(*gppCurrentRenderCtx);
 }
 
-// Works out the current render context's transformation matrices again
-// (RC_vUpdateRenderCtxTransformationMatrices).
+// Rebuilds the matrices from the model to the view and to the screen.
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void) {
     RC_vUpdateRenderCtxTransformationMatrices(*gppCurrentRenderCtx);
 }
 
-// Works out the current render camera's screen values and projection again
-// (RC_vUpdateRenderCtxScreenMatricesAndInfo).
+// Rebuilds the screen values and matrices after the lens, viewport or frame buffer changed.
 void RC_UpdateCurrentScreenMatrices(void) {
     RC_UpdateRenderCtxScreen(*gppCurrentRenderCtx);
 }
 
-// Updates the fog for this frame: blends the fog colour for the camera's heading
-// (LF_UpdateFogColourForCamera), then hands the fog colour and distances to the renderer
-// (LF_ApplyFogToRenderState).
+// Gives the renderer the fog for the way the camera looks.
 void LF_UpdateFog(void) {
-    LF_UpdateFogColourForCamera();
+    LF_UpdateFogColorForCamera();
     LF_ApplyFogToRenderState();
 }
 
-// Takes the current light-fog environment's fog as the one the fog drawn with is blended from
-// (LF_SetFogSettings).
+// Draws from now on with the current light-fog environment's fog, once LF_UpdateFog has run.
 void LF_UseCurrentFogSettings(void) {
     LF_SetFogSettings(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
@@ -2439,84 +2421,77 @@ void LF_vSetCurrentLightFogEnvironment(s32 iLightFogEnvironment_p) {
     gpLightFogEnvMgr->pCur = &gpLightFogEnvMgr->aEnvironments[iLightFogEnvironment_p];
 }
 
-// Gives the current light-fog environment the default fog (FG_SetDefaultFog: the same gray in every
-// direction, no rotation).
+// Gives the current light-fog environment the default fog, the same gray in every direction.
 void LF_ResetCurrentFogSettings(void) {
     FG_SetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
 
-// Gives the current light-fog environment the default lights (LI_vInitLightingEnvironment).
-// Ter_CourseLoadCallback calls it for LF_ENV_DEFAULT.
+// Gives the current light-fog environment the default lights.
 static void LF_vInitStandardLightingEnvironment(void) {
     LI_vInitLightingEnvironment(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
 // Hands the renderer the blended fog: its color, and the start and end its distance gives.
 static void LF_ApplyFogToRenderState(void) {
-    RenderState_SetFogColour(gpFogEnvironment->vCurrent[0], gpFogEnvironment->vCurrent[1],
-                             gpFogEnvironment->vCurrent[2]);
+    RenderState_SetFogColor(gpFogEnvironment->vCurrent[0], gpFogEnvironment->vCurrent[1],
+                            gpFogEnvironment->vCurrent[2]);
     RenderState_SetFogStart(FG_FOG_START(gpFogEnvironment->vCurrent[3]));
     RenderState_SetFogEnd(FG_FOG_END(gpFogEnvironment->vCurrent[3]));
 }
 
-// Blends the fog colour for the current camera's heading (FG_BlendFogForCamera). The current render context
-// it fetches first is not used.
-static void LF_UpdateFogColourForCamera(void) {
+// Blends the fog's color and distance for the camera's heading.
+static void LF_UpdateFogColorForCamera(void) {
     RC_spGetCurrentRenderCtx();
     FG_BlendFogForCamera();
 }
 
-// Takes a copy of the fog settings (colours round the compass, turn, fog distance) that the fog
-// colour and distances are made from (gpFogEnvironment).
 static void LF_SetFogSettings(FG_SFogEnvironment* pSettings) {
     Mem_cpy(gpFogEnvironment, pSettings, sizeof(FG_SFogEnvironment));
 }
 
-// a - b into out, three floats; the same helper as Ball.c's Ball_Vec3Sub.
-static asm void LLMath_Subtract3(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src1 - src2 (x, y and z; dest's w as it was).
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// a - b into out, four floats.
-static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src1 - src2 (x, y, z and w).
+static asm void LLMath_Subtract(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
 
-// Sets the lens's far clip distance. Ter_DrawPatchLayer3 and GoGreenGrid.c push it out for a draw
-// and put it back.
 void CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p) {
     spCamera_p->fFarZ = fFarZ_p;
 }
 
-// The next mesh after pNode among its parent's children (pNext).
+// The next of its parent's children.
 static UObjMesh* Ter_GetMeshNext(UObjMesh* pNode) {
     return pNode->pNext;
 }
 
-// The node's bounding sphere: centre (vCenter), then radius (fRadius).
+// The mesh's bounding sphere: the center, then the radius.
 static f32* Ter_GetMeshBoundingSphere(UObjMesh* pNode) {
     return pNode->pInfo->vCenter;
 }
 
-// A flag byte of the node (aFlags); this file reads bytes 0-3.
+// Flag byte n: TER_PATCH_*, TER_GROUND_*, TER_LAYER_* or UOBJMESH_*, by what the mesh is.
 static s32 Ter_GetMeshFlags(UObjMesh* pNode, s32 n) {
     return pNode->pInfo->aFlags[n];
 }
@@ -2525,12 +2500,11 @@ static UObjMesh* Ter_GetMeshChild(UObjMesh* pNode, s32 n) {
     return pNode->ppChildren[n];
 }
 
-// How many nodes the node holds.
 static s32 Ter_GetMeshChildCount(UObjMesh* pNode) {
     return pNode->pInfo->nChildren;
 }
 
-// The root of the hole's mesh tree: its ppChildren[1] holds a mesh per patch.
+// The root of the hole's mesh tree. Its children are panorama list 0, the patches and panorama list 2.
 static UObjMesh* Ter_GetHoleModelRoot(UObjModelRoot* pHoleData) {
     return pHoleData->pMesh;
 }
@@ -2539,8 +2513,7 @@ static UObjMeshBounds* Ter_GetMeshBounds(UObjMesh* pMesh) {
     return &pMesh->pInfo->bounds;
 }
 
-// Draws the mesh's part nDrawPart, when that part is in use (ObjPart_Draw), as Object_DrawMesh
-// does.
+// Draws the mesh's current part, if it has something to draw.
 static void Ter_DrawMeshCurrentPart(UObjMesh* pMesh) {
     if (pMesh->abPartUsed[pMesh->nDrawPart] != 0) {
         ObjPart_Draw(&pMesh->pParts[pMesh->nDrawPart]);
@@ -2551,35 +2524,30 @@ static s32 Ter_GetMeshDrawFlags(UObjMesh* pMesh) {
     return pMesh->pInfo->uDrawFlags;
 }
 
-// What a terrain object's mipmap bias is scaled by (pInfo->fMipmapBiasScale).
 static f32 Ter_GetMeshMipmapBiasScale(UObjMesh* pMesh) {
     return pMesh->pInfo->fMipmapBiasScale;
 }
 
-// The mesh drawn for a patch's ground (pParent): Ter_BuildGrassPatchList tests its flags and bounds for
-// the grass list.
-static UObjMesh* Ter_GetGroundDrawMesh(UObjMesh* pGround) {
-    return pGround->pParent;
+static UObjMesh* Ter_GetMeshParent(UObjMesh* pNode) {
+    return pNode->pParent;
 }
 
-// Whether the hole's weather is rain (weather.c): GameAudio.c plays the rain sound on it, Replay.c
-// records it, the caddie's weather tip fires, and Ter_DrawPanoramaList leaves out panorama list 0's
-// first two meshes.
+// Whether it rains on the hole.
 u8 Weather_IsRaining(void) {
     return gpWeatherMgr->uFlags & WEATHER_RAIN;
 }
 
-// Sets the sun flare's type: 1 until a course is loaded, then the course's (0 to 3).
+// Sets the sun flare's type, 0 to 3. Nothing reads it.
 void SF_vSetFlareType(s32 eFlareType_p) {
     gpSunFlareMgr->nUnreadFlareType = eFlareType_p;
 }
 
-// Sets the sun's position in the world for the flare.
+// Sets where in the world the flare's sun is.
 void SF_vSetSunPosition(f32* xSunPosition_p) {
     LLMath_CopyVec(xSunPosition_p, gpSunFlareMgr->vSunPosition);
 }
 
-// Sets the sun's colour for the flare (red, green, blue, 0..1).
+// Sets the sun's color (red, green, blue, 0..1). Nothing reads it.
 void SF_vSetSunColor(f32* xSunColor_p) {
     LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vUnreadSunColor);
 }

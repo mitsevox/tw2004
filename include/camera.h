@@ -1155,9 +1155,11 @@ struct RC_SRenderCtx;                   // unsorted/cull.h
 extern struct RC_SRenderCtx** gppCurrentRenderCtx;
 void   RC_vSetCurrentRenderCtx(struct RC_SRenderCtx* spCurrentRenderCtx_p);
 
-// GoTerrain.c: gives the current render context the model matrix pMtx (NULL: the identity), through
-// RC_vSetRenderCtxTransformationMatrix.
-void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
+// GoTerrain.c: gives the current render context a model matrix (NULL: the identity); rebuilds its
+// matrices, and its screen values.
+void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*xTransMatrix_p)[4]);
+void   RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
+void   RC_UpdateCurrentScreenMatrices(void);
 // GoRenderCtx_Gc.c: gives the render context the model matrix xTransMatrix_p (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(struct RC_SRenderCtx* spRenderCtx_p, f32 (*xTransMatrix_p)[4]);
 void   RC_vSetRenderCtxCamera(struct RC_SRenderCtx* spRenderCtx_p, CA_SCamera* spCamera_p);
