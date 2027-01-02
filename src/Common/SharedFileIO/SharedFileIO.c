@@ -23,7 +23,7 @@ static SFIOErrorE _SFIOProcessOpen(SFIOErrorE eError, SFIOProcessE* pProcess, in
 static SFIOErrorE _SFIOProcessSeekReadWrite(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
 static SFIOErrorE _SFIOProcessClose(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
 static SFIOErrorE _SFIOProcessRecover(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult);
-static u32 SFIOGetHeaderSize(void);
+static u32 SFIOGetReservedSize(void);
 
 SFIOProcessFncT SFIO_aProcessFncs[SFIO_ACTION_MAX] = {
     _SFIOProcessNoAction,          // SFIO_ACTION_NONE
@@ -551,7 +551,8 @@ static SFIOErrorE _SFIOProcessOpen(SFIOErrorE eError, SFIOProcessE* pProcess, in
 }
 
 // The end of a seek, write or read. After an error the file is closed and the card unmounted before the
-// action ends; a write or read of another size than asked for also fails, but leaves the file open.
+// action ends. A write or read of another size than asked for would also fail, and leave the file open, but
+// the game's callbacks never give one.
 static SFIOErrorE _SFIOProcessSeekReadWrite(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult) {
     if (pProcess == NULL) return SFIO_ERROR_INTERNAL;
     if (pResult == NULL) return SFIO_ERROR_INTERNAL;
@@ -776,12 +777,15 @@ SFIOErrorE SFIOGetStorageMediaInfo(SFIOFileDescriptorT* pDescriptor) {
     return SFIO_ERROR_NONE;
 }
 
-// Start a delete: pick the device (or start searching for one) and mount it.
-SFIOErrorE SFIODeleteStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort) {
+// Starts deleting the save called pFilename, by mounting its card. eDevice is the card it is on; with
+// SFIO_DEVICE_INVALID the library's cards are searched for it in the order eSort gives.
+SFIOErrorE SFIODeleteStart(const char* pFilename, SFIODeviceE eDevice, SFIOSortE eSort) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pName == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
-    if (!(eDevice == SFIO_DEVICE_INVALID
-          || (eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST))) return SFIO_ERROR_INVALIDDEVICE;
+    if (pFilename == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (!(eDevice == SFIO_DEVICE_INVALID ||
+          (eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST))) {
+        return SFIO_ERROR_INVALIDDEVICE;
+    }
     if (eDevice != SFIO_DEVICE_INVALID) {
         if (!(u16)((1 << eDevice) & SFIO_pLibData->uDeviceMask)) return SFIO_ERROR_UNSUPPORTEDDEVICE;
     }
@@ -805,7 +809,7 @@ SFIOErrorE SFIODeleteStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSo
         SFIO_pActionData->eAction = SFIO_ACTION_DELETE_SINGLEDEVICE;
     }
     SFIOSetLastError(SFIO_ERROR_NONE);
-    strcpy(SFIO_pActionData->FileDesc.aSharedName, pName);
+    strcpy(SFIO_pActionData->FileDesc.aSharedName, pFilename);
     SFIO_pActionData->eSort = eSort;
     llSFIOEnableSharing(TRUE);
     SFIO_pLibData->Callbacks.MountCallback(SFIO_pActionData->FileDesc.eDevice);
@@ -813,13 +817,16 @@ SFIOErrorE SFIODeleteStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSo
     return SFIO_ERROR_NONE;
 }
 
-// Start a create, as SFIODeleteStart starts a delete. Create caps the name at 25 chars.
-SFIOErrorE SFIOCreateStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort) {
+// Starts creating a save called pFilename, which may have 25 characters at most, on the card eDevice. With
+// SFIO_DEVICE_INVALID the library's cards are tried in the order eSort gives.
+SFIOErrorE SFIOCreateStart(const char* pFilename, SFIODeviceE eDevice, SFIOSortE eSort) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pName == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
-    if (strlen(pName) > 25) return SFIO_ERROR_INVALIDPARAMETERS;
-    if (!(eDevice == SFIO_DEVICE_INVALID
-          || (eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST))) return SFIO_ERROR_INVALIDDEVICE;
+    if (pFilename == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (strlen(pFilename) > SFIO_MAX_SHAREDNAME - 2) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (!(eDevice == SFIO_DEVICE_INVALID ||
+          (eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST))) {
+        return SFIO_ERROR_INVALIDDEVICE;
+    }
     if (eDevice != SFIO_DEVICE_INVALID) {
         if (!(u16)((1 << eDevice) & SFIO_pLibData->uDeviceMask)) return SFIO_ERROR_UNSUPPORTEDDEVICE;
     }
@@ -843,7 +850,7 @@ SFIOErrorE SFIOCreateStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSo
         SFIO_pActionData->eAction = SFIO_ACTION_CREATE_SINGLEDEVICE;
     }
     SFIOSetLastError(SFIO_ERROR_NONE);
-    strcpy(SFIO_pActionData->FileDesc.aSharedName, pName);
+    strcpy(SFIO_pActionData->FileDesc.aSharedName, pFilename);
     SFIO_pActionData->eSort = eSort;
     llSFIOEnableSharing(TRUE);
     SFIO_pLibData->Callbacks.MountCallback(SFIO_pActionData->FileDesc.eDevice);
@@ -851,12 +858,14 @@ SFIOErrorE SFIOCreateStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSo
     return SFIO_ERROR_NONE;
 }
 
-SFIOErrorE SFIOOpenStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort) {
+// Starts opening the save called pFilename. eDevice and eSort are as for a delete.
+SFIOErrorE SFIOOpenStart(const char* pFilename, SFIODeviceE eDevice, SFIOSortE eSort) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pName == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
-
-    if (!(eDevice == SFIO_DEVICE_INVALID
-          || (eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST))) return SFIO_ERROR_INVALIDDEVICE;
+    if (pFilename == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (!(eDevice == SFIO_DEVICE_INVALID ||
+          (eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST))) {
+        return SFIO_ERROR_INVALIDDEVICE;
+    }
     if (eDevice != SFIO_DEVICE_INVALID) {
         if (!(u16)((1 << eDevice) & SFIO_pLibData->uDeviceMask)) return SFIO_ERROR_UNSUPPORTEDDEVICE;
     }
@@ -880,7 +889,7 @@ SFIOErrorE SFIOOpenStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort
         SFIO_pActionData->eAction = SFIO_ACTION_OPEN_SINGLEDEVICE;
     }
     SFIOSetLastError(SFIO_ERROR_NONE);
-    strcpy(SFIO_pActionData->FileDesc.aSharedName, pName);
+    strcpy(SFIO_pActionData->FileDesc.aSharedName, pFilename);
     SFIO_pActionData->eSort = eSort;
     llSFIOEnableSharing(TRUE);
     SFIO_pLibData->Callbacks.MountCallback(SFIO_pActionData->FileDesc.eDevice);
@@ -888,66 +897,72 @@ SFIOErrorE SFIOOpenStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort
     return SFIO_ERROR_NONE;
 }
 
-// Close the session: copy the caller's session info back and start the close with a flush.
-SFIOErrorE SFIOCloseStart(SFIOFileDescriptorT* pSession) {
+// Starts closing an open save. This and the three starts below take the descriptor SFIOGetStorageMediaInfo
+// gave.
+SFIOErrorE SFIOCloseStart(SFIOFileDescriptorT* pDescriptor) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pSession == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (pDescriptor == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (SFIO_pActionData->eAction != SFIO_ACTION_NONE) return SFIO_ERROR_INVALIDCALL;
-    memcpy(&SFIO_pActionData->FileDesc, pSession, sizeof(SFIOFileDescriptorT));
+    memcpy(&SFIO_pActionData->FileDesc, pDescriptor, sizeof(SFIOFileDescriptorT));
     SFIO_pActionData->eAction = SFIO_ACTION_CLOSE;
     SFIO_pActionData->eSubAction = SFIO_SUBACTION_FLUSH;
-    SFIO_pLibData->Callbacks.FlushCallback(pSession->iHandle);
+    SFIO_pLibData->Callbacks.FlushCallback(pDescriptor->iHandle);
     return SFIO_ERROR_NONE;
 }
 
-// Seek within the open save. SFIO_SEEK_SET adds the header size, so uOffset counts from the data.
-SFIOErrorE SFIOSeekStart(SFIOFileDescriptorT* pSession, u32 uOffset, SFIOSeekE eSeek) {
+// Starts moving to another place in an open save: iOffset bytes after the header block with SFIO_SEEK_SET, or
+// after the current position with SFIO_SEEK_CUR.
+SFIOErrorE SFIOSeekStart(SFIOFileDescriptorT* pDescriptor, int iOffset, SFIOSeekE eSeek) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pSession == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (pDescriptor == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (SFIO_pActionData->eAction != SFIO_ACTION_NONE) return SFIO_ERROR_INVALIDCALL;
     SFIO_pActionData->eAction = SFIO_ACTION_SEEK;
     SFIO_pActionData->eSubAction = SFIO_SUBACTION_SEEK;
     SFIOSetLastError(SFIO_ERROR_NONE);
-    memcpy(&SFIO_pActionData->FileDesc, pSession, sizeof(SFIOFileDescriptorT));
+    memcpy(&SFIO_pActionData->FileDesc, pDescriptor, sizeof(SFIOFileDescriptorT));
     if (eSeek == SFIO_SEEK_SET) {
-        SFIO_pActionData->iExpected = uOffset + SFIOGetHeaderSize();
+        SFIO_pActionData->iExpected = iOffset + SFIOGetReservedSize();
         SFIO_pLibData->Callbacks.SeekCallback(SFIO_pActionData->FileDesc.iHandle,
-                                              uOffset + SFIOGetHeaderSize(), eSeek);
+                                              iOffset + SFIOGetReservedSize(), eSeek);
     } else {
-        SFIO_pActionData->iExpected = uOffset;
-        SFIO_pLibData->Callbacks.SeekCallback(SFIO_pActionData->FileDesc.iHandle, uOffset, eSeek);
+        SFIO_pActionData->iExpected = iOffset;
+        SFIO_pLibData->Callbacks.SeekCallback(SFIO_pActionData->FileDesc.iHandle, iOffset, eSeek);
     }
     return SFIO_ERROR_NONE;
 }
 
-SFIOErrorE SFIOReadStart(SFIOFileDescriptorT* pSession, void* pBuffer, u32 uSize) {
+// Starts reading uNumBytes bytes from the current position into pBuffer.
+SFIOErrorE SFIOReadStart(SFIOFileDescriptorT* pDescriptor, void* pBuffer, u32 uNumBytes) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pSession == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (pDescriptor == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (SFIO_pActionData->eAction != SFIO_ACTION_NONE) return SFIO_ERROR_INVALIDCALL;
     SFIO_pActionData->eAction = SFIO_ACTION_READ;
     SFIO_pActionData->eSubAction = SFIO_SUBACTION_READ;
     SFIOSetLastError(SFIO_ERROR_NONE);
-    memcpy(&SFIO_pActionData->FileDesc, pSession, sizeof(SFIOFileDescriptorT));
-    SFIO_pActionData->iExpected = uSize;
-    SFIO_pLibData->Callbacks.ReadCallback(pSession->iHandle, pBuffer, uSize);
+    memcpy(&SFIO_pActionData->FileDesc, pDescriptor, sizeof(SFIOFileDescriptorT));
+    SFIO_pActionData->iExpected = uNumBytes;
+    SFIO_pLibData->Callbacks.ReadCallback(pDescriptor->iHandle, pBuffer, uNumBytes);
     return SFIO_ERROR_NONE;
 }
 
-SFIOErrorE SFIOWriteStart(SFIOFileDescriptorT* pSession, void* pBuffer, u32 uSize) {
+// Starts writing uNumBytes bytes from pBuffer at the current position.
+SFIOErrorE SFIOWriteStart(SFIOFileDescriptorT* pDescriptor, void* pBuffer, u32 uNumBytes) {
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    if (pSession == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+    if (pDescriptor == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (SFIO_pActionData->eAction != SFIO_ACTION_NONE) return SFIO_ERROR_INVALIDCALL;
     SFIO_pActionData->eAction = SFIO_ACTION_WRITE;
     SFIO_pActionData->eSubAction = SFIO_SUBACTION_WRITE;
     SFIOSetLastError(SFIO_ERROR_NONE);
-    memcpy(&SFIO_pActionData->FileDesc, pSession, sizeof(SFIOFileDescriptorT));
-    SFIO_pActionData->iExpected = uSize;
-    SFIO_pLibData->Callbacks.WriteCallback(pSession->iHandle, pBuffer, uSize);
+    memcpy(&SFIO_pActionData->FileDesc, pDescriptor, sizeof(SFIOFileDescriptorT));
+    SFIO_pActionData->iExpected = uNumBytes;
+    SFIO_pLibData->Callbacks.WriteCallback(pDescriptor->iHandle, pBuffer, uNumBytes);
     return SFIO_ERROR_NONE;
 }
 
-
-// Main pump. Drives the platform layer, filters the error, then runs this action's continuation.
+// Moves the running action on. When ProcessCallback says the step that runs is over, its error is checked and
+// the action's next step started. *pProcess is SFIO_PROCESS_COMPLETE once the whole action is over, and the
+// answer is then the action's error. After a delete, a close or a failure that closed down, the files other
+// games of the company share are out of reach again.
 SFIOErrorE SFIOProcess(SFIOProcessE* pProcess, int* pResult) {
     SFIOErrorE eError = SFIO_ERROR_NONE;
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
@@ -955,8 +970,9 @@ SFIOErrorE SFIOProcess(SFIOProcessE* pProcess, int* pResult) {
     if (pProcess == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (pResult == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     eError = SFIO_pLibData->Callbacks.ProcessCallback(pProcess, pResult);
-    if (*pProcess == SFIO_PROCESS_NONE &&
-        SFIO_pActionData->eAction != SFIO_ACTION_NONE) return SFIO_ERROR_DIDNOTTERMINATE;
+    if (*pProcess == SFIO_PROCESS_NONE && SFIO_pActionData->eAction != SFIO_ACTION_NONE) {
+        return SFIO_ERROR_DIDNOTTERMINATE;
+    }
     if (*pProcess == SFIO_PROCESS_COMPLETE) {
         eError = SFIO_pLibData->pValidateFncs[SFIO_pActionData->eSubAction](eError, *pProcess, *pResult);
         if (eError == SFIO_ERROR_RESULTOUTOFRANGE) {
@@ -970,7 +986,8 @@ SFIOErrorE SFIOProcess(SFIOProcessE* pProcess, int* pResult) {
             if (SFIO_pActionData->eAction == SFIO_ACTION_DELETE_SINGLEDEVICE ||
                 SFIO_pActionData->eAction == SFIO_ACTION_DELETE_MULTIDEVICE ||
                 SFIO_pActionData->eAction == SFIO_ACTION_CLOSE ||
-                SFIO_pActionData->eAction == SFIO_ACTION_RECOVER_FLUSH || SFIO_pActionData->eAction == SFIO_ACTION_RECOVER_CLOSE ||
+                SFIO_pActionData->eAction == SFIO_ACTION_RECOVER_FLUSH ||
+                SFIO_pActionData->eAction == SFIO_ACTION_RECOVER_CLOSE ||
                 SFIO_pActionData->eAction == SFIO_ACTION_RECOVER_UNMOUNT) {
                 llSFIOEnableSharing(FALSE);
             }
@@ -981,100 +998,108 @@ SFIOErrorE SFIOProcess(SFIOProcessE* pProcess, int* pResult) {
     return eError;
 }
 
-SFIOErrorE SFIOGetDeviceInfo(SFIODeviceE eDevice, SFIODeviceInformationT* pInfo) {
-    if (pInfo == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+// Where a device is. Nothing calls this.
+SFIOErrorE SFIOGetDeviceInformation(SFIODeviceE eDevice, SFIODeviceInformationT* pDeviceInfo) {
+    if (pDeviceInfo == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
     if (!(eDevice <= SFIO_DEVICE_LAST && eDevice >= SFIO_DEVICE_FIRST)) return SFIO_ERROR_INVALIDDEVICE;
-    llSFIOGetDeviceInformation(eDevice, pInfo);
+    llSFIOGetDeviceInformation(eDevice, pDeviceInfo);
     return SFIO_ERROR_NONE;
 }
 
-SFIOErrorE SFIOSetSystemData(SFIOSystemDataT* pDescriptor) {
-    if (pDescriptor == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
+// Keeps the description of the save the next create makes, works out the space it takes on the card and
+// checks the description.
+SFIOErrorE SFIOSetSystemData(SFIOSystemDataT* pData) {
+    if (pData == NULL) return SFIO_ERROR_INVALIDPARAMETERS;
     if (!SFIOIsInitialized()) return SFIO_ERROR_NOTINITIALIZED;
-    memcpy(&SFIO_pLibData->SysData, pDescriptor, sizeof(SFIOSystemDataT));
-    SFIOCalculateSaveSize(pDescriptor, &SFIO_pLibData->uSpaceRequired, &SFIO_pLibData->uEntriesRequired);
-    return llSFIOValidateSystemData(pDescriptor);
+    memcpy(&SFIO_pLibData->SysData, pData, sizeof(SFIOSystemDataT));
+    SFIOCalculateSaveSize(pData, &SFIO_pLibData->uSpaceRequired, &SFIO_pLibData->uEntriesRequired);
+    return llSFIOValidateSystemData(pData);
 }
 
+// Whether the library takes a card file's name as a save's.
 #line 3286
 BOOL SFIOValidateFilename(const char* pFilename) {
     SFIO_ASSERT(NULL != pFilename);
     return llSFIOValidateFilename(pFilename);
 }
 
-// Convert an ASCII string to full-width Shift-JIS; the output gets no terminating 0.
-// Letters and digits map arithmetically; punctuation goes through the table. Output is byte-swapped.
-void SFIOAsciiToShiftJIS(const char* pSrc, u16* pDst) {
-    u8 i = 0;
-    u16 c;
-    u8 aTable[] = {
-        0x40, 0x49, 0x68, 0x94, 0x90, 0x93, 0x95, 0x66, 0x69, 0x6A, 0x96, 0x7B, 0x43, 0x7C, 0x44, 0x5E,
-        0x46, 0x47, 0x71, 0x81, 0x72, 0x48, 0x97, 0x6D, 0x8F, 0x6E, 0x4F, 0x51, 0x65, 0x6F, 0x62, 0x70,
-        0x50,
+// Turns a string into full-width Shift-JIS, each character with its two bytes swapped; characters that are
+// Shift-JIS already are kept. The output gets no terminating 0. Nothing calls this or the next one.
+void SFIOStringToShiftJIS(const char* pSrc, u16* pDest) {
+    u8 uDestPtr = 0;
+    u16 uChar;
+    u8 aTrans[] = {
+        0x40, 0x49, 0x68, 0x94, 0x90, 0x93, 0x95, 0x66,     // ' '-'/'
+        0x69, 0x6A, 0x96, 0x7B, 0x43, 0x7C, 0x44, 0x5E,
+        0x46, 0x47, 0x71, 0x81, 0x72, 0x48, 0x97,           // ':'-'@'
+        0x6D, 0x8F, 0x6E, 0x4F, 0x51, 0x65,                 // '['-'`'
+        0x6F, 0x62, 0x70, 0x50,                             // '{'-'~'
     };
-    while ((c = *pSrc++) != 0) {
-        if (c > 0x80 && c <= 0x98) {
-            c = (c << 8) + *pSrc++;
-        } else if (c > 0x7A) {
-            c = aTable[c - 0x5E] + 0x8100;
-        } else if (c > 0x60) {
-            c = c + 0x8220;
-        } else if (c > 0x5A) {
-            c = aTable[c - 0x44] + 0x8100;
-        } else if (c > 0x40) {
-            c = c + 0x821F;
-        } else if (c > 0x39) {
-            c = aTable[c - 0x2A] + 0x8100;
-        } else if (c > 0x2F) {
-            c = c + 0x821F;
+    while ((uChar = *pSrc++) != 0) {
+        if (uChar > 0x80 && uChar <= 0x98) {    // the first byte of a Shift-JIS character
+            uChar = (uChar << 8) + *pSrc++;
+        } else if (uChar > 'z') {
+            uChar = aTrans[uChar - 0x5E] + 0x8100;
+        } else if (uChar > '`') {
+            uChar = uChar + 0x8220;
+        } else if (uChar > 'Z') {
+            uChar = aTrans[uChar - 0x44] + 0x8100;
+        } else if (uChar > '@') {
+            uChar = uChar + 0x821F;
+        } else if (uChar > '9') {
+            uChar = aTrans[uChar - 0x2A] + 0x8100;
+        } else if (uChar > '/') {
+            uChar = uChar + 0x821F;
         } else {
-            c = aTable[c - 0x20] + 0x8100;
+            uChar = aTrans[uChar - 0x20] + 0x8100;
         }
-        c = (c >> 8) + ((c & 0xFF) << 8);
-        pDst[i++] = c;
+        uChar = (uChar >> 8) + ((uChar & 0xFF) << 8);
+        pDest[uDestPtr++] = uChar;
     }
 }
 
-// Shift-JIS back to ASCII, undoing SFIOAsciiToShiftJIS; punctuation after '/' comes back wrong.
-void SFIOShiftJISToAscii(const u16* pSrc, char* pDst) {
-    u16 c;
-    u8 i = 0;
-    signed char j = 0;
-    u16 uLow = 0;
-    u8 aTable[] = {
-        0x40, 0x49, 0x68, 0x94, 0x90, 0x93, 0x95, 0x66, 0x69, 0x6A, 0x96, 0x7B, 0x43, 0x7C, 0x44, 0x5E,
-        0x46, 0x47, 0x71, 0x81, 0x72, 0x48, 0x97, 0x6D, 0x8F, 0x6E, 0x4F, 0x51, 0x65, 0x6F, 0x62, 0x70,
-        0x50,
+// The other way round: a string from Shift-JIS with its bytes swapped.
+void SFIOShiftJISToString(const u16* pSrc, char* pDest) {
+    u16 uChar;
+    u8 uDestPtr = 0;
+    signed char iLoop = 0;
+    u16 uSwapByte = 0;
+    u8 aUnTrans[] = {
+        0x40, 0x49, 0x68, 0x94, 0x90, 0x93, 0x95, 0x66,     // ' '-'/'
+        0x69, 0x6A, 0x96, 0x7B, 0x43, 0x7C, 0x44, 0x5E,
+        0x46, 0x47, 0x71, 0x81, 0x72, 0x48, 0x97,           // ':'-'@'
+        0x6D, 0x8F, 0x6E, 0x4F, 0x51, 0x65,                 // '['-'`'
+        0x6F, 0x62, 0x70, 0x50,                             // '{'-'~'
     };
-    while ((c = *pSrc++) != 0) {
-        uLow = c & 0xFF;
-        c = (c >> 8) & 0xFF;
-        c = c | ((uLow << 8) & ~0xFF);
-        if ((c & 0x8100) == 0x8100) {
-            c = c & 0xFF;
-            for (j = 0; j <= 0x20; j++) {
-                if (aTable[j] == c) {
-                    c = j;
-                    if (c > 0x1C) {
-                        pDst[i++] = (u8)c + 0x7B;
-                    } else if (c > 0x16) {
-                        pDst[i++] = (u8)c + 0x5B;
-                    } else if (c > 0x0F) {
-                        pDst[i++] = (u8)c + 0x3A;
+    while ((uChar = *pSrc++) != 0) {
+        uSwapByte = uChar & 0xFF;
+        uChar = (uChar >> 8) & 0xFF;
+        uChar = uChar | ((uSwapByte << 8) & ~0xFF);
+        if ((uChar & 0x8100) == 0x8100) {
+            uChar = uChar & 0xFF;
+            for (iLoop = 0; iLoop < (int)sizeof(aUnTrans); iLoop++) {
+                if (aUnTrans[iLoop] == uChar) {
+                    uChar = iLoop;
+                    if (uChar > 28) {
+                        pDest[uDestPtr++] = (u8)uChar + 0x7B;
+                    } else if (uChar > 22) {
+                        pDest[uDestPtr++] = (u8)uChar + 0x5B;
+                    } else if (uChar > 15) {
+                        pDest[uDestPtr++] = (u8)uChar + 0x3A;
                     } else {
-                        pDst[i++] = (u8)c + 0x20;
+                        pDest[uDestPtr++] = (u8)uChar + 0x20;
                     }
                     break;
                 }
             }
-        } else if ((c & 0x8200) == 0x8200) {
-            if (c > 0x8280 && c <= 0x829A) {
-                pDst[i++] = (u8)c - 0x20;
-            } else if (c > 0x825F && c <= 0x8279) {
-                pDst[i++] = (u8)c - 0x1F;
-            } else if (c > 0x824E && c <= 0x8258) {
-                pDst[i++] = (u8)c - 0x1F;
+        } else if ((uChar & 0x8200) == 0x8200) {
+            if (uChar > 0x8280 && uChar <= 0x829A) {            // a to z
+                pDest[uDestPtr++] = (u8)uChar - 0x20;
+            } else if (uChar > 0x825F && uChar <= 0x8279) {     // A to Z
+                pDest[uDestPtr++] = (u8)uChar - 0x1F;
+            } else if (uChar > 0x824E && uChar <= 0x8258) {     // 0 to 9
+                pDest[uDestPtr++] = (u8)uChar - 0x1F;
             } else {
 #line 3458
                 SFIO_ASSERT(0);
@@ -1083,18 +1108,20 @@ void SFIOShiftJISToAscii(const u16* pSrc, char* pDst) {
             break;
         }
     }
-    pDst[i] = 0;
+    pDest[uDestPtr] = 0;
 }
 
-// Thin wrappers over the platform layer (llSharedFileIO.c).
+// The size of a save on the card and the directory entries it takes.
 void SFIOCalculateSaveSize(SFIOSystemDataT* pData, u32* pSize, u32* pEntries) {
     llSFIOCalculateSaveSize(pData, pSize, pEntries);
 }
 
-void SFIOGetSignatureMethod(const ChecksumTypeT** ppInterface) {
-    llSFIOGetSignatureMethod(ppInterface);
+// The checksum to use on this platform.
+void SFIOGetSignatureMethod(const ChecksumTypeT** pSignature) {
+    llSFIOGetSignatureMethod(pSignature);
 }
 
-static u32 SFIOGetHeaderSize(void) {
+// The space a save keeps in front of its data.
+static u32 SFIOGetReservedSize(void) {
     return llSFIOGetReservedSize();
 }

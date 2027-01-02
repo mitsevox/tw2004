@@ -261,16 +261,16 @@ const ChecksumTypeT* ChecksumCRC32QueryType(void);
 SFIOErrorE SFIOInit(SFIODeviceE* pDeviceList, const SFIOCallbacksT* pCallbacks, u32 uMemID);
 SFIOErrorE SFIOShutdown(void);
 SFIOErrorE SFIOGetStorageMediaInfo(SFIOFileDescriptorT* pDescriptor);
-SFIOErrorE SFIODeleteStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
-SFIOErrorE SFIOCreateStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
-SFIOErrorE SFIOOpenStart(const char* pName, SFIODeviceE eDevice, SFIOSortE eSort);
-SFIOErrorE SFIOCloseStart(SFIOFileDescriptorT* pSession);
-SFIOErrorE SFIOSeekStart(SFIOFileDescriptorT* pSession, u32 uOffset, SFIOSeekE eSeek);
-SFIOErrorE SFIOReadStart(SFIOFileDescriptorT* pSession, void* pBuffer, u32 uSize);
-SFIOErrorE SFIOWriteStart(SFIOFileDescriptorT* pSession, void* pBuffer, u32 uSize);
+SFIOErrorE SFIODeleteStart(const char* pFilename, SFIODeviceE eDevice, SFIOSortE eSort);
+SFIOErrorE SFIOCreateStart(const char* pFilename, SFIODeviceE eDevice, SFIOSortE eSort);
+SFIOErrorE SFIOOpenStart(const char* pFilename, SFIODeviceE eDevice, SFIOSortE eSort);
+SFIOErrorE SFIOCloseStart(SFIOFileDescriptorT* pDescriptor);
+SFIOErrorE SFIOSeekStart(SFIOFileDescriptorT* pDescriptor, int iOffset, SFIOSeekE eSeek);
+SFIOErrorE SFIOReadStart(SFIOFileDescriptorT* pDescriptor, void* pBuffer, u32 uNumBytes);
+SFIOErrorE SFIOWriteStart(SFIOFileDescriptorT* pDescriptor, void* pBuffer, u32 uNumBytes);
 SFIOErrorE SFIOProcess(SFIOProcessE* pProcess, int* pResult);
-SFIOErrorE SFIOSetSystemData(SFIOSystemDataT* pDescriptor);
-void SFIOGetSignatureMethod(const ChecksumTypeT** ppInterface);
+SFIOErrorE SFIOSetSystemData(SFIOSystemDataT* pData);
+void SFIOGetSignatureMethod(const ChecksumTypeT** pSignature);
 
 // SharedFileIO.c: what EASBStorage.c calls.
 void SFIOCalculateSaveSize(SFIOSystemDataT* pData, u32* pSize, u32* pEntries);
