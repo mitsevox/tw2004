@@ -1486,9 +1486,14 @@ typedef struct ScreenCopy {
     void* pPixels;              // 0x00  surface 1's buffer, NULL without a size
     s32   nWidth;               // 0x04
     s32   nHeight;              // 0x08
-    s32   nUnread;              // 0x0C
+    s32   nUnreadBytesPerPixel; // 0x0C  0 without a buffer
     s32   nSize;                // 0x10  the buffer's size in bytes (RenderSurface_GetSize)
 } ScreenCopy;
+
+#define SCREENCOPY_FE_WIDTH  384    // the front end's, with 32-bit pixels
+#define SCREENCOPY_FE_HEIGHT 528
+#define SCREENCOPY_IG_WIDTH  256    // a round's, with 16-bit pixels: half the screen each way
+#define SCREENCOPY_IG_HEIGHT 224
 
 extern ScreenCopy  gScreenCopy;
 extern ScreenCopy* gpScreenCopy;

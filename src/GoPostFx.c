@@ -9,8 +9,7 @@
 #include "camera.h"
 #include "unsorted/cull.h"
 
-// The size of this file's screen copy, and in a round of the shared one (gpScreenCopy): half the screen
-// each way.
+// The size of this file's screen copy: half the screen each way.
 #define POSTFX_COPY_WIDTH  256
 #define POSTFX_COPY_HEIGHT 224
 // The size gPostFxFocusTexture reads the shared screen copy at, and of the corner of the frame
@@ -478,7 +477,7 @@ static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, 
     aVerts[0][2] = 1.0f;
     aVerts[0][3] = 1.0f;
     aUVs[0][0] = fCenterX;
-    aUVs[0][1] = (f32)POSTFX_COPY_HEIGHT * fCenterY / (f32)POSTFX_FOCUS_HEIGHT;
+    aUVs[0][1] = (f32)SCREENCOPY_IG_HEIGHT * fCenterY / (f32)POSTFX_FOCUS_HEIGHT;
     aUVs[0][2] = 1.0f;
     aUVs[0][3] = 1.0f;
     aColors[0][0] = pColor[0];
@@ -506,7 +505,7 @@ static void PostFx_DrawFocus(f32* pColor, f32 fCenterX, f32 fCenterY, u8 bBlur, 
     aVerts[POSTFX_FAN_NUM_VERTS - 1][2] = 1.0f;
     aVerts[POSTFX_FAN_NUM_VERTS - 1][3] = 1.0f;
     aUVs[POSTFX_FAN_NUM_VERTS - 1][0] = fLeft;
-    aUVs[POSTFX_FAN_NUM_VERTS - 1][1] = (f32)POSTFX_COPY_HEIGHT * fTop / (f32)POSTFX_FOCUS_HEIGHT;
+    aUVs[POSTFX_FAN_NUM_VERTS - 1][1] = (f32)SCREENCOPY_IG_HEIGHT * fTop / (f32)POSTFX_FOCUS_HEIGHT;
     aUVs[POSTFX_FAN_NUM_VERTS - 1][2] = 1.0f;
     aUVs[POSTFX_FAN_NUM_VERTS - 1][3] = 1.0f;
     fAlpha = pColor[3] * ((f32)Math_Sqrt(fDistanceXSquared + fDistanceYSquared) / fMaxDistance);
@@ -558,7 +557,7 @@ static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVert
         pOutVert[3] = 1.0f;
         pOutVert += 4;
         pOutUV[0] = fX;
-        pOutUV[1] = (f32)POSTFX_COPY_HEIGHT * fY / (f32)POSTFX_FOCUS_HEIGHT;
+        pOutUV[1] = (f32)SCREENCOPY_IG_HEIGHT * fY / (f32)POSTFX_FOCUS_HEIGHT;
         pOutUV[2] = 1.0f;
         pOutUV[3] = 1.0f;
         pOutUV += 4;
@@ -593,7 +592,7 @@ static void PostFx_DrawFocusScreenCopy(int nField, RC_SRenderCtx* pCamera) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_LESS, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetTexture(nField ? &gPostFxScreenTextures[1] : &gPostFxScreenTextures[0]);
-    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, 0,
+    RenderState_SetRenderSurface(RENDERSURFACE_OFFSCREEN, SCREENCOPY_IG_WIDTH, SCREENCOPY_IG_HEIGHT, 0,
                                  DS_WRITE_ALL, RENDERSURFACE_FORMAT_32BIT);
     RenderView_SetScreenSize(POSTFX_FOCUS_WIDTH, POSTFX_FOCUS_HEIGHT, 1.0f, 1.0f);
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
