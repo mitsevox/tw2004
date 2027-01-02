@@ -185,7 +185,7 @@ static void FE_CharMgrInit(void) {
     gpCrAPState->pLoadingGolfer = &gpCrAPState->aGolfer[0];
     gpCrAPState->nUnreadLoads = 0;
     FE_StreamInitStateMgr();
-    gpCrAPState->nTexSwapState = 0;
+    gpCrAPState->nTexSwapState = TEXSWAP_DONE;
 }
 
 // Stop the loader (FE_StreamStopForClose), free every golfer slot's character, and free the state.
@@ -632,7 +632,7 @@ void FE_vUpdateGolferAll(void) {
                         gpCrAPState->nRenderState = gpCrAPState->nTempRenderState;
                         GolfCamera_SwitchCrAPCamera(pView, NULL, 4, 0, 0, 0);
                     }
-                } else if (gpCrAPState->nTexSwapState == 2 || gpCrAPState->bDelayTexSwap == 0) {
+                } else if (gpCrAPState->nTexSwapState == TEXSWAP_LOADED || gpCrAPState->bDelayTexSwap == 0) {
                     if (gpCrAPState->fTexSwapDelay <= 0.0f) {
                         Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
                         gpCrAPState->bNewTextures = 0;
@@ -655,7 +655,7 @@ void FE_vUpdateGolferAll(void) {
                 }
             }
         } else if (gpCrAPState->nQueuedState == 2) {
-            if (gpCrAPState->nTexSwapState == 2
+            if (gpCrAPState->nTexSwapState == TEXSWAP_LOADED
                 && (gpCrAPState->bDelayTexSwap == 0 || fTime > gpCrAPState->fTexSwapDelay)) {
                 gpCrAPState->fTexSwapDelay = 0.0f;
                 Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
@@ -687,7 +687,7 @@ void FE_vUpdateGolferAll(void) {
                 }
             }
         } else if (gpCrAPState->nQueuedState == 3) {
-            if (gpCrAPState->nTexSwapState == 2) {
+            if (gpCrAPState->nTexSwapState == TEXSWAP_LOADED) {
                 Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
                 gpCrAPState->bNewTextures = 0;
             }
@@ -700,7 +700,7 @@ void FE_vUpdateGolferAll(void) {
                 gpCrAPState->fAlpha = 0.5f;
             }
         } else {
-            if (gpCrAPState->nTexSwapState == 2) {
+            if (gpCrAPState->nTexSwapState == TEXSWAP_LOADED) {
                 Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
                 gpCrAPState->bNewTextures = 0;
             }
@@ -1077,7 +1077,7 @@ static void FE_SetupCharState(void) {
     gpCrAPState->pShown->nSetupKind = gpCrAPState->nScreenKind;
     gpCrAPState->nRenderState = CRAP_RENDER_GOLFER;
     gpCrAPState->bTempRenderState = 0;
-    gpCrAPState->nTexSwapState = 0;
+    gpCrAPState->nTexSwapState = TEXSWAP_DONE;
     gpCrAPState->bDelayTexSwap = 0;
     gpCrAPState->bNewTextures = 0;
     gpCrAPState->bClubStatesAllowed = 1;
@@ -1736,14 +1736,13 @@ void FE_SetTempCrapRenderState(int nState) {
     }
 }
 
-// How far the golfer's texture swap has got (nTexSwapState): 1 the new textures are loading, 2 they
-// are loaded and wait to be switched in, 0 done (char.c's front-end swap callbacks set it).
+// Sets how far the golfer's texture swap has got (TexSwapState); char.c's swap callbacks call it.
 void FE_SetTextureSwapState(int nState) {
     gpCrAPState->nTexSwapState = nState;
 }
 
 u8 FE_IsTextureSwapDone(void) {
-    return gpCrAPState->nTexSwapState == 0;
+    return gpCrAPState->nTexSwapState == TEXSWAP_DONE;
 }
 
 // Whether a texture swap waits for the queued animation instead of being switched in at once

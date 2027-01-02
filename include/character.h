@@ -5,6 +5,7 @@
 #define CHARACTER_H
 
 #include "engine.h"
+#include "lldyntex.h"
 
 typedef struct TSKALibrary TSKALibrary;     // skalib.c
 
@@ -653,6 +654,7 @@ typedef struct TSKATag {
 LAYOUT_ASSERT(TSKATag, 0x10);
 
 #define CHARACTER_NUM_EXPANDED_FRAMES  4
+#define CHARACTER_EXPANDED_FRAME_BYTES 0x890  // the size of each one's buffer
 
 // The points of a golfer tested against the ground (TCharacter.aTestPoints). A left-hander's feet are
 // swapped, as its bones are (SKEL_GetBoneIDSwapIfLefty).
@@ -897,8 +899,8 @@ typedef struct TCharacter {
     s32   nTexEntries;          // 0x0AC  how many textures pTexEntries holds
     TX_STextureGroupCLUT* pPalettes; // 0x0B0  }
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
-    void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
-    void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)
+    TX_STextureGroupTextureExtra* pGXObjs; // 0x0B8  } the textures' GX objects
+    TX_STextureGroupCLUTExtra* pGXTluts;   // 0x0BC  } the GX palette objects (allocated a byte per palette)
     struct Skin* apSkins[1 + CLUBCLASS_NUM];    // 0x0C0  its skins: the body's, then its clubs'
                                 //        (Character_GolferStreamCallbackIG)
     s32   nSkins;               // 0x0DC
@@ -1141,7 +1143,7 @@ void  SkeletalObject_UnregisterStreamClient(void);
 void  Character_SetClubsAndClothes(TCharacter* pChar, int nSlot);   // dresses it (its skins and clubs)
 void  Character_ApplyCrAPSettings(TCharacter* pChar, struct SkinChoices* pChoices);  // applies a look (char.c)
 void  Character_SetLeftHanded(TCharacter* pChar, u8 b);   // sets the model's bLeftHanded
-void  Character_SetPosition(TCharacter* pChar, f32* pPos, u8 bPlace);
+void  Character_SetPosition(TCharacter* pCharacter, f32* pos, u8 xformSkeleton);
 int   Character_GetGolferModelID(int nPlayer);          // the model id of the player's golfer
 void  Character_SelectGameShotType(TCharacter* pChar, int nKind);
 void  Character_SelectGameClub(TCharacter* pChar, int nClub);
@@ -1493,13 +1495,13 @@ TSkeletonAnimation* Character_PickClip(TCharacter* pCharacter, int nGroup, int n
 struct MtaLib* Character_GetRandomMtaLib(TCharacter* pCharacter, int nGroup, int nUnused);
 
 // char.c: turning the character, and its dynamic textures (the menu golfer, FEgolferanim.c).
-void  Character_SetOrientation(TCharacter* pChar, f32 fAngle);
-void  Character_AddTextureLoadRequest(TCharacter* pChar, void (*pfnBegin)(TCharacter* pChar),
-                                      void (*pfnEnd)(TCharacter* pChar));
-void  Character_BeginLoadTexturesCallbackFE(TCharacter* pChar);
-void  Character_EndLoadTexturesCallbackFE(TCharacter* pChar);
-void  Character_BeginSwapTexturesCallbackFE(TCharacter* pChar);
-void  Character_EndSwapTexturesCallbackFE(TCharacter* pChar);
+void  Character_SetOrientation(TCharacter* pCharacter, f32 yaw);
+void  Character_AddTextureLoadRequest(TCharacter* pCharacter, LLDynTex_fnLoadCallbackT pBeginCallbackFunc,
+                                      LLDynTex_fnLoadCallbackT pEndCallbackFunc);
+void  Character_BeginLoadTexturesCallbackFE(void* pArg);
+void  Character_EndLoadTexturesCallbackFE(void* pArg);
+void  Character_BeginSwapTexturesCallbackFE(void* pArg);
+void  Character_EndSwapTexturesCallbackFE(void* pArg);
 s32  SKALIB_LoadSacClips(u8* pData, int nStreamId);    // skalib.c; char.c's 'SAC ' handler
 void  AnimLib_FreeWorkCopies(void);
 void  AnimLib_ReloadSlot(void);
@@ -1589,10 +1591,10 @@ void Character_PreHoleInit(void);
 void Character_InitSKATags(TCharacter* pCharacter, TSkeletonAnimation* pSKA, f32 T0);
 void Character_UpdateFeetTerrainInfo(TCharacter* pCharacter, int updateNormals);
 void Character_UpdateAnimation(TCharacter* pCharacter, int forceUpdate, f32 dt);
-void Character_PlaceFeetOnGround(TCharacter* pChar);
-void Character_SetOrientationVec(TCharacter* pChar, f32* pDir, f32 fAngle);
-void Character_AlignCharacterForShotImpact(TCharacter* pChar);
-void Character_ExecuteTextureSwapFE(TCharacter* pChar);
+void Character_PlaceFeetOnGround(TCharacter* pCharacter);
+void Character_SetOrientationVec(TCharacter* pCharacter, f32* dir, f32 extraYaw);
+void Character_AlignCharacterForShotImpact(TCharacter* pCharacter);
+void Character_ExecuteTextureSwapFE(TCharacter* pCharacter);
 void CharacterTex_TextureLoader(void);
 void CharacterTex_WaitEndOfTextureLoader(void);
 void Character_ReloadSacFiles(void);

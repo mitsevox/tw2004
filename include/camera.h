@@ -1016,6 +1016,13 @@ enum {
     CRAP_RENDER_BALL = 2        // a close-up of the ball
 };
 
+// How far loading new textures for the menus' golfer has got (CrAPState.nTexSwapState).
+typedef enum TexSwapState {
+    TEXSWAP_DONE = 0,               // none, or switched in
+    TEXSWAP_LOADING = 1,
+    TEXSWAP_LOADED = 2              // waiting to be switched in
+} TexSwapState;
+
 typedef struct CrAPState {
     s32  nScreenKind;           // 0x000  the menu screen showing the golfer (a menu message sets
                                 //        it): 0 golfers in turn (gFEGolferCycle), 3 the CrAP
@@ -1037,8 +1044,7 @@ typedef struct CrAPState {
                                 //        one (FE_SetAnimRepeatCount)
     char szQueuedBall[0x20];    // 0x054  the ball texture the queued animation puts on
                                 //        (FE_QueueBallChange)
-    s32  nTexSwapState;         // 0x074  the texture swap: 1 loading, 2 loaded and waiting, 0 done
-                                //        (FE_SetTextureSwapState)
+    s32  nTexSwapState;         // 0x074  TexSwapState (FE_SetTextureSwapState)
     u8   bDelayTexSwap;         // 0x078  a loaded swap waits for the queued animation,
                                 //        fTexSwapDelay seconds into it (FE_SetDelayTextureSwap)
     u8   unk79[3];
