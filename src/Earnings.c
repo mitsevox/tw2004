@@ -2066,18 +2066,17 @@ static u8 HighScoreRecords_IsEqualOrBetter(int nKind, int nValue, int nRecord) {
     return 0;
 }
 
-// The skill-zone record table (aSkillZoneRecords's second index) of game mode n: 16 gives 0, 17 1, 13
-// 2; any other mode 3 (none).
+// The skill-zone record table (a SkillZoneRecords) of game mode n.
 static s32 HighScoreRecords_GetSkillZoneRecordType(s32 n) {
     switch (n) {
     case GM_SkillZoneTarget_mode:
-        return 0;
+        return SZ_RECORDS_TARGET;
     case GM_SkillZoneTargetToTarget_mode:
-        return 1;
+        return SZ_RECORDS_TARGET_TO_TARGET;
     case GM_SkillZoneTimed_mode:
-        return 2;
+        return SZ_RECORDS_TIMED;
     default:
-        return 3;
+        return SZ_RECORDS_NONE;
     }
 }
 
@@ -2169,7 +2168,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
         }
     } else if (nKind == RECORD_SKILLZONE) {
         n = HighScoreRecords_GetSkillZoneRecordType(GM_GetModeType());
-        if (n != 3) {
+        if (n != SZ_RECORDS_NONE) {
             pLast = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][4];
             if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
                 nResult = 1;
