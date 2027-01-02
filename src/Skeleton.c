@@ -15,22 +15,24 @@ static f32  SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pT
 static void SKEL_InitIKChain(TSkeleton* pSkeleton, TIKChain* pChain);
 static void SKEL_TransformIKChainFromBones(TSkeleton* pSkeleton, TIKChain* pChain);
 static f32  SKEL_AdjustHipHeight(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTarget);
-static void SKEL_SetHalfJoint(TSkeleton* pModel, int nBone, int nJoint, f32* pRest);
+static void SKEL_SetHalfJoint(TSkeleton* pSkeleton, int nHalfJoint, int nJoint, f32* qRest);
 static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
 static void LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
-static void BitArray_ShiftUp(u32* aSrc, u32* aDst, u32 nBits, u32 nShift);
-static void SKEL_GenerateBoneLookupTable(TSkeleton* pModel);
-static void SKEL_GenerateLeftHandedTable(TSkeleton* pModel);
+static void BitArray_ShiftUp(u32* sourceArray, u32* destArray, u32 numBits, u32 nShift);
+static void SKEL_GenerateBoneLookupTable(TSkeleton* pSkeleton);
+static void SKEL_GenerateLeftHandedTable(TSkeleton* pSkeleton);
 static TIKSkeleton* SKEL_CreateIKSkeleton(TSkeleton* pSkeleton, TIKInit* pIKInit);
+
+#define SKEL_MAX_UNKNOWN_BONES  30      // unmatched bones SKEL_GenerateBoneLookupTable keeps
 
 // Names the club bone (SKEL_BONE_IGDRIVER) can go by in a model (SKEL_GenerateBoneLookupTable).
 char* gSkelClubBoneNames[5] = { "IGDriver", "IGputter", "IGiron3", "IGiron7", "IGwedge" };
 
 // The bones of each arm, hand and leg, each with its partner on the other side, both ways round. A
-// left-handed golfer's pose puts each bone's rotation on its partner (SKEL_GenerateLeftHandedTable
-// reads the first 41; the last two are empty).
-u8 gSkelLeftHandedPairs[42][2] = {
+// left-handed golfer's pose puts each bone's rotation on its partner (SKEL_GenerateLeftHandedTable).
+// The last pair is empty: bone 0 with itself.
+u8 gSkelLeftHandedPairs[SKEL_NUM_LEFT_HANDED_PAIRS][2] = {
     { SKEL_BONE_LCOLR, SKEL_BONE_RCOLR },
     { SKEL_BONE_LSHLD, SKEL_BONE_RSHLD },
     { SKEL_BONE_LBICTWST, SKEL_BONE_RBICTWST },
@@ -161,7 +163,7 @@ static f32 SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTa
             nBone = pLink->nBone;
             LLMath_Subtract3(vEnd, pSkeleton->pPoses[nBone].vPos, vToEnd);
             LLMath_Subtract3(pTarget, pSkeleton->pPoses[nBone].vPos, vToTarget);
-            fLengths = Math_Sqrtf(LLMath_LengthSquared3(vToEnd) * LLMath_LengthSquared3(vToTarget));
+            fLengths = sqrtf(LLMath_LengthSquared3(vToEnd) * LLMath_LengthSquared3(vToTarget));
             fCos = LLMath_DotProduct3(vToEnd, vToTarget) / fLengths;
             if (fCos > 1.0f || fCos < -1.0f) {
                 fAngle = 0.0f;
@@ -195,7 +197,7 @@ static f32 SKEL_ItterateIKChain(TSkeleton* pSkeleton, TIKChain* pChain, f32* pTa
     return (f32)Math_Sqrt(LLMath_LengthSquared3(vMiss));
 }
 
-static f64 Skeleton_StrippedFn(f64 x) {   // fake match: never called, orders the 0.5 and 3.0 of Math_Sqrtf
+static f64 Skeleton_StrippedFn(f64 x) {   // fake match: never called, orders the 0.5 and 3.0 of sqrtf
     return 0.5 * x * (3.0 - x);
 }
 
@@ -785,427 +787,427 @@ static void SKEL_FreeIKSkeleton(TIKSkeleton* pIKSkeleton) {
     Circular_MemFreeFunc(pIKSkeleton);
 }
 
-// Loads a character model from pData (read through BYTESWAP_SWAPDATA): its bone count, two floats
-// (fLeftFootLen, fRightFootLen), then per bone its 8-byte name, parent and position. nExtra more
-// bones are added at the root, named GBall1 (0x54); a negative nExtra asks for that many bones in
-// all. Then its matrices and poses, the bone lookup and left-handed tables (bLeftHanded), its IK
-// skeleton when pIKInit is given, every bone posed, its dynamic chains (the tail1 hair, the chest,
-// gSkelPantBones' and gSkelSleeveBones' six each) and every bone's scale at 1.
-TSkeleton* SKEL_LoadFromMem(u8* pData, s8 nExtra, TIKInit* pIKInit, int bLeftHanded) {
-    u32 aAll[4];
-    s8 nTotal;
-    TSkeleton* pModel;
+// Makes a character's skeleton from the model data pData: the bone count, the right and left foot
+// lengths, then each bone's 8-byte name, parent and position. numExtraBones more bones are added on
+// bone 0, named GBall1; a negative count (no caller gives one) asks for that many bones in all.
+// pIKInit sets up the swing IK (NULL: none). Every bone is posed, the chains that swing on their own
+// are made (the ponytail, the chest, the trouser legs and the sleeves) and the bones' scales start at 1.
+TSkeleton* SKEL_LoadFromMem(u8* pData, s8 numExtraBones, TIKInit* pIKInit, int leftHanded) {
+    u32 setAllArray[4];
+    s8 numBones;
+    TSkeleton* pSkeleton;
     int i;
 
-    pModel = Circular_MemAllocFunc(sizeof(TSkeleton), MEMTYPE_LOW, 64, "Skeleton.c", 1228);
-    memset(pModel, 0, sizeof(TSkeleton));
-    BYTESWAP_SWAPDATA(&pData, (u8*)&pModel->nBones, 4, 4);
-    if (nExtra < 0) {
-        nExtra = -nExtra - pModel->nBones;
-        if (nExtra < 0) {
-            nExtra = 0;
+    pSkeleton = Circular_MemAllocFunc(sizeof(TSkeleton), MEMTYPE_LOW, 64, "Skeleton.c", 1228);
+    memset(pSkeleton, 0, sizeof(TSkeleton));
+    BYTESWAP_SWAPDATA(&pData, (u8*)&pSkeleton->nBones, 4, 4);
+    if (numExtraBones < 0) {
+        numExtraBones = -numExtraBones - pSkeleton->nBones;
+        if (numExtraBones < 0) {
+            numExtraBones = 0;
         }
     }
-    nTotal = pModel->nBones + nExtra;
-    pModel->pBones = Circular_MemAllocFunc(nTotal * sizeof(TBone), MEMTYPE_LOW, 64, "Skeleton.c", 1242);
-    BYTESWAP_SWAPDATA(&pData, (u8*)&pModel->fRightFootLen, 4, 4);
-    BYTESWAP_SWAPDATA(&pData, (u8*)&pModel->fLeftFootLen, 4, 4);
-    for (i = 0; i < pModel->nBones; i++) {
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pModel->pBones[i].uId, 8, -8);
-        BYTESWAP_SWAPDATA(&pData, (u8*)&pModel->pBones[i].nParent, 1, 1);
-        BYTESWAP_SWAPDATA(&pData, (u8*)pModel->pBones[i].vLocalPos, 0x10, 4);
+    numBones = pSkeleton->nBones + numExtraBones;
+    pSkeleton->pBones = Circular_MemAllocFunc(numBones * sizeof(TBone), MEMTYPE_LOW, 64, "Skeleton.c", 1242);
+    BYTESWAP_SWAPDATA(&pData, (u8*)&pSkeleton->fRightFootLen, 4, 4);
+    BYTESWAP_SWAPDATA(&pData, (u8*)&pSkeleton->fLeftFootLen, 4, 4);
+    for (i = 0; i < pSkeleton->nBones; i++) {
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pSkeleton->pBones[i].uId, 8, -8);
+        BYTESWAP_SWAPDATA(&pData, (u8*)&pSkeleton->pBones[i].nParent, 1, 1);
+        BYTESWAP_SWAPDATA(&pData, (u8*)pSkeleton->pBones[i].vLocalPos, 0x10, 4);
     }
-    for (; i < nTotal; i++) {
-        pModel->pBones[i].nParent = 0;
-        pModel->pBones[i].vLocalPos[0] = 0.0f;
-        pModel->pBones[i].vLocalPos[1] = 0.0f;
-        pModel->pBones[i].vLocalPos[2] = 0.0f;
-        pModel->pBones[i].vLocalPos[3] = 1.0f;
-        pModel->pBones[i].uId = *(u64*)gSkelBoneNames[SKEL_BONE_GBALL1];  // the name's first 8 bytes
+    for (; i < numBones; i++) {
+        pSkeleton->pBones[i].nParent = 0;
+        pSkeleton->pBones[i].vLocalPos[0] = 0.0f;
+        pSkeleton->pBones[i].vLocalPos[1] = 0.0f;
+        pSkeleton->pBones[i].vLocalPos[2] = 0.0f;
+        pSkeleton->pBones[i].vLocalPos[3] = 1.0f;
+        pSkeleton->pBones[i].uId = *(u64*)gSkelBoneNames[SKEL_BONE_GBALL1];  // the name's first 8 bytes
     }
-    pModel->nBones = nTotal;
-    pModel->pMatrices = Circular_MemAllocFunc(pModel->nBones * sizeof(f32[4][4]), MEMTYPE_LOW, 64,
-                                              "Skeleton.c", 1265);
-    pModel->pPoses = Circular_MemAllocFunc(pModel->nBones * sizeof(BonePose), MEMTYPE_LOW, 64,
-                                           "Skeleton.c", 1266);
-    for (i = 0; i < pModel->nBones; i++) {
-        Quat_IdentifyForMul(pModel->pBones[i].qLocalRot);
+    pSkeleton->nBones = numBones;
+    pSkeleton->pMatrices = Circular_MemAllocFunc(pSkeleton->nBones * sizeof(f32[4][4]), MEMTYPE_LOW, 64,
+                                                 "Skeleton.c", 1265);
+    pSkeleton->pPoses = Circular_MemAllocFunc(pSkeleton->nBones * sizeof(BonePose), MEMTYPE_LOW, 64,
+                                              "Skeleton.c", 1266);
+    for (i = 0; i < pSkeleton->nBones; i++) {
+        Quat_IdentifyForMul(pSkeleton->pBones[i].qLocalRot);
     }
-    BitArray_FillArray(pModel->aRotUpdateBits, SKEL_MAX_BONES);
-    BitArray_FillArray(pModel->aPosUpdateBits, SKEL_MAX_BONES);
-    pModel->bLeftHanded = bLeftHanded;
-    SKEL_GenerateBoneLookupTable(pModel);
-    SKEL_GenerateLeftHandedTable(pModel);
+    BitArray_FillArray(pSkeleton->aRotUpdateBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkeleton->aPosUpdateBits, SKEL_MAX_BONES);
+    pSkeleton->bLeftHanded = leftHanded;
+    SKEL_GenerateBoneLookupTable(pSkeleton);
+    SKEL_GenerateLeftHandedTable(pSkeleton);
     if (pIKInit != NULL) {
-        pModel->pIKSkeleton = SKEL_CreateIKSkeleton(pModel, pIKInit);
+        pSkeleton->pIKSkeleton = SKEL_CreateIKSkeleton(pSkeleton, pIKInit);
     } else {
-        pModel->pIKSkeleton = NULL;
+        pSkeleton->pIKSkeleton = NULL;
     }
-    BitArray_FillArray(aAll, SKEL_MAX_BONES);
-    SKEL_TransformBones(pModel, aAll);
-    pModel->pPonytailChain = DynChain_Create(pModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_TAIL1),
-                                             DYNCHAIN_TAIL, 0);
-    pModel->pRightChestChain = DynChain_Create(pModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RBOOB),
-                                               DYNCHAIN_CHEST, 0);
-    pModel->pLeftChestChain = DynChain_Create(pModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LBOOB),
-                                              DYNCHAIN_CHEST, 1);
+    BitArray_FillArray(setAllArray, SKEL_MAX_BONES);
+    SKEL_TransformBones(pSkeleton, setAllArray);
+    pSkeleton->pPonytailChain = DynChain_Create(pSkeleton, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_TAIL1),
+                                                DYNCHAIN_TAIL, 0);
+    pSkeleton->pRightChestChain = DynChain_Create(pSkeleton, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RBOOB),
+                                                  DYNCHAIN_CHEST, 0);
+    pSkeleton->pLeftChestChain = DynChain_Create(pSkeleton, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LBOOB),
+                                                 DYNCHAIN_CHEST, 1);
     for (i = 0; i < DYNCHAIN_NUM_PANTS; i++) {
-        pModel->apPantChains[i] = DynChain_Create(pModel, SKEL_GetBoneIDIndex(pModel, gSkelPantBones[i]),
-                                                  DYNCHAIN_PANT, i);
+        pSkeleton->apPantChains[i] = DynChain_Create(pSkeleton,
+                                                     SKEL_GetBoneIDIndex(pSkeleton, gSkelPantBones[i]),
+                                                     DYNCHAIN_PANT, i);
     }
     for (i = 0; i < DYNCHAIN_NUM_SLEEVES; i++) {
-        pModel->apSleeveChains[i] = DynChain_Create(pModel,
-                                                    SKEL_GetBoneIDIndex(pModel, gSkelSleeveBones[i]),
-                                                    DYNCHAIN_SLEEVE, i);
+        pSkeleton->apSleeveChains[i] = DynChain_Create(pSkeleton,
+                                                       SKEL_GetBoneIDIndex(pSkeleton, gSkelSleeveBones[i]),
+                                                       DYNCHAIN_SLEEVE, i);
     }
-    for (i = 0; i < pModel->nBones; i++) {
-        pModel->aBoneScales[i][0] = 1.0f;
-        pModel->aBoneScales[i][1] = 1.0f;
-        pModel->aBoneScales[i][2] = 1.0f;
+    for (i = 0; i < pSkeleton->nBones; i++) {
+        pSkeleton->aBoneScales[i][0] = 1.0f;
+        pSkeleton->aBoneScales[i][1] = 1.0f;
+        pSkeleton->aBoneScales[i][2] = 1.0f;
     }
-    pModel->pSkinPoses = NULL;
-    pModel->pSkinMatrices = NULL;
-    return pModel;
+    pSkeleton->pSkinPoses = NULL;
+    pSkeleton->pSkinMatrices = NULL;
+    return pSkeleton;
 }
 
-// Resets every bone's scale (aBoneScales) to 1 on all three axes, before the character sliders set them
-// again.
-void SKEL_ResetBoneScales(TSkeleton* pModel) {
+// Puts every bone's scale back to 1 on all three axes, before the character sliders set them again.
+void SKEL_ResetBoneScales(TSkeleton* pSkeleton) {
     int i;
-    for (i = 0; i < pModel->nBones; i++) {
-        pModel->aBoneScales[i][0] = 1.0f;
-        pModel->aBoneScales[i][1] = 1.0f;
-        pModel->aBoneScales[i][2] = 1.0f;
+    for (i = 0; i < pSkeleton->nBones; i++) {
+        pSkeleton->aBoneScales[i][0] = 1.0f;
+        pSkeleton->aBoneScales[i][1] = 1.0f;
+        pSkeleton->aBoneScales[i][2] = 1.0f;
     }
 }
 
-// Multiplies bone nBone's scale (aBoneScales) by fScale on the axes in uAxes (SKEL_SCALE_*).
-// The character sliders shape the body with it; SKEL_TransformBones applies it. A bone out of
-// range: nothing.
-void SKEL_ScaleBone(TSkeleton* pModel, int nBone, u32 uAxes, f32 fScale) {
-    if (nBone < 0 || nBone >= pModel->nBones) return;
+// Multiplies bone nBone's scale by fScale on the axes in uAxes (SKEL_SCALE_*). The character sliders
+// shape the body with it; SKEL_TransformBones applies it.
+void SKEL_ScaleBone(TSkeleton* pSkeleton, int nBone, u32 uAxes, f32 fScale) {
+    if (nBone < 0 || nBone >= pSkeleton->nBones) return;
     if (uAxes & SKEL_SCALE_X) {
-        pModel->aBoneScales[nBone][0] *= fScale;
+        pSkeleton->aBoneScales[nBone][0] *= fScale;
     }
     if (uAxes & SKEL_SCALE_Y) {
-        pModel->aBoneScales[nBone][1] *= fScale;
+        pSkeleton->aBoneScales[nBone][1] *= fScale;
     }
     if (uAxes & SKEL_SCALE_Z) {
-        pModel->aBoneScales[nBone][2] *= fScale;
+        pSkeleton->aBoneScales[nBone][2] *= fScale;
     }
 }
 
-// Rebuilds the pose and matrix of every bone in aBits and every bone below one (a rebuilt bone adds
-// its bit to aBits, so its children follow), walking the bones in order with aCur holding the
-// current bone's bit. A bone's pose comes from its parent's and its own local rotation and
-// position, each only where the model's aRotUpdateBits (rotation) and aPosUpdateBits (position)
-// bits allow (both are set again at the end); its IK rotation (pUsedRots) goes first while the IK
-// has weight and the bone is in the IK set, and bone 1 (the root) is moved by the IK's hip offset
-// (vHipOffsetWeighted). Its matrix takes the bone's scale (aBoneScales; the club's x negated for a
-// left-hander), and its skinning matrix is updated. On the way the shoulders' half joints are set
-// (SKEL_SetHalfJoint) and redone with their shoulders: at rshlddef (0x22) from qRightShoulderRest,
-// and at lshlddef (0x35), where 0x22 is set again, from qLeftShoulderRest.
-void SKEL_TransformBones(TSkeleton* pModel, u32* aBits) {
+// Works out the pose and matrix of each bone with its bit in changed, and of every bone below one: a
+// bone done sets its own bit, and the bones are taken in order, parents before children. A bone's pose
+// is its parent's with the bone's local rotation and position on top, each worked out only where
+// aRotUpdateBits and aPosUpdateBits have the bone. While the swing IK has weight, its bones are turned by
+// it first; the hips are moved by its offset. The matrix takes the bone's scale, and the bone's skinning
+// matrix follows it. On the way the shoulders' half joints are turned to follow their shoulders.
+void SKEL_TransformBones(TSkeleton* pSkeleton, u32* changed) {
     f32 mScale[4][4];
-    f32 mOut[4][4];
+    f32 mScaled[4][4];
     f32 vPos[4];
-    u32 aCur[4];
-    u32 aParent[4];
-    u32 aSkel[4];
-    u32 aModel[4];
+    u32 aBoneBit[4];
+    u32 aParentBit[4];
+    u32 aIKBones[4];
+    u32 aUpdateBits[4];
     f32 qRot[4];
     TBone* pBone;
     BonePose* pPose;
     BonePose* pParentPose;
-    TIKSkeleton* pSkel;
-    f32 (*pSkelRot)[4];
-    int i;
+    TIKSkeleton* pIKSkeleton;
+    f32 (*pIKRots)[4];
+    int iBone;
 
-    BitArray_ClearArray(aCur, SKEL_MAX_BONES);
-    BitArray_SetBit(aCur, 0);
-    if (pModel->pIKSkeleton != NULL) {
-        if (0.0f == pModel->pIKSkeleton->fIKWeight) {
-            BitArray_ClearArray(aSkel, SKEL_MAX_BONES);
+    BitArray_ClearArray(aBoneBit, SKEL_MAX_BONES);
+    BitArray_SetBit(aBoneBit, 0);
+    if (pSkeleton->pIKSkeleton != NULL) {
+        if (0.0f == pSkeleton->pIKSkeleton->fIKWeight) {
+            BitArray_ClearArray(aIKBones, SKEL_MAX_BONES);
         } else {
-            BitArray_CopyArray(pModel->pIKSkeleton->aIKBones, aSkel, SKEL_MAX_BONES);
+            BitArray_CopyArray(pSkeleton->pIKSkeleton->aIKBones, aIKBones, SKEL_MAX_BONES);
         }
-        pSkelRot = pModel->pIKSkeleton->pUsedRots;
+        pIKRots = pSkeleton->pIKSkeleton->pUsedRots;
     } else {
-        BitArray_ClearArray(aSkel, SKEL_MAX_BONES);
-        pSkelRot = NULL;
+        BitArray_ClearArray(aIKBones, SKEL_MAX_BONES);
+        pIKRots = NULL;
     }
-    BitArray_MergeArrayWithOr(pModel->aRotUpdateBits, pModel->aPosUpdateBits, aModel, SKEL_MAX_BONES);
+    BitArray_MergeArrayWithOr(pSkeleton->aRotUpdateBits, pSkeleton->aPosUpdateBits, aUpdateBits,
+                              SKEL_MAX_BONES);
     LLMath_IdentifyMat(mScale);
-    if (BitArray_Intersects(aBits, aCur, SKEL_MAX_BONES)) {
-        Quat_Copy(pModel->pBones[0].qLocalRot, pModel->pPoses[0].qRot);
-        Quat_Copy(pModel->pBones[0].vLocalPos, pModel->pPoses[0].vPos);
-        Quat_QuatToMatrix(pModel->pPoses[0].qRot, pModel->pMatrices[0]);
-        mScale[0][0] = pModel->aBoneScales[0][0];
-        mScale[1][1] = pModel->aBoneScales[0][1];
-        mScale[2][2] = pModel->aBoneScales[0][2];
-        LLMath_mat44fltMultiplyList(pModel->pMatrices[0], mScale, mOut, 4);
-        LLMath_CopyMat44(mOut, pModel->pMatrices[0]);
-        Vec4_CopyPoint(pModel->pPoses[0].vPos, pModel->pMatrices[0][3]);
-        SKEL_UpdateSkinningMatrix(pModel, pModel->pMatrices[0], 0);
+    if (BitArray_Intersects(changed, aBoneBit, SKEL_MAX_BONES)) {
+        Quat_Copy(pSkeleton->pBones[0].qLocalRot, pSkeleton->pPoses[0].qRot);
+        Quat_Copy(pSkeleton->pBones[0].vLocalPos, pSkeleton->pPoses[0].vPos);
+        Quat_QuatToMatrix(pSkeleton->pPoses[0].qRot, pSkeleton->pMatrices[0]);
+        mScale[0][0] = pSkeleton->aBoneScales[0][0];
+        mScale[1][1] = pSkeleton->aBoneScales[0][1];
+        mScale[2][2] = pSkeleton->aBoneScales[0][2];
+        LLMath_mat44fltMultiplyList(pSkeleton->pMatrices[0], mScale, mScaled, 4);
+        LLMath_CopyMat44(mScaled, pSkeleton->pMatrices[0]);
+        Vec4_CopyPoint(pSkeleton->pPoses[0].vPos, pSkeleton->pMatrices[0][3]);
+        SKEL_UpdateSkinningMatrix(pSkeleton, pSkeleton->pMatrices[0], 0);
     }
-    BitArray_ShiftUp(aCur, aCur, 4, 1);
+    BitArray_ShiftUp(aBoneBit, aBoneBit, 4, 1);    // one word is enough: bit 0 is the only one set
 
-    for (i = 1; i < pModel->nBones; i++) {
-        pBone = &pModel->pBones[i];
-        BitArray_ClearArray(aParent, SKEL_MAX_BONES);
-        BitArray_SetBit(aParent, pBone->nParent);
-        if (i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF)) {
-            SKEL_SetHalfJoint(pModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF),
-                              SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLD),
-                        pModel->qRightShoulderRest);
-            if (BitArray_TestBit(aBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLD))) {
-                BitArray_SetBit(aBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF));
+    for (iBone = 1; iBone < pSkeleton->nBones; iBone++) {
+        pBone = &pSkeleton->pBones[iBone];
+        BitArray_ClearArray(aParentBit, SKEL_MAX_BONES);
+        BitArray_SetBit(aParentBit, pBone->nParent);
+        if (iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF)) {
+            SKEL_SetHalfJoint(pSkeleton, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF),
+                              SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLD),
+                              pSkeleton->qRightShoulderRest);
+            if (BitArray_TestBit(changed, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLD))) {
+                BitArray_SetBit(changed, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF));
             }
-            if (BitArray_TestBit(aModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLD))) {
-                BitArray_SetBit(aModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF));
+            if (BitArray_TestBit(aUpdateBits, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLD))) {
+                BitArray_SetBit(aUpdateBits, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF));
             }
-            BitArray_SetBit(pModel->aPosUpdateBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF));
-            if (BitArray_TestBit(pModel->aRotUpdateBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLD))) {
-                BitArray_SetBit(pModel->aRotUpdateBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF));
+            BitArray_SetBit(pSkeleton->aPosUpdateBits, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF));
+            if (BitArray_TestBit(pSkeleton->aRotUpdateBits,
+                                 SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLD))) {
+                BitArray_SetBit(pSkeleton->aRotUpdateBits,
+                                SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF));
             }
-        } else if (i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLDDEF)) {
-            // bone 0x22 here too, not 0x35
-            SKEL_SetHalfJoint(pModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF),
-                              SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLD),
-                        pModel->qLeftShoulderRest);
-            if (BitArray_TestBit(aBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLD))) {
-                BitArray_SetBit(aBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLDDEF));
+        } else if (iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLDDEF)) {
+            // the right half joint again, not the left one
+            SKEL_SetHalfJoint(pSkeleton, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF),
+                              SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLD),
+                              pSkeleton->qLeftShoulderRest);
+            if (BitArray_TestBit(changed, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLD))) {
+                BitArray_SetBit(changed, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLDDEF));
             }
-            if (BitArray_TestBit(aModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLD))) {
-                BitArray_SetBit(aModel, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLDDEF));
+            if (BitArray_TestBit(aUpdateBits, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLD))) {
+                BitArray_SetBit(aUpdateBits, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLDDEF));
             }
-            BitArray_SetBit(pModel->aPosUpdateBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLDDEF));
-            if (BitArray_TestBit(pModel->aRotUpdateBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLD))) {
-                BitArray_SetBit(pModel->aRotUpdateBits, SKEL_GetBoneIDIndex(pModel, SKEL_BONE_LSHLDDEF));
+            BitArray_SetBit(pSkeleton->aPosUpdateBits, SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLDDEF));
+            if (BitArray_TestBit(pSkeleton->aRotUpdateBits,
+                                 SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLD))) {
+                BitArray_SetBit(pSkeleton->aRotUpdateBits,
+                                SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_LSHLDDEF));
             }
         }
-        if (BitArray_Intersects(aBits, aCur, SKEL_MAX_BONES) ||
-            BitArray_Intersects(aBits, aParent, SKEL_MAX_BONES)) {
-            pPose = &pModel->pPoses[i];
-            if (BitArray_Intersects(aModel, aCur, SKEL_MAX_BONES)) {
-                pParentPose = &pModel->pPoses[pBone->nParent];
-                if (BitArray_Intersects(pModel->aPosUpdateBits, aCur, SKEL_MAX_BONES)) {
+        if (BitArray_Intersects(changed, aBoneBit, SKEL_MAX_BONES) ||
+            BitArray_Intersects(changed, aParentBit, SKEL_MAX_BONES)) {
+            pPose = &pSkeleton->pPoses[iBone];
+            if (BitArray_Intersects(aUpdateBits, aBoneBit, SKEL_MAX_BONES)) {
+                pParentPose = &pSkeleton->pPoses[pBone->nParent];
+                if (BitArray_Intersects(pSkeleton->aPosUpdateBits, aBoneBit, SKEL_MAX_BONES)) {
                     Quat_RotateVector(pParentPose->qRot, pBone->vLocalPos, vPos);
                     Quat_Add(pParentPose->vPos, vPos, pPose->vPos);
                     pPose->vPos[3] = 0.0f;
-                    if (i == 1) {
-                        pSkel = pModel->pIKSkeleton;
-                        if (pSkel != NULL && 0.0f != pSkel->fHipOffsetWeight) {
-                            LLMath_Add3(pPose->vPos, pSkel->vHipOffsetWeighted, pPose->vPos);
+                    if (iBone == 1) {     // the hips
+                        pIKSkeleton = pSkeleton->pIKSkeleton;
+                        if (pIKSkeleton != NULL && 0.0f != pIKSkeleton->fHipOffsetWeight) {
+                            LLMath_Add3(pPose->vPos, pIKSkeleton->vHipOffsetWeighted, pPose->vPos);
                         }
                     }
                 }
-                if (BitArray_Intersects(pModel->aRotUpdateBits, aCur, SKEL_MAX_BONES)) {
-                    if (BitArray_Intersects(aSkel, aCur, SKEL_MAX_BONES)) {
-                        Quat_Multiply(pSkelRot[i], pBone->qLocalRot, qRot);
+                if (BitArray_Intersects(pSkeleton->aRotUpdateBits, aBoneBit, SKEL_MAX_BONES)) {
+                    if (BitArray_Intersects(aIKBones, aBoneBit, SKEL_MAX_BONES)) {
+                        Quat_Multiply(pIKRots[iBone], pBone->qLocalRot, qRot);
                         Quat_Multiply(qRot, pParentPose->qRot, pPose->qRot);
                     } else {
                         Quat_Multiply(pBone->qLocalRot, pParentPose->qRot, pPose->qRot);
                     }
                 }
             }
-            Quat_QuatToMatrix(pPose->qRot, pModel->pMatrices[i]);
-            mScale[0][0] = pModel->aBoneScales[i][0];
-            mScale[1][1] = pModel->aBoneScales[i][1];
-            mScale[2][2] = pModel->aBoneScales[i][2];
-            if (pModel->bLeftHanded && i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_IGDRIVER)) {
-                mScale[0][0] = -mScale[0][0];   // with bLeftHanded set, the club bone's x is flipped
+            Quat_QuatToMatrix(pPose->qRot, pSkeleton->pMatrices[iBone]);
+            mScale[0][0] = pSkeleton->aBoneScales[iBone][0];
+            mScale[1][1] = pSkeleton->aBoneScales[iBone][1];
+            mScale[2][2] = pSkeleton->aBoneScales[iBone][2];
+            if (pSkeleton->bLeftHanded && iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_IGDRIVER)) {
+                mScale[0][0] = -mScale[0][0];   // the club is mirrored
             }
-            LLMath_mat44fltMultiplyList(pModel->pMatrices[i], mScale, mOut, 4);
-            LLMath_CopyMat44(mOut, pModel->pMatrices[i]);
-            Vec4_CopyPoint(pPose->vPos, pModel->pMatrices[i][3]);
-            SKEL_UpdateSkinningMatrix(pModel, pModel->pMatrices[i], i);
-            BitArray_MergeArrayWithOr(aBits, aCur, aBits, SKEL_MAX_BONES);
+            LLMath_mat44fltMultiplyList(pSkeleton->pMatrices[iBone], mScale, mScaled, 4);
+            LLMath_CopyMat44(mScaled, pSkeleton->pMatrices[iBone]);
+            Vec4_CopyPoint(pPose->vPos, pSkeleton->pMatrices[iBone][3]);
+            SKEL_UpdateSkinningMatrix(pSkeleton, pSkeleton->pMatrices[iBone], iBone);
+            BitArray_MergeArrayWithOr(changed, aBoneBit, changed, SKEL_MAX_BONES);
         }
-        BitArray_ShiftUp(aCur, aCur, SKEL_MAX_BONES, 1);
+        BitArray_ShiftUp(aBoneBit, aBoneBit, SKEL_MAX_BONES, 1);
     }
-    BitArray_FillArray(pModel->aRotUpdateBits, SKEL_MAX_BONES);
-    BitArray_FillArray(pModel->aPosUpdateBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkeleton->aRotUpdateBits, SKEL_MAX_BONES);
+    BitArray_FillArray(pSkeleton->aPosUpdateBits, SKEL_MAX_BONES);
 }
 
-// Copies pPose's local rotations (bones in its aRotBits) and positions (aPosBits) into
-// the model's bones; with bTransform, then rebuilds those bones (SKEL_TransformBones). For a
-// left-handed golfer (bLeftHanded) the pose is mirrored: each rotation goes to the bone's
-// left/right partner (aBone2, whose aRotBits bit is set), the root's (1) and a club bone
-// hanging from the root turned half a turn in pitch; the root's, GBall1's and the club's positions
-// have z negated (the club's x instead when it has a parent).
-void SKEL_UpdateState(TSkeleton* pModel, TSkeletonState* pPose, u8 bTransform) {
-    u32 aRot[4];
-    u32 aPos[4];
-    u32 aAll[4];
-    f32 qTurn[4];
-    int i;
+// Puts a pose on the skeleton: the rotations and positions pSkeletonState has (aRotBits, aPosBits)
+// become the bones' own. With bTransform the bones are then worked out (SKEL_TransformBones).
+// For a left-hander the pose is mirrored: each rotation goes to the same bone of the other side
+// (aSwapIndex), whose bit is set in pSkeletonState too; the root, and the club when it hangs from bone 0,
+// are also turned half a turn in pitch, and z is negated in the root's, the ball's and the club's
+// positions (x in the club's when it hangs from another bone).
+void SKEL_UpdateState(TSkeleton* pSkeleton, TSkeletonState* pSkeletonState, u8 bTransform) {
+    u32 rotChange[4];
+    u32 tranChange[4];
+    u32 mergedChange[4];
+    f32 qHalfTurn[4];
+    int iBone;
 
-    BitArray_CopyArray(pPose->aRotBits, aRot, SKEL_MAX_BONES);
-    BitArray_CopyArray(pPose->aPosBits, aPos, SKEL_MAX_BONES);
-    for (i = 0; i < pModel->nBones; i++) {
-        if (BitArray_TestBit(aRot, i)) {
-            if (pModel->bLeftHanded) {
-                if (i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_ROOT)) {
-                    Legacy_Quat_BuildFromPitch(PI, qTurn);
-                    Quat_Multiply(pPose->aBones[i].qRot, qTurn, pModel->pBones[pModel->aBone2[i]].qLocalRot);
-                    BitArray_SetBit(pPose->aRotBits, pModel->aBone2[i]);
-                } else if (i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_IGDRIVER)) {
-                    if (pModel->pBones[i].nParent == 0) {
-                        Legacy_Quat_BuildFromPitch(PI, qTurn);
-                        Quat_Multiply(pPose->aBones[i].qRot, qTurn,
-                                      pModel->pBones[pModel->aBone2[i]].qLocalRot);
-                        BitArray_SetBit(pPose->aRotBits, pModel->aBone2[i]);
+    BitArray_CopyArray(pSkeletonState->aRotBits, rotChange, SKEL_MAX_BONES);
+    BitArray_CopyArray(pSkeletonState->aPosBits, tranChange, SKEL_MAX_BONES);
+    for (iBone = 0; iBone < pSkeleton->nBones; iBone++) {
+        if (BitArray_TestBit(rotChange, iBone)) {
+            if (pSkeleton->bLeftHanded) {
+                if (iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_ROOT)) {
+                    Legacy_Quat_BuildFromPitch(PI, qHalfTurn);
+                    Quat_Multiply(pSkeletonState->aBones[iBone].qRot, qHalfTurn,
+                                  pSkeleton->pBones[pSkeleton->aSwapIndex[iBone]].qLocalRot);
+                    BitArray_SetBit(pSkeletonState->aRotBits, pSkeleton->aSwapIndex[iBone]);
+                } else if (iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_IGDRIVER)) {
+                    if (pSkeleton->pBones[iBone].nParent == 0) {
+                        Legacy_Quat_BuildFromPitch(PI, qHalfTurn);
+                        Quat_Multiply(pSkeletonState->aBones[iBone].qRot, qHalfTurn,
+                                      pSkeleton->pBones[pSkeleton->aSwapIndex[iBone]].qLocalRot);
+                        BitArray_SetBit(pSkeletonState->aRotBits, pSkeleton->aSwapIndex[iBone]);
                     } else {
-                        Quat_Copy(pPose->aBones[i].qRot, pModel->pBones[pModel->aBone2[i]].qLocalRot);
-                        BitArray_SetBit(pPose->aRotBits, pModel->aBone2[i]);
+                        Quat_Copy(pSkeletonState->aBones[iBone].qRot,
+                                  pSkeleton->pBones[pSkeleton->aSwapIndex[iBone]].qLocalRot);
+                        BitArray_SetBit(pSkeletonState->aRotBits, pSkeleton->aSwapIndex[iBone]);
                     }
                 } else {
-                    Quat_Copy(pPose->aBones[i].qRot, pModel->pBones[pModel->aBone2[i]].qLocalRot);
-                    BitArray_SetBit(pPose->aRotBits, pModel->aBone2[i]);
+                    Quat_Copy(pSkeletonState->aBones[iBone].qRot,
+                              pSkeleton->pBones[pSkeleton->aSwapIndex[iBone]].qLocalRot);
+                    BitArray_SetBit(pSkeletonState->aRotBits, pSkeleton->aSwapIndex[iBone]);
                 }
             } else {
-                Quat_Copy(pPose->aBones[i].qRot, pModel->pBones[i].qLocalRot);
+                Quat_Copy(pSkeletonState->aBones[iBone].qRot, pSkeleton->pBones[iBone].qLocalRot);
             }
         }
-        if (BitArray_TestBit(aPos, i)) {
-            if (pModel->bLeftHanded
-                && (i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_ROOT)
-                    || i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1))) {
-                Quat_Copy(pPose->aBones[i].vPos, pModel->pBones[i].vLocalPos);
-                pModel->pBones[i].vLocalPos[2] = -pModel->pBones[i].vLocalPos[2];
-            } else if (pModel->bLeftHanded && i == SKEL_GetBoneIDIndex(pModel, SKEL_BONE_IGDRIVER)) {
-                if (pModel->pBones[i].nParent == 0) {
-                    Quat_Copy(pPose->aBones[i].vPos, pModel->pBones[i].vLocalPos);
-                    pModel->pBones[i].vLocalPos[2] = -pModel->pBones[i].vLocalPos[2];
+        if (BitArray_TestBit(tranChange, iBone)) {
+            if (pSkeleton->bLeftHanded
+                && (iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_ROOT)
+                    || iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_GBALL1))) {
+                Quat_Copy(pSkeletonState->aBones[iBone].vPos, pSkeleton->pBones[iBone].vLocalPos);
+                pSkeleton->pBones[iBone].vLocalPos[2] = -pSkeleton->pBones[iBone].vLocalPos[2];
+            } else if (pSkeleton->bLeftHanded
+                       && iBone == SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_IGDRIVER)) {
+                if (pSkeleton->pBones[iBone].nParent == 0) {
+                    Quat_Copy(pSkeletonState->aBones[iBone].vPos, pSkeleton->pBones[iBone].vLocalPos);
+                    pSkeleton->pBones[iBone].vLocalPos[2] = -pSkeleton->pBones[iBone].vLocalPos[2];
                 } else {
-                    Quat_Copy(pPose->aBones[i].vPos, pModel->pBones[i].vLocalPos);
-                    pModel->pBones[i].vLocalPos[0] = -pModel->pBones[i].vLocalPos[0];
+                    Quat_Copy(pSkeletonState->aBones[iBone].vPos, pSkeleton->pBones[iBone].vLocalPos);
+                    pSkeleton->pBones[iBone].vLocalPos[0] = -pSkeleton->pBones[iBone].vLocalPos[0];
                 }
             } else {
-                Quat_Copy(pPose->aBones[i].vPos, pModel->pBones[i].vLocalPos);
+                Quat_Copy(pSkeletonState->aBones[iBone].vPos, pSkeleton->pBones[iBone].vLocalPos);
             }
         }
     }
     if (bTransform) {
-        BitArray_MergeArrayWithOr(pPose->aPosBits, pPose->aRotBits, aAll, SKEL_MAX_BONES);
-        SKEL_TransformBones(pModel, aAll);
+        BitArray_MergeArrayWithOr(pSkeletonState->aPosBits, pSkeletonState->aRotBits, mergedChange,
+                                  SKEL_MAX_BONES);
+        SKEL_TransformBones(pSkeleton, mergedChange);
     }
 }
 
-// Blends poses pA and pB into pOut by fT (0: pA, 1: pB) for nCount bones from nBone: a rotation
-// where both carry the bone's rotation (their aRotBlendBits), a position where both carry its
-// position (aPosBlendBits); pOut's aRotBits and aPosBits say which bones got a
-// rotation and a position. The animation blender's two-child blend.
-void SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* pB, TSkeletonState* pOut,
-                     f32 fT) {
-    u32 aCur[4];
-    u32 aPos[4];
-    u32 aRot[4];
-    int i;
-    int nLast;
+// Blends poses pA and pB into pOut for nCount bones from nFirstBone on: fWeight 0 is pA, 1 is pB. Only
+// bones both poses let blend are done (aRotBlendBits, aPosBlendBits), and pOut's aRotBits and aPosBits
+// say which those were. The animation blender uses it on a node's two children.
+void SKEL_BlendPoses(int nFirstBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
+                     TSkeletonState* pOut, f32 fWeight) {
+    u32 aBoneBit[4];
+    u32 aPosBlend[4];
+    u32 aRotBlend[4];
+    int iBone;
+    int nLastBone;
 
-    BitArray_MergeArrayWithAnd(pA->aPosBlendBits, pB->aPosBlendBits, aPos, SKEL_MAX_BONES);
-    BitArray_MergeArrayWithAnd(pA->aRotBlendBits, pB->aRotBlendBits, aRot, SKEL_MAX_BONES);
-    BitArray_ClearArray(aCur, SKEL_MAX_BONES);
-    BitArray_SetBit(aCur, nBone);
-    nLast = nBone + nCount - 1;
+    BitArray_MergeArrayWithAnd(pA->aPosBlendBits, pB->aPosBlendBits, aPosBlend, SKEL_MAX_BONES);
+    BitArray_MergeArrayWithAnd(pA->aRotBlendBits, pB->aRotBlendBits, aRotBlend, SKEL_MAX_BONES);
+    BitArray_ClearArray(aBoneBit, SKEL_MAX_BONES);
+    BitArray_SetBit(aBoneBit, nFirstBone);
+    nLastBone = nFirstBone + nCount - 1;
     BitArray_ClearArray(pOut->aRotBits, SKEL_MAX_BONES);
     BitArray_ClearArray(pOut->aPosBits, SKEL_MAX_BONES);
-    for (i = nBone; i <= nLast; i++) {
-        if (BitArray_Intersects(aRot, aCur, SKEL_MAX_BONES)) {
-            SKA_BlendQuat(pA->aBones[i].qRot, pB->aBones[i].qRot, pOut->aBones[i].qRot, fT);
-            BitArray_MergeArrayWithOr(pOut->aRotBits, aCur, pOut->aRotBits, SKEL_MAX_BONES);
+    for (iBone = nFirstBone; iBone <= nLastBone; iBone++) {
+        if (BitArray_Intersects(aRotBlend, aBoneBit, SKEL_MAX_BONES)) {
+            SKA_BlendQuat(pA->aBones[iBone].qRot, pB->aBones[iBone].qRot, pOut->aBones[iBone].qRot, fWeight);
+            BitArray_MergeArrayWithOr(pOut->aRotBits, aBoneBit, pOut->aRotBits, SKEL_MAX_BONES);
         }
-        if (BitArray_Intersects(aPos, aCur, SKEL_MAX_BONES)) {
-            SKA_BlendVec3(pA->aBones[i].vPos, pB->aBones[i].vPos, pOut->aBones[i].vPos, fT);
-            BitArray_MergeArrayWithOr(pOut->aPosBits, aCur, pOut->aPosBits, SKEL_MAX_BONES);
+        if (BitArray_Intersects(aPosBlend, aBoneBit, SKEL_MAX_BONES)) {
+            SKA_BlendVec3(pA->aBones[iBone].vPos, pB->aBones[iBone].vPos, pOut->aBones[iBone].vPos, fWeight);
+            BitArray_MergeArrayWithOr(pOut->aPosBits, aBoneBit, pOut->aPosBits, SKEL_MAX_BONES);
         }
-        BitArray_ShiftUp(aCur, aCur, SKEL_MAX_BONES, 1);
+        BitArray_ShiftUp(aBoneBit, aBoneBit, SKEL_MAX_BONES, 1);
     }
 }
 
-// Sets the module up: gSkelIdentityQuat to the identity rotation, then the dynamic chains' settings
-// (DynChain.c).
+// Starts the module: sets gSkelIdentityQuat and the dynamic chains' settings (DynChain.c).
 void SKEL_InitModule(void) {
     Quat_IdentifyForMul(gSkelIdentityQuat);
     DynChain_Init();
 }
 
-// Shuts down the dynamic chains.
 void SKEL_CloseModule(void) {
     DynChain_Shutdown();
 }
 
-// Frees a model: its bones, matrices and poses, its dynamic chains, its IK skeleton and the model.
-void SKEL_Free(TSkeleton* pModel) {
+// Frees a skeleton and everything it holds.
+void SKEL_Free(TSkeleton* pSkeleton) {
     int i;
 
-    Circular_MemFreeFunc(pModel->pBones);
-    Circular_MemFreeFunc(pModel->pMatrices);
-    Circular_MemFreeFunc(pModel->pPoses);
-    if (pModel->pPonytailChain != NULL) {
-        DynChain_Destroy(pModel->pPonytailChain);
+    Circular_MemFreeFunc(pSkeleton->pBones);
+    Circular_MemFreeFunc(pSkeleton->pMatrices);
+    Circular_MemFreeFunc(pSkeleton->pPoses);
+    if (pSkeleton->pPonytailChain != NULL) {
+        DynChain_Destroy(pSkeleton->pPonytailChain);
     }
-    if (pModel->pRightChestChain != NULL) {
-        DynChain_Destroy(pModel->pRightChestChain);
+    if (pSkeleton->pRightChestChain != NULL) {
+        DynChain_Destroy(pSkeleton->pRightChestChain);
     }
-    if (pModel->pLeftChestChain != NULL) {
-        DynChain_Destroy(pModel->pLeftChestChain);
+    if (pSkeleton->pLeftChestChain != NULL) {
+        DynChain_Destroy(pSkeleton->pLeftChestChain);
     }
     for (i = 0; i < DYNCHAIN_NUM_PANTS; i++) {
-        if (pModel->apPantChains[i] != NULL) {
-            DynChain_Destroy(pModel->apPantChains[i]);
+        if (pSkeleton->apPantChains[i] != NULL) {
+            DynChain_Destroy(pSkeleton->apPantChains[i]);
         }
     }
     for (i = 0; i < DYNCHAIN_NUM_SLEEVES; i++) {
-        if (pModel->apSleeveChains[i] != NULL) {
-            DynChain_Destroy(pModel->apSleeveChains[i]);
+        if (pSkeleton->apSleeveChains[i] != NULL) {
+            DynChain_Destroy(pSkeleton->apSleeveChains[i]);
         }
     }
-    if (pModel->pIKSkeleton != NULL) {
-        SKEL_FreeIKSkeleton(pModel->pIKSkeleton);
+    if (pSkeleton->pIKSkeleton != NULL) {
+        SKEL_FreeIKSkeleton(pSkeleton->pIKSkeleton);
     }
-    Circular_MemFreeFunc(pModel);
+    Circular_MemFreeFunc(pSkeleton);
 }
 
-// Fills in aBone, each bone id's index in the model (SKEL_NO_BONE: none; id 0 is bone 0): each model bone
-// from 1 is found by its name (the first 8 bytes of uId) in gSkelBoneNames.
-// The club bone (SKEL_BONE_IGDRIVER) goes by other names: of the first 30 bones with no known name, the first
-// named in gSkelClubBoneNames becomes it.
-static void SKEL_GenerateBoneLookupTable(TSkeleton* pModel) {
-    char szName[9];
-    u8 aUnknown[30];
+// Finds each bone id's index in the model (aBoneIndex; SKEL_NO_BONE for a bone it lacks) by matching the
+// model's bone names with gSkelBoneNames. Id 0 is bone 0. The club bone goes by the club's own
+// name: of the bones no id matches, the first one named in gSkelClubBoneNames becomes SKEL_BONE_IGDRIVER.
+static void SKEL_GenerateBoneLookupTable(TSkeleton* pSkeleton) {
+    char name[9];
+    u8 aUnknown[SKEL_MAX_UNKNOWN_BONES];
     int nUnknown = 0;
-    int i;
+    s32 i;
     int j;
-    s32 nId;
+    s32 refID;
 
-    pModel->aBone[0] = 0;
-    for (nId = 1; nId < SKEL_NUM_BONE_IDS; nId++) {
-        pModel->aBone[nId] = SKEL_NO_BONE;
+    pSkeleton->aBoneIndex[0] = 0;
+    for (i = 1; i < SKEL_NUM_BONE_IDS; i++) {
+        pSkeleton->aBoneIndex[i] = SKEL_NO_BONE;
     }
-    for (nId = 1; nId < pModel->nBones; nId++) {
-        strncpy(szName, (char*)&pModel->pBones[nId].uId, 8);
-        szName[8] = '\0';
-        for (j = 0; j < SKEL_NUM_BONE_IDS; j++) {
-            if (strcmp(szName, gSkelBoneNames[j]) == 0) {
-                pModel->aBone[j] = nId;
+    for (i = 1; i < pSkeleton->nBones; i++) {
+        strncpy(name, (char*)&pSkeleton->pBones[i].uId, 8);
+        name[8] = '\0';
+        for (refID = 0; refID < SKEL_NUM_BONE_IDS; refID++) {
+            if (strcmp(name, gSkelBoneNames[refID]) == 0) {
+                pSkeleton->aBoneIndex[refID] = i;
                 break;
             }
         }
-        if (j == SKEL_NUM_BONE_IDS && nUnknown < 30) {
-            aUnknown[nUnknown] = nId;
+        if (refID == SKEL_NUM_BONE_IDS && nUnknown < SKEL_MAX_UNKNOWN_BONES) {
+            aUnknown[nUnknown] = i;
             nUnknown++;
         }
     }
     if (nUnknown != 0) {
-        for (i = 0; i < nUnknown; i++) {
-            strncpy(szName, (char*)&pModel->pBones[aUnknown[i]].uId, 8);
-            szName[8] = '\0';
-            for (j = 0; j < sizeof(gSkelClubBoneNames) / sizeof(gSkelClubBoneNames[0]); j++) {
-                if (strcmp(gSkelClubBoneNames[j], szName) == 0) {
-                    pModel->aBone[SKEL_BONE_IGDRIVER] = aUnknown[i];
+        for (j = 0; j < nUnknown; j++) {
+            strncpy(name, (char*)&pSkeleton->pBones[aUnknown[j]].uId, 8);
+            name[8] = '\0';
+            for (refID = 0; refID < sizeof(gSkelClubBoneNames) / sizeof(gSkelClubBoneNames[0]); refID++) {
+                if (strcmp(gSkelClubBoneNames[refID], name) == 0) {
+                    pSkeleton->aBoneIndex[SKEL_BONE_IGDRIVER] = aUnknown[j];
                     return;
                 }
             }
@@ -1213,124 +1215,119 @@ static void SKEL_GenerateBoneLookupTable(TSkeleton* pModel) {
     }
 }
 
-// Fills in aBone2, the bone a left-handed golfer's pose puts each bone's rotation on
-// (SKEL_UpdateState): itself, except each bone of gSkelLeftHandedPairs (the arms, hands and legs),
-// which maps to its partner when the model has both.
-static void SKEL_GenerateLeftHandedTable(TSkeleton* pModel) {
+// Finds the bone a left-hander's pose uses in place of each bone (aSwapIndex): itself, or for an arm, hand
+// or leg bone (gSkelLeftHandedPairs) the same bone of the other side, when the model has both.
+static void SKEL_GenerateLeftHandedTable(TSkeleton* pSkeleton) {
     int i;
-    int nA;
-    int nB;
+    int regBoneID;
+    int leftBoneID;
 
-    pModel->aBone2[0] = 0;  // fake match: bone 0 on its own (a loop from 0 unrolls differently)
+    pSkeleton->aSwapIndex[0] = 0;
     for (i = 1; i < SKEL_NUM_BONE_IDS; i++) {
-        pModel->aBone2[i] = i;
+        pSkeleton->aSwapIndex[i] = i;
     }
-    for (i = 0; i < 0x29; i++) {
-        nA = SKEL_GetBoneIDIndex(pModel, gSkelLeftHandedPairs[i][0]);
-        nB = SKEL_GetBoneIDIndex(pModel, gSkelLeftHandedPairs[i][1]);
-        if (nA != SKEL_NO_BONE && nB != SKEL_NO_BONE) {
-            pModel->aBone2[nA] = nB;
+    for (i = 0; i < SKEL_NUM_LEFT_HANDED_PAIRS; i++) {
+        regBoneID = SKEL_GetBoneIDIndex(pSkeleton, gSkelLeftHandedPairs[i][0]);
+        leftBoneID = SKEL_GetBoneIDIndex(pSkeleton, gSkelLeftHandedPairs[i][1]);
+        if (regBoneID != SKEL_NO_BONE && leftBoneID != SKEL_NO_BONE) {
+            pSkeleton->aSwapIndex[regBoneID] = leftBoneID;
         }
     }
 }
 
-// The index of the model's bone whose 8-byte name is uId, -1 for none.
-int SKEL_GetBoneIDFromNameID(TSkeleton* pModel, u64 uId) {
+// The index of the bone named boneName (its first 8 characters as a u64), -1 for none.
+int SKEL_GetBoneIDFromNameID(TSkeleton* pSkeleton, u64 boneName) {
     int i;
-    for (i = 0; i < pModel->nBones; i++) {
-        if (pModel->pBones[i].uId == uId) {
+    for (i = 0; i < pSkeleton->nBones; i++) {
+        if (pSkeleton->pBones[i].uId == boneName) {
             return i;
         }
     }
     return -1;
 }
 
-// Steps one of the model's dynamic chains (hair, chest, trouser legs, sleeves) by fDelta
-// (DynChain.c).
-void SKEL_UpdateDynChain(TSkeleton* pModel, struct DynChain* pChain, f32 fDelta) {
-    DynChain_Update(pModel, pChain, fDelta);
+// Moves one of the skeleton's dynamic chains (ponytail, chest, trouser leg, sleeve) on by fDelta.
+void SKEL_UpdateDynChain(TSkeleton* pSkeleton, struct DynChain* pChain, f32 fDelta) {
+    DynChain_Update(pSkeleton, pChain, fDelta);
 }
 
-// Keeps the rest rotation of the right shoulder's half joint (rshlddef, 0x22) in pPose as
-// qRightShoulderRest and qLeftShoulderRest, for SKEL_TransformBones, when the model has that bone.
-// Both look bone 0x22 up (the left one, lshlddef, is 0x35), as SKEL_TransformBones sets 0x22 from
-// both.
-void SKEL_InitHalfJoints(TSkeleton* pModel, TSkeletonState* pPose) {
-    int nFirst = SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF);
-    int nSecond = SKEL_GetBoneIDIndex(pModel, SKEL_BONE_RSHLDDEF);
+// Keeps the rest rotations of the shoulders' half joints from pSkeletonState, the skin's rest pose, for
+// SKEL_TransformBones. The left one is taken from the right half joint too.
+void SKEL_InitHalfJoints(TSkeleton* pSkeleton, TSkeletonState* pSkeletonState) {
+    int nRight = SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF);
+    int nLeft = SKEL_GetBoneIDIndex(pSkeleton, SKEL_BONE_RSHLDDEF);
 
-    if (nFirst != SKEL_NO_BONE) {
-        Quat_Copy(pPose->aBones[nFirst].qRot, pModel->qRightShoulderRest);
+    if (nRight != SKEL_NO_BONE) {
+        Quat_Copy(pSkeletonState->aBones[nRight].qRot, pSkeleton->qRightShoulderRest);
     }
-    if (nSecond != SKEL_NO_BONE) {
-        Quat_Copy(pPose->aBones[nSecond].qRot, pModel->qLeftShoulderRest);
+    if (nLeft != SKEL_NO_BONE) {
+        Quat_Copy(pSkeletonState->aBones[nLeft].qRot, pSkeleton->qLeftShoulderRest);
     }
 }
 
-// Sets half joint nBone's local rotation halfway between its rest rotation pRest and bone nJoint's
-// (the shoulder deformer between its rest and the shoulder's turn).
-static void SKEL_SetHalfJoint(TSkeleton* pModel, int nBone, int nJoint, f32* pRest) {
-    Quat_Copy(pRest, pModel->pBones[nBone].qLocalRot);
-    Quat_Slerp(pModel->pBones[nJoint].qLocalRot, pModel->pBones[nBone].qLocalRot, 0.5f);
+// Turns half joint nHalfJoint halfway from its rest rotation qRest to joint nJoint's rotation, so that the
+// skin at the shoulder follows the arm's turn only half as far.
+static void SKEL_SetHalfJoint(TSkeleton* pSkeleton, int nHalfJoint, int nJoint, f32* qRest) {
+    Quat_Copy(qRest, pSkeleton->pBones[nHalfJoint].qLocalRot);
+    Quat_Slerp(pSkeleton->pBones[nJoint].qLocalRot, pSkeleton->pBones[nHalfJoint].qLocalRot, 0.5f);
 }
 
-// Hands the model its skin's bone poses (SkinModel.pPoses); SKEL_UpdateSkinningMatrix does nothing
-// without them.
-void SKEL_SetSkinBonePoses(TSkeleton* pModel, void* pPoses) {
-    pModel->pSkinPoses = pPoses;
+// Gives the skeleton its skin's bone poses; no skinning matrix is made without them.
+void SKEL_SetSkinBonePoses(TSkeleton* pSkeleton, BonePose* pPoses) {
+    pSkeleton->pSkinPoses = pPoses;
 }
 
-// Hands the model the skin's nMatrices skinning matrices (Skin.pSkinMatrices) that
-// SKEL_UpdateSkinningMatrix fills in; NULL and 0 take them back.
-void SKEL_SetSkinningMatrices(TSkeleton* pModel, f32 (*pMatrices)[4][4], s32 nMatrices) {
-    pModel->pSkinMatrices = pMatrices;
-    pModel->nSkinMatrices = nMatrices;
+// Gives the skeleton the skin's nMatrices matrices to keep up to date (Skin.pSkinMatrices); NULL and 0 take
+// them back.
+void SKEL_SetSkinningMatrices(TSkeleton* pSkeleton, f32 (*pMatrices)[4][4], s32 nMatrices) {
+    pSkeleton->pSkinMatrices = pMatrices;
+    pSkeleton->nSkinMatrices = nMatrices;
 }
 
-// Hands the model the skin's default world-to-bone matrices (Skin.pWorld2Bone), one per bone, that
-// SKEL_UpdateSkinningMatrix puts each bone's matrix on.
-void SKEL_SetDefaultWorld2BoneMatrices(TSkeleton* pModel, f32 (*pMatrices)[4][4]) {
-    pModel->pWorld2Bone = pMatrices;
+// Gives the skeleton the skin's world-to-bone matrices in its rest pose, one per bone (Skin.pWorld2Bone).
+void SKEL_SetDefaultWorld2BoneMatrices(TSkeleton* pSkel, f32 (*pMat)[4][4]) {
+    pSkel->pWorld2Bone = pMat;
 }
 
-// Updates bone nBone's skinning matrix (pSkinMatrices): its default world-to-bone matrix (pWorld2Bone)
-// through the bone's matrix pMtx. Nothing for a bone past nSkinMatrices or until the skin's poses
-// and both matrix sets are handed over (Character_SetPreferedPos).
-void SKEL_UpdateSkinningMatrix(TSkeleton* pModel, f32 (*pMtx)[4], int nBone) {
-    if (nBone >= pModel->nSkinMatrices || pModel->pSkinPoses == NULL || pModel->pSkinMatrices == NULL ||
-        pModel->pWorld2Bone == NULL) {
+// Makes the skinning matrix of bone index, which moves the skin from its rest pose to the bone's place now:
+// its world-to-bone matrix, then bone2World. Does nothing for a bone past the skin's, or before the skin has
+// given its poses and matrices.
+void SKEL_UpdateSkinningMatrix(TSkeleton* pSkeleton, f32 (*bone2World)[4], int index) {
+    if (index >= pSkeleton->nSkinMatrices || pSkeleton->pSkinPoses == NULL ||
+        pSkeleton->pSkinMatrices == NULL || pSkeleton->pWorld2Bone == NULL) {
         return;
     }
-    LLMath_mat44fltMultiplyList(pMtx, pModel->pWorld2Bone[nBone], pModel->pSkinMatrices[nBone], 4);
+    LLMath_mat44fltMultiplyList(bone2World, pSkeleton->pWorld2Bone[index], pSkeleton->pSkinMatrices[index],
+                                4);
 }
 
-// Updates every bone's skinning matrix from its current matrix (SKEL_UpdateSkinningMatrix).
-void SKEL_UpdateAllSkinningMatrices(TSkeleton* pModel) {
+// Makes every bone's skinning matrix again from its matrix now.
+void SKEL_UpdateAllSkinningMatrices(TSkeleton* pSkeleton) {
     int i;
-    for (i = 0; i < pModel->nBones; i++) {
-        SKEL_UpdateSkinningMatrix(pModel, pModel->pMatrices[i], i);
+    for (i = 0; i < pSkeleton->nBones; i++) {
+        SKEL_UpdateSkinningMatrix(pSkeleton, pSkeleton->pMatrices[i], i);
     }
 }
 
-// Square root of a float: three Newton steps from the reciprocal-root estimate; x itself when x <= 0.
-f32 Math_Sqrtf(f32 x) {
-    volatile f32 y;  // fake match: volatile, as in the library's sqrtf
-    f64 g;
+// Square root of a float (the C library's): three Newton steps from the processor's estimate of
+// 1 / sqrt(x). x itself when x <= 0.
+f32 sqrtf(f32 x) {
+    volatile f32 y;
+    f64 guess;
 
     if (x > 0.0f) {
-        g = __frsqrte((f64)x);
-        g = 0.5 * g * (3.0 - g * g * x);
-        g = 0.5 * g * (3.0 - g * g * x);
-        g = 0.5 * g * (3.0 - g * g * x);
-        y = (f32)(x * g);
+        guess = __frsqrte((f64)x);
+        guess = 0.5 * guess * (3.0 - guess * guess * x);
+        guess = 0.5 * guess * (3.0 - guess * guess * x);
+        guess = 0.5 * guess * (3.0 - guess * guess * x);
+        y = (f32)(x * guess);
         return y;
     }
     return x;
 }
 
-// Sets a four-float vector to zero.
-void vec4flt_Zero(f32* pVec) {
-    LLMath_CopyVec(gVec4Zero, pVec);
+void vec4flt_Zero(f32* vec) {
+    LLMath_CopyVec(gVec4Zero, vec);
 }
 
 // dest = src1 + src2 (x, y and z; dest's w as it was).
@@ -1375,35 +1372,34 @@ static asm void LLMath_Subtract(register const f32* src1, register const f32* sr
     blr
 }
 
-// Shifts a bit array of nBits bits (whole words) from aSrc into aDst up by nShift places (bit i to
-// bit i + nShift): each word's top nShift bits carry into the bottom of the next word, and the last
-// word's are lost. nShift must be 1..31 (the callers pass 1).
-static void BitArray_ShiftUp(u32* aSrc, u32* aDst, u32 nBits, u32 nShift) {
+// Moves each bit of sourceArray nShift places up into destArray (bit i to bit i + nShift), over the
+// whole words that hold numBits bits; what goes past the last word is lost. nShift is 1 to 31.
+static void BitArray_ShiftUp(u32* sourceArray, u32* destArray, u32 numBits, u32 nShift) {
     u32 uWord;
     u32 i;
     u32 j;
     u32 uCarry = 0;
-    u32 uMask = 0;
+    u32 uCarryMask = 0;
 
     for (i = 0; i < nShift; i++) {
-        uMask |= 1 << (31 - i);
+        uCarryMask |= 1 << (31 - i);
     }
-    for (j = 0; j < (nBits + 31) >> 5; j++) {
-        uWord = aSrc[j];
-        aDst[j] = uWord << nShift;
-        aDst[j] |= uCarry >> (32 - nShift);
-        uCarry = uMask & uWord;
+    for (j = 0; j < (numBits + 31) >> 5; j++) {
+        uWord = sourceArray[j];
+        destArray[j] = uWord << nShift;
+        destArray[j] |= uCarry >> (32 - nShift);
+        uCarry = uCarryMask & uWord;
     }
 }
 
-// Copies a bit array of nBits bits (whole words) from pSrc to pDst, when both are given.
-void BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits) {
+// Copies the whole words that hold numBits bits of sourceArray to destArray; nothing when either is NULL.
+void BitArray_CopyArray(u32* sourceArray, u32* destArray, u32 numBits) {
     u32 nWords;
     u32 i;
 
-    if (pDst == NULL || pSrc == NULL) return;
-    nWords = (nBits + 31) >> 5;
+    if (destArray == NULL || sourceArray == NULL) return;
+    nWords = (numBits + 31) >> 5;
     for (i = 0; i < nWords; i++) {
-        pDst[i] = pSrc[i];
+        destArray[i] = sourceArray[i];
     }
 }

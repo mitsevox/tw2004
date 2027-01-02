@@ -113,5 +113,5 @@ Other byte-order facts
 - A MAD chunk's header is little-endian: MAD_ReadNextChunk (rcmp_mad_codec.c) swaps a movie's rate,
   width and height in place, and PictInt_Decode (LLPictInt.c) swaps a picture file's and swaps them back.
 - Other callers of the swap routines, not reached from a handler above: AnimStream.c (SKA_UnpackSwappedName),
-  Skeleton.c (fn_80028564), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
+  Skeleton.c (SKEL_LoadFromMem), Skin*.c (SKN_SwapMatrixLists ..), CharSliders.c
   (CharSlider_CreateDefinitionsFromMem), GoGrass.c (Grass_LoadNetworkData).

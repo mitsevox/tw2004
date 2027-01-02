@@ -243,7 +243,7 @@ void Misc_CloseModule(void);            // drops the kept normal value (Misc_Ran
 f32  Misc_RandFuncg(eRandomType type);
 f32  Misc_RandFuncf(eRandomType type);  // a float in [0, 1)
 
-f32  Math_Sqrtf(f32 x);                // square root (Skeleton.c); x itself when x <= 0
+f32  sqrtf(f32 x);                     // square root (Skeleton.c); x itself when x <= 0
 f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
 f32  Math_Floor(f32 x);                // floor, as a float (GoTerrain.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)

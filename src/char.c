@@ -3489,16 +3489,16 @@ static f32 Vec4_Dot(f32* pA, f32* pB) {
 // A bone id's index in the model's skeleton (SKEL_NO_BONE: the model has no such bone).
 // SKEL_GetBoneIDSwapIfLefty is the form that swaps sides for a left-hander.
 int SKEL_GetBoneIDIndex(TSkeleton* pModel, int nBone) {
-    return pModel->aBone[nBone];
+    return pModel->aBoneIndex[nBone];
 }
 
 // A bone id's index in the model's skeleton; while the model is left-handed (bLeftHanded) it goes
-// through aBone2 to the bone of the other side, so right-hand bone ids find the left hand's bones.
+// through aSwapIndex to the bone of the other side, so right-hand bone ids find the left hand's bones.
 int SKEL_GetBoneIDSwapIfLefty(TSkeleton* pModel, int nBone) {
     if (pModel->bLeftHanded) {
-        return pModel->aBone2[pModel->aBone[nBone]];
+        return pModel->aSwapIndex[pModel->aBoneIndex[nBone]];
     }
-    return pModel->aBone[nBone];
+    return pModel->aBoneIndex[nBone];
 }
 
 // a - b into out (three floats)
