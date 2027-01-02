@@ -178,7 +178,7 @@ int FEtm_FindTexture(char* pName, TX_STextureGroup** ppBank, TX_STextureGroupTex
         if (gFEtmBankLoaded[i]) {
             pBank = gFEtmBanks[i];
             if (pBank != NULL) {
-                nTex = (u32)TX_uiFindTextureIndexFromID(pBank, uName);
+                nTex = TX_uiFindTextureIndexFromID(pBank, uName);
                 if (nTex != TX_NO_TEXTURE_INDEX) {
                     *ppBank = pBank;
                     *ppTex = &pBank->pTextures[nTex];

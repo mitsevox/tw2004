@@ -114,6 +114,8 @@ early in link order (0x80005628-0x80013720), between the LL rendering files.
 | URes.c | EA | the resource list: the stream objects kept once delivered, found by type and id |
 | FETextureMgr.c | EA | the front end's `'txf2'` texture banks, found by a texture's name; the loading bar's texture and the loading screen's picture (`'load'`); `GM_GetModeType`, `FEtm_PackName` |
 | UStream.c | EA | the streaming asset loader (CTRL/SHOC/SONO chunk files `.hog`/`.gcb`), async DVD reads into 18 buffers |
+| ObjCounter.c | ours | counters of the live course objects made from an actor; nothing makes one, so they never count *(unverified which file)* |
+| RPN.c | ours | the interpreter of the byte-code scripts in stream files: which objects to load, what a hit or released course object does *(unverified which file)* |
 | StreamManager.c | T6 | the stream manager: a file list per kind of stream (round, front end, loading screen, menu golfer, global data, start-up, hole), the chunk handlers each kind registers, and streaming a list behind the loading screen |
 | LLInput_Gc.c | ours (after TW06 `llinput_xbox.c`) | the four controllers: buttons, sticks, triggers, rumble |
 | UByteSwap.c | T7 | copies little-endian disc data while swapping byte order |
@@ -133,7 +135,7 @@ files in [Characters](#characters).
 |---|---|---|
 | LLDisp_Gc.c | EA | the display: video mode, image buffer, CPU/GPU sync, copying each frame out |
 | LLObj_Gc.c | EA | a model's mesh tree from its stream data; bounding-sphere visibility tests; the parts' type-function dispatch and the camera getters *(from 0x800080D0 on: file unverified)* |
-| LLTex.c | EA | texture banks from `'txf '` objects; byte-code scripts that drive texture items |
+| LLTex.c | EA | texture banks from `'txf '` objects; the GPU stages that draw with a bank's texture |
 | LLTexGrp.c | EA | the list of loaded texture banks; find a texture by its packed name |
 | LLFont.c | EA | the font renderer (`'sfn '` fonts) |
 | UFont.c | EA | the text layer over LLFont.c: six font slots, queued or immediate text |

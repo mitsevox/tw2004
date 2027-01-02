@@ -937,6 +937,8 @@ config.libs = [
             Object(Matching, "FETextureMgr.c"),
             Object(Matching, "UNetwork.c"),
             Object(Matching, "UStream.c"),
+            Object(Matching, "ObjCounter.c"),
+            Object(Matching, "RPN.c"),
             Object(Matching, "LLTex.c"),
             Object(Matching, "LLTexGrp.c"),
             Object(Matching, "LLFont.c"),

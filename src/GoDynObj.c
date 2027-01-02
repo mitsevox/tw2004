@@ -90,7 +90,7 @@ static void DynObj_LoadBallLogos(TStreamData* pObject) {
     int i;
     int nLogo;
 
-    pBank = TX_spDownloadData(pObject, NULL, -2);
+    pBank = TX_spDownloadData(pObject, NULL, TX_VRAMOFFSET_IN_PLACE);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);

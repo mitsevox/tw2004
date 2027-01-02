@@ -327,9 +327,9 @@ LAYOUT_ASSERT(TX_STextureGroupTexture, 0x50);
 #define TX_TEXTURE_PAIRED  0x01   // the next texture goes with it (char.c Character_LoadTextures)
 #define TX_TEXTURE_SWAPPED 0x40   // byte-swapped already (char.c Character_SwapTexEntries)
 
-// A row of a bank's palette table (12 bytes).
+// A palette of a bank (12 bytes).
 typedef struct TX_STextureGroupCLUT {
-    u32  uColors;               // 0x0  where its colours start in the bank's pColors
+    u32  uColors;               // 0x0  where its colors start in the bank's pColors
     u8   unk4[0x6 - 0x4];
     s16  nUnreadVRAMAddress;    // 0x6  TX_spParseTextureGroupFromStream adds the bank's nVRAMOffset to
                                 //      it; nothing reads it
@@ -338,15 +338,21 @@ typedef struct TX_STextureGroupCLUT {
 } TX_STextureGroupCLUT;
 LAYOUT_ASSERT(TX_STextureGroupCLUT, 0xC);
 
-// A section of a 'txf ' object's data: an 8-byte header, then nSize bytes
+// What a texture bank's data in a stream file starts with (8 bytes); nothing reads it.
+typedef struct TX_STextureGroupFileDesc {
+    u32  uUnreadTag;            // 0x0  'TXG '
+    u32  uUnreadVersion;        // 0x4
+} TX_STextureGroupFileDesc;
+
+// The header of a chunk of that data, followed by the chunk's nSize bytes
 // (TX_spParseTextureGroupFromStream steps from one to the next).
 typedef struct TX_SFileChukHeader {
-    u32  unk0;
+    u32  uUnreadTag;            // 0x0  'HEAD', 'TXHE', 'CLHE', 'TXDA'...
     s32  nSize;                 // 0x4
 } TX_SFileChukHeader;
 
 // A row of a bank's pGXObjs (0x40 bytes): a texture's GX texture object, loaded with GXLoadTexObj
-// (ShaderObjectsData fn_800740F4); a TX_TEXTURE_PAIRED texture uses the next row too.
+// (TX_vSetupTexture); a TX_TEXTURE_PAIRED texture uses the next row too.
 typedef struct TX_STextureGroupTextureExtra {
     GXTexObj tex;               // 0x00
     u8   unk20[0x40 - 0x20];
@@ -354,15 +360,15 @@ typedef struct TX_STextureGroupTextureExtra {
 LAYOUT_ASSERT(TX_STextureGroupTextureExtra, 0x40);
 
 // A row of a bank's pGXTluts (0x18 bytes): a texture's GX palette object, loaded with GXLoadTlut when
-// its nPalette is not -1 (ShaderData_SetTexture).
+// its nPalette is not -1 (TX_vSetupTexture).
 typedef struct TX_STextureGroupCLUTExtra {
     GXTlutObj tlut;             // 0x00
     u8   unkC[0x18 - 0xC];
 } TX_STextureGroupCLUTExtra;
 LAYOUT_ASSERT(TX_STextureGroupCLUTExtra, 0x18);
 
-// A TX_STextureGroup's first 8 bytes, as TX_spParseTextureGroupFromStream reads and copies them in one
-// struct copy.
+// A TX_STextureGroup's first 8 bytes, which its data in a stream file has too
+// (TX_spParseTextureGroupFromStream).
 typedef struct TX_STextureGroupHeader {
     u8   unk0[2];
     s16  nTextures;             // 0x2  TX_STextureGroup.nTextures
@@ -386,36 +392,42 @@ typedef struct TX_STextureGroup {
     u8*  pPixels;               // 0x18  the pixel data
     s32  nUnreadPixelSize;      // 0x1C  the size of the pixel data, when the bank has its own copy; not read
     u8*  pColors;               // 0x20  the palette data
-    s32  nColorsSize;           // 0x24  the size of all its palettes' colours, one palette or more
+    s32  nColorsSize;           // 0x24  the size of all its palettes' colors, one palette or more
                                 //       (FE_LogoDesign copies this much)
     int  nVRAMOffset;           // 0x28  the load argument; added to every level's and palette's
                                 //       nUnreadVRAMAddress
     u8   bUnread;               // 0x2C  set to 0 on load; not read
-    u8   bNoFree;               // 0x2D  1: pPixels and pColors are not freed with the bank (loaded with -1)
+    u8   bNoFree;               // 0x2D  1: pPixels and pColors are not freed with the bank
+                                //       (TX_VRAMOFFSET_NO_FREE)
     u8   unk2E[2];
 } TX_STextureGroup;
 LAYOUT_ASSERT(TX_STextureGroup, 0x30);
 
-// LLTex.c: the items gpObjCounterList lists (a count, then that many item pointers), which fn_8000E884
-// steps by message.
+// ObjCounter.c: a counter keeps how many course objects made from an actor are live.
+// What a counter is for: its actor, and the group it answers to.
 typedef struct ObjCounterDef {
-    s32  nActorId;              // 0x00  the id its item goes by: a DynObj's nActorId
-                                //       (ObjCounter_UncountObject), a script's id (fn_8000E948)
+    s32  nActorId;              // 0x00  matched with DynObj.nActorId
     u8   unk4[0x18 - 0x4];
-    u8   nGroup;                // 0x18  fn_8000E9A8 sends a message to every item of a group
+    u8   nGroup;                // 0x18
 } ObjCounterDef;
 
 typedef struct ObjCounterState {
     u8   unk0[0x10];
-    u32  uUnread;               // 0x10  set to 0 when message 0x46 clears uFlags bit 0; not read
-    s16  nMaxLive;              // 0x14  message 0x47 steps only while nLive is below it
-    s16  uFlags;                // 0x16  bit 0 and two 4-bit counters (bits 8-11, 12-15)
-    s16  bStepAllowed;          // 0x18  message 0x47 steps only while it is not 0
-    s16  nLive;                 // 0x1A  one less when a DynObj with the def's id goes
-                                //       (ObjCounter_UncountObject)
+    u32  nUnread;               // 0x10  set to 0 when OBJCOUNTER_MSG_SET_ON clears OBJCOUNTER_OFF
+    s16  nMaxLive;              // 0x14  OBJCOUNTER_MSG_COUNT_UP does nothing once nLive reaches it
+    s16  uFlags;                // 0x16  OBJCOUNTER_OFF and two 4-bit counts
+    s16  bCountUpAllowed;       // 0x18  0: OBJCOUNTER_MSG_COUNT_UP does nothing
+    s16  nLive;                 // 0x1A  one fewer as an object goes (ObjCounter_UncountObject)
     u8   unk1C[0x2C - 0x1C];
     ObjCounterDef* pDef;        // 0x2C
 } ObjCounterState;
+
+// ObjCounterState.uFlags.
+#define OBJCOUNTER_OFF          0x0001
+#define OBJCOUNTER_COUNT1_MASK  0x0F00
+#define OBJCOUNTER_COUNT1_SHIFT 8
+#define OBJCOUNTER_COUNT2_MASK  0xF000
+#define OBJCOUNTER_COUNT2_SHIFT 12
 
 typedef struct ObjCounter {
     u8   unk0[4];
@@ -423,25 +435,36 @@ typedef struct ObjCounter {
 } ObjCounter;
 
 typedef struct ObjCounterList {
-    s32  nItems;                // 0x00  followed by nItems ObjCounter pointers
+    s32  nCounters;             // 0x00  followed by nCounters ObjCounter pointers
 } ObjCounterList;
-extern ObjCounterList* gpObjCounterList;
+extern ObjCounterList* gpObjCounterList;    // nothing sets it
 
-// LLTex.c's script interpreter (RPN_RunScript): its value stack, a flag that stops every script, and
-// the four variable tables its opcodes read and write. gpRPNVars's entries from 7 on hold
-// addresses that some opcodes read and write through; gpRPNVarsTimes5 keeps its values times 5.
-extern int gRPNStack[8];
+// The messages a script sends to a counter (ObjCounter_SendMessageToActor), with a value.
+typedef enum ObjCounterMessage {
+    OBJCOUNTER_MSG_SET_ON = 0x46,   // 0 sets OBJCOUNTER_OFF, any other value clears it
+    OBJCOUNTER_MSG_COUNT_UP = 0x47  // 0 adds one to the second count, any other value to the first
+} ObjCounterMessage;
+
+struct DynObj;
+void ObjCounter_SendMessageToActor(int nActorId, int nMessage, int nValue);
+void ObjCounter_SendMessageToGroup(int nGroup, int nMessage, int nValue);
+
+// RPN.c: the script interpreter's stack, a flag that stops every script, and the tables its opcodes
+// work on. Nothing sets the flag or the tables' pointers.
+#define RPN_STACK_SIZE        8
+#define RPN_LOOKUP_TABLE_SIZE 32
+#define RPN_FIRST_POINTER_VAR 7     // the variables from here on are pointers to ints
+extern int gRPNStack[RPN_STACK_SIZE];
 extern u8 gbRPNDisabled;
 extern int* gpRPNVars;
 extern int* gpRPNLookupTable;
-extern int* gpRPNVarsTimes5;
+extern int* gpRPNVarsTimes5;        // each five times its value
 extern int* gpRPNExtraVars;
 
-struct DynObj;
 // Runs a byte-code script and returns the value left on top of the stack (1 for an empty script).
-// An opcode reads nArg; nPush, when not negative, starts on the stack; pObj is the DynObj the
-// script asks for values or sends messages (NULL for a stream object's scripts).
-int  RPN_RunScript(u8* pCode, int nArg, int nPush, struct DynObj* pObj);
+// nFirstValue, when not negative, starts on the stack; pObj is the object the script belongs to (NULL
+// for a stream object's scripts).
+int  RPN_RunScript(u8* pCode, int nArgument, int nFirstValue, struct DynObj* pObj);
 
 // LLTexGrp.c: find a loaded texture by its packed name: its bank and entry (both NULL if none).
 int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TX_STextureGroup** sppTextureGroup_p,
@@ -449,22 +472,28 @@ int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TX_STextureGroup** sppTex
 // LLTexGrp.c: a bank's texture by its index.
 TX_STextureGroupTexture* TX_spGetTextureGroupTextureFromIndex(TX_STextureGroup* spTextureGroup_p,
                                                               int uiTextureIndex_p);
-// Makes a texture bank from a 'txf ' stream object's data (LLTex.c), in pBank or, when it is NULL,
-// a new allocation.
-TX_STextureGroup* TX_spDownloadData(struct TStreamData* pObject, TX_STextureGroup* pBank, int n);
-// LLTex.c: free a bank's pixel and palette data
-void TX_vFreeTextureDataInTextureGroup(TX_STextureGroup* pBank);
-// LLTex.c: the index of the bank's texture with this packed name, or TX_NO_TEXTURE_INDEX.
-int  TX_uiFindTextureIndexFromID(TX_STextureGroup* pBank, u64 uHash);
+// LLTex.c: makes a texture bank from a stream object's data, in spTextureGroupSrc or, when it is NULL, a
+// new block. iVRAMOffset_p is added to addresses nothing reads, or is one of the two below.
+#define TX_VRAMOFFSET_NO_FREE  (-1)     // the bank's pixels and colors are not freed with it; no caller
+                                        // passes this
+#define TX_VRAMOFFSET_IN_PLACE (-2)     // the bank points at the pixels and colors in the object's data
+                                        // instead of copying them, and can't be drawn with
+TX_STextureGroup* TX_spDownloadData(struct TStreamData* spStreamData_p, TX_STextureGroup* spTextureGroupSrc,
+                                    int iVRAMOffset_p);
+#define TX_ONE_PALETTE_SIZE 0x200       // 256 colors of two bytes
+void TX_vFreeTextureDataInTextureGroup(TX_STextureGroup* spTextureGroup_p);
 #define TX_NO_TEXTURE_INDEX 0x80000000
-// LLTex.c: set up the texture's TEV stages
-void TX_vSetupTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex);
+u32  TX_uiFindTextureIndexFromID(TX_STextureGroup* spTextureGroup_p, u64 uiTextureID_p);
+void TX_vSetupTexture(TX_STextureGroup* spTextureGroup, TX_STextureGroupTexture* spTextureGroupTexture);
 void ObjCounter_UncountObject(struct DynObj* pObj);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
-void TX_vFreeTextureGroup(TX_STextureGroup* pBank);
-void fn_800100B0(TX_STextureGroup* pBank, TX_STextureGroupTexture* p8, TX_STextureGroupCLUT* pC, void* p10,
-                 void* p14, int nNumTex, int nNumPalettes);
+void TX_vFreeTextureGroup(TX_STextureGroup* spTextureGroup_p);
+void TX_vInitEmptyDataTextureGroup(TX_STextureGroup* spTextureGroup_p,
+                                   TX_STextureGroupTexture* spTextureDesc_p, TX_STextureGroupCLUT* pPalettes,
+                                   TX_STextureGroupTextureExtra* spTextureExtraInfo_p,
+                                   TX_STextureGroupCLUTExtra* pGXTluts, int iNumTextures, int nNumPalettes);
+void TX_OnMaterialsSetUp_Empty(TX_STextureGroup* spTextureGroup_p);
 
 // FETextureMgr.c: the front end's texture banks, one per 'txf2' stream object, each in the slot of
 // its object's id (modulo 100000) and found by a texture's name; the loading bar's 'txf2' object;
@@ -554,7 +583,6 @@ int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TX_ST
 TX_STextureGroup* TG_spGetTextureGroup(int iTextureGroupDesc_p); // the bank in a slot
 void TG_vRemoveTextureGroupID(int iTextureGroupDesc_p);     // empties a slot, the bank not freed
 void TG_vFreeTextureGroupID(int iTextureGroupDesc_p);       // frees a slot's bank and empties the slot
-void TX_OnMaterialsSetUp_Empty(TX_STextureGroup* pTextureGroup); // LLTex.c: empty
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 

@@ -1243,8 +1243,8 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
     if (pList != NULL) {
         Circular_MemFreeFunc(pList);
     }
-    fn_800100B0(&pChar->texBank, pChar->pTexEntries, pChar->pPalettes, pChar->pGXObjs, pChar->pGXTluts,
-                pChar->nTexEntries, pChar->nPalettes);
+    TX_vInitEmptyDataTextureGroup(&pChar->texBank, pChar->pTexEntries, pChar->pPalettes, pChar->pGXObjs,
+                                  pChar->pGXTluts, pChar->nTexEntries, pChar->nPalettes);
     pChar->pBank = &pChar->texBank;
     SkinPart_InitTextures(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
     sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);

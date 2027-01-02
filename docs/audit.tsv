@@ -148,11 +148,13 @@ Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	open		
+ObjCounter.c	open		
 PGATourSimulation.c	open		
 PasswordManager.c	open		
 PlayNowMode.c	open		
 PsBallFx.c	open		
 PsMgr.c	done	560f1c8e	claude-review
+RPN.c	open		
 RenderAccessors.c	done	63883fe8	claude-review
 Replay.c	done	2c53e424	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review

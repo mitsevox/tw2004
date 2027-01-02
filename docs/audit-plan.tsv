@@ -396,3 +396,5 @@ order	area	file	task	scope	state
 388	Unplaced	unsorted/sweep_800957B0.c	fold	prove its file and fold it in	done
 389	Unplaced	unsorted/sweep_80095744.c	fold	prove its file and fold it in	done
 390	Unplaced	unsorted/sweep_800957D8.c	fold	prove its file and fold it in	done
+391	Core services	ObjCounter.c	pass	the whole file	open
+392	Core services	RPN.c	pass	the whole file	open
