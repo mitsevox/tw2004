@@ -1127,7 +1127,7 @@ void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonS
 void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
-int   Character_IsTagValid(Character* pChar, u64 tag);  // the character's animation has this tag
+int   Character_IsTagValid(const Character* pCharacter, u64 tag);  // its clip's tag is set (GoDynObj.c)
 // char_state.c: the golfer's animation states.
 void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
 CharacterAnimStateE CharacterState_GetCurrentSKAState(Character* pCharacter);
