@@ -65,8 +65,9 @@ extern sComicCamMgr* gpComicCam;
 
 void ComicCam_InitComicCam(void);
 void ComicCam_CloseComicCam(void);
-void ComicCam_StartComicCam(eComicCamModes eMode, View* pCameraController, int ePlayerID);
-u8   ComicCam_UpdateComicCam(View* pCameraController, int ePlayerID, f32 fTimeStep);  // 1 when finished
+void ComicCam_StartComicCam(eComicCamModes eMode, CameraController_t* pCameraController, int ePlayerID);
+// 1 when finished.
+u8   ComicCam_UpdateComicCam(CameraController_t* pCameraController, int ePlayerID, f32 fTimeStep);
 u8   ComicCam_HasBallBeenHit(void);
 u8   ComicCam_IsScreenFrozen(void);
 

@@ -1,6 +1,6 @@
 """Putt test harness for hypothesis 6 (docs/game/hypotheses.md).
 
-A host-side port of the putt physics in src/Ball.c, on a flat, tilted plane of green:
+A host-side port of the putt physics in src/Physics.c, on a flat, tilted plane of green:
 
 - fn_80052268       state 3, skidding
 - Ball_GroundContact state 4, rolling (break, 5/7 g, friction, stop)
@@ -8,7 +8,7 @@ A host-side port of the putt physics in src/Ball.c, on a flat, tilted plane of g
 - Ball_FlightStep   in the air over the cup (no wind), with the x3 gravity near the cup
 - Ball_Tick         the tick order, the 4 s stall check
 - fn_800512BC       the putt launch (x 7.2, laid on the green, x 1.8, no spin)
-- fn_80050D34       distance -> putt power (gPuttDist)
+- fn_80050D34       distance -> putt power (gPuttDistances)
 
 and the CPU's rehearsal (AIBrain_Think in src/ai_brain.c): aim at the pin, launch at the power
 for the aim point's distance, run the ball with no cup pull until it stops, and move the aim
@@ -36,10 +36,10 @@ RIM_E = 0.07                # rim restitution (green surface +0x0C)
 
 # Green surface 16 (class 3), from gSurfaceTypes (0x8017E9B8 + 16 x 0x44).
 S_F14, S_F18, S_F1C, S_F20 = 0.0, 0.975, 0.375, 0.25
-GREEN_MUL = [1.0, 1.1, 1.2]           # gGreenSpeedMul, setting default 0
+GREEN_MUL = [1.0, 1.1, 1.2]           # gGreenSpeedScale, setting default 0
 PUTT_DIST = [0, 0.11, 0.43, 0.97, 1.73, 2.71, 3.91, 5.32, 6.96, 8.81, 10.88, 13.09, 15.59,
              18.3, 21.24, 24.39, 27.77, 31.35, 35.16, 39.19, 43.43, 47.75, 52.42]
-PUTT_SPEED = 0.0471 * 1.0 * 8.333333 * 7.2    # gClubSpeed[25] x gKindSpeed[0] x 8.33 x 7.2
+PUTT_SPEED = 0.0471 * 1.0 * 8.333333 * 7.2    # gClubSpeed[25] x gShotTypeSpeedScale[0] x 8.33 x 7.2
 
 GREEN_SETTING = 0
 

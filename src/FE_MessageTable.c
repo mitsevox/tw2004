@@ -4597,7 +4597,7 @@ static void GM_vSetEATraxOptions(MsgArg* pArgs, MsgArg* pResult) {
     }
     gSession.options.bEATraxOption = pArgs[4].i == 1;
     gSession.options.nEATraxOption = pArgs[5].i;
-    Gaud_SetStreamingContext();
+    SetStreamingContext();
 }
 
 // FE message 321: whether choice pArgs[0] of the course menu is open: always for 1, and for 2 and 3
@@ -5613,11 +5613,11 @@ static void GM_vFEMessage715_Empty(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
-        gSession.options.aRowsOn[0] = 1;
-        gSession.options.aTracksOn[0][pArgs[1].i] = 1;
+        gSession.options.aRowsOn[MUSIC_ROW_FRONT_END] = 1;
+        gSession.options.aTracksOn[MUSIC_ROW_FRONT_END][pArgs[1].i] = 1;
         Gaud_StopMusic();
-        Gaud_SetStreamingContext();
-        Gaud_StartMusic(13, (u16)pArgs[1].i);
+        SetStreamingContext();
+        Gaud_StartMusic(AUD_PLAYLIST_MUSIC, pArgs[1].i);
         break;
     case 1:
         Gaud_StopMusic();

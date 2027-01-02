@@ -1174,7 +1174,7 @@ void SW_vImpact(int PlayerID) {
     while (shotAngle > PI) {
         shotAngle -= 2 * PI;
     }
-    Physics_ShotImpact(theBall, clubID, shotTypeID, gPlayers[PlayerID].swing.fShotPower, shotAngle, stanceID,
+    Physics_ShotImpact(theBall, clubID, shotTypeID, stanceID, gPlayers[PlayerID].swing.fShotPower, shotAngle,
                        gPlayers[PlayerID].clubDirection, gPlayers[PlayerID].strokeDirection);
 }
 
@@ -1256,8 +1256,8 @@ static f32 SW_vCalculateShotPower(int PlayerID) {
 
             if (nShotType == SHOT_TYPE_CHIP_e) {
                 fStrength = gPlayers[PlayerID].strength *
-                            Physics_EstimateShotPower(gPlayers[PlayerID].targetDistance,
-                                                      &gPlayers[PlayerID].ball, SHOT_TYPE_CHIP_e,
+                            Physics_EstimateShotPower(&gPlayers[PlayerID].ball,
+                                                      gPlayers[PlayerID].targetDistance, SHOT_TYPE_CHIP_e,
                                                       gPlayers[PlayerID].club);
             } else {
                 fStrength = gPlayers[PlayerID].strength;

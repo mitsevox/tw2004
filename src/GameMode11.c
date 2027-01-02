@@ -179,7 +179,7 @@ static void Lessons_SetHintPhase(int nPhase);
 static void Lessons_ShowSwingHint(u8 bShow, int nHint);
 static void Lessons_AskContinue(void);
 static void Lessons_HighlightHudItem(int nItem, int bOn);
-static void Lessons_StartLine(int nLine, TCommentPlayMode mode);
+static void Lessons_StartLine(u16 nLine, TCommentPlayMode mode);
 
 // The mode's rules. They leave out what would disturb a lesson, and the ball's rolls are not random. The
 // options the lessons need are set until the mode ends.
@@ -449,7 +449,7 @@ static int Lessons_PlayLine(int nGroup, int nCount) {
         nTried++;
     }
     if (pLines[nLine] != -1) {
-        Lessons_StartLine((u16)pLines[nLine], COMMENT_PLAY_NEXT);
+        Lessons_StartLine(pLines[nLine], COMMENT_PLAY_NEXT);
         if (nGroup == LESSONLINES_MISSED && gCurrentLesson == LESSON_PUTT) {
             if (nLine == 0) {
                 gLessonText = 12;
@@ -618,7 +618,7 @@ static void Lessons_Update(void) {
         }
         break;
     case LESSONSTEP_START_LESSONS:
-        Gaud_InitCrowdReactionSound(2, 1);
+        Gaud_InitCrowdReactionSound(2, CROWD_REACSIT_STOP_FOLLOWING);
         gCurrentLesson = LESSON_NONE;
         Lessons_NextLesson();
         Lessons_PlaceBall();
@@ -941,7 +941,7 @@ static void Lessons_JudgeShot(void) {
     int nLesson;
     int nLie;
     if (gLessonStep == LESSONSTEP_DEMO) {
-        Gaud_InitCrowdReactionSound(1, 1);
+        Gaud_InitCrowdReactionSound(1, CROWD_REACSIT_STOP_FOLLOWING);
         Lessons_PlayLine(LESSONLINES_AFTER_DEMO, 1);
         gLessonStep = LESSONSTEP_DEMO_DONE;
         return;
@@ -1018,26 +1018,26 @@ static void Lessons_JudgeShot(void) {
     }
     if ((bShort & bMissed) || (bShort & bFault) || (bMissed & bFault)) {
         gLessonStep = LESSONSTEP_TRY_SEVERAL;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else if (bShort) {
         gLessonStep = LESSONSTEP_TRY_SHORT;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else if (bMissed) {
         gLessonStep = LESSONSTEP_TRY_MISSED;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else if (bFault) {
         gLessonStep = LESSONSTEP_TRY_FAULT;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else {
         gLessonStep = LESSONSTEP_TRY_PASSED;
         if (nLesson == LESSON_PUTT || nLesson == LESSON_SPIN) {
-            Gaud_InitCrowdReactionSound(3, 1);
+            Gaud_InitCrowdReactionSound(3, CROWD_REACSIT_STOP_FOLLOWING);
         } else {
-            Gaud_InitCrowdReactionSound(1, 1);
+            Gaud_InitCrowdReactionSound(1, CROWD_REACSIT_STOP_FOLLOWING);
         }
     }
 }
@@ -1053,12 +1053,12 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     }
     if (nEvent == kEventID_HitBall) {
         if (gLessonStep == LESSONSTEP_DEMO) {
-            Gaud_InitCrowdReactionSound(0, 0);
+            Gaud_InitCrowdReactionSound(0, CROWD_REACSIT_KEEP_FOLLOWING);
         } else if (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_HOOK ||
                    gCurrentLesson == LESSON_SLICE || gCurrentLesson == LESSON_POWER_BOOST) {
-            Gaud_InitCrowdReactionSound(2, 0);
+            Gaud_InitCrowdReactionSound(2, CROWD_REACSIT_KEEP_FOLLOWING);
         } else {
-            Gaud_InitCrowdReactionSound(0, 0);
+            Gaud_InitCrowdReactionSound(0, CROWD_REACSIT_KEEP_FOLLOWING);
         }
         return 0;
     }
@@ -1210,6 +1210,6 @@ static void Lessons_HighlightHudItem(int nItem, int bOn) {
 }
 
 // Plays the coach's line nLine, from the lessons' commentary playlist.
-static void Lessons_StartLine(int nLine, TCommentPlayMode mode) {
+static void Lessons_StartLine(u16 nLine, TCommentPlayMode mode) {
     Gaud_StartComment(9, nLine, mode);
 }

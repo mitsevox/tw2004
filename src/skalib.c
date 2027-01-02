@@ -1301,7 +1301,7 @@ static inline u8* SKALIB_GetLentMemory(int nImage, u32 uSize) {
 // Lends clip bank memory to the memory card code for a save file image (MC_IMAGE_), and returns it. The
 // clips there wait in ARAM until SKALIB_ReclaimBankMemory.
 u8* SKALIB_LendBankMemory(int nImage) {
-    u32 uSize = MC_GetSaveImageSize();
+    u32 uSize = MC_GetSaveAramSize();
     u8* pMemory;
 
     if (gClipBanks[ANIM_SLOT_MALE] != NULL && gClipBanks[ANIM_SLOT_FEMALE] == NULL) {
@@ -1321,7 +1321,7 @@ u8* SKALIB_LendBankMemory(int nImage) {
 
 // Takes back the memory lent for a save file image: its clips return from ARAM, and the ARAM is freed.
 void SKALIB_ReclaimBankMemory(int nImage) {
-    u32 uSize = MC_GetSaveImageSize();
+    u32 uSize = MC_GetSaveAramSize();
 
     GoARAM_WaitTransfer(GoARAM_CopyFromAram(SKALIB_GetLentMemory(nImage, uSize), gLentBankAram[nImage],
                                             gLentBankAramSizes[nImage]));

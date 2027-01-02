@@ -150,7 +150,7 @@ f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
 static void char_StrippedFn(void) {
     sinf(1073741824.0f);
     sinf(0.0f);
-    sinf(-60000.0f);
+    sinf(TER_MIN_GROUND_HEIGHT);
     sinf(3.0f);
 }
 
@@ -274,11 +274,11 @@ void Character_UpdateFeetTerrainInfo(TCharacter* pCharacter, int updateNormals) 
         for (i = 0; i <= iCnt; i += iStep) {
             alt = Character_GetTerrainHeightAndNormal(
                     pCharacter, pCharacter->aTestPoints[i + pCharacter->nFootPointStart], &pNormal);
-            if (!(alt < -60000.0f)) {
+            if (!(alt < TER_MIN_GROUND_HEIGHT)) {
                 pCharacter->aGroundHeights[i + pCharacter->nFootPointStart] = alt;
             }
             if (updateNormals) {
-                if (alt < -60000.0f) {
+                if (alt < TER_MIN_GROUND_HEIGHT) {
                     pCharacter->aGroundNormals[i + pCharacter->nFootPointStart][0] = 0.0f;
                     pCharacter->aGroundNormals[i + pCharacter->nFootPointStart][1] = 1.0f;
                     pCharacter->aGroundNormals[i + pCharacter->nFootPointStart][2] = 0.0f;
@@ -314,8 +314,8 @@ static f32 Character_GetTerrainHeightAndNormal(TCharacter* pCharacter, f32* test
             Ter_GetEnclosingGroundData(pTID, tmpPoint,
                                        &supportingHeight, &supportingSurface, gCharSupportingNormal,
                                        &coveringHeight, &coveringSurface, gCharCoveringNormal);
-            if (!(coveringHeight < -60000.0f)) {
-                if (supportingHeight < -60000.0f ||
+            if (!(coveringHeight < TER_MIN_GROUND_HEIGHT)) {
+                if (supportingHeight < TER_MIN_GROUND_HEIGHT ||
                     supportingSurface->lieID == SURFCLASS_WATER_e ||
                     supportingSurface->lieID == SURFCLASS_NOT_PLAYABLE_e ||
                     coveringHeight - supportingHeight < 0.05f ||
@@ -327,7 +327,7 @@ static f32 Character_GetTerrainHeightAndNormal(TCharacter* pCharacter, f32* test
                     *pNormal = gCharCoveringNormal;
                     return coveringHeight;
                 }
-            } else if (supportingHeight < -60000.0f) {
+            } else if (supportingHeight < TER_MIN_GROUND_HEIGHT) {
                 goto none;  // fake match: puts this return after the supporting height's
             }
             if (supportingSurface->lieID == SURFCLASS_CUP_e ||
@@ -415,7 +415,7 @@ static void Character_KeepClubOutOfGround(TCharacter* pCharacter) {
         if (pMtx != NULL && (pCourse = Ter_GetTGD()) != NULL) {
             fHeight = Ter_GetCoveringGroundHeightAndNormal(pCourse, pCharacter->aTestPoints[TESTPOINT_CLUB],
                                                           vNormal);
-            if (!(fHeight < -60000.0f)) {
+            if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
                 fUnder = fHeight - pCharacter->aTestPoints[TESTPOINT_CLUB][1];
                 if (fUnder < 0.0f) {
                     return;
@@ -726,7 +726,7 @@ void Character_PlaceFeetOnGround(TCharacter* pCharacter) {
             }
         }
         LLMath_Normalize3(pCharacter->vAvgGroundNormal, pCharacter->vAvgGroundNormal);
-        if (maxDepth < -60000.0f) {
+        if (maxDepth < TER_MIN_GROUND_HEIGHT) {
             return;
         }
         fY = maxDepth - 0.01f;
@@ -744,9 +744,9 @@ void Character_PlaceFeetOnGround(TCharacter* pCharacter) {
                                &supportingHeight, &supportingSurface, supportingNormal,
                                &coveringHeight, &coveringSurface, coveringNormal);
     h = coveringHeight;
-    if (coveringHeight < -60000.0f || coveringHeight > 1.0f + pPos[1]) {
+    if (coveringHeight < TER_MIN_GROUND_HEIGHT || coveringHeight > 1.0f + pPos[1]) {
         h = supportingHeight;
-        if (h < -60000.0f) {
+        if (h < TER_MIN_GROUND_HEIGHT) {
             h = pPos[1];
         }
     }

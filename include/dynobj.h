@@ -459,7 +459,7 @@ typedef struct DynObjAnimal {
     f32  fRoutePosition;        // 0x194  how far round its route it is, 0..1
     f32  fHeightOffset;         // 0x198  how high it stands above its position, route or the ground
     f32  fSpinSpeed;            // 0x19C  radians a second, 0 when it isn't spinning: a ball that hits it
-                                //        sets it (Ball.c Physics_CheckAnimalHit)
+                                //        sets it (Physics.c Physics_CheckAnimalHit)
     f32  fSpinAngle;            // 0x1A0  which way it faces while it spins
     s32  nPoseKind;             // 0x1A4  an AnimalPoseKind
     struct TNetwork* pRoute;    // 0x1A8  its nodes in a ring, each one's first link the next; NULL: it

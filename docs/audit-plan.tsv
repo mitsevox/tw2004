@@ -9,18 +9,18 @@ order	area	file	task	scope	state
 8	Cameras	GoDynamicCam.c	whole-file review	the whole file	done
 9	Cameras	GoComicCam.c	pass	the whole file	done
 10	Cameras	GoCamCont.c	pass	the whole file	done
-11	Cameras	gocamscripts.c	chunk 1/4	gocamscripts_StrippedFn .. CamScript_LerpCameras	open
-12	Cameras	gocamscripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	open
-13	Cameras	gocamscripts.c	chunk 3/4	CameraScript_CalculateShoulderShake .. CameraScript_KeepPointInView	open
-14	Cameras	gocamscripts.c	chunk 4/4	CameraScript_IsDefaultSwingCam .. CamScript_DoesScriptTrackBall	open
-15	Cameras	gocamscripts.c	whole-file review	the whole file	open
-16	Cameras	GoGolfCam.c	chunk 1/6	GoGolfCam_StrippedFn .. GolfCamera_ProcessPlaceBallCamera	open
-17	Cameras	GoGolfCam.c	chunk 2/6	GolfCamera_InitSpeedGolfRunCamera .. GolfCamera_InitSwingCamera	open
-18	Cameras	GoGolfCam.c	chunk 3/6	GolfCamera_ProcessSwingCamera .. GolfCamera_ProcessInHoleCamera	open
-19	Cameras	GoGolfCam.c	chunk 4/6	GolfCamera_InitScoreCardCamera .. GolfCamera_CreateMatrixCamera	open
-20	Cameras	GoGolfCam.c	chunk 5/6	GolfCamera_UpdateMatrixCamera .. GolfCamera_IsPreShotCamReadyForFade	open
-21	Cameras	GoGolfCam.c	chunk 6/6	GolfCamera_ForcePreShotEnding .. GameEffects_IsPredictedGameBreakerOn	open
-22	Cameras	GoGolfCam.c	whole-file review	the whole file	open
+11	Cameras	GoCamScripts.c	chunk 1/4	CamScript_OrderConstants .. CamScript_LerpCameras	done
+12	Cameras	GoCamScripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	done
+13	Cameras	GoCamScripts.c	chunk 3/4	CameraScript_CalculateShoulderShake .. CameraScript_KeepPointInView	done
+14	Cameras	GoCamScripts.c	chunk 4/4	CameraScript_IsDefaultSwingCam .. CamScript_DoesScriptTrackBall	done
+15	Cameras	GoCamScripts.c	whole-file review	the whole file	done
+16	Cameras	GoGolfCam.c	chunk 1/6	GolfCamera_OrderConstants .. GolfCamera_ProcessPlaceBallCamera	done
+17	Cameras	GoGolfCam.c	chunk 2/6	GolfCamera_InitSpeedGolfRunCamera .. GolfCamera_InitSwingCamera	done
+18	Cameras	GoGolfCam.c	chunk 3/6	GolfCamera_ProcessSwingCamera .. GolfCamera_ProcessInHoleCamera	done
+19	Cameras	GoGolfCam.c	chunk 4/6	GolfCamera_InitScoreCardCamera .. GolfCamera_CreateMatrixCamera	done
+20	Cameras	GoGolfCam.c	chunk 5/6	GolfCamera_UpdateMatrixCamera .. GolfCamera_IsPreShotCamReadyForFade	done
+21	Cameras	GoGolfCam.c	chunk 6/6	GolfCamera_ForcePreShotEnding .. GameEffects_IsPredictedGameBreakerOn	done
+22	Cameras	GoGolfCam.c	whole-file review	the whole file	done
 23	Core services	LLRTClock_Gc.c	pass	the whole file	done
 24	Core services	UByteSwap.c	pass	the whole file	done
 25	Core services	LLMem_Gc.c	pass	the whole file	done
@@ -63,9 +63,10 @@ order	area	file	task	scope	state
 60	Audio	HLAudMaster.c	pass	the whole file	done
 61	Audio	UAudContainers.c	pass	the whole file	done
 62	Audio	UAudMem.c	pass	the whole file	done
-63	Audio	startUp.c	chunk 1/2	HwVoice_MixerCallback .. AudAram_Free	open
-64	Audio	startUp.c	chunk 2/2	AudAram_AllocStreamBuffer .. Startup_LoadOptionsFromCard	open
-65	Audio	startUp.c	whole-file review	the whole file	open
+63	Audio	AudHwVoice.c	pass	the whole file	done
+63	Audio	AudAram.c	pass	the whole file	done
+63	Audio	AudBootSound.c	pass	the whole file	done
+64	Audio	startUp.c	pass	the whole file	done
 66	Audio	hlaudmic.c	pass	the whole file	done
 67	Audio	AudReverb.c	pass	the whole file	done
 68	Audio	hlaudmovie.c	pass	the whole file	done
@@ -76,18 +77,21 @@ order	area	file	task	scope	state
 73	Audio	hlaudtrack.c	pass	the whole file	done
 74	Audio	hlaudsession.c	pass	the whole file	done
 75	Audio	hlaudtrackstm.c	pass	the whole file	done
-76	Audio	GameAudio.c	chunk 1/3	Aud_InitOnce .. Gaud_ExitFE	open
-77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
-78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Aud_SesTmplOvrTrackRvbMode	open
+76	Audio	AudEngine.c	pass	the whole file	done
+76	Audio	AudMic.c	pass	the whole file	done
+76	Audio	GameAudio.c	chunk 1/3	FirstFrameInit .. Gaud_ExitFE	done
+77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	done
+78	Audio	GameAudio.c	chunk 3/3	Gaud_UpdtSpecialShot .. Gaud_RestartMusic	done
+78	Audio	AudSession.c	pass	the whole file	done
 79	Audio	GameAudio.c	whole-file review	the whole file	open
 80	Ball physics	Wind.c	pass	the whole file	done
 81	Ball physics	DynObjBallHit.c	pass	the whole file	done
 82	Ball physics	MaterialTypes.c	pass	the whole file	done
-83	Ball physics	Ball.c	chunk 1/4	Ball_NoGround .. Physics_GetShotData	open
-84	Ball physics	Ball.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	open
-85	Ball physics	Ball.c	chunk 3/4	Ball_SpinKeep .. Physics_SetBallPosition	open
-86	Ball physics	Ball.c	chunk 4/4	Physics_InitBall .. Ball_Vec3Negate	open
-87	Ball physics	Ball.c	whole-file review	the whole file	open
+83	Ball physics	Physics.c	chunk 1/4	Physics_IsNoGround .. Physics_GetShotData	done
+84	Ball physics	Physics.c	chunk 2/4	Physics_ThrowBall .. Physics_SetLie	done
+85	Ball physics	Physics.c	chunk 3/4	Physics_GetSpinShare .. Physics_SetBallPosition	done
+86	Ball physics	Physics.c	chunk 4/4	Physics_InitBall .. LLMath_Negate3	open
+87	Ball physics	Physics.c	whole-file review	the whole file	open
 88	Golfers	statemain.c	pass	the whole file	done
 89	Golfers	StateGolfer.c	pass	the whole file	done
 91	Golfers	AI_Core.c	pass	the whole file	done
@@ -143,7 +147,7 @@ order	area	file	task	scope	state
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	done
 143	Characters	char.c	chunk 4/5	Character_PlayClip .. SkeletalObject_UnregisterStreamClient	done
 144	Characters	char.c	chunk 5/5	Character_SetClubsAndClothes .. MtaLib_SwapAndLink	done
-145	Characters	char.c	whole-file review	the whole file	open
+145	Characters	char.c	whole-file review	the whole file	done
 146	The round	SpudUI.c	pass	the whole file	done
 147	The round	AnalysisUtilities.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	done
 148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	done
@@ -215,9 +219,9 @@ order	area	file	task	scope	state
 214	Situation scripts and commentary	SitDevFile.c	pass	the whole file	done
 215	Situation scripts and commentary	SitDevTrigger.c	pass	the whole file	done
 216	Situation scripts and commentary	SitDevMisc.c	pass	the whole file	done
-217	Situation scripts and commentary	event.c	chunk 1/2	EVENT_InitForGame .. EVENT_BallHitDelayed	open
-218	Situation scripts and commentary	event.c	chunk 2/2	EVENT_Trigger .. GameEffects_GetCurrentTriggerType	open
-219	Situation scripts and commentary	event.c	whole-file review	the whole file	open
+217	Situation scripts and commentary	event.c	chunk 1/2	EVENT_InitForGame .. EVENT_BallHitDelayed	done
+218	Situation scripts and commentary	event.c	chunk 2/2	EVENT_Trigger .. GameEffects_GetCurrentTriggerType	done
+219	Situation scripts and commentary	event.c	whole-file review	the whole file	done
 220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
 221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	done
 223	Save data	Common/Crypt/CryptXOR.c	pass	the whole file	done
@@ -234,12 +238,12 @@ order	area	file	task	scope	state
 233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	done
 234	Save data	MC.c	whole-file review	the whole file	done
 235	Save data	MC_Gc.c	chunk 1/2	MC_RecordOperationStart .. MC_CardSetStatus	done
-236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open
-237	Save data	MC_Gc.c	whole-file review	the whole file	open
+236	Save data	MC_Gc.c	chunk 2/2	MC_SetIconAndBanner .. MC_CheckCardReady	done
+237	Save data	MC_Gc.c	whole-file review	the whole file	done
 238	Save data	EASportsBio.c	pass	the whole file	done
 239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	SFIOGetFirstDevice .. SFIOGetStorageMediaInfo	done
-240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetHeaderSize	open
-241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	open
+240	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 2/2	SFIODeleteStart .. SFIOGetReservedSize	done
+241	Save data	Common/SharedFileIO/SharedFileIO.c	whole-file review	the whole file	done
 242	Save data	EASBStorage.c	chunk 1/3	EASB_CompareProducts .. EASB_GameLevelToBioLevel	done
 243	Save data	EASBStorage.c	chunk 2/3	EASB_PackValue .. EASB_RunWriteProductStep	done
 244	Save data	EASBStorage.c	chunk 3/3	EASB_RunCreateStep .. EASB_SetFileHandle	done
@@ -373,9 +377,9 @@ order	area	file	task	scope	state
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	done
 367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. LLMath_Subtract	done
 368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	done
-369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
-370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open
-371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	open
+369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	done
+370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	done
+371	Front end and UI	FE_CrAPMessages.c	whole-file review	the whole file	done
 372	Front end and UI	FE_Manager.c	chunk 1/2	FE_vOpenONCE .. FE_CrAP_IsItemLocked	done
 373	Front end and UI	FE_Manager.c	chunk 2/2	FE_DateToInt .. FE_IsHiddenAttribute	done
 374	Front end and UI	FE_Manager.c	whole-file review	the whole file	done

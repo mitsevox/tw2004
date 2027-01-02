@@ -9,7 +9,7 @@
 #include "platform.h"
 #include "game.h"
 #include "discerror.h"
-#include "core/gameaudio.h"
+#include "core/audtrack.h"
 
 static const char* gDiscErrorMessages[DISCERROR_NUM_TEXTS] = {
     "The Disc Cover is open.",

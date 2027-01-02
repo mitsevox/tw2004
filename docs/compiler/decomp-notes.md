@@ -343,7 +343,7 @@ The fixes that come up most often. Each points to its full entry below.
   keeps them in saved registers; `t = g(); f(t, p->x, p->y);` calls first (FE_LogoDesign
   `FE_LogoDesign_LoadClut`, 76.2 -> 100).
 - **[verified] Shift the parameter once.** `(s16)(n >> 1)` written at three uses scored 90.7;
-  `n >>= 1;` then plain uses gave the original's `extsh` then `srawi`/`extsh.` (startUp `HwVoice_VolumeToDb`).
+  `n >>= 1;` then plain uses gave the original's `extsh` then `srawi`/`extsh.` (AudHwVoice `HwVoice_VolumeToDb`).
 - **[verified] A pointer local to a global struct**, `T* p = &gX; p->a++; ...`, can be what the
   original did even though the address could be reused anyway (PGATour `GameModeDriverPGATour_PrepareForTeeOff`, 80.5 -> 100
   with its other locals).
@@ -540,11 +540,11 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] `u32` bit-fields compile to EA's byte and halfword accesses** (`lbz`/`extrwi`/
   `rlwimi`/`stb`, and `lhz`/`sth` for a field that crosses a byte). A single `stw 0` over the whole
-  word needs a union with a `u32` member (startUp voice flags). A test written on the shifted value,
+  word needs a union with a `u32` member (AudHwVoice voice flags). A test written on the shifted value,
   `if (p->nAttack * 16 == 0)`, gives an in-place `rlwinm.` mask test where `== 0` gives `extrwi.`
-  (startUp `HwVoice_SetEnvelope`).
+  (AudHwVoice `HwVoice_SetEnvelope`).
 - **[verified] A `u8` return changes the epilogue order.** `return p != NULL;` as `int` restores r31
-  after the `srwi`; as `u8` before it, like the original (startUp `HwVoice_Acquire`).
+  after the `srwi`; as `u8` before it, like the original (AudHwVoice `HwVoice_Acquire`).
 
 - **[verified] `int` vs `s32` matters for parameters too.** PGATour `fn_800EE6A0(s32 nPlayer)` is
   exact; as `(int nPlayer)` it gives `addis r3, r4, 1; add r3, r3, r29` instead of the original's
@@ -640,7 +640,7 @@ The fixes that come up most often. Each points to its full entry below.
 
 ### Function calls and parameters
 
-- **[verified] A parameter's type moves saved registers, in the callee and in callers.** startUp
+- **[verified] A parameter's type moves saved registers, in the callee and in callers.** AudAram
   `AudDma_ToAram`: `u32 uLen` -> `int nLen` (98.75 -> 100). PGATour `GameModeDriverPGATour_SimCurrentTournament`: the callee's
   prototype `GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t)` -> `(s32)` fixed the CALLER (98.65 -> 100; `int` did not).
 - **[verified] A leftover argument can be an old value still in r4.** GameModeCore `GM_ClearDataForNewGame`:
@@ -656,7 +656,7 @@ The fixes that come up most often. Each points to its full entry below.
   original's temporary registers (skalib `SKALIB_InitModule`, 98.54 -> 100).
 - **[verified] A wrong prototype can hide the real call shape and still score in the 80s-90s.**
   Check each prototype against the real definition, then check r3/r4 are set or kept live
-  before each `bl`: `PostFx_SetScreenDimmingPercentage(View*, f32)` was really `(int nView, f32)` (Swing
+  before each `bl`: `PostFx_SetScreenDimmingPercentage(CameraController_t*, f32)` was really `(int nView, f32)` (Swing
   `STATEFUNC_GreenMorphExit` 94.8% -> 100); `GM_BumpBallForObstructions(void)` really takes
   `nPlayer` (`STATEFUNC_ShowYardageExit` 88.8% -> 100). The routine at 0x8000AE94 is
   `double fabs(double)` (it was first taken for `fabsf`): an `f32` declaration changes Swing's
@@ -926,11 +926,16 @@ The fixes that come up most often. Each points to its full entry below.
   hi) { if (x < lo) return lo; if (x > hi) return hi; return x; }` used as the call's argument.
 - **[verified] An inline accessor changes integer registers.** Reading `pRow->fDist[i]`
   directly swapped two integer registers; the same reads through a one-line
-  `static inline f32 ClubRow_Dist(ClubRow*, int)` matched (`fn_80050F88`, found by the permuter).
-  When only integer registers around an array read are off, try an accessor.
+  `static inline` accessor matched (`Physics_EstimateShotPower`, found by the permuter), and so do two
+  plain locals, `minDistance = pRow[i - 1]; maxDistance = pRow[i];`. When only integer registers
+  around an array read are off, try locals, then an accessor.
+- **[verified] An inline helper with early returns replaces a `goto` between two switches.** In
+  `Physics_GetShotData` the inner switch's other clubs run the outer `default:` code. As a helper
+  whose cases store through a pointer and `return`, the inner switch has no default and falls into
+  the outer one; a helper that returns the value put it in another float register.
 - **[verified] Repeated small expressions can be inline helpers.** `(f32)(1 - pBall->n84)`, used
-  twice, matched as a one-line `static inline` (`Ball_SpinKeep`, `fn_800539F8`); a value scaled
-  in place (`x = pBall->fSpinX; x *= k;`) matched where `pBall->fSpinX * k` did not.
+  twice, matched as a one-line `static inline` (`Physics_GetSpinShare`, `fn_800539F8`); a value scaled
+  in place (`x = pBall->sideSpinOverride; x *= k;`) matched where `pBall->sideSpinOverride * k` did not.
 - **[observed] `mr r0, r3; ...; mr rN, r0` around a call's result** (the value passing through r0
   before its home register) is the mark of an inlined helper's return value. Seen in SW_vUIUpdateIK with
   the unexplained `beq L; b L` pairs there; a bool or void inline helper did not reproduce them.
@@ -979,8 +984,8 @@ The fixes that come up most often. Each points to its full entry below.
   became `nCountA`/`nCountB`, declared in that order (skalib `SKALIB_TrimLeavesCallback`, 99.93 -> 100).
 - **[verified] A float parameter reused as the running value.** When the original's product
   lands in a different callee-saved register than ours and the operands of `fmuls` are swapped
-  (`f1, f0` vs `f0, f1`), the source overwrote the parameter: `fSeconds *= 60.0f; do { ...
-  fSeconds -= fTick; } while (fSeconds > 0)` rather than a new `fLeft` local. (`Physics_TimedSimulation_local`.)
+  (`f1, f0` vs `f0, f1`), the source overwrote the parameter: `totalTime *= 60.0f; do { ...
+  totalTime -= timeInterval; } while (totalTime > 0)` rather than a new `fLeft` local. (`Physics_TimedSimulation_local`.)
 - **[verified] `a*a + b*b`** becomes `fmuls` + `fmadds` only when written with the right-hand
   square first in evaluation order, i.e. `dx*dx + dz*dz` where `dz` was computed first; a fused
   `x + y*z` shows up as `fmadds` where the original has separate `fmuls`/`fadds` - use a
@@ -988,7 +993,11 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `a + b*c` where the original fuses the *other* product.** CodeWarrior evaluates
   the heavier operand first and fuses the last product into `fmadds`; swapping the operands in
   the source changes nothing. To fuse `spin * (...)` and keep `k * speed` as the addend, compute
-  the addend into a local first: `t = k * speed; x = spin * (...) + t;` (`Physics_BallFlying`).
+  the addend into a local first: `t = k * speed; x = spin * (...) + t;`. An inline helper that
+  returns the sum does the same, and puts its constants in the pool in argument order
+  (`Physics_CalcAirCoefficient` in `Physics_BallFlying`).
+- **[verified] `const` on a pointer parameter can move a load.** `Physics_HandleCollision` matches with
+  `TGD_MaterialInfo*`; with `const TGD_MaterialInfo*` a load from it moves above a store to a local array.
 - **[verified] A squared distance written inline.** `(a[0] - b[0]) * (a[0] - b[0]) + ...` matched
   where every spelling with a named difference was one register off (`Physics_CheckAnimalHit`).
 - **[verified] Multiplication operand order.** With two variables, `a * b` and `b * a` produce
@@ -1027,7 +1036,7 @@ The fixes that come up most often. Each points to its full entry below.
   alone; leversweep.py has them as levers and finds the combination.
 - **[verified, EA form] A float join set by if/else into a named block local**, then stored and
   clamped in place (`{ f32 f; if (c) f = E; else f = 0.0f; v[3] = f; } v[3] = v[3] < 0.0f ? ..`):
-  gocamscripts CamScript_Fade 8 -> 0 (store-to-load forwarding gives EA's `frsp`).
+  GoCamScripts CamScript_Fade 8 -> 0 (store-to-load forwarding gives EA's `frsp`).
 - **[verified] `x / c` becomes `x * (1/c)` only for positive powers of two from 2.0 to 1024.0**
   (2048, 4096, 16384, 0.5, 0.25, -128 stay `fdivs`), in every spelling and every compiler 1.0 -
   3.0a5.2. The frontend always hoists a loop test's load; `#pragma opt_loop_invariants off` on the

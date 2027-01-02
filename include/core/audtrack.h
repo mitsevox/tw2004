@@ -5,11 +5,11 @@
 #define CORE_AUDTRACK_H
 
 #include "core/audcontainers.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 // A voice's volume and pans.
 typedef struct TVocVolumes {
-    s16  nVolume;               // 0x0    0..0x3FFF
+    s16  nVolume;               // 0x0    0..VOLUME_MAX
     u8   nUnreadPan;            // 0x2    0x40, the center
     u8   nUnreadSPan;           // 0x3    0x7F
 } TVocVolumes;
@@ -54,10 +54,10 @@ typedef enum EVocEndReason {
     VOC_END_STOLEN = 1          // another sound is taking it
 } EVocEndReason;
 
-// A voice of the sound engine (hlaudvoice.c's), wrapping one of startUp.c's hardware voices.
+// A voice of the sound engine (hlaudvoice.c's), wrapping one of AudHwVoice.c's hardware voices.
 typedef struct TVoice {
     TListDblLink link;          // 0x0    in one of its pool's lists (TVoCore.aLists)
-    u16  nHwVoice;              // 0x8    the startUp.c voice it plays on
+    u16  nHwVoice;              // 0x8    the AudHwVoice.c voice it plays on
     TVocFlags flags;            // 0xA
     u32  uRate;                 // 0xC    its playback rate, 16.16 fixed point; Voc_Render sends it
                                 //        times the track's pitch
@@ -238,7 +238,7 @@ enum {
     VARIATION_IN_ORDER = 4              // the next one; higher values do the same
 };
 
-#define VARSET_NONE         0xFF    // TTrack.nVarSet: no set is forced
+#define VARSET_NONE         0xFF    // no set of variations (TTrack.nVarSet: none is forced)
 
 // The template a track plays: one of a bank sound's tracks (TEmitter.aTracks, 0x1C bytes).
 typedef struct TTrack {
@@ -627,7 +627,8 @@ extern s32 gSesSession;                   // the sound session, AUD_SESSION_* (h
 extern TSesHdr* gpSesBank0;               // bank 0, NULL: not loaded (hlaudsession.c)
 extern TSesHdr* gpSesBank1;               // bank 1, NULL: not loaded (hlaudsession.c)
 extern u32 gSesFlags;                     // SES_* (hlaudsession.c)
-extern u32 gAudFrameCount;                // the sequencer re-triggers notes when its low 4 bits are 0
+extern u32 gAudFrameCount;                // the engine's frames (AudEngine.c); the sequencer re-triggers
+                                          // notes when its low 4 bits are 0
 
 // The sound engine's locks (AudLock.c). szWho is a label for the caller; it is not used.
 void AudLock_Init(void);                          // set both locks up
@@ -668,6 +669,32 @@ void         Mas_SetOutputMode(u8 outputMode);
 void         Mas_SetSubmixChan(u8 submixChan, f32 attn);
 void         Mas_SetSubmixAll(u8 nchans, f32* attns);
 void         Mas_SetSubmixMuteAll(u32 chanmask);
+
+// AudEngine.c
+u8           Aud_InitOnce(u8 fps);
+void         Aud_Pause(u8 on, u8 spinupDelay);
+void         Aud_Mute(u8 globalMuted, u8 localMuted);
+void         Aud_SetOutputmode(u8 mode);
+void         Aud_SetSubmixAttn(u8 chan, f32 attn);
+void         Aud_SetSubmixAll(u8 nchans, f32* attns);
+
+// AudMic.c
+u8           Aud_MicInitOnce(void);               // always 1
+u8           Aud_MicInitSession(u8 nmics);        // always 1
+void         Aud_MicExitSession(void);
+void         Aud_MicSetRvbPreset(u8 micID, u8 presetID);
+void         Aud_MicCycle(void);
+
+// AudSession.c
+void         Aud_EmiSetTrackStream(u8 instID, u8 trackID, u8 listID, u16 stmID, EStmPlayMode mode);
+void         Aud_InitMovie(void);
+void         Aud_ExitMovie(void);
+void         Aud_StartMovie(void);
+void         Aud_CycleMovie(void);
+void         Aud_PlayBuiltInSound(u8 nSound);
+u8           Aud_InitSession(u8 sessionID, u8 subsessID, u8 nLocalPlayers, u8 options);  // always 1
+void         Aud_ExitSession(u8 subsessID);
+void         Aud_SesTmplOvrTrackRvbMode(s16 tmplID, u8 trackID, u8 reverbOn);
 
 // hlaudmic.c
 u8           Mic_InitModule(void);

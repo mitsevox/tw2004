@@ -213,7 +213,7 @@ static void SFIO_vDestroyCallback(const char* pSavename, SFIODeviceE eDevice) {
 
 // Reads from the open file. The result is always uNumBytes: MC_ReadFile does not tell of a failed read.
 static void SFIO_vReadCallback(int iHandle, void* pBuffer, u32 uNumBytes) {
-    int error = MC_ReadFile(iHandle, pBuffer, uNumBytes, 0);
+    int error = MC_ReadFile(iHandle, pBuffer, uNumBytes, NULL);
 
     SFIO_vSetCurrentError(error);
     if (error != 0) {
@@ -244,7 +244,7 @@ static void SFIO_vSeekCallback(int iHandle, int iOffset, SFIOSeekE eSeek) {
 
 // MC_FlushFile has nothing to do on the GameCube: it always gives 0.
 static void SFIO_vFlushCallback(int iHandle) {
-    int error = MC_FlushFile();
+    int error = MC_FlushFile(iHandle);
 
     SFIO_vSetCurrentError(error);
     if (error != 0) return;
@@ -252,7 +252,7 @@ static void SFIO_vFlushCallback(int iHandle) {
 
 // The attributes are dropped: MC_SetAttributesOnFile does nothing on the GameCube.
 static void SFIO_vSetAttrCallback(int iHandle, u32 uAttr) {
-    SFIO_vSetCurrentError(MC_SetAttributesOnFile());
+    SFIO_vSetCurrentError(MC_SetAttributesOnFile(iHandle, uAttr));
 }
 
 // The library's update call. The callbacks above finish their work before they return, so the operation
