@@ -250,7 +250,7 @@ void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
             } else if (GM_GetModeType() == GM_SkillZoneHorse_mode) {
                 n = 0;
                 for (i = 0; i < gNumPlayersSetUp; i++) {
-                    if (i != nPlayer && gPlayers[i].horseLetters < 5) {
+                    if (i != nPlayer && gPlayers[i].horseLetters < SKILLZONEHORSE_NUM_LETTERS) {
                         n++;
                     }
                 }

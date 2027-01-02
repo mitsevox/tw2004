@@ -467,7 +467,7 @@ typedef struct Player {
     s32  greensHit[SKILLZONE_MAX_TARGETS];  // 0xDE4  hits per target
     s8   currentCup;            // 0xE84  the target the player aims at (GameModeSkillZoneBase_SetCup)
     u8   unkE85[3];
-    s32  horseLetters;          // 0xE88  mode 15 (HORSE): a letter per miss; out at 5
+    s32  horseLetters;          // 0xE88  mode 15 (HORSE): out at SKILLZONEHORSE_NUM_LETTERS
     s32  bestStreak;            // 0xE8C  the longest run of target hits
     s32  currentStreak;         // 0xE90  the current run
     s32  targetsStolen;         // 0xE94  mode 14: targets taken from the other player

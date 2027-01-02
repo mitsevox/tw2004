@@ -391,7 +391,7 @@ PlayNow_GameFinished bCheck (only caller passes 0); Earnings gpSaveData by playe
 (Player.PlayerID always equals the slot); SetupBonusBall case 4 (never set); speed golf state 24 (only
 redundant tests); event.c PracticeSwing 21 / PrevClub 13 / TopOfArc 13 (no visible effect);
 GameModeSkillZoneTarget_SetupNextGolfer re-aim (dead call); GUI_SPUD_DOUBLE_BOGEYS and
-GUI_SPUD_NO_STAT (never shown, nothing breaks); GameModeSkillZoneHorse_HoleFinished u8 cast;
+GUI_SPUD_NO_STAT (never shown, nothing breaks);
 gSpeedGolfLogCycle
 (overwritten before read); GoARAM_HeapWalk and GoARAM_HeapFree reading through an empty used list
 (pUsed NULL: both heaps hold blocks from start-up on, the sound heap in the main heap and the
