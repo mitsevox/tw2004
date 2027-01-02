@@ -271,11 +271,11 @@ static void _ParseObjects(UISInfoT* pInfo, UISScreenT* pScreen, u32 idxControl, 
     }
 }
 
-// Sends controller Channel's event EventID, with its arguments, to every node below node idxControl and then
-// to the node itself. A node that is switched off or takes no messages gets only some of the studio's own
-// events, and so do the nodes below it. When a linked node is switched on, this node's script for that
-// node's event runs too. *bIsControlActive gets whether this node is switched on. No script returns
-// UISPROCESS_HARDABORT, which would end the function at once.
+// Sends controller Channel's event EventID (Channel -1: no controller), with its arguments, to every node
+// below node idxControl and then to the node itself. A node that is switched off or takes no messages gets
+// only some of the studio's own events, and so do the nodes below it. When a linked node is switched on, this
+// node's script for that node's event runs too. *bIsControlActive gets whether this node is switched on. No
+// script returns UISPROCESS_HARDABORT, which would end the function at once.
 static s32 _ParseMaps(UISInfoT* pInfo, UISScreenT* pScreen, UISStackInfoT* pStackInfo, u32 idxControl,
                       u32 Channel, u32 EventID, u32 nParam, s32* pParam, s8* bIsControlActive) {
     u32 nChannelLoop;
@@ -452,9 +452,10 @@ static inline void* UISScrData_GetPointer(UISScrDataT* pScrData, void* pOffset) 
 // Turns the offsets in a screen file into pointers, once: afterwards Controls is a pointer past the file's
 // start. A word that StringPatchTable names gets the address of the Strings entry whose index it holds, or 0
 // when there is no such entry. Returns 1, or -1 when the file had been patched before.
-// fake match: nBase1 to nBase6 are all the file's address, through ORs with itself and 64-bit casts.
+// fake match: Controls is stepped by a byte offset, and nBase1 to nBase6 are all the file's address, through
+// ORs with itself and 64-bit casts.
 static s32 PatchScrData(UISScrDataT* pNewBase) {
-    u32 nOff;
+    u32 nOffset;
     u32 nBase1;
     u32 idxControl;
     UISControlT* pControl;
@@ -475,9 +476,9 @@ static s32 PatchScrData(UISScrDataT* pNewBase) {
     if ((u8*)pNewBase->Controls < (u8*)pNewBase) {
         pNewBase->Controls = (UISControlT*)UISScrData_GetPointer(pNewBase, pNewBase->Controls);
         nBase1 = (u32)pNewBase;
-        for (idxControl = 0, nOff = 0; idxControl < pNewBase->NumControls;
-             nOff += sizeof(UISControlT), idxControl++) {
-            pControl = (UISControlT*)((u8*)pNewBase->Controls + nOff);
+        for (idxControl = 0, nOffset = 0; idxControl < pNewBase->NumControls;
+             nOffset += sizeof(UISControlT), idxControl++) {
+            pControl = (UISControlT*)((u8*)pNewBase->Controls + nOffset);
             nBase2 = (int)(s64)nBase1 | nBase1;
             nBase3 = (int)(s64)nBase1;
             pControl->pControlInfo = (UISControlInfoT*)(nBase1 + (u32)pControl->pControlInfo);
@@ -663,7 +664,7 @@ void UISRegisterPluginFnc(UISInfoT* pInfo, u32 PluginIndex, UISPluginFncT* pPlug
     pInfo->NumPlugins++;
 }
 
-// Starts a screen that is already loaded again: ends its rate functions, switches its first node on and sends
+// Restarts a screen that is already loaded: ends its rate functions, switches its first node on and sends
 // it UISEVENT_SCREEN_LOAD with the arguments. Returns 0: nothing was loaded.
 static inline s32 _UISInternalReInitScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams,
                                            s32* pParams) {
@@ -848,7 +849,8 @@ s32 UISLoadScreen(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, u8 nParams, s32* p
 
 // Called before a screen is unloaded. If the last ModalStack record is the screen's, it is dropped: the
 // screen it holds is current again, and the script that waited there runs on with iRetVal as the answer.
-// Returns 0 when an older record names the screen or any record holds it: it must stay loaded for now.
+// Otherwise returns 0 when an older record names the screen or any record holds it: it must stay loaded for
+// now.
 static u8 UISInternalUnloadModal(UISInfoT* pInfo, u16 GroupID, u16 ScreenID, s32 iRetVal) {
     s32 nModals;
     UISModalStackT* pModalStack;
