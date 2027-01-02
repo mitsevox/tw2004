@@ -1314,8 +1314,8 @@ void Character_BeginLoadTexturesCallbackFE(Character* pArg) {
 }
 
 // The front end's end callback of a texture load (the golfer that came in): passes the skins'
-// choices down to copy 0, puts the profile's logos on the model in use, and sets the menu's bNewTextures
-// (FE_SetNewTexturesFlag).
+// choices down to copy 0, puts the profile's logos on the model in use, and notes that the textures
+// are new (FE_SetNewTexturesFlag).
 void Character_EndLoadTexturesCallbackFE(Character* pChar) {
     Character_CopySkinChoices2To1(pChar);
     Character_CopySkinChoices1To0(pChar);

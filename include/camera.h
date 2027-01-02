@@ -1076,8 +1076,7 @@ typedef struct CrAPState {
     u8   unk79[3];
     f32  fTexSwapDelay;         // 0x07C
     u8   bTempRenderState;      // 0x080  nTempRenderState is set
-    u8   bNewTextures;          // 0x081  new textures are on the golfer (FE_SetNewTexturesFlag);
-                                //        not read
+    u8   bUnreadNewTextures;    // 0x081  new textures are on the golfer (FE_SetNewTexturesFlag)
     u8   bNextClipStarted;      // 0x082  the clip after the current one has been started
                                 //        (FE_vUpdateGolferAll)
     u8   bDimmed;               // 0x083  the golfer is dimmed (GM_vSetGolferDimmed): alpha at most
