@@ -199,7 +199,7 @@ static void OnKeyOff(TTrackCmd* pcmd, TPerf* pperf) {
     ptrk = pperf->pTmpl;
     pTone = Ses_GetInstrumentTone(ptrk->data.pInstr, pcmd->nIndex);
     if (pTone == NULL) return;
-    vocID = (u8)(s8)pperf->u.seq.nNextChannel - 1;  // fake match: the two casts
+    vocID = (u8)(s8)pperf->u.seq.nNextChannel - 1;
     if (vocID < 0) {
         vocID = 0;
     }

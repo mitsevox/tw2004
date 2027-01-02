@@ -1082,7 +1082,7 @@ static u8 Physics_GetSurfaceInfo(PhysicsBall_t* pBall, const TGD_MaterialInfo** 
                 surfaceNormal[1] = 1.0f;
                 surfaceNormal[2] = 0.0f;
                 surfaceNormal[3] = 0.0f;
-                goto check;  // fake match: an if/else that skips the reset below compiles differently
+                goto check;
             }
             Physics_OutOfBounds(pBall, 1);
             return 0;
@@ -1600,7 +1600,7 @@ static void Physics_SetLie(PhysicsBall_t* pBall, const TGD_MaterialInfo* pSurfac
         }
         if ((randValue & 127) < luckRating / 4 + 16) {
             randValue >>= 8;
-            goto rough;  // fake match: the original shares the rough's code; no helper gives it
+            goto rough;
         }
         pBall->lie     = LIE_THICK_ROUGH_e;
         pBall->surfaceID = SURFACE_THICK_ROUGH;
@@ -1619,7 +1619,7 @@ static void Physics_SetLie(PhysicsBall_t* pBall, const TGD_MaterialInfo* pSurfac
             || pBall->firstSandVMag < 5.0f) {
             if ((randValue & 127) < 16 - luckRating / 16) {
                 randValue >>= 8;
-                goto deep;   // fake match: the original shares each sand lie's code; no helper gives it
+                goto deep;
             }
         high:
             pBall->lie     = LIE_SAND_HIGH_e;
@@ -1627,7 +1627,7 @@ static void Physics_SetLie(PhysicsBall_t* pBall, const TGD_MaterialInfo* pSurfac
         } else if (pBall->firstSandVMag < 6.0f) {
         medium:
             if ((randValue & 127) < luckRating / 4) {
-                goto high;   // fake match: as above
+                goto high;
             }
             pBall->lie     = LIE_SAND_MEDIUM_e;
             pBall->surfaceID = SURFACE_SAND_MEDIUM;
@@ -1635,7 +1635,7 @@ static void Physics_SetLie(PhysicsBall_t* pBall, const TGD_MaterialInfo* pSurfac
         deep:
             if ((randValue & 127) < luckRating / 4 + 16) {
                 randValue >>= 8;
-                goto medium;   // fake match: as above
+                goto medium;
             }
             pBall->lie     = LIE_SAND_DEEP_e;
             pBall->surfaceID = SURFACE_SAND_DEEP;

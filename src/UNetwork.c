@@ -178,7 +178,7 @@ static u8 Network_LineIntersection(f32* start1, f32* end1, f32* start2, f32* end
     z3 = start2[2];
     x4 = end2[0];
     z4 = end2[2];
-    n1 = z2 - z1;       // fake match: the two differences go through n1 and n2, both set again below
+    n1 = z2 - z1;
     n2 = x4 - x3;
     denom = (z4 - z3) * (x2 - x1) - n2 * n1;
     if (0.0f == denom) {
@@ -265,7 +265,7 @@ u8 Network_LineNetworkIntersection(f32* start, f32* end, TNetwork* network, s32 
         if (Network_LineIntersection(start, end, V0, V1, intersection)) {
             fDx = intersection[0] - start[0];
             fDz = intersection[2] - start[2];
-            dist = fDx * fDx;       // fake match: the squares as statements, so they do not fuse
+            dist = fDx * fDx;
             fDz = fDz * fDz;
             dist = Math_Sqrt(dist + fDz);
             found = 1;

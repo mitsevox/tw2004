@@ -2336,7 +2336,6 @@ static void GM_vGetGolferClubAvailable(MsgArg* pArgs, MsgArg* pResult) {
     GolferData_t* pGolfer = FE_spGetGolfer(gSession.nGolfer[pArgs[0].i]);
     s32 n = pArgs[1].i;
 
-    // fake match: one local for the club and the result (register order)
     n = pGolfer->clubAvailable & (1 << n);
     pResult->i = n;
     gSession.uBag[pArgs[0].i] = pGolfer->clubAvailable;

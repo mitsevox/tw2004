@@ -749,7 +749,7 @@ void SKABlender_ClampT1(TSKABlendData* pNode, TSKATime* pTime, f32 fTime) {
         return;
     }
     if (SKABlender_GetCurrentChannel(pNode, pTime->fTime) == -1) {
-        goto reset;     // fake match: back into the block above (one test with || puts the block after both)
+        goto reset;
     }
     if (pNode->fEnd > fTime) {
         pNode->fEnd = fTime;

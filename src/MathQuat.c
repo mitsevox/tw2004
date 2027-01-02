@@ -22,7 +22,6 @@ void Quat_Slerp(f32* Q1, f32* Q2, f32 fFactor_p) {
     f32 tlScale0;
     f32 tlScale1;
 
-    // fake match: Q2 is copied inside the dot product, for the original's load order
     tlCosOmega = Q1[3] * (fW = Q2[3]) +
                  (Q1[2] * (fZ = Q2[2]) + (Q1[0] * (fX = Q2[0]) + Q1[1] * (fY = Q2[1])));
     if (tlCosOmega < 0.0f) {

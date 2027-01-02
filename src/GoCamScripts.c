@@ -2797,7 +2797,6 @@ f32 CamScript_GuessBestPlayableHeight(f32* pos, const TGD_MaterialInfo** pMateri
                     fCurrentHighestHeight = fGroundHeights[i];
                 }
             }
-            // fake match: the addresses as unsigned integers, for two registers
             surfaceID = ((uptr)pSurfaceInfo[nextIndex] - (uptr)gSurfaceTypes) / sizeof(TGD_MaterialInfo);
             if (surfaceID != SURFACE_CAMERA_PASSES
                 && !(Game_GetCourse() == COURSE_SKILLZ && Game_GetCurHoleNum() == 2
