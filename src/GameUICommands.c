@@ -9,7 +9,6 @@
 #include "game/modes/pgatoursim.h"
 #include "game/modes/rte.h"
 #include "core/memcard.h"
-#include "core/startup.h"
 #include "frontend/fe.h"
 #include "breakline.h"
 #include "core/gameaudio.h"
@@ -31,6 +30,10 @@
 #define IG_HOLE_FRONT_NINE 18
 #define IG_HOLE_BACK_NINE  19
 #define IG_HOLE_ROUND      20
+
+// The record tables messages 124, 125, 128 and 129 take in place of the course's own.
+#define IG_RECORDS_ALL_TIME     0
+#define IG_RECORDS_HOLE_CONTEST 3  // the results of the hole's contest (messages 124 and 125 only)
 
 // Message 18's answer for a ball on SURFACE_ROUGH_OWN_LIE; any other is a Lie_t.
 #define IG_LIE_ROUGH_OWN_LIE 99
@@ -1383,9 +1386,8 @@ static void GM_vConcede_Hole(MsgArg* pArgs, MsgArg* pResult) {
     GM_GolferConcede_Hole(gCurrentPlayer);
 }
 
-// The UI reports the caddie tip window (command 74): pArgs[0] 1 closed (GUI_CaddieTipWindowClosed:
-// the HUD comes back on the next check); anything else open: the player up's HUD and target info
-// are hidden and the swing is held (GUI_CaddieTipWindowIsOpen).
+// Message 74: the caddie tip window has closed (pArgs[0] 1) or come up (anything else). While it is up the
+// HUD is hidden and the swing is held.
 static void GM_vReportCaddieTipWindow(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == 1) {
         GUI_CaddieTipWindowClosed();
@@ -1396,20 +1398,17 @@ static void GM_vReportCaddieTipWindow(MsgArg* pArgs, MsgArg* pResult) {
     GUI_CaddieTipWindowIsOpen();
 }
 
-// Turns the full caddie tips off for the player whose turn it is (command 75): sets his save
-// profile's bCaddieTipsOff, when the profile is in use, and CTIP_ShowCaddieTip then shows only
-// short tips.
+// Message 75: no more full caddie tips for the profile of the player whose turn it is.
 static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[gPlayers[gCurrentPlayer].PlayerID].bActive != 0) {
         gpSaveData[gPlayers[gCurrentPlayer].PlayerID].bCaddieTipsOff = 1;
     }
 }
 
-// The space a replay save still needs on the card in port pArgs[0], slot pArgs[1] (command 76): the
-// card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType)
-// and their memory-required one asked (MC_CallActionFnMemoryRequired).
+// Message 76: looks at the card in port pArgs[0], slot pArgs[1] and answers how much space a saved replay
+// would still take there, 0 when the card already has the save file.
 static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
-    CardPos pos;
+    MCCardPos pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
@@ -1419,20 +1418,22 @@ static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
+// Message 77: begins the memory card work: looks at every card.
 static void GM_vIG_MCConnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Connect();
 }
 
+// Message 78: ends the memory card work.
 static void GM_vIG_MCDisconnect(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// Whether a multitap is plugged into port pArgs[0] (command 79).
+// Message 79: whether port pArgs[0] has a multitap.
 static void GM_vIG_Multitap(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_IsMultitapPluggedIn(pArgs[0].i);
 }
 
-// Whether a card is in port pArgs[0], slot pArgs[1], by its noted state (MC_GetMC; command 80).
+// Message 80: whether port pArgs[0], slot pArgs[1] had a memory card when it was last looked at.
 static void GM_vIG_MCExists(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState card;
 
@@ -1440,8 +1441,7 @@ static void GM_vIG_MCExists(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (card.uFlags & MC_CARD_PRESENT) != 0;
 }
 
-// Whether the card in port pArgs[0], slot pArgs[1] is formatted (flag 0x08, MC_CARD_FORMATTED;
-// command 81).
+// Message 81: whether the card in port pArgs[0], slot pArgs[1] is formatted.
 static void GM_vIG_MCFormatted(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState card;
 
@@ -1449,7 +1449,7 @@ static void GM_vIG_MCFormatted(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = (card.uFlags & MC_CARD_FORMATTED) != 0;
 }
 
-// The free space on the card in port pArgs[0], slot pArgs[1], in whole sectors (command 82).
+// Message 82: the free space on the card in port pArgs[0], slot pArgs[1], in whole sectors.
 static void GM_vIG_MCfreeMem(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState card;
 
@@ -1457,28 +1457,24 @@ static void GM_vIG_MCfreeMem(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = card.nFreeBlocks;
 }
 
-// How many replays the save on the card in port pArgs[0], slot pArgs[1] holds, 0 on an error
-// (command 83): the menus' own command GM_vMCGetNumReplays, run with the same arguments.
+// Message 83: how many replays the card in port pArgs[0], slot pArgs[1] holds, 0 if it can't be read.
 static void GM_vIG_MCGetNumReplays(MsgArg* pArgs, MsgArg* pResult) {
     GM_vMCGetNumReplays(pArgs, pResult);
 }
 
-// Asks for pArgs[0] to be handed back to the UI a little later (command 84): uiProcessInterface.c
-// counts three UI updates (gUIDelayedHint.nFrames), then sends it to the UI as hint 0x24 in a round
-// (0x23 in the menus). The menus' GM_vMCfunction does the same.
+// Message 84: send pArgs[0] back to the menu a few frames from now.
 static void GM_vIG_MCfunction(MsgArg* pArgs, MsgArg* pResult) {
     gUIDelayedHint.nValue = pArgs[0].i;
     gUIDelayedHint.nFrames = 0;
 }
 
-// Formats the card in port pArgs[0], slot pArgs[1] (command 85); MC_FormatCard's result.
+// Message 85: format the card in port pArgs[0], slot pArgs[1]. Answers 0 or an MCError.
 static void GM_vIG_MCFormat(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_FormatCard(pArgs[0].i, pArgs[1].i);
 }
 
-// Saves the replay in memory (gReplayData) to the card in port pArgs[0], slot pArgs[1] as replay
-// pArgs[2] (-1: the first free one) (command 86); MC_SaveReplay's result. The spin input of the
-// player up is switched off first (swing.bCanSpin).
+// Message 86: save the replay to the card in port pArgs[0], slot pArgs[1] as number pArgs[2], or as the first
+// free one if that is -1. Answers 0 or why it failed. The ball can't be given spin any more.
 static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPos pos;
     s32 nPlayer;
@@ -1493,9 +1489,8 @@ static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_SaveReplay(&pos);
 }
 
-// Saves the replay in memory over replay pArgs[2] of the save on the card in port pArgs[0], slot
-// pArgs[1] (command 87; fn_800A0610's result). The spin input of the player up is switched off
-// first (swing.bCanSpin).
+// Message 87: save the replay over number pArgs[2] on the card in port pArgs[0], slot pArgs[1]. Answers 0 or
+// why it failed. The ball can't be given spin any more.
 static void GM_vIG_ReplaceReplay(MsgArg* pArgs, MsgArg* pResult) {
     if (gCurrentPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[gCurrentPlayer].swing.bCanSpin = 0;
@@ -1503,8 +1498,7 @@ static void GM_vIG_ReplaceReplay(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A0610(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
-// Whether the replay in memory (gReplayData, with bShotSaved set) is of the current hole of the current
-// course (command 88).
+// Message 88: whether there is a replay to save and it is of the hole being played.
 static void GM_vCurrentReplayValid(MsgArg* pArgs, MsgArg* pResult) {
     if (gReplayData.bShotSaved != 0 && gReplayData.nHole == Game_GetCurHoleNum() &&
         gReplayData.nCourse == Game_GetCourse()) {
@@ -1514,13 +1508,12 @@ static void GM_vCurrentReplayValid(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// How many of the round's selected holes are left, the current one included (command 89;
-// GM_GetNumHolesRemainingInRound).
+// Message 89: how many holes of the round are left, this one included.
 static void GM_vGetNumHolesRemaining(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetNumHolesRemainingInRound();
 }
 
-// Whether the player is in the zoom-to-aim camera.
+// Message 90: whether player pArgs[0] is aiming with the camera zoomed in on the target.
 static void GM_vGetPlayerUIZoomedIn(MsgArg* pArgs, MsgArg* pResult) {
     if ((s8)GOLFERSTATE_GetCurrentState(pArgs[0].i) == GS_ZOOM) {
         pResult->i = 1;
@@ -1529,23 +1522,20 @@ static void GM_vGetPlayerUIZoomedIn(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Practice mode: the player ends the hole early and goes on (command 91;
-// GameModePractice_FinishHole).
+// Message 91: the player has had enough of this practice hole and goes on to the next.
 static void GM_vPracticeNextHole(MsgArg* pArgs, MsgArg* pResult) {
     GameModePractice_FinishHole();
 }
 
-// Empty: the UI's command 92, between GM_vPracticeNextHole and
-// GM_vGetPlayerShotSetup.
+// Message 92: does nothing.
 static void GM_vIGMessage92_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Whether the player is lining up a shot (states 2 to 4, 8 or 10) and has not started the swing.
+// Message 93: whether player pArgs[0] is setting up a shot and has not started the swing.
 static void GM_vGetPlayerShotSetup(MsgArg* pArgs, MsgArg* pResult) {
     int nState = (s8)GOLFERSTATE_GetCurrentState(pArgs[0].i);
 
-    // fake match: states 2 to 4 tested as one unsigned compare
-    if (((u32)(nState - GS_SHOT_SETUP) <= GS_ELEVATOR - GS_SHOT_SETUP || nState == GS_KNEE_CAM ||
+    if ((nState == GS_SHOT_SETUP || nState == GS_ZOOM || nState == GS_ELEVATOR || nState == GS_KNEE_CAM ||
          nState == GS_SWING) &&
         gPlayers[pArgs[0].i].swing.nState == SW_IDLE_SWING) {
         pResult->i = 1;
@@ -1554,34 +1544,33 @@ static void GM_vGetPlayerShotSetup(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Whether player pArgs[0]'s swing is under way: back swing, back fidget or down swing (swing.nState
-// SW_BACK_SWING .. SW_DOWN_SWING) (command 165).
+// Message 165: whether player pArgs[0] is swinging and has not hit the ball yet.
 static void GM_vGetPlayerBackSwing(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].swing.nState == 2 || gPlayers[pArgs[0].i].swing.nState == 3 ||
-        gPlayers[pArgs[0].i].swing.nState == 1) {
+    if (gPlayers[pArgs[0].i].swing.nState == SW_BACK_FIDGET_SWING ||
+        gPlayers[pArgs[0].i].swing.nState == SW_DOWN_SWING ||
+        gPlayers[pArgs[0].i].swing.nState == SW_BACK_SWING) {
         pResult->i = 1;
         return;
     }
     pResult->i = 0;
 }
 
-// The lessons: the player chose to stop after lesson 7 (command 94; Lessons_ChooseQuit).
+// Message 94: the player stops after lesson 7.
 static void GM_vLessonsQuit(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseQuit();
 }
 
-// The lessons: the player chose to go on to lesson 8 (command 95; Lessons_ChooseContinue).
+// Message 95: the player goes on to lesson 8 after lesson 7.
 static void GM_vLessonsContinue(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseContinue();
 }
 
-// Who controls the player (PLR_CONTROLLER_AI_e for the AI).
+// Message 96: who plays player pArgs[0]: a controller, or the CPU (PLR_CONTROLLER_AI_e).
 static void GM_vGetGolferController(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].Controller;
 }
 
-// The HUD clock ran out (command 97): a target mode's timer (GameModeSkillZoneBase_TimerOut), else
-// speed golf's (SpeedGolf_TimerOut).
+// Message 97: the HUD's clock has run out, in a target game or in speed golf.
 static void GM_vTimerOut(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_Currently_SkillZoneMode()) {
         GameModeSkillZoneBase_TimerOut();
@@ -1590,7 +1579,7 @@ static void GM_vTimerOut(MsgArg* pArgs, MsgArg* pResult) {
     SpeedGolf_TimerOut();
 }
 
-// Whether the player is in the elevator camera.
+// Message 98: whether player pArgs[0] has the camera raised for a look over the hole.
 static void GM_vGetPlayerUIElevator(MsgArg* pArgs, MsgArg* pResult) {
     if ((s8)GOLFERSTATE_GetCurrentState(pArgs[0].i) == GS_ELEVATOR) {
         pResult->i = 1;
@@ -1599,67 +1588,67 @@ static void GM_vGetPlayerUIElevator(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Speed golf's winner (-1 none), with the prize money into *pArgs[0] (command 99).
-// SpeedGolf_GetWinner pays the prize each time it is asked.
+// Message 99: who won the round of speed golf, or -1 for nobody, and the prize money into *pArgs[0]. Asking
+// is what pays the prize.
 static void GM_vGetSpeedGolfWinner(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = SpeedGolf_GetWinner((s32*)pArgs[0].p);
 }
 
-// Whether the round plays every hole.
+// Message 100: whether the round is all 18 holes.
 static void GM_vFullRound(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_FullRoundOfGolf();
 }
 
-// Speed golf's three prize limits for the course into *pArgs[0], *pArgs[1] and *pArgs[2]: a round
-// under them wins 1000, 2500 and 5000 (command 101; SpeedGolf_GetPrizeScores).
+// Message 101: the scores to beat on this course for speed golf's $1,000, $2,500 and $5,000 prizes, into
+// *pArgs[0], *pArgs[1] and *pArgs[2].
 static void GM_vGetSpeedGolfPrizeScores(MsgArg* pArgs, MsgArg* pResult) {
     SpeedGolf_GetPrizeScores((s32*)pArgs[0].p, (s32*)pArgs[1].p, (s32*)pArgs[2].p);
 }
 
-// The holes left in the Play Now challenge group being played (command 102; PlayNow_GetHolesLeft).
+// Message 102: how many holes are left after this one in the Play Now challenge and those that follow it in
+// its group.
 static void GM_vGetChallengeHolesLeft(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetHolesLeft();
 }
 
-// Empty: the UI's command 103.
+// Message 103: does nothing.
 static void GM_vIGMessage103_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Empty: the UI's command 104.
+// Message 104: does nothing.
 static void GM_vIGMessage104_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// The event being played, its name into pArgs[0] and its description into pArgs[1] (command 105):
-// the real-time event's while one runs, else the Play Now challenge group's.
+// Message 105: the name and the description of the calendar event or Play Now challenge being played, into
+// the strings pArgs[0] and pArgs[1].
 static void GM_vGetEventNameAndText(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nRound;
+    s32 nDay;
 
     if (GM_Currently_RealtimeMode()) {
         strcpy(((MsgString*)pArgs[0].p)->pStr,
-               GameModeDriverRTE_GetName(GM_RealtimeMode_GetSelectedEvent(&nRound)));
+               GameModeDriverRTE_GetName(GM_RealtimeMode_GetSelectedEvent(&nDay)));
         strcpy(((MsgString*)pArgs[1].p)->pStr,
-               GameModeDriverRTE_GetDescription(GM_RealtimeMode_GetSelectedEvent(&nRound)));
+               GameModeDriverRTE_GetDescription(GM_RealtimeMode_GetSelectedEvent(&nDay)));
         return;
     }
     strcpy(((MsgString*)pArgs[0].p)->pStr, PlayNow_GetGroupName(PlayNow_GetCurrentGroup()));
     strcpy(((MsgString*)pArgs[1].p)->pStr, PlayNow_GetGroupDescription(PlayNow_GetCurrentGroup()));
 }
 
-// Plays UI sound pArgs[1] (command 106; Gaud_PlayGameUISound, which does not use pArgs[0]).
+// Message 106: play menu sound pArgs[1]. pArgs[0] makes no difference.
 static void GM_vPlayUISound(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_PlayGameUISound(pArgs[0].i, pArgs[1].i);
 }
 
-// Two-player speed golf: the players' names into pArgs[0] and pArgs[2], their points into *pArgs[1]
-// and *pArgs[3]; answers who gained points on the current hole, 0, 1 or -1 for neither (command
-// 107; SpeedGolfPoints_GetNamesAndPoints).
+// Message 107: two-player speed golf's names, into the strings pArgs[0] and pArgs[2], and points, into
+// *pArgs[1] and *pArgs[3]. Answers which player gained points on this hole, or -1 for neither.
 static void GM_vGetSpeedGolfPoints(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = SpeedGolfPoints_GetNamesAndPoints(((MsgString*)pArgs[0].p)->pStr, (s32*)pArgs[1].p,
                              ((MsgString*)pArgs[2].p)->pStr, (s32*)pArgs[3].p);
 }
 
-// The round's next hole after the current one: its number (-1: none), and into pArgs its par and
-// its length from player 0's tees.
+// Message 108: the next hole of the round, or -1 after the last, with its par into *pArgs[0] and its length
+// from player 0's tees into *pArgs[1].
 static void GM_vGM_NextHoleDetails(MsgArg* pArgs, MsgArg* pResult) {
     int nHole;
     s32 nPar = 0;
@@ -1676,30 +1665,28 @@ static void GM_vGM_NextHoleDetails(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = nLength;
 }
 
-// Speed golf's round score so far; the current hole's seconds, strokes and score into *pArgs[1],
-// *pArgs[2] and *pArgs[3] (command 109; SpeedGolf_GetRoundScore). pArgs[0]'s string goes in as its
-// first argument, which it does not read: the score is player 0's.
+// Message 109: player 0's speed golf score so far, with this hole's seconds, strokes and score into
+// *pArgs[1], *pArgs[2] and *pArgs[3]. The string pArgs[0] makes no difference.
 static void GM_vGetSpeedGolfRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = SpeedGolf_GetRoundScore(((MsgString*)pArgs[0].p)->pStr, (s32*)pArgs[1].p, (s32*)pArgs[2].p,
                              (s32*)pArgs[3].p);
 }
 
-// Whether a player with controller pArgs[0] may use the menu now (command 110; IG_IsControllerInPlay).
+// Message 110: whether controller pArgs[0] has a player in play and so may use the menu.
 static void GM_vCanControllerUseMenu(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = IG_IsControllerInPlay(pArgs[0].i);
 }
 
-// Looks at the card in port pArgs[0], slot pArgs[1] once, so its noted state is fresh
-// (MC_ConnectCard), and ends the card work (command 111).
+// Message 111: look at the card in port pArgs[0], slot pArgs[1] again, so that the answers about it are
+// fresh.
 static void GM_vIG_MCLookAtCard(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     MC_Disconnect();
 }
 
-// The same as GM_vIG_MCMemforReplay (command 76), under command 112: the space a replay save still
-// needs on the card in port pArgs[0], slot pArgs[1].
+// Message 112: the same as message 76.
 static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    CardPos pos;
+    MCCardPos pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
@@ -1709,9 +1696,8 @@ static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
     MC_Disconnect();
 }
 
-// The pause menu closed (command 113): the game's sound resumes (Gaud_Pause(0)),
-// GUI_PauseMenuClosed runs, and, unless the fade to black is running, the lesson starts over
-// (Lessons_RestartLesson: in the lessons only).
+// Message 113: the pause menu has closed: the game and its sound go on, and a lesson starts over
+// unless the screen is fading out.
 static void GM_vPauseMenuClosed(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_Pause(0);
     GUI_PauseMenuClosed();
@@ -1720,20 +1706,18 @@ static void GM_vPauseMenuClosed(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// A quick cheer from the crowd (command 114; Gaud_FireQuickCheer).
+// Message 114: a short cheer from the crowd.
 static void GM_vQuickCheer(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_FireQuickCheer();
 }
 
-// The UI's command 115: always answers 0.
+// Message 115: always answers 0.
 static void GM_vIGMessage115_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// The target modes' HUD numbers for player pArgs[0], picked by pArgs[2] (command 117): 0 make mode
-// 12's list of the surfaces scored on this shot, 1 its length, 2 entry pArgs[1] of it, 3 that
-// entry's hits; 4 the points, 5 the seconds and 6 the balls the last shot earned, 7 the bonus
-// multiplier. Another pArgs[2] leaves *pResult alone.
+// Message 117: what player pArgs[0]'s last shot hit and earned in a points or target game, picked by
+// pArgs[2]. Choice 0 makes the list of surfaces hit that 1 to 3 then answer about; pArgs[1] is the entry.
 static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[2].i) {
     case 0:
@@ -1748,24 +1732,23 @@ static void GM_vGetTargetShotInfo(MsgArg* pArgs, MsgArg* pResult) {
     case 3:
         pResult->i = GameMode12_GetScoredSurfaceHits(pArgs[0].i, pArgs[1].i);
         return;
-    case 4:
+    case 4:  // the points it earned
         pResult->i = GameModeSkillZoneBase_GetShotEarned(pArgs[0].i);
         return;
-    case 5:
+    case 5:  // the seconds it earned
         pResult->i = GameModeSkillZoneBase_GetTimeEarned(pArgs[0].i);
         return;
-    case 6:
+    case 6:  // the extra balls it earned
         pResult->i = GameModeSkillZoneBase_GetExtraBallsEarned(pArgs[0].i);
         return;
-    case 7:
+    case 7:  // the bonus multiplier
         pResult->i = GameModeSkillZoneBase_GetDriveMultiplier(pArgs[0].i);
         return;
     }
 }
 
-// A player's number for the target modes, picked by pArgs[1] (command 118): 0 his scoring shots on
-// the current hole (Player.holeCollisions, counted by modes 12, 13, 14, 16 and 17). Another pArgs[1] leaves
-// *pResult alone.
+// Message 118: how many times player pArgs[0] has scored on this hole in a points or target game (pArgs[1] 0,
+// the only choice).
 static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
@@ -1774,7 +1757,7 @@ static void GM_vGetTargetHoleStat(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Whether the session runs the demo set-up (SESSION_DEMO_SETUP; command 171).
+// Message 171: whether the game is set up as a demo.
 static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 1;
@@ -1783,8 +1766,8 @@ static void GM_vIsDemoSetup(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Whether the round (game type 6) is paused for a pulled controller (gSession.nPaused 2, or 3,
-// which nothing sets) (command 120).
+// Message 120: whether the hole is stopped until an unplugged controller is back. It never is: nothing stops
+// it that way.
 static void GM_vIsPausedForController(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE
         && (gSession.nPaused == SESSION_PAUSED_FOR_CONTROLLER || gSession.nPaused == 3)) {
@@ -1794,34 +1777,31 @@ static void GM_vIsPausedForController(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// The shot clock ran out (command 121): in a target mode, GameModeSkillZoneBase_ShotClockOut; else
-// nothing.
+// Message 121: the HUD's shot clock has run out in a target game.
 static void GM_vShotClockOut(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_Currently_SkillZoneMode()) {
         GameModeSkillZoneBase_ShotClockOut();
     }
 }
 
-// Empty: the UI's command 122.
+// Message 122: does nothing.
 static void GM_vIGMessage122_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// A string's length.
+// Message 123: the length of the string pArgs[0].
 static void GM_vGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strlen(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// A record holder's name into pArgs[3]; pArgs[2] is the place (0..4) (command 124). pArgs[0] 3: the
-// hole contest's result table; 0: the all-time records of kind pArgs[1] (aAllTimeRecords); else by
-// mode: 16, 17 and 13 the current hole's records (aSkillZoneRecords kinds 0, 1, 2), 22 the long-drive
-// hole's (aLongDriveRecords, by the mode's variant 0 or 1), any other the course's records of kind
-// pArgs[1].
+// Message 124: who holds place pArgs[2] (0 to 4) of a record table, into the string pArgs[3]. pArgs[0] is an
+// IG_RECORDS_* or anything else for the course's table, and pArgs[1] the kind of record (a HighScoreRecord).
+// In a target game or a long-drive contest it is the hole's own table for that game instead of the course's.
 static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 3) {
+    if (pArgs[0].i == IG_RECORDS_HOLE_CONTEST) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s", HoleContest_GetPlaceName(pArgs[2].i));
         return;
     }
-    if (pArgs[0].i == 0) {
+    if (pArgs[0].i == IG_RECORDS_ALL_TIME) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aAllTimeRecords[pArgs[1].i][pArgs[2].i].szName);
         return;
@@ -1857,14 +1837,14 @@ static void GM_vGetRecordName(MsgArg* pArgs, MsgArg* pResult) {
             gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i].szName);
 }
 
-// The value of the record GM_vGetRecordName names, with the same arguments (command 125); for the
-// hole contest (pArgs[0] 3) the place's drive length or distance from the pin in feet, -1 for none.
+// Message 125: the record whose holder message 124 names, asked for with the same values. For the hole
+// contest it is the length of the drive or the distance to the pin, or -1 for a player without a result.
 static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 3) {
+    if (pArgs[0].i == IG_RECORDS_HOLE_CONTEST) {
         pResult->i = HoleContest_GetPlaceDistance(pArgs[2].i);
         return;
     }
-    if (pArgs[0].i == 0) {
+    if (pArgs[0].i == IG_RECORDS_ALL_TIME) {
         pResult->i = gSession.aAllTimeRecords[pArgs[1].i][pArgs[2].i].nValue;
         return;
     }
@@ -1893,23 +1873,17 @@ static void GM_vGetRecordScore(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i].nValue;
 }
 
-// pArgs[0] printed into pArgs[1] with thousands commas, "12,345" (command 126; UI_GetMoneyString).
+// Message 126: the number pArgs[0] with a comma every three digits, into the string pArgs[1].
 static void GM_vFormatWithCommas(MsgArg* pArgs, MsgArg* pResult) {
     UI_GetMoneyString(pArgs[0].i, ((MsgString*)pArgs[1].p)->pStr);
 }
 
-// The end-of-round money screen's numbers for player pArgs[0], picked by pArgs[1] (command 127): 0 the
-// points, 1 the payout, 2..5 what the course, pin set, tee and TOUR card multipliers added, 6
-// money.sideGamesMoneyThisCourse, 7 money.wagerMoneyThisCourse, 8..15 money.totalBonusMoneyThisCourse
-// to specialsMoneyThisCourse (8 the payout, 9 a tournament's prize, 10 bonuses, 11 a ladder prize, 12
-// to 15 money.marginBonusMoneyThisCourse to specialsMoneyThisCourse, the match, skins and speed golf
-// money); 16 his profile's money less this payout; 100 the course multiplier less 1; 101 the hole's
-// pin set; 102 the tee multiplier's row (EARN_MULT_TEE's 2 - tee set; tee set 3 as 1); 103 the TOUR
-// card percentage for his card level; 104 that level, 1..6 (0 counts as 1); 200 2 when any of
-// money.tournMoneyThisCourse to specialsMoneyThisCourse is set, else 1. 16, 103 and 104 answer 0
-// without a profile in use.
+// Message 127: a number of the money screen at the end of the round for player pArgs[0], picked by pArgs[1]:
+// the points, the total, what each multiplier and each kind of prize added (0 to 15), the money there was
+// before (16), and the multipliers themselves (100 to 104).
 static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
-    int nMult;
+    PlayerNumber_t userID;
+    int nTourCard;
 
     switch (pArgs[1].i) {
     case 0:
@@ -1961,18 +1935,17 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = gPlayers[pArgs[0].i].money.specialsMoneyThisCourse;
         return;
     case 16:
-        if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
+        userID = gPlayers[pArgs[0].i].PlayerID;
+        if (gpSaveData[userID].bActive != 1) {
             pResult->i = 0;
             return;
         }
-        // fake match: the (int) keeps CW from reusing the first gPlayers index, as the original does
-        pResult->i = gpSaveData[gPlayers[pArgs[0].i].PlayerID].nCurrentCash
-                - gPlayers[(int)pArgs[0].i].money.totalMoneyThisCourse;
+        pResult->i = gpSaveData[userID].nCurrentCash - gPlayers[pArgs[0].i].money.totalMoneyThisCourse;
         return;
-    case 100:
+    case 100:  // the course's multiplier, less one
         pResult->i = (s32)GM_Earnings_GetCourseModifier() - 1;
         return;
-    case 102:
+    case 102:  // the tees' multiplier, as its place among the three
         switch (gSession.nTeeSet[pArgs[0].i]) {
         case 0:
             pResult->i = 2;
@@ -1988,7 +1961,7 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
         break;
-    case 101:
+    case 101:  // the hole's pin position
         switch (gpGame->nPinSet[GM_GetCurrentHoleIndex()]) {
         case 0:
             pResult->i = 0;
@@ -2004,66 +1977,67 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
         break;
-    case 103:
-        if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
+    case 103:  // the TOUR card's multiplier, in percent
+        userID = gPlayers[pArgs[0].i].PlayerID;
+        if (gpSaveData[userID].bActive != 1) {
             pResult->i = 0;
             return;
         }
-        // nMult is the index into the whole multiplier table (23..28: the TOUR card group).
-        switch (gpSaveData[gPlayers[pArgs[0].i].PlayerID].nTourCardLevel) {
+        switch (gpSaveData[userID].nTourCardLevel) {
         case 0:
         case 1:
-            nMult = EARN_MULT_TOUR;
+            nTourCard = EARN_MULT_TOUR;
             break;
         case 2:
-            nMult = EARN_MULT_TOUR + 1;
+            nTourCard = EARN_MULT_TOUR + 1;
             break;
         case 3:
-            nMult = EARN_MULT_TOUR + 2;
+            nTourCard = EARN_MULT_TOUR + 2;
             break;
         case 4:
-            nMult = EARN_MULT_TOUR + 3;
+            nTourCard = EARN_MULT_TOUR + 3;
             break;
         case 5:
-            nMult = EARN_MULT_TOUR + 4;
+            nTourCard = EARN_MULT_TOUR + 4;
             break;
         case 6:
-            nMult = EARN_MULT_TOUR + 5;
+            nTourCard = EARN_MULT_TOUR + 5;
             break;
         }
         GameMode4_IsEventRunning();
-        pResult->i = gEarningsTable.aMult[nMult];
+        pResult->i = gEarningsTable.aMult[nTourCard];
         return;
-    case 104:
-        if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
+    case 104:  // the TOUR card's level, where having none counts as 1
+        userID = gPlayers[pArgs[0].i].PlayerID;
+        if (gpSaveData[userID].bActive != 1) {
             pResult->i = 0;
             return;
         }
-        switch (gpSaveData[gPlayers[pArgs[0].i].PlayerID].nTourCardLevel) {
+        switch (gpSaveData[userID].nTourCardLevel) {
         case 0:
         case 1:
-            nMult = 1;
+            nTourCard = 1;
             break;
         case 2:
-            nMult = 2;
+            nTourCard = 2;
             break;
         case 3:
-            nMult = 3;
+            nTourCard = 3;
             break;
         case 4:
-            nMult = 4;
+            nTourCard = 4;
             break;
         case 5:
-            nMult = 5;
+            nTourCard = 5;
             break;
         case 6:
-            nMult = 6;
+            nTourCard = 6;
             break;
         }
         GameMode4_IsEventRunning();
-        pResult->i = nMult;
+        pResult->i = nTourCard;
         return;
-    case 200:
+    case 200:  // 2 if a tournament, an event, a mode or a trophy ball paid anything, else 1
         if (gPlayers[pArgs[0].i].money.tournMoneyThisCourse != 0
             || gPlayers[pArgs[0].i].money.trophyBallMoneyThisCourse != 0 ||
             gPlayers[pArgs[0].i].money.worldTourPurseMoneyThisCourse != 0
@@ -2079,10 +2053,10 @@ static void GM_vGetWrapupData(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// A record holder's name into pArgs[3], and its length into pArgs[3]'s nLen (command 128): pArgs[0] 0
-// the all-time records (aAllTimeRecords), else the course's; pArgs[1] is the kind, pArgs[2] the place.
+// Message 128: who holds place pArgs[2] for record pArgs[1] of all time (pArgs[0] IG_RECORDS_ALL_TIME) or of
+// the course, into the string pArgs[3], with its length.
 static void GM_vGetRecordHolderName(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 0) {
+    if (pArgs[0].i == IG_RECORDS_ALL_TIME) {
         sprintf(((MsgString*)pArgs[3].p)->pStr, "%s",
                 gSession.aAllTimeRecords[pArgs[1].i][pArgs[2].i].szName);
     } else {
@@ -2092,24 +2066,22 @@ static void GM_vGetRecordHolderName(MsgArg* pArgs, MsgArg* pResult) {
     ((MsgString*)pArgs[3].p)->nLen = strlen(((MsgString*)pArgs[3].p)->pStr);
 }
 
-// A record's value: pArgs[0] 0 is the all-time records, else the course's.
+// Message 129: the record whose holder message 128 names, asked for with the same values.
 static void GM_vGetRecordValue(MsgArg* pArgs, MsgArg* pResult) {
-    if (pArgs[0].i == 0) {
+    if (pArgs[0].i == IG_RECORDS_ALL_TIME) {
         pResult->i = gSession.aAllTimeRecords[pArgs[1].i][pArgs[2].i].nValue;
         return;
     }
     pResult->i = gSession.aCourseRecord[Game_GetCourse()].aRecord[pArgs[1].i][pArgs[2].i].nValue;
 }
 
-// The distance from player pArgs[0]'s ball to the pin, a float (command 130;
-// GameAnalysis_GetCurrentDistanceToPin).
+// Message 130: how far player pArgs[0]'s ball is from the pin, in yards, as a float.
 static void GM_vGetYardsToPin(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = GameAnalysis_GetCurrentDistanceToPin(pArgs[0].i);
 }
 
-// Entry pArgs[0] of speed golf's event log: its player into *pArgs[1] and its event into *pArgs[2];
-// outside the log (0 to gSpeedGolfEventLogCount - 1) 0 and -1 (command 132). Each call also steps
-// lbl_80281EDC through -1..10; the value it writes into *pArgs[2] first is always overwritten.
+// Message 132: entry pArgs[0] of the list of this hole's events in speed golf on points: the player into
+// *pArgs[1] and the event into *pArgs[2], which is -1 past the end of the list.
 static void GM_vGetSpeedGolfLogEntry(MsgArg* pArgs, MsgArg* pResult) {
     gSpeedGolfLogCycle++;
     if (gSpeedGolfLogCycle > 10) {
@@ -2126,14 +2098,13 @@ static void GM_vGetSpeedGolfLogEntry(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[2].p = gSpeedGolfEventLog[pArgs[0].i].nEvent;
 }
 
-// The UI's command 133: always answers 7.
+// Message 133: always answers 7.
 static void GM_vIGMessage133_Return7(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 7;
 }
 
-// Whether a hole contest was won, picked by pArgs[0] (command 134): 0 this round
-// (HoleContest_IsWonThisRound), 1 at any time since the game started (HoleContest_HasBeenWon).
-// Another pArgs[0] leaves *pResult alone.
+// Message 134: whether anyone has won a hole contest, this round (pArgs[0] 0) or since the game was switched
+// on (1).
 static void GM_vGetHoleContestWon(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
