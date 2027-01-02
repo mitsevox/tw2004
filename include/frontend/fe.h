@@ -227,7 +227,7 @@ typedef struct AttributeLevelUp {
     s8  nGroup;                 // 0x0  an AttributeGroup, -1 in an unused entry
     s8  nLevel;                 // 0x1  2 to 4, -1 in an unused entry
 } AttributeLevelUp;
-#define FE_MAX_ATTRIBUTE_LEVEL_UPS 15   // three levels in each of the five groups
+#define FE_MAX_ATTRIBUTE_LEVEL_UPS 15   // room for three levels in each group
 
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
 // and cleared by FE_InitManager).
@@ -586,7 +586,6 @@ void Gaud_StopMusic(void);                 // FE_Manager.c calls it after queuei
 // ---- the menus' message table (FE_MessageTable.c) --------------------------------------------
 
 void FE_InitGameMessages(void);                 // fill the table
-                                        // the menus' memory-card messages use
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 

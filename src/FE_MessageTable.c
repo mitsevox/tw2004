@@ -3823,8 +3823,7 @@ static void GM_vSetMenuOnlyLevel(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 243: game option nMenuOnlyChoice as the menu's choice: 0, 1, 2 answer 1, 2, 3
-// (another value leaves pResult alone). GM_vSetMenuOnlyChoice sets it.
+// FE message 243: the option message 231 sets: 1 to 3.
 static void GM_vGetMenuOnlyChoice(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nMenuOnlyChoice) {
     case 0:
@@ -3839,8 +3838,7 @@ static void GM_vGetMenuOnlyChoice(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 244: the green speed option (options.nGreenSpeed) as the menu's choice: 0, 1, 2
-// answer 1, 2, 3 (another value leaves pResult alone). GM_vSetGreenSpeedOption sets it.
+// FE message 244: the green speed: 1 slow, 2 medium, 3 fast.
 static void GM_vGetGreenSpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nGreenSpeed) {
     case GREEN_SPEED_SLOW:
@@ -3855,8 +3853,7 @@ static void GM_vGetGreenSpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 374: the fairway speed option (options.nFairwaySpeed) as the menu's choice: 0,
-// 1, 2 answer 1, 2, 3 (another value leaves pResult alone). GM_vSetFairwaySpeedOption sets it.
+// FE message 374: the fairway speed: 1 slow, 2 medium, 3 fast.
 static void GM_vGetFairwaySpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nFairwaySpeed) {
     case FAIRWAY_SPEED_SLOW:
@@ -3871,8 +3868,7 @@ static void GM_vGetFairwaySpeedOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 599: the green grid option (options.bPuttingGrid) as the menu's choice: 1 on, 2
-// off (another value leaves pResult alone). GM_vSetGreenGridOption sets it.
+// FE message 599: the grid on the green: 1 on, 2 off.
 static void GM_vGetGreenGridOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.bPuttingGrid) {
     case 1:
@@ -3884,8 +3880,7 @@ static void GM_vGetGreenGridOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 245: the caddie tips option (OPTION_CADDIE_TIPS) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetCaddieTipsOption sets it.
+// FE message 245: the caddie tips: 1 on, 2 off.
 static void GM_vGetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_CADDIE_TIPS]) {
     case 1:
@@ -3897,8 +3892,7 @@ static void GM_vGetCaddieTipsOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 721: the putting tip option (OPTION_PUTTING_TIP) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetPuttingTipOption sets it.
+// FE message 721: the putting tip: 1 on, 2 off.
 static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_PUTTING_TIP]) {
     case 1:
@@ -3910,8 +3904,7 @@ static void GM_vGetPuttingTipOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 246: the break line option (OPTION_BREAK_LINE) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetBreakLineOption sets it.
+// FE message 246: the line that shows a putt's break: 1 on, 2 off.
 static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_BREAK_LINE]) {
     case 1:
@@ -3923,8 +3916,7 @@ static void GM_vGetBreakLineOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 247: on/off game option OPTION_MENU_ONLY_3 as the menu's choice: 1 on, 2 off
-// (another value leaves pResult alone). GM_vSetMenuOnlyFlag3 sets it.
+// FE message 247: the option message 235 sets: 1 on, 2 off.
 static void GM_vGetMenuOnlyFlag3(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_MENU_ONLY_3]) {
     case 1:
@@ -3936,8 +3928,7 @@ static void GM_vGetMenuOnlyFlag3(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 248: on/off game option OPTION_MENU_ONLY_4 as the menu's choice: 1 on, 2 off
-// (another value leaves pResult alone). GM_vSetMenuOnlyFlag4 sets it.
+// FE message 248: the option message 236 sets: 1 on, 2 off.
 static void GM_vGetMenuOnlyFlag4(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_MENU_ONLY_4]) {
     case 1:
@@ -3949,8 +3940,7 @@ static void GM_vGetMenuOnlyFlag4(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 249: on/off game option OPTION_MENU_ONLY_5 as the menu's choice: 1 on, 2 off
-// (another value leaves pResult alone). GM_vSetMenuOnlyFlag5 sets it.
+// FE message 249: the option message 237 sets: 1 on, 2 off.
 static void GM_vGetMenuOnlyFlag5(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_MENU_ONLY_5]) {
     case 1:
@@ -3962,8 +3952,7 @@ static void GM_vGetMenuOnlyFlag5(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 250: on/off game option OPTION_NO_WINDY_TEE_PRESHOT as the menu's choice: 1 on, 2 off
-// (another value leaves pResult alone). GM_vSetNoWindyTeePreshotOption sets it.
+// FE message 250: the option message 238 sets: 1 on, 2 off.
 static void GM_vGetNoWindyTeePreshotOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT]) {
     case 1:
@@ -3975,8 +3964,7 @@ static void GM_vGetNoWindyTeePreshotOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 251: the swing aid option (OPTION_SWING_TRAIL, the swing trail) as the menu's
-// choice: 1 on, 2 off (another value leaves pResult alone). GM_vSetSwingAidOption sets it.
+// FE message 251: the swing aid, the club's trail during the swing: 1 on, 2 off.
 static void GM_vGetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.aOptionFlags[OPTION_SWING_TRAIL]) {
     case 1:
@@ -3988,8 +3976,7 @@ static void GM_vGetSwingAidOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 252: the power boost option (options.bBoostEnabled) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetPowerBoostOption sets it.
+// FE message 252: the power boost: 1 on, 2 off.
 static void GM_vGetPowerBoostOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.bBoostEnabled) {
     case 1:
@@ -4001,8 +3988,7 @@ static void GM_vGetPowerBoostOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 253: the spin control option (options.bSpinEnabled) as the menu's choice: 1 on,
-// 2 off (another value leaves pResult alone). GM_vSetSpinControlOption sets it.
+// FE message 253: the spin control: 1 on, 2 off.
 static void GM_vGetSpinControlOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.bSpinEnabled) {
     case 1:
@@ -4014,8 +4000,7 @@ static void GM_vGetSpinControlOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 254: level option nMenuOnlyLevel as the menu's choice: level 5 answers 1, levels
-// 0..4 answer 2..6 (another value leaves pResult alone). GM_vSetMenuOnlyLevel sets it.
+// FE message 254: the level message 242 sets: 1 for level 5, 2 to 6 for levels 0 to 4.
 static void GM_vGetMenuOnlyLevel(MsgArg* pArgs, MsgArg* pResult) {
     switch ((s8)gSession.options.nMenuOnlyLevel) {
     case 5:
@@ -4039,10 +4024,8 @@ static void GM_vGetMenuOnlyLevel(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 255: whether the round is a custom round (pArgs[0] nonzero;
-// gpGame->bCustomRound), the one saved as custom round pArgs[2] (gpGame->nSaveCourse) of save slot
-// pArgs[1] (gpGame->nSaveSlot). For a custom round its 18 holes are copied in
-// (GM_SetupCustomHoleSelection) and the current hole set to the first selected one.
+// FE message 255: whether the next round is a custom one, pArgs[0]: round pArgs[2] of profile pArgs[1].
+// Its holes then become the round's.
 static void GM_vSelectCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = pArgs[0].i;
     gpGame->nSaveSlot = pArgs[1].i;
@@ -4053,8 +4036,7 @@ static void GM_vSelectCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 256: whether backup row pArgs[0] (gFEState.pProfileBackups) holds a profile
-// (bActive) that none of player slots 0..3 is using as its backup (aBackup); 0 when one is.
+// FE message 256: 1 when row pArgs[0] of the backups holds a profile and no player slot is using it.
 static void GM_vIsBackupProfileUnused(MsgArg* pArgs, MsgArg* pResult) {
     u8 bUsed = 0;
     int i;
@@ -4071,16 +4053,13 @@ static void GM_vIsBackupProfileUnused(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.pProfileBackups[pArgs[0].i].bActive;
 }
 
-// Front-end message 257: the name of the profile in backup row pArgs[0] (gFEState.pProfileBackups) into
-// the string pArgs[1].
+// FE message 257: the name of the profile in row pArgs[0] of the backups, into the text pArgs[1].
 static void GM_vGetBackupProfileName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gFEState.pProfileBackups[pArgs[0].i].szName);
 }
 
-// Front-end message 258: player slot pArgs[1] takes the profile in backup row pArgs[0]: the slot is
-// marked loaded (gFEState.aLoaded), the two rows pArgs[0] and pArgs[1] are swapped when they
-// differ (FE_SwapBackupRows) so the profile sits in the slot's own row, that row is copied into the
-// slot's profile (gpSaveData) and becomes the slot's backup row (aBackup).
+// FE message 258: player slot pArgs[1] takes the profile in row pArgs[0] of the backups. The profile also
+// moves to the slot's own row, and what was there to row pArgs[0].
 static void GM_vLoadBackupProfile(MsgArg* pArgs, MsgArg* pResult) {
     s32 nRow = pArgs[0].i;
     s32 nSlot = pArgs[1].i;
@@ -4093,21 +4072,18 @@ static void GM_vLoadBackupProfile(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aBackup[nSlot] = nSlot;
 }
 
-// Front-end message 259: backs up every player slot's profile that is active into the slot's own
-// backup row (FE_BackupAllProfiles).
+// FE message 259: backs up every loaded profile, each into the row with its player slot's number.
 static void GM_vBackupAllProfiles(MsgArg* pArgs, MsgArg* pResult) {
     FE_BackupAllProfiles();
 }
 
-// Front-end message 260: backs up player slot pArgs[0]'s profile (FE_BackupProfileClaimRow: into
-// its backup row, giving the slot one first when it has none).
+// FE message 260: backs up player slot pArgs[0]'s profile. A slot with no row in the backups takes its
+// own, and what was there moves to a free row; with none free it is lost.
 static void GM_vBackupProfileClaimRow(MsgArg* pArgs, MsgArg* pResult) {
     FE_BackupProfileClaimRow(pArgs[0].i);
 }
 
-// Front-end message 261: the rough option (options.nRough) from the menu's choice pArgs[0]: 1, 2, 3
-// give 0, 1, 2 (another choice keeps the old value), then applied at once (Physics_SetRoughLengthByType sets
-// gRoughSetting, which the ball's roll reads). Message 262 reads it back.
+// FE message 261: the rough, pArgs[0]: 1 short, 2 medium, 3 long.
 static void GM_vSetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -4123,8 +4099,7 @@ static void GM_vSetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     Physics_SetRoughLengthByType(gSession.options.nRough);
 }
 
-// Front-end message 262: the rough option (options.nRough) as the menu's choice: 0, 1, 2 answer 1,
-// 2, 3 (another value leaves pResult alone). GM_vSetRoughOption sets it.
+// FE message 262: the rough: 1 short, 2 medium, 3 long.
 static void GM_vGetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nRough) {
     case ROUGH_LENGTH_SHORT:
@@ -4139,14 +4114,12 @@ static void GM_vGetRoughOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 263: empty.
+// FE message 263: does nothing.
 static void GM_vFEMessage263_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 264: save slot pArgs[0]'s created golfer's ball type (nGolferBallType) from
-// pArgs[4] and its glove variant (nGolferGlove, which the session's TCharacterStyle.nGlove gets) from
-// pArgs[5]; a value below 0 keeps the old one. pArgs[1..3] are not read. Message 265 reads them
-// back.
+// FE message 264: the ball and the glove of profile pArgs[0]'s created golfer, pArgs[4] and pArgs[5]; a
+// value below 0 leaves the old one.
 static void GM_vSetCreatedGolferBallAndGlove(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[4].i >= 0) {
         gpSaveData[pArgs[0].i].nGolferBallType = pArgs[4].i;
@@ -4156,9 +4129,8 @@ static void GM_vSetCreatedGolferBallAndGlove(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 265: save slot pArgs[0]'s created golfer's ball type (nGolferBallType) and
-// glove variant (nGolferGlove), read signed, into the words pArgs[4] and pArgs[5] point at; the
-// words pArgs[1..3] point at get 0. GM_vSetCreatedGolferBallAndGlove sets them.
+// FE message 265: the ball and the glove of profile pArgs[0]'s created golfer, into *pArgs[4] and
+// *pArgs[5]; 0 into *pArgs[1] to *pArgs[3].
 static void GM_vGetCreatedGolferBallAndGlove(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = 0;
     *(s32*)pArgs[2].p = 0;
@@ -4167,11 +4139,10 @@ static void GM_vGetCreatedGolferBallAndGlove(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[5].p = (s8)gpSaveData[pArgs[0].i].nGolferGlove;
 }
 
-// Front-end message 266: save slot pArgs[0]'s created golfer's level (1..4) in each attribute
-// group, into the words pArgs[1..5] point at: 1 below 50, 2 from 50, 3 from 75, 4 from 100. Groups:
-// power (4 only once the profile's tour card is at level 6, whatever the attribute), ball striking
-// and approach (the lower of the two decides), putting, spin, recovery. Message 269 lists the
-// levels newly reached.
+// FE message 266: the levels, 1 to 4, of profile pArgs[0]'s created golfer: power into *pArgs[1], ball
+// striking and approach together (the lower) into *pArgs[2], putting, spin and recovery into *pArgs[3] to
+// *pArgs[5]. Levels 2, 3 and 4 start at 50, 75 and 100; power's level 4 comes with the top TOUR card
+// instead.
 static void GM_vGetCreatedGolferAttributeLevels(MsgArg* pArgs, MsgArg* pResult) {
     s8 nPower = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_POWER];
     s8 nStriking = gpSaveData[pArgs[0].i].createdGolfer.baseStats[ATTR_BALL_STRIKING];
@@ -4193,25 +4164,19 @@ static void GM_vGetCreatedGolferAttributeLevels(MsgArg* pArgs, MsgArg* pResult) 
     *(s32*)pArgs[5].p = (nRecovery >= 100) ? 4 : (nRecovery >= 75) ? 3 : (nRecovery >= 50) ? 2 : 1;
 }
 
-// Front-end message 267: sets byte nMenuScriptValue1 of the menus' working profile (gpFEProfile) to
-// pArgs[0] (-1 when the working profile is set up, FE_Manager.c); only message 268 reads it.
+// FE message 267: a number the menus keep for themselves, pArgs[0]; nothing else goes by it.
 static void GM_vSetMenuScriptValue1(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nMenuScriptValue1 = pArgs[0].i;
 }
 
-// Front-end message 268: byte nMenuScriptValue1 of the menus' working profile (gpFEProfile), read
-// signed (GM_vSetMenuScriptValue1 sets it).
+// FE message 268: the number message 267 keeps, -1 before the first.
 static void GM_vGetMenuScriptValue1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->nMenuScriptValue1;
 }
 
-// Front-end message 269: lists the attribute levels save slot pArgs[0]'s created golfer has reached
-// that the six values pArgs[1..6] (floats: power, ball striking, approach, putting, spin, recovery)
-// have not, as pairs (group, level) in gpFEProfile->aAttributeLevelUps, counted in
-// nNumAttributeLevelUps. A level is 2, 3 or 4 for a saved attribute of 50, 75 or 100 whose value
-// passed is under that mark. Groups as in message 266: 1 power (levels 2 and 3 only), 2 ball striking
-// and approach (both reached, either value under), 3 putting, 4 spin, 5 recovery. Messages 270 and 271
-// read the list back, 272 empties it.
+// FE message 269: lists the attribute levels profile pArgs[0]'s created golfer has now and did not have
+// with the values pArgs[1] to pArgs[6] (floats: power, ball striking, approach, putting, spin, recovery).
+// The levels are message 266's, without power's level 4.
 static void GM_vBuildAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     int nListed = 0;
     int i;
@@ -4319,64 +4284,55 @@ static void GM_vBuildAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 270: how many pairs GM_vBuildAttributeLevelUps listed
-// (gpFEProfile->nNumAttributeLevelUps).
+// FE message 270: how many levels message 269 listed.
 static void GM_vGetNumAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->nNumAttributeLevelUps;
 }
 
-// Front-end message 271: pair pArgs[0] of the list GM_vBuildAttributeLevelUps made: the attribute
-// group into the word pArgs[1] points at, the level reached into the word pArgs[2] points at (-1
-// and -1 past the list's end).
+// FE message 271: entry pArgs[0] of message 269's list: into *pArgs[1] the attribute (1 power, 2 ball
+// striking and approach, 3 putting, 4 spin, 5 recovery), into *pArgs[2] the level reached, 2 to 4; -1 in
+// both past the list's end.
 static void GM_vGetAttributeLevelUp(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = gpFEProfile->aAttributeLevelUps[pArgs[0].i].nGroup;
     *(s32*)pArgs[2].p = gpFEProfile->aAttributeLevelUps[pArgs[0].i].nLevel;
 }
 
-// Front-end message 272: empties the list GM_vBuildAttributeLevelUps made (its count,
-// gpFEProfile->nNumAttributeLevelUps, set to 0; the pairs stay).
+// FE message 272: message 269's list now counts as empty.
 static void GM_vClearAttributeLevelUps(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nNumAttributeLevelUps = 0;
 }
 
-// Front-end message 273: whether MC.c's fn_800A218C finds its file on the card in port pArgs[0],
-// slot pArgs[1]. fn_800A218C always returns MC_ERR_NOFILE (the stub twin of
-// fn_800A2194's search), so the answer is always 0.
+// FE message 273: always answers 0: the look on the memory card it asks for finds nothing.
 static void GM_vFEMessage273_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A218C(pArgs[0].i, pArgs[1].i) == 0;
 }
 
-// Front-end message 632: 1 when the card in port pArgs[0], slot pArgs[1] holds a file whose name
-// contains "BASLUS-20572" (fn_800A2194: another PlayStation 2 product code than this game's own
-// save, MC_FILE_NAME "BASLUS-20757"), else 0 (also when the card cannot be read).
+// FE message 632: 1 when the memory card in port pArgs[0], slot pArgs[1] has a file with "BASLUS-20572" in
+// its name, else 0. This game's own save has another number.
 static void GM_vMCHasSLUS20572Save(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = fn_800A2194(pArgs[0].i, pArgs[1].i) == 0;
 }
 
-// Front-end message 274: how many of the EA titles in the 'eagm' list have a save on the card in
-// port pArgs[0], slot pArgs[1] (MC_NumEASaveGames: it marks them, and returns a card error instead
-// when the card cannot be read), and into *pArgs[2] how many titles the list holds
-// (MC_GetNumEATitles).
+// FE message 274: how many of the EA games the menus know have a save on the memory card in port pArgs[0],
+// slot pArgs[1], or an error (below 0) when the card can't be read. How many games they know goes into
+// *pArgs[2].
 static void GM_vMCNumEASaveGames(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_NumEASaveGames(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = MC_GetNumEATitles();
 }
 
-// Front-end message 275: whether EA title pArgs[0] of the 'eagm' list was found on the card by the
-// last GM_vMCNumEASaveGames (MC_EASaveExists).
+// FE message 275: whether message 274 found a save of EA game pArgs[0].
 static void GM_vMCEASaveExists(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_EASaveExists(pArgs[0].i);
 }
 
-// Front-end message 276: the name of EA title pArgs[0] of the 'eagm' list (MC_GetEASaveName),
-// copied into the string pArgs[1].
+// FE message 276: the name of EA game pArgs[0], into the text pArgs[1].
 static void GM_vMCGetEASaveName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, MC_GetEASaveName(pArgs[0].i));
 }
 
-// Front-end message 277: the money the memory card rewards. pArgs[0] is kept in
-// gFEState.nMCRewardMoney, which a new profile gets on top of SAVE_START_CASH; when pArgs[1] is set (a
-// profile is already loaded) it is also added now to player slot 0's money to spend (nCurrentCash).
+// FE message 277: the reward money the memory card brings, pArgs[0]: a new profile starts with it on top.
+// When pArgs[1] is set, profile 0 also gets it now.
 static void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     s32 nAmount;
 
@@ -4387,22 +4343,20 @@ static void GM_vSetMCRewardMoney(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 278: always writes 2 into *pArgs[0] and 1 into *pArgs[1] (the
-// round's GM_vIGMessage139_Return2And1 does the same).
+// FE message 278: always 2 into *pArgs[0] and 1 into *pArgs[1].
 static void GM_vFEMessage278_Return2And1(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[0].p = 2;
     *(s32*)pArgs[1].p = 1;
 }
 
-// Front-end message 279: always answers 7.
+// FE message 279: always answers 7.
 static void GM_vFEMessage279_Return7(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 7;
 }
 
-// Front-end message 280: for the card in port pArgs[0], slot pArgs[1] (MC_GetMC), 1 or 0 into
-// *pArgs[2] when its sectors are not 8 KB, and into *pArgs[3..6] its flags: bad encoding
-// (MC_CARD_ENCODING), not a memory card (MC_CARD_WRONGDEVICE), I/O error (MC_CARD_IOERROR) and
-// broken (MC_CARD_BROKEN). The round's GM_vIG_MCGetCardErrors is the same.
+// FE message 280: what is wrong with the memory card in port pArgs[0], slot pArgs[1], a 1 or 0 for each: a
+// sector size the game can't use, or no card, into *pArgs[2], the wrong character encoding into *pArgs[3],
+// not a memory card into *pArgs[4], an I/O error into *pArgs[5], a broken card into *pArgs[6].
 static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
 
@@ -4434,76 +4388,69 @@ static void GM_vMCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[6].p = 0;
 }
 
-// Front-end message 281: ends the menus' main loop: EXITMODE_RESET, which gomainloop.c
-// GO_vSwitchGameMode checks each frame (the round's IG_vEndGameLoop is the same).
+// FE message 281: asks for the console to be reset.
 static void GM_vEndGameLoop(MsgArg* pArgs, MsgArg* pResult) {
     gSession.nExitMode = EXITMODE_RESET;
 }
 
-// Front-end message 282: course pArgs[0]'s name (gCourseNames: "Pebble Beach", ...), copied into
-// the string pArgs[1].
+// FE message 282: the name of course pArgs[0], into the text pArgs[1].
 static void GM_vGetCourseName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gCourseNames[pArgs[0].i]);
 }
 
-// Front-end message 284: empty.
+// FE message 284: does nothing.
 static void GM_vFEMessage284_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 285: empty.
+// FE message 285: does nothing.
 static void GM_vFEMessage285_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 288: writes pArgs[0] back into *pArgs[1] and 0 into *pArgs[2] (the round's
-// GM_vIGMessage141_ReturnArg does the same).
+// FE message 288: pArgs[0] back into *pArgs[1], and 0 into *pArgs[2].
 static void GM_vFEMessage288_ReturnArg(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = pArgs[0].i;
     *(s32*)pArgs[2].p = 0;
 }
 
-// Front-end message 289: the letter for number pArgs[0] (0 is "A") into the string pArgs[2];
-// pArgs[1] is not used. The round's GM_vGetLetter runs it with its own arguments.
+// FE message 289: capital letter number pArgs[0] (0 is "A"), into the text pArgs[2].
 void GM_vFEGetLetter(MsgArg* pArgs, MsgArg* pResult) {
     sprintf(((MsgString*)pArgs[2].p)->pStr, "%c", pArgs[0].i + 'A');
 }
 
-// Front-end message 290: always answers 2.
+// FE message 290: always answers 2.
 static void GM_vFEMessage290_Return2(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 2;
 }
 
-// Front-end message 291: always answers 4.
+// FE message 291: always answers 4.
 static void GM_vFEMessage291_Return4(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 4;
 }
 
-// Front-end message 294: copies player slot pArgs[0]'s profile into its backup row (FE_Manager.c
-// FE_BackupProfile; gFEState.pProfileBackups[aBackup[slot]]).
+// FE message 294: backs up player slot pArgs[0]'s profile, which must have a row in the backups.
 static void GM_vBackupProfile(MsgArg* pArgs, MsgArg* pResult) {
     FE_BackupProfile(pArgs[0].i);
 }
 
-// Front-end message 295: always answers 0 and an empty string (into the string pArgs[0]) in this
-// build.
+// FE message 295: always answers 0 and empties the text pArgs[0].
 static void GM_vFEMessage295_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
     strcpy(((MsgString*)pArgs[0].p)->pStr, "");
 }
 
-// Front-end message 296: empty.
+// FE message 296: does nothing.
 static void GM_vFEMessage296_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 297: empty.
+// FE message 297: does nothing.
 static void GM_vFEMessage297_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 298: empty.
+// FE message 298: does nothing.
 static void GM_vFEMessage298_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 300: how many more files the card in port pArgs[0], slot pArgs[1] has room for
-// in its directory (MCCardState.nFreeFiles). The round's GM_vIG_MCFreeFiles is the same.
+// FE message 300: how many more files fit on the memory card in port pArgs[0], slot pArgs[1].
 static void GM_vMCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
 
@@ -4511,11 +4458,9 @@ static void GM_vMCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = state.nFreeFiles;
 }
 
-// Front-end message 304: place pArgs[2] (0 best .. 4) of a skill-zone or long-drive record table, its
-// value answered and its holder's name copied into the string pArgs[3]. pArgs[1] picks the table: game
-// mode 16, 17 or 13 the skill-zone records (gSession.aSkillZoneRecords[pArgs[0]][0..2], pArgs[0] the
-// hole), 0 or 1 the long-drive contest variant's records (aLongDriveRecords[pArgs[0]][0..1], pArgs[0]
-// the hole's record index); anything else leaves the result alone.
+// FE message 304: place pArgs[2] (0 to 4) of a record, and its holder's name into the text pArgs[3].
+// pArgs[1] picks the record: a target game's, by its mode, on hole pArgs[0], or the long-drive contest's,
+// 0 on points and 1 on the longest drive, with pArgs[0] the hole's number among its records.
 static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case GM_SkillZoneTimed_mode:
@@ -4543,38 +4488,35 @@ static void GM_vGetSkillZoneOrLongDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 306: empties player slot pArgs[0]: no profile in it (SaveProfile.bActive 0) and
-// none loaded (gFEState.aLoaded).
+// FE message 306: player slot pArgs[0] has no profile any more.
 static void GM_vEmptyProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpSaveData[pArgs[0].i].bActive = 0;
     gFEState.aLoaded[pArgs[0].i] = 0;
 }
 
-// Front-end message 307: empty.
+// FE message 307: does nothing.
 static void GM_vFEMessage307_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 308: challenge pArgs[0]'s three medal rewards (PlayNow_GetRewards) into
-// *pArgs[1] (the lowest medal's), *pArgs[2] and *pArgs[3] (the best's).
+// FE message 308: what challenge pArgs[0] pays for a bronze, a silver and a gold medal, into *pArgs[1] to
+// *pArgs[3].
 static void GM_vGetChallengeRewards(MsgArg* pArgs, MsgArg* pResult) {
     PlayNow_GetRewards(pArgs[0].i, pArgs[1].p, pArgs[2].p, pArgs[3].p);
 }
 
-// Front-end message 309: the length of the string pArgs[0] (strlen). The round's
-// GM_vGetStringLength is the same.
+// FE message 309: the length of the text pArgs[0].
 static void GM_vFEGetStringLength(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = strlen(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Front-end message 310: switches EA Trax track pArgs[1] (0..18) on or off (pArgs[2]) in music row
-// pArgs[0] (gSession.options.abTrackOn; StartBackgroundMusic plays the row's tracks that are on).
+// FE message 310: whether EA Trax song pArgs[1] is played in music list pArgs[0], pArgs[2]. List 0 is for
+// the menus, 1 to 3 are for the rounds, by game mode.
 static void GM_vSetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
     gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i] = pArgs[2].i;
 }
 
-// Front-end message 311: whether EA Trax track pArgs[1] is on in music row pArgs[0]
-// (gSession.options.abTrackOn), and the track's names: the strings pArgs[2] and pArgs[3] are pointed
-// at its artist and title (gEATraxSongs).
+// FE message 311: whether EA Trax song pArgs[1] is played in music list pArgs[0]. The texts pArgs[2] and
+// pArgs[3] become its artist and title.
 static void GM_vGetEATraxTrack(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.options.abTrackOn[pArgs[0].i][pArgs[1].i];
     ((MsgString*)pArgs[2].p)->pStr = gEATraxSongs[pArgs[1].i].szArtist;
