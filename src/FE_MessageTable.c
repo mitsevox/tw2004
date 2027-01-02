@@ -5983,8 +5983,8 @@ static void GM_vFEMessage715_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 727, music commands by pArgs[0]: 0 switches the front end's music row and its track
-// pArgs[1] on and plays that track (Gaud_StartMusic, play list 13) after re-picking the stream; 1 stops
-// the music; 2 restarts it (Gaud_RestartMusic) unless music is playing.
+// pArgs[1] on and plays that track (Gaud_StartMusic) after re-picking the stream; 1 stops the music; 2
+// restarts it (Gaud_RestartMusic) unless music is playing.
 static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
@@ -5992,7 +5992,7 @@ static void GM_vControlMusic(MsgArg* pArgs, MsgArg* pResult) {
         gSession.options.abTrackOn[MUSIC_ROW_FRONT_END][pArgs[1].i] = 1;
         Gaud_StopMusic();
         SetStreamingContext();
-        Gaud_StartMusic(13, (u16)pArgs[1].i);
+        Gaud_StartMusic(AUD_PLAYLIST_MUSIC, pArgs[1].i);
         break;
     case 1:
         Gaud_StopMusic();

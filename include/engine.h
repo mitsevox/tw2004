@@ -2154,13 +2154,13 @@ typedef enum TCommentPlayMode {
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
 typedef TCommentPlayMode EStmPlayMode;      // the same modes for any stream (Stm_SetStream)
-void Gaud_StartComment(int playlist, int commentID, TCommentPlayMode mode);
+void Gaud_StartComment(u8 playlist, u16 commentID, TCommentPlayMode mode);
 void Gaud_StopComment(void);
 void Gaud_SetSfxLevel(f32 attn);            // } attn: 0.2 x the option's level
 void Gaud_SetCommentLevel(f32 attn);        // }
 void Gaud_SetMusicLevel(f32 attn);          // }
 void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
-void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
+void Gaud_StartRegularComment(u16 commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bInGamePlay);
 void EASBio_IncrementGamesWon(u32 nCount);

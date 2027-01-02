@@ -115,7 +115,7 @@ static void Lessons_PlaceBall(void);
 static int  Lessons_PlayLine(int nList, int nCount);
 static void Lessons_SetHintPhase(int nPhase);
 static void Lessons_ShowSwingHint(u8 bShow, int nHint);
-static void Lessons_StartLine(int nLine, TCommentPlayMode mode);
+static void Lessons_StartLine(u16 nLine, TCommentPlayMode mode);
 static void Lessons_AfterReplan(int nPlayer);
 static void Lessons_Update(void);
 static u8   Lessons_HoleFinished(int nPlayer, u8 bCheck);
@@ -419,7 +419,7 @@ static int Lessons_PlayLine(int nList, int nCount) {
         n++;
     }
     if (pList[i] != -1) {
-        Lessons_StartLine((u16)pList[i], COMMENT_PLAY_NEXT);
+        Lessons_StartLine(pList[i], COMMENT_PLAY_NEXT);
         if (nList == 3 && gLessonNum == 7) {
             if (i == 0) {
                 gLessonPanel = 12;
@@ -1195,6 +1195,6 @@ static void Lessons_HighlightHudItem(int nItem, int bOn) {
 }
 
 // Plays the coach's line nLine (commentary playlist 9).
-static void Lessons_StartLine(int nLine, TCommentPlayMode mode) {
+static void Lessons_StartLine(u16 nLine, TCommentPlayMode mode) {
     Gaud_StartComment(9, nLine, mode);
 }

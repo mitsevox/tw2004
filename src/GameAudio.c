@@ -339,7 +339,7 @@ static void StartBackgroundMusic(void) {
                 gMusicTrack = 0;
             }
             if (gSession.options.abTrackOn[gMusicRow][gMusicTrack]) {
-                Gaud_StartMusic(13, gMusicTrack);
+                Gaud_StartMusic(AUD_PLAYLIST_MUSIC, gMusicTrack);
                 return;
             }
         }
@@ -1402,8 +1402,8 @@ void Gaud_UpdtSpecialShot(u8 playerID, u8 frameID) {
 }
 
 // The special swing camera is over (event 59), a swing starts or the hole ends. Outside speed golf: unmutes,
-// stops the swoosh (track 1 of the player's view's effects pair) and the heartbeat camera's heartbeat, and
-// plays the hit if it is still to come.
+// stops the swoosh (track 1 of the player's view's effects pair) and the heartbeat camera's heartbeat. With
+// the hit still to come it calls Gaud_SwingBallHit: the hit, or the camera's own sound if one is still due.
 void Gaud_ExitSpecialShot(u8 playerID) {
     PlayerSound* ps;
     int swtype;
@@ -1671,8 +1671,8 @@ s32 Gaud_RewardCommentaryIsPlaying(void) {
 }
 
 // Plays track trackID of a play list, when it is the music that streams, and shows the song's name. Both
-// callers pass play list 13, the music's.
-void Gaud_StartMusic(int playlist, int trackID) {
+// callers pass AUD_PLAYLIST_MUSIC.
+void Gaud_StartMusic(u8 playlist, u16 trackID) {
     if (gGameAudioStreamContext == STM_CONTEXT_MUSIC) {
         Aud_EmiSetTrackStream(gMusicEmitter, 0, playlist, trackID, COMMENT_PLAY_NOW);
         Aud_EmiSetTrackStatus(gMusicEmitter, 0, 1);
@@ -1707,7 +1707,7 @@ void Gaud_StartFEMusic(int firstTime) {
 
 // Plays line commentID of a commentary play list, unless the commentary volume option is 0. In the frames
 // after Gaud_StopComment the line waits, in place of any other waiting, and Gaud_Cycle starts it.
-void Gaud_StartComment(int playlist, int commentID, TCommentPlayMode mode) {
+void Gaud_StartComment(u8 playlist, u16 commentID, TCommentPlayMode mode) {
     if ((s8)gSession.options.nCommentaryVolume != 0) {
         if (gCommentWaitFrames != 0) {
             gQueuedCommentPlayList = playlist;

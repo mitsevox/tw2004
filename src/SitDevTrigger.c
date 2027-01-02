@@ -13,10 +13,10 @@ static u8   SitDev_InvokeCommentaryBank(Action* a, u8 situation);
 static u8   SitDev_InvokeAction(Action* a, int PlayerID, u8 situation);
 static u8   SitDev_SuppressAction(Action* a, int iFileIndex, int PlayerID, u8 situation);
 static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation);
-static void GameEffects_SetPostGBNegativeCommentary(int fileID);
+static void GameEffects_SetPostGBNegativeCommentary(u16 fileID);
 static void GameEffects_SetPostGBCrowdLevel(u8 crowdLevel);
 static void GameEffects_SetPostGBCommentary(u16 fileID);
-static void Gaud_StartAnnouncerIntroComment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartAnnouncerIntroComment(u16 commentID, TCommentPlayMode mode);
 
 // Tries each of the situation's actions. When the situation was about where the look-ahead ball lands
 // and the last action tried played nothing, the scripts count as not having responded to it.
@@ -49,7 +49,7 @@ void SitDev_InvokeMultipleActions(Situation* s, int iFileIndex, int PlayerID, u8
 static u8 SitDev_InvokeCommentaryBank(Action* a, u8 situation) {
     u32 numUnused;
     int numChoices;
-    u32 audioID;
+    u16 audioID;
     TCommentPlayMode mode;
 
     if (gpSitDevData->aKindsPlayed[a->nKind]) return 0;
@@ -188,7 +188,7 @@ static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation) {
         if (gSession.options.nCommentaryVolume) {
             mode = situation == SITDEV_EVENT_FLY_BY ? COMMENT_PLAY_NEXT : COMMENT_PLAY_IF_IDLE;
             if (!GameEffects_SkipOtherCommentary()) {
-                Gaud_StartRegularComment((u16)r->nArgument, mode);
+                Gaud_StartRegularComment(r->nArgument, mode);
             }
             gpSitDevData->pLastResponse = r;
         }
@@ -246,7 +246,7 @@ void SitDev_ClearGroupFlags(void) {
 }
 
 // Keeps a commentary line to play when a scripted GameBreaker fails. The first one kept stays.
-static void GameEffects_SetPostGBNegativeCommentary(int fileID) {
+static void GameEffects_SetPostGBNegativeCommentary(u16 fileID) {
     if (GM_GetModeType() != GM_Lessons_mode && !gGameEffects.bPostGBNegLine) {
         gGameEffects.nPostGBNegLine = fileID;
         gGameEffects.bPostGBNegLine = 1;
@@ -267,10 +267,10 @@ static void GameEffects_SetPostGBCommentary(u16 fileID) {
     }
 }
 
-void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode) {
+void Gaud_StartRegularComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(0, commentID, mode);
 }
 
-static void Gaud_StartAnnouncerIntroComment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartAnnouncerIntroComment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(2, commentID, mode);
 }

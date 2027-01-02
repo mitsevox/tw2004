@@ -68,7 +68,8 @@ typedef enum EStmContext {
 // Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic).
 void SetStreamingContext(void);                      // picks music or ambience and records it in
                                                      // gGameAudioStreamContext
-void Gaud_StartMusic(int playlist, int trackID);
+#define AUD_PLAYLIST_MUSIC 13           // the music's play list (Gaud_StartMusic)
+void Gaud_StartMusic(u8 playlist, u16 trackID);
 u8   Gaud_GetMusicStatus(void);
 void Gaud_RestartMusic(void);
 void Gaud_PlayUISound(s32 sndID);

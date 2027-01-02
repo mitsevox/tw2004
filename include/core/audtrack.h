@@ -686,13 +686,13 @@ void         Aud_MicSetRvbPreset(u8 micID, u8 presetID);
 void         Aud_MicCycle(void);
 
 // AudSession.c
-void         Aud_EmiSetTrackStream(u8 instID, u8 trackID, int listID, int stmID, EStmPlayMode mode);
+void         Aud_EmiSetTrackStream(u8 instID, u8 trackID, u8 listID, u16 stmID, EStmPlayMode mode);
 void         Aud_InitMovie(void);
 void         Aud_ExitMovie(void);
 void         Aud_StartMovie(void);
 void         Aud_CycleMovie(void);
 void         Aud_PlayBuiltInSound(u8 nSound);
-u8           Aud_InitSession(u8 sessionID, u8 subsessID, u8 nLocalPlayers, int options);  // always 1
+u8           Aud_InitSession(u8 sessionID, u8 subsessID, u8 nLocalPlayers, u8 options);  // always 1
 void         Aud_ExitSession(u8 subsessID);
 void         Aud_SesTmplOvrTrackRvbMode(s16 tmplID, u8 trackID, u8 reverbOn);
 

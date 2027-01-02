@@ -6,8 +6,8 @@
 
 // Picks what a streamed track of an emitter instance plays: stream stmID of play list listID, by mode. All
 // three go into the track's one controller value, which hlaudemitter.c (PreprocessControllers) takes apart.
-void Aud_EmiSetTrackStream(u8 instID, u8 trackID, int listID, int stmID, EStmPlayMode mode) {
-    Aud_EmiSetControllerInt(instID, trackID, (mode << 24) | ((u8)listID << 16) | (u16)stmID);
+void Aud_EmiSetTrackStream(u8 instID, u8 trackID, u8 listID, u16 stmID, EStmPlayMode mode) {
+    Aud_EmiSetControllerInt(instID, trackID, (mode << 24) | (listID << 16) | stmID);
 }
 
 // A movie starts (LLVideo_Start): takes its sound's two voices.
@@ -38,7 +38,7 @@ void Aud_PlayBuiltInSound(u8 nSound) {
 // Starts a sound session, the front end's, a round's or a hole's, with a listener for each of nLocalPlayers
 // views: frees the emitters the last one left, and starts every part of the sound engine (Ses_Init).
 // sessionID is an AUD_SESSION_*, subsessID an AUD_SUBSESSION_*; options is not read. Always 1.
-u8 Aud_InitSession(u8 sessionID, u8 subsessID, u8 nLocalPlayers, int options) {
+u8 Aud_InitSession(u8 sessionID, u8 subsessID, u8 nLocalPlayers, u8 options) {
     Aud_EmiInitSession();
     Aud_MicInitSession(nLocalPlayers);
     Ses_Init(sessionID, subsessID, nLocalPlayers, 0);

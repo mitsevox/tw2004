@@ -489,6 +489,6 @@ void GameMode26_PlayBonusFairwaySound(int nPlayer) {
 }
 
 // Says line nLine of the long-drive commentary, for both long-drive modes.
-void GameMode26_StartComment(s32 nLine, TCommentPlayMode mode) {
+void GameMode26_StartComment(u16 nLine, TCommentPlayMode mode) {
     Gaud_StartComment(8, nLine, mode);
 }

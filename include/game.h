@@ -1108,7 +1108,7 @@ void GameModeSkillZoneBase_PostShotAwards2_Empty(int nPlayer);
 s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget);
 u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength);
 s32  GameModeSkillZoneBase_GetBonusIndex(s32 nActorId);
-void GameModeSkillZoneBase_PlayComment(s32 commentID, TCommentPlayMode mode);
+void GameModeSkillZoneBase_PlayComment(u16 commentID, TCommentPlayMode mode);
 void GameModeSkillZoneBase_TimerOut(void);
 void GameModeSkillZoneBase_ShotClockOut(void);
 s32  GameModeSkillZoneBase_GetShotEarned(s32 PlayerID);
