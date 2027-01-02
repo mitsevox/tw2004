@@ -45,9 +45,13 @@ LAYOUT_ASSERT(GolfMemCard_t, 0x98);
 
 // GolfMemCard_t.uFlags. Each bit is set or cleared where the CARD library returns the result named.
 #define MC_CARD_PRESENT     0x02    // cleared on CARD_RESULT_NOCARD
-#define MC_CARD_MOUNTED     0x04    // set by a mount (MC_MountCard), cleared by an unmount (MC_UnmountCard)
-#define MC_CARD_FORMATTED   0x08    // cleared before a format and set when it succeeds (MC_FormatCard_Gc);
-                                    // without it MC_CheckCardReady answers MC_ERR_UNFORMATTED
+#define MC_CARD_MOUNTED     0x04    // set by a mount (MC_MountCard), cleared by an unmount (MC_UnmountCard) or
+                                    // when the card is pulled out (MC_CardDetachCallback)
+#define MC_CARD_FORMATTED   0x08    // set by a mount, and cleared again when CARDMountAsync finds another
+                                    // encoding or CARDCheckAsync a broken card (MC_MountCard); cleared
+                                    // before a format and set when it succeeds
+                                    // (MC_FormatCard_Gc); without it MC_CheckCardReady answers
+                                    // MC_ERR_UNFORMATTED
 #define MC_CARD_WRONGDEVICE 0x10    // CARD_RESULT_WRONGDEVICE: not a memory card
 #define MC_CARD_IOERROR     0x20    // CARD_RESULT_IOERROR
 #define MC_CARD_BROKEN      0x40    // CARD_RESULT_BROKEN
@@ -67,8 +71,9 @@ typedef enum MCError {
                                 // the save could not be read or found
     MC_ERR_NOREPLAY     = -16,  // the save has no such replay, or there is no save to replace one in
     MC_ERR_REPLAYSFULL  = -17,  // every replay in the save is taken
-    MC_ERR_BADDATA      = -18,  // the file read back is not a good save (the wrong size or
-                                // attributes, or MC_SaveGameIsValid rejects it)
+    MC_ERR_BADDATA      = -18,  // the file read back is not a good save (MC_LoadFile finds its comment or
+                                // images out of place, or MC_SaveGameIsValid rejects it); also a bad
+                                // position (MC_SeekFile) and most of the EA Sports Bio library's errors
     MC_ERR_MOUNTED      = -22,  // MC_MountCard: the card was mounted already (callers treat it as 0,
                                 // but do not unmount after)
     MC_ERR_NOPERM       = -23,  // CARD_RESULT_NOPERM

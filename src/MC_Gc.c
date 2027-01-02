@@ -240,7 +240,7 @@ static s32 MC_CardProbe(s32 port, s32 slot) {
 // needed. id is not used.
 s32 MC_BlocksNeededForSave(s32 port, s32 slot, s32 id, MC_FileTypeE eType) {
     u32 uFlags = gMCCards[port][slot].uFlags;
-    u32 bMounted = (uFlags & MC_CARD_MOUNTED) >> 2;
+    u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
     s32 nResult;
     if (port == -1 && slot == -1) return MC_SAVE_NUM_BLOCKS;
     if (!(uFlags & MC_CARD_PRESENT)) return MC_SAVE_NUM_BLOCKS;
@@ -300,7 +300,7 @@ s32 MC_GetTotalBlocksNeeded(s32 port, s32 slot) {
 // card for the look if needed.
 s32 MC_GetSaveFilesNeeded(s32 port, s32 slot) {
     u32 uFlags = gMCCards[port][slot].uFlags;
-    u32 bMounted = (uFlags & MC_CARD_MOUNTED) >> 2;
+    u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
     if (port == -1 && slot == -1) return 1;
     if (!(uFlags & MC_CARD_PRESENT)) return 1;
     if (MC_CardProbe(port, slot) != 0) return 0;
@@ -316,7 +316,7 @@ s32 MC_GetSaveFilesNeeded(s32 port, s32 slot) {
 // if needed.
 s32 MC_GetEASBFilesNeeded(s32 port, s32 slot) {
     u32 uFlags = gMCCards[port][slot].uFlags;
-    u32 bMounted = (uFlags & MC_CARD_MOUNTED) >> 2;
+    u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
     if (port == -1 && slot == -1) return 1;
     if (!(uFlags & MC_CARD_PRESENT)) return 1;
     if (MC_CardProbe(port, slot) != 0) return 0;
