@@ -60,14 +60,24 @@ IKChainDef gIKChainDefsSplit[2] = {
 };
 // Per club class, the names Character_SetClubStatesForCharacter dresses the clubs by: the part, then
 // the head, shaft and grip sets, each with its variant.
-char gClubPartNames[6][13] = {"Drivers", "Fairwaywoods", "Putters", "3Irons", "7Irons", "Wedges"};
-char gClubShaftSetNames[6][13] = {"fwd_shaft", "fwd_shaft", "pwi_shaft", "pwi_shaft", "pwi_shaft",
+char gClubPartNames[CLUBCLASS_NUM][13] = {"Drivers", "Fairwaywoods", "Putters", "3Irons", "7Irons", "Wedges"};
+char gClubShaftSetNames[CLUBCLASS_NUM][13] = {"fwd_shaft", "fwd_shaft", "pwi_shaft", "pwi_shaft", "pwi_shaft",
                                   "pwi_shaft"};
-char gClubShaftVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"};
-char gClubHeadSetNames[6][13] = {"EA_Driver", "EA_Fairway", "EA_Putter", "EA_3Iron", "EA_7Iron", "EA_Wedge"};
-char gClubHeadVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"};
-char gClubGripSetNames[6][13] = {"fwd_grip", "fwd_grip", "pwi_grip", "pwi_grip", "pwi_grip", "pwi_grip"};
-char gClubGripVariantNames[6][13] = {"Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"};
+char gClubShaftVariantNames[CLUBCLASS_NUM][13] = {
+    "Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"
+};
+char gClubHeadSetNames[CLUBCLASS_NUM][13] = {
+    "EA_Driver", "EA_Fairway", "EA_Putter", "EA_3Iron", "EA_7Iron", "EA_Wedge"
+};
+char gClubHeadVariantNames[CLUBCLASS_NUM][13] = {
+    "Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"
+};
+char gClubGripSetNames[CLUBCLASS_NUM][13] = {
+    "fwd_grip", "fwd_grip", "pwi_grip", "pwi_grip", "pwi_grip", "pwi_grip"
+};
+char gClubGripVariantNames[CLUBCLASS_NUM][13] = {
+    "Defaults", "Defaults", "Defaults", "Defaults", "Defaults", "Defaults"
+};
 
 #include "../src/char_tex_manager.c"
 
@@ -131,7 +141,7 @@ CharModelDefs gCharModelDefsSplit = { gIKChainDefsSplit, 2 };   // the same in s
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 CharSkinSet* gClubSkinSets[2] = { NULL, NULL };  // the clubs: one set, or one per view in split screen
 
-u64 gClubBoneIds[6];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+u64 gClubBoneIds[CLUBCLASS_NUM];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
 Character* gCharacters[5];      // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
@@ -1254,7 +1264,7 @@ static void Character_LoadTextures(Character* pChar, Skin** apSkins, int nSkins)
 static void Character_CopySkinChoices3To2(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
-        SkinPart_CopyChoices(pChar->apSkins[i], 3, 2);
+        SkinPart_CopyChoices(pChar->apSkins[i], SKINCHOICE_NEWEST, SKINCHOICE_LOADING);
     }
 }
 
@@ -1262,16 +1272,16 @@ static void Character_CopySkinChoices3To2(Character* pChar) {
 static void Character_CopySkinChoices2To1(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
-        SkinPart_CopyChoices(pChar->apSkins[i], 2, 1);
+        SkinPart_CopyChoices(pChar->apSkins[i], SKINCHOICE_LOADING, SKINCHOICE_LOADED);
     }
 }
 
 // Copies every skin's choices from copy 1 down to copy 0, the one shown, and flags each skin's
-// choices changed (bit 0x1 of uFlags).
+// choices changed (SKIN_CHOICES_CHANGED).
 static void Character_CopySkinChoices1To0(Character* pChar) {
     int i;
     for (i = 0; i < pChar->nSkins; i++) {
-        SkinPart_CopyChoices(pChar->apSkins[i], 1, 0);
+        SkinPart_CopyChoices(pChar->apSkins[i], SKINCHOICE_LOADED, SKINCHOICE_DRAWN);
         pChar->apSkins[i]->uFlags |= SKIN_CHOICES_CHANGED;
     }
 }
@@ -1344,9 +1354,10 @@ void Character_BeginSwapTexturesCallbackFE(Character* pArg) {
     for (i = 0; i < pChar->nSkins; i++) {
         pSkin = pChar->apSkins[i];
         for (j = 0; j < SkinPart_GetNumSets(pSkin); j++) {
-            if (memcmp(&pSkin->aSets[2][j], &pSkin->aSets[3][j], sizeof(SkinChoice)) != 0) {
-                SkinPart_DropSetVariantTextures(pSkin, j, pSkin->aSets[3][j].nVariant,
-                                                pSkin->aSets[3][j].nOption, pModel);
+            if (memcmp(&pSkin->aSets[SKINCHOICE_LOADING][j], &pSkin->aSets[SKINCHOICE_NEWEST][j],
+                       sizeof(SkinChoice)) != 0) {
+                SkinPart_DropSetVariantTextures(pSkin, j, pSkin->aSets[SKINCHOICE_NEWEST][j].nVariant,
+                                                pSkin->aSets[SKINCHOICE_NEWEST][j].nOption, pModel);
             }
         }
     }
@@ -1848,7 +1859,7 @@ static Character* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int 
         pChar->fMaxVisibleDist = 100.0f;
     }
     if (pChar->pClubSet != NULL) {
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             pSkin = pChar->pClubSet->apSkins[i];
             if (pSkin != NULL) {
                 SKN_InitDefaultPose(pSkin, pChar->pModel,
@@ -1894,12 +1905,12 @@ static CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
     if (pSet == NULL) {
         return NULL;
     }
-    pSet->apSkins[0] = NULL;
-    pSet->apSkins[1] = NULL;
-    pSet->apSkins[2] = NULL;
-    pSet->apSkins[3] = NULL;
-    pSet->apSkins[4] = NULL;
-    pSet->apSkins[5] = NULL;
+    pSet->apSkins[CLUBCLASS_DRIVER] = NULL;
+    pSet->apSkins[CLUBCLASS_FAIRWAY_WOOD] = NULL;
+    pSet->apSkins[CLUBCLASS_PUTTER] = NULL;
+    pSet->apSkins[CLUBCLASS_IRON_3] = NULL;
+    pSet->apSkins[CLUBCLASS_IRON_7] = NULL;
+    pSet->apSkins[CLUBCLASS_WEDGE] = NULL;
     BYTESWAP_SWAPDATA(&pData, (u8*)&pSet->nCount, 4, 4);
     pData += 0xC;
     for (i = 0; i < pSet->nCount; i++) {
@@ -1911,27 +1922,27 @@ static CharSkinSet* Character_CreateClubSkinSet(u8* pData) {
         pSet->apSkinRefs[nClass] = Circular_MemAllocFunc(sizeof(CharSkinRef), MEMTYPE_LOW, 0x40, "char.c",
                                                          0xF25);
         CharSkinRef_Init(pSet->apSkins[nClass], pSet->apSkinRefs[nClass], sizeof(CharSkinRef));
-        if (nClass == 0 || nClass == 1) {
+        if (nClass == CLUBCLASS_DRIVER || nClass == CLUBCLASS_FAIRWAY_WOOD) {
             pSet->aClubPoints[nClass][0] = 0.065f;
             pSet->aClubPoints[nClass][1] = 1.117f;
             pSet->aClubPoints[nClass][2] = -0.013f;
             pSet->aClubPoints[nClass][3] = 1.0f;
-        } else if (nClass == 3) {
+        } else if (nClass == CLUBCLASS_IRON_3) {
             pSet->aClubPoints[nClass][0] = 0.087f;
             pSet->aClubPoints[nClass][1] = 0.986f;
             pSet->aClubPoints[nClass][2] = 0.02f;
             pSet->aClubPoints[nClass][3] = 1.0f;
-        } else if (nClass == 4) {
+        } else if (nClass == CLUBCLASS_IRON_7) {
             pSet->aClubPoints[nClass][0] = 0.089f;
             pSet->aClubPoints[nClass][1] = 0.926f;
             pSet->aClubPoints[nClass][2] = 0.017f;
             pSet->aClubPoints[nClass][3] = 1.0f;
-        } else if (nClass == 2) {
+        } else if (nClass == CLUBCLASS_PUTTER) {
             pSet->aClubPoints[nClass][0] = 0.115f;
             pSet->aClubPoints[nClass][1] = 0.852f;
             pSet->aClubPoints[nClass][2] = -0.015f;
             pSet->aClubPoints[nClass][3] = 1.0f;
-        } else if (nClass == 5) {
+        } else if (nClass == CLUBCLASS_WEDGE) {
             pSet->aClubPoints[nClass][0] = 0.099f;
             pSet->aClubPoints[nClass][1] = 0.94f;
             pSet->aClubPoints[nClass][2] = 0.031f;
@@ -1956,7 +1967,7 @@ static void Character_FreeClubSkinSets(CharSkinSet* pSet) {
 
     for (i = 0; i < 2; i++) {
         if (gClubSkinSets[i] != NULL) {
-            for (j = 0; j < 6; j++) {
+            for (j = 0; j < CLUBCLASS_NUM; j++) {
                 if (gClubSkinSets[i]->apSkins[j] != NULL) {
                     SKN_Free(gClubSkinSets[i]->apSkins[j]);
                 }
@@ -2367,11 +2378,11 @@ void Legacy_Character_InitModule(void) {
     for (i = 0; i < 2; i++) {
         gClubSkinSets[i] = NULL;
     }
-    gClubBoneIds[0] = *(u64*)"IGdriver";
-    gClubBoneIds[2] = *(u64*)"IGputter";
-    gClubBoneIds[3] = *(u64*)"IGiron3";
-    gClubBoneIds[4] = *(u64*)"IGiron7";
-    gClubBoneIds[5] = *(u64*)"IGwedge";
+    gClubBoneIds[CLUBCLASS_DRIVER] = *(u64*)"IGdriver";
+    gClubBoneIds[CLUBCLASS_PUTTER] = *(u64*)"IGputter";
+    gClubBoneIds[CLUBCLASS_IRON_3] = *(u64*)"IGiron3";
+    gClubBoneIds[CLUBCLASS_IRON_7] = *(u64*)"IGiron7";
+    gClubBoneIds[CLUBCLASS_WEDGE] = *(u64*)"IGwedge";
     for (i = 0; i < CRAP_NUM_GOLFERS; i++) {
         gFEGolferChars[i] = NULL;
     }
@@ -2484,7 +2495,7 @@ s32 gShotKindClipKeys[SHOT_TYPES_MAX_e] = { 8, 0, 6, 3, 2, 1, 10, 4 };
 
 // Per club class, where the golfer stands from the ball (Character_SetupForShot): x back along
 // its root's x axis, y up, z back along its z axis (that offset turned round for a left-hander).
-f32 gClubStanceOffsets[6][3] = {
+f32 gClubStanceOffsets[CLUBCLASS_NUM][3] = {
     { 0.058f, 0.0f, 0.025f },
     { 0.058f, 0.0f, 0.025f },
     { 0.045f, -0.024f, 0.05f },
@@ -2722,12 +2733,12 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
             if (gViewSlots[i].pChar->pSkin != NULL && Character_IsGolfer(gViewSlots[i].pChar)) {
                 pChar = gViewSlots[i].pChar;
                 pChar->apSkins[0] = pChar->pSkin;
-                pChar->apSkins[1] = pChar->pClubSet->apSkins[0];
-                pChar->apSkins[2] = pChar->pClubSet->apSkins[1];
-                pChar->apSkins[3] = pChar->pClubSet->apSkins[2];
-                pChar->apSkins[4] = pChar->pClubSet->apSkins[3];
-                pChar->apSkins[5] = pChar->pClubSet->apSkins[4];
-                pChar->apSkins[6] = pChar->pClubSet->apSkins[5];
+                pChar->apSkins[1] = pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
+                pChar->apSkins[2] = pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
+                pChar->apSkins[3] = pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
+                pChar->apSkins[4] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
+                pChar->apSkins[5] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
+                pChar->apSkins[6] = pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
                 pChar->nSkins = 7;
                 Character_LoadTextures(pChar, pChar->apSkins, pChar->nSkins);
             }
@@ -2782,12 +2793,12 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;
         pChar->nSkins = 7;
         pChar->apSkins[0] = pChar->pSkin;
-        pChar->apSkins[1] = pChar->pClubSet->apSkins[0];
-        pChar->apSkins[2] = pChar->pClubSet->apSkins[1];
-        pChar->apSkins[3] = pChar->pClubSet->apSkins[2];
-        pChar->apSkins[4] = pChar->pClubSet->apSkins[3];
-        pChar->apSkins[5] = pChar->pClubSet->apSkins[4];
-        pChar->apSkins[6] = pChar->pClubSet->apSkins[5];
+        pChar->apSkins[1] = pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
+        pChar->apSkins[2] = pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
+        pChar->apSkins[3] = pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
+        pChar->apSkins[4] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
+        pChar->apSkins[5] = pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
+        pChar->apSkins[6] = pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
         if ((pChar->nGolferId == 7 || pChar->nGolferId == 29) && pChar->nDynTex == 1) {
             pChar->nDynTex = 2;
         }
@@ -2924,7 +2935,7 @@ static void Character_RequestClothesUpdateIG(int n) {
 
 // Each frame in game (gomainloop, outside game types 1 and 3): every player
 // Character_RequestClothesUpdateIG flagged has its golfer dressed again once the GPU is idle
-// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from set 1 to set 0
+// (DL_vWaitForEndOfDrawing, Character_SetClubsAndClothes), its skin choices copied from copy 1 to copy 0
 // (Character_CopySkinChoices1To0) and its skins' materials set up again for its current dynamic
 // texture (SkinPart_SetupMaterials); the flag is cleared.
 void Character_UpdateClothesIG(void) {
@@ -3190,77 +3201,98 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
             nGolfer = 7;
         }
         if (nGolfer >= 0) {
-            SKA_PackName(&uName, gClubPartNames[0]);
-            SkinPart_ChooseClubPartVariant(pChar, 0, uName, gGolferTable[nGolfer].aClubs[0].uPart);
-            SKA_PackName(&uName, gClubHeadSetNames[0]);
-            SKA_PackName(&uVariant, gClubHeadVariantNames[0]);
-            SkinPart_ChooseClubSet(pChar, 0, uName, uVariant, gGolferTable[nGolfer].aClubs[0].uModel);
-            SKA_PackName(&uName, gClubShaftSetNames[0]);
-            SKA_PackName(&uVariant, gClubShaftVariantNames[0]);
-            SkinPart_ChooseClubSet(pChar, 0, uName, uVariant, gGolferTable[nGolfer].aClubs[0].uShaft);
-            SKA_PackName(&uName, gClubGripSetNames[0]);
-            SKA_PackName(&uVariant, gClubGripVariantNames[0]);
-            SkinPart_ChooseClubSet(pChar, 0, uName, uVariant, gGolferTable[nGolfer].aClubs[0].uGrip);
+            SKA_PackName(&uName, gClubPartNames[CLUBCLASS_DRIVER]);
+            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_DRIVER, uName,
+                                           gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uPart);
+            SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_DRIVER]);
+            SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_DRIVER]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_DRIVER, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uModel);
+            SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_DRIVER]);
+            SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_DRIVER]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_DRIVER, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uShaft);
+            SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_DRIVER]);
+            SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_DRIVER]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_DRIVER, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_DRIVER].uGrip);
 
-            SKA_PackName(&uName, gClubPartNames[1]);
-            SkinPart_ChooseClubPartVariant(pChar, 1, uName, gGolferTable[nGolfer].aClubs[1].uPart);
-            SKA_PackName(&uName, gClubHeadSetNames[1]);
-            SKA_PackName(&uVariant, gClubHeadVariantNames[1]);
-            SkinPart_ChooseClubSet(pChar, 1, uName, uVariant, gGolferTable[nGolfer].aClubs[1].uModel);
-            SKA_PackName(&uName, gClubShaftSetNames[1]);
-            SKA_PackName(&uVariant, gClubShaftVariantNames[1]);
-            SkinPart_ChooseClubSet(pChar, 1, uName, uVariant, gGolferTable[nGolfer].aClubs[1].uShaft);
-            SKA_PackName(&uName, gClubGripSetNames[1]);
-            SKA_PackName(&uVariant, gClubGripVariantNames[1]);
-            SkinPart_ChooseClubSet(pChar, 1, uName, uVariant, gGolferTable[nGolfer].aClubs[1].uGrip);
+            SKA_PackName(&uName, gClubPartNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_FAIRWAY_WOOD, uName,
+                                           gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uPart);
+            SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uModel);
+            SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uShaft);
+            SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_FAIRWAY_WOOD]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_FAIRWAY_WOOD, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_FAIRWAY_WOOD].uGrip);
 
-            SKA_PackName(&uName, gClubPartNames[3]);
-            SkinPart_ChooseClubPartVariant(pChar, 3, uName, gGolferTable[nGolfer].aIronPart[0]);
-            SKA_PackName(&uName, gClubHeadSetNames[3]);
-            SKA_PackName(&uVariant, gClubHeadVariantNames[3]);
-            SkinPart_ChooseClubSet(pChar, 3, uName, uVariant, gGolferTable[nGolfer].uIronModel);
-            SKA_PackName(&uName, gClubShaftSetNames[3]);
-            SKA_PackName(&uVariant, gClubShaftVariantNames[3]);
-            SkinPart_ChooseClubSet(pChar, 3, uName, uVariant, gGolferTable[nGolfer].uIronShaft);
-            SKA_PackName(&uName, gClubGripSetNames[3]);
-            SKA_PackName(&uVariant, gClubGripVariantNames[3]);
-            SkinPart_ChooseClubSet(pChar, 3, uName, uVariant, gGolferTable[nGolfer].uIronGrip);
+            SKA_PackName(&uName, gClubPartNames[CLUBCLASS_IRON_3]);
+            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_IRON_3, uName,
+                                           gGolferTable[nGolfer].aIronPart[0]);
+            SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_IRON_3]);
+            SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_IRON_3]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_3, uName, uVariant,
+                                   gGolferTable[nGolfer].uIronModel);
+            SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_IRON_3]);
+            SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_IRON_3]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_3, uName, uVariant,
+                                   gGolferTable[nGolfer].uIronShaft);
+            SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_IRON_3]);
+            SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_IRON_3]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_3, uName, uVariant, gGolferTable[nGolfer].uIronGrip);
 
-            SKA_PackName(&uName, gClubPartNames[4]);
-            SkinPart_ChooseClubPartVariant(pChar, 4, uName, gGolferTable[nGolfer].aIronPart[1]);
-            SKA_PackName(&uName, gClubHeadSetNames[4]);
-            SKA_PackName(&uVariant, gClubHeadVariantNames[4]);
-            SkinPart_ChooseClubSet(pChar, 4, uName, uVariant, gGolferTable[nGolfer].uIronModel);
-            SKA_PackName(&uName, gClubShaftSetNames[4]);
-            SKA_PackName(&uVariant, gClubShaftVariantNames[4]);
-            SkinPart_ChooseClubSet(pChar, 4, uName, uVariant, gGolferTable[nGolfer].uIronShaft);
-            SKA_PackName(&uName, gClubGripSetNames[4]);
-            SKA_PackName(&uVariant, gClubGripVariantNames[4]);
-            SkinPart_ChooseClubSet(pChar, 4, uName, uVariant, gGolferTable[nGolfer].uIronGrip);
+            SKA_PackName(&uName, gClubPartNames[CLUBCLASS_IRON_7]);
+            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_IRON_7, uName,
+                                           gGolferTable[nGolfer].aIronPart[1]);
+            SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_IRON_7]);
+            SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_IRON_7]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_7, uName, uVariant,
+                                   gGolferTable[nGolfer].uIronModel);
+            SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_IRON_7]);
+            SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_IRON_7]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_7, uName, uVariant,
+                                   gGolferTable[nGolfer].uIronShaft);
+            SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_IRON_7]);
+            SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_IRON_7]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_IRON_7, uName, uVariant, gGolferTable[nGolfer].uIronGrip);
 
-            SKA_PackName(&uName, gClubPartNames[5]);
-            SkinPart_ChooseClubPartVariant(pChar, 5, uName, gGolferTable[nGolfer].wedges.uPart);
-            SKA_PackName(&uName, gClubHeadSetNames[5]);
-            SKA_PackName(&uVariant, gClubHeadVariantNames[5]);
-            SkinPart_ChooseClubSet(pChar, 5, uName, uVariant, gGolferTable[nGolfer].wedges.uModel);
-            SKA_PackName(&uName, gClubShaftSetNames[5]);
-            SKA_PackName(&uVariant, gClubShaftVariantNames[5]);
-            SkinPart_ChooseClubSet(pChar, 5, uName, uVariant, gGolferTable[nGolfer].wedges.uShaft);
-            SKA_PackName(&uName, gClubGripSetNames[5]);
-            SKA_PackName(&uVariant, gClubGripVariantNames[5]);
-            SkinPart_ChooseClubSet(pChar, 5, uName, uVariant, gGolferTable[nGolfer].wedges.uGrip);
+            SKA_PackName(&uName, gClubPartNames[CLUBCLASS_WEDGE]);
+            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_WEDGE, uName, gGolferTable[nGolfer].wedges.uPart);
+            SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_WEDGE]);
+            SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_WEDGE]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_WEDGE, uName, uVariant,
+                                   gGolferTable[nGolfer].wedges.uModel);
+            SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_WEDGE]);
+            SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_WEDGE]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_WEDGE, uName, uVariant,
+                                   gGolferTable[nGolfer].wedges.uShaft);
+            SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_WEDGE]);
+            SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_WEDGE]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_WEDGE, uName, uVariant,
+                                   gGolferTable[nGolfer].wedges.uGrip);
 
-            SKA_PackName(&uName, gClubPartNames[2]);
-            SkinPart_ChooseClubPartVariant(pChar, 2, uName, gGolferTable[nGolfer].aClubs[2].uPart);
-            SKA_PackName(&uName, gClubHeadSetNames[2]);
-            SKA_PackName(&uVariant, gClubHeadVariantNames[2]);
-            SkinPart_ChooseClubSet(pChar, 2, uName, uVariant, gGolferTable[nGolfer].aClubs[2].uModel);
-            SKA_PackName(&uName, gClubShaftSetNames[2]);
-            SKA_PackName(&uVariant, gClubShaftVariantNames[2]);
-            SkinPart_ChooseClubSet(pChar, 2, uName, uVariant, gGolferTable[nGolfer].aClubs[2].uShaft);
-            SKA_PackName(&uName, gClubGripSetNames[2]);
-            SKA_PackName(&uVariant, gClubGripVariantNames[2]);
-            SkinPart_ChooseClubSet(pChar, 2, uName, uVariant, gGolferTable[nGolfer].aClubs[2].uGrip);
+            SKA_PackName(&uName, gClubPartNames[CLUBCLASS_PUTTER]);
+            SkinPart_ChooseClubPartVariant(pChar, CLUBCLASS_PUTTER, uName,
+                                           gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uPart);
+            SKA_PackName(&uName, gClubHeadSetNames[CLUBCLASS_PUTTER]);
+            SKA_PackName(&uVariant, gClubHeadVariantNames[CLUBCLASS_PUTTER]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_PUTTER, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uModel);
+            SKA_PackName(&uName, gClubShaftSetNames[CLUBCLASS_PUTTER]);
+            SKA_PackName(&uVariant, gClubShaftVariantNames[CLUBCLASS_PUTTER]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_PUTTER, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uShaft);
+            SKA_PackName(&uName, gClubGripSetNames[CLUBCLASS_PUTTER]);
+            SKA_PackName(&uVariant, gClubGripVariantNames[CLUBCLASS_PUTTER]);
+            SkinPart_ChooseClubSet(pChar, CLUBCLASS_PUTTER, uName, uVariant,
+                                   gGolferTable[nGolfer].aClubs[CLUBCLASS_PUTTER].uGrip);
         }
     } else {
         SkinPart_ApplyClubChoices(pChar, pChoices);

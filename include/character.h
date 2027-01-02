@@ -697,10 +697,6 @@ extern CharModelDefs gCharModelDefsSplit;
 extern IKChainDef gIKChainDefs[2];   // gCharModelDefs's chains
 extern IKChainDef gIKChainDefsSplit[2];   // gCharModelDefsSplit's chains
 
-// Per club class, an offset (x, y, z) Character_SetupForShot places the golfer by (0x4C bytes: one more
-// float follows the six).
-extern f32 gClubStanceOffsets[6][3];
-
 // The kinds of club (Character.nClubClass): each has its own clips and its own club model.
 typedef enum ClubClass {
     CLUBCLASS_DRIVER = 0,
@@ -708,8 +704,13 @@ typedef enum ClubClass {
     CLUBCLASS_PUTTER = 2,
     CLUBCLASS_IRON_3 = 3,
     CLUBCLASS_IRON_7 = 4,
-    CLUBCLASS_WEDGE = 5
+    CLUBCLASS_WEDGE = 5,
+    CLUBCLASS_NUM = 6
 } ClubClass;
+
+// Per club class, an offset (x, y, z) Character_SetupForShot places the golfer by (0x4C bytes: one more
+// float follows the six).
+extern f32 gClubStanceOffsets[CLUBCLASS_NUM][3];
 
 // The body states (Character.nTargetState, nCurState): what the golfer is doing, each playing one
 // clip group or more (CharacterState_UpdateSKAState).
@@ -971,19 +972,19 @@ extern ViewSlot gViewSlots[NUM_PLAYER_SLOTS]; // per player
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
-extern u64 gClubBoneIds[6];
+extern u64 gClubBoneIds[CLUBCLASS_NUM];
 
 extern f32 gFEGolferPos[4];             // (0, 0, 0, 0): where Character_GolferStreamCallbackFE places the menu's golfer
 
 // char.c: the club skins' part and set names, one per club kind (0 drivers, 1 fairway woods,
 // 2 putters, 3 and 4 the 3 and 7 irons, 5 wedges), for Character_SetClubStatesForCharacter
-extern char gClubPartNames[6][13];        // the parts: "Drivers" ...
-extern char gClubShaftSetNames[6][13];        // "fwd_shaft", "pwi_shaft" sets
-extern char gClubShaftVariantNames[6][13];        // "Defaults", their variants
-extern char gClubHeadSetNames[6][13];        // "EA_Driver" ... sets
-extern char gClubHeadVariantNames[6][13];        // "Defaults"
-extern char gClubGripSetNames[6][13];        // "fwd_grip", "pwi_grip" sets
-extern char gClubGripVariantNames[6][13];        // "Defaults"
+extern char gClubPartNames[CLUBCLASS_NUM][13];        // the parts: "Drivers" ...
+extern char gClubShaftSetNames[CLUBCLASS_NUM][13];        // "fwd_shaft", "pwi_shaft" sets
+extern char gClubShaftVariantNames[CLUBCLASS_NUM][13];        // "Defaults", their variants
+extern char gClubHeadSetNames[CLUBCLASS_NUM][13];        // "EA_Driver" ... sets
+extern char gClubHeadVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
+extern char gClubGripSetNames[CLUBCLASS_NUM][13];        // "fwd_grip", "pwi_grip" sets
+extern char gClubGripVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
 
 // Skeleton.c
 extern f32 gSkelIdentityQuat[4];             // the identity rotation (quaternion), set by SKEL_InitModule
@@ -1020,7 +1021,7 @@ LAYOUT_ASSERT(AnimStreamClips, 0xC);
 typedef struct AnimStreamPlayer {
     s32  nSlot;                 // 0x000  the stream slot (0 or 1) the player's clips use, -1 none
                                 //        (AnimStream_FindSlotPlayer)
-    AnimStreamClips clips[2][SKAEMOTION_NUM][6];    // 0x004  [group index][style][club class]
+    AnimStreamClips clips[2][SKAEMOTION_NUM][CLUBCLASS_NUM];    // 0x004  [group index][style][club class]
 } AnimStreamPlayer;
 LAYOUT_ASSERT(AnimStreamPlayer, 0x484);
 
@@ -1029,7 +1030,7 @@ typedef struct AnimStream {
     AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read fills (a clip,
                                 //         AnimStream_EndRead); NULL: no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
-    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][6];    // 0x0008  [double buffer][group index][style]
+    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][CLUBCLASS_NUM];    // 0x0008  [double buffer][group index][style]
                                 //         [club class]
     AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
     void* pRead;                // 0x1C9C  the read buffer
@@ -1146,7 +1147,7 @@ void  CharacterState_AddSKABlendData(Character* pCharacter, u8 reset, eIGSkaStat
                                      f32 localT1, f32 dt, f32 transitionTime);
 void  CharacterState_SetTapInState(Character* pCharacter);
 void  CharacterState_UpdateSKAState(Character* pCharacter);
-void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB);   // an attachment (the glove) on / off
+void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pPart, char* pVariant);  // the glove on / off
 
 // ---- the skeletal animation library (skalib.c) ------------------------------------------------
 
@@ -1334,8 +1335,8 @@ extern s16*        gBuildStyleNode;
 extern s16*        gBuildClubNode;
 extern u32         gLentBankAram[2];     // ARAM copy of each lent bank area
 extern u32         gLentBankAramSizes[2];     // its size
-extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];    // the last clip name played: [player]
-                                        // [reaction kind][style][club]
+extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][CLUBCLASS_NUM][16]; // the last clip name played:
+                                        // [player][reaction kind][style][club]
 extern u32         gAnimLibClearedInMenus;
 extern f32         gSlot0BankShare;
 

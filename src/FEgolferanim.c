@@ -1087,12 +1087,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == 6) {
+        if (i == CLUBCLASS_NUM) {
             i = 0;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1112,12 +1112,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == 6) {
+        if (i == CLUBCLASS_NUM) {
             i = 0;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1158,12 +1158,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == 6) {
+        if (i == CLUBCLASS_NUM) {
             i = 0;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);

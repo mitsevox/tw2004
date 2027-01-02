@@ -18,15 +18,15 @@
 typedef struct SkinPartDef {
     u64  uId;                   // 0x0  its name code
     s32  nVariants;             // 0x8
-    s32  nFirst;                // 0xC  its first variant in SkinDesc.pVariants
+    s32  nFirstVariant;         // 0xC  its first variant in SkinDesc.pVariants
 } SkinPartDef;
 LAYOUT_ASSERT(SkinPartDef, 0x10);
 
 // A variant of a part, such as "GloveOn" or "GloveOff".
 typedef struct SkinVariant {
     u64  uId;                   // 0x00  its name code
-    s32  nOptions;              // 0x08  a part's option must be below it (SkinPart_ChoosePartOption)
-    s32  nFirstOption;          // 0x0C  its options: SkinDesc.pOptions entries
+    s32  nOptions;              // 0x08  entries in SkinDesc.pOptions from nFirstOption
+    s32  nFirstOption;          // 0x0C
     s32  nLinks;                // 0x10  entries in SkinDesc.pLinks from nFirstLink
     s32  nFirstLink;            // 0x14
 } SkinVariant;
@@ -190,7 +190,7 @@ typedef struct SkinSetOption {
     f32  mRecolor[3][3];        // 0x08  the option's color matrix, a row per input channel
                                 //       (LLDynTex.c recolors the texture with it; the CrAP
                                 //       screen reads its rows as RGB colors, 0..1);
-                                //       SkinPart_GetSetOptionData gives its address
+                                //       SkinPart_GetSetOptionRecolor gives its address
     s32  nRecolorMode;          // 0x2C  how LLDynTex.c applies it
 } SkinSetOption;
 LAYOUT_ASSERT(SkinSetOption, 0x30);
@@ -362,7 +362,18 @@ typedef struct SkinMorphWork {
 } SkinMorphWork;
 LAYOUT_ASSERT(SkinMorphWork, 0x1023C);
 
-// A skin (Skin.c): a character's body or one of its attachments.
+// The four copies a skin keeps of its choices (Skin.aParts, Skin.aSets). A new choice goes into all four
+// at once or, with SkinPart_SetChangeAllCopies off (the front end, but for a golfer just streamed in),
+// into the newest only, from which char.c passes it down copy by copy as its textures load.
+typedef enum SkinChoiceCopy {
+    SKINCHOICE_DRAWN = 0,       // what is drawn
+    SKINCHOICE_LOADED = 1,      // what the last texture load to finish was for
+    SKINCHOICE_LOADING = 2,     // what the last texture load to start is for
+    SKINCHOICE_NEWEST = 3,      // the newest choice
+    SKINCHOICE_NUM_COPIES = 4
+} SkinChoiceCopy;
+
+// A skin (Skin.c): a character's body or one of its clubs.
 typedef struct Skin {
     SkinModel* pModel;          // 0x0000
     TSkeletonState pose;              // 0x0004  (Character_SetPreferedPos hands it to SKEL_UpdateState)
@@ -382,19 +393,14 @@ typedef struct Skin {
     struct HwsMemBlock* apMemBlock[2];  // 0x1098  per view: the memory block and override table
     struct HwsOverrideTable* apOverride[2]; // 0x10A0  the morph blend uses (SkinMorph_Update;
                                 //         SkinPart_BeginDraw's view); Skin.c sets [0]
-    SkinChoice* aParts[4];      // 0x10A8  a choice per part, four copies: a new choice goes to [3]
-                                //         (to all four while SkinPart_GetChangeAllCopies), a texture
-                                //         load passes it down to [2], [1] and [0] (SkinPart_CopyChoices);
-                                //         [0] is the one drawn
-    SkinChoice* aSets[4];       // 0x10B8  the same per SkinDesc.pSets entry
+    SkinChoice* aParts[SKINCHOICE_NUM_COPIES];  // 0x10A8  a choice per SkinDesc.pParts entry, in each copy
+    SkinChoice* aSets[SKINCHOICE_NUM_COPIES];   // 0x10B8  the same per SkinDesc.pSets entry
     SkinMorphState* pMorph;     // 0x10C8
     u32* aMatrixBits;           // 0x10CC  a bit per SkinModel.pMatrixBlends blended matrix: the ones Skin.c
                                 //         computes (SkinPart_MarkChannelMatrices)
     u32* aMatrixListBits;       // 0x10D0  a bit per SkinModel.pMatrixLists entry: the ones Skin.c draws
                                 //         (SkinPart_MarkOption)
-    u32  uFlags;                // 0x10D4  1: the choices changed (Character_CopySkinChoices1To0 and
-                                //         the choosers set it; SkinPart_UpdateMarks redoes the bits and
-                                //         clears it); SKIN_HAS_RENDER_DATA
+    u32  uFlags;                // 0x10D4  SKIN_CHOICES_CHANGED, SKIN_HAS_RENDER_DATA
     f32  fUnread1;              // 0x10D8  } from the CHR object's header, and 1
     f32  fUnread2;              // 0x10DC  }   (Character_CreateFromMem); not read
     u8   unk10E0[4];
@@ -402,8 +408,8 @@ typedef struct Skin {
 LAYOUT_ASSERT(Skin, 0x10E4);    // SKN_Create allocates and clears one
 
 // Skin.uFlags bits.
-#define SKIN_CHOICES_CHANGED  1     // a part's or set's choice changed: SkinPart_UpdateMarks has to
-                                    // work out its marks again
+#define SKIN_CHOICES_CHANGED  1     // the parts' drawn choices may have changed: SkinPart_UpdateMarks
+                                    // has to work out its marks again
 #define SKIN_HAS_RENDER_DATA  2     // it has what posing and drawing it needs: SKN_AllocRenderData
                                     // sets it, SKN_FreeRenderData clears it
 
@@ -658,6 +664,7 @@ typedef struct CharSkinRef {
     s32  nUnreadSize;           // 0x0  the struct's size, 8; not read
     Skin* pSkin;                // 0x4
 } CharSkinRef;
+LAYOUT_ASSERT(CharSkinRef, 8);
 
 // What Character.pClubSet points at: the golfer's clubs, made from the 'CLB ' object
 // (Character_CreateClubSkinSet), one entry per club class: Drivers, Fairwaywoods, Putters, 3Irons, 7Irons,
@@ -666,13 +673,14 @@ typedef struct CharSkinSet {
     s32  nUnread;               // 0x00  set to 0 by Character_CreateClubSkinSet; not read
     u8   unk4[4];
     s32  nCount;                // 0x08  how many club classes the 'CLB ' object holds
-    f32  aHeadHeights[6];       // 0x0C  per club class: the club head bone's height (Character_SelectClub)
-    Skin* apSkins[6];           // 0x24  per club class: its skin (SkinPart.c picks its parts and sets)
-    f32  aClubPoints[6][4];     // 0x3C  per club class: a point on the club, through the club bone's
+    f32  aHeadHeights[CLUBCLASS_NUM];   // 0x0C  per club class: the head bone's height (Character_SelectClub)
+    Skin* apSkins[CLUBCLASS_NUM];       // 0x24  per club class: its skin (SkinPart.c picks its parts, sets)
+    f32  aClubPoints[CLUBCLASS_NUM][4]; // 0x3C  per club class: a point on the club, through the club bone's
                                 //       matrix (SKEL_BONE_IGDRIVER; Character_UpdateTestPoints:
                                 //       aTestPoints[4])
-    CharSkinRef* apSkinRefs[6]; // 0x9C  freed with CharSkinRef_Free (Character_FreeClubSkinSets)
+    CharSkinRef* apSkinRefs[CLUBCLASS_NUM]; // 0x9C  freed with CharSkinRef_Free (Character_FreeClubSkinSets)
 } CharSkinSet;
+LAYOUT_ASSERT(CharSkinSet, 0xB4);
 
 // The characters' dynamic texture pool (gCharDynTexPool): entries characters take
 // (CharacterTex_TakePoolEntries) and give back (CharacterTex_ReleasePoolEntries), and the
@@ -755,51 +763,79 @@ extern void* gpSkinFrameBuffer;
 extern s32   gSkinFrameBufferUsed;
 extern s32   gSkinFrameBufferSize;
 
-// SkinPart.c, as FE_CrAPDB.c uses it: find a part (or set) by id, a variant by id or name, and
-// pick a part's (or set's) variant.
+// ---- choosing a skin's parts and sets, and drawing them (SkinPart.c) ----
+// SkinPart_ChooseBodyPartVariantByName is in character.h.
+void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
+void  SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices);
+void  SkinPart_BurnBodySkin(Character* pChar);
+void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);
+void  SkinPart_ChooseClubPartVariant(Character* pChar, int nClubClass, u64 uPart, u64 uVariant);
+void  SkinPart_ChooseClubSet(Character* pChar, int nClubClass, u64 uSet, u64 uVariant, u64 uOption);
+void  SkinPart_SetClubsLeftHanded(Character* pChar, u8 bOn);
 void  SkinPart_ChooseBodySet(Character* pChar, int nSet, int nVariant, int nOption);
+void  SkinPart_Init(void);
+void  SkinPart_Shutdown(void);
+
+s32   SkinPart_GetNumParts(Skin* pSkin);
 void  SkinPart_ChoosePartVariant(Skin* pSkin, int nPart, int nVariant);
+s32   SkinPart_GetPartVariant(Skin* pSkin, int nPart, int nCopy);   // nCopy: a SkinChoiceCopy
+s32   SkinPart_GetPartOption(Skin* pSkin, int nPart, int nCopy);
+u64   SkinPart_GetPartId(Skin* pSkin, int nPart);
+s32   SkinPart_GetNumSets(Skin* pSkin);
 void  SkinPart_ChooseSet(Skin* pSkin, int nSet, int nVariant, int nOption);
-// SkinSetOption.mRecolor, or NULL
-f32 (*SkinPart_GetSetOptionData(Skin* pSkin, int nSet, int nVariant, int nOption))[3];
+f32 (*SkinPart_GetSetOptionRecolor(Skin* pSkin, int nSet, int nVariant, int nOption))[3];
+
+void  SkinPart_AllocChoices(Skin* pSkin);
+void  SkinPart_FreeChoices(Skin* pSkin);
+s32   SkinPart_GetMaxOptionsSize(Skin* pSkin);
+void  SkinPart_MarkAllOptions(Skin* pSkin);
+void  SkinPart_UpdateMarks(Skin* pSkin);        // which matrices and matrix lists the choices use
+
+// Each answers -1 when there is none; SkinPart_FindSetOption 0 for a set or variant out of range.
 s32   SkinPart_FindPart(Skin* pSkin, u64 uId);
+s32   SkinPart_FindPartByName(Skin* pSkin, const char* pName);
 s32   SkinPart_FindPartVariant(Skin* pSkin, int nPart, u64 uId);
 s32   SkinPart_FindSet(Skin* pSkin, u64 uId);
 s32   SkinPart_FindSetByName(Skin* pSkin, const char* pName);
 s32   SkinPart_FindSetVariant(Skin* pSkin, int nSet, u64 uId);
 s32   SkinPart_FindSetVariantByName(Skin* pSkin, int nSet, const char* pName);
 s32   SkinPart_FindSetOption(Skin* pSkin, int nSet, int nVariant, u64 uId);
-void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
-                                                    CharModel* pModel, Skin* pSkin, int numSliders,
-                                                    s8* sliderValues, struct TSKABlendData* pNode);
-void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
-CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);
+
+void  SkinPart_BeginDraw(Skin* pSkin, int nView);
+void  SkinPart_DrawPart(Skin* pSkin, int nPart, int nView);
+void  SkinPart_EndDraw(Skin* pSkin);
+void  SkinPart_InitSkin_Empty(Skin* pSkin);
+void  SkinPart_ShutdownSkin_Empty(Skin* pSkin);
+void  SkinPart_UpdateSkin_Empty(Skin* pSkin, int nView);
+
 void  SkinPart_SetupMaterials(Skin* pSkin, struct DynTexGroupT* pDynTex);
-void  SkinPart_ApplyBodyChoices(Character* pChar, SkinChoices* pChoices);
-void  SkinPart_ChooseBodySetByName(Character* pChar, char* pSet, char* pVariant, char* pOption);
-void  SkinPart_ApplyClubChoices(Character* pChar, SkinChoices* pChoices);
-void  SkinPart_ChooseClubPartVariant(Character* pChar, int nSkin, u64 uPart, u64 uVariant);
-void  SkinPart_ChooseClubSet(Character* pChar, int nSkin, u64 uSet, u64 uVariant, u64 uOption);
-void  SkinPart_SetClubsLeftHanded(Character* pChar, u8 bOn);
+s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, f32 (**ppOut)[3], s32* pnOut,
+                                        int nCopy);
+s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);
 void  SkinPart_DropUnusedTextures(Skin** apSkins, int nSkins, struct DynTexGroupT* pTex);
 void  SkinPart_QueueMissingTextures(Skin** apSkins, int nSkins, struct DynTexGroupT* pTex, u64* aIds,
                                     int nIds);
 void  SkinPart_DropSetVariantTextures(Skin* pSkin, int nSet, int nVariant, int nOption,
                                       struct DynTexGroupT* pTex);
+void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
+void  SkinPart_SetChangeAllCopies(u8 b);
 u8    SkinPart_GetChangeAllCopies(void);
+void  SkinPart_InitTextures(Skin* pSkin, TX_STextureGroup* pBank, int nSize, int nSize2);
 
-// SkinPart.c, as SkinBurn.c uses it: the part count, a part's variant and option, the channel
-// iterator and an entry's copy.
-s32   SkinPart_GetNumParts(Skin* pSkin);
-s32   SkinPart_GetPartVariant(Skin* pSkin, int nPart, int nCopy);
-s32   SkinPart_GetPartOption(Skin* pSkin, int nPart, int nCopy);
-void  SkinPart_MarkAllOptions(Skin* pSkin);
-s32   SkinPart_ApplySetsToMaterialEntry(Skin* pSkin, SkinMaterialEntry* pEntry, f32 (**ppOut)[3], s32* pnOut,
-                                        int nCopy);
 u8    SkinIter_IsValid(SkinIter* pIter);
 void  SkinIter_Next(SkinIter* pIter);
 SkinChannel* SkinIter_GetChannel(SkinIter* pIter);
 s32   SkinIter_GetIndex(SkinIter* pIter);
+
+void  SkinPart_FixupDesc(SkinDesc* pDesc);      // offsets to pointers
+s32   SkinPart_FindDescPart(SkinDesc* pDesc, u64 uId);
+
+// CharSliders.c: the sliders that shape the body and face.
+void  CharSlider_UpdateCharacterBasedOnSliderValues(CharSlider_SliderDefinitions_t* pSliderDefs,
+                                                    CharModel* pModel, Skin* pSkin, int numSliders,
+                                                    s8* sliderValues, struct TSKABlendData* pNode);
+void  CharSlider_Free(CharSlider_SliderDefinitions_t* pDefs);
+CharSlider_SliderDefinitions_t* CharSlider_CreateDefinitionsFromMem(u8** pData);
 
 // ---- the GameCube skin renderer (hwsRender_Gc.c) ----
 // The iterators take their steps with SkinIter_Next (the _Init functions take the first) and are
@@ -822,30 +858,6 @@ void  HwsRender_End(void);
 void  HwsRender_SetDesc(SkinDesc* pDesc);
 void  HwsRender_SetOverrideTable(HwsOverrideTable* pTable);
 void  HwsRender_DrawOption(int nPart, int nVariant, int nOption);
-
-// SkinPart.c: the choices a skin's parts make.
-void  SkinPart_BurnBodySkin(Character* pChar);
-void  SkinPart_InitTextures(Skin* pSkin, TX_STextureGroup* pBank, int nSize, int nSize2);
-s32   SkinPart_ListAllTextures(Skin** apSkins, int nSkins, SkinListEntry** ppList);
-s32   SkinPart_FindDescPart(SkinDesc* pDesc, u64 uId);
-u64   SkinPart_GetPartId(Skin* pSkin, int nPart);
-void  SkinPart_FreeChoices(Skin* pSkin);
-s32   SkinPart_FindPartByName(Skin* pSkin, const char* pName);
-void  SkinPart_BeginDraw(Skin* pSkin, int nView);
-void  SkinPart_DrawPart(Skin* pSkin, int nPart, int nView);
-void  SkinPart_EndDraw(Skin* pSkin);
-void  SkinPart_InitSkin_Empty(Skin* pSkin);
-void  SkinPart_ShutdownSkin_Empty(Skin* pSkin);
-void  SkinPart_UpdateSkin_Empty(Skin* pSkin, int nView);
-void  SkinPart_Init(void);
-void  SkinPart_Shutdown(void);
-void  SkinPart_SetChangeAllCopies(u8 b);
-void  SkinPart_FixupDesc(SkinDesc* pDesc);      // offsets to pointers
-void  SkinPart_AllocChoices(Skin* pSkin);
-void  SkinPart_CopyChoices(Skin* pSkin, int nFrom, int nTo);
-s32   SkinPart_GetNumSets(Skin* pSkin);
-s32   SkinPart_GetMaxOptionsSize(Skin* pSkin);
-void  SkinPart_UpdateMarks(Skin* pSkin);        // which matrices and channels the choices use
 
 // SkinMorph.c: a skin's morph targets.
 s32   SkinMorph_GetNumTargets(SkinDesc* pDesc);
