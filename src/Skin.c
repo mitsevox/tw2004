@@ -262,7 +262,7 @@ void SKN_InitTris(void) {
 
     size.nMaxVerts = 3;
     size.nMaxDraws = 1;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {
         SD_InitShaderObject(&gSkinBoneTris.aMesh[i], SD_TYPE_PRELIT_TEXTURED_LINE, &size);
     }
 }
@@ -271,7 +271,7 @@ void SKN_InitTris(void) {
 void SKN_ShutdownTris(void) {
     int i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {
         SD_FreeShaderObject(&gSkinBoneTris.aMesh[i]);
     }
 }
@@ -285,7 +285,7 @@ static void SKN_DrawBoneTri(Character* pChar, int nView) {
     CharModel* pModel;
     int i;
 
-    if (nView < 0 || nView >= 2) {
+    if (nView < 0 || nView >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {
         return;
     }
     pModel = pChar->pModel;

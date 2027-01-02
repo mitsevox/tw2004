@@ -1067,8 +1067,10 @@ The fixes that come up most often. Each points to its full entry below.
   source**; compiler-made constants (the int-to-float double) follow that function's literals.
   Folded or dead literals (`x * 1.0f`, `if (0)`, unused locals or inlines) get no slot.
 - **[verified] A file-scope `const f32` is folded at every use and still emitted, so the value
-  appears twice; a one-entry `const f32 x[1]` is loaded from the object instead.** GameMode8's lone
-  1.0 at the start of its pool (`lbl_80284708`) is reproduced only by the array.
+  appears twice; a one-entry `const f32 x[1]` is loaded from the object instead.**
+- **[verified] An unused plain `static` function in a header puts its float constants first in every
+  file that includes it; the linker then drops the ones nobody uses.** `static inline`, `inline` and
+  `static const` do not. One such 1.0 in game/frontend.h gives the pool order of 17 files.
 - **[verified] A constant one bit off after linking can be a folded division.** GameMode8's
   0x3F7FBE76 is `59.94f / 60.0f`; the literal `0.999f` rounds to ...77.
 - **[verified] An inline helper moves arithmetic after a call**: `n += SG_Score(t, s)` puts the

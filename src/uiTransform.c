@@ -17,8 +17,7 @@ static void UITransform_RotateZ(UITransform* pLevel, f32 fAngle);
 static void UITransform_Apply(UISTransformT* pTransform);
 
 static void UITransform_OrderConstants(f32* pOut) {  // fake match: never called, orders the float constants
-    pOut[0] = 1.0f;
-    pOut[1] = 0.0f;
+    *pOut = 0.0f;
 }
 
 // Puts a move by (fX, fY, fZ) in front of what pLevel's matrix does: points are moved first, then go

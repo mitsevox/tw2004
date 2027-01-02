@@ -64,7 +64,7 @@ static void GO_ClearCurrentRenderCtxScreen(u32 uFlags);
 static void GO_ApplyCurrentRenderCtx(void);
 static void GO_InitGameType_Empty(int bFrontEnd);
 static void GO_CloseGameType_Empty(int bFrontEnd);
-static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nPixelFormat);
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnreadBytesPerPixel, s32 nPixelFormat);
 static void GO_DestroyScreenCopy(void);
 static void GO_SendCloseIGMessage(void);
 static void GO_RunFrameEndHooks(void);
@@ -86,11 +86,6 @@ static void GO_RunFrameStartHooks_Empty(void);
 static u8   Weather_IsLastHoleOfSpell(void);
 static void GO_UpdateSunFlareAfterFrame(void);
 
-// fake match: never called, puts 1.0 first among the file's float constants
-static f32 gomainloop_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // How hard it rains: 0.25 to 1 when picked at random, up to 1.5 in the middle of a long spell of
 // changing weather, or the amount a challenge or a replay forces (only meaningful while
 // Weather_IsRaining).
@@ -99,10 +94,12 @@ f32 Weather_GetRainStrength(void) {
 }
 
 // What has to keep running inside a loop that waits (for the memory card, or for an animation to
-// stream in): the sound, the link to a Game Boy Advance, and the reset button, whose press is kept.
+// stream in): the sound, the link to a Game Boy Advance unless it was never started, found none or has
+// failed, and the reset button, whose press is kept.
 void GO_vMinimalMainLoop(void) {
     Gaud_Cycle();
-    if (Gba_GetState() != -1 && Gba_GetState() != 0x12 && Gba_GetState() != 0x11) {
+    if (Gba_GetState() != GBALINK_NOT_STARTED && Gba_GetState() != GBALINK_FAILED
+        && Gba_GetState() != GBALINK_NOT_FOUND) {
         Gba_PollLink();
     }
     if (!gbResetButtonPressed) {
@@ -111,8 +108,8 @@ void GO_vMinimalMainLoop(void) {
     Displ_WaitFrameEmpty();
 }
 
-// Each frame's start: everything with one buffer per field turns to the one for the field about to be
-// drawn. The start-up screens have no characters.
+// Each frame's start: tells the systems that could keep a buffer for each video field which field the
+// frame is for. None does: two of the calls are empty, and what the characters' stores is never read.
 static void GO_vSwapAllBuffers(void) {
     GO_SwapAllBuffers_Empty(gDispFrameCount & 1);
     RenderView_SetField_Empty(gDispFrameCount & 1);
@@ -121,7 +118,8 @@ static void GO_vSwapAllBuffers(void) {
     }
 }
 
-// Streams in the globals, with every system up just for that.
+// Streams in the globals, with every system up just for that, for a boot that skips the start-up
+// screens (they stream the globals in themselves). Nothing asks for such a boot, so it never runs.
 void GO_vLoadGlobals(void) {
     GO_vInitModules();
     StreamManagerGlobals_RegisterStreamClients();
@@ -147,7 +145,7 @@ void GO_vOpenONCE(void) {
     Circular_CloseBuffer();
 }
 
-// Once, as the game is left.
+// Once, if the game were left; nothing leaves it, so this never runs.
 void GO_vCloseONCE(void) {
     GM_vCloseModuleONCE();
     STATEMAIN_CloseONCE();
@@ -198,7 +196,8 @@ static void GO_vInitModules(void) {
     LLVideo_InitModule();
 }
 
-// Shuts down what GO_vInitModules started.
+// Ends the sound session, if there is one, and shuts down the systems GO_vInitModules started that
+// need it.
 static void GO_vCloseModules(void) {
     Aud_ExitSession(AUD_SUBSESSION_ALL);
     Network_CloseModule();
@@ -233,14 +232,14 @@ static void GO_vCloseModules(void) {
 }
 
 // Gets a view ready to be drawn: its render context becomes the current one and its depth is
-// cleared. In a round the two players' views also clear the colour and alpha, except while the
-// camera asks for the picture of the last frame to be kept.
+// cleared. In a round, views 0 and 1 also clear the color and alpha, except while the comic camera is
+// on: its other panels keep their last pictures.
 static void GO_vSetGenericViewStates(int iViewID_p) {
     ViewController_SetCurrentViewController(iViewID_p);
     RC_vSetCurrentRenderCtx(ViewController_GetRenderContext(iViewID_p));
     GO_ApplyCurrentRenderCtx();
     RC_ApplyCurrentViewport();
-    if (iViewID_p < 2 && !(u8)CameraController_bDontClearFrameBuffer()
+    if (iViewID_p < VIEWCONTROLLER_NUM_COURSE_VIEWS && !(u8)CameraController_bDontClearFrameBuffer()
         && gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
         GO_ClearCurrentRenderCtxScreen(RC_CLEAR_KEEP_DEPTH_WRITE | RC_CLEAR_WRITE_COLOR);
         return;
@@ -249,7 +248,7 @@ static void GO_vSetGenericViewStates(int iViewID_p) {
 }
 
 // The renderer's state before anything of a frame is drawn: the whole 512 x 448 screen, depth
-// writes on, color but not alpha written, and a blue-gray fog.
+// writes on, color but not alpha written, and a blue-gray fog at the default distance.
 static void GO_vSetGenericFrameStates(void) {
     f32 fRed = 100.0f;
     f32 fGreen = 100.0f;
@@ -258,8 +257,8 @@ static void GO_vSetGenericFrameStates(void) {
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
-    RenderState_SetFogStart(46.875f);
-    RenderState_SetFogEnd(560.25f);
+    RenderState_SetFogStart(FG_FOG_START(FG_DEFAULT_DISTANCE));
+    RenderState_SetFogEnd(FG_FOG_END(FG_DEFAULT_DISTANCE));
     RenderState_SetFogColour(fRed, fGreen, fBlue);
     RenderState_Flush();
 }
@@ -269,12 +268,12 @@ void GO_vInitFE(void) {
     int nView;
 
     GO_vInitModules();
-    GO_CreateScreenCopy(384, 528, 4, RENDERSURFACE_FORMAT_32BIT);
+    GO_CreateScreenCopy(SCREENCOPY_FE_WIDTH, SCREENCOPY_FE_HEIGHT, 4, RENDERSURFACE_FORMAT_32BIT);
     GxUtil_InitAlphaMask();
     MC_Init();
     UI_vInitModule();
     FE_CrAP_InitModule();
-    DynTex_InitModule(0x18000);
+    DynTex_InitModule(DYNTEX_FE_READ_BUFFER_SIZE);
     gpGOCamera = CA_spCreateCamera();
     CameraTuning_Init();
     CameraController_Init();
@@ -294,6 +293,7 @@ void GO_vInitFE(void) {
     FEObj_InitModule();
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
+    // making a player opens view 0, which the menus are drawn in
     PLR_CreatePlayer(PLR_1_e, GOLFER_WOODS_e, PLR_CONTROLLER_1a_e, 0, VIEW_PLACEMENT_LEFT);
     nView = gPlayers[0].viewControllerID[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
@@ -342,9 +342,9 @@ void GO_vCloseFE(void) {
 // Starts a round.
 void GO_vInitIG(void) {
     GO_vInitModules();
-    GO_CreateScreenCopy(256, 224, 2, RENDERSURFACE_FORMAT_16BIT);
+    GO_CreateScreenCopy(SCREENCOPY_IG_WIDTH, SCREENCOPY_IG_HEIGHT, 2, RENDERSURFACE_FORMAT_16BIT);
     GxUtil_InitAlphaMask();
-    DynTex_InitModule(0x6000);
+    DynTex_InitModule(DYNTEX_IG_READ_BUFFER_SIZE);
     Shadow_Init(0);
     UI_vInitModule();
     Session_SetCharacterStyle();
@@ -607,9 +607,10 @@ static void GO_vRenderInGame(void) {
         GO_RunViewStartHooks();
         GO_vSetGenericViewStates(viewport);
         ViewController_Update(viewport);
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             PsMgr_Update(viewport);
-            if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
+            if (!gSession.nSplitScreen && !gSession.bLowDetail
+                && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
                 Grass_UpdateView();
             }
             Ter_DrawHoleView(viewport);
@@ -644,7 +645,7 @@ static void GO_vRenderInGame(void) {
             Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
         }
         SkeletalObject_ClipTestAll();
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             SW_vUIUpdateIK(ViewController_GetActivePlayerNumber(viewport));
         }
         GO_RunViewResumeHooks();
@@ -652,7 +653,7 @@ static void GO_vRenderInGame(void) {
         SKN_DrawBoneTris(viewport);
         // the shadow of each golfer whose shadow is in view and who is neither CHARACTER_NOT_DRAWN nor
         // CHARACTER_HIDDEN
-        if (!gSession.bLowDetail && viewport < 2) {
+        if (!gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
                 if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
@@ -664,12 +665,12 @@ static void GO_vRenderInGame(void) {
                 }
             }
         }
-        if (viewport >= 2) {
+        if (viewport >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Character_RenderAll(4);     // golfers only
         } else {
             Character_RenderAll(0);
         }
-        if (!gSession.bLowDetail && viewport < 2) {
+        if (!gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
                 Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
                 if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
@@ -686,7 +687,7 @@ static void GO_vRenderInGame(void) {
         GO_RunViewSuspendHooks();
         PsMgr_Draw(viewport);
         GO_RunViewResumeHooks();
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             SW_vUIUpdateBlurBuffer(ViewController_GetActivePlayerNumber(viewport));
             SW_vUIRender3D(ViewController_GetActivePlayerNumber(viewport));
         }
@@ -694,32 +695,33 @@ static void GO_vRenderInGame(void) {
             gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags
                 &= ~CHARACTER_HIDDEN;
         }
-        if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
+        if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Grass_Draw();
         }
         PostFx_DrawScreenDimming(viewport);
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Ter_DrawPostDrawPatches();
         }
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Ter_DrawPostDrawObjects();
         }
         GO_RunViewSuspendHooks();
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             TARGET_RenderMarker(ViewController_GetActivePlayerNumber(viewport));
         }
         GO_RunViewResumeHooks();
         // the sun glows when it is dry, and through the last of the rain
-        if (viewport < 2 && (!Weather_IsRaining() || (Weather_IsRaining() && Weather_IsLastHoleOfSpell()))) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS
+            && (!Weather_IsRaining() || (Weather_IsRaining() && Weather_IsLastHoleOfSpell()))) {
             GLW_vUpdateGlows(viewport);
             GLW_vRenderGlows(viewport);
         }
         GO_RunViewSuspendHooks();
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             Weather_IsRaining();
         }
         GO_RunViewResumeHooks();
-        if (viewport < 2) {
+        if (viewport < VIEWCONTROLLER_NUM_COURSE_VIEWS) {
             SW_vUIRender2D(ViewController_GetActivePlayerNumber(viewport));
         }
         GO_RunViewEndHooks();
@@ -952,10 +954,10 @@ static void GO_CloseGameType_Empty(int bFrontEnd) {
 
 // Makes the screen copy, the buffer the screen is copied into to be used as a texture. A size of 0
 // leaves it without a buffer.
-static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnread, s32 nPixelFormat) {
+static void GO_CreateScreenCopy(s32 nWidth, s32 nHeight, s32 nUnreadBytesPerPixel, s32 nPixelFormat) {
     gpScreenCopy->nWidth = nWidth;
     gpScreenCopy->nHeight = nHeight;
-    gpScreenCopy->nUnread = nUnread;
+    gpScreenCopy->nUnreadBytesPerPixel = nUnreadBytesPerPixel;
     if (nWidth == 0 && nHeight == 0) {
         gpScreenCopy->nSize = 0;
         gpScreenCopy->pPixels = NULL;

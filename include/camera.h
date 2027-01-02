@@ -696,6 +696,8 @@ typedef struct View {
 LAYOUT_ASSERT(View, 0x26C);
 
 #define VIEWCONTROLLER_NUM_VIEWS 4      // gViewControllers: the views on screen at most
+#define VIEWCONTROLLER_NUM_COURSE_VIEWS 2   // views 0 and 1, the ones a round draws the course in: the
+                                        // whole screen, or split screen's two halves
 #define VIEWCONTROLLER_NO_PLAYER 5      // nPlayer from ViewController_Init until a player is set:
                                         // one past the five player slots
 
