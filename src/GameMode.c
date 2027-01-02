@@ -1385,7 +1385,7 @@ f32 GM_GetGameProgress(SaveProfile* pProfile) {
             f += 1.0f;
         }
     }
-    for (i = 0; i < 23; i++) {
+    for (i = 0; i < SAVE_NUM_GAME_AWARDS; i++) {
         if (pProfile->aAward[i].bWon == 1) {
             f += 0.5f;
         }
@@ -1419,7 +1419,7 @@ f32 GM_GetBonusProgress(SaveProfile* pProfile) {
             f += 1.0f;
         }
     }
-    for (i = 23; i < SAVE_NUM_AWARDS; i++) {
+    for (i = SAVE_NUM_GAME_AWARDS; i < SAVE_NUM_AWARDS; i++) {
         if (pProfile->aAward[i].bWon) {
             f += 0.5f;
         }

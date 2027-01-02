@@ -264,7 +264,7 @@ ball placement, and the golfer state engine that steps each player through a sho
 | StateGolfer.c | T7 | the golfer state engine: each player's state stack (`GOLFERSTATE_*`) |
 | statemain.c | T7 | the main state machine (`STATEMAIN_*`): front end or in-game; in-game runs `GOLFERSTATE_Update` |
 | stateFunc.c | T7 | the golfer states' enter/update/exit callbacks (`STATEFUNC_*`, 27 states) |
-| target.c | T6 | the aim marker, aim-point and ball-placement controls, where a ball may be dropped |
+| Target.c | T7 | the aim marker, aim-point and ball-placement controls, where a ball may be placed |
 | emotion.c | T6 | the golfers' emotions, from setting up a shot to the reaction they play after it, and the crowd's suspense meter |
 | Replay.c | EA | shot replay / take-back: saves player and conditions before a shot |
 | CaddieTips.c | T7 | tips shown as a swing starts |
@@ -308,7 +308,7 @@ these files and the game modes sit together (0x800D9E14-0x80102AC8).
 
 | File | Name | What it is |
 |---|---|---|
-| HoleScore.c | ours (TW06 `analysisutilities.c`, medium) | per-player round analysis: distances, lie, streaks by score |
+| AnalysisUtilities.c | T7 | per-player round analysis: what holing the ball would do, distances, counts and runs of holes by score |
 | GameHoleContests.c | ours | longest drive, closest to the pin, hole-in-one contests |
 | GameEffects.c | T6 | slow motion, the GameBreaker, heartbeat rumble, time rate |
 | GameMode.c | T7 | turns, strokes, mulligans, post-shot reaction, walking to the ball (`GM_*`) |

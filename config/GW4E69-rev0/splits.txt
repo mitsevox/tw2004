@@ -454,7 +454,7 @@ SitDev.c:
 	.sbss       start:0x80281E28 end:0x80281E30
 	.sdata2     start:0x80283770 end:0x80283778
 
-target.c:
+Target.c:
 	.text       start:0x80067B80 end:0x8006AA70
 	.rodata     start:0x80183768 end:0x80183848
 	.data       start:0x80188778 end:0x80188830
@@ -1070,7 +1070,7 @@ SkinPart.c:
 	.sdata      start:0x80281538 end:0x80281548
 	.sbss       start:0x80282238 end:0x80282240
 
-HoleScore.c:
+AnalysisUtilities.c:
 	.text       start:0x800CF158 end:0x800D1698
 	.sbss       start:0x80282240 end:0x80282248
 	.sdata2     start:0x80284478 end:0x802844C8

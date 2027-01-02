@@ -2448,7 +2448,7 @@ static void GM_vIsTrophyBallWon(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vIsBonusTrophyBallWon(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
-    pResult->i = pProfile->aAward[pArgs[0].i + 23].bWon;
+    pResult->i = pProfile->aAward[pArgs[0].i + SAVE_NUM_GAME_AWARDS].bWon;
 }
 
 // Front-end message 122: entry pArgs[0] (0..11) of gEarningsTable.aAwardPrizes, twelve values of the
@@ -2991,7 +2991,7 @@ static void GM_vTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 0; i < 23; i++) {
+    for (i = 0; i < SAVE_NUM_GAME_AWARDS; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
             n++;
         }
@@ -3006,7 +3006,7 @@ static void GM_vBonusTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
     int i;
 
     n = 0;
-    for (i = 23; i < 62; i++) {
+    for (i = SAVE_NUM_GAME_AWARDS; i < 62; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
             n++;
         }

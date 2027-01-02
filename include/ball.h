@@ -216,7 +216,7 @@ typedef struct TNodeS {
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
 
-// The placement outline's nodes (target.c PlaceBall_NetworkLoadCallback fills pNode;
+// The placement outline's nodes (Target.c PlaceBall_NetworkLoadCallback fills pNode;
 // gNumPlaceBallNodes counts them).
 typedef struct TPlaceNode {
     TNode* pNode;               // 0x0
@@ -241,7 +241,7 @@ typedef struct TNetwork {
 enum NetworkType {
     NETWORK_TYPE_AI_TARGETS = 0,        // the AI's aim points (AI_TargetsLoad)
     NETWORK_TYPE_OUT_OF_BOUNDS = 1,     // an in-bounds outline (Ter_OOBNetworkLoadCallback)
-    NETWORK_TYPE_PLACE_BALL = 3,        // where the ball may be placed (target.c)
+    NETWORK_TYPE_PLACE_BALL = 3,        // where the ball may be placed (Target.c)
     NETWORK_TYPE_FREE_DROP = 4,         // a free-drop area (Ter_FreeDropNetworkLoadCallback)
     NETWORK_TYPE_COMMENTARY_ZONE = 5,   // a commentary zone (SitDevCommentaryZones.c)
     NETWORK_TYPE_GRASS = 6              // the grass (Grass_LoadNetworkData)
@@ -298,8 +298,8 @@ u8   Network_LineNetworkIntersection(f32* start, f32* end, TNetwork* network, s3
 u8   Network_RayNetworkDoesIntersect(f32* start, f32* end, TNetwork* network, s32 n);
 TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, NULL until loaded
 
-// target.c: placing the ball
-u8   PlaceBall_CheckInBounds(f32* pPos);            // inside the hole's placement outline or in bounds
+// Target.c: placing the ball
+u8   PlaceBall_CheckInBounds(f32* vec);             // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
 f32  CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurface);
 
