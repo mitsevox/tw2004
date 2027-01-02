@@ -264,7 +264,7 @@ static void FE_CrAP_ClearEquippedAsset(CrAPAsset* pAsset) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nSlot = pAsset->itemSlot;
 
-    if (nSlot >= 0 && nSlot < 53) {
+    if (nSlot >= 0 && nSlot < CRAP_NUM_ITEM_SLOTS) {
         pProfile->aEquippedAssets[nSlot] = -1;
     }
 }
@@ -274,7 +274,7 @@ static void FE_CrAP_EquipAsset(CrAPAsset* pAsset) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s16 nSlot = pAsset->itemSlot;
 
-    if (nSlot >= 0 && nSlot < 53) {
+    if (nSlot >= 0 && nSlot < CRAP_NUM_ITEM_SLOTS) {
         pProfile->aEquippedAssets[nSlot] = FE_CrAP_GetAssetIndexFromAsset(pAsset);
     }
 }
@@ -285,7 +285,7 @@ u8 FE_CrAP_IsAssetEquipped(CrAPAsset* pAsset) {
     CrAPAsset* pBase = sGetLinkedAsset(pAsset);
     s16 nSlot = pBase->itemSlot;
 
-    if (nSlot >= 0 && nSlot < 53) {
+    if (nSlot >= 0 && nSlot < CRAP_NUM_ITEM_SLOTS) {
         return pProfile->aEquippedAssets[nSlot] == FE_CrAP_GetAssetIndexFromAsset(pBase);
     }
     return 0;
@@ -295,7 +295,7 @@ u8 FE_CrAP_IsAssetEquipped(CrAPAsset* pAsset) {
 int FE_CrAP_GetEquippedAsset(s16 nSlot) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
 
-    if (nSlot >= 0 && nSlot < 53) {
+    if (nSlot >= 0 && nSlot < CRAP_NUM_ITEM_SLOTS) {
         return pProfile->aEquippedAssets[nSlot];
     }
     return -1;
@@ -1429,7 +1429,7 @@ int FE_CrAP_GetFirstEquippedIndexForCategory(s16 nPart) {
     int nAsset;
 
     FE_GetCurrentProfile();
-    for (i = 0; i < 53; i++) {
+    for (i = 0; i < CRAP_NUM_ITEM_SLOTS; i++) {
         nAsset = FE_CrAP_GetEquippedAsset(i);
         if (nAsset >= 0 && nPart == gpCrAPDB->pAssets[nAsset].nPart) {
             return nAsset;
@@ -1448,7 +1448,7 @@ int FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(s16 nPart, int n) {
 
     FE_GetCurrentProfile();
     nWanted = FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex(nPart, n);
-    for (i = 0; i < 53; i++) {
+    for (i = 0; i < CRAP_NUM_ITEM_SLOTS; i++) {
         nAsset = FE_CrAP_GetEquippedAsset(i);
         if (nAsset >= 0) {
             pAsset = &gpCrAPDB->pAssets[nAsset];
@@ -1757,7 +1757,7 @@ int FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n) {
     int nCount = 0;
 
     FE_GetCurrentProfile();
-    for (i = 0; i < 53; i++) {
+    for (i = 0; i < CRAP_NUM_ITEM_SLOTS; i++) {
         nAsset = FE_CrAP_GetEquippedAsset(i);
         if (nAsset >= 0 && n == gpCrAPDB->pAssets[nAsset].sponsorID) {
             nCount++;
@@ -1841,7 +1841,7 @@ s32 FE_CrAP_CollectSponsorshipItems(void) {
     int j;
     int nAssets = 0;
 
-    for (nSlot = 0; nSlot < 53; nSlot++) {
+    for (nSlot = 0; nSlot < CRAP_NUM_ITEM_SLOTS; nSlot++) {
         nAsset = FE_CrAP_GetEquippedAsset(nSlot);
         if (nAsset >= 0 && nAssets < 64) {
             pBase[nAssets] = nAsset;

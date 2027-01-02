@@ -407,7 +407,7 @@ The fixes that come up most often. Each points to its full entry below.
   the global and the callee's parameter are both EA's enum `PlayerNumber_t`; either one as `int` or `s32`
   gives one read (GameHoleContests HoleContest_GetWinnerShotKind, exact with no `*(volatile T*)&gGlobal`).
 - **[verified] `a[i] = a[i] + base` with value and offset in each other's registers:** three statements
-  through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_StreamLoadFonts).
+  through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_LoadFontsCallback).
 
 ### Structs, arrays and pointers
 
@@ -868,7 +868,7 @@ The fixes that come up most often. Each points to its full entry below.
   `if (gPlayers[nPlayer].nC38 <= 0) return gPlayers[nPlayer].nC38; return 1;`. Leaving the return
   out is undefined behaviour; `lint.py` reports it (`ub-missing-return`), and no unit has one.
 - **[verified] A lone `cmpwi` with no branch at the end of a void function is `if (nErr != 0) return;`.**
-  An empty `if (...) {}` is removed entirely. TibExt fn_80122834 68.8 -> 100.
+  An empty `if (...) {}` is removed entirely. SharedFileIOCallbacks SFIO_vFlushCallback 68.8 -> 100.
 - **[verified] A string copy that walks a copy of its destination returns the destination** (r3 untouched
   on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage fn_80128BF8 94.3 -> 100).
 - **[verified] A lone flag test before a non-void return is `if (flag) return X; return X;`** (the void
@@ -1149,7 +1149,8 @@ The fixes that come up most often. Each points to its full entry below.
   on the two u8s links LLTex (labelled fake; likely several EA files there, boundaries at the gaps).
 - **[verified] Pool order**: a function static (even block-scope) is emitted when its function
   starts, and an int -> float conversion's constant is pooled after the function's literal
-  constants; `<Unit>_StrippedFn` stand-ins fix both (CamUtils, uiArc).
+  constants; a function that is never called and uses the constants in EA's order fixes both
+  (uiArc's UIArc_OrderConstants).
 - **[verified] A string pool in `.rodata`** needs `-str reuse,readonly` on the unit (UISEvent: its
   strings sat 0x28 off, behind the switch tables in `.data`).
 
@@ -1385,7 +1386,9 @@ Which lever first, by symptom (each has its entry below):
   fake version of goballfx BFX_vRender did).
 - **[verified] A one-element local array (`f32 fR[1]`) is scalarized into a frontend temp numbered
   in order of first use**; a dead store (`fR[0] = 0`, removed) counts as a first use. That puts
-  locals among the temps: uiArc UIArc_Draw, every saved FPR EA's (98.08 -> 98.26, labelled).
+  locals among the temps (uiArc UIArc_Draw, 98.08 -> 98.26). A real array used only with constant
+  indices does the same, so try `vColor[4]` before `fR[1]`, `fG[1]`...: uiArc now has vColor[4],
+  aSinCos[2], aCornersU[4] and aCornersV[4], and an inline that clears its output array first.
 - **[verified] Inlined variables are numbered above the caller's hoisted temps**: an inlined
   function's locals get vregs above them (first declared = lowest), its parameters between the
   temps and those locals (UISApi fn_8016A030

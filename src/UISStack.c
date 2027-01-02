@@ -604,23 +604,23 @@ s8 UISStackProcess(UISInfoT* pInfo, s32* pBeginStack, UISStackInfoT* pStackState
         case UIS_ACTIVECONTROL: {
             s32 nId = *--pStackState->pStack;
             s32* pList = (s32*)*--pStackState->pStack;
-            s32* pnList;
+            UISControlListT* pNextTable;
             UISControlInfoT* pEntry;
             s32 nEntry;
 
             nEntry = *--pStackState->pStack;
-            pnList = (s32*)(*pList + (u32)pScreen->pScrData);
-            if (nEntry < pnList[0]) {
+            pNextTable = (UISControlListT*)(*pList + (u32)pScreen->pScrData);
+            if (nEntry < pNextTable->nList) {
                 // fake match: both arms of the ?: are the same address.
-                s32** pA2 = (nEntry < pnList[0]) ? &ThreadInfo.ActivateInfo.pTableEntry
-                                                 : &ThreadInfo.ActivateInfo.pTableEntry;
-                s32 nEntryOffset = pnList[nEntry + 2];
+                UISControlListT** pA2 = (nEntry < pNextTable->nList) ? &ThreadInfo.ActivateInfo.pTableEntry
+                                                                     : &ThreadInfo.ActivateInfo.pTableEntry;
+                s32 nEntryOffset = pNextTable->Offsets[nEntry];
                 pEntry = (UISControlInfoT*)((uptr)nEntryOffset + (uptr)pScreen->pScrData);
                 if (pControlInfo != pEntry || pEntry->IsEnabled == 0) {
                     ThreadInfo.ActivateInfo.iDir = nId;
                     ThreadInfo.ActivateInfo.iProcessed = 0;
                     ThreadInfo.ActivateInfo.pControlInfo = pEntry;
-                    *pA2 = pnList;
+                    *pA2 = pNextTable;
                     ThreadInfo.ActivateInfo.GroupID = pScreen->GroupID;
                     ThreadInfo.ActivateInfo.ScreenID = pScreen->ScreenID;
                     UISAddThreadAction(ThreadInfo.ActivateInfo.GroupID, ThreadInfo.ActivateInfo.ScreenID,

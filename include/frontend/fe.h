@@ -145,7 +145,7 @@ typedef struct FEVertex {
     f32 fX;                     // 0x08  position
     f32 fY;                     // 0x0C
     f32 fZ;                     // 0x10
-    u8  auColour[4];            // 0x14  red, green, blue, alpha
+    u8  vColor[4];              // 0x14  red, green, blue, alpha
 } FEVertex;
 LAYOUT_ASSERT(FEVertex, 0x18);
 

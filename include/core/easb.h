@@ -157,33 +157,42 @@ typedef struct EASBState {
 typedef struct EASBInitParams {
     char* szProductName;            // 0x00: this game's name in the Bio
     u16* szGamesPlayedType;         // 0x04: what the Bio counts this game's games in (wide text)
-    SFIOFuncTable* pCallbacks;      // 0x08: the memory-card glue (TibExt.c)
+    SFIOCallbacksT* pCallbacks;     // 0x08: the memory-card callbacks (SharedFileIOCallbacks.c)
     u32 uHeapID;                    // 0x0C
     u16 uGamesPlayedTypeLanguage;   // 0x10: the language of szGamesPlayedType, two letters
 } EASBInitParams;
 
 extern EASBState* gpEASBState;
 
-// TibExt.c: the library's memory and clock glue.
-// The library's allocator. The heap id is not used: the game's current heap
-// (Circular_GetCurrentMemType) is.
-void* TibExtMemAlloc(u32 uHeapID, u32 uSize, u32 uAlign);
-void TibExtMemFree(u32 uHeapID, void* p, u32 uSize, u32 uAlign);
-u32 TibExtCurrentTimeGet(void);     // the real-time clock, in seconds since 1970
-SFIOFuncTable* SFIO_spGetCallbacks(void);   // fills in and returns the memory-card callbacks
+// A time in seconds since 1970-01-01.
+typedef u32 EASTimeT;
 
-// TibExt.c's memory-card glue (lbl_80260D88): the callbacks it hands the shared file library,
-// then the result of the last card call.
-typedef struct TibExtCard {
-    SFIOFuncTable fn;               // 0x00: SFIO_spGetCallbacks fills these in
-    s32 nError;                     // 0x44: the last card call's error, as the file library's code
-    s32 nResult;                    // 0x48: the last call's result (a size, a count, a file)
-    char szFileName[0x44];          // 0x4C: the save file the probe found
-} TibExtCard;
-LAYOUT_ASSERT(TibExtCard, 0x90);
+// TibExt.c: the library's memory and clock. The heap id is not used: memory comes from the game's current
+// heap (Circular_GetCurrentMemType).
+void* TibExtMemAlloc(u32 uID, u32 uSize, u32 uAlign);
+void TibExtMemFree(u32 uID, void* pMem, u32 uSize, u32 uAlign);
+EASTimeT TibExtCurrentTimeGet(void);        // the console's clock
 
-extern TibExtCard* gpTibExtCard;
-extern s32 gTibExtCardErrorMap[46]; // the file library's code for each card error (by -error)
+// SharedFileIOCallbacks.c: the memory-card callbacks.
+#define SFIO_FILENAME_SIZE 64       // a file name on the card, with room to spare
+
+// The callbacks handed to the shared file library, and what the last one left for it.
+typedef struct SFIOCardState {
+    SFIOCallbacksT callbacks;       // 0x00: SFIO_spGetCallbacks fills these in
+    s32 nError;                     // 0x44: the last operation's SFIOErrorE
+    s32 nResult;                    // 0x48: the last result set (a size, a count, a file number)
+    char szFilename[SFIO_FILENAME_SIZE];    // 0x4C: the save file SFIO_vFindCallback found
+    u8 unk8C[4];
+} SFIOCardState;
+LAYOUT_ASSERT(SFIOCardState, 0x90);
+
+#define SFIO_NUM_CARD_ERRORS 46
+
+extern SFIOCardState gSFIOCard;
+extern SFIOCardState* gpSFIOCard;
+extern s32 gSFIOCardErrorMap[SFIO_NUM_CARD_ERRORS]; // the SFIOErrorE for each memory-card error, by -error
+
+SFIOCallbacksT* SFIO_spGetCallbacks(void);  // fills in and returns the callbacks
 
 // A storage operation's arguments, kept in EASBStorage.args while its steps run (EASB_StartOperation).
 typedef struct EASBStorageArgs {
@@ -214,7 +223,7 @@ extern EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1];
 
 // The storage code's state (gpEASBStorage, 0x1A8 bytes from fn_8012BD0C).
 typedef struct EASBStorage {
-    SFIOFuncTable callbacks;        // 0x000: a copy of EASBInitParams.pCallbacks
+    SFIOCallbacksT callbacks;       // 0x000: a copy of EASBInitParams.pCallbacks
     TagSession savedSession;        // 0x044: the open file's session, kept between operations
     u32 uHeapID;                    // 0x08C
     u8 bOpenedBefore;               // 0x090: the save file has been opened or created; the next open picks
@@ -284,7 +293,7 @@ u8 fn_8012C848(void);
 EASBErrorE fn_8012C854(u8* pnSlot);  // the storage code's slot number (EASB_PRODUCT_NONE: none)
 EASBErrorE fn_8012C888(u32* pOut);
 EASBErrorE fn_80128200(void* pIcon, u32 uHeapID);
-EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOFuncTable* pCallbacks);
+EASBErrorE fn_8012BD0C(u32 uHeapID, SFIOCallbacksT* pCallbacks);
 EASBErrorE fn_8012BE74(void);
 EASBErrorE fn_8012C388(EASBProcessE* peProcess, s32* pnOperation);
 EASBErrorE fn_8012C6D4(EASBTotals* pTotals, EASBProduct* pProduct, int eDevice, void* pHeader,

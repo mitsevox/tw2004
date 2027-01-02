@@ -343,8 +343,8 @@ static int GM_Earnings_CheckUnlockCourses(int nProfile, u8 bMessage) {
         }
     }
     if (gpSaveData[nProfile].nTotalCash >= gEarningsTable.aCoursePrice[21].nPrice
-        && !UserInfo_IsCourseSlot22Unlocked(nProfile)) {
-        UserInfo_UnlockCourseSlot22(nProfile);
+        && !UserInfo_IsTigersDream18Unlocked(nProfile)) {
+        UserInfo_UnlockTigersDream18(nProfile);
         GUI_QueueMessage(3, 7, 2, nProfile);
         if (gEarningsTable.aCoursePrice[21].nBio != -1) {
             EASBio_SetAccomplishment(gEarningsTable.aBio[gEarningsTable.aCoursePrice[21].nBio].szName,
@@ -1232,8 +1232,8 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     if (!gpSaveData[nProfile].bActive) return 0;
     if (!bPreview) {
         bAll = 1;
-        for (i = 0; i < 71; i++) {
-            if (!UserInfo_GetPar5EagleStat(&gpSaveData[nProfile], 0, i)) {
+        for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
+            if (!UserInfo_GetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_EAGLED, i)) {
                 bAll = 0;
             }
         }
@@ -1243,12 +1243,12 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
         gPlayers[nPlayer].nStrokes[Game_GetCurHoleNum()]
                 <= GM_GetHolePar(gpGame->nCurCourse, Game_GetCurHoleNum()) - 2) {
         nHave = 0;
-        for (i = 0; i < 71; i++) {
-            if (UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], 0, i)) {
+        for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
+            if (UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], PAR5STAT_EAGLED, i)) {
                 nHave++;
             }
         }
-        if (nHave == 70) {
+        if (nHave == SAVE_NUM_FIRST_PAR5S - 1) {
             nItem = -1;
             switch (Game_GetCourse()) {
             case COURSE_PEBBLE:
@@ -1400,7 +1400,9 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 }
                 break;
             }
-            if (nItem >= 0 && !UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], 0, nItem)) return 1;
+            if (nItem >= 0 && !UserInfo_GetPar5EagleStat(&gpSaveData[nPlayer], PAR5STAT_EAGLED, nItem)) {
+                return 1;
+            }
         }
     }
     return 0;
@@ -2497,8 +2499,8 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
                 RTClock_GetCurrentTime(&nMonth, &nDay, &nYear, &nHour, &nMinute, &nSecond, &nMsec);
                 nDate = FE_DateToInt(nMonth, nDay, nYear);
                 if (nMarked != -1) {
-                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], 0, nMarked, 1);
-                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], 1, nMarked, nDate);
+                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_EAGLED, nMarked, 1);
+                    UserInfo_SetPar5EagleStat(&gpSaveData[nProfile], PAR5STAT_DATE, nMarked, nDate);
                 }
             }
         }

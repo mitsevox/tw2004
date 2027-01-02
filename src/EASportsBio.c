@@ -40,7 +40,8 @@ s32 gEASBioSummaryCountdown = 15;
 s32 gEASBioGameDetailsCountdown = 15;
 char gszEASBioEmptyLine[4] = "";
 
-// Starts the Bio library once, under this game's name, with the memory-card glue from TibExt.c.
+// Starts the Bio library once, under this game's name, with the memory-card callbacks of
+// SharedFileIOCallbacks.c.
 void EASBio_InitOnce(void) {
     gEASBioInitParams.szProductName = lbl_80195308;
     gEASBioInitParams.szGamesPlayedType = lbl_80195324;
