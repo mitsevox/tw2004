@@ -135,7 +135,8 @@ void HwsRender_InitHole(void) {
     SKN_Init_Empty(1800);
 }
 
-// Undoes HwsRender_InitHole at the hole's end.
+// Frees the buffers at the hole's end. The round may already be on its next hole, which is then the one
+// that decides whether the grass's top texture goes.
 void HwsRender_ShutdownHole(void) {
     HwsRender_FreeVertexBuffer();
     if (HwsRender_IsGrassAllowed()) {
@@ -281,7 +282,7 @@ static void HwsRender_DrawStrip(SkinChannelRefs* pRefs) {
     u16 nMatrix;
     u32 i;
     f32 (*pMatrices)[4][4];
-    u32 uSize;
+    u32 nBytes;
     f32* pPositions;
     s8* pNormals;
     int n;
@@ -293,13 +294,13 @@ static void HwsRender_DrawStrip(SkinChannelRefs* pRefs) {
     if (gbSkinVertsPending) {
         gbSkinVertsPending = 0;
         // In whole 32-byte blocks.
-        uSize = pRefs->nVerts * (HWSRENDER_POSITION_SIZE + HWSRENDER_NORMAL_SIZE);
-        uSize += 32 - (uSize & 31);
-        if (gSkinVertBufferUsed + uSize >= gSkinVertBufferSize) {
+        nBytes = pRefs->nVerts * (HWSRENDER_POSITION_SIZE + HWSRENDER_NORMAL_SIZE);
+        nBytes += 32 - (nBytes & 31);
+        if (gSkinVertBufferUsed + nBytes >= gSkinVertBufferSize) {
             gSkinVertBufferUsed = 0;
         }
         pBuffer = (u8*)gpSkinVertBuffer + gSkinVertBufferUsed;
-        gSkinVertBufferUsed += uSize;
+        gSkinVertBufferUsed += nBytes;
         pPositions = pBuffer;
         gpSkinCurrentVerts = pBuffer;
         pPositionOut = pBuffer;
@@ -333,7 +334,7 @@ static void HwsRender_DrawStrip(SkinChannelRefs* pRefs) {
             pNormalOut[2] = 64.0f * vNormalOut.z;
             pNormalOut += 3;
         }
-        DCFlushRange(gpSkinCurrentVerts, uSize);
+        DCFlushRange(gpSkinCurrentVerts, nBytes);
         pTexCoords = pRefs->pTexCoords;
         GXInvalidateVtxCache();
         GXSetVtxAttrFmt(GX_VTXFMT1, GX_VA_POS, GX_POS_XYZ, GX_F32, 0);
