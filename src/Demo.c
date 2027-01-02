@@ -12,9 +12,9 @@
 
 // Each set-up's course, hole (from 0) and two golfers.
 static const s32 gDemoCourses[DEMO_NUM_SETUPS] = {
-    5,      // Bethpage Black
-    17,     // Emerald Dragon
-    19,     // Kapalua Plantation
+    COURSE_BETHPAGE,
+    COURSE_EMERALD_DRAGON,
+    COURSE_KAPALUA,
     COURSE_SAINTANDREWS,
 };
 static const s32 gDemoHoles[DEMO_NUM_SETUPS] = {17, 17, 17, 17};
