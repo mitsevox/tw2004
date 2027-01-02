@@ -172,12 +172,11 @@ SitDevMisc.c	done	b2feb9aa	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
 SitDevStateVector.c	done	4dbbda39	claude-review
 SitDevTrigger.c	done	71892f46	claude-review
-Skeleton.c	open		
-Skin.c	open		
+Skeleton.c	done	0560ff7b	claude-review
+Skin.c	done	2b21fda9	claude-review
 SkinBurn.c	done	d5de21af	claude-review
 SkinMorph.c	done	00674a04	claude-review
-SkinPart.c	open		
-SkinUtil.c	done	83bbdccf	claude-review
+SkinPart.c	done	0560ff7b	claude-review
 SpudUI.c	done	30432b25	claude-review
 StartupMessages.c	done	0006c90c	claude-review
 StateGolfer.c	done	2b0ee2a1	claude-review
@@ -185,7 +184,7 @@ StreamManager.c	done	7511d865	claude-review
 SunFlr.c	done	4f2a75e4	claude-review
 SunFlr_Gc.c	done	2f287aa6	claude-review
 SwapDisc.c	done	a7aa7545	claude-review
-Swing.c	open		
+Swing.c	done	62366d64	claude-review
 Target.c	done	5a27fcc3	claude-review
 TerrainGround.c	done	ff3496ef	claude-review
 TibExt.c	done	6fc1ba70	claude-review

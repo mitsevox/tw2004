@@ -245,8 +245,7 @@ void CharacterRender_PreRender(Character* pCharacter, u32 flags) {
         pClub = pCharacter->pClubSet->apSkins[pCharacter->nClubClass];
         if (pClub != NULL) {
             SKN_BuildMatrices(pClub, pCharacter->pModel,
-                              CharModel_GetBoneIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER)
-                                  - SKEL_BONE_IGDRIVER,
+                              SKEL_GetBoneIDIndex(pCharacter->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
                               SKEL_BONE_IGDRIVER, pCharacter->nView);
             SKN_SetChannelMatrices(pClub, pCharacter->nView);
         }
@@ -283,7 +282,7 @@ void CharacterRender_CloseModule(void) {
 static void CharacterRender_DrawBoneLine(Character* pChar, int nView) {
     f32* apPositions[3];
     DynRenderFill fill;
-    CharModel* pModel;
+    TSkeleton* pModel;
     int i;
 
     if (nView < 0 || nView >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {

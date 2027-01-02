@@ -93,10 +93,10 @@ order	area	file	task	scope	state
 91	Golfers	AI_Core.c	pass	the whole file	done
 92	Golfers	Expert.c	pass	the whole file	done
 93	Golfers	Replay.c	pass	the whole file	done
-94	Golfers	Swing.c	chunk 1/3	Swing_StrippedFn .. SW_UpdateVibration	open
-95	Golfers	Swing.c	chunk 2/3	SW_vStateThroughSwing .. SW_vCalculateMishitAngle	open
-96	Golfers	Swing.c	chunk 3/3	SW_fPowerAdjustForDraw .. SW_vImpactForOnline	open
-97	Golfers	Swing.c	whole-file review	the whole file	open
+94	Golfers	Swing.c	chunk 1/3	Swing_StrippedFn .. SW_UpdateVibration	done
+95	Golfers	Swing.c	chunk 2/3	SW_vStateThroughSwing .. SW_vCalculateMishitAngle	done
+96	Golfers	Swing.c	chunk 3/3	SW_fPowerAdjustForDraw .. SW_vImpactForOnline_Empty	done
+97	Golfers	Swing.c	whole-file review	the whole file	done
 98	Golfers	CaddieTips.c	pass	the whole file	done
 99	Golfers	GamePlayer.c	pass	the whole file	done
 100	Golfers	ai_brain.c	pass	the whole file	done
@@ -116,10 +116,10 @@ order	area	file	task	scope	state
 114	Characters	ska_shared.c	pass	the whole file	done
 115	Characters	DynChain.c	pass	the whole file	done
 116	Characters	hwsRender_Gc.c	pass	the whole file	done
-117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	open
-118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open
-119	Characters	Skeleton.c	whole-file review	the whole file	open
-120	Characters	skalib.c	chunk 1/3	AnimLib_FindByName .. AnimLib_DropCb	open
+117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	done
+118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	done
+119	Characters	Skeleton.c	whole-file review	the whole file	done
+120	Characters	skalib.c	chunk 1/3	SKALIB_FindClipByName .. SKALIB_DropMarkedClipsCallback	done
 121	Characters	skalib.c	chunk 2/3	AnimLib_ResolveRecord .. AnimLib_MergeOverlay	open
 122	Characters	skalib.c	chunk 3/3	AnimLib_FreeWorkCopies .. AnimLib_GetCharSlotLib	open
 123	Characters	skalib.c	whole-file review	the whole file	open
@@ -129,16 +129,15 @@ order	area	file	task	scope	state
 127	Characters	AnimStream.c	chunk 1/2	AnimStream_Init .. AnimStream_ReadPlayerClips	open
 128	Characters	AnimStream.c	chunk 2/2	AnimStream_ReadFirstClips .. SKA_UnpackSwappedName	open
 129	Characters	AnimStream.c	whole-file review	the whole file	open
-130	Characters	SkinUtil.c	pass	the whole file	done
 131	Characters	SkinBurn.c	pass	the whole file	done
 131	Boot and game flow	GoSignature.c	pass	the whole file	done
 132	Characters	AnimBlender.c	pass	the whole file	done
-133	Characters	SkinPart.c	chunk 1/2	SkinPart_ApplyBodyChoices .. SkinPart_UpdateMarks	open
-134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	open
-135	Characters	SkinPart.c	whole-file review	the whole file	open
+133	Characters	SkinPart.c	chunk 1/2	SkinPart_ApplyBodyChoices .. SkinPart_UpdateMarks	done
+134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	done
+135	Characters	SkinPart.c	whole-file review	the whole file	done
 136	Characters	char_state.c	pass	the whole file	done
 137	Characters	CharRend.c	pass	the whole file	done
-138	Characters	Skin.c	pass	the whole file	open
+138	Characters	Skin.c	pass	the whole file	done
 140	Characters	char.c	chunk 1/5	char_StrippedFn .. Character_SetPreferedPos	open
 141	Characters	char.c	chunk 2/5	fn_800187CC_Read .. Character_BeginLoadTexturesCallbackIG	open
 142	Characters	char.c	chunk 3/5	Character_EndLoadTexturesCallbackIG .. Character_UpdateClubAttachment	open

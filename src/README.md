@@ -286,8 +286,7 @@ choice, and the golfer's streamed textures and clothes.
 | skalib.c | EA | the animation library: SAL libraries and BNK clip banks in three slots, clip choice |
 | Skeleton.c | EA | the skeleton: IK chains and weights, per-bone factors |
 | CharRend.c | T6 | drawing the characters: a skin posed for the frame, its lights, its parts and its shadow *(where the file ends is unverified)* |
-| Skin.c | EA | a skinned model: made from its file, bone matrices, morph weights |
-| SkinUtil.c | ours | a skin's rest pose and default world-to-bone matrices, the body skin's morph weights from the animation, freeing a skin; the screen copy's globals *(which file holds them is unverified)* |
+| Skin.c | EA | a skinned model: made from its file, its rest pose, bone matrices and morph weights, and freeing it; the screen copy's globals *(where the file starts and ends is unverified)* |
 | AnimBlender.c | EA | blend trees (`TSKABlendData`) and the animation player (`TSKATime`) |
 | char_state.c | T6 | the golfer's animation state: clip-group blends, idle and emotion updates, queued state changes |
 | char_skin.c | T03 | in a single view, which golfer's body skin has its render data; six empty hooks *(where the file starts is unverified)* |

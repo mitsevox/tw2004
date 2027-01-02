@@ -90,7 +90,7 @@ void BreakLine_Update(int viewport) {
     fDist = LLMath_DistanceBetween3(gpBreakLine->vPin, gPlayers[PlayerID].targetPos);
     fDist *= 36.0f;     // yards to inches
     if (fDist <= 1.0f &&
-        gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e && gPlayers[PlayerID].swing.nState == SW_IDLE_SWING &&
+        gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e && gPlayers[PlayerID].swing.state == SW_IDLE_SWING &&
         gPlayers[PlayerID].targetDistance < BREAKLINE_MAX_TARGET_DISTANCE &&
         !PLR_IsAIPlayer(PlayerID) && gbBreakLineOn) {
         if (!gpBreakLine->bSkip[viewport]) {

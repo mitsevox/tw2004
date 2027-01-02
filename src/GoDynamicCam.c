@@ -1101,15 +1101,15 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         vec4flt_Copy3(footCenterPos, position);
         break;
     case CAMPOINT_GOLFER_HEAD:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
         vec4flt_Copy3(headPos, position);
         break;
     case CAMPOINT_GOLFER_CHEST:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 7, chestPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_S4, chestPos);
         vec4flt_Copy3(chestPos, position);
         break;
     case CAMPOINT_GOLFER_WAIST:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
         vec4flt_Copy3(waistPos, position);
         break;
     case CAMPOINT_BALL_SPOT:
@@ -1153,8 +1153,8 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         }
         break;
     case CAMPOINT_GOLFER_HEAD_DIR:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
-        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 10);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
+        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD);
         if (pBoneMat == NULL) {
             vec4flt_Copy3(headPos, position);
             break;
@@ -1166,8 +1166,8 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         LLMath_Add3(headPos, headDir, position);
         break;
     case CAMPOINT_GOLFER_CHEST_DIR:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 7, chestPos);
-        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 7);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_S4, chestPos);
+        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_S4);
         if (pBoneMat == NULL) {
             vec4flt_Copy3(chestPos, position);
             break;
@@ -1179,8 +1179,8 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         LLMath_Add3(chestPos, chestDir, position);
         break;
     case CAMPOINT_GOLFER_WAIST_DIR:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
-        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 1);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
+        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT);
         if (pBoneMat == NULL) {
             vec4flt_Copy3(waistPos, position);
             break;
@@ -1195,9 +1195,9 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         if (otherTracking != CAMPOINT_GOLFER_AXIS_X && otherTracking != CAMPOINT_GOLFER_AXIS_Z) {
             DynamicCam_GetLocation(otherTracking, ePlayerID, originPos, settings, link, lookAt, origCamPos);
         } else {
-            Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0, originPos);
+            Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ORIGIN, originPos);
         }
-        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 0);
+        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ORIGIN);
         if (pBoneMat == NULL) {
             vec4flt_Copy3(originPos, position);
             break;
@@ -1212,9 +1212,9 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         if (otherTracking != CAMPOINT_GOLFER_AXIS_X && otherTracking != CAMPOINT_GOLFER_AXIS_Z) {
             DynamicCam_GetLocation(otherTracking, ePlayerID, originPos, settings, link, lookAt, origCamPos);
         } else {
-            Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0, originPos);
+            Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ORIGIN, originPos);
         }
-        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, 0);
+        pBoneMat = Character_GetBoneMatrix(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ORIGIN);
         if (pBoneMat == NULL) {
             vec4flt_Copy3(originPos, position);
             break;
@@ -1829,11 +1829,11 @@ static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* se
         position[1] = footCenterPos[1];
         break;
     case CAMHEIGHT_GOLFER_WAIST:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 1, waistPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_ROOT, waistPos);
         position[1] = waistPos[1];
         break;
     case CAMHEIGHT_GOLFER_HEAD:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 10, headPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_HEAD, headPos);
         position[1] = headPos[1];
         break;
     case CAMHEIGHT_ORIG_HEIGHT:

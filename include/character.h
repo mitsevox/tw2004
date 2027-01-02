@@ -6,68 +6,73 @@
 
 #include "engine.h"
 
-typedef struct AnimLib AnimLib;         // skalib.c
+typedef struct TSKALibrary TSKALibrary;     // skalib.c
 
 // skalib.c: the clips for an animation group, style, club class and key (AnimStream.c calls it too).
-void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
+void** AnimLib_Find(TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
                     u32* pFlags, u32** ppUsed, s32* pFirst);
 // What it sets in *pFlags when the clips it finds are a fallback.
 #define ANIMLIB_NO_CLIPS      0x1       // none for the group, style or club class
 #define ANIMLIB_NO_KEY_CLIPS  0x2       // none for the key
 
 // A link of an IK chain: one bone.
-typedef struct IKLink {
-    u8   uFlags;                // 0x00  bit 1: qKeptRot and vKeptOffset are set (SKEL_InitIKChain)
-    u8   nBone;                 // 0x01  the model's bone index (CharModel_GetBoneIndexMapped)
+typedef struct TIKBone {
+    u8   uFlags;                // 0x00  TIKBONE_KEPT
+    u8   nBone;                 // 0x01  the model's bone index (SKEL_GetBoneIDSwapIfLefty)
     u8   unk2[2];
     f32  fTurnShare;            // 0x04  the share of each turn toward the target it takes
-                                //       (SKEL_ItterateIKChain); only links above 0 turn and are
-                                //       posed (SKEL_SetIKChainRotations, SKEL_ResetIKChain)
+                                //       (SKEL_ItterateIKChain); a link at 0 never turns, and gets no IK
+                                //       rotation (SKEL_InitIKChain, SKEL_SetIKChainRotations)
     s32  nLockedAxis;           // 0x08  an axis (0-2) its turns never go about, -1 none
     f32  fUnread1;              // 0x0C  } copied from the chain's setup; not read
     f32  fUnread2;              // 0x10  }
-    s8   nPrev;                 // 0x14  the link before it in the chain, -1 for the first (every
-    u8   unk15[3];              //       access is a byte: SKEL_TransformIKChain, SKEL_CreateIKChain)
+    s8   nPrev;                 // 0x14  the link before it in the chain, -1 for the first
+    u8   unk15[3];
     f32  qRot[4];               // 0x18  from the link before it (quaternion)
     f32  vOffset[4];            // 0x28  from the link before it
-    f32  qKeptRot[4];           // 0x38  } its rotation and offset kept with uFlags bit 1:
+    f32  qKeptRot[4];           // 0x38  } with TIKBONE_KEPT, its qRot and vOffset from the chain's set-up:
     f32  vKeptOffset[4];        // 0x48  }   SKEL_TransformIKChainFromBones poses it from these
-    f32  vTurn[3];              // 0x58  the turn added up by SKEL_ItterateIKChain, as a vector (axis * angle)
-    u8   unk64[0x78 - 0x64];
-} IKLink;
-LAYOUT_ASSERT(IKLink, 0x78);
+    f32  vTurn[4];              // 0x58  the turn added up by SKEL_ItterateIKChain, as a vector (axis * angle)
+    u8   unk68[0x78 - 0x68];
+} TIKBone;
+LAYOUT_ASSERT(TIKBone, 0x78);
 
-// An IK chain of a skeleton (Skeleton.pChains).
-typedef struct IKChain {
+// TIKBone.uFlags bit.
+#define TIKBONE_KEPT  0x1       // its bone hangs from one before the chain's first (a club on the model's
+                                // first bone): its place on the link before it is kept
+                                // (SKEL_InitIKChain)
+
+// An IK chain of a skeleton (TIKSkeleton.pChains).
+typedef struct TIKChain {
     s8   nLinks;                // 0x00
     u8   unk1[3];
-    IKLink* pLinks;             // 0x04
+    TIKBone* pLinks;            // 0x04
     f32  vEnd[4];               // 0x08  its last link's position
     s32  nMaxIterations;        // 0x18  } SKEL_SolveIKChain: at most this many iterations,
     f32  fTolerance;            // 0x1C  }   stopping once the miss is below this
-} IKChain;
-LAYOUT_ASSERT(IKChain, 0x20);
+} TIKChain;
+LAYOUT_ASSERT(TIKChain, 0x20);
 
-// An IK link's setup: what SKEL_CreateIKChain copies into an IKLink.
-typedef struct IKLinkDef {
-    s32  nBone;                 // 0x00  a bone id (CharModel_GetBoneIndexMapped gives its index)
-    f32  fTurnShare;            // 0x04  } copied to the IKLink's fields of the same names
+// An IK link's setup: what SKEL_CreateIKChain copies into a TIKBone.
+typedef struct TIKLinkParams {
+    s32  nBone;                 // 0x00  a bone id (SKEL_GetBoneIDSwapIfLefty gives its index)
+    f32  fTurnShare;            // 0x04  } copied to the TIKBone's fields of the same names
     s32  nLockedAxis;           // 0x08  }
     f32  fUnread1;              // 0x0C  }
     f32  fUnread2;              // 0x10  }
-} IKLinkDef;
-LAYOUT_ASSERT(IKLinkDef, 0x14);
+} TIKLinkParams;
+LAYOUT_ASSERT(TIKLinkParams, 0x14);
 
-// An IK chain's setup: what SKEL_CreateIKChain builds an IKChain from.
-typedef struct IKChainDef {
-    IKLinkDef* pLinks;          // 0x00
+// An IK chain's setup: what SKEL_CreateIKChain builds a TIKChain from.
+typedef struct TIKChainParams {
+    TIKLinkParams* pLinks;      // 0x00
     s32  nLinks;                // 0x04
-    s32  nMaxIterations;        // 0x08  } IKChain's nMaxIterations and fTolerance
+    s32  nMaxIterations;        // 0x08  } TIKChain's nMaxIterations and fTolerance
     f32  fTolerance;            // 0x0C  }
-} IKChainDef;
-LAYOUT_ASSERT(IKChainDef, 0x10);
+} TIKChainParams;
+LAYOUT_ASSERT(TIKChainParams, 0x10);
 
-// A bone's pose in a model (CharModel.pPoses, SkinModel.pPoses).
+// A bone's pose in a model (TSkeleton.pPoses, SkinModel.pPoses).
 typedef struct BonePose {
     f32  qRot[4];               // 0x00  its rotation (quaternion)
     f32  vPos[4];               // 0x10  its position (SKEL_TranslateIKChainY moves its y)
@@ -104,15 +109,16 @@ typedef struct SkelPose1 {
 } SkelPose1;
 LAYOUT_ASSERT(SkelPose1, 0x114C);
 
-void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c: blends two poses' channels
+void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c
 
-// A character's skeleton data (CharModel.pSkel; the SKEL_ functions take it): its IK chains and how
-// strongly their solution is applied (the IK weight, 0..1).
-typedef struct Skeleton {
+// A golfer's swing IK (TSkeleton.pIKSkeleton): its two chains, the first from the root up the spine and
+// right arm to the club head, the second the left arm, and how strongly their solution is applied (the
+// IK weight, 0..1).
+typedef struct TIKSkeleton {
     s32  nUnread;               // 0x0000  set to 0 by SKEL_CreateIKSkeleton; not read
     s32  nChains;               // 0x0004
-    IKChainDef* pDefs;          // 0x0008  the chains' setups (CharModelDefs.pDefs)
-    IKChain* pChains;           // 0x000C
+    TIKChainParams* pUnreadChainParams; // 0x0008  the chains' setups (TIKInit.pChainParams)
+    TIKChain* pChains;          // 0x000C
     u32  aIKBones[4];           // 0x0010  a bit per bone (128) the IK turns (SKEL_InitIKChain sets
                                 //         them, SKEL_ResetIKChain clears them)
     f32  (*pIKRots)[4];         // 0x0020  the IK rotation (quaternion) per bone
@@ -130,11 +136,11 @@ typedef struct Skeleton {
                                 //         SKEL_SaveLeftHandGrip)
     f32  vLeftHandFromGrip[4];  // 0x108C  and its place on the grip, turned by the grip's rotation: the IK
                                 //         target of the second chain (SKEL_PostTransformIKSkeleton)
-    f32  fHipRaiseMax;          // 0x109C  } how far the hips may go up and down (0.025, 0.15 from
-    f32  fHipLowerMax;          // 0x10A0  }   SKEL_InitIKSkeleton; SKEL_AdjustHipHeight)
+    f32  fHipRaiseMax;          // 0x109C  } how far the hips may go up and down
+    f32  fHipLowerMax;          // 0x10A0  }   (SKEL_AdjustHipHeight)
     f32  vHipOffset[4];         // 0x10A4  the hips' offset (y only; SKEL_AdjustHipHeight)
-    f32  vHipOffsetWeighted[4]; // 0x10B4  vHipOffset scaled by the IK weight (added to bone 1's
-                                //         position)
+    f32  vHipOffsetWeighted[4]; // 0x10B4  vHipOffset scaled by the IK weight (added to the root
+                                //         bone's position)
     f32  fHipOffsetWeight;      // 0x10C4  the IK weight; at 0 SKEL_TransformBones leaves the hips where they
                                 //         are
     f32  fRootLinkHeight;       // 0x10C8  } set up by SKEL_InitIKSkeleton: the first link's offset
@@ -147,27 +153,27 @@ typedef struct Skeleton {
                                 //         SKEL_PostTransformIKSkeleton counts down)
     f32  aLegBendAxes[2][4];    // 0x10E8  per leg, the last good one, for when the new one can't be worked
                                 //         out (Character_IKLegToGround)
-    u8   aUnreadArmBones[4];    // 0x1108  the indexes of bones 0x24, 0x25, 0x11 and 0x12
-                                //         (SKEL_CreateIKSkeleton); not read
+    u8   aUnreadArmBones[4];    // 0x1108  the indexes of the left shoulder and upper arm, then the
+                                //         right ones (SKEL_CreateIKSkeleton)
     u8   unk110C[0x112C - 0x110C];
-    s32  nIKClubClass;          // 0x112C  } the character's club class and clip key the IK was
-    s32  nIKClipKey;            // 0x1130  }   set up for (Character_SetupForShot; -1 at first);
-                                //         not read
-} Skeleton;
+    s32  nUnreadClubClass;      // 0x112C  } the character's club class and clip key the IK was
+    s32  nUnreadClipKey;        // 0x1130  }   set up for (Character_SetupForShot; -1 at first)
+} TIKSkeleton;
+LAYOUT_ASSERT(TIKSkeleton, 0x1134);
 
-// A bone of a character's model (CharModel.pBones).
-typedef struct Bone {
-    u64  uId;                   // 0x00  SKEL_GetBoneIDFromNameID finds a bone by it
+// A bone of a character's model (TSkeleton.pBones).
+typedef struct TBone {
+    u64  uId;                   // 0x00  its name's 8 bytes (SKEL_GetBoneIDFromNameID finds a bone by it)
     s8   nParent;               // 0x08  its parent bone (DynChain_Create walks a chain down by it)
     u8   unk9[3];
     f32  qLocalRot[4];          // 0x0C  relative to its parent (quaternion)
-    f32  vLocalPos[4];          // 0x1C  relative to its parent; the root bone's is the character's position
-                                //       (Character_SetPosition)
+    f32  vLocalPos[4];          // 0x1C  relative to its parent; the first bone's (SKEL_BONE_ORIGIN) is the
+                                //       character's position (Character_SetPosition)
     u8   unk2C[0x30 - 0x2C];
-} Bone;
-LAYOUT_ASSERT(Bone, 0x30);
+} TBone;
+LAYOUT_ASSERT(TBone, 0x30);
 
-// A model's trouser chains, three to a leg, by the side of the leg they hang on: CharModel.apPantChains'
+// A model's trouser chains, three to a leg, by the side of the leg they hang on: TSkeleton.apPantChains'
 // order, and DynChain.nIndex.
 typedef enum DynChainPant {
     DYNCHAIN_PANT_RIGHT_BACK,
@@ -183,13 +189,13 @@ typedef enum DynChainPant {
 #define DYNCHAIN_FIRST_LEFT_SLEEVE  3
 
 #define SKEL_NUM_BONE_IDS  0x59     // the entries of gSkelBoneNames before its NULL
-#define SKEL_NO_BONE       0xFF     // the index CharModel_GetBoneIndex gives for a bone the model lacks
+#define SKEL_NO_BONE       0xFF     // the index SKEL_GetBoneIDIndex gives for a bone the model lacks
 
 // A character's model: its bones.
-typedef struct CharModel {
+typedef struct TSkeleton {
     s32       nBones;           // 0x000
-    Bone*     pBones;           // 0x004
-    f32     (*pMatrices)[4][4]; // 0x008  one per bone (CharModel_GetBoneIndex gives a bone's index); row 3 is its
+    TBone*    pBones;           // 0x004
+    f32     (*pMatrices)[4][4]; // 0x008  one per bone (SKEL_GetBoneIDIndex gives a bone's index); row 3 is its
                                 //        position
     f32       fLeftFootLen;     // 0x00C  } lengths Character_UpdateTestPoints sets points 0-3 out
     f32       fRightFootLen;    // 0x010  }   by along the leg bones' axes when the skin has no
@@ -198,11 +204,11 @@ typedef struct CharModel {
                                  //        }   rotation only where the first is set and its
     u32       aPosUpdateBits[4]; // 0x024  }   position only where the second is, then sets them all
     BonePose* pPoses;           // 0x034  one per bone; freed with the model
-    Skeleton* pSkel;            // 0x038
-    u8        aBone[SKEL_NUM_BONE_IDS];   // 0x03C  each bone id's index
-                                //        (CharModel_GetBoneIndex), or SKEL_NO_BONE;
+    TIKSkeleton* pIKSkeleton;   // 0x038
+    u8        aBoneIndex[SKEL_NUM_BONE_IDS]; // 0x03C  each bone id's index
+                                //        (SKEL_GetBoneIDIndex), or SKEL_NO_BONE;
                                 //        SKEL_GenerateBoneLookupTable fills it in by name
-    u8        aBone2[SKEL_NUM_BONE_IDS];  // 0x095  by bone index, the index CharModel_GetBoneIndexMapped
+    u8        aSwapIndex[SKEL_NUM_BONE_IDS]; // 0x095  by bone index, the index SKEL_GetBoneIDSwapIfLefty
                                 //        gives while bLeftHanded is set
                                 //        (SKEL_GenerateLeftHandedTable: itself, or the other bone
                                 //        of a pair)
@@ -223,13 +229,14 @@ typedef struct CharModel {
                                 //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
     f32       qLeftShoulderRest[4]; // 0x750  }
-    void*     pSkinPoses;       // 0x760  the skin's bone poses, only tested: SKEL_UpdateSkinningMatrix does
+    BonePose* pSkinPoses;       // 0x760  the skin's bone poses, only tested: SKEL_UpdateSkinningMatrix does
                                 //        nothing unless this and the next two are set
     f32     (*pWorld2Bone)[4][4]; // 0x764  the default world-to-bone matrices
     f32     (*pSkinMatrices)[4][4]; // 0x768  a matrix per bone, made from pWorld2Bone
                                     //        (SKEL_UpdateSkinningMatrix)
-    s32       nSkinMatrices;    // 0x76C
-} CharModel;
+    s32       nSkinMatrices;    // 0x76C  the matrices in pSkinMatrices
+} TSkeleton;
+LAYOUT_ASSERT(TSkeleton, 0x770);
 
 // ---- bones that swing on their own (DynChain.c) ----------------------------------------------
 
@@ -330,34 +337,67 @@ LAYOUT_ASSERT(DynChainVars_t, 0xC0);
 void  DynChain_Init(void);
 void  DynChain_InitIG_Empty(void);
 void  DynChain_Shutdown(void);
-DynChain* DynChain_Create(CharModel* pModel, int nBone, s32 nType, s32 nIndex);
+DynChain* DynChain_Create(TSkeleton* pModel, int nBone, s32 nType, s32 nIndex);
 void  DynChain_Destroy(DynChain* pChain);
-void  DynChain_Reset(DynChain* pChain, CharModel* pModel);
-void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
+void  DynChain_Reset(DynChain* pChain, TSkeleton* pModel);
+void  DynChain_Update(TSkeleton* pModel, DynChain* pChain, f32 fDelta);
 
 // The bone names, by bone id (the first is empty, and a NULL follows the last);
-// SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
-// rwrst (the right wrist), 0x36 rhip, 0x38 rknee, SKEL_BONE_RANKL, 0x3A rtoe, 0x44-0x48 the left leg's
-// (lhip, lthitwst, lknee, SKEL_BONE_LANKL, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
-// SKEL_BONE_GBALL1. The model loader (SKEL_LoadFromMem) copies the first 8 bytes of SKEL_BONE_GBALL1's
-// name into each bone it adds as the bone's uId.
+// SKEL_GenerateBoneLookupTable finds the model's bones by them. The model loader (SKEL_LoadFromMem) copies
+// the first 8 bytes of SKEL_BONE_GBALL1's name into each bone it adds as the bone's uId.
 extern char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1];
-// Bone ids: indexes into gSkelBoneNames, named for their entry.
-typedef enum SkelBoneId {
-    SKEL_BONE_TAIL1 = 0xB,        // "tail1": a ponytail's first bone
-    SKEL_BONE_RBICTWST = 0x12,    // "rbictwst": the right upper arm
-    SKEL_BONE_LBICTWST = 0x25,    // "lbictwst": the left one
-    SKEL_BONE_RANKL = 0x39,       // "rankl": the right ankle
-    SKEL_BONE_LANKL = 0x47,       // "lankl": the left one
-    SKEL_BONE_IGDRIVER = 0x52,    // "IGdriver": the club bone, gripped; a club skin's bones start at it
-    SKEL_BONE_GBALL1 = 0x54,      // "GBall1": the ball in the golfer's hand
-    SKEL_BONE_RBOOB = 0x57,       // "rboob"
-    SKEL_BONE_LBOOB = 0x58        // "lboob"
-} SkelBoneId;
+// Bone ids: indexes into gSkelBoneNames, named for their entry. R and L are the golfer's right and left.
+typedef enum ReferencedBoneID {
+    SKEL_BONE_ORIGIN = 0,       // the model's first bone: where the character stands and faces
+    SKEL_BONE_ROOT = 0x1,       // the hips
+    // the center of gravity, the waist and the spine
+    SKEL_BONE_CTRGRAV = 0x2, SKEL_BONE_WAIST, SKEL_BONE_S1, SKEL_BONE_S2, SKEL_BONE_S3,
+    SKEL_BONE_S4, SKEL_BONE_S5,
+    SKEL_BONE_NECK = 0x9, SKEL_BONE_HEAD,
+    // a ponytail, from its top
+    SKEL_BONE_TAIL1 = 0xB, SKEL_BONE_TAIL2, SKEL_BONE_TAIL3, SKEL_BONE_TAIL4,
+    SKEL_BONE_SKULL = 0xF,
+    // the right arm: collarbone, shoulder, upper arm, elbow, forearm, wrist
+    SKEL_BONE_RCOLR = 0x10, SKEL_BONE_RSHLD, SKEL_BONE_RBICTWST,
+    SKEL_BONE_RELB, SKEL_BONE_R4RM, SKEL_BONE_RWRST,
+    // its other fingers, index finger and thumb
+    SKEL_BONE_RF1 = 0x16, SKEL_BONE_RF2, SKEL_BONE_RF3,
+    SKEL_BONE_RI1, SKEL_BONE_RI2, SKEL_BONE_RI3,
+    SKEL_BONE_RT1, SKEL_BONE_RT2, SKEL_BONE_RT3,
+    // its sleeve
+    SKEL_BONE_RSLVBJNT = 0x1F, SKEL_BONE_RSLVFJNT, SKEL_BONE_RSLVHJNT,
+    SKEL_BONE_RSHLDDEF = 0x22,  // its half joint (SKEL_SetHalfJoint)
+    // the left arm, the same way
+    SKEL_BONE_LCOLR = 0x23, SKEL_BONE_LSHLD, SKEL_BONE_LBICTWST,
+    SKEL_BONE_LELB, SKEL_BONE_L4RM, SKEL_BONE_LWRST,
+    SKEL_BONE_LF1 = 0x29, SKEL_BONE_LF2, SKEL_BONE_LF3,
+    SKEL_BONE_LI1, SKEL_BONE_LI2, SKEL_BONE_LI3,
+    SKEL_BONE_LT1, SKEL_BONE_LT2, SKEL_BONE_LT3,
+    SKEL_BONE_LSLVBJNT = 0x32, SKEL_BONE_LSLVFJNT, SKEL_BONE_LSLVHJNT, SKEL_BONE_LSHLDDEF,
+    // the right leg: hip, thigh, knee, ankle, toe
+    SKEL_BONE_RHIP = 0x36, SKEL_BONE_RTHITWST, SKEL_BONE_RKNEE, SKEL_BONE_RANKL, SKEL_BONE_RTOE,
+    // its trouser leg: outside, back and front
+    SKEL_BONE_ROPNT1 = 0x3B, SKEL_BONE_ROPNT2, SKEL_BONE_ROPNT3,
+    SKEL_BONE_RBPNT1, SKEL_BONE_RBPNT2, SKEL_BONE_RBPNT3,
+    SKEL_BONE_RFPNT1, SKEL_BONE_RFPNT2, SKEL_BONE_RFPNT3,
+    // the left leg, the same way
+    SKEL_BONE_LHIP = 0x44, SKEL_BONE_LTHITWST, SKEL_BONE_LKNEE, SKEL_BONE_LANKL, SKEL_BONE_LTOE,
+    SKEL_BONE_LOPNT1 = 0x49, SKEL_BONE_LOPNT2, SKEL_BONE_LOPNT3,
+    SKEL_BONE_LBPNT1, SKEL_BONE_LBPNT2, SKEL_BONE_LBPNT3,
+    SKEL_BONE_LFPNT1, SKEL_BONE_LFPNT2, SKEL_BONE_LFPNT3,
+    SKEL_BONE_IGDRIVER = 0x52,  // the club bone, gripped; a club skin's bones start at it
+    SKEL_BONE_CLUBHEAD = 0x53,  // its club head
+    SKEL_BONE_GBALL1 = 0x54,    // the ball in the golfer's hand
+    SKEL_BONE_TAIL5 = 0x55, SKEL_BONE_TAIL6,
+    // the chest
+    SKEL_BONE_RBOOB = 0x57, SKEL_BONE_LBOOB
+} ReferencedBoneID;
 // Skeleton.c: the names of the club models' bones ("IGDriver", "IGputter", "IGiron3", "IGiron7",
-// "IGwedge"); SKEL_GenerateBoneLookupTable gives a model bone with one of them SKEL_BONE_IGDRIVER's index.
-extern char* gSkelClubBoneNames[5];
-extern struct Character* gSkelIKCharacter;   // Skeleton.c: the character SKEL_AdjustHipPosition moves with its root
+// "IGwedge"); SKEL_GenerateBoneLookupTable makes the first bone with one of them, of those no bone id
+// matches, the model's SKEL_BONE_IGDRIVER.
+#define SKEL_NUM_CLUB_BONE_NAMES  5
+extern char* gSkelClubBoneNames[SKEL_NUM_CLUB_BONE_NAMES];
+extern struct Character* gSkelIKCharacter;  // Skeleton.c: the character the IK was last set up for
 extern u8 gSkelPantBones[DYNCHAIN_NUM_PANTS];       // Skeleton.c: the top bone's id of each trouser chain
 extern u8 gSkelSleeveBones[DYNCHAIN_NUM_SLEEVES];   // Skeleton.c: and of each sleeve chain
 
@@ -428,7 +468,7 @@ LAYOUT_ASSERT(TSkeletonAnimation, 0x100);
 // TSkeletonAnimation.uFlags bits.
 #define SKA_HAS_SWING_PROFILE  2        // a swing profile follows its tags
 #define SKA_IN_ARAM            4        // its frames, ranges and keys are in ARAM
-#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from the root
+#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from SKEL_BONE_ORIGIN
                                         // (Character_UpdateClubAttachment)
 
 // Which angles a bone's frames hold, for the two bits a bone has in p8BitAxes and p16BitAxes.
@@ -473,7 +513,7 @@ void SKALIB_InitModule(void);                 // skalib.c
 void SKALIB_CloseModule(void);             // skalib.c
 void MtaLib_InitModule(void);                 // mtalib.c
 void AnimBlender_InitModule(void);            // AnimBlender.c
-void AnimLib_Free(AnimLib* pLib);       // skalib.c
+void SKALIB_FreeLibrary(TSKALibrary* pLib);  // skalib.c
 void ClipBank_Release(int nSlot);       // skalib.c
 void MtaLib_CloseModule(void);                 // mtalib.c
 void AnimBlender_CloseModule(void);           // AnimBlender.c
@@ -494,7 +534,7 @@ int  MtaLib_ApplyToPose(struct Character* pChar, struct MtaLib* pLib, SkelPose1*
 #define SKABLENDER_NUM_CHILDREN  2
 
 // The function a blender blends its children's poses into its own with (SKABlender_BlendLinear).
-typedef void (*SKABlendFn)(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+typedef void (*SKABlendFn)(TSKABlendData* pNode, TSkeleton* pModel, f32 fTime);
 
 // A node of a blend tree: what a character's skeleton, or its face, is playing and how the animations are
 // blended. The root is always a blender (Character.blend and morphBlend). Its pool gives a node only the
@@ -556,9 +596,9 @@ void SKABlender_AddBlenderData(struct Character* pChar, TSKABlendData* pNew, TSK
                                TSKABlendInfo* pInfo, SKABlendFn pfnBlend, int bFreeASAP);
 void SKAChannel_SetChannel(TSKABlendData* pNode, TSKABlendData* pNew, void* pAnim, f32 fWeight);
 void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeight);
-void SKABlender_Update(struct Character* pChar, TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+void SKABlender_Update(struct Character* pChar, TSKABlendData* pNode, TSkeleton* pModel, f32 fTime);
 f32  SKABlender_GetEndTime(TSKABlendData* pNode);
-void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+void SKABlender_BlendLinear(TSKABlendData* pNode, TSkeleton* pModel, f32 fTime);
 f32  SKABlender_GetTagTime(TSKABlendData* pNode, u64 tag);         // a tag's time in its clip, 0 none
 void SKABlender_ClampT1(TSKABlendData* pNode, struct TSKATime* pTime, f32 fTime);   // ends a tree early
 u8   SKABlender_IsNotSingleSKA(TSKABlendData* pNode);               // it does not play exactly one animation
@@ -612,6 +652,7 @@ typedef struct TSKATag {
 LAYOUT_ASSERT(TSKATag, 0x10);
 
 #define CHARACTER_NUM_EXPANDED_FRAMES  4
+#define CHARACTER_NUM_TEST_POINTS      5      // Character.aTestPoints
 
 // A frame of a clip, decoded into a rotation (quaternion) for each bone the clip turns. Each character
 // keeps the last few it was posed from (Character.aExpandedFrames).
@@ -685,21 +726,17 @@ void SKATime_SetTime(TSKATime* pTime, f32 fTime);               // fTime may be 
 void SKATime_SetTimeScale(TSKATime* pTime, f32 fTimeScale);     // char.c
 
 // What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
-// gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their
-// count.
-typedef struct CharModelDefs {
-    IKChainDef* pDefs;          // 0x0  (SKEL_CreateIKSkeleton builds a chain from each)
-    s32   nDefs;                // 0x4
-} CharModelDefs;
+// gIKInit, or gIKInitSplit in split screen.
+typedef struct TIKInit {
+    TIKChainParams* pChainParams;   // 0x0  one per chain (SKEL_CreateIKSkeleton)
+    s32   nChains;              // 0x4
+} TIKInit;
+LAYOUT_ASSERT(TIKInit, 0x8);
 
-extern CharModelDefs gCharModelDefs;
-extern CharModelDefs gCharModelDefsSplit;
-extern IKChainDef gIKChainDefs[2];   // gCharModelDefs's chains
-extern IKChainDef gIKChainDefsSplit[2];   // gCharModelDefsSplit's chains
-
-// Per club class, an offset (x, y, z) Character_SetupForShot places the golfer by (0x4C bytes: one more
-// float follows the six).
-extern f32 gClubStanceOffsets[6][3];
+extern TIKInit gIKInit;
+extern TIKInit gIKInitSplit;
+extern TIKChainParams gIKChainParams[2];       // gIKInit's chains
+extern TIKChainParams gIKChainParamsSplit[2];  // gIKInitSplit's chains
 
 // The kinds of club (Character.nClubClass): each has its own clips and its own club model.
 typedef enum ClubClass {
@@ -708,8 +745,13 @@ typedef enum ClubClass {
     CLUBCLASS_PUTTER = 2,
     CLUBCLASS_IRON_3 = 3,
     CLUBCLASS_IRON_7 = 4,
-    CLUBCLASS_WEDGE = 5
+    CLUBCLASS_WEDGE = 5,
+    CLUBCLASS_NUM = 6
 } ClubClass;
+
+// Per club class, an offset (x, y, z) Character_SetupForShot places the golfer by (0x4C bytes: one more
+// float follows the six).
+extern f32 gClubStanceOffsets[CLUBCLASS_NUM][3];
 
 // The body states (Character.nTargetState, nCurState): what the golfer is doing, each playing one
 // clip group or more (CharacterState_UpdateSKAState).
@@ -731,7 +773,7 @@ typedef enum CharacterAnimStateE {
     CHARANIM_WATCH_BALL = 14        // watching the ball fly, then CHARANIM_HOLD_END
 } CharacterAnimStateE;
 
-// The clip groups of the animation library (AnimLib.groups) that the body states play.
+// The clip groups of the animation library (TSKALibrary.aGroups) that the body states play.
 typedef enum eIGSkaStates {
     IGSKA_SWING = 0,
     IGSKA_PRESHOT = 1,
@@ -747,13 +789,16 @@ typedef enum eIGSkaStates {
     IGSKA_WATCH_BALL = 11,
     IGSKA_DROP_BALL = 14,
     IGSKA_TEE_PRESHOT = 16,         // a second pre-shot routine, on the tee only
-    IGSKA_SUPER_SWING = 18          // the replay's special swing (GolfCamera_ChooseSuperSwing)
+    IGSKA_SUPER_SWING = 18,         // the replay's special swing (GolfCamera_ChooseSuperSwing)
+    IGSKA_CUSTOM_ANIMS = 20,        // a pool: the clips a created golfer's custom animations are taken from
+                                    // (AnimLib_SetLeafClipsByName)
+    IGSKA_NUM = 21
 } eIGSkaStates;
 
-// A golfer's emotion (Character.nEmotion): the animation library keeps clips for each, its styles.
+// A golfer's emotion (Character.nEmotion): the animation library keeps clips for each.
 typedef enum eSkaEmotionState {
     SKAEMOTION_NONE = -1,           // no clip starts; nothing sets it
-    SKAEMOTION_NEUTRAL = 0,         // used where a style has no clips of its own
+    SKAEMOTION_NEUTRAL = 0,         // used where an emotion has no clips of its own
     SKAEMOTION_VERY_BAD = 1,
     SKAEMOTION_BAD = 2,
     SKAEMOTION_BAD_2 = 3,
@@ -802,8 +847,7 @@ typedef struct Character {
     u32   uCharFlags;           // 0x010  CHARACTER_*; also 4 / 8 / 0x200 / 0x10000 shot set-up
                                 //        requests (Character_SetupForShot), 0x400 a flag
                                 //        of its CHR object, 0x1000 cleared each frame
-                                //        (Character_PreRenderAll), 0x4000 the club hangs from the
-                                //        root (Character_UpdateClubAttachment)
+                                //        (Character_PreRenderAll)
     f32   fNearestCamDist;      // 0x014  the nearest the root has come to the camera
                                 //        (Character_ClipTest); set to 2^30 (never) by
                                 //        Character_UpdateAnimation; for a character that is not a
@@ -822,7 +866,7 @@ typedef struct Character {
     s32   nMorphCurState;       // 0x030  }   (CharMorphState)
     s32   nSlot;                // 0x034  the animation slot it uses (skalib); the CrAP camera's shot names
                                 //        get an 'f' in front when it is 1
-    CharModel* pModel;          // 0x038
+    TSkeleton* pModel;          // 0x038
     struct Skin* pSkin;         // 0x03C  its body's skin (Skin.c), the first of apSkins
     s32   nCourseLights;        // 0x040  entries in pCourseLights
     struct LightParams* pCourseLights; // 0x044  its light settings, by course, then LIGHTPARAMS_*
@@ -850,7 +894,8 @@ typedef struct Character {
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
     void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
     void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)
-    struct Skin* apSkins[7];    // 0x0C0  its skins: the body's, then its attachments' (Character_GolferStreamCallbackIG)
+    struct Skin* apSkins[1 + CLUBCLASS_NUM];    // 0x0C0  its skins: the body's, then its clubs'
+                                //        (Character_GolferStreamCallbackIG)
     s32   nSkins;               // 0x0DC
     u8    bTexLoaded;           // 0x0E0  its textures are in: set by Character_EndLoadTexturesCallbackIG,
                                 //        cleared by CharacterTex_ReleasePoolEntries
@@ -859,7 +904,7 @@ typedef struct Character {
     TSKATime anim;              // 0x164  plays its skeleton's blend tree (blend)
     TSKATime morphAnim;         // 0x29C  plays its face's (morphBlend)
     s32   nUnreadLibOffset;     // 0x3D4  the bytes of its CHR object before the animation library; not read
-    AnimLib* pLib;              // 0x3D8  its animation library
+    TSKALibrary* pLib;          // 0x3D8  its animation library
     struct ClipRecord* pRecords;    // 0x3DC  records for its merged library (skalib)
     TSKABlendData morphBlend;   // 0x3E0  the root of morphAnim's blend tree
     TSKABlendData blend;        // 0x40C  the root of its blend tree
@@ -900,12 +945,13 @@ typedef struct Character {
     s32   bPosed;               // 0x1698  1 once CharacterRender_PreRender has posed its skins (stays 0
                                 //        for CHARACTER_NO_PLAYER); cleared when an update is skipped
     s32   nClubClass;           // 0x169C  the club class for clip lookups (Char_SetClip; 1 looks up as 0)
-    s32   nClubHeadBone;        // 0x16A0  bone 0x53's index: the club head (the swing trail's end)
+    s32   nClubHeadBone;        // 0x16A0  SKEL_BONE_CLUBHEAD's index (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
-    s32   nWristBone;           // 0x16A8  bone 0x15's index, the right wrist (CharModel_GetBoneIndexMapped):
-                                //         the grip bone's parent (Character_UpdateClubAttachment restores it after flag 0x4000)
-    f32   qGripFromRoot[4];     // 0x16AC  } the grip bone's rotation and offset from the root while
-    f32   vGripFromRoot[4];     // 0x16BC  } flag 0x4000 holds it (Character_UpdateClubAttachment)
+    s32   nWristBone;           // 0x16A8  SKEL_BONE_RWRST's index (the left wrist's for a left-hander): the
+                                //         grip bone's parent without CHARACTER_CLUB_ON_ORIGIN
+                                //         (Character_UpdateClubAttachment)
+    f32   qGripFromOrigin[4];   // 0x16AC  } the grip bone's rotation and offset from SKEL_BONE_ORIGIN while
+    f32   vGripFromOrigin[4];   // 0x16BC  } CHARACTER_CLUB_ON_ORIGIN is set (Character_UpdateClubAttachment)
     s32   nClub;                // 0x16CC  the club (Character_SelectGameClub)
     s32   nShotKind;            // 0x16D0  the player's shot kind (Character_SelectGameShotType)
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
@@ -914,9 +960,9 @@ typedef struct Character {
                                 //         (PLR_CreatePlayer); not read
     s32   nEmotion;             // 0x16E0  eSkaEmotionState (Character_SetEmotion): the style its clips
                                 //         are picked with
-    f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
-                                //         toe, 1 the left toe, 2 the right ankle, 3 the left ankle
-                                //         (bones 0x3A, 0x48, SKEL_BONE_RANKL, SKEL_BONE_LANKL,
+    f32   aTestPoints[CHARACTER_NUM_TEST_POINTS][4];    // 0x16E4  (Character_UpdateTestPoints): 0
+                                //         the right toe, 1 the left toe, 2 the right ankle, 3 the left ankle
+                                //         (SKEL_BONE_RTOE, _LTOE, _RANKL and _LANKL,
                                 //         swapped for a left-hander), 4 the club point;
                                 //         Character_PlaceFeetOnGround sets their heights, the
                                 //         skeleton code moves them in x and z
@@ -960,6 +1006,8 @@ typedef struct Character {
                                                 // textures, and the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
 #define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
+#define CHARACTER_CLUB_ON_ORIGIN        0x4000  // the club hangs from the model's first bone, placed by the
+                                                // clip, not from the wrist (Character_UpdateClubAttachment)
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
@@ -974,24 +1022,25 @@ extern ViewSlot gViewSlots[NUM_PLAYER_SLOTS]; // per player
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
-extern u64 gClubBoneIds[6];
+extern u64 gClubBoneIds[CLUBCLASS_NUM];
 
 extern f32 gFEGolferPos[4];             // (0, 0, 0, 0): where Character_GolferStreamCallbackFE places the menu's golfer
 
 // char.c: the club skins' part and set names, one per club kind (0 drivers, 1 fairway woods,
 // 2 putters, 3 and 4 the 3 and 7 irons, 5 wedges), for Character_SetClubStatesForCharacter
-extern char gClubPartNames[6][13];        // the parts: "Drivers" ...
-extern char gClubShaftSetNames[6][13];        // "fwd_shaft", "pwi_shaft" sets
-extern char gClubShaftVariantNames[6][13];        // "Defaults", their variants
-extern char gClubHeadSetNames[6][13];        // "EA_Driver" ... sets
-extern char gClubHeadVariantNames[6][13];        // "Defaults"
-extern char gClubGripSetNames[6][13];        // "fwd_grip", "pwi_grip" sets
-extern char gClubGripVariantNames[6][13];        // "Defaults"
+extern char gClubPartNames[CLUBCLASS_NUM][13];        // the parts: "Drivers" ...
+extern char gClubShaftSetNames[CLUBCLASS_NUM][13];        // "fwd_shaft", "pwi_shaft" sets
+extern char gClubShaftVariantNames[CLUBCLASS_NUM][13];        // "Defaults", their variants
+extern char gClubHeadSetNames[CLUBCLASS_NUM][13];        // "EA_Driver" ... sets
+extern char gClubHeadVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
+extern char gClubGripSetNames[CLUBCLASS_NUM][13];        // "fwd_grip", "pwi_grip" sets
+extern char gClubGripVariantNames[CLUBCLASS_NUM][13];        // "Defaults"
 
 // Skeleton.c
 extern f32 gSkelIdentityQuat[4];             // the identity rotation (quaternion), set by SKEL_InitModule
-extern u8  gSkelIKEnabled;                // IK on (SKEL_EnableIK); off, the IK functions do nothing
-extern u8  gSkelLeftHandedPairs[42][2];         // pairs of standard bones (SKEL_GenerateLeftHandedTable reads the first 41)
+extern u8  gSkelIKEnabled;                // the swing IK may run (SKEL_EnableIK)
+#define SKEL_NUM_LEFT_HANDED_PAIRS  41
+extern u8  gSkelLeftHandedPairs[SKEL_NUM_LEFT_HANDED_PAIRS][2]; // each arm, hand and leg bone with its partner
 
 // AnimStream.c: the animation groups it streams clips for (groups 1 and 5, the reactions), and the
 // index each has in its tables.
@@ -1023,7 +1072,7 @@ LAYOUT_ASSERT(AnimStreamClips, 0xC);
 typedef struct AnimStreamPlayer {
     s32  nSlot;                 // 0x000  the stream slot (0 or 1) the player's clips use, -1 none
                                 //        (AnimStream_FindSlotPlayer)
-    AnimStreamClips clips[2][SKAEMOTION_NUM][6];    // 0x004  [group index][style][club class]
+    AnimStreamClips clips[2][SKAEMOTION_NUM][CLUBCLASS_NUM];    // 0x004  [group index][style][club class]
 } AnimStreamPlayer;
 LAYOUT_ASSERT(AnimStreamPlayer, 0x484);
 
@@ -1032,7 +1081,7 @@ typedef struct AnimStream {
     AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read fills (a clip,
                                 //         AnimStream_EndRead); NULL: no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
-    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][6];    // 0x0008  [double buffer][group index][style]
+    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][CLUBCLASS_NUM];    // 0x0008  [double buffer][group index][style]
                                 //         [club class]
     AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
     void* pRead;                // 0x1C9C  the read buffer
@@ -1057,7 +1106,7 @@ void  AnimStream_SizeSlotClips(int nSlot);
 
 void  Character_InitBoneState(Character* pChar, TSkeletonState* pPose); // a pose from the body skin's
 void  Character_InitBoneStateBits(Character* pChar, TSkeletonState* pPose); // only its bit arrays
-void  Character_SetSkeleton(Character* pChar, CharModel* pModel);
+void  Character_SetSkeleton(Character* pChar, TSkeleton* pModel);
 u8    Character_IsGolfer(Character* pChar);
 void  Character_Free(Character* pChar);    // frees the character
 void  Character_SelectClub(Character* pChar, int n);
@@ -1081,55 +1130,55 @@ void  Character_SetEmotion(Character* pCharacter, eSkaEmotionState Emotion);
 Character* SkeletalObject_FindObject(int nId);        // the character with this id, or NULL
 void  Character_RequestClothesUpdateFE(int n);
 void  Character_Sleep(Character* pChar);
-void  Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles);   // hand point, bone 0x15's angles
+void  Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles);   // for the tee
 void  Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut);    // where the clip leaves bone 0
 void  Character_ClearKeyFrameBuffers(Character* pChar);    // empty the character's four data buffers
-u8    Character_IsHoldingBall(Character* pChar);    // the clip has a track for bone 0x54
+u8    Character_IsHoldingBall(Character* pChar);    // the clip has a track for SKEL_BONE_GBALL1
 void  Character_GetBallOnFingerPosition(Character* pChar, f32* pPos);
 void  Character_GetBonePos(Character* pChar, int nBone, f32* pPos);     // a bone's position, by bone id
 f32 (*Character_GetBoneMatrix(Character* pChar, int nBone))[4];  // a bone's matrix
 u8    Character_IsLeftHanded(Character* pChar);    // the model's bLeftHanded
 int   Character_GetShadowClipResult(Character* pChar);    // nShadowClipResult
 int   Character_GetClipResult(Character* pChar);
-int   CharModel_GetBoneIndex(CharModel* pModel, int nBone);    // a bone's index
-int   CharModel_GetBoneIndexMapped(CharModel* pModel, int nBone);
+int   SKEL_GetBoneIDIndex(TSkeleton* pModel, int nBone);       // a bone's index
+int   SKEL_GetBoneIDSwapIfLefty(TSkeleton* pModel, int nBone);
 f32   SKA_GetTagTime(struct TSkeletonAnimation* pClip, u64 tag); // a tag's time (by its 64-bit id), 0 none
 // Plays a clip on the character: blended in from the current one, or (bNoBlend) from scratch.
 void  Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime);
 void  Quat_Copy(f32* pSrc, f32* pDst);            // copy a quaternion
-void  SKEL_SetIKSolutionWeight(Skeleton* pSkel, f32 f);
-void  SKEL_ResetIKSkeleton(Skeleton* pSkel);                                         // Skeleton.c
-void  SKEL_TranslateIKChainY(CharModel* pModel, IKChain* pChain, f32 f);   // Skeleton.c
-void  SKEL_SetExtraRightShoulderRotation(CharModel* pModel, f32* pRot);
-void  SKEL_RelaxIK(Skeleton* pSkel);
-void  SKEL_TransitionIK(Skeleton* pSkel, u8 b, f32 f);
-void  SKEL_ResetBoneScales(CharModel* pModel);
+void  SKEL_SetIKSolutionWeight(TIKSkeleton* pIKSkeleton, f32 weight);
+void  SKEL_ResetIKSkeleton(TIKSkeleton* pIKSkeleton);
+void  SKEL_TranslateIKChainY(TSkeleton* pSkeleton, TIKChain* pChain, f32 fMoveY);
+void  SKEL_SetExtraRightShoulderRotation(TSkeleton* pSkeleton, f32* rot);   // rot a quaternion
+void  SKEL_RelaxIK(TIKSkeleton* pIKSkeleton);
+void  SKEL_TransitionIK(TIKSkeleton* pIKSkeleton, u8 relax, f32 relaxTime);
+void  SKEL_ResetBoneScales(TSkeleton* pSkeleton);
 #define SKEL_SCALE_X  1     // SKEL_ScaleBone's uAxes
 #define SKEL_SCALE_Z  2
 #define SKEL_SCALE_Y  4
-void  SKEL_ScaleBone(CharModel* pModel, int nBone, u32 uAxes, f32 fScale);
+void  SKEL_ScaleBone(TSkeleton* pSkeleton, int nBone, u32 uAxes, f32 fScale);
 void  SKEL_InitModule(void);
 void  SKEL_CloseModule(void);
-void  SKEL_Free(CharModel* pModel);
-int   SKEL_GetBoneIDFromNameID(CharModel* pModel, u64 uId);
-void  SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta);
-void  SKEL_SetSkinBonePoses(CharModel* pModel, void* p);
-void  SKEL_SetSkinningMatrices(CharModel* pModel, f32 (*pMatrices)[4][4], s32 nMatrices);
-void  SKEL_SetDefaultWorld2BoneMatrices(CharModel* pModel, f32 (*pMatrices)[4][4]);
-void  SKEL_UpdateSkinningMatrix(CharModel* pModel, f32 (*pMtx)[4], int nBone);
-void  SKEL_UpdateAllSkinningMatrices(CharModel* pModel);
-void       SKEL_EnableIK(u8 bOn);
-void       SKEL_PreTransformIKSkeleton(CharModel* pModel);
+void  SKEL_Free(TSkeleton* pSkeleton);
+int   SKEL_GetBoneIDFromNameID(TSkeleton* pSkeleton, u64 boneName);
+void  SKEL_UpdateDynChain(TSkeleton* pSkeleton, struct DynChain* pChain, f32 fDelta);
+void  SKEL_SetSkinBonePoses(TSkeleton* pSkeleton, BonePose* pPoses);
+void  SKEL_SetSkinningMatrices(TSkeleton* pSkeleton, f32 (*pMatrices)[4][4], s32 nMatrices);
+void  SKEL_SetDefaultWorld2BoneMatrices(TSkeleton* pSkel, f32 (*pMat)[4][4]);
+void  SKEL_UpdateSkinningMatrix(TSkeleton* pSkeleton, f32 (*bone2World)[4], int index);
+void  SKEL_UpdateAllSkinningMatrices(TSkeleton* pSkeleton);
+void       SKEL_EnableIK(u8 enable);
+void       SKEL_PreTransformIKSkeleton(TSkeleton* pSkeleton);
 void       SKEL_PostTransformIKSkeleton(Character* pChar);
-f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);
-CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLeftHanded);
-void       SKEL_TransformBones(CharModel* pModel, u32* aBoneBits);  // poses the bones set in it
-void       SKEL_UpdateState(CharModel* pModel, TSkeletonState* pPose, u8 bTransform);
-void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
-                           TSkeletonState* pOut, f32 fT);
-void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
-void       vec4flt_Zero(f32* pVec);
-void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
+f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bResetPos);
+TSkeleton* SKEL_LoadFromMem(u8* pData, s8 numExtraBones, TIKInit* pIKInit, int leftHanded);
+void       SKEL_TransformBones(TSkeleton* pSkeleton, u32* changed);  // poses the bones set in changed
+void       SKEL_UpdateState(TSkeleton* pSkeleton, TSkeletonState* pSkeletonState, u8 bTransform);
+void       SKEL_BlendPoses(int nFirstBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
+                           TSkeletonState* pOut, f32 fWeight);
+void       SKEL_InitHalfJoints(TSkeleton* pSkeleton, TSkeletonState* pSkeletonState);
+void       vec4flt_Zero(f32* vec);
+void       BitArray_CopyArray(u32* sourceArray, u32* destArray, u32 numBits);
 int   Character_IsTagValid(const Character* pCharacter, u64 tag);  // its clip's tag is set (GoDynObj.c)
 // char_state.c: the golfer's animation states.
 void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
@@ -1149,19 +1198,18 @@ void  CharacterState_AddSKABlendData(Character* pCharacter, u8 reset, eIGSkaStat
                                      f32 localT1, f32 dt, f32 transitionTime);
 void  CharacterState_SetTapInState(Character* pCharacter);
 void  CharacterState_UpdateSKAState(Character* pCharacter);
-void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB);   // an attachment (the glove) on / off
+void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pPart, char* pVariant);  // the glove on / off
 
 // ---- the skeletal animation library (skalib.c) ------------------------------------------------
 
 // An animation library (a SAL object: glbchar.gcb holds the shared male/female ones, and each
 // character's CHR object embeds its own). On disc it is little-endian; the loader swaps it and
-// fills in the pointers. Clips are found through a tree of s16 byte offsets into pTree:
-//   group node:  [0] default leaf, [1 + style] style node (SKAEMOTION_NUM styles)
-//   style node:  [club] club node (6 club classes)
-//   club node:   [1] default leaf, [2 + key] leaf (11 keys)
-//   leaf:        [0] clip count, [1] first entry in ppClips, then a u32 "played" mask (AnimLeaf)
-struct AnimLib {
-    s32    groups[64];          // 0x000  byte offset of each group's node, -1 none (21 used)
+// fills in the pointers. Its clips are found through a tree: a node for each group (TSKALIBStateHeader),
+// in it one for each emotion (TSKALIBEmotion), in that one for each club class (TSKALIBClub), and in that
+// a leaf of clips for each key (AnimLeaf). Nodes and leaves are found by byte offsets into pTree, -1 for
+// none.
+struct TSKALibrary {
+    s32    aGroups[64];         // 0x000  each group's node (eIGSkaStates; the first IGSKA_NUM are used)
     u64    uId;                 // 0x100  must match the clip bank's when the clips live there
     s32    nUnread;             // 0x108  copied from library to library (AnimLib_MergeOverlay); not read
     s32    nDefault;            // 0x10C  the leaf used when a group has nothing
@@ -1176,34 +1224,86 @@ struct AnimLib {
                                 //        built it to
     struct ClipRecord* pRecords;    // 0x130
     u8*    pClipData;           // 0x134  the library's own clips
-    struct ClipBank* pBank;     // 0x138  set in the file: the clips are in a bank instead
+    struct TSKABank* pBank;     // 0x138  set in the file: the clips are in a bank instead
     u32    uFlags;              // 0x13C  1: the library carries its own clips
     s32    nClipBytes;          // 0x140  its clips' bytes (AnimLib_TrimToFit; the banks' budget is
                                 //        shared out by them)
     s16    unk144;              // 0x144
     s16    nIndexEntries;       // 0x146  entries in pIndex as loaded
 };
-LAYOUT_ASSERT(AnimLib, 0x148);
+LAYOUT_ASSERT(TSKALibrary, 0x148);
 
-// A clip's record in a library (a 16-character name first).
+// The clip tree's node for a group.
+typedef struct TSKALIBStateHeader {
+    s16 nDefault;               // 0x00  the group's default leaf
+    s16 aEmotions[SKAEMOTION_NUM];  // 0x02  each emotion's node
+    u8  unk12[2];
+} TSKALIBStateHeader;
+LAYOUT_ASSERT(TSKALIBStateHeader, 0x14);
+
+// The clip tree's node for an emotion in a group.
+typedef struct TSKALIBEmotion {
+    s16 aClubs[CLUBCLASS_NUM];  // 0x00  each club class's node
+} TSKALIBEmotion;
+LAYOUT_ASSERT(TSKALIBEmotion, 0xC);
+
+// The keys a club's clips are kept under (Character.nClipKey).
+#define SKALIB_NUM_KEYS  11
+
+// The clip tree's node for a club class in an emotion.
+typedef struct TSKALIBClub {
+    s16 unk0;                   // 0x00
+    s16 nDefault;               // 0x02  the club's default leaf
+    s16 aKeys[SKALIB_NUM_KEYS]; // 0x04  each key's leaf
+    u8  unk1A[2];
+    u32 uFlags;                 // 0x1C  1: AnimStream also takes the character's base clips here
+} TSKALIBClub;
+LAYOUT_ASSERT(TSKALIBClub, 0x20);
+
+// A leaf of the clip tree: the clips to choose from in one place.
+typedef struct AnimLeaf {
+    s16 nCount;                 // 0x0
+    s16 nFirst;                 // 0x2  the first of its entries in ppClips or pIndex
+    u32 uMask;                  // 0x4  the clips played already, a bit each (AnimLib_Pick); while two
+                                //      libraries are merged, ANIMLEAF_ flags instead
+} AnimLeaf;
+LAYOUT_ASSERT(AnimLeaf, 8);
+
+// AnimLeaf.uMask flags.
+#define ANIMLEAF_KEEP_LIBRARY  0x1      // an overlay's leaf: the slot's library's clips here stay beside it;
+                                        // the library's own leaf: an overlay still uses it
+#define ANIMLEAF_UNUSED        0x2      // the merge does not use it
+
+// A clip's record in a library.
 typedef struct ClipRecord {
-    char   name[16];            // 0x00
-    s16    nUsers;              // 0x10  leaves using the clip, while merging
-    s16    uFlags;              // 0x12  1 picked to drop (AnimLib_DropCb takes it out), 2 / 0x10
-                                //       moved (pClip then points to the record it went to), 4
-                                //       linked, 8 copied into the slot's clip bank
-                                //       (AnimLib_MergeOverlay)
+    char   szName[16];          // 0x00
+    s16    nUsers;              // 0x10  the leaves using the clip, while libraries are merged; -1 once
+                                //       dropped
+    s16    uFlags;              // 0x12  CLIPRECORD_ flags
     s32    nBytes;              // 0x14  the clip's size (MergeCtx.nBytes loses it when it goes)
-    s32    nFileBytes;          // 0x18  its size in the stream file; AnimLib_MarkDropHighestCb picks the
-                                //       biggest first
-    void*  pClip;               // 0x1C  offset into the clip data on disc, pointer once loaded
+    s32    nFileBytes;          // 0x18  its size in the stream file
+    void*  pClip;               // 0x1C  offset into the clip data on disc, pointer once loaded; the record
+                                //       it was merged into (CLIPRECORD_IS_MERGED)
     s32    nFileOffset;         // 0x20  where it is in the stream file (AnimStream.c)
 } ClipRecord;
 LAYOUT_ASSERT(ClipRecord, 0x24);
 
+// ClipRecord.uFlags bits.
+#define CLIPRECORD_DROP          0x1    // to be dropped, to fit the bank (SKALIB_DropMarkedClipsCallback)
+#define CLIPRECORD_FROM_LIBRARY  0x2    // an overlay's clip: merged into the slot library's of that name;
+                                        // in a golfer's merged library: it is in the slot's stream file, not
+                                        // the golfer's (AnimStream.c)
+#define CLIPRECORD_STREAMED      0x4    // AnimStream.c reads it when it is needed (streaming is never on)
+#define CLIPRECORD_IN_BANK       0x8    // copied into the slot's clip bank (AnimLib_MergeOverlay)
+#define CLIPRECORD_FROM_OVERLAY  0x10   // merged into an earlier overlay's clip of the same name
+
+// Whether a clip was merged into another library's: pClip is then that record.
+#define CLIPRECORD_IS_MERGED(pRec) \
+    (((pRec)->uFlags & CLIPRECORD_FROM_LIBRARY) || ((pRec)->uFlags & CLIPRECORD_FROM_OVERLAY))
+
 // A clip bank: clips shared by several libraries (a 0x20-byte header, the clip offsets, then the
 // clips, each 16-aligned).
-typedef struct ClipBank {
+typedef struct TSKABank {
     u64    uId;                 // 0x00  a library's clips are in it when their uIds match; a
                                 //       planned bank counts the bytes copied in here instead
                                 //       (AnimLib_MergeOverlay)
@@ -1213,61 +1313,48 @@ typedef struct ClipBank {
     void*  pFile;               // 0x14  the loaded file, while the bank owns it
     u8*    pRecords;            // 0x18  a planned bank: where its records go
     u32    unk1C;               // 0x1C
-} ClipBank;
-LAYOUT_ASSERT(ClipBank, 0x20);
+} TSKABank;
+LAYOUT_ASSERT(TSKABank, 0x20);
 
 // A library that can be layered over a slot's own.
 typedef struct LibOverlay {
-    AnimLib* pWork;             // 0x00  the loaded (swapped) copy
+    TSKALibrary* pWork;         // 0x00  the loaded (swapped) copy
     void*  pCopy;               // 0x04  the file as it came off the disc
     u32    nSize;               // 0x08
     Character* pChar;           // 0x0C  the golfer it was loaded for
-    s32    nStreamId;           // 0x10  the 'SAC ' stream id of its clips: nGolferId + 3, -1 once
+    s32    nStreamId;           // 0x10  the 'SAC ' stream id of its clips: nGolferId + ANIM_SLOT_NUM, -1 once
                                 //       merged (AnimLib_MergeOverlay)
-    s32    nGolferId;           // 0x14  nStreamId - 3, kept while merged (AnimLib_ReloadSlot)
-    u8     bActive;             // 0x18
+    s32    nGolferId;           // 0x14  nStreamId - ANIM_SLOT_NUM, kept while merged (AnimLib_ReloadSlot)
+    u8     bCustomAnims;        // 0x18  the golfer was made in Create-A-Player: the player's custom
+                                //       animations go in (AnimLib_ApplySlotCustomAnims)
     u8     unk19[3];
     s32    nTree;               // 0x1C  the tree size before a merge
 } LibOverlay;
 LAYOUT_ASSERT(LibOverlay, 0x20);
 
-// The animation slots (gLibSlots, Character.nSlot) of the male and the female golfers' libraries,
-// whose sac files are malesac.gcb and femsac.gcb.
+// The animation slots (gLibSlots, Character.nSlot). The sac files of the golfers' two are malesac.gcb and
+// femsac.gcb.
 typedef enum AnimSlot {
     ANIM_SLOT_MALE   = 0,
-    ANIM_SLOT_FEMALE = 1
+    ANIM_SLOT_FEMALE = 1,
+    ANIM_SLOT_OTHER  = 2,       // characters that are not golfers (Character_IsGolfer)
+    ANIM_SLOT_NUM    = 3
 } AnimSlot;
 
-// One of the three animation slots.
+#define LIBSLOT_MAX_OVERLAYS  10
+
+// An animation slot's library and its overlays.
 typedef struct LibSlot {
-    AnimLib*   pLib;            // 0x000  the loaded (swapped) library
+    TSKALibrary* pLib;          // 0x000  the loaded (swapped) library
     void*      pCopy;           // 0x004  the file as it came off the disc
     u32        nSize;           // 0x008
-    LibOverlay overlays[10];    // 0x00C
+    LibOverlay aOverlays[LIBSLOT_MAX_OVERLAYS]; // 0x00C
     s32        nOverlays;       // 0x14C
     s32        nCopied;         // 0x150  clips copied into the slot's bank so far: the next
-                                //        ClipBank.ppClips entry (AnimLib_MergeOverlay)
+                                //        TSKABank.ppClips entry (AnimLib_MergeOverlay)
     u8*        pEnd;            // 0x154  the end of the slot's clip bank records
 } LibSlot;
 LAYOUT_ASSERT(LibSlot, 0x158);
-
-// A leaf of the clip tree (see AnimLib); while two trees are merged its mask holds flags
-// instead: 1 its clips are kept, 2 they go unused (AnimLib_MergeSizeCb).
-typedef struct AnimLeaf {
-    s16 nCount;                 // 0x0
-    s16 nFirst;                 // 0x2
-    u32 uMask;                  // 0x4
-} AnimLeaf;
-
-// A club node of the clip tree (see AnimLib).
-typedef struct AnimClubNode {
-    s16 unk0;                   // 0x00
-    s16 nDefault;               // 0x02  the default leaf
-    s16 aKeys[11];              // 0x04  the leaf of each key
-    u8  unk1A[2];
-    u32 uFlags;                 // 0x1C  1: AnimStream also takes the character's base clips here
-} AnimClubNode;
-LAYOUT_ASSERT(AnimClubNode, 0x20);
 
 // What the merge adds up as it walks.
 typedef struct MergeCtx {
@@ -1281,7 +1368,7 @@ typedef struct MergeCtx {
 
 // The library a merge writes, and the records it copies clips into.
 typedef struct BuildCtx {
-    AnimLib*    pLib;           // 0x0
+    TSKALibrary* pLib;          // 0x0
     ClipRecord* pRecords;       // 0x4
 } BuildCtx;
 
@@ -1296,23 +1383,34 @@ typedef struct SlotStats {
 } SlotStats;
 LAYOUT_ASSERT(SlotStats, 0x18);
 
-// Called for each position of two clip trees walked side by side (AnimLib_WalkPair): level 0 the
-// default leaves, 1 a group (its default leaves), 2 a style, 3 a club (its default leaves), 4 a
-// key's leaves. nIndex is the group, style, club or key. A result above 0 stops the walk.
-typedef int (*AnimLibWalkFn)(AnimLib* pA, AnimLib* pB, void* pLeafA, void* pLeafB, void* pCtx, int nLevel,
-                             int nIndex);
+// Where a walk of two clip trees (SKALIB_WalkLibraries) is.
+typedef enum SKALIBWalkLevel {
+    SKALIBWALK_LIBRARY = 0,     // at the top: the libraries' default leaves
+    SKALIBWALK_GROUP   = 1,     // a group's node: its default leaves
+    SKALIBWALK_EMOTION = 2,     // an emotion's node: no leaves
+    SKALIBWALK_CLUB    = 3,     // a club class's node: its default leaves
+    SKALIBWALK_KEY     = 4      // a key's leaves
+} SKALIBWalkLevel;
 
-extern u8          gSkaKeySpace[0x6290];   // the staging buffers' space (see gpSKAAram8BitFrame)
-extern u8          gSkaRangeSpace[0x6290];
-extern u8          gSkaFrame1Space[0x1DC];
-extern u8          gSkaFrame2Space[0x1DC];
-extern SlotStats   gClipBankStats[3];
-extern ClipBank*   gClipBanks[3];     // the clip bank of each slot
-extern AnimLib*    gBankLibs[3];     // the library of each slot, when its clips are in the bank
-extern LibSlot     gLibSlots[3];
-extern u32         gClipBankAram[3];     // ARAM copy of each slot's bank file
-extern u32         gClipBankAramSizes[3];     // its size
-extern TStreamData* gClipBankFiles[3];    // each slot's bank file, while it is in main memory
+// What a walk calls at each place, with the leaves the two libraries have there (NULL: none). nIndex is the
+// group, emotion, club class or key. A result above 0 stops the walk.
+typedef int (*SKALIBWalkFn)(TSKALibrary* pLibA, TSKALibrary* pLibB, AnimLeaf* pLeafA, AnimLeaf* pLeafB,
+                            void* pCtx, int nLevel, int nIndex);
+
+#define SKALIB_BANK_BYTES  0xE6000      // what a golfer slot's clip bank is trimmed to fit (920 KB); the
+                                        // male and female slots share it when they take turns
+
+extern u8          gSKAAramKeysSpace[0x6290];  // the staging buffers' space (see gpSKAAram8BitFrame)
+extern u8          gSKAAramRangesSpace[0x6290];
+extern u8          gSKAAram16BitFrameSpace[0x1DC];
+extern u8          gSKAAram8BitFrameSpace[0x1DC];
+extern SlotStats   gClipBankStats[ANIM_SLOT_NUM];
+extern TSKABank*   gClipBanks[ANIM_SLOT_NUM];   // the clip bank of each slot
+extern TSKALibrary* gBankLibs[ANIM_SLOT_NUM];   // the library of each slot, when its clips are in the bank
+extern LibSlot     gLibSlots[ANIM_SLOT_NUM];
+extern u32         gClipBankAram[ANIM_SLOT_NUM];     // ARAM copy of each slot's bank file
+extern u32         gClipBankAramSizes[ANIM_SLOT_NUM];     // its size
+extern TStreamData* gClipBankFiles[ANIM_SLOT_NUM];    // each slot's bank file, while it is in main memory
 extern u8          gAnimLibClearedBuffer[0xC8];
 extern s32         gTrimMinLeafClips;        // leaves this short are left alone by the drop pass
 extern s32         gClipsPerLeaf;        // clips a leaf may keep this round
@@ -1326,24 +1424,25 @@ extern u8          gSlotsDoubleBuffered;        // double buffering: libraries a
 extern u32         gClipBankBudget;        // bytes of clips a slot may keep
 extern TStreamData* gClipBankRestoreFile;       // the buffer banks are brought back from ARAM into
 extern u8          gSacReloading;
-u32  Skalib_CurSlot(void);              // the current slot (gCurLibSlot)
+u32  SKALIB_GetCurSlot(void);           // the current slot (gCurLibSlot)
 int  Skalib_HasOverlays(int nSlot);     // the slot has overlay libraries
-extern s32         gWalkGroup;        // group, style, club and key being merged
-extern s32         gWalkStyle;
+extern s32         gWalkGroup;        // where the walk of two clip trees is: group, emotion, club, key
+extern s32         gWalkEmotion;
 extern s32         gWalkClub;
 extern s32         gWalkKey;
-extern s16*        gBuildGroupNode;        // the group, style and club node being built
-extern s16*        gBuildStyleNode;
+extern s16*        gBuildGroupNode;        // the group, emotion and club node being built
+extern s16*        gBuildEmotionNode;
 extern s16*        gBuildClubNode;
 extern u32         gLentBankAram[2];     // ARAM copy of each lent bank area
 extern u32         gLentBankAramSizes[2];     // its size
-extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];    // the last clip name played: [player]
-                                        // [reaction kind][style][club]
+#define LASTREACTION_NUM_PLAYERS  4
+extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][CLUBCLASS_NUM][16]; // the last clip name played:
+                                        // [player][reaction kind][emotion][club]
 extern u32         gAnimLibClearedInMenus;
 extern f32         gSlot0BankShare;
 
 // The clip choice (skalib.c, char.c).
-void* AnimLib_Pick(int nPlayer, AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, u32* pFlags,
+void* AnimLib_Pick(int nPlayer, TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, u32* pFlags,
                    const char* pName);
 void* Char_SetClip(Character* pChar, int nGroup, int nStyle, const char* pName);
 void* Character_GetRandomMtaLib(Character* pChar, int nGroup, int n);   // char.c: a random item of its 'MAL ' bank
@@ -1359,15 +1458,15 @@ void  Character_EndSwapTexturesCallbackFE(Character* pChar);
 s32  AnimLib_MergeOverlay(u8* pData, int nSlot);   // skalib.c; char.c's 'SAC ' handler
 void  AnimLib_FreeWorkCopies(void);
 void  AnimLib_ReloadSlot(void);
-void* AnimLib_FindByName(AnimLib* pLib, const char* pName);   // a clip by name (NULL: none)
-AnimLib* AnimLib_GetCharOverlay(Character* pChar);  // skalib.c: the overlay library loaded for the character (slots 0 and 1)
-AnimLib* AnimLib_GetCharSlotLib(Character* pChar);  // skalib.c: the library of the character's animation slot
-ClipBank* ClipBank_Get(u32 nSlot);
+void* SKALIB_FindClipByName(TSKALibrary* pLib, const char* szName);  // a clip by name (NULL: none)
+TSKALibrary* AnimLib_GetCharOverlay(Character* pChar);  // the overlay library loaded for the character
+TSKALibrary* AnimLib_GetCharSlotLib(Character* pChar);  // the library of the character's animation slot
+TSKABank* SKALIB_GetBank(u32 nSlot);
 u8*       Skalib_LendBankMemory(int n);
 void      Skalib_ReclaimBankMemory(int n);
 void      AnimLib_ApplySlotCustomAnims(int nSlot);
 void      Skalib_PlanBanks(void);
-AnimLib*  AnimLib_Load(u8* pData, ClipBank* pBank);
+TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank);
 void      ClipBank_Restore(int nSlot);
 
 // Swing.c

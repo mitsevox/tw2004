@@ -190,92 +190,106 @@ typedef enum GolferState {
     GS_NUM                 = 27     // table rows
 } GolferState;
 
-// Swing states, the value of SwingData.nState. Stepped by the table gSwingPhaseFns; "fidget" is
-// holding the stick at the top of the backswing.
-enum {
-    SW_IDLE_SWING       = 0,
+// The swing's states (SW_sSwingData.state). Nothing sets SW_FOLLOW_SWING or SW_CANCEL_SWING.
+typedef enum SW_eSwingState {
+    SW_IDLE_SWING       = 0,    // at address
     SW_BACK_SWING       = 1,
-    SW_BACK_FIDGET_SWING = 2,
+    SW_BACK_FIGIT_SWING = 2,    // fidgeting where the backswing has stopped
     SW_DOWN_SWING       = 3,
     SW_FOLLOW_SWING     = 4,
-    SW_POST_SWING       = 5,
-    SW_CANCEL_SWING     = 6
+    SW_POST_SWING       = 5,    // the ball has been struck
+    SW_CANCEL_SWING     = 6,
+    SW_NUM_STATES       = 7
+} SW_eSwingState;
+
+// The stick a swing is made with (SW_sSwingData.iStickUsed).
+enum {
+    SWING_STICK_C    = 0,
+    SWING_STICK_MAIN = 1
 };
 
-#define SWING_MAX_POWER_BOOST 8
+#define SWING_MAX_POWER_BOOST   8
+#define SWING_MAX_SPIN_BOOST    20
+#define SWING_NUM_STICK_SAMPLES 25
+#define SWING_MAX_TRAIL_POINTS  25
 
-// The swing meter's per-player state, embedded in Player at 0x3D4 (offsets below are within this
-// struct; add 0x3D4 for the player offset).
-typedef struct SwingData {
-    s32  nState;                // 0x000  (0x3D4) SW_* above
-    f32  fTimeSwingTop;         // 0x004  animation times, from the clip's marks 1, 0, 2
-    f32  fTimeSwingStart;       // 0x008
-    f32  fTimeBallHit;          // 0x00C
+// Where the club was at one moment: a point of the trail drawn behind it.
+typedef struct SW_sBonePathPt {
+    f32  xClubPos[4];           // 0x00  the club head
+    f32  xHandPos[4];           // 0x10  the grip
+} SW_sBonePathPt;
+LAYOUT_ASSERT(SW_sBonePathPt, 0x20);
+
+// A player's swing. Stick positions are 0..255, INPUT_STICK_CENTER the center: X grows to the right, Y as
+// the stick is pulled back.
+typedef struct SW_sSwingData {
+    SW_eSwingState state;       // 0x000
+    f32  time_swingTop;         // 0x004  } when the animation reaches the top of the backswing, its
+    f32  time_swingStart;       // 0x008  }   start and the ball
+    f32  time_ballHit;          // 0x00C  }
     f32  fClubOffScale;         // 0x010  how far the club is twisted, easing toward fClubOffTargetScale
     f32  fClubOffTargetScale;   // 0x014  the twist the stick asks for, -0.5..0.5
-    s32  nBackSwingX;           // 0x018  (0x3EC) stick at the top of the backswing
-    s32  nBackSwingY;           // 0x01C  (0x3F0)
-    s32  nFollowThroughX;       // 0x020  (0x3F4) stick at impact
-    s32  nFollowThroughY;       // 0x024  (0x3F8)
-    s32  nMishitX;              // 0x028  (0x3FC)
-    s32  nMishitY;              // 0x02C  (0x400)
+    s32  backSwingX;            // 0x018  } the stick at the top of the backswing
+    s32  backSwingY;            // 0x01C  }
+    s32  followThroughX;        // 0x020  } the stick in the downswing, its last reading far enough
+    s32  followThroughY;        // 0x024  }   forward (SW_vStateDownSwing)
+    s32  mishitX;               // 0x028  } the same, not read
+    s32  mishitY;               // 0x02C  }
     u8   unk30[0x3C - 0x30];    // 0x030
-    f32  fMishitAngle;          // 0x03C  (0x410) the stick's miss after forgiveness, added to the aim
-    f32  fShotPower;            // 0x040  (0x414) SW_vCalculateShotPower's result
-    f32  fHookSlice;            // 0x044  (0x418) copy of the face vector's x (clubDirection[0])
-    f32  fNonPowerShotPower;    // 0x048  (0x41C) boosted power minus the error
-    f32  fControllerSliceAngle; // 0x04C  (0x420) the backswing's sideways angle, radians (0 on a putt)
-    struct { f32 vClubPos[4]; f32 vHandPos[4]; } prevClub[25];  // 0x050  (0x424) the club's last 25
-                                                                //        positions, newest first (the trail)
-    s32  nNumInBlurQueue;       // 0x370  (0x744) trail points in use, up to 25
+    f32  fMishitAngle;          // 0x03C  the stick's miss after forgiveness, added to the aim
+    f32  fShotPower;            // 0x040  SW_vCalculateShotPower's result
+    f32  fHookSlice;            // 0x044  a copy of the clubface's x (clubDirection[0]); not read
+    f32  fNonPowerAttribAffectedShotPower; // 0x048  the boosted power minus the error
+    f32  fControllerSliceAngle; // 0x04C  the backswing's sideways angle, radians (0 on a putt)
+    SW_sBonePathPt xPrevClubInfo[SWING_MAX_TRAIL_POINTS];   // 0x050  the trail, newest point first
+    s32  iNumInBlurQueue;       // 0x370  how many of them are in use
     u8   bUIInit;               // 0x374  cleared for a replay, never read
-    u8   bDrawBoostUI;          // 0x375  (0x749) set by SW_vSetDisplayBoostUI
+    u8   bDrawBoostUI;          // 0x375  the boost display is on (SW_vSetDisplayBoostUI)
     u8   unk376[2];
-    s32  nCalibrateX;           // 0x378  (0x74C) stick at the start of the swing
-    s32  nCalibrateY;           // 0x37C  (0x750)
-    s32  nRestCX;               // 0x380  (0x754) } the sticks' rest positions while waiting
-    s32  nRestCY;               // 0x384  (0x758) }   (SW_vStateIdleSwing, all 128): nRestCX / CY
-    s32  nRestX;                // 0x388  (0x75C) }   become nCalibrateX / Y for the main stick,
-    s32  nRestY;                // 0x38C  (0x760) }   nRestX / Y for the C stick
-    s32  nStickUsed;            // 0x390  (0x764) nonzero: the main stick (pad bytes 2 and 3) is
-                                //                swinging, 0 the C stick (bytes 0 and 1;
-                                //                SW_vGetStickX / Y)
-    s32  nCtrlListX[25];        // 0x394  (0x768) the last 25 stick samples
-    s32  nCtrlListY[25];        // 0x3F8  (0x7CC)
-    s32  nCtrlListIndex;        // 0x45C  (0x830)
-    s32  nVibrateCount;         // 0x460  (0x834) rumble frames left
-    u8   bVibrating;            // 0x464  (0x838)
+    s32  iCalibrateX;           // 0x378  } the center of the stick used, as the swing started
+    s32  iCalibrateY;           // 0x37C  }
+    s32  iCalibrateLeftX;       // 0x380  } the main stick's center, always INPUT_STICK_CENTER
+    s32  iCalibrateLeftY;       // 0x384  }
+    s32  iCalibrateRightX;      // 0x388  } the C stick's, the same
+    s32  iCalibrateRightY;      // 0x38C  }
+    s32  iStickUsed;            // 0x390  SWING_STICK_*
+    s32  xCtrlListX[SWING_NUM_STICK_SAMPLES];   // 0x394  } the stick over the backswing's last frames, a
+    s32  xCtrlListY[SWING_NUM_STICK_SAMPLES];   // 0x3F8  }   ring
+    s32  iCurrentCtrlListIndex; // 0x45C  where the next sample goes
+    s32  iVibrateCount;         // 0x460  what is left of the rumble; SW_UpdateVibration counts it down
+    u8   bVibrating;            // 0x464
     u8   unk465[0x470 - 0x465]; // 0x465
-    f32  fFidgetPauseTime;      // 0x470  (0x844) animation time when the backswing settled at the top
-    s32  nFidgetPauseStickY;    // 0x474  stick y at that moment
-    f32  fFidgetTargetTime;     // 0x478
-    f32  fFidgetWaitToIdle;     // 0x47C  time with the stick back near centre; past 0.1 s the swing goes idle
-    f32  fFidgetTimeElapsed;    // 0x480  (0x854) seconds held at the top
-    f32  fBlueColor;            // 0x484  (0x858) the trail's colour: blue when the stick is left of
-    f32  fRedColor;             // 0x488    centre, red + green (yellow) when right
-    f32  fGreenColor;           // 0x48C
-    f32  fAlpha;                // 0x490
-    s32  nPowerBoost;           // 0x494  (0x868) power boost level pressed, up to SWING_MAX_POWER_BOOST
-    f32  fPowerBoostDieTime;    // 0x498  1/12 s once the stick backs down; at 0 the boost is lost
+    f32  fFigitPauseTime;       // 0x470  } the animation's time and the stick's Y as the fidget began
+    s32  iFigitControllerPauseVal; // 0x474  }
+    f32  fFigitTargetTime;      // 0x478  the animation time the fidget is swaying to
+    f32  fFigitWaitToIdleReturn; // 0x47C  seconds the stick has been let go; past 0.1 the swing is called off
+    f32  fFigitTimeElapsed;     // 0x480  seconds of fidgeting
+    f32  fBlueColor;            // 0x484  } the trail's color: blue when the stick is left of center,
+    f32  fRedColor;             // 0x488  }   red and green (yellow) when right
+    f32  fGreenColor;           // 0x48C  }
+    f32  fAlpha;                // 0x490  }
+    s32  iPowerBoost;           // 0x494  power boost level pressed, up to SWING_MAX_POWER_BOOST
+    f32  fPowerBoostDieTime;    // 0x498  seconds until the boost is lost, counted down after the backswing
+                                //        turns back or a fidget ends; 0: it is safe
     u8   unk49C[0x604 - 0x49C]; // 0x49C
-    f32  fTimeSinceContact;     // 0x604
+    f32  fTimeSinceContact;     // 0x604  only set to 0
     f32  fSpinAmount;           // 0x608  unused
-    u8   bSpun;                 // 0x60C
-    u8   bSpinning;             // 0x60D
+    u8   bSpun;                 // 0x60C  } only set to 0
+    u8   bSpinning;             // 0x60D  }
     u8   unk60E[2];
-    s32  nSpinBoost;            // 0x610  (0x9E4) how much spin was asked for, 0..20
-    s32  nSpinCtrlX;            // 0x614  (0x9E8) 0..255, 128 centre
-    s32  nSpinCtrlY;            // 0x618  (0x9EC)
-    f32  fForwardSpin;          // 0x61C  (0x9F0) } the spin asked for: a human's from the spin
-    f32  fSideSpin;             // 0x620  (0x9F4) }   stick (y, sign flipped, and x), a CPU's from
-                                //                    its distance and aim errors (ai_brain.c)
-    u8   bCanSpin;              // 0x624  (0x9F8) a human struck the ball (not in a replay): spin
-                                //        input is live
+    s32  iSpinBoost;            // 0x610  how much spin was asked for, up to SWING_MAX_SPIN_BOOST
+    s32  iSpinCtrlX;            // 0x614  } the stick as the spin was asked for
+    s32  iSpinCtrlY;            // 0x618  }
+    f32  fForwardSpin;          // 0x61C  } the spin asked for: a human's from the spin stick (Y, sign
+    f32  fSideSpin;             // 0x620  }   flipped, and X), a CPU's from its distance and aim errors
+                                //            (ai_brain.c)
+    u8   bCanSpin;              // 0x624  a human has struck the ball (not in a replay) and may put spin
+                                //        on it
     u8   unk625[3];
-    f32  fTargetTurnAngle;      // 0x628
-    f32  fCurrentTurnAngle;     // 0x62C
-} SwingData;
-LAYOUT_ASSERT(SwingData, 0x630);
+    f32  fTargetTurnAngle;      // 0x628  } only set to 0
+    f32  fCurrentTurnAngle;     // 0x62C  }
+} SW_sSwingData;
+LAYOUT_ASSERT(SW_sSwingData, 0x630);
 
 // Money by kind (0x40 bytes): how a payout was made up (Earnings.c fills it in), and a player's
 // totals (Player.money), which GM_Earnings_AwardMoney adds it to field by field.
@@ -380,7 +394,7 @@ typedef struct Player {
     f32  Pos[4];                // 0x3B4
     f32  PreShotBallPos[4];     // 0x3C4  where the ball lay before the shot
                                 //        (GM_BumpBallForObstructions drops it back here)
-    SwingData swing;            // 0x3D4  the swing meter's state for this player
+    SW_sSwingData swing;        // 0x3D4
     u8   tcsInitialized;        // 0xA04  the swing has been set up (SW_vInitSwing); cleared as the
                                 //        swing state ends
     u8   unkA05[3];
@@ -1193,9 +1207,9 @@ GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  GolferStats_GetStatIndexFromModelID(int modelID); // the gGolferTable row with that modelID, -1 none
 int  Game_GetCurHoleNum(void);
 f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
-f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // the swing's fNonPowerShotPower (Swing.c)
-void SW_KillVibration(int nPlayer);      // stops the pad rumble (Swing.c)
-void SW_vClearBoosts(int nPlayer);  // Swing.c
+f32  SW_vGetNonPowerAttributeAffectedShotPower(int PlayerID);      // Swing.c
+void SW_KillVibration(int PlayerID);      // stops the pad rumble (Swing.c)
+void SW_vClearBoosts(int PlayerID);  // Swing.c
 
 u8   EXPERT_ClubAvailable(int nPlayer, int club, int type);
 int  EXPERT_FindAnyClub(int nPlayer, int type);
@@ -1254,22 +1268,22 @@ void AICore_PhantomImpartKnowledge(int PlayerID);
 void AICore_PhantomGiveItToMeNow(int PlayerID);
 s8   PLR_GetStat(Player* pPlayer, int stat, int type);
 u8   PLR_IsHumanController(int controller);
-f32  SW_vGetHookSlice(int nPlayer);          // Swing.c
-f32  SW_vGetMishitAngle(int nPlayer);          // Swing.c
-int  SW_fGetBoostMagnitude(int nPlayer);          // Swing.c
-int  SW_fGetSpinMagnitude(int nPlayer);          // Swing.c
+f32  SW_vGetHookSlice(int PlayerID);         // Swing.c
+f32  SW_vGetMishitAngle(int PlayerID);         // Swing.c
+int  SW_fGetBoostMagnitude(int iPlayerID);        // Swing.c
+int  SW_fGetSpinMagnitude(int iPlayerID);        // Swing.c
 void SW_vInitModule(void);
 void SW_vCloseModule(void);
-void SW_UpdateVibration(int nPlayer);
-void SW_vUIBlurReset(int nPlayer);
-void SW_vUIUpdateBlurBuffer(int nPlayer);
-void SW_vUIUpdateIK(int nPlayer);
-void SW_vSetDisplayBoostUI(int nPlayer, int bDisplay);
-void SW_vUIRender2D(int nPlayer);
-void SW_vUIRender3D(int nPlayer);
-void SW_vImpact(int nPlayer);
-void SW_vGetCurrentSpin(int nPlayer, f32* pfSide, f32* pfForward);
-void SW_vCloseSpinWindow(int nPlayer);
+void SW_UpdateVibration(int PlayerID);
+void SW_vUIBlurReset(int PlayerID);
+void SW_vUIUpdateBlurBuffer(int PlayerID);
+void SW_vUIUpdateIK(int PlayerID);
+void SW_vSetDisplayBoostUI(int PlayerID, int bDisplay);
+void SW_vUIRender2D(int PlayerID);
+void SW_vUIRender3D(int PlayerID);
+void SW_vImpact(int PlayerID);
+void SW_vGetCurrentSpin(int PlayerID, f32* fpSide, f32* fpForward);
+void SW_vCloseSpinWindow(int PlayerID);
 f32  Vec4_LengthSqClamped(f32* pV);
 u8   PLR_HoledOutNotConceded(int PlayerID);
 u8   PLR_IsAITeam(int teamID);
