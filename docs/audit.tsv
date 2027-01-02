@@ -3,8 +3,8 @@ AI_Core.c	done	3e22b808	claude-review
 AnalysisUtilities.c	done	e8add4c9	claude-review
 AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
-AudAram.c	open		
-AudBootSound.c	open		
+AudAram.c	done	9db6be56	claude-review
+AudBootSound.c	done	9db6be56	claude-review
 AudHwVoice.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
