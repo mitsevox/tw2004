@@ -460,8 +460,9 @@ void SKEL_TransitionIK(Skeleton* pSkel, u8 bRelax, f32 fTime) {
 // and the weight with it, a negative one counts up to 0 and the weight up to 1. Then, with any
 // weight: takes the extra right-shoulder rotation (qShoulderRot) back off while nShoulderFrames
 // counts down; re-poses the first chain from its bones' own rotations
-// (SKEL_TransformIKChainFromBones), and while the character's flag 0x4000 is set and the weight is
-// between 0 and 1, blends the club bone from its pose before that toward the new one by the weight.
+// (SKEL_TransformIKChainFromBones), and while the club hangs from the root (CHARACTER_CLUB_ON_ROOT)
+// and the weight is between 0 and 1, blends the club bone from its pose before that toward the new
+// one by the weight.
 // Then solves the second chain (the left arm) so the left wrist (0x28) reaches its place on the
 // club (vLeftHandFromGrip, SKEL_SaveLeftHandGrip), turns the wrist to its rotation on the club
 // (qLeftHandFromGrip), rebuilds the bones from the left collarbone (0x23) down, keeping the wrist's
@@ -513,7 +514,7 @@ void SKEL_PostTransformIKSkeleton(Character* pChar) {
         Quat_Copy(pGrip->vPos, vGrip);
     }
     SKEL_TransformIKChainFromBones(pModel, pSkel->pChains);
-    if (pChar->uCharFlags & 0x4000) {
+    if (pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         if (pSkel->fIKWeight > 0.0f && pSkel->fIKWeight < 1.0f) {
             Quat_Slerp(qGrip, pGrip->qRot, pSkel->fIKWeight);
             SKA_BlendVec3(pGrip->vPos, vGrip, pGrip->vPos, 1.0f - pSkel->fIKWeight);

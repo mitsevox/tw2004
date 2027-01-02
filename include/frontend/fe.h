@@ -188,8 +188,6 @@ typedef enum UIPolyMessage {
 } UIPolyMessage;
 #define UIPOLY_ALL_CORNERS (-1)
 
-void FE_InitGolferTextures(void);  // FEgolferanim.c (FE_Manager.c, uiProcessInterface.c call it)
-
 // uiProcessPolygon.c: the polygons' message handler (UI_PLUGIN_POLYGON).
 void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
@@ -308,30 +306,39 @@ extern u32 gFEBackupAramAddr;   // their ARAM address while they are there (0: n
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) -----------------------------------
 
-// A state of the golfer loader (gFEStreamStates): run by FE_StreamUpdateState.
-typedef struct FEGolferState {
-    void (*pfnEnter)(void);     // 0x00
-    void (*pfnUpdate)(void);    // 0x04  every frame
-    void (*pfnExit)(void);      // 0x08
-    void (*pfnAbort)(void);     // 0x0C  FE_StreamInterruptState
-    s32  nNext;                 // 0x10  the state that follows it
-} FEGolferState;
-LAYOUT_ASSERT(FEGolferState, 0x14);
+// The states of the golfer loader.
+typedef enum FE_eCharStreamState {
+    FESTREAM_NONE = 0,          // does nothing; the loader never enters it
+    FESTREAM_IDLE = 1,          // waits for a golfer to load
+    FESTREAM_SKIN = 2,          // streams his file in
+    FESTREAM_TEXTURES = 3,      // dresses him and loads his textures
+    FESTREAM_SWAP_TEXTURES = 4, // dresses the golfer already shown again and loads the new textures
+    FESTREAM_NUM_STATES = 5
+} FE_eCharStreamState;
 
-#define FE_NUM_GOLFER_STATES 5  // state 0 is empty
+// One state's functions (gFEStreamStates). FE_StreamUpdateState runs them; the argument is not used.
+typedef struct FEStreamState {
+    void (*pfnInit)(void* pData);       // 0x00
+    void (*pfnUpdate)(void* pData);     // 0x04  every frame
+    void (*pfnClose)(void* pData);      // 0x08
+    void (*pfnInterrupt)(void* pData);  // 0x0C  FE_StreamInterruptState
+    s32  nNext;                 // 0x10  the state that follows it
+} FEStreamState;
+LAYOUT_ASSERT(FEStreamState, 0x14);
 
 // The golfer loader's state machine (gFEStreamStateMgr).
-typedef struct FEGolferMachine {
+typedef struct FEStreamStateMgr {
     s32 nNext;                  // 0x0  the state after this one
-    s32 nState;                 // 0x4  the running state (0: stopped)
+    s32 nState;                 // 0x4  the running state
     u8  bDone;                  // 0x8  the state is finished: go to nNext
-    u8  bEnter;                 // 0x9  the state's pfnEnter is still to run
-    u8  bAbort;                 // 0xA  set by FE_StreamInterruptState
+    u8  bInitPending;           // 0x9  the state's pfnInit is still to run
+    u8  bInterrupted;           // 0xA  the state is to give up what it is loading
     u8  bPaused;                // 0xB
-} FEGolferMachine;
-LAYOUT_ASSERT(FEGolferMachine, 0xC);
+} FEStreamStateMgr;
+LAYOUT_ASSERT(FEStreamStateMgr, 0xC);
 
 void FE_lite_vRegisterStreamClients(void);
+void FE_InitGolferTextures(void);
 
 // ---- the Create-A-Player database (FE_CrAPDB.c) ----------------------------------------------
 
@@ -645,43 +652,43 @@ extern s32 gMCCurrentFileType;          // set by MC_SetCurrentFileType: the gMC
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) ------------------------------------
 
-void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB);   // show golfer nGolfer
+void FE_setupStreaming(int midModel, int nOtherModelA, int nOtherModelB);   // show golfer midModel
 void FE_StreamStopAllStreaming(void);
-u8   FE_PauseFECharStreaming(u8 bPaused);   // pause the golfer loader (or not); the old setting
-int  FE_StreamGetCurrentState(void);
+u8   FE_PauseFECharStreaming(u8 pause);     // pause the golfer loader; the old setting
+FE_eCharStreamState FE_StreamGetCurrentState(void);
 void FE_vClearGolferCache(void);
 void FE_ResetCrAPZoom(void);
-void FE_SetCrapRotation(u8 bTarget, f32 fAngle);
-void FE_SetCrAPCameraIdleState(int nState);
-int  FE_HasGolferCharacter(void);
-int  FE_IsGolferReady(void);
+void FE_SetCrapRotation(f32 rotAmount, u8 blend);
+void FE_SetCrAPCameraIdleState(FE_eCrAPCameraState state);
+u8   FE_HasGolferCharacter(void);
+u8   FE_IsGolferReady(void);
 // 1: the animation was started
-u8   FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend);
+u8   FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend);
 char* FE_GetCurrentAnimName(void);
-void FE_SetCrapClub(int nClub);
-void FE_SetTempCrapClub(int nClub);
-void FE_QueueCrAPAnim(char* szAnim, char* szShot, s8 bFade, u8 bWaitForEnd);
+void FE_SetCrapClub(int club);
+void FE_SetTempCrapClub(int club);
+void FE_QueueCrAPAnim(char* anim, char* camera, s8 bFade, u8 waitForFinish);
 void FE_SetAnimRepeatCount(int nCount);
 void FE_RestartCrAPAnim(void);
-void FE_SetCrapRenderState(int nState);
-void FE_SetTempCrapRenderState(int nState);
-u8   FE_SetDelayTextureSwap(u8 bDelay, f32 fTime);
-void FE_QueueBallChange(char* szTex);
-int  FE_GetCrapRenderState(void);
+void FE_SetCrapRenderState(FE_eCrapRenderState eState);
+void FE_SetTempCrapRenderState(FE_eCrapRenderState eState);
+u8   FE_SetDelayTextureSwap(u8 delay, f32 time);
+void FE_QueueBallChange(char* texName);
+FE_eCrapRenderState FE_GetCrapRenderState(void);
 void FE_RestartClubIdleAnim(void);
 void FE_SetNewTexturesFlag(u8 bNew);
 u8   FE_GetClubStatesAllowed(void);
 u8   FE_IsTextureSwapDue(void);
 void FE_SetClubStatesAllowed(u8 bAllowed);
-void FE_SetLastCrAPAsset(int nAsset);
+void FE_SetLastCrAPAsset(int lastCrapAssetUsed);
 int  FE_GetLastCrAPAsset(void);
-void FE_SetLastCrAPCategory(int nPart);
+void FE_SetLastCrAPCategory(int lastCrapCategoryUsed);
 int  FE_GetLastCrAPCategory(void);
 void FE_ResetCrAPGolferFromPreview(void);
 void FE_CharMgrClose(void);
 void FE_StreamInterruptState(void);
-void FE_StreamSetNextState(int nNext);
-void FE_StreamWaitForState(int nState);
+void FE_StreamSetNextState(FE_eCharStreamState eState);
+void FE_StreamWaitForState(FE_eCharStreamState eState);
 void FE_StreamUpdateState(void);
 void FE_SetupCamera(void);
 void FE_vUpdateGolferAll(void);
@@ -691,9 +698,9 @@ void FE_vInitFECharModule(void);
 void FE_vExecuteClearGolferCache(void);
 void FE_vFreeUnusedCharacters(void);
 void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded);
-void FE_OnGolferHiddenChanged(void);
+void FE_OnGolferHiddenChanged_Empty(void);
 void FE_SetOffscreenBufferRender(u8 bOn);
-void FE_SetTextureSwapState(int nState);
+void FE_SetTextureSwapState(FE_CrapTextureSwap_e swapState);
 u8   FE_IsTextureSwapDone(void);
 u8   FE_GetDelayTextureSwap(void);
 void FE_SetTextureSwapDue(u8 bDue);

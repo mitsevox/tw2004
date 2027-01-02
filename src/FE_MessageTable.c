@@ -1308,34 +1308,34 @@ static void GM_vFEMessage25_Return1(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 26: hides the menu golfer (pArgs[0] nonzero) or shows him again
-// (gpCrAPState->bHidden). A change while the CrAP screen shows him (screen kind 3) calls
-// FE_OnGolferHiddenChanged.
+// (gpCrAPState->bHidden). A change while the CrAP screen shows him (CRAP_SCREEN_EDIT) calls
+// FE_OnGolferHiddenChanged_Empty.
 static void GM_vHideCharacter(MsgArg* pArgs, MsgArg* pResult) {
     u8 bOld;
 
     bOld = gpCrAPState->bHidden;
     gpCrAPState->bHidden = pArgs[0].i;
-    if (bOld != gpCrAPState->bHidden && gpCrAPState->nScreenKind == 3) {
-        FE_OnGolferHiddenChanged();
+    if (bOld != gpCrAPState->bHidden && gpCrAPState->nScreenKind == CRAP_SCREEN_EDIT) {
+        FE_OnGolferHiddenChanged_Empty();
     }
 }
 
 // Front-end message 27: the menu screen showing the golfer is now pArgs[0]
-// (gpCrAPState->nScreenKind: 0 golfers in turn, 3 the CrAP screen, 4 none). Going to 0 from another
-// kind, or to 3 from another kind, clears the golfer cache (FE_vClearGolferCache); the golfer is
-// drawn through the offscreen buffer on kind 0 only (FE_SetOffscreenBufferRender).
+// (gpCrAPState->nScreenKind, CRAP_SCREEN_*). Going to CRAP_SCREEN_CYCLE or CRAP_SCREEN_EDIT from
+// another kind clears the golfer cache (FE_vClearGolferCache); the golfer is drawn through the
+// offscreen buffer on CRAP_SCREEN_CYCLE only (FE_SetOffscreenBufferRender).
 static void GM_vSetCharState(MsgArg* pArgs, MsgArg* pResult) {
     s32 nOld;
 
     nOld = gpCrAPState->nScreenKind;
     gpCrAPState->nScreenKind = pArgs[0].i;
-    if (nOld != 0 && gpCrAPState->nScreenKind == 0) {
+    if (nOld != CRAP_SCREEN_CYCLE && gpCrAPState->nScreenKind == CRAP_SCREEN_CYCLE) {
         FE_vClearGolferCache();
     }
-    if (gpCrAPState->nScreenKind == 3 && nOld != 3) {
+    if (gpCrAPState->nScreenKind == CRAP_SCREEN_EDIT && nOld != CRAP_SCREEN_EDIT) {
         FE_vClearGolferCache();
     }
-    if (gpCrAPState->nScreenKind == 0) {
+    if (gpCrAPState->nScreenKind == CRAP_SCREEN_CYCLE) {
         FE_SetOffscreenBufferRender(1);
     } else {
         FE_SetOffscreenBufferRender(0);
@@ -2198,12 +2198,14 @@ static void GM_vFEMessage89_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 90: the menus now work on profile slot pArgs[0] (gpFEProfile->nSlot,
-// FE_GetCurrentProfile's slot). When the golfer shown is golfer 7 or 29, the models that wear a
-// created golfer's look, it takes that profile's look (Character_ApplyCrAPSettings).
+// FE_GetCurrentProfile's slot). When the golfer shown is GOLFERMODEL_CREATED_MALE or
+// _FEMALE, the models that wear a created golfer's look, it takes that profile's look
+// (Character_ApplyCrAPSettings).
 static void GM_vSetCurrentProfileSlot(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->nSlot = pArgs[0].i;
     if (gpCrAPState->pShown->pChar != NULL &&
-        (gpCrAPState->pShown->pChar->nGolferId == 7 || gpCrAPState->pShown->pChar->nGolferId == 29)) {
+        (gpCrAPState->pShown->pChar->nGolferId == GOLFERMODEL_CREATED_MALE ||
+         gpCrAPState->pShown->pChar->nGolferId == GOLFERMODEL_CREATED_FEMALE)) {
         Character_ApplyCrAPSettings(gpCrAPState->pShown->pChar, &FE_GetCurrentProfile()->choices);
     }
 }
@@ -2734,7 +2736,7 @@ static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 152: sets the menu golfer's bDimmed (gpCrAPState) to pArgs[0]: while it is set
-// FEgolferanim.c dims him (his alpha at most gFEDimAlphaMax; on screen kind 1 all-zero lighting).
+// FEgolferanim.c dims him (his alpha at most gFEDimAlphaMax; on CRAP_SCREEN_DIMMABLE all-zero lighting).
 // FEgolferanim.c also clears it.
 static void GM_vSetGolferDimmed(MsgArg* pArgs, MsgArg* pResult) {
     gpCrAPState->bDimmed = pArgs[0].i;

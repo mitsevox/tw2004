@@ -656,7 +656,7 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
     Mem_cpy(&gpSaveData[nProfile], &gpMCUserWriteImage->aProfile[nFound], sizeof(SaveProfile));
     if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
         FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-        gpSaveData[nProfile].createdGolfer.modelID = 7;
+        gpSaveData[nProfile].createdGolfer.modelID = GOLFERMODEL_CREATED_MALE;
     }
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
@@ -803,7 +803,7 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
                 sizeof(SaveProfile));
         if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
             FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-            gpSaveData[nProfile].createdGolfer.modelID = 7;
+            gpSaveData[nProfile].createdGolfer.modelID = GOLFERMODEL_CREATED_MALE;
         }
     }
     if (nMount == 0) {

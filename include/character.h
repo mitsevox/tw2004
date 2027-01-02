@@ -750,6 +750,15 @@ typedef enum eIGSkaStates {
     IGSKA_SUPER_SWING = 18          // the replay's special swing (GolfCamera_ChooseSuperSwing)
 } eIGSkaStates;
 
+// The same for the front end's characters, whose files hold other clips.
+typedef enum eFESkaStates {
+    FESKA_DISPLAY = 0,              // the golfer on the menus other than create-a-player
+    FESKA_IDLE = 1,                 // } the create-a-player screen's idle clips, by the camera's idle
+    FESKA_IDLE_2 = 7,               // }   state: CRAP_CAMERA_IDLE, CRAP_CAMERA_IDLE_2 and
+    FESKA_FACE_IDLE = 11,           // }   CRAP_CAMERA_FACE
+    FESKA_CLOSE_UP_IDLE = 8         // its idle clips while it shows a club or the ball
+} eFESkaStates;
+
 // A golfer's emotion (Character.nEmotion): the animation library keeps clips for each, its styles.
 typedef enum eSkaEmotionState {
     SKAEMOTION_NONE = -1,           // no clip starts; nothing sets it
@@ -793,14 +802,13 @@ typedef struct Character {
                                 //        characters SkeletalObject_FindObject finds by id
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from (SkeletalObject_StreamCallback);
                                 //        SkeletalObject_FindObject finds it by this
-    s32   nGolferId;            // 0x00C  its golfer's id (Character_CreateFromMem; its texture
-                                //        file is numbered nGolferId + 1; 7 and 29 are the created
-                                //        golfers)
+    s32   nGolferId;            // 0x00C  its golfer's model (Character_CreateFromMem; its texture
+                                //        file is numbered nGolferId + 1;
+                                //        GOLFERMODEL_CREATED_MALE, _FEMALE: a created golfer)
     u32   uCharFlags;           // 0x010  CHARACTER_*; also 4 / 8 / 0x200 / 0x10000 shot set-up
                                 //        requests (Character_SetupForShot), 0x400 a flag
                                 //        of its CHR object, 0x1000 cleared each frame
-                                //        (Character_PreRenderAll), 0x4000 the club hangs from the
-                                //        root (Character_UpdateClubAttachment)
+                                //        (Character_PreRenderAll)
     f32   fNearestCamDist;      // 0x014  the nearest the root has come to the camera
                                 //        (Character_ClipTest); set to 2^30 (never) by
                                 //        Character_UpdateAnimation; for a character that is not a
@@ -900,9 +908,10 @@ typedef struct Character {
     s32   nClubHeadBone;        // 0x16A0  bone 0x53's index: the club head (the swing trail's end)
     s32   nGripBone;            // 0x16A4  SKEL_BONE_IGDRIVER's index: the grip (the trail's other end)
     s32   nWristBone;           // 0x16A8  bone 0x15's index, the right wrist (CharModel_GetBoneIndexMapped):
-                                //         the grip bone's parent (Character_UpdateClubAttachment restores it after flag 0x4000)
+                                //         the grip bone's parent, except with CHARACTER_CLUB_ON_ROOT
+                                //         (Character_UpdateClubAttachment)
     f32   qGripFromRoot[4];     // 0x16AC  } the grip bone's rotation and offset from the root while
-    f32   vGripFromRoot[4];     // 0x16BC  } flag 0x4000 holds it (Character_UpdateClubAttachment)
+    f32   vGripFromRoot[4];     // 0x16BC  } CHARACTER_CLUB_ON_ROOT holds it (Character_UpdateClubAttachment)
     s32   nClub;                // 0x16CC  the club (Character_SelectGameClub)
     s32   nShotKind;            // 0x16D0  the player's shot kind (Character_SelectGameShotType)
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
@@ -957,6 +966,8 @@ typedef struct Character {
                                                 // textures, and the flag in the target games
 #define CHARACTER_CLUB_CHANGED          0x80    // its club or shot kind changed: CHARANIM_ADDRESS starts over
 #define CHARACTER_FAST_ANIM             0x100   // the animation runs 5 times as fast
+#define CHARACTER_CLUB_ON_ROOT          0x4000  // the club hangs from the root, not the hand
+                                                // (Character_UpdateClubAttachment)
 #define CHARACTER_STANCE_ON_SLOPE       0x8000  // the putting stance follows the slope
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
@@ -971,7 +982,8 @@ extern ViewSlot gViewSlots[NUM_PLAYER_SLOTS]; // per player
 
 // Club names as 64-bit ids ("IGdriver", [1] unset, "IGputter", "IGiron3", "IGiron7", "IGwedge"),
 // set by Legacy_Character_InitModule; FEgolferanim compares ids against them.
-extern u64 gClubBoneIds[6];
+#define NUM_CLUB_BONES 6            // one per club class
+extern u64 gClubBoneIds[NUM_CLUB_BONES];
 
 extern f32 gFEGolferPos[4];             // (0, 0, 0, 0): where Character_GolferStreamCallbackFE places the menu's golfer
 

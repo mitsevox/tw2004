@@ -371,7 +371,7 @@ order	area	file	task	scope	state
 364	Front end and UI	uiProcessPolygon.c	pass	the whole file	done
 365	Front end and UI	FEgolferanim.c	chunk 1/3	FE_CharMgrInit .. FE_vUpdateGolferAll	open
 366	Front end and UI	FEgolferanim.c	chunk 2/3	FE_vRenderGolferAllPhase1 .. FE_vTriggerCrAPAnimAndCamera	open
-367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. FE_Vec4Sub	open
+367	Front end and UI	FEgolferanim.c	chunk 3/3	FE_GetCurrentAnimName .. LLMath_Subtract	open
 368	Front end and UI	FEgolferanim.c	whole-file review	the whole file	open
 369	Front end and UI	FE_CrAPMessages.c	chunk 1/2	GM_vGetNumCrAPItems .. GM_vGetNewCrAPItemsText	open
 370	Front end and UI	FE_CrAPMessages.c	chunk 2/2	GM_vGetTodaysDate .. GM_vIsCrAPItemRemovable	open

@@ -199,9 +199,9 @@ void FE_movieFade(void) {
 // Makes room for a movie: the menu golfer's loading is stopped and the golfer dropped. The last call
 // frees nothing, as no texture bank is ever marked for it.
 static void FE_PreMovieSetup(void) {
-    FE_StreamSetNextState(1);
+    FE_StreamSetNextState(FESTREAM_IDLE);
     FE_StreamInterruptState();
-    FE_StreamWaitForState(1);
+    FE_StreamWaitForState(FESTREAM_IDLE);
     FE_vClearGolferCache();
     FE_vExecuteClearGolferCache();
     UI_FreeTxf2BankPixels();
