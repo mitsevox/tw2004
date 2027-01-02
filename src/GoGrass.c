@@ -619,8 +619,8 @@ static void Grass_PlaceCell(int nX, int nZ, int nCull, f32 f) {
         }
     }
     if (!bFound) {
-        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * GRASS_NUM_RUNS * GRASSVERT_SIZE + 0x580) /
-                                        GRASSVERT_SIZE);
+        pBuffer = Grass_TakeFreeBuffer((gpGrassMgr->pTiles[nTile].nVerts * GRASS_NUM_RUNS * GRASSVERT_SIZE
+                                        + 0x580) / GRASSVERT_SIZE);
         if (pBuffer == NULL) {
             return;
         }

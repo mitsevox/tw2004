@@ -456,8 +456,8 @@ static void LLVideo_RunPlayback(Video* pVideo, u8 (*pfnStop)(Video* pVideo, int 
     LLVideo_WaitAfterPlayback();
 }
 
-// Plays the movie file szPath full screen until it ends or pfnStop(pVideo, nArg), if given, says so. uFlags is
-// VIDEO_DARKEN_FADE to fade the screen out first, or 0.
+// Plays the movie file szPath full screen until it ends or pfnStop(pVideo, nArg), if given, says so.
+// uFlags is VIDEO_DARKEN_FADE to fade the screen out first, or 0.
 void LLVideo_PlayFile(const char* szPath, u8 (*pfnStop)(Video* pVideo, int nArg), int nArg, int uFlags) {
     int nStream;
     Video* pVideo;
