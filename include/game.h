@@ -733,20 +733,6 @@ u8   GUI_IsAwardUIAnimating(void);
 void GUI_ScorecardForced(void);
 void GUI_EnableKeyPop(u8 bOn);
 void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3);
-void GUI_UpdateCourseUIData(void);
-void GUI_UpdateGolferUIData(void);
-void GUI_ToggleTapin(int show);
-void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile);
-void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile);
-void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile);
-void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile);
 
 // A queued message. What the values mean depends on the queue.
 typedef struct GUI_MessageQueueElement {

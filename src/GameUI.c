@@ -69,6 +69,20 @@ u8  gbUnreadKeyPopEnabled;
 
 static void  GUI_UpdateAllUIData(void);
 static void  GUI_SetControllerPulled(int nController);
+static void GUI_UpdateCourseUIData(void);
+static void GUI_UpdateGolferUIData(void);
+static void GUI_ToggleTapin(int show);
+static void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile);
+static void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile);
+static void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile);
+static void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile);
 
 // As a hole starts or restarts: nothing is showing, queued or waiting.
 void GUI_Init(void) {
@@ -843,61 +857,61 @@ void GameMsg_Send3Ints(int nMsg, int nValue1, int nValue2, int nValue3) {
     GameMsg_Send3(nMsg, 0, &nValue1, &nValue2, &nValue3);
 }
 
-void GUI_UpdateCourseUIData(void) {
+static void GUI_UpdateCourseUIData(void) {
     GameMsg_Send(GAMEMSG_UPDATE_COURSE);
 }
 
-void GUI_UpdateGolferUIData(void) {
+static void GUI_UpdateGolferUIData(void) {
     GameMsg_Send(GAMEMSG_UPDATE_GOLFER);
 }
 
 // Shows or hides the tap-in prompt.
-void GUI_ToggleTapin(int show) {
+static void GUI_ToggleTapin(int show) {
     GameMsg_SendInt(GAMEMSG_TOGGLE_TAPIN, (show & 0xFF));
 }
 
 // The eleven functions below each show one queued message (GUI_CheckMessageQue).
 
-void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowLadderMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_LADDER, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowEventWonMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_EVENT_WON, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowQueue9Message(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_QUEUE9, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowQueue8Message(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_QUEUE8, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowMedalMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_MEDAL, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowTourAwardMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_TOUR_AWARD, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowGolferUnlockMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_GOLFER_UNLOCK, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowUnlockMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_UNLOCK, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowRecordMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_RECORD, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowTrophyMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_TROPHY, nMessage, nValue, nProfile);
 }
 
-void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile) {
+static void GUI_ShowPrizeMessage(int nMessage, int nValue, int nProfile) {
     GameMsg_Send3Ints(GAMEMSG_PRIZE, nMessage, nValue, nProfile);
 }
