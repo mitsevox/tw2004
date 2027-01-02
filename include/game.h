@@ -153,12 +153,12 @@ void STATEMAIN_Set(s8 nState);          // MAINSTATE_*
 u8   SW_vUpdateSwing(int PlayerID);         // a frame of the swing; 1 when the ball is struck
 void SW_vInitSwing(int PlayerID);         // reset the player's swing
 f32  SW_vGetShotPower(int PlayerID);         // the swing's shot power
-void STATEFUNC_SimulateInit(int nPlayer);
-void STATEFUNC_SimulateUpdate(int nPlayer);
-void STATEFUNC_SimulateExit(int nPlayer);
-void fn_80062B70(void);
-void fn_80062B74(int nPlayer);
-void fn_80062B78(int nPlayer);
+void STATEFUNC_SimulateInit(int PlayerID);
+void STATEFUNC_SimulateUpdate(int PlayerID);
+void STATEFUNC_SimulateExit(int PlayerID);
+void STATEFUNC_PostShotOver3_Empty(void);
+void STATEFUNC_PostShotOver2_Empty(int nPlayer);
+void STATEFUNC_PostShotOver1_Empty(int nPlayer);
 void GUI_UpdateShotUIData(void);
 void GUI_UpdateLieUIData(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)

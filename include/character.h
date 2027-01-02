@@ -1518,9 +1518,9 @@ void      ClipBank_Restore(int nSlot);
 f32   Character_GetTagTime(TCharacter* pChar, u64 tag);   // the time of a tag of its animation
 int   Character_ResetTag(TCharacter* pChar, u64 tag);
 int   Character_CheckTag(TCharacter* pChar, u64 tag); // the tag is set and its time has come
-int   fn_80062C10(TCharacter* pChar);   // uFlags & 4
-int   fn_80062C1C(TCharacter* pChar);   // uFlags & 1
-f32   fn_80062C28(TCharacter* pChar);   // how far the animation still has to run
+int   Character_IsAnimationDone(TCharacter* pChar);     // the last update reached an end
+int   Character_IsAnimationPaused(TCharacter* pChar);   // its time does not move (SKATIME_HELD)
+f32   Character_GetAnimationTimeLeft(TCharacter* pChar);    // how far it still has to run
 
 // ---- mtalib.c --------------------------------------------------------------------------------
 

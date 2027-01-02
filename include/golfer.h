@@ -443,8 +443,10 @@ typedef struct Player {
                                 //        cleared at the next hit); quarters a CPU's overconfidence
     s8   OBCount;               // 0xC2A  penalty strokes in a row: a CPU gets 25 attribute points
                                 //        each (ai_brain.c) and concedes after three
-    u8   tapInCheat;            // 0xC2B  the gimme's tap-in was solved when the camera arrived
-    u8   tapInFound;            // 0xC2C  the gimme's tap-in rehearsal (GS_FADE_TO_TAP_IN) has settled
+    u8   tapInCheat;            // 0xC2B  the gimme's tap-in was worked out by the end of the fade to it
+    u8   tapInFound;            // 0xC2C  the gimme's tap-in rehearsal (GS_FADE_TO_TAP_IN) has settled;
+                                //        while a ball moves: whether the golfer reacts early is decided
+                                //        (GM_SimulateBallMovement)
     u8   shotLimitExceeded;     // 0xC2D  the stroke limit holed the ball; no mulligan then
     u8   usedMulligan;          // 0xC2E  a mulligan was taken (GM_PlayerTakeMulligan), until the
                                 //        next swing state (STATEFUNC_SwingInit)

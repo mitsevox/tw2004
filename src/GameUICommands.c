@@ -812,11 +812,12 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
     bCamTrackingPlayer = GolfCamera_IsCameraTrackingPlayer(
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
-    bAnimPaused = fn_80062C1C(gPlayers[pArgs[0].i].pCharacterAnim);
+    bAnimPaused = Character_IsAnimationPaused(gPlayers[pArgs[0].i].pCharacterAnim);
     bNotReactionAnim = gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REACTION &&
                        gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_TAP_IN &&
                        gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REMOVE_BALL;
-    bAnimAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pCharacterAnim) < gpCamTuning->fFadeTime;
+    bAnimAlmostDone = Character_GetAnimationTimeLeft(gPlayers[pArgs[0].i].pCharacterAnim)
+                              < gpCamTuning->fFadeTime;
     if ((bPostShotCamDone && (!bCamTrackingPlayer || bAnimPaused || bAnimAlmostDone)) || bNotReactionAnim) {
         pResult->i = 1;
         return;

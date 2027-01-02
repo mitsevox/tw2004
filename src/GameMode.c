@@ -943,9 +943,9 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
         if (CameraController_IsFadeOn(pView)) {
             return;
         }
-        fn_80062B78(nPlayer);
-        fn_80062B74(nPlayer);
-        fn_80062B70();
+        STATEFUNC_PostShotOver1_Empty(nPlayer);
+        STATEFUNC_PostShotOver2_Empty(nPlayer);
+        STATEFUNC_PostShotOver3_Empty();
         CameraController_FadeOut(pView, gpCamTuning->fFadeTime, vOffset);
         return;
     }
