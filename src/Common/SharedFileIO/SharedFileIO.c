@@ -211,9 +211,9 @@ SFIOErrorE SFIORecoverUnMountStart(SFIODeviceE eDevice, SFIOProcessE* pProcess) 
     return SFIO_ERROR_NONE;
 }
 
-// The validators, one for each kind of step. Each lists the steps it is for and the errors they may end with:
-// one of those goes through as it is, any other becomes SFIO_ERROR_UNEXPECTEDERROR, and a step it is not for
-// gives SFIO_ERROR_INTERNAL.
+// The validators, one for each kind of step. _SFIOValidateNoAction, for when no step runs, lets every error
+// through. The others list the steps they are for and the errors those may end with: one of those goes through
+// as it is, any other becomes SFIO_ERROR_UNEXPECTEDERROR, and a step not listed gives SFIO_ERROR_INTERNAL.
 
 static SFIOErrorE _SFIOValidateNoAction(SFIOErrorE eError, SFIOProcessE eProcess, int iResult) {
     return eError;
@@ -434,7 +434,8 @@ static SFIOErrorE _SFIOValidateSetAttr(SFIOErrorE eError, SFIOProcessE eProcess,
     return eError;
 }
 
-// The process functions, one for each kind of action, run when one of its steps ends.
+// The process functions, each run when a step of its kind of action ends. Creates and deletes have theirs in
+// llSharedFileIO.c.
 
 static SFIOErrorE _SFIOProcessNoAction(SFIOErrorE eError, SFIOProcessE* pProcess, int* pResult) {
     return eError;
