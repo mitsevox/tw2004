@@ -10,7 +10,7 @@
 #define LADDER_NUM_EVENTS        25
 #define LADDER_WORLD_FINAL_EVENT 24  // the last event
 #define LADDER_EVENTS_PER_REGION 4   // events 0 to 23: four a region in turn, the fourth its final
-#define LADDER_NUM_HOLE_SETS     4   // the hole-selection presets gLadderHoleSetNames covers
+#define LADDER_NUM_HOLE_SETS     4   // the hole sets gLadderHoleSetNames covers
 
 // How far along its region an event is (LadderMap_GetEventStage).
 #define LADDER_STAGE_ONE_QUARTER    0
@@ -23,7 +23,7 @@
 // LadderedMode.c
 int  GameMode4_GetEventOpponent(int nEvent);           // the event's opponent (a golfer id)
 int  GameMode4_GetEventCourse(int nEvent);             // its course
-int  GameMode4_GetEventHoles(int nEvent);              // its hole-selection preset
+int  GameMode4_GetEventHoles(int nEvent);              // its holes, a GM_HoleSelectType_t
 u8   GameMode4_HasWonEvent(int nProfile, int nEvent);  // the profile has won it
 u8   GameMode4_IsEventOpen(int nProfile, int nEvent);  // the profile has won every event it needs
 u8   GameMode4_SelectEvent(int nProfile, int nEvent);  // makes it the current event if it may be played
@@ -90,7 +90,7 @@ enum {
 extern LadderMap gLadderMap;
 extern s32 gLadderNodeEvents[LADDER_NUM_EVENTS];  // the event at each node
 extern char* gLadderRegionNames[LADDERMAP_NUM_REGIONS];  // each region's name
-extern char* gLadderHoleSetNames[LADDER_NUM_HOLE_SETS];  // each hole-selection preset's name ("All"...)
+extern char* gLadderHoleSetNames[LADDER_NUM_HOLE_SETS];  // each GM_HoleSelectType_t's name ("All"...)
 extern char* gLadderStageNames[LADDER_NUM_STAGES + 1];   // each stage's name, then NULL
 
 // LadderMap.c

@@ -354,7 +354,7 @@ void StreamManagerHole_StreamFiles(void) {
                                             StreamManagerHole_EndStreamCallback);
     } else {
         course = GM_GetCourseName();
-        holetxt = GameManager_GetHoleName(Game_GetCurHoleNum());
+        holetxt = GM_GetHoleName(Game_GetCurHoleNum());
         sprintf(temp, gszStreamCourseDirFmt, course);
         strcat(temp, holetxt);
         strcat(temp, gszStreamHoleFileName);

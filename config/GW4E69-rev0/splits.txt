@@ -776,15 +776,19 @@ GoGreenGrid.c:
 	.sdata2     start:0x80283EC8 end:0x80283F18
 
 MC_Gc.c:
-	.text       start:0x8009CB9C end:0x8009F850
+	.text       start:0x8009CB9C end:0x8009F780
 	.data       start:0x8018C6D8 end:0x8018C7C8
 	.bss        start:0x801E3180 end:0x801F1100
 	.sdata      start:0x802813D0 end:0x802813F0
 	.sbss       start:0x80281FB0 end:0x80282010
 
+GoShaderObjectCommon_RenderingMethod_Gc.c:
+	.text       start:0x8009F780 end:0x8009F7E8
+	.data       start:0x8018C7C8 end:0x8018C7D8
+
 MC.c:
-	.text       start:0x8009F850 end:0x800A27FC
-	.data       start:0x8018C7C8 end:0x8018C868
+	.text       start:0x8009F7E8 end:0x800A27FC
+	.data       start:0x8018C7D8 end:0x8018C868
 	.bss        start:0x801F1100 end:0x801F1640
 	.sdata      start:0x802813F0 end:0x802813F8
 
@@ -1116,13 +1120,13 @@ GameEffects.c:
 	.sdata2     start:0x80284578 end:0x802845C0
 
 GameMode.c:
-	.text       start:0x800DCBA8 end:0x800E0AF0
+	.text       start:0x800DCBA8 end:0x800E0B38
 	.rodata     start:0x80184D30 end:0x80184D40
 	.data       start:0x80192010 end:0x80192030
 	.sdata2     start:0x802845C0 end:0x80284610
 
-GameRound.c:
-	.text       start:0x800E0AF0 end:0x800E3B28
+GameModeCore.c:
+	.text       start:0x800E0B38 end:0x800E3B28
 	.rodata     start:0x80184D40 end:0x80184D90
 	.data       start:0x80192030 end:0x80192558
 	.bss        start:0x802028F0 end:0x80202B88

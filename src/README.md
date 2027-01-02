@@ -16,7 +16,7 @@ and MetroTRK are built from public decomps in `extern/` (the `progress_category=
 | The game's state machine | `GoEntry.c` `MA_vMain`: a switch on `gSession.nGameType` (table below) |
 | One frame | `gomainloop.c`: `GO_vRunMainLoop` is the frame loop, `GO_DrawGameTypeFrame` picks the game type's frame, `GO_vRenderInGame` draws a round's frame, the `GO_Run*Hooks` functions run the shader types' hooks at each point of a frame |
 | A shot, start to finish | `gomainloop.c` calls `STATEMAIN_Update` (`statemain.c`) each frame, which runs `GOLFERSTATE_Update` (`StateGolfer.c`): each player's golfer state (`stateFunc.c`, `STATEFUNC_*`). `STATEFUNC_Swing*` drives `Swing.c`, which launches the ball with `Physics_ShotImpact` (`Ball.c`); `GM_BallHit` and `GM_Update` (`GameMode.c`) keep the round's turns and strokes |
-| A round's rules | `GameRound.c` `GM_SetModeType` fills `gpGame`'s callbacks (`GameState`, `include/golfer.h`) with defaults, then calls the game mode's own setup (`GameMode*.c`) |
+| A round's rules | `GameModeCore.c` `GM_SetModeType` fills `gpGame`'s callbacks (`GameState`, `include/golfer.h`) with defaults, then calls the game mode's own setup (`GameMode*.c`) |
 | The menus | `uiProcessInterface.c` runs the UI; the screens run on EA's UI Studio library (`UIStudio.c` is the core, `UISStack.c` `UISStackProcess` the script interpreter); menu messages land in `FE_MessageTable.c`, a round's in `GameUICommands.c` |
 | Loading anything from disc | `UStream.c` (the chunked `.hog`/`.gcb` streamer; `docs/game/formats/ctrl-container.md`), handlers registered per chunk type, file lists in `StreamManager.c` |
 | Shared headers | `include/engine.h` (services), `include/game.h` (round, modes), `include/golfer.h` (players, golfers, `GameState`), `include/character.h`, `include/camera.h` |
@@ -189,6 +189,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObject_Particle_Gc.c | EA | the particle shader object: the particles' buffers, emitting, aging and drawing them |
 | GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
+| GoShaderObjectCommon_RenderingMethod_Gc.c | ours (after TW06) | the vertex format and the GX primitives of the shader objects' dynamic meshes *(TW06's file is `goshaderobjectcommon_renderingmethod_xbox.c`)* |
 | ColGlow.c | T6 | the list of glows to draw this frame, drawn through a glow shader object |
 | UFstPart.c | EA | particle emitters |
 | PsMgr.c | EA | weather particle effects (only the rain on GameCube) |
@@ -313,14 +314,14 @@ these files and the game modes sit together (0x800D9E14-0x80102AC8).
 | GameHoleContests.c | ours | longest drive, closest to the pin, hole-in-one contests |
 | GameEffects.c | T6 | slow motion, the GameBreaker, heartbeat rumble, time rate |
 | GameMode.c | T7 | turns, strokes, mulligans, post-shot reaction, walking to the ball (`GM_*`) |
-| GameRound.c | ours | the round set-up: a game mode's callbacks, holes, stroke limit, mixed-course rounds |
+| GameModeCore.c | T7 | the round's rules and state: a game mode's set-up, courses and holes, scores, stroke limit, mixed-course rounds |
 | GameUI.c | T7 | the in-round display flow: HUD messages, end-of-hole and end-of-round screens |
 | GameMessages.c | ours | the game's messages to the front end (a message id plus values) |
 | SpudUI.c | T7 | the HUD's special statistic display: which statistic to show, and the numbers per player |
 
 ### Game modes
 
-Each mode fills `gpGame`'s callbacks (`GameState`) from `GameRound.c` `GM_SetModeType`. Modes by
+Each mode fills `gpGame`'s callbacks (`GameState`) from `GameModeCore.c` `GM_SetModeType`. Modes by
 number (`gpGame->nMode`); several reuse another mode's callbacks.
 
 | Mode | File | Name | What it is |

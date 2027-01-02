@@ -217,8 +217,8 @@ void StaticCam_ProcessScript(CamShot* link, int ePlayerID, f32* position) {
 
 // A random static camera for event (one of its pick.uEvents) whose area holds one of the player's
 // ball positions (StaticCam_CheckHotZone), other than ignoreLink; with dontShowGolfer none that looks
-// at the golfer (CAMPOINT_GOLFER_WAIST_LAGGED). Only on The Highlands with Game_GetCurHoleNum 10, and
-// only for STATICCAM_EVENT_PRE_SHOT; NULL otherwise and when none fits.
+// at the golfer (CAMPOINT_GOLFER_WAIST_LAGGED). Only on The Highlands' 11th hole, and only for
+// STATICCAM_EVENT_PRE_SHOT; NULL otherwise and when none fits.
 CamShot* StaticCam_ChooseScript(int ePlayerID, StaticCam_EventType_e event, u8 dontShowGolfer,
                                 CamShot* ignoreLink) {
     int possibleScripts[STATICCAM_NUM_STATIC];

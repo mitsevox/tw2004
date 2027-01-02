@@ -1009,6 +1009,13 @@ typedef struct CrAPGolfer {
                                 //       set him up for; -1 none
 } CrAPGolfer;
 
+// What the create-a-player screen shows (CrAPState.nRenderState).
+enum {
+    CRAP_RENDER_GOLFER = 0,
+    CRAP_RENDER_CLUBS = 1,      // a close-up of his club
+    CRAP_RENDER_BALL = 2        // a close-up of the ball
+};
+
 typedef struct CrAPState {
     s32  nScreenKind;           // 0x000  the menu screen showing the golfer (a menu message sets
                                 //        it): 0 golfers in turn (gFEGolferCycle), 3 the CrAP
@@ -1017,10 +1024,10 @@ typedef struct CrAPState {
     s32  nCamIdleState;         // 0x004  the CrAP camera's idle state (FE_SetCrAPCameraIdleState):
                                 //        the camera kind GolfCamera_SwitchCrAPCamera gets, and it
                                 //        picks the idle clip (FE_CrapGetIdleAnim)
-    s32  nRenderState;          // 0x008  what the CrAP screen shows: 0 the golfer, 1 his clubs, 2
-                                //        the ball (FE_SetCrapRenderState)
+    s32  nRenderState;          // 0x008  what the CrAP screen shows, a CRAP_RENDER value
+                                //        (FE_SetCrapRenderState)
     s32  nTempRenderState;      // 0x00C  a render state for the queued animation only: it takes
-                                //        over when that starts, and 0 comes back when it ends
+                                //        over when that starts, and the golfer comes back when it ends
                                 //        (FE_SetTempCrapRenderState)
     char szCurAnim[0x10];       // 0x010  the animation FE_vTriggerCrAPAnimAndCamera started ("":
                                 //        the idle one took over)
@@ -1104,7 +1111,7 @@ typedef struct CrAPState {
     u8   unk1D3;
     s32  nLastAsset;            // 0x1D4  the slider asset last shown (-1: none;
                                 //        FE_SetLastCrAPAsset)
-    s32  nLastCategory;         // 0x1D8  the part of the asset last put on (-1: none;
+    s32  nLastCategory;         // 0x1D8  the category of the asset last put on (-1: none;
                                 //        FE_SetLastCrAPCategory)
     u8   bZoom;                 // 0x1DC  the CrAP camera is zoomed in (FE_ZoomCrAPModel)
     u8   unk1DD[3];

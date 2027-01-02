@@ -78,13 +78,13 @@ static void FEtm_vLoadScreenStreamCallback(TStreamData* xpStreamData_p) {
 }
 
 // When the front end ends for a round, before the loading screen shows: streams its picture, file
-// nFile of data/Load/Load%d.gcb. File 2 while the calendar screen's flag is set; 0 for the lessons,
-// the Play Now challenges, four of the five target games, and Random 18, custom and regional
-// rounds; 21 for Tiger's Dream 18; otherwise the course's own (0 for a course without one).
+// nFile of data/Load/Load%d.gcb. File 2 for the special Play Now challenge; 0 for the lessons,
+// the Play Now challenges, four of the five target games, and Random 18, custom rounds and
+// compilation courses; 21 for Tiger's Dream 18; otherwise the course's own (0 for a course without one).
 void FEtm_StreamLoadScreen(void) {
     int nFile;
 
-    if (PlayNow_GetCalendarFlag()) {
+    if (PlayNow_IsSpecialChallenge()) {
         nFile = 2;
     } else if (GM_GetModeType() == GM_Lessons_mode || GM_GetModeType() == GM_PlayNow_mode ||
                PlayNow_IsChallengeRunning()) {
@@ -94,7 +94,7 @@ void FEtm_StreamLoadScreen(void) {
                GM_GetModeType() == GM_SkillZoneTarget_mode ||
                GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
         nFile = 0;
-    } else if (gpGame->bRandom18 || gpGame->bCustomRound || gpGame->nRegionalRound) {
+    } else if (gpGame->bRandom18 || gpGame->bCustomRound || gpGame->nCompilation) {
         nFile = 0;
     } else if (gpGame->bDream18) {
         nFile = 21;

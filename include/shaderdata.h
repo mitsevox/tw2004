@@ -158,8 +158,8 @@ void SD_Update(void);
 void SD_PreInit_Empty(void);
 void SD_PostShutdown_Empty(void);
 
-// MC_Gc.c: sets up the vertex format the dynamic objects draw with (GX_VTXFMT2), and its empty
-// shutdown.
+// GoShaderObjectCommon_RenderingMethod_Gc.c: sets up the vertex format the dynamic objects draw with
+// (GX_VTXFMT2), and its empty shutdown.
 void SD_InitVertexFormat(void);
 void SD_ShutdownVertexFormat_Empty(void);
 

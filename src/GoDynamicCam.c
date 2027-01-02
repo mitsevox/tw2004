@@ -443,7 +443,7 @@ void DynamicCam_DeInit(void) {
 // shot's least and most height over the ground:
 // - The ground: on a shot's first frame (CameraScript_SnapToScript) it is measured under the camera
 //   and kept in settings->fGroundHeight (the course's floor when there is none); on The Highlands'
-//   hole 10, within 40 of the player's tee, the lowest ground there (Ter_GetLowestGroundHeight), else
+//   11th hole, within 40 of the player's tee, the lowest ground there (Ter_GetLowestGroundHeight), else
 //   CamScript_GuessBestPlayableHeight, for a ball-flight shot that is neither a swing camera nor
 //   looks at the golfer at least the lower of the pin and the tee. The next shot and later frames
 //   take fGroundHeight. Without course data it is 0, or in the front end (game type 3) the shot's
@@ -2009,8 +2009,8 @@ static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, 
     }
 }
 
-// The shot's highest height maxHeight, times 10 on three holes: The Predator's hole 12 and Black Rock
-// Cove's holes 13 and 15 (Game_GetCourse, Game_GetCurHoleNum).
+// The shot's highest height maxHeight, times 10 on three holes: The Predator's 13th and Black Rock
+// Cove's 14th and 16th.
 static f32 DynamicCam_fAdjustMaxHeightByHole(f32 maxHeight) {
     if (Game_GetCourse() == COURSE_THE_PREDATOR && Game_GetCurHoleNum() == 12) {
         return 10.0f * maxHeight;

@@ -642,7 +642,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A parameter's type moves saved registers, in the callee and in callers.** startUp
   `AudDma_ToAram`: `u32 uLen` -> `int nLen` (98.75 -> 100). PGATour `GameModeDriverPGATour_SimCurrentTournament`: the callee's
   prototype `GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t)` -> `(s32)` fixed the CALLER (98.65 -> 100; `int` did not).
-- **[verified] A leftover argument can be an old value still in r4.** GameRound `GM_ClearDataForNewGame`:
+- **[verified] A leftover argument can be an old value still in r4.** GameModeCore `GM_ClearDataForNewGame`:
   `GM_ClearGameBonusStats(i, 0)` was really `GM_ClearGameBonusStats(i)`; the callee sets r4 itself, and the original's r4 = 0
   was the zero shared by earlier stores (97.85 -> 100). Sign: a `li rX, 0` for an argument the
   original lacks, and the callee overwriting that register before reading it.
@@ -719,7 +719,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A call whose result EA ignores is a bare call statement**; assigning it to a later-overwritten
   pointer keeps a dead `mulli`/`add` (FEgolferanim FE_CharPositionOverwrite).
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
-  fn_80129F98 94.4 -> 100, fn_8012A050 90.2 -> 100, fn_80128580 83.8 -> 100).
+  EASB_MergeTotals 94.4 -> 100, EASB_MergeProduct 90.2 -> 100, EASB_AddProductToTotals 83.8 -> 100).
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
   store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
   adding parameters.
@@ -1418,7 +1418,7 @@ Which lever first, by symptom (each has its entry below):
 - **[verified] A 2-instruction block EA scheduled differently from ours means a deleted
   instruction**: our such preheaders are never scheduled (`{0004}` in every pass), so EA's block had a
   third instruction, a copy coalesced away by allocation. MC MC_MergeRecords: EA's `add row; li k` =
-  loops walking a named `SaveRecords*` view (labelled fake), 20 -> 0 aligned.
+  loops walking a named `GAME_RECORDS_t*` view (labelled fake), 20 -> 0 aligned.
 - **[verified] The pre-RA scheduler breaks equal-height ties by block order** (the statement
   written first wins; pick order: critical-path urgent, then more successors made ready, then
   height). GoShaderObject_Particle_Gc SD_vShaderObject_Particle_Dynamic_Render; `sched750.py` models it.
