@@ -141,8 +141,8 @@ typedef enum CameraTracking_e {
     CAMPOINT_GOLFER_HEAD_DIR = 17,  // } camera only: the golfer's head, chest or waist moved one unit
     CAMPOINT_GOLFER_CHEST_DIR = 18, // } along its bone's third matrix row
     CAMPOINT_GOLFER_WAIST_DIR = 19, // }
-    CAMPOINT_GOLFER_AXIS_X = 20,    // } camera only: the shot's other point (the golfer's root, bone 0,
-    CAMPOINT_GOLFER_AXIS_Z = 21,    // } when that is one of these two too) moved one unit along bone 0's
+    CAMPOINT_GOLFER_AXIS_X = 20,    // } camera only: the shot's other point (SKEL_BONE_ORIGIN,
+    CAMPOINT_GOLFER_AXIS_Z = 21,    // } when that is one of these two too) moved one unit along its
                                     //   first (20) or third (21) matrix row
     CAMPOINT_SHOT_TARGET = 22,  // look-at only: the shot's vLook, as CAMPOINT_SHOT_POINT
     CAMPOINT_BALL_AHEAD = 23,   // look-at only: ahead of the ball along its flight. The camera's

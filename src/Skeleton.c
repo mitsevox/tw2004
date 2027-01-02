@@ -571,7 +571,7 @@ void SKEL_PostTransformIKSkeleton(TCharacter* pChar) {
     SKEL_TransformBones(pSkeleton, aBits);
     LLMath_mat44fltMultiply(pSkeleton->pMatrices[nGrip],
                             (Vec4*)pChar->pClubSet->aClubPoints[pChar->nClubClass],
-                            (Vec4*)pChar->aTestPoints[4]);
+                            (Vec4*)pChar->aTestPoints[TESTPOINT_CLUB]);
     SKEL_ResetIKChain(pSkeleton->pIKSkeleton, pChain, 0);
 }
 

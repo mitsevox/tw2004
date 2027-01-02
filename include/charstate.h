@@ -391,11 +391,8 @@ typedef struct Skin {
     TSkeletonState pose;              // 0x0004  (Character_SetPreferedPos hands it to SKEL_UpdateState)
     u8   bFootPoints;           // 0x1044  set once Character_SetSkin has filled aFootPoints
     u8   unk1045[3];
-    f32  aFootPoints[4][4];     // 0x1048  the four foot test points (TCharacter.aTestPoints 0-3: right
-                                //         toe, left toe, right ankle, left ankle), each in its bone's
-                                //         frame: through mat44flt_Invert of the bone's matrix
-                                //         (Character_SetSkin: SKEL_BONE_RTOE, _LTOE, _RANKL
-                                //         and _LANKL)
+    f32  aFootPoints[CHARACTER_NUM_FOOT_POINTS][4]; // 0x1048  the foot test points (CharacterTestPoint), each
+                                //         in the frame of its toe or ankle bone (Character_SetSkin)
     f32  (*pWorld2Bone)[4][4];  // 0x1088  the default world-to-bone matrices, one per bone
                                 //         (SKEL_SetDefaultWorld2BoneMatrices)
     f32  (*pSkinMatrices)[4][4];    // 0x108C  the bones' skinning matrices, then the blended ones
@@ -688,7 +685,7 @@ typedef struct CharSkinSet {
     Skin* apSkins[CLUBCLASS_NUM];       // 0x24  per club class: its skin (SkinPart.c picks its parts, sets)
     f32  aClubPoints[CLUBCLASS_NUM][4]; // 0x3C  per club class: a point on the club, through the club bone's
                                 //       matrix (SKEL_BONE_IGDRIVER; Character_UpdateTestPoints:
-                                //       aTestPoints[4])
+                                //       TESTPOINT_CLUB)
     CharSkinRef* apSkinRefs[CLUBCLASS_NUM]; // 0x9C  freed with CharSkinRef_Free (Character_FreeClubSkinSets)
 } CharSkinSet;
 LAYOUT_ASSERT(CharSkinSet, 0xB4);
@@ -711,13 +708,12 @@ typedef struct CharPool {
 } CharPool;
 LAYOUT_ASSERT(CharPool, 0x3C);
 
-extern f32        gCharCoveringNormal[4];      // } the two ground normals Character_GetTerrainHeightAndNormal
-extern f32        gCharSupportingNormal[4];      // } reads (the coveringNormal / supportingNormal of
-                                               //   Ter_GetEnclosingGroundData)
+extern f32        gCharCoveringNormal[4];       // } the normals of the ground above and below a test point
+extern f32        gCharSupportingNormal[4];     // }   (Character_GetTerrainHeightAndNormal)
 extern CharPool   gCharDynTexPool;
 extern TCharacter* gCharacters[5];    // the characters made so far (Character_Add)
 extern s32        gNumCharacters;         // how many
-extern s32        gCharTexStreamedPlayer;         // the player Character_PrepareForRendering last marked (-1 at start)
+extern s32        gCharTexStreamedPlayer; // the player Character_PrepareForRendering dressed last; -1 none
 extern s32        gShotKindClipKeys[SHOT_TYPES_MAX_e]; // the clip key for each shot kind
                                             // (Character_SelectGameShotType)
 extern s32        gMaxBlendClips;         // set to 6 (4 in split screen) by Character_InitIG, 3 by Character_InitFE
