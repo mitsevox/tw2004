@@ -16,9 +16,9 @@
 #include "grassshader.h"
 #include "unsorted/cull.h"
 
-static void     GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut);
-static void     GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-static void     GolfCam_Vec3Negate(f32* pA, f32* pOut);
+static void     LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
+static void     LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
+static void     LLMath_Negate3(const f32* src, f32* dest);
 static f32      GolfCam_GetBlendTagTime(Character* pChar, u64 tag);
 static void     GolfCamera_ChooseReactionCam(CameraController_t* pView, int nPlayer, int a);
 static void     GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pView, int nPlayer);
@@ -195,13 +195,13 @@ void GolfCamera_InitZoomToAimCamera(CameraController_t* pView, int nPlayer) {
     pView->script.pShot = NULL;
     pView->script.fModeProgress = -1.0f;
     if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SHOT_SETUP) {
-        GolfCam_Vec3Sub(pSub, pCam, vDir);
+        LLMath_Subtract3(pSub, pCam, vDir);
         if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
             LLMath_Normalize3(vDir, vDir);
         }
-        GolfCam_Vec3Sub(vAim, pCam, v);
+        LLMath_Subtract3(vAim, pCam, v);
         Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
-        GolfCam_Vec3Add(pCam, vDir, pSub);
+        LLMath_Add3(pCam, vDir, pSub);
     }
     EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
 }
@@ -249,20 +249,20 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
     fBase = gpCamTuning->fZoomToAimSpeed;
     fSlow = gpCamTuning->fZoomToAimRampDist;
     // flat distances to the goal: from the camera, from the aim and from where it started
-    GolfCam_Vec3Sub(vGoal, pCam, vMove);
+    LLMath_Subtract3(vGoal, pCam, vMove);
     vMove[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(vMove));
-    GolfCam_Vec3Sub(vGoal, vAim, vAimMove);
+    LLMath_Subtract3(vGoal, vAim, vAimMove);
     vAimMove[1] = 0.0f;
     fTotal = Math_Sqrt(LLMath_LengthSquared3(vAimMove));
-    GolfCam_Vec3Sub(vGoal, pView->customShot.vLook, vStart);
+    LLMath_Subtract3(vGoal, pView->customShot.vLook, vStart);
     vStart[1] = 0.0f;
     f = Math_Sqrt(LLMath_LengthSquared3(vStart));
     if (fTotal < f) {
         fTotal = f;
     }
     if (pView->script.fModeProgress >= 1.0f) {
-        GolfCam_Vec3Sub(vGoal, pCam, vCreep);
+        LLMath_Subtract3(vGoal, pCam, vCreep);
         vCreep[1] = 0.0f;
         fSlow = Math_Sqrt(LLMath_LengthSquared3(vCreep));
         if (vCreep[0] != 0.0f || vCreep[1] != 0.0f || vCreep[2] != 0.0f) {
@@ -270,7 +270,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
         }
         fSlow /= gpCamTuning->fZoomToAimLag;
         Vec3_Scale(fSlow, vCreep, vCreep);
-        GolfCam_Vec3Add(pCam, vCreep, pCam);
+        LLMath_Add3(pCam, vCreep, pCam);
         fDist = 0.0f;
     } else if (fDist > gpCamTuning->fZoomArriveDist && LLMath_DotProduct3(vMove, vAimMove) > 0.0f
                && pView->script.fModeProgress >= 0.0f) {
@@ -298,7 +298,7 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
             LLMath_Normalize3(vMove, vMove);
         }
         Vec3_Scale(fSlow, vMove, vMove);
-        GolfCam_Vec3Add(vMove, pCam, pCam);
+        LLMath_Add3(vMove, pCam, pCam);
         fAmount = gpCamTuning->fZoomBlur * (1.0f - fBase / fSpeed);
         if (fAmount < 0.0f) {
             fAmount = 0.0f;
@@ -468,13 +468,13 @@ void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pView, int nPlayer)
         pView->script.fModeProgress = -1.0f;
         pView->script.fModeMeasure = 100000000.0f;
         if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SHOT_SETUP) {
-            GolfCam_Vec3Sub(pSub, pCam, vDir);
+            LLMath_Subtract3(pSub, pCam, vDir);
             if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
                 LLMath_Normalize3(vDir, vDir);
             }
-            GolfCam_Vec3Sub(vAim, pCam, v);
+            LLMath_Subtract3(vAim, pCam, v);
             Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
-            GolfCam_Vec3Add(pCam, vDir, pSub);
+            LLMath_Add3(pCam, vDir, pSub);
         }
         EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
         vec4flt_Copy3(
@@ -527,13 +527,13 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
         fBase = gpCamTuning->fGreenZoomSpeed;
         fSlow = gpCamTuning->fGreenZoomRampDist;
         // flat distances to the goal: from the camera, from the aim and from where it started
-        GolfCam_Vec3Sub(vGoal, pCam, vMove);
+        LLMath_Subtract3(vGoal, pCam, vMove);
         vMove[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vMove));
-        GolfCam_Vec3Sub(vGoal, vAim, vAimMove);
+        LLMath_Subtract3(vGoal, vAim, vAimMove);
         vAimMove[1] = 0.0f;
         fTotal = Math_Sqrt(LLMath_LengthSquared3(vAimMove));
-        GolfCam_Vec3Sub(vGoal, pView->customShot.vLook, vStart);
+        LLMath_Subtract3(vGoal, pView->customShot.vLook, vStart);
         vStart[1] = 0.0f;
         f = Math_Sqrt(LLMath_LengthSquared3(vStart));
         if (fTotal < f) {
@@ -545,7 +545,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
         fHeight *= 1.0f / Camera_GetLensFovScale(pLens);
         // high enough to see the pin (up to 20 from the target) through the lens
         nPinSet = Game_CurrentPinSet();
-        GolfCam_Vec3Sub(&pCourse->pin[nPinSet].x, vTarget, vPin);
+        LLMath_Subtract3(&pCourse->pin[nPinSet].x, vTarget, vPin);
         vPin[1] = 0.0f;
         f = Math_Sqrt(LLMath_LengthSquared3(vPin));
         f += 1.5f;
@@ -555,7 +555,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
             fHeight = f;
         }
         if (pView->script.fModeProgress >= 1.0f) {
-            GolfCam_Vec3Sub(vGoal, pCam, vCreep);
+            LLMath_Subtract3(vGoal, pCam, vCreep);
             vCreep[1] = 0.0f;
             fSlow = Math_Sqrt(LLMath_LengthSquared3(vCreep));
             if (vCreep[0] != 0.0f || vCreep[1] != 0.0f || vCreep[2] != 0.0f) {
@@ -563,7 +563,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
             }
             fSlow /= gpCamTuning->fGreenZoomLag;
             Vec3_Scale(fSlow, vCreep, vCreep);
-            GolfCam_Vec3Add(pCam, vCreep, pCam);
+            LLMath_Add3(pCam, vCreep, pCam);
             if (pCam[1] < pView->customShot.fMinHeight + fHeight) {
                 pCam[1] += gpCamTuning->fGreenZoomHeightStep;
                 if (pCam[1] > pView->customShot.fMinHeight + fHeight) {
@@ -609,7 +609,7 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
                 LLMath_Normalize3(vMove, vMove);
             }
             Vec3_Scale(fSlow, vMove, vMove);
-            GolfCam_Vec3Add(vMove, pCam, pCam);
+            LLMath_Add3(vMove, pCam, pCam);
             fSlow = gpCamTuning->fZoomBlur * (1.0f - fBase / fSpeed);
             if (fSlow < 0.0f) {
                 fSlow = 0.0f;
@@ -643,12 +643,12 @@ void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlay
         CameraScript_LagAimMarker(nPlayer, pSub, pCam, &pView->customShot, 0, 0, f, 0.0f,
                                   gpCamTuning->fAimMarkerHeightShare);
         if (pView->script.fModeProgress < 1.0f) {
-            GolfCam_Vec3Sub(pSub, pCam, vDiff);
+            LLMath_Subtract3(pSub, pCam, vDiff);
             vSide[0] = vDiff[2];
             vSide[1] = 0.0f;
             vSide[2] = -vDiff[0];
         } else {
-            GolfCam_Vec3Sub(vTarget, gPlayers[nPlayer].Pos, vDiff);
+            LLMath_Subtract3(vTarget, gPlayers[nPlayer].Pos, vDiff);
             vSide[0] = vDiff[2];
             vSide[1] = 0.0f;
             vSide[2] = -vDiff[0];
@@ -1055,11 +1055,11 @@ void GolfCamera_InitGreenCamera(CameraController_t* pView, int nPlayer) {
         }
         nPinSet = Game_CurrentPinSet();
         LLMath_CopyVec(pCam, pView->vGreenStartPos);
-        GolfCam_Vec3Sub(pSub, pCam, v);
+        LLMath_Subtract3(pSub, pCam, v);
         if (v[0] != 0.0f || v[1] != 0.0f || v[2] != 0.0f) {
             LLMath_Normalize3(v, v);
         }
-        GolfCam_Vec3Add(pCam, v, v);
+        LLMath_Add3(pCam, v, v);
         LLMath_CopyVec(v, pView->vGreenStartLook);
         LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, pView->script.vCamPos);
         LLMath_CopyVec(&pCourse->pin[nPinSet].x, pView->script.vNextCamPos);
@@ -1235,7 +1235,7 @@ void GolfCamera_ProcessGreenRollCamera(CameraController_t* pView, int nPlayer) {
     if (pCourse != NULL) {
         vec4flt_Copy3(pCam, vOld);
         nPinSet = Game_CurrentPinSet();
-        GolfCam_Vec3Sub(&pCourse->pin[nPinSet].x, gPlayers[nPlayer].Pos, vToPin);
+        LLMath_Subtract3(&pCourse->pin[nPinSet].x, gPlayers[nPlayer].Pos, vToPin);
         vToPin[1] = 0.0f;
         fDist = Math_Sqrt(LLMath_LengthSquared3(vToPin));
         if (fDist < 0.1f) {
@@ -1250,14 +1250,14 @@ void GolfCamera_ProcessGreenRollCamera(CameraController_t* pView, int nPlayer) {
             fOut = gpCamTuning->fGreenRollDist;
         }
         if (pView->script.fCamTime < fTime) {
-            GolfCam_Vec3Sub(gPlayers[nPlayer].estimatedBall.vPos, &pCourse->pin[nPinSet].x, vDir);
+            LLMath_Subtract3(gPlayers[nPlayer].estimatedBall.vPos, &pCourse->pin[nPinSet].x, vDir);
             vDir[1] = 0.0f;
             if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
                 LLMath_Normalize3(vDir, vDir);
             }
             t = 1.0f - pView->script.fCamTime / fTime;
             Vec3_Scale(fOut * (t * t), vDir, vDir);
-            GolfCam_Vec3Add(vDir, gPlayers[nPlayer].estimatedBall.vPos, pCam);
+            LLMath_Add3(vDir, gPlayers[nPlayer].estimatedBall.vPos, pCam);
         } else {
             vec4flt_Copy3(gPlayers[nPlayer].estimatedBall.vPos, pCam);
         }
@@ -1978,17 +1978,17 @@ void GolfCamera_InitBallFlightCamera(CameraController_t* pView, int nPlayer) {
         } else {
             nClass = SURFCLASS_OTHER_e;
         }
-        GolfCam_Vec3Sub(gPlayers[nPlayer].estimatedBall.vPos, gPlayers[nPlayer].ball.vStart, vDiff);
+        LLMath_Subtract3(gPlayers[nPlayer].estimatedBall.vPos, gPlayers[nPlayer].ball.vStart, vDiff);
         fDist = Math_Sqrt(LLMath_LengthSquared3(vDiff));
     } else {
         fDist = EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
         fDist *= Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball);
         fDist *= SW_vGetShotPower(nPlayer);
         nClass = SURFCLASS_FAIRWAY_e;
-        GolfCam_Vec3Sub(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].Pos, vAim);
+        LLMath_Subtract3(gPlayers[nPlayer].targetPos, gPlayers[nPlayer].Pos, vAim);
         LLMath_Normalize3(vAim, vAim);
         Vec3_Scale(fDist, vAim, vAim);
-        GolfCam_Vec3Add(vAim, gPlayers[nPlayer].Pos, pView->script.vLandingEstimate);
+        LLMath_Add3(vAim, gPlayers[nPlayer].Pos, pView->script.vLandingEstimate);
     }
     if (pView->pSequence != NULL && pView->pSequence->nStateType == CAMSTATE_SWING && pView->pSequence->pNext
         != pView->pSequence
@@ -2337,7 +2337,7 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pView, int nPlayer) {
         GolfCamera_InitPostShotCamera(pView, nPlayer);
     }
     if (pView->script.bFairwayFix && CamScript_DoesScriptTrackBall(pView->script.pShot)) {
-        GolfCam_Vec3Sub(pCam, gPlayers[nPlayer].ball.vPos, vDelta);
+        LLMath_Subtract3(pCam, gPlayers[nPlayer].ball.vPos, vDelta);
         vDelta[1] = 0.0f;
         fDist = (f32)Math_Sqrt(LLMath_LengthSquared3(vDelta)) / 30.0f;
         fDist = (fDist < 0.5f) ? 0.5f : ((fDist > 5.0f) ? 5.0f : fDist);
@@ -2379,7 +2379,7 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pView, int nPlayer) {
             pView->script.bFairwayFix = 0;
             mat44flt_EulerAngles(pSub[1], pSub[0], pSub[2], m);
             LLMath_mat44fltMultiply33(m, v, pSub);
-            GolfCam_Vec3Add(pSub, pCam, pSub);
+            LLMath_Add3(pSub, pCam, pSub);
             CameraScript_RecordCurrentCam(&pView->customShot, pCam, pSub, nPlayer, &pView->script, 0);
             pView->script.pShot = &pView->customShot;
             pView->script.pShot->nStateType = CAMSTATE_POST_SHOT;
@@ -2713,10 +2713,10 @@ void GolfCamera_ProcessGolferBoneCamera(CameraController_t* pView, int nPlayer) 
     LLMath_CopyVec(m[3], pSub);
     LLMath_AddScale3(pSub, m[1], 0.1f, pSub);
     Vec3_Scale(0.5f, m[2], pCam);
-    GolfCam_Vec3Add(m[3], pCam, pCam);
+    LLMath_Add3(m[3], pCam, pCam);
     LLMath_AddScale3(pCam, m[1], 0.1f, pCam);
     pCam[3] = 1.0f;
-    GolfCam_Vec3Negate(m[0], pView->vSide);
+    LLMath_Negate3(m[0], pView->vSide);
 }
 
 // The zoom-to-aim camera's positions. pAim: out from the ball towards the target by the shot's
@@ -2743,18 +2743,18 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pView, int nP
     Ter_GetTGD();
     LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
     pBall = gPlayers[nPlayer].Pos;
-    GolfCam_Vec3Sub(vTarget, pBall, vDir);
+    LLMath_Subtract3(vTarget, pBall, vDir);
     vDir[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(vDir));
     if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
         LLMath_Normalize3(vDir, vDir);
     }
     Vec3_Scale(pView->customShot.fDist, vDir, vOff);
-    GolfCam_Vec3Add(pBall, vOff, pAim);
+    LLMath_Add3(pBall, vOff, pAim);
     pAim[0] += pView->customShot.fSideOffset * -LLMath_DotProduct3(vDir, gGolfCamAxisZ);
     pAim[2] += pView->customShot.fSideOffset * LLMath_DotProduct3(vDir, gGolfCamAxisX);
     pAim[1] = pView->customShot.vLook[1];
-    GolfCam_Vec3Sub(vTarget, pAim, vBack);
+    LLMath_Subtract3(vTarget, pAim, vBack);
     vBack[1] = 0.0f;
     if (vBack[0] != 0.0f || vBack[1] != 0.0f || vBack[2] != 0.0f) {
         LLMath_Normalize3(vBack, vBack);
@@ -2804,16 +2804,16 @@ static u8 GolfCamera_ZoomCamGetStartAndEndVecs(CameraController_t* pView, int nP
             pCam[2] = gPlayers[nPlayer].Pos[2] + (gPlayers[nPlayer].Pos[2] - pAim[2]);
         }
     }
-    GolfCam_Vec3Sub(pCam, pSub, vBack);
+    LLMath_Subtract3(pCam, pSub, vBack);
     vBack[1] = 0.0f;
-    GolfCam_Vec3Sub(vTarget, pAim, vDir);
-    GolfCam_Vec3Sub(pCam, pAim, v);
+    LLMath_Subtract3(vTarget, pAim, vDir);
+    LLMath_Subtract3(pCam, pAim, v);
     v[1] = 0.0f;
     vDir[1] = 0.0f;
     if (LLMath_DotProduct3(vDir, v) < 0.0f) {
         pCam[0] = pAim[0];
         pCam[2] = pAim[2];
-        GolfCam_Vec3Sub(pCam, pSub, vBack);
+        LLMath_Subtract3(pCam, pSub, vBack);
         vBack[1] = 0.0f;
     }
     return bMoved;
@@ -2999,7 +2999,7 @@ static void GolfCamera_ComputeSteepSlopeCamVectors(CameraController_t* pView, in
     vBase[1] = gpCamTuning->fSteepSlopeHeight + gPlayers[nPlayer].ball.vPos[1];
     vBase[2] = gPlayers[nPlayer].ball.vPos[2];
     vBase[3] = 0.0f;
-    GolfCam_Vec3Sub(vTarget, vBase, vDelta);
+    LLMath_Subtract3(vTarget, vBase, vDelta);
     if (vDelta[0] != 0.0f || vDelta[1] != 0.0f || vDelta[2] != 0.0f) {
         LLMath_Normalize3(vDelta, vDir);
     } else {
@@ -3069,7 +3069,7 @@ static void GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut) {
     f32 fMaxDown = PI * gpCamTuning->fMaxPitchDown / 180.0f;
     f32 fAngle;
     u8 bClamp;
-    GolfCam_Vec3Sub(pTo, pFrom, v);
+    LLMath_Subtract3(pTo, pFrom, v);
     vFlat[0] = v[0];
     vFlat[1] = 0.0f;
     vFlat[2] = v[2];
@@ -3108,7 +3108,7 @@ static void GolfCamera_ClampLookAngle(f32* pFrom, f32* pTo, f32* pOut) {
         Quat_BuildFromVector(vAxis, vQuat);
         v[3] = 0.0f;
         Quat_RotateVector(vQuat, v, vOut);
-        GolfCam_Vec3Add(pFrom, vOut, pOut);
+        LLMath_Add3(pFrom, vOut, pOut);
     }
 }
 
@@ -3118,11 +3118,11 @@ static int GolfCamera_LimitPositionChange(f32* pFrom, f32* pTo, f32* pOut, f32 f
     f32 v[4];
     f32 vStep[4];
     f32 fDist;
-    GolfCam_Vec3Sub(pTo, pFrom, v);
+    LLMath_Subtract3(pTo, pFrom, v);
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));
     if (fDist > fMax && fDist > 1e-6f) {
         Vec3_Scale(fMax / fDist, v, vStep);
-        GolfCam_Vec3Add(pFrom, vStep, pOut);
+        LLMath_Add3(pFrom, vStep, pOut);
         bClamped = 1;
     } else {
         vec4flt_Copy3(pTo, pOut);
@@ -3199,9 +3199,9 @@ static void GolfCamera_CreateMatrixCamera(CameraController_t* pView, f32* pFrom,
     CameraChainLink* pShot;
     int nOrder;
     LLMath_CopyVec(pFrom, vFrom);
-    GolfCam_Vec3Sub(pTo, vFrom, v);
+    LLMath_Subtract3(pTo, vFrom, v);
     v[1] = 0.0f;
-    GolfCam_Vec3Add(pTo, v, v);
+    LLMath_Add3(pTo, v, v);
     v[1] = vFrom[1];
     Mem_set(&gpGolfCamManager->customShotA, 0, sizeof(CameraChainLink) * 2);
     strcpy(gpGolfCamManager->customShotA.szName, szName);
@@ -3383,9 +3383,9 @@ static void GolfCamera_CreateSuperZoomCamera(CameraController_t* pView, f32* pFr
     f32 fChange;
     sCameraTuningVars* pTune;
     LLMath_CopyVec(pFrom, vFrom);
-    GolfCam_Vec3Sub(pTo, vFrom, v);
+    LLMath_Subtract3(pTo, vFrom, v);
     v[1] = 0.0f;
-    GolfCam_Vec3Add(pTo, v, v);
+    LLMath_Add3(pTo, v, v);
     v[1] = vFrom[1];
     strcpy(gpGolfCamManager->customShotA.szName, szName);
     if (pView->nSpecialSwingType == SPECIALSWING_SUPER_ZOOM) {
@@ -3625,7 +3625,7 @@ u8 GolfCamera_ChooseSuperSwing(CameraController_t* pView, int nPlayer) {
 // ball (Pos) to the aim point (originalTargetPos), and not below 0.
 void GolfCamera_ZoomGreenCamera(CameraController_t* pView, int nPlayer) {
     f32 v[4];
-    GolfCam_Vec3Sub(gPlayers[nPlayer].originalTargetPos, gPlayers[nPlayer].Pos, v);
+    LLMath_Subtract3(gPlayers[nPlayer].originalTargetPos, gPlayers[nPlayer].Pos, v);
     v[1] = 0.0f;
     if (pView->customShot.fDist + 0.1f < (f32)Math_Sqrt(LLMath_LengthSquared3(v)) - 3.0f) {
         pView->customShot.fDist += 0.1f;
@@ -3673,7 +3673,7 @@ static void GolfCamera_ChooseReactionCam(CameraController_t* pView, int nPlayer,
     } else {
         nClass = SURFCLASS_OTHER_e;
     }
-    GolfCam_Vec3Sub(gPlayers[nPlayer].estimatedBall.vPos, gPlayers[nPlayer].ball.vStart, v);
+    LLMath_Subtract3(gPlayers[nPlayer].estimatedBall.vPos, gPlayers[nPlayer].ball.vStart, v);
     v[1] = 0.0f;
     fDist = Math_Sqrt(LLMath_LengthSquared3(v));
     if (!DynamicCam_ChoosePairedSequenceOrCamera(nPlayer, 1, &pSeq, &pShot) && pShot == NULL) {
@@ -4215,8 +4215,8 @@ u8 GolfCamera_IsBallFlightPaused(CameraController_t* pView, int nPlayer) {
     if (pView->script.fScriptTime > 5.0f) {
         return 0;
     }
-    GolfCam_Vec3Sub(pView->vLookPoint, pView->vOrigin, vLook);
-    GolfCam_Vec3Sub(gPlayers[nPlayer].ball.vPos, pView->vOrigin, vBall);
+    LLMath_Subtract3(pView->vLookPoint, pView->vOrigin, vLook);
+    LLMath_Subtract3(gPlayers[nPlayer].ball.vPos, pView->vOrigin, vBall);
     vLook[1] = 0.0f;
     vBall[1] = 0.0f;
     if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
@@ -4276,43 +4276,43 @@ static f32 GolfCamera_GetTimeToNextShot(CameraController_t* pView) {
     return pView->script.fInterpTime - pView->script.fCamTime;
 }
 
-// Adds two vectors (three floats) into pOut.
-static asm void GolfCam_Vec3Add(register f32* pA, register f32* pB, register f32* pOut) {
+// Adds src1 and src2 into dest: x, y and z.
+static asm void LLMath_Add3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_add f2, f2, f0
     ps_add f3, f3, f1
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// Subtracts pB from pA (three floats) into pOut.
-static asm void GolfCam_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// Subtracts src2 from src1 into dest: x, y and z.
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
     blr
 }
 
-// Negates a vector (three floats) into pOut.
-static asm void GolfCam_Vec3Negate(register f32* pA, register f32* pOut) {
+// Negates src into dest: x, y and z.
+static asm void LLMath_Negate3(register const f32* src, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
+    psq_l  f0, 0(src), 0, 0
+    psq_l  f1, 8(src), 1, 0
     ps_neg f0, f0
     ps_neg f1, f1
-    psq_st f0, 0(pOut), 0, 0
-    psq_st f1, 8(pOut), 1, 0
+    psq_st f0, 0(dest), 0, 0
+    psq_st f1, 8(dest), 1, 0
     blr
 }
 
