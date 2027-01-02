@@ -560,7 +560,7 @@ static u8 GO_vSwitchGameMode(void) {
 }
 
 // Whether the golfer a view follows is drawn in it: in practice, unless the ball is being placed; in
-// the other modes, not while paused, nor in speed golf while nSGFlags has bit 0x1 or 0x02000000.
+// the other modes, not while paused, nor in speed golf while nSGFlags has PLAYER_SG_RUNNING or 0x02000000.
 static u8 GO_drawCharacterInViewPortTest(int viewport) {
     int PlayerID = ViewController_GetActivePlayerNumber(viewport);
 
@@ -571,7 +571,8 @@ static u8 GO_drawCharacterInViewPortTest(int viewport) {
         return 0;
     }
     if ((GM_GetModeType() == GM_SpeedGolfPoints_mode || GM_GetModeType() == GM_SpeedGolf_mode)
-        && ((gPlayers[PlayerID].nSGFlags & 1) || (gPlayers[PlayerID].nSGFlags & 0x02000000))) {
+        && ((gPlayers[PlayerID].nSGFlags & PLAYER_SG_RUNNING)
+            || (gPlayers[PlayerID].nSGFlags & 0x02000000))) {
         return 0;
     }
     return 1;
