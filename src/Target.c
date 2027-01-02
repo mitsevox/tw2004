@@ -77,8 +77,8 @@ void TARGET_RenderMarker(int PlayerID) {
 // Draws the aim marker at the target: a sign that leans back from the camera, bigger the further the
 // camera is, over its shadow. With fPulseStep set (any shot but a putt or a chip) it is drawn three times,
 // stacked, and the brightest of the three steps down the stack over and over. Not drawn with no ground under
-// the target. Also passes the HUD the target's distance, its height above the ball, the shot's share of the
-// club's range and the target's place on the screen.
+// the target, or when it is behind the camera. Also passes the HUD the target's distance, its height above
+// the ball, the shot's share of the club's range and the target's place on the screen.
 static void TARGET_RenderBallTarget(int PlayerID) {
     f32   ballVerts[4][4];
     f32   shadowVerts[4][4];
@@ -312,7 +312,8 @@ static void TARGET_RenderBallTarget(int PlayerID) {
     DS_vEnableZBufferUpdate(1);
     RenderState_Flush();
 
-    // the readout follows the marker across the screen (512 by 416), but no lower than 285
+    // the readout follows the marker across the screen: its y is out of 416 where the screen is 448 high,
+    // so it sits a little higher than the marker, and it goes no lower than 285
     target_xpos = SCREEN_WIDTH * textX;
     target_ypos = 416.0f * textY;
     if (target_ypos > 285) {
@@ -1097,8 +1098,8 @@ static void PlaceBall_RenderBallTarget(int PlayerID) {
     RenderState_Flush();
 
     if (!renderBall) {
-        // the distances: two lines, the first three lines above the placement point, kept off the
-        // screen's top and bottom edges
+        // the distances: two lines of text, the upper one three line heights above the placement point,
+        // kept off the screen's top and bottom edges
         FO_vSetCurrentTextMode(0);
         if (ballInBounds && (gPlayers[PlayerID].BPtargetFlags & BPTARGET_CAN_PLACE)) {
             FO_vSetCurrentColorRGB(gPlaceBallTextColor);

@@ -732,7 +732,7 @@ u8 GUI_IsEndGameUiShowing(void) {
     return gbEndOfGamePending;
 }
 
-// Moves the target's readout to a point on the screen (512 by 416).
+// Moves the target's readout to a point on the 512 by 448 screen.
 void GUI_MoveTargetInfo(int x, int y, int PlayerID) {
     int value3;
     if (gSession.nSplitScreen) {

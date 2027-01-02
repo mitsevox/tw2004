@@ -1046,7 +1046,8 @@ typedef struct TargetMarker {
     f32  fShadowSize;           // 0x1C  half the shadow's width
     f32  fShadowRaise;          // 0x20  how far the shadow is above the ground
     f32  fSize;                 // 0x24  half the marker's width
-    u8   bOnScreen;             // 0x28  the aim marker was on screen when last drawn
+    u8   bOnScreen;             // 0x28  the aim marker was in front of the camera at the last
+                                //       frame's check; the HUD's readout shows with it
     u8   unk29[3];
 } TargetMarker;
 LAYOUT_ASSERT(TargetMarker, 0x2C);
