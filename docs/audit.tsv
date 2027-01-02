@@ -4,7 +4,7 @@ AnalysisUtilities.c	done	e8add4c9	claude-review
 AnimBlender.c	done	c8969e8d	claude-review
 AnimStream.c	open		
 AudAram.c	open		
-AudBootSound.c	open		
+AudBootSound.c	done	5bda3a49	claude-review
 AudHwVoice.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
@@ -249,7 +249,7 @@ rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	done	64657b20	claude-review
 ska_shared.c	done	c8969e8d	claude-review
 skalib.c	open		
-startUp.c	open		
+startUp.c	done	e1ff8f7f	claude-review
 stateFunc.c	open		
 statemain.c	done	eee7aafb	claude-review
 uiArc.c	done	b9bfa147	claude-review
