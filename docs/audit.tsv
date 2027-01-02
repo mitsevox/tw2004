@@ -35,7 +35,7 @@ FETextureMgr.c	done	b0d0e61d	claude-review
 FE_Calendar.c	done	63a8b193a	claude-review
 FE_CalendarPopups.c	done	b2c600edd674	claude-review
 FE_CrAPDB.c	done	cd68114e	claude-review
-FE_CrAPMessages.c	open		
+FE_CrAPMessages.c	done	20fb7d4b	claude-review
 FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
 FE_MessageTable.c	open		
