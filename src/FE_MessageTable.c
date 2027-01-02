@@ -5475,8 +5475,8 @@ static void GM_vFEMessage630_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 612: the Game Boy Advance link's state (Gba_GetState) as the menus number it: 0
 // looking for a GBA, 1 linked, 3 moving cash or stats, 4 done moving them, 6 the GBA's context could
-// not be read, 7 the contexts differ, 8 the search ran out of time, 9 a command failed. Other states
-// leave the result as it was.
+// not be read, 7 the contexts differ, 8 the search ran out of time, 9 a command failed or the link was
+// cancelled. Other states leave the result as it was.
 static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
     switch (Gba_GetState()) {
     case GBALINK_SEARCHING:
