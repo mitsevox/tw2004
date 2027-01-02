@@ -139,8 +139,8 @@ enum SitDevValue {
     SITDEV_VALUE_HIT_CLASS = 63,           // the class of what the ball last hit
     SITDEV_VALUE_PREDICTED_HIT_CLASS = 64,  // the class of what the look-ahead ball hit
     SITDEV_VALUE_PIN_SET = 65,             // the hole's pin position, 0 to 3
-    SITDEV_VALUE_WIND_DIRECTION = 66,      // which way the wind blows against the player's aim, a
-                                           // SitDev_WindDirections_t
+    SITDEV_VALUE_WIND_DIRECTION = 66,      // which way the wind blows, seen along the
+                                           // player's aim, a SitDev_WindDirections_t
     SITDEV_VALUE_SIDEHILL_ANGLE = 67,      // the slope across the player's aim in degrees, positive when
                                            // it rises to the right (GameAnalysis_GetSidehillLie)
     // The player's attributes, modifiers included (PLR_GetStat).
