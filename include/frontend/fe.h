@@ -675,7 +675,7 @@ u8*  FE_LogoDesign_GetLogoAsTexture(u8* pLogoPixels, int width, int height);
 
 // ---- the career calendar's day-details popups (FE_CalendarPopups.c) ---------------------------
 
-// Rows 3 to 8 of the popup CareerCalendar.nPopupType names (CALENDAR_POPUP_*, game.h), for the
+// Rows 3 to 8 of the popup CalendarState_t.nPopupType names (CALENDAR_POPUP_*, game.h), for the
 // calendar drivers' row functions (FE_Calendar.c).
 void PGATourPopup_GetRow_EventInProgress(int nRow, char* szTitle, char* szText);
 void PGATourPopup_GetRow_EventResults(int nRow, char* szTitle, char* szText);

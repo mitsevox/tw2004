@@ -878,23 +878,23 @@ s32 GameModeDriverPGATour_ComputeFirstPrizeForBracket(s32 i, s32 k) {
     return p->aPrize[k][1] * 1000;
 }
 
-// Tournament i's first day in the current season, 0 when it is not held this season, or 0xFFFF for
-// -1 or i past the last.
+// Tournament i's first day in the current season, 0 when it is not held this season, or
+// CALENDARDATE_INVALID for -1 or i past the last.
 u16 GameModeDriverPGATour_GetStartDate(s32 i) {
     Tournament* p = GameModeDriverPGATour_GetEventInfo(i);
     if (p == NULL) {
-        return 0xFFFF;
+        return CALENDARDATE_INVALID;
     }
     return p->aStartDate[GameModeDriverPGATour_GetCurrentSeason()];
 }
 
 // Tournament i's last day in the current season (its start date plus its rounds less one), or
-// 0xFFFF for -1 or i past the last.
+// CALENDARDATE_INVALID for -1 or i past the last.
 u16 GameModeDriverPGATour_GetEndDate(s32 i) {
     u16 nDate;
     Tournament* p = GameModeDriverPGATour_GetEventInfo(i);
     if (p == NULL) {
-        return 0xFFFF;
+        return CALENDARDATE_INVALID;
     }
     nDate = p->aStartDate[GameModeDriverPGATour_GetCurrentSeason()];
     CalDate_AddDays(&nDate, GameModeDriverPGATour_GetRounds(i) - 1);

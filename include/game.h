@@ -354,6 +354,7 @@ s32  GM_GetCurrentEventLead(int PlayerID);      // gpGame->pfnGetCurrentLead's a
 u8   GM_IsPlayoff(void);                        // gpGame->bInPlayoff
 // Calendar.c: a date is its day number, 1 January 1900 being day 1.
 typedef u16 CalendarDate;
+#define CALENDARDATE_INVALID 0xFFFF   // the date of a tournament or event that does not exist
 u8   IsLeapYear(u32 year);
 s32  CalDate_GetDay(CalendarDate date);            // its day of the month, 1..31
 u32  CalDate_GetMonth(CalendarDate date);          // its month, 1..12
@@ -849,31 +850,32 @@ void GameModeDriverRTE_StartEvent(void);                 // GameModeDriver_RealT
 void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriver_RealTimeEvents.c
 u8   GM_Currently_RealtimeMode(void);                 // GameModeDriver_RealTimeEvents.c
 
-// FE_Calendar.c: the career calendar. Its functions come in tables of three, indexed by
-// CareerCalendar.nDriver (CALENDAR_DRIVER_*): the online tournaments (stubs), the PGA TOUR season
-// (GameModeDriverPGATour.c), the real-time events (GameModeDriver_RealTimeEvents.c). The calendar shows
-// one month as a grid of 35 day cells.
-typedef struct CareerCalendar {
-    u16  nToday;                // 0x00  the career's current day (ResetCalendarState)
-    u16  nSelected;             // 0x02  the day selected (Calendar_SelectCell)
+// FE_Calendar.c: the front end's calendar. It shows one month as a grid of day cells, and the events
+// of its current driver.
+#define CALENDAR_NUM_CELLS 35   // five weeks, Sunday first
+typedef struct CalendarState_t {
+    CalendarDate nToday;        // 0x00  the driver's current day; once the PGA TOUR season is over, the
+                                //       last day of its last tournament
+    CalendarDate nSelected;     // 0x02  the day selected (Calendar_SelectCell)
     s32  nMonth;                // 0x04  the month shown, 1..12
     u32  nYear;                 // 0x08  and its year
     u32  nFirstCell;            // 0x0C  the cell of the month's first day
-    u32  nEndCell;              // 0x10  the cell after its last day
+    u32  nEndCell;              // 0x10  the cell after its last day (can be past the grid's end)
     u32  nPrevMonthDays;        // 0x14  the days in the month before
     s32  nDriver;               // 0x18  whose events it shows (CALENDAR_DRIVER_*)
     s32  nPopupType;            // 0x1C  which panel the day's details show (CALENDAR_POPUP_*;
                                 //       Calendar_SelectCell)
     u8   bSeasonOver;           // 0x20  the PGA TOUR season has no event left
     u8   unk21[0x28 - 0x21];
-} CareerCalendar;
-LAYOUT_ASSERT(CareerCalendar, 0x28);
+} CalendarState_t;
+LAYOUT_ASSERT(CalendarState_t, 0x28);
 
-// CareerCalendar.nDriver: whose events the calendar shows.
+// CalendarState_t.nDriver: whose events the calendar shows.
 enum {
     CALENDAR_DRIVER_ONLINE = 0,             // the online tournaments: stubs, no day has an event
     CALENDAR_DRIVER_PGATOUR = 1,            // the PGA TOUR season
-    CALENDAR_DRIVER_REALTIME = 2            // the real-time events
+    CALENDAR_DRIVER_REALTIME = 2,           // the real-time events
+    CALENDAR_NUM_DRIVERS
 };
 
 // The color of a day cell (Calendar_FillCell). Only the PGA TOUR driver sets the last four.
@@ -883,10 +885,19 @@ enum {
     CALENDAR_CELLCOLOR_PAST_EVENT = 2,      // a past tournament
     CALENDAR_CELLCOLOR_UPCOMING_EVENT = 3,  // a tournament to come
     CALENDAR_CELLCOLOR_CURRENT_EVENT = 4,   // the player's current tournament
-    CALENDAR_CELLCOLOR_WON_EVENT = 5        // a past tournament the player won
+    CALENDAR_CELLCOLOR_WON_EVENT = 5        // a past tournament the player has won, in any season
 };
 
-// CareerCalendar.nPopupType: the day-details panel, each with its rows in FE_CalendarPopups.c.
+// The button of a day cell (Calendar_FillCell). Only the PGA TOUR driver sets it.
+enum {
+    CALENDAR_CELLSTATE_NO_EVENT = 0,        // no tournament that day
+    CALENDAR_CELLSTATE_START = 1,           // today, the first round of the current tournament
+    CALENDAR_CELLSTATE_CONTINUE = 2,        // today, a later round
+    CALENDAR_CELLSTATE_UPCOMING = 3,        // the first day of a tournament after the current one
+    CALENDAR_CELLSTATE_OTHER_DAY = 4        // any other day of a tournament
+};
+
+// CalendarState_t.nPopupType: the day-details panel, each with its rows in FE_CalendarPopups.c.
 enum {
     CALENDAR_POPUP_NONE = -1,               // the day has no event
     CALENDAR_POPUP_PGA_IN_PROGRESS = 0,     // the tournament of nToday, which is past its first round
@@ -898,28 +909,35 @@ enum {
     CALENDAR_POPUP_RTE_UPCOMING = 6         // a real-time event on a later day
 };
 
-extern CareerCalendar CalendarState;
-extern char* (*gCalendarGetEventName[3])(u16 nDate);    // the name of the event on a day ("" none)
-extern u16 (*gCalendarGetCurrentDay[3])(void);           // the career's current day
-// The calendar screen's (CalendarScreen.c) per-driver tables.
-extern u8 (*gCalendarAtEarliest[3])(void);             // 1: no month before the one shown
-extern u8 (*gCalendarAtLatest[3])(void);             // 1: no month after it
-// A day cell: its text, color and button state; returns its icon (-1 none; Calendar_FillCell).
-extern s32 (*gCalendarFillCell[3])(char* sz, u16 nDate, s32* pCellColor, s32* pCellState);
-extern void (*gCalendarGetLine[3])(int nLine, char* sz);
-extern void (*gCalendarGetBottomLine[3])(u16 nDate, int nLine, char* sz);
-extern s32 (*gCalendarGetPopupType[3])(u16 nDate);       // the day-details panel for a day
-extern void (*gCalendarGetPopupRow[3])(int nRow, char* szTitle, char* szText);
-extern void (*gCalendarInit[3])(void);           // set the driver up
-extern void* (*gCalendarGetEventInfoByDate[3])(u16 nDate);     // the event on a day (NULL: none)
-extern void (*gCalendarPlay[3])(void);
-extern u8 (*gCalendarIsSimulationNecessary[3])(void);
+extern CalendarState_t CalendarState;
 
-// FE_Calendar.c
+// What each driver does for the calendar, by CalendarState_t.nDriver.
+// Whether the month shown is the driver's first, or its last: the calendar can't move past it.
+extern u8 (*gCalendarAtEarliest[CALENDAR_NUM_DRIVERS])(void);
+extern u8 (*gCalendarAtLatest[CALENDAR_NUM_DRIVERS])(void);
+// A day cell: its text, color (CALENDAR_CELLCOLOR_*) and button (CALENDAR_CELLSTATE_*); returns its
+// icon (-1 none).
+extern s32 (*gCalendarFillCell[CALENDAR_NUM_DRIVERS])(char* dayCellText, CalendarDate date, s32* cellColor,
+                                                      s32* cellState);
+// A header line (1 or 2), and a bottom line about the selected day.
+extern void (*gCalendarGetLine[CALENDAR_NUM_DRIVERS])(int lineIndex, char* lineText);
+extern void (*gCalendarGetBottomLine[CALENDAR_NUM_DRIVERS])(CalendarDate date, int lineIndex, char* lineText);
+// The day-details popup for a day's event (CALENDAR_POPUP_*), and a row (from 1) of the one shown.
+extern s32 (*gCalendarGetPopupType[CALENDAR_NUM_DRIVERS])(CalendarDate date);
+extern void (*gCalendarGetPopupRow[CALENDAR_NUM_DRIVERS])(int row, char* title, char* text);
+extern CalendarDate (*gCalendarGetCurrentDay[CALENDAR_NUM_DRIVERS])(void);
+extern void (*gCalendarInit[CALENDAR_NUM_DRIVERS])(void);       // the calendar switches to the driver
+extern char* (*gCalendarGetEventName[CALENDAR_NUM_DRIVERS])(CalendarDate date);     // "": no event
+extern void* (*gCalendarGetEventInfoByDate[CALENDAR_NUM_DRIVERS])(CalendarDate date);   // NULL: no event
+// The play button: picks the golfer, the game mode and the event to play.
+extern void (*gCalendarPlay[CALENDAR_NUM_DRIVERS])(void);
+// Whether events before the selected day's have to be played out first.
+extern u8 (*gCalendarIsSimulationNecessary[CALENDAR_NUM_DRIVERS])(void);
+
 void ResetCalendarState(void);
 void UpdateCalendarState(void);
-u16  GetDateFromCellIndex(u32 nCell);            // the date in a grid cell
-s32  GetCellIndexFromDate(u16 nDate);
+CalendarDate GetDateFromCellIndex(u32 gridCellIndex);
+s32  GetCellIndexFromDate(CalendarDate date);
 
 // GameMode_SkillZoneBase.c: what the target games (modes 13..17) share
 
