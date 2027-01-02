@@ -563,10 +563,10 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pPonytailChain, fTime);
         SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pRightChestChain, fTime);
         SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->pLeftChestChain, fTime);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < DYNCHAIN_NUM_PANTS; i++) {
             SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->apPantChains[i], fTime);
         }
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < DYNCHAIN_NUM_SLEEVES; i++) {
             SKEL_UpdateDynChain(pChar->pModel, pChar->pModel->apSleeveChains[i], fTime);
         }
     }
@@ -3077,7 +3077,7 @@ void Character_ClearKeyFrameBuffers(Character* pChar) {
 // and the clip's track count (nTracks) reaches past its index. Its callers then put the ball at that
 // bone (stateFunc's ball removal, the create-a-player golfer's ball in hand).
 u8 Character_IsHoldingBall(Character* pChar) {
-    if (pChar->pCurClip != NULL && CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_GBALL1) != 0xFF &&
+    if (pChar->pCurClip != NULL && CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_GBALL1) != SKEL_NO_BONE &&
         pChar->pCurClip->nTracks > CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_GBALL1)) {
         return 1;
     }
@@ -3453,7 +3453,7 @@ static f32 Vec4_Dot(f32* pA, f32* pB) {
     return pA[0] * pB[0] + pA[1] * pB[1] + pA[2] * pB[2] + pA[3] * pB[3];
 }
 
-// A bone id's index in the model's skeleton (0xFF: the model has no such bone).
+// A bone id's index in the model's skeleton (SKEL_NO_BONE: the model has no such bone).
 // CharModel_GetBoneIndexMapped is the form that swaps sides for a left-hander.
 int CharModel_GetBoneIndex(CharModel* pModel, int nBone) {
     return pModel->aBone[nBone];
