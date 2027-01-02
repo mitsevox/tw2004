@@ -69,7 +69,6 @@ static s32       Ter_GetMeshDrawFlags(UObjMesh* pMesh);
 Ter_TerrainRendererMgr gTerRenderer;
 // [n][k]: how many of k's lowest n bits are set
 s32 gTerLowBitCounts[TER_NUM_GROUND_MESH_BITS][1 << TER_NUM_GROUND_MESH_BITS];
-s32 gCharRendCurrentBuffer;         // written by CharacterRender_SetCurrentBuffer, read nowhere else
 s32 gTerPanoramaList2HiddenCount;   // Ter_DrawPanoramaList leaves out list 2's last this-many: always 0
 f32 gTerTreePeriodRandom;           // Ter_vInitModule's pseudo-random number, 0..1
 
@@ -2583,34 +2582,4 @@ void SF_vSetSunPosition(f32* xSunPosition_p) {
 // Sets the sun's colour for the flare (red, green, blue, 0..1).
 void SF_vSetSunColor(f32* xSunColor_p) {
     LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vUnreadSunColor);
-}
-
-// Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):
-// gomainloop.c passes the video field's parity (gDispFrameCount & 1) each frame outside start-up; when
-// the value equals that parity, which with that one caller is always, the stored value flips
-// instead. Nothing reads it.
-void CharacterRender_SetCurrentBuffer(s32 iBuffer) {
-    s32 iNew;
-
-    iNew = iBuffer;
-    if (iNew == (s32)(gDispFrameCount & 1)) {
-        iNew = gCharRendCurrentBuffer ^ 1;
-    }
-    gCharRendCurrentBuffer = iNew;
-}
-
-// Starts a frame of character drawing: empty. Character_PreRenderAll
-// and FEgolferanim.c call it first.
-void CharacterRender_StartNewFrame(void) {
-}
-
-// Sets the renderer up for drawing the characters: the identity model matrix, the render context's
-// matrices and the camera's, blend source alpha over inverse source alpha. Character_RenderAll and
-// shadow.c call it first, with the flags they draw with, which it does not read.
-void CharacterRender_RenderSetup(u32 uFlags) {
-    RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
-    RC_vUpdateCurrentRenderCtxTransformationMatrices();
-    RenderState_SetCameraMatrices();
-    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
-    RenderState_Flush();
 }

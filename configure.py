@@ -961,6 +961,7 @@ config.libs = [
             Object(Matching, "GoRenderSurface.c"),
             Object(Matching, "LLPict_Gc.c"),
             Object(Matching, "GoTerrain.c"),
+            Object(Matching, "CharRend.c"),
             Object(Matching, "Skin.c"),
             Object(Matching, "SkinUtil.c"),
             Object(Matching, "GoPostFx.c"),

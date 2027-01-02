@@ -681,9 +681,9 @@ static void SkinPart_MarkChannelMatrices(Skin* pSkin, SkinChannel* pChannel) {
 }
 
 // Marks what option n (a SkinDesc.pOptions entry) needs: its channels with
-// SKINCHANNEL_SKIN_MATRICES in aMatrixListBits (what Skin.c draws; skipped while the skin has no
-// aMatrixListBits) and, for its channels with SKINCHANNEL_VERTICES and SKINCHANNEL_POSITIONS, their
-// matrices in aMatrixBits. Nothing for n out of range.
+// SKINCHANNEL_SKIN_MATRICES in aMatrixListBits (the ones drawn, SKN_SetChannelMatrices; skipped while the
+// skin has no aMatrixListBits) and, for its channels with SKINCHANNEL_VERTICES and
+// SKINCHANNEL_POSITIONS, their matrices in aMatrixBits. Nothing for n out of range.
 static void SkinPart_MarkOption(Skin* pSkin, int n) {
     SkinOptionIter iterBuf;
     SkinIterArgs args;
@@ -900,7 +900,7 @@ static void SkinPart_ApplyVariantLink(Skin* pSkin, int nPart, int nVariant, int 
     }
 }
 
-// Starts drawing the skin's parts for view nView (Skin.c: then SkinPart_DrawPart for each part and
+// Starts drawing the skin's parts for view nView (CharRend.c: then SkinPart_DrawPart for each part and
 // SkinPart_EndDraw): once the skin has its render data (SKIN_HAS_RENDER_DATA) and a description,
 // flushes the render state with clipping on and the camera's matrices, resets the skin renderer
 // (hwsRender_Gc.c) and hands it the description and the view's channel overrides.

@@ -1186,7 +1186,7 @@ typedef struct ParticleSystem {
 LAYOUT_ASSERT(ParticleSystem, 0xAC);
 
 // A shader object: a mesh a module fills and draws each frame through the
-// dynamic hooks of its type (gSDShaderObjectInterfaces; Skin.c's SD_InitShaderObject sets it up,
+// dynamic hooks of its type (gSDShaderObjectInterfaces; CharRend.c's SD_InitShaderObject sets it up,
 // SD_FreeShaderObject frees it, SD_FillShaderObject fills it, SD_DrawShaderObject draws it).
 typedef struct ShaderObject ShaderObject;
 
@@ -1205,7 +1205,7 @@ struct ShaderObject {
 };
 LAYOUT_ASSERT(ShaderObject, 0x28);
 
-// Skin.c: a dynamic shader object of type nType (a row of gSDShaderObjectInterfaces), made from what its
+// CharRend.c: a dynamic shader object of type nType (a row of gSDShaderObjectInterfaces), made from what its
 // type's hook reads from pDesc, drawn and freed.
 void SD_InitShaderObject(ShaderObject* pObj, int nType, const void* pDesc);
 void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n);     // data through its fill hook

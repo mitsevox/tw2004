@@ -339,7 +339,6 @@ void RenderState_SetClipMode(int a);            // renderer state: nClipMode
 void RenderState_SetFogStart(f32 f);
 void RenderState_SetFogEnd(f32 f);
 void RenderState_SetFogColour(u8 r, u8 g, u8 b);
-void CharacterRender_SetCurrentBuffer(s32 iBuffer);
 struct UObjMesh* Ter_GetObjectListModel(u16 nPatch, u16 nObjList);    // a course object's model
 
 void Ter_DeInitForHole(void);
@@ -351,7 +350,5 @@ u8   Ter_SetManageZUpdate(u8 b);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
 void RC_UpdateCurrentScreenMatrices(void);
-void CharacterRender_StartNewFrame(void);
-void CharacterRender_RenderSetup(u32 uFlags);
 
 #endif
