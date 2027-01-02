@@ -38,7 +38,7 @@ FE_CrAPDB.c	open
 FE_CrAPMessages.c	open		
 FE_LogoDesign.c	done	a8979918	claude-review
 FE_Manager.c	open		
-FE_MessageTable.c	open		
+FE_MessageTable.c	done	fc5e53a87	claude-review
 FE_PGATourMessages.c	done	8eea52bd6	claude-review
 FE_TrophyRoom.c	done	66dfd6ca	claude-review
 FEgolferanim.c	done	2675f3cb7	claude-review
