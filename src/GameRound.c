@@ -624,7 +624,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 16: return 26;
         default: return -1;
         }
-    case 10:
+    case COURSE_SPYGLASS_HILL:
         switch (nHole + 1) {
         case 1: return 27;
         case 7: return 28;
@@ -868,7 +868,7 @@ char* GM_GetCourseName(void) {
     case 7:  return "08_Dri";
     case 8:  return "09_Bay";
     case 9:  return "10_For";
-    case 10: return "11_Spy";
+    case COURSE_SPYGLASS_HILL: return "11_Spy";
     case 11: return "12_Pop";
     case 12: return "13_Hig";
     case 13: return "14_Sco";

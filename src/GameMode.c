@@ -200,7 +200,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
 static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
     int nView;
-    EVENT_Trigger(nPlayer, 5, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndGame, 0, -1);
     gpGame->bUnreadGameFinished = 1;
     EASBio_SetCurrentGameWon(0);
     gpGame->pfnEndGame();

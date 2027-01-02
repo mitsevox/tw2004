@@ -1310,7 +1310,8 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 26; break;
                 }
                 break;
-            // No case for course 10, though GM_ConvertCourseAndHoleToPar5EagleIndex has its items 27..30.
+            // No case for COURSE_SPYGLASS_HILL, though GM_ConvertCourseAndHoleToPar5EagleIndex has its
+            // items 27..30.
             case 11:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 31; break;
@@ -1579,7 +1580,7 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_ROYAL_BIRKDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +3];
         break;
-    case 10:
+    case COURSE_SPYGLASS_HILL:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +4];
         break;
     case 11:

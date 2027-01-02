@@ -1210,22 +1210,41 @@ static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, in
 }
 
 // GameMode11.c: the lessons
-extern s32 gLessonNum;                // the current lesson, 1..12
-u8   Lessons_IsRunning(void);                 // in a lesson (mode 11)
-int  Lessons_GetShape(int nPlayer); // the lesson's shape in mode 11, else AI_SHOT_SHAPE_MAX (none)
-u8   Lessons_IsShortBackswingLesson(void);                 // lesson 5 of mode 11
+typedef enum LessonNumber {
+    LESSON_NONE = 0,
+    LESSON_TEE_SHOT = 1,        // a long drive to the fairway
+    LESSON_PITCH = 2,
+    LESSON_FLOP = 3,
+    LESSON_PUNCH = 4,
+    LESSON_SHORT_SWING = 5,     // a lob wedge with a short backswing
+    LESSON_CHIP = 6,
+    LESSON_PUTT = 7,
+    LESSON_HOOK = 8,
+    LESSON_SLICE = 9,
+    LESSON_POWER_BOOST = 10,
+    LESSON_SPIN = 11,
+    LESSON_ALL_DONE = 12
+} LessonNumber;
+#define LESSON_TEXT_NONE (-1)   // GUI_ShowLessonText: no text
+extern s32 gCurrentLesson;      // a LessonNumber
+u8   Lessons_IsRunning(void);
+void Lessons_StopWaiting(void);
+int  Lessons_GetShape(int nPlayer);     // AI_SHOT_SHAPE_MAX: the lesson sets none, or another mode
+int  Lessons_GetClub(int nPlayer);      // CLUB_MAX_e: the same
+int  Lessons_GetShotKind(void);         // SHOT_TYPES_MAX_e: the same
+char* Lessons_GetAnimName(void);
+u8   Lessons_IsShortBackswingLesson(void);
+void Lessons_RestartLesson(void);
 u8   Lessons_UseNeutralPad(void);
 u8   Lessons_AllowFlightCamera(void);
-u8   Lessons_OnEvent(int nPlayer, int nEvent);  // an event (event.c's numbers) in a lesson; nonzero blocks it
-u8   Lessons_IsLucky(int nPlayer);          // a CPU in game mode 11 is always lucky
-u8   Lessons_IsLessonAnim(char* szName);         // one of the lessons' animations
-char* Lessons_GetAnimName(void);        // the pre-shot clip the current lesson asks for, by name
+u8   Lessons_OnEvent(int nPlayer, int nEvent);  // nonzero: the event's usual work is blocked
+void Lessons_ChooseQuit(void);
+void Lessons_ChooseContinue(void);
+u8   Lessons_IsLucky(int nPlayer);
+u8   Lessons_AllowCPUSpin(void);
+u8   Lessons_IsLessonAnim(char* szName);
 void Lessons_PauseMenuClosed(void);
-void  Lessons_StopWaiting(void);
-void  Lessons_RestartLesson(void);
-void  Lessons_ChooseQuit(void);
-void  Lessons_ChooseContinue(void);
-void  Lessons_StartFromMenu(void);
+void Lessons_StartFromMenu(void);
 
 u8   GameMode4_IsEventRunning(void);
 

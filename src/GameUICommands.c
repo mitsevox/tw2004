@@ -1584,12 +1584,12 @@ static void GM_vGetPlayerBackSwing(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// The lessons: the player chose to stop after lesson 7 (command 94; Lessons_ChooseQuit).
+// The lessons: the player chose to stop after LESSON_PUTT (command 94; Lessons_ChooseQuit).
 static void GM_vLessonsQuit(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseQuit();
 }
 
-// The lessons: the player chose to go on to lesson 8 (command 95; Lessons_ChooseContinue).
+// The lessons: the player chose to go on to LESSON_HOOK (command 95; Lessons_ChooseContinue).
 static void GM_vLessonsContinue(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseContinue();
 }
