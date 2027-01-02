@@ -55,7 +55,7 @@ static void  Ter_DrawMeshCurrentPart(UObjMesh* pMesh);
 static void  Ter_ResetObjectRenderState(void);
 static f32*  Ter_GetMeshBounds(UObjMesh* pMesh);
 static u8    Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce);
-static void  LF_SetCurrentDefaultLights(void);
+static void  LF_vInitStandardLightingEnvironment(void);
 static void  Ter_DrawGrassPatches(int nRenderPass);
 static void  Ter_DrawGrassPatchesPass3(void);
 static void  Ter_BuildGrassPatchList(void* pUnused);
@@ -394,7 +394,7 @@ static void Ter_BuildPatchLists(void* pHoleData) {
     s32 eClipMethod;
     s32 nFirstObject = 0;
     u32 uPinBit = 1 << Game_CurrentPinSet();
-    void* pCamera = RC_spGetCurrentRenderCtx();
+    RC_SRenderCtx* pCamera = RC_spGetCurrentRenderCtx();
     s32 uFlags;
     f32 fRadius;
     f32 fDist;
@@ -1123,7 +1123,7 @@ static void Ter_DrawFarClipPatches(void) {
     }
     if (bAny) {
         Ter_SetZWrite(0);
-        pLens = ((Camera*)*gppCurrentRenderCtx)->pLens;
+        pLens = (*gppCurrentRenderCtx)->pLens;
         fAC = CA_fGetCameraFarZ(pLens);
         CA_vSetCameraFarZ(pLens, 25.0f + fAC);
         RC_UpdateCurrentScreenMatrices();
@@ -1992,7 +1992,7 @@ static void Ter_CourseLoadCallback(TStreamData* pObject) {
     LF_vSetLightingEnvironment(&gTerRenderer.pCourse->lights);
     LF_SetFoggingEnvironment(gTerRenderer.pCourse->pFog);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_DEFAULT);
-    LF_SetCurrentDefaultLights();
+    LF_vInitStandardLightingEnvironment();
     LF_ResetCurrentFogSettings();
     pGlow = gTerRenderer.pCourse->pGlow;
     if (pGlow != NULL) {
@@ -2320,7 +2320,7 @@ static void Ter_DrawGrassPatchesPass3(void) {
 // camera less its radius (at least 0).
 static void Ter_BuildGrassPatchList(void* pUnused) {
     Ter_PatchReference* pPatch;
-    void* pCamera;
+    RC_SRenderCtx* pCamera;
     Ter_PatchReference* pGrass;
     int i;
     View* pView;
@@ -2450,13 +2450,13 @@ void RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]) {
 
 // The current render context's viewport (RC_spGetRenderCtxViewport).
 VM_SViewport* RC_spGetCurrentRenderCtxViewport(void) {
-    return RC_spGetRenderCtxViewport(*(void**)gppCurrentRenderCtx);
+    return RC_spGetRenderCtxViewport(*gppCurrentRenderCtx);
 }
 
 // Works out the current render context's transformation matrices again
 // (RC_vUpdateRenderCtxTransformationMatrices).
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void) {
-    RC_vUpdateRenderCtxTransformationMatrices(*(void**)gppCurrentRenderCtx);
+    RC_vUpdateRenderCtxTransformationMatrices(*gppCurrentRenderCtx);
 }
 
 // Works out the current render camera's screen values and projection again
@@ -2494,10 +2494,10 @@ void LF_ResetCurrentFogSettings(void) {
     FG_SetDefaultFog(&LF_spGetCurrentLightFogEnvironment()->fog);
 }
 
-// Gives the current light-fog environment the default lights (fn_8006EDC0).
+// Gives the current light-fog environment the default lights (LI_vInitLightingEnvironment).
 // Ter_CourseLoadCallback calls it for LF_ENV_DEFAULT.
-static void LF_SetCurrentDefaultLights(void) {
-    fn_8006EDC0(&LF_spGetCurrentLightFogEnvironment()->group);
+static void LF_vInitStandardLightingEnvironment(void) {
+    LI_vInitLightingEnvironment(&LF_spGetCurrentLightFogEnvironment()->group);
 }
 
 // Hands the renderer the blended fog: its colour, a start at 0.375 x its distance and an end at
@@ -2625,7 +2625,7 @@ u8 Weather_IsRaining(void) {
 
 // Sets the sun flare's type: 1 until a course is loaded, then the course's (0 to 3).
 void SF_vSetFlareType(s32 eFlareType_p) {
-    gpSunFlareMgr->nFlareType = eFlareType_p;
+    gpSunFlareMgr->nUnreadFlareType = eFlareType_p;
 }
 
 // Sets the sun's position in the world for the flare.
@@ -2635,7 +2635,7 @@ void SF_vSetSunPosition(f32* xSunPosition_p) {
 
 // Sets the sun's colour for the flare (red, green, blue, 0..1).
 void SF_vSetSunColor(f32* xSunColor_p) {
-    LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vSunColor);
+    LLMath_CopyVec(xSunColor_p, gpSunFlareMgr->vUnreadSunColor);
 }
 
 // Records which buffer this frame draws to for the characters (gCharRendCurrentBuffer):

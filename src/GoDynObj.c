@@ -83,14 +83,14 @@ static void DynObj_LoadTeoModel(TStreamData* pStream) {
 static void DynObj_LoadBallLogos(TStreamData* pObject) {
     u64 uLogo;
     u64 uSlot;
-    TexBank* pSlotBank;
-    TexEntry* pSlot;
-    TexBank* pBank;
-    TexEntry* pLogo;
+    TX_STextureGroup* pSlotBank;
+    TX_STextureGroupTexture* pSlot;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pLogo;
     int i;
     int nLogo;
 
-    pBank = TX_spDownloadData(pObject, NULL, -2);
+    pBank = TX_spDownloadData(pObject, NULL, TX_VRAMOFFSET_IN_PLACE);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);
@@ -772,7 +772,7 @@ static f32 DynObj_GetBallPixels(int nPlayer) {
     Vec4 vBelow;
     Vec4 vTop;
     Vec4 vBottom;
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     CA_SCamera* pLens;
     f32 fRadius;
 

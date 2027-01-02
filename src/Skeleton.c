@@ -50,10 +50,10 @@ u8 gSkelLeftHandedPairs[42][2] = {
 };
 
 // The top bones of the model's dynamic chains (SKEL_LoadFromMem): the trouser legs (rbpnt1,
-// rfpnt1, ropnt1, lbpnt1, lfpnt1, lopnt1: kind 2) and the sleeves (rslvBjnt, rslvFjnt, rslvHjnt and
-// the left ones: kind 3).
-u8 gSkelPantBones[6] = { 0x3E, 0x41, 0x3B, 0x4C, 0x4F, 0x49 };
-u8 gSkelSleeveBones[6] = { 0x1F, 0x20, 0x21, 0x32, 0x33, 0x34 };
+// rfpnt1, ropnt1, lbpnt1, lfpnt1, lopnt1, in DynChainPant order) and the sleeves (rslvBjnt,
+// rslvFjnt, rslvHjnt and the left ones).
+u8 gSkelPantBones[DYNCHAIN_NUM_PANTS] = { 0x3E, 0x41, 0x3B, 0x4C, 0x4F, 0x49 };
+u8 gSkelSleeveBones[DYNCHAIN_NUM_SLEEVES] = { 0x1F, 0x20, 0x21, 0x32, 0x33, 0x34 };
 u8 gSkelIKEnabled = 1;                  // SKEL_EnableIK; while 0 the IK functions do nothing
 
 // Makes each turning link's accumulated turn (vTurn, axis times angle) its bone's IK rotation in the
@@ -160,7 +160,7 @@ static f32 SKEL_ItterateIKChain(CharModel* pModel, IKChain* pChain, f32* pTarget
         }
     }
     SKEL_SetIKChainRotations(pSkel, pChain);
-    Vec3Copy(vEnd, pChain->vEnd);
+    vec4flt_Copy3(vEnd, pChain->vEnd);
     SKEL_Vec3Sub(vEnd, pTarget, vDiff);
     return (f32)Math_Sqrt(LLMath_LengthSquared3(vDiff));
 }
@@ -814,11 +814,11 @@ CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLef
                                                DYNCHAIN_CHEST, 0);
     pModel->pLeftChestChain = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, SKEL_BONE_LBOOB),
                                               DYNCHAIN_CHEST, 1);
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < DYNCHAIN_NUM_PANTS; i++) {
         pModel->apPantChains[i] = DynChain_Create(pModel, CharModel_GetBoneIndex(pModel, gSkelPantBones[i]),
                                                   DYNCHAIN_PANT, i);
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < DYNCHAIN_NUM_SLEEVES; i++) {
         pModel->apSleeveChains[i] = DynChain_Create(pModel,
                                                     CharModel_GetBoneIndex(pModel, gSkelSleeveBones[i]),
                                                     DYNCHAIN_SLEEVE, i);
@@ -1118,12 +1118,12 @@ void SKEL_Free(CharModel* pModel) {
     if (pModel->pLeftChestChain != NULL) {
         DynChain_Destroy(pModel->pLeftChestChain);
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < DYNCHAIN_NUM_PANTS; i++) {
         if (pModel->apPantChains[i] != NULL) {
             DynChain_Destroy(pModel->apPantChains[i]);
         }
     }
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < DYNCHAIN_NUM_SLEEVES; i++) {
         if (pModel->apSleeveChains[i] != NULL) {
             DynChain_Destroy(pModel->apSleeveChains[i]);
         }
@@ -1134,7 +1134,7 @@ void SKEL_Free(CharModel* pModel) {
     Circular_MemFreeFunc(pModel);
 }
 
-// Fills in aBone, each bone id's index in the model (0xFF: none; id 0 is bone 0): each model bone
+// Fills in aBone, each bone id's index in the model (SKEL_NO_BONE: none; id 0 is bone 0): each model bone
 // from 1 is found by its name (the first 8 bytes of uId) in gSkelBoneNames.
 // The club bone (SKEL_BONE_IGDRIVER) goes by other names: of the first 30 bones with no known name, the first
 // named in gSkelClubBoneNames becomes it.
@@ -1148,7 +1148,7 @@ static void SKEL_GenerateBoneLookupTable(CharModel* pModel) {
 
     pModel->aBone[0] = 0;
     for (nId = 1; nId < SKEL_NUM_BONE_IDS; nId++) {
-        pModel->aBone[nId] = 0xFF;
+        pModel->aBone[nId] = SKEL_NO_BONE;
     }
     for (nId = 1; nId < pModel->nBones; nId++) {
         strncpy(szName, (char*)&pModel->pBones[nId].uId, 8);
@@ -1193,7 +1193,7 @@ static void SKEL_GenerateLeftHandedTable(CharModel* pModel) {
     for (i = 0; i < 0x29; i++) {
         nA = CharModel_GetBoneIndex(pModel, gSkelLeftHandedPairs[i][0]);
         nB = CharModel_GetBoneIndex(pModel, gSkelLeftHandedPairs[i][1]);
-        if (nA != 0xFF && nB != 0xFF) {
+        if (nA != SKEL_NO_BONE && nB != SKEL_NO_BONE) {
             pModel->aBone2[nA] = nB;
         }
     }
@@ -1224,10 +1224,10 @@ void SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose) {
     int nFirst = CharModel_GetBoneIndex(pModel, 0x22);
     int nSecond = CharModel_GetBoneIndex(pModel, 0x22);
 
-    if (nFirst != 0xFF) {
+    if (nFirst != SKEL_NO_BONE) {
         Quat_Copy(pPose->aBones[nFirst].qRot, pModel->qRightShoulderRest);
     }
-    if (nSecond != 0xFF) {
+    if (nSecond != SKEL_NO_BONE) {
         Quat_Copy(pPose->aBones[nSecond].qRot, pModel->qLeftShoulderRest);
     }
 }

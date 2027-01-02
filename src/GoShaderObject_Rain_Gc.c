@@ -132,7 +132,7 @@ void SD_vShaderObject_Rain_Dynamic_Render(RainObject* pRain) {
     Vec4 vPos;
     f32 mPos[4][4];
     f32 mView[4][4];
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     int nView;
     SD_SShaderObjectData_Rain_DynamicS* pData;
     int j;
@@ -215,7 +215,7 @@ void SD_vShaderObject_Rain_Dynamic_Refresh(RainObject* pRain, f32* pTime, int nU
     Vec4 vPos;                  // also the ground's normal at a splash
     Sphere sphere;
     f32 mView[4][4];
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     int i;
     CA_SCamera* pLens;
     SD_SRainSplashS* pSplash;

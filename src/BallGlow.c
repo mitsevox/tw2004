@@ -85,7 +85,7 @@ void BallGlow_Update(int nPlayer) {
     nView = gPlayers[nPlayer].viewControllerID[0];
     fScale = gpBallGlowMgr->fDistanceScale * LLMath_DistanceBetween3(pLens->mViewToWorld[3], pBall->vPos);
     for (i = 0; i < BALLGLOW_NUM_GLOWS; i++) {
-        Vec3Copy(pBall->vPos, gpBallGlowMgr->aGlows[nView][i].vPos);
+        vec4flt_Copy3(pBall->vPos, gpBallGlowMgr->aGlows[nView][i].vPos);
         gpBallGlowMgr->aGlows[nView][i].fScale = fScale;
         if (gpBallGlowMgr->aSizes[nView][i] < gpBallGlowMgr->fFadeSize) {
             fAlpha = 128.0f;

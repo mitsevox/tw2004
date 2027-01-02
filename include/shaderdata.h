@@ -98,7 +98,7 @@ enum {
 void ShaderData_BuildDisplayList(SD_SContainerData_OBFData* pArrays, int nType, MorphAnim* pAnim,
                                  SD_SCommonInitShaderObjectData_Static* pInit);
 void ShaderData_CloseDisplayList(MorphAnim* pAnim);
-void ShaderData_SetTexture(TexBank* pBank, TexEntry* pTex, u8 bFirst);
+void ShaderData_SetTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex, u8 bFirst);
 
 struct TerWaveData;
 

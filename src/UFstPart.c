@@ -506,7 +506,7 @@ PsEmitter* FstPart_CreateEmitter(ParticleParams* pParams) {
 }
 
 // Whether the emitter's sphere is in view. One with a radius over 1000 always counts as in view.
-static u32 FstPart_IsEmitterInView(PsEmitter* pEmitter, Camera* pCamera) {
+static u32 FstPart_IsEmitterInView(PsEmitter* pEmitter, RC_SRenderCtx* pCamera) {
     Vec4 vCenter;                   // in view space
     Sphere sphere;
 
@@ -514,7 +514,7 @@ static u32 FstPart_IsEmitterInView(PsEmitter* pEmitter, Camera* pCamera) {
         return 1;
     }
     LLMath_mat44fltMultiply(pCamera->mModelToView, (Vec4*)pEmitter->params.vBoundingCenter, &vCenter);
-    Vec3Copy(&vCenter.x, &sphere.x);
+    vec4flt_Copy3(&vCenter.x, &sphere.x);
     sphere.radius = pEmitter->params.fBoundingRadius;
     return LLObj_ClipSphere(&sphere, pCamera, CLIP_TO_VIEW) != CLIP_OUT_OF_VIEW;
 }
@@ -525,7 +525,7 @@ static void FstPart_DrawEmitter(PsEmitter* pEmitter) {
 }
 
 // Draws the emitters in view, the farthest first, as their particles are blended over what is behind them.
-void FstPart_DrawAll(Camera* pCamera) {
+void FstPart_DrawAll(RC_SRenderCtx* pCamera) {
     CA_SCamera* pLens = RC_spGetRenderCtxCamera(pCamera);
     PsEmitter* pEmitter;
 

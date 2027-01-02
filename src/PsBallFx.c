@@ -521,13 +521,13 @@ void PsBallFx_StartSpecialShotTrail(int nPlayer, int bOn) {
         return;
     }
     LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, vPos);
-    Vec3Copy(vPos, gPsBallFxEmitterParams[BALLEMITTER_EXPLOSION_1].vPos);
+    vec4flt_Copy3(vPos, gPsBallFxEmitterParams[BALLEMITTER_EXPLOSION_1].vPos);
     pEmitter = FstPart_CreateEmitter(&gPsBallFxEmitterParams[BALLEMITTER_EXPLOSION_1]);
     if (pEmitter != NULL) {
         FstPart_AddEmitter(pEmitter);
     }
     pParams = &gPsBallFxEmitterParams[BALLEMITTER_BALL_TRAIL];
-    Vec3Copy(vPos, pParams->vPos);
+    vec4flt_Copy3(vPos, pParams->vPos);
     nView = gPlayers[nPlayer].viewControllerID[0];
     gpPsBallFxState->pBallTrailEmitter[nView] = FstPart_CreateEmitter(pParams);
     if (gpPsBallFxState->pBallTrailEmitter[nView] != NULL) {
@@ -546,7 +546,7 @@ void PsBallFx_PlayEffect(int nEffect, Ball* pBall, int nPlayer, u8 bFaceVelocity
         if (gPsBallFxEffectEmitters[nEffect][i].nEmitter != BALLEMITTER_NONE
             && fStrength >= gPsBallFxEffectEmitters[nEffect][i].fMinStrength) {
             pParams = &gPsBallFxEmitterParams[gPsBallFxEffectEmitters[nEffect][i].nEmitter];
-            Vec3Copy(pBall->vPos, pParams->vPos);
+            vec4flt_Copy3(pBall->vPos, pParams->vPos);
             if (bFaceVelocity) {
                 pParams->fYaw = -atan2f(-gPlayers[nPlayer].ball.vVel[0], gPlayers[nPlayer].ball.vVel[2]);
             } else {
@@ -654,7 +654,7 @@ static void PsBallFx_ExtendSandTrail(int nTrail, Ball* pBall, f32* pDir) {
     if (LLMath_SquareDistanceBetween3(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]) < 0.001f) {
         return;
     }
-    Vec3Copy(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]);
+    vec4flt_Copy3(pBall->vPos, gpPsBallFxState->aLastPositions[nTrail]);
     if (nNextVert + 2 <= PSBALLFX_MAX_TRAIL_VERTS) {
         nVert = nNextVert;
         nLastVert = (nNextVert != 0) ? nNextVert - 2 : PSBALLFX_MAX_TRAIL_VERTS - 2;
@@ -689,7 +689,7 @@ static void PsBallFx_ExtendSandTrail(int nTrail, Ball* pBall, f32* pDir) {
     } else {
         fTurn = 1.0f;
     }
-    Vec3Copy(pDir, gpPsBallFxState->aLastDirections[nTrail]);
+    vec4flt_Copy3(pDir, gpPsBallFxState->aLastDirections[nTrail]);
     if (fGap > 0.1f || fTurn < 0.0f) {
         if (nNextIndex + 2 <= PSBALLFX_MAX_TRAIL_INDICES) {
             gpPsBallFxState->apIndices[nTrail][nNextIndex] = nLastVert + 1;
@@ -841,8 +841,8 @@ void PsBallFx_StartGrassSprinkle(f32* pPos, int nPlayer) {
 
     Wind_GetPhysicsWindVelocity(vWind);
     LLMath_Scale(0.1f, vWind, vWind);
-    Vec3Copy(pPos, gPsBallFxEmitterParams[BALLEMITTER_GRASS_SPRINKLE].vPos);
-    Vec3Copy(vWind, gPsBallFxEmitterParams[BALLEMITTER_GRASS_SPRINKLE].vWindVelocity);
+    vec4flt_Copy3(pPos, gPsBallFxEmitterParams[BALLEMITTER_GRASS_SPRINKLE].vPos);
+    vec4flt_Copy3(vWind, gPsBallFxEmitterParams[BALLEMITTER_GRASS_SPRINKLE].vWindVelocity);
     gpPsBallFxState->pGrassSprinkleEmitter[nView]
         = FstPart_CreateEmitter(&gPsBallFxEmitterParams[BALLEMITTER_GRASS_SPRINKLE]);
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL) {

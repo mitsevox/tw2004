@@ -169,6 +169,7 @@ typedef struct GXTexRegion {
 // (GXTexGenSrc).
 #define GX_TEXCOORD0     0
 #define GX_TEXCOORD1     1
+#define GX_TEXCOORD2     2
 #define GX_TEXCOORD_NULL 0xFF
 #define GX_TG_MTX2x4     1
 #define GX_TG_TEX0       4
@@ -225,7 +226,7 @@ typedef struct GXTexRegion {
 #define GX_TB_ZERO    0
 #define GX_TEV_ADD    0
 #define GX_TEV_SUB    1
-#define GX_TEV_COMP_A8_GT 14      // d + c where a is above b, else d
+#define GX_TEV_COMP_A8_GT 14    // alpha only: d, plus c where a is more than b
 
 // The constant colors (GXTevKColorID), and which one a stage reads (GXTevKColorSel,
 // GXTevKAlphaSel).
@@ -248,9 +249,13 @@ typedef struct GXTexRegion {
 // The channels lighting makes (GXChannelID), where their colors come from (GXColorSrc), and their
 // lighting (GXDiffuseFn, GXAttnFn).
 #define GX_AF_NONE    2
+#define GX_ALPHA0     2
+#define GX_COLOR0     0
 #define GX_COLOR0A0   4
 #define GX_COLOR_NULL 0xFF
+#define GX_DF_CLAMP   2
 #define GX_DF_NONE    0
+#define GX_LIGHT0     1     // light n's bit is GX_LIGHT0 << n
 #define GX_SRC_REG    0
 #define GX_SRC_VTX    1
 
@@ -344,7 +349,7 @@ typedef union PPCWGPipe {
 
 // LLFont.c: GXBegin and GXEnd as the game calls them, and the check of how full the command FIFO
 // has been (raises gGXFifoPeak).
-void GxUtil_Begin(u32 ePrim, u32 eFormat, u16 nVerts);
+void GxUtil_Begin(u32 nPrim, u32 nFormat, u16 nVerts);
 void GxUtil_End(void);
 void GxUtil_UpdateFifoPeak(void);
 

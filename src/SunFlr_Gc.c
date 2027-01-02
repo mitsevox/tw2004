@@ -8,7 +8,7 @@
 #include "unsorted/cull.h"
 
 static u32  SF_uGetCopiedZ(u8* pImage, int x, int y);
-static void SF_vPrimitiveToFrameBufferCoordinate(void* pRenderCtx, f32* pIn, f32* pOut);
+static void SF_vPrimitiveToFrameBufferCoordinate(RC_SRenderCtx* pRenderCtx, f32* pIn, f32* pOut);
 
 f32 gSunFlareCoverageWeights[SUNFLARE_WINDOW_HEIGHT][SUNFLARE_WINDOW_WIDTH] = {
     {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
@@ -56,7 +56,7 @@ void SF_vPlatformVPClose(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInf
 // Copies the depth buffer around the sun into the one of the view's copies that is read three frames
 // later. The window of pixels has the sun in its middle and is cut to the view.
 void SF_vCopyZBufferZone(s32 iViewport_p) {
-    void* pRenderCtx;
+    struct RC_SRenderCtx* pRenderCtx;
     int nSunX;
     f32 vPoint[4];
     int nSunY;
@@ -239,7 +239,7 @@ f32 SF_fComputeZBufferCoverage(s32 iViewport_p, SF_SSunFlareViewportInfo* spSunF
 
 // Turns a point on a render context's screen (0..1 across and down) into frame buffer pixels. pOut
 // may be pIn.
-static void SF_vPrimitiveToFrameBufferCoordinate(void* pRenderCtx, f32* pIn, f32* pOut) {
+static void SF_vPrimitiveToFrameBufferCoordinate(RC_SRenderCtx* pRenderCtx, f32* pIn, f32* pOut) {
     VM_SViewport* pViewport;
     FB_SFrameBuffer* pFrameBuffer;
     f32 fLeft;

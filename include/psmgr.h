@@ -5,7 +5,7 @@
 #define PSMGR_H
 
 #include "engine.h"
-#include "unsorted/cull.h"      // Camera
+#include "unsorted/cull.h"      // RC_SRenderCtx
 
 // The kinds of weather effect, by the weather weather.c starts them for. Only PS_KIND_RAIN, the rain
 // shader object (rain.h), is ever made; the others do nothing.
@@ -140,7 +140,7 @@ void FstPart_InitParticle(ParticleParams* pParams, f32* pPos, f32* pVel, f32* pI
 void FstPart_UpdateAll(f32 fTime);
 void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
 PsEmitter* FstPart_CreateEmitter(ParticleParams* pParams);
-void FstPart_DrawAll(struct Camera* pCamera);
+void FstPart_DrawAll(struct RC_SRenderCtx* pCamera);
 void FstPart_AddEmitter(PsEmitter* pEmitter);
 
 // ---- PsBallFx.c: the ball's particle effects ----------------------
@@ -161,8 +161,8 @@ typedef struct PsBallFxState {
     s32  aOldestVerts[PSBALLFX_NUM_TRAILS];     // 0x3C  the next pair to be replaced, when all are in use
     s32  aFirstIndices[PSBALLFX_NUM_TRAILS];    // 0x40  where the strip starts
     s32  aVertCounts[PSBALLFX_NUM_TRAILS];      // 0x44  the vertices in use
-    TexBank*  pBank;            // 0x48  } its texture
-    TexEntry* pTex;             // 0x4C  }
+    TX_STextureGroup*  pBank;            // 0x48  } its texture
+    TX_STextureGroupTexture* pTex;             // 0x4C  }
     u16* apIndices[PSBALLFX_NUM_TRAILS];        // 0x50
     f32  aLastPositions[PSBALLFX_NUM_TRAILS][4];    // 0x54  where the ball was at the last pair
     f32  aLastDirections[PSBALLFX_NUM_TRAILS][4];   // 0x64  and the way it was going

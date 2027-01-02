@@ -228,7 +228,7 @@ void SD_vShaderObject_Particle_Dynamic_Render(ParticleObject* pObject) {
     u32 nLive;
     u32 nStart;
     ParticleSystem* pSys;
-    Camera* pCamera;
+    RC_SRenderCtx* pCamera;
     ParticleVertex* pVerts;
     f32* pAges;
     int nFirstPart;                 // how many fit before the run's end
@@ -389,13 +389,13 @@ static void Particle_AddBurst(ParticleObject* pObject, ParticleMsg* pMsg) {
             vTemp.z = pVert->vPos[2];
             vTemp.w = 1.0f;
             LLMath_mat44fltMultiply(pMsg->u.emit.pMtx, &vTemp, &vTemp);
-            Vec3Copy(&vTemp.x, pVert->vPos);
+            vec4flt_Copy3(&vTemp.x, pVert->vPos);
             vTemp.x = pVert->vVel[0];
             vTemp.y = pVert->vVel[1];
             vTemp.z = pVert->vVel[2];
             vTemp.w = 1.0f;
             LLMath_mat44fltMultiply33(pMsg->u.emit.pMtx, &vTemp.x, &vTemp.x);
-            Vec3Copy(&vTemp.x, pVert->vVel);
+            vec4flt_Copy3(&vTemp.x, pVert->vVel);
             // copies for the next three slots
             Mem_cpy(pVert + 1, pVert, sizeof(ParticleVertex));
             Mem_cpy(pVert + 2, pVert, 2 * sizeof(ParticleVertex));

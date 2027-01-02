@@ -167,10 +167,23 @@ typedef struct Bone {
 } Bone;
 LAYOUT_ASSERT(Bone, 0x30);
 
-#define DYNCHAIN_NUM_PANTS    6
-#define DYNCHAIN_NUM_SLEEVES  6
+// A model's trouser chains, three to a leg, by the side of the leg they hang on: CharModel.apPantChains'
+// order, and DynChain.nIndex.
+typedef enum DynChainPant {
+    DYNCHAIN_PANT_RIGHT_BACK,
+    DYNCHAIN_PANT_RIGHT_FRONT,
+    DYNCHAIN_PANT_RIGHT_OUTSIDE,
+    DYNCHAIN_PANT_LEFT_BACK,
+    DYNCHAIN_PANT_LEFT_FRONT,
+    DYNCHAIN_PANT_LEFT_OUTSIDE,
+    DYNCHAIN_NUM_PANTS
+} DynChainPant;
+
+#define DYNCHAIN_NUM_SLEEVES        6   // the right sleeve's three, then the left one's
+#define DYNCHAIN_FIRST_LEFT_SLEEVE  3
 
 #define SKEL_NUM_BONE_IDS  0x59     // the entries of gSkelBoneNames before its NULL
+#define SKEL_NO_BONE       0xFF     // the index CharModel_GetBoneIndex gives for a bone the model lacks
 
 // A character's model: its bones.
 typedef struct CharModel {
@@ -187,7 +200,7 @@ typedef struct CharModel {
     BonePose* pPoses;           // 0x034  one per bone; freed with the model
     Skeleton* pSkel;            // 0x038
     u8        aBone[SKEL_NUM_BONE_IDS];   // 0x03C  each bone id's index
-                                //        (CharModel_GetBoneIndex), 0xFF none;
+                                //        (CharModel_GetBoneIndex), or SKEL_NO_BONE;
                                 //        SKEL_GenerateBoneLookupTable fills it in by name
     u8        aBone2[SKEL_NUM_BONE_IDS];  // 0x095  by bone index, the index CharModel_GetBoneIndexMapped
                                 //        gives while bLeftHanded is set
@@ -201,11 +214,11 @@ typedef struct CharModel {
     struct DynChain* pLeftChestChain;   // 0x0F8  }   with the model
     struct DynChain* apPantChains[DYNCHAIN_NUM_PANTS];      // 0x0FC  }
     struct DynChain* apSleeveChains[DYNCHAIN_NUM_SLEEVES];  // 0x114  }
-    f32       fChestSwing;      // 0x12C  } how much they swing, from the CHR object's header
-    f32       fPonytailStiffness; // 0x130  }   (Character_CreateFromMem); 0: the chest not at all,
-    f32       fPantWindEffect;  // 0x134  }   the ponytail the most
-    f32       fUnread;          // 0x138  }
-    f32       fSleeveBend;      // 0x13C  }
+    f32       fChestSwing;      // 0x12C  } from the CHR object's header (Character_CreateFromMem):
+    f32       fPonytailStiffness; // 0x130  }   how far the chest may swing, 0 not at all; how strongly
+    f32       fPantWindEffect;  // 0x134  }   the ponytail is pulled to its posed place; how much the
+    f32       fUnread;          // 0x138  }   wind sways the trousers and how far down the sleeves
+    f32       fSleeveBend;      // 0x13C  }   bend, as shares
     f32       aBoneScales[SKEL_MAX_BONES][3]; // 0x140  per bone, a factor for each axis: reset to 1 by
                                 //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
@@ -223,31 +236,33 @@ typedef struct CharModel {
 // What a chain is, and so how it moves.
 typedef enum TDynChainTypeT {
     DYNCHAIN_TAIL = 0,          // a ponytail: trails behind the head
-    DYNCHAIN_CHEST = 1,          // falls and springs back
-    DYNCHAIN_PANT = 2,          // a trouser leg: sways in the wind
-    DYNCHAIN_SLEEVE = 3         // hangs down, and sways in the wind
+    DYNCHAIN_CHEST = 1,         // one side of the chest: falls and springs back
+    DYNCHAIN_PANT = 2,          // one side of a trouser leg: sways in the wind
+    DYNCHAIN_SLEEVE = 3         // part of a sleeve: bends down, and sways in the wind
 } TDynChainTypeT;
 
 // A bone of a chain.
 typedef struct DynChainLink {
-    f32  fLength;               // 0x00  to its parent bone in the rest pose (0.5 except a tail's)
+    f32  fLength;               // 0x00  a tail's: to its parent bone as the link was set up; 0.5 for the rest
     f32  vPosition[4];          // 0x04  where a chest bone's tip is
-    f32  vLastPosition[4];      // 0x14  vPosition as the last update left it; not read
+    f32  vUnreadLastPosition[4]; // 0x14  vPosition as the last update left it
     f32  vVelocity[4];          // 0x24  how far a chest bone's tip moves in an update
     f32  vToNext[4];            // 0x34  from a tail's bone to its next one, before they move
-    f32  qBoneRotation[4];      // 0x44  the bone's rotation without the sway
-    f32  qLastBoneRotation[4];  // 0x54  not read
-    f32  vBonePosition[4];      // 0x64  where the last update put a tail's bone
-    f32  vLastBonePosition[4];  // 0x74  not read
+    f32  qBoneRotation[4];      // 0x44  a trouser leg's or sleeve's: the bone's local rotation without the
+                                //       sway
+    f32  qUnreadLastBoneRotation[4];    // 0x54  qBoneRotation after a tail's last update
+    f32  vBonePosition[4];      // 0x64  where the last update put a tail's bone (the top one's: where it was
+                                //       as the link was set up)
+    f32  vUnreadLastBonePosition[4];    // 0x74  vBonePosition after a tail's last update
     s32  nBone;                 // 0x84
     s32  nParent;               // 0x88  its bone's parent
-    f32  fLag;                  // 0x8C  how far behind a chest bone's tip was; not read
+    f32  fUnreadLag;            // 0x8C  how far a chest bone's tip was from its place
 } DynChainLink;
 LAYOUT_ASSERT(DynChainLink, 0x90);
 
 // A bone and the ones below it, swinging on their own.
 typedef struct DynChain {
-    s32  nBone;                 // 0x00  the top bone; -1 or 0xFF: none
+    s32  nBone;                 // 0x00  the top bone
     s32  nLinks;                // 0x04
     DynChainLink* pLinks;       // 0x08
     s32  nType;                 // 0x0C  a TDynChainTypeT
@@ -256,45 +271,59 @@ typedef struct DynChain {
     s32  nSwayTicks;            // 0x18  the time its sway has run, in ticks of 1 / (60 * FRAME_RATE)
                                 //       second at full speed
     u8   bReset;                // 0x1C  set up the links again on the next update
-    u8   pad1D[3];
+    u8   unk1D[3];
 } DynChain;
 LAYOUT_ASSERT(DynChain, 0x20);
 
-// How a trouser leg's links sway about one axis, by sine waves: one entry per link. A chain of more
-// than three links would read on into the next array.
+#define DYNCHAIN_MAX_PANT_LINKS  3      // the links of a trouser chain the settings have waves for
+
+// How the links of a trouser chain sway about one axis, by sine waves: one entry per link.
 typedef struct DynChainSway {
-    f32  aSizes[3];             // 0x00  in degrees
-    f32  aPeriods[3];           // 0x0C  in seconds
-    f32  aPhases[3];            // 0x18  in turns
-    f32  aOffsets[3];           // 0x24  added to the wave, in degrees
+    f32  aSizes[DYNCHAIN_MAX_PANT_LINKS];   // 0x00  in degrees
+    f32  aPeriods[DYNCHAIN_MAX_PANT_LINKS]; // 0x0C  in seconds
+    f32  aPhases[DYNCHAIN_MAX_PANT_LINKS];  // 0x18  in turns
+    f32  aOffsets[DYNCHAIN_MAX_PANT_LINKS]; // 0x24  added to the wave, in degrees
 } DynChainSway;
+LAYOUT_ASSERT(DynChainSway, 0x30);
 
-#define DYNCHAIN_MAX_WIND_SPEED  35.0f  // the wind the sways are at their strongest in
+#define DYNCHAIN_MAX_WIND_SPEED  35.0f  // the wind, in mph, that the fStorm settings are for
 
-// The chains' settings (gpDynChainVars). The sway's size and speed are shares of the full ones.
+// The wind direction the trouser chains sway by (DynChainVars_t.nFixedWindDirection): the wind's own, or
+// one in the model's root space. Any other value is toward -z.
+typedef enum DynChainWindDirection {
+    DYNCHAIN_WIND_ACTUAL = 0,
+    DYNCHAIN_WIND_POSITIVE_X = 2,
+    DYNCHAIN_WIND_POSITIVE_Z = 3,
+    DYNCHAIN_WIND_NEGATIVE_X = 4
+} DynChainWindDirection;
+
+// The chains' settings (gpDynChainVars), as DynChain_Init sets them: nothing changes them. The size and
+// speed settings are shares of a sway's full size and speed.
 typedef struct DynChainVars_t {
-    DynChainSway aPantAxisSways[2];     // 0x00
+    DynChainSway aPantAxisSways[2];     // 0x00  the turns about two axes of the parent bone: [0] about x for
+                                //       the back and front chains and z for the outside ones, [1] about
+                                //       the other of the two
     f32  fSleeveSwaySize;       // 0x60  in degrees
     f32  fSleeveSwayPeriod;     // 0x64  in seconds
-    f32  fSleeveMaxBend;        // 0x68  how far down a sleeve hangs at most, in degrees
-    f32  fSleeveAxisMix;        // 0x6C  how much a sleeve sways sideways, against up and down
-    f32  fSleeveBendRange;      // 0x70  how far its arm may turn from gDynChainSleeveAngles before the
-                                //       sleeve no longer hangs, in degrees
+    f32  fSleeveMaxBend;        // 0x68  how far down a sleeve bends at most, in degrees
+    f32  fSleeveAxisMix;        // 0x6C  how much a sleeve also sways in the plane of it and its upper
+                                //       arm, against 1 across that plane
+    f32  fSleeveBendRange;      // 0x70  how far its parent's pitch may be from gDynChainSleeveAngles
+                                //       before the sleeve no longer bends, in degrees
     f32  fUnread;               // 0x74
-    f32  fUpwindSize;           // 0x78  } of a trouser leg facing into the wind (1 facing the
-                                //       way it blows)
-    f32  fUpwindSpeed;          // 0x7C  }
-    f32  fCalmSize;             // 0x80  } in no wind and the strongest (1 at nMidWindSpeed)
+    f32  fUpwindSize;           // 0x78  } of a trouser chain that faces into the wind (1 when it
+    f32  fUpwindSpeed;          // 0x7C  }   faces the way it blows and fPantWindEffect is 1)
+    f32  fCalmSize;             // 0x80  } in no wind and at DYNCHAIN_MAX_WIND_SPEED (1 at nMidWindSpeed)
     f32  fStormSize;            // 0x84  }
     f32  fCalmSpeed;            // 0x88  }
     f32  fStormSpeed;           // 0x8C  }
     f32  fGustDrop;             // 0x90  how much of its speed the sway loses between gusts
-    f32  fCalmGustBase;         // 0x94  } what the gusts' waves are added to, in no wind and the
-    f32  fStormGustBase;        // 0x98  }   strongest
+    f32  fCalmGustBase;         // 0x94  } what the gusts' waves are added to, in no wind and at
+    f32  fStormGustBase;        // 0x98  }   DYNCHAIN_MAX_WIND_SPEED
     s32  aPantSways[DYNCHAIN_NUM_PANTS];    // 0x9C  whether each trouser chain sways
-    s32  nFixedWindDirection;   // 0xB4  0: the wind's; 1-5: one of the character's sides
-    s32  nFixedWindSpeed;       // 0xB8  -1: the wind's
-    s32  nMidWindSpeed;         // 0xBC
+    s32  nFixedWindDirection;   // 0xB4  a DynChainWindDirection, always DYNCHAIN_WIND_ACTUAL
+    s32  nFixedWindSpeed;       // 0xB8  always -1: the wind's
+    s32  nMidWindSpeed;         // 0xBC  the wind, in mph, a sway has its full size and speed in
 } DynChainVars_t;
 LAYOUT_ASSERT(DynChainVars_t, 0xC0);
 
@@ -327,8 +356,8 @@ typedef enum SkelBoneId {
 // "IGwedge"); SKEL_GenerateBoneLookupTable gives a model bone with one of them SKEL_BONE_IGDRIVER's index.
 extern char* gSkelClubBoneNames[5];
 extern struct Character* gSkelIKCharacter;   // Skeleton.c: the character SKEL_AdjustHipPosition moves with its root
-extern u8 gSkelPantBones[6];      // Skeleton.c: the bone ids of the model's trouser chains
-extern u8 gSkelSleeveBones[6];      // Skeleton.c: the bone ids of its sleeve chains
+extern u8 gSkelPantBones[DYNCHAIN_NUM_PANTS];       // Skeleton.c: the top bone's id of each trouser chain
+extern u8 gSkelSleeveBones[DYNCHAIN_NUM_SLEEVES];   // Skeleton.c: and of each sleeve chain
 
 // A clip: a skeletal animation, kept as this header and its data, whose blocks follow it in the order
 // SKA_LoadFromMem goes through them. Its rotations are Euler angles in two frame streams, one with 16
@@ -798,23 +827,23 @@ typedef struct Character {
     s32   nTexBankSlot;         // 0x048  a texture bank slot (LLTexGrp.c), freed with it when >= 0
     u8*   pTexData;             // 0x04C  where the textures start in its CHR object, after the slider
                                 //        definitions (Character_LoadTextures reads them from here)
-    TexBank* pBank;             // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
+    TX_STextureGroup* pBank;    // 0x050  &texBank once its textures are loaded (Character_LoadTextures);
                                 //        LLDynTex.c is given this field's address (DynTexLoadInfoT)
     s32   hFile;                // 0x054  a file closed with it (Character_FreeTextures), -1 none
     s32   nTexFileBase;         // 0x058  } from its CHR object's texture header (Character_LoadTextures):
                                 //        where its textures start in the texture file (LLDynTex.c)
     s32   nUnreadPaletteBase;   // 0x05C  } 0 without palettes; not read
-    void* pDynTex;              // 0x060  the one of apDynTex a texture load fills (the load callbacks)
-    void* apDynTex[2];          // 0x064  } its dynamic texture sets (DynTexGroupT), taken from the pool
+    struct DynTexGroupT* pDynTex;   // 0x060  the one of apDynTex a texture load fills (the load callbacks)
+    struct DynTexGroupT* apDynTex[2];   // 0x064  } its dynamic texture groups, taken from the pool
     s8    aDynTexSlot[2];       // 0x06C  } gCharDynTexPool, and their entries there (-1 once given back)
     u8    unk6E[2];
     s32   nDynTex;              // 0x070  how many of apDynTex it takes
     s32   nCurDynTex;           // 0x074  the one of apDynTex shown (the menu golfer loads the other one
                                 //        and Character_ExecuteTextureSwapFE switches)
-    TexBank texBank;            // 0x078  its textures (Character_LoadTextures)
-    TexEntry* pTexEntries;      // 0x0A8  } texBank's tables, freed by Character_FreeTextures
+    TX_STextureGroup texBank;             // 0x078  its textures (Character_LoadTextures)
+    TX_STextureGroupTexture* pTexEntries; // 0x0A8  } texBank's tables, freed by Character_FreeTextures
     s32   nTexEntries;          // 0x0AC  how many textures pTexEntries holds
-    TexPalette* pPalettes;      // 0x0B0  }
+    TX_STextureGroupCLUT* pPalettes; // 0x0B0  }
     s32   nPalettes;            // 0x0B4  how many palettes pPalettes holds
     void* pGXObjs;              // 0x0B8  } the textures' GX objects, 64 bytes each
     void* pGXTluts;             // 0x0BC  } the GX palette objects (allocated a byte per palette)
@@ -1075,7 +1104,7 @@ void  SKEL_InitModule(void);
 void  SKEL_CloseModule(void);
 void  SKEL_Free(CharModel* pModel);
 int   SKEL_GetBoneIDFromNameID(CharModel* pModel, u64 uId);
-void  SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 f);
+void  SKEL_UpdateDynChain(CharModel* pModel, struct DynChain* pChain, f32 fDelta);
 void  SKEL_SetSkinBonePoses(CharModel* pModel, void* p);
 void  SKEL_SetSkinningMatrices(CharModel* pModel, f32 (*pMatrices)[4][4], s32 nMatrices);
 void  SKEL_SetDefaultWorld2BoneMatrices(CharModel* pModel, f32 (*pMatrices)[4][4]);

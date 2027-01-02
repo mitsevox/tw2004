@@ -185,7 +185,7 @@ static void fn_800B281C(void) {
     RenderView_SetScreenSize(gpShadow->nWidth, gpShadow->nHeight, 1.0f, 1.0f);
     RenderView_SetFullViewport();
     RenderView_UpdateViewport();
-    RenderView_SetUseCurrentMatrices(0);
+    PR_vSetCurrentUsage(PR_USAGE_2D);
     RenderState_SetDrawFlags(0);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     RenderState_Flush();
@@ -193,10 +193,10 @@ static void fn_800B281C(void) {
     aColour[1] = 0.0f;
     aColour[2] = 0.0f;
     aColour[3] = 0.0f;
-    RenderView_MakeQuad(aXY, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
+    PR_vFillVerticesWith2DRect(aXY, NULL, 0.0f, 0.0f, 1.0f, 1.0f);
     aXY[2] = 0.0f;
     aXY[6] = 0.0f;
-    RenderView_SetColor(aColour);
+    PR_vSetCurrentColor(aColour);
     PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, NULL, 2);
 }
 
@@ -222,7 +222,7 @@ void Shadow_DrawGolferIntoTexture(Character* pChar, int nView, u8 bFlat) {
     f32         fLow;
     f32         fHigh;
     Shadow*     p = gpShadow;
-    void*       pOldCamera;
+    struct RC_SRenderCtx* pOldCamera;
     TGD_TerrainInfo* pCourse;
     f32         fMinX;
     f32         fMinZ;

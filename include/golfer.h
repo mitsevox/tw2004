@@ -1025,10 +1025,10 @@ LAYOUT_ASSERT(TargetMarker, 0x2C);
 extern TargetMarker gTargetMarkers[NUM_PLAYER_SLOTS]; // per player
 extern TNetwork*    gpPlaceBallNetwork;         // the outline the ball must be placed inside, NULL when
                                                 // the hole has none
-extern TexBank*     gpTargetShadowTexBank;      // } the "shadow" texture
-extern TexEntry*    gpTargetShadowTex;          // }
-extern TexBank*     gpTargetBallTexBank;        // } the "tball" texture, the marker's
-extern TexEntry*    gpTargetBallTex;            // }
+extern TX_STextureGroup* gpTargetShadowTexBank;    // } the "shadow" texture
+extern TX_STextureGroupTexture* gpTargetShadowTex; // }
+extern TX_STextureGroup* gpTargetBallTexBank;      // } the "tball" texture, the marker's
+extern TX_STextureGroupTexture* gpTargetBallTex;   // }
 extern f32          gPlaceBallTextColor[4];     // RGBA: the distances' color where the ball can go
 extern f32          gPlaceBallBadTextColor[4];  // RGBA: and where it can't
 extern f32          gPlaceBallMarkerColor[4];   // RGBA: the placement marker's color

@@ -81,8 +81,8 @@ void UI_EATraxDraw(void) {
     f32 vColor[4];
     f32 aXY[8];
     f32 aUV[8];
-    TexBank* pBank;
-    TexEntry* pTex;
+    TX_STextureGroup* pBank;
+    TX_STextureGroupTexture* pTex;
 
     if (gUIState.bFadeToBlack || (gSession.uFlags & SESSION_DEMO_SETUP)) {
         return;
@@ -95,7 +95,7 @@ void UI_EATraxDraw(void) {
         RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
         DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
-        RenderView_SetUseCurrentMatrices(0);
+        PR_vSetCurrentUsage(PR_USAGE_2D);
         DS_vEnableZBufferUpdate(0);
         if (UI_EATraxIsLogoLoaded()) {
             RenderState_SetBankTexture(pBank, pTex);
@@ -115,8 +115,8 @@ void UI_EATraxDraw(void) {
             vColor[2] = 0.9f;
             vColor[3] = UI_EATraxFadeAlpha(0.15f);
         }
-        RenderView_SetColor(vColor);
-        RenderView_MakeQuad(aXY, aUV, UI_EATraxGetBoxLeft(), UI_EATraxGetBoxTop(),
+        PR_vSetCurrentColor(vColor);
+        PR_vFillVerticesWith2DRect(aXY, aUV, UI_EATraxGetBoxLeft(), UI_EATraxGetBoxTop(),
                             UI_EATraxGetBoxLeft() + UI_EATraxGetBoxWidth(),
                             UI_EATraxGetBoxTop() + UI_EATraxGetBoxHeight());
         PR_vAddPrimsToDisplayList(PR_RECTANGLES, aXY, NULL, aUV, 2);

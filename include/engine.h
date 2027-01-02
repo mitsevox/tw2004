@@ -177,7 +177,7 @@ void RTClock_GetDateTimeString(char* s);
 #define MIN(a, b) ((a) <= (b) ? (a) : (b))
 #define MAX(a, b) ((a) <= (b) ? (b) : (a))
 
-void Vec3Copy(const f32* pSrc, f32* pDst);
+void vec4flt_Copy3(const f32* src, f32* dest);
 extern f32 __float_max[];               // FLT_MAX
 
 // UMatFlt.c: 4x4 float matrices and four-float vectors. A vector is a row times a matrix, so a
@@ -299,19 +299,19 @@ f32  LLMath_DistanceBetween3(f32* A, f32* B);         // distance between two po
 // ---- textures --------------------------------------------------------------------------------
 
 // One level of a texture (12 bytes; char.c Character_SwapTexEntries byte-swaps four of them).
-typedef struct TexMip {
+typedef struct TX_STextureGroupMipmap {
     u32  uPixels;               // 0x0  where its pixels start in the bank's pPixels
     s16  nQuadWords;            // 0x4  its size in 16-byte blocks
     u8   unk6[0x8 - 0x6];
     s16  nUnreadVRAMAddress;    // 0x8  setting a bank up adds its nVRAMOffset to it; nothing reads it
     u8   unkA[0xC - 0xA];
-} TexMip;
+} TX_STextureGroupMipmap;
 
 // A texture in a bank (0x50 bytes; the bank's pTextures is an array of them). Only what the game code reads.
-typedef struct TexEntry {
+typedef struct TX_STextureGroupTexture {
     u64  uName;                 // 0x00  its name, packed (FEtm_PackName; TX_uiFindTextureIndexFromID
                                 //       finds a texture by it)
-    TexMip aMips[4];            // 0x08  its levels
+    TX_STextureGroupMipmap aMips[4]; // 0x08  its levels
     u16  nWidth;                // 0x38  (GXInitTexObj in TX_spParseTextureGroupFromStream)
     u16  nHeight;               // 0x3A
     s16  nPalette;              // 0x3C  its row in the bank's pPalettes, -1 when it has no palette
@@ -319,108 +319,114 @@ typedef struct TexEntry {
     s8   nFormat;               // 0x40  its pixel format (GX_TF_*)
     s8   nMips;                 // 0x41  how many levels it has
     u8   unk42[0x46 - 0x42];
-    s8   uWrapFlags;            // 0x46  TEXENTRY_CLAMP_*
-    u8   uFlags;                // 0x47  TEXENTRY_*
+    s8   uWrapFlags;            // 0x46  TX_TEXTURE_CLAMP_*
+    u8   uFlags;                // 0x47  TX_TEXTURE_*
     u8   unk48[0x50 - 0x48];
-} TexEntry;
-LAYOUT_ASSERT(TexEntry, 0x50);
+} TX_STextureGroupTexture;
+LAYOUT_ASSERT(TX_STextureGroupTexture, 0x50);
 
-// TexEntry.uWrapFlags: a direction whose bit is clear repeats.
-#define TEXENTRY_CLAMP_S 1
-#define TEXENTRY_CLAMP_T 2
-// TexEntry.uFlags.
-#define TEXENTRY_PAIRED  0x01   // the next texture goes with it (char.c Character_LoadTextures)
-#define TEXENTRY_SWAPPED 0x40   // byte-swapped already (char.c Character_SwapTexEntries)
+// TX_STextureGroupTexture.uWrapFlags: a direction whose bit is clear repeats.
+#define TX_TEXTURE_CLAMP_S 1
+#define TX_TEXTURE_CLAMP_T 2
+// TX_STextureGroupTexture.uFlags.
+#define TX_TEXTURE_PAIRED  0x01   // the next texture goes with it (char.c Character_LoadTextures)
+#define TX_TEXTURE_SWAPPED 0x40   // byte-swapped already (char.c Character_SwapTexEntries)
 
-// A row of a bank's palette table (12 bytes).
-typedef struct TexPalette {
-    u32  uColors;               // 0x0  where its colours start in the bank's pColors
+// A palette of a bank (12 bytes).
+typedef struct TX_STextureGroupCLUT {
+    u32  uColors;               // 0x0  where its colors start in the bank's pColors
     u8   unk4[0x6 - 0x4];
     s16  nUnreadVRAMAddress;    // 0x6  TX_spParseTextureGroupFromStream adds the bank's nVRAMOffset to
                                 //      it; nothing reads it
     s16  nEntries;              // 0x8  (GXInitTlutObj)
     s16  nFormat;               // 0xA  (GXInitTlutObj)
-} TexPalette;
-LAYOUT_ASSERT(TexPalette, 0xC);
+} TX_STextureGroupCLUT;
+LAYOUT_ASSERT(TX_STextureGroupCLUT, 0xC);
 
-// A section of a 'txf ' object's data: an 8-byte header, then nSize bytes
+// What a texture bank's data in a stream file starts with (8 bytes); nothing reads it.
+typedef struct TX_STextureGroupFileDesc {
+    u32  uUnreadTag;            // 0x0  'TXG '
+    u32  uUnreadVersion;        // 0x4
+} TX_STextureGroupFileDesc;
+
+// The header of a chunk of that data, followed by the chunk's nSize bytes
 // (TX_spParseTextureGroupFromStream steps from one to the next).
-typedef struct TexSection {
-    u32  unk0;
+typedef struct TX_SFileChukHeader {
+    u32  uUnreadTag;            // 0x0  'HEAD', 'TXHE', 'CLHE', 'TXDA'...
     s32  nSize;                 // 0x4
-} TexSection;
+} TX_SFileChukHeader;
 
 // A row of a bank's pGXObjs (0x40 bytes): a texture's GX texture object, loaded with GXLoadTexObj
-// (ShaderObjectsData ShaderData_SetTwoTextures); a TEXENTRY_PAIRED texture uses the next row too.
-typedef struct TexGXObj {
+// (TX_vSetupTexture); a TX_TEXTURE_PAIRED texture uses the next row too.
+typedef struct TX_STextureGroupTextureExtra {
     GXTexObj tex;               // 0x00
     u8   unk20[0x40 - 0x20];
-} TexGXObj;
-LAYOUT_ASSERT(TexGXObj, 0x40);
+} TX_STextureGroupTextureExtra;
+LAYOUT_ASSERT(TX_STextureGroupTextureExtra, 0x40);
 
 // A row of a bank's pGXTluts (0x18 bytes): a texture's GX palette object, loaded with GXLoadTlut when
-// its nPalette is not -1 (ShaderData_SetTexture).
-typedef struct TexGXTlut {
+// its nPalette is not -1 (TX_vSetupTexture).
+typedef struct TX_STextureGroupCLUTExtra {
     GXTlutObj tlut;             // 0x00
     u8   unkC[0x18 - 0xC];
-} TexGXTlut;
-LAYOUT_ASSERT(TexGXTlut, 0x18);
+} TX_STextureGroupCLUTExtra;
+LAYOUT_ASSERT(TX_STextureGroupCLUTExtra, 0x18);
 
-// A TexBank's first 8 bytes, as TX_spParseTextureGroupFromStream reads and copies them in one
-// struct copy.
-typedef struct TexBankHeader {
+// A TX_STextureGroup's first 8 bytes, which its data in a stream file has too
+// (TX_spParseTextureGroupFromStream).
+typedef struct TX_STextureGroupHeader {
     u8   unk0[2];
-    s16  nTextures;             // 0x2  TexBank.nTextures
-    s16  nPalettes;             // 0x4  TexBank.nPalettes
+    s16  nTextures;             // 0x2  TX_STextureGroup.nTextures
+    s16  nPalettes;             // 0x4  TX_STextureGroup.nPalettes
     u8   unk6[2];
-} TexBankHeader;
-LAYOUT_ASSERT(TexBankHeader, 0x8);
+} TX_STextureGroupHeader;
+LAYOUT_ASSERT(TX_STextureGroupHeader, 0x8);
 
 // A loaded texture bank (0x30 bytes, followed by its tables).
-typedef struct TexBank {
+typedef struct TX_STextureGroup {
     s16  nUnreadNumBlocks;      // 0x00  a dynamic texture group's buffer size in 256-byte blocks
                                 //       (DynTex_Create)
     s16  nTextures;             // 0x02  how many textures pTextures holds
     s16  nPalettes;             // 0x04  how many rows pPalettes holds
     u8   unk6;
     s8   nUnread;               // 0x07  DynTex_Create's last argument; nothing reads it
-    TexEntry*   pTextures;      // 0x08  its textures
-    TexPalette* pPalettes;      // 0x0C  its palettes
-    TexGXObj* pGXObjs;          // 0x10  the textures' GX objects, by TexEntry.nGXObj
-    TexGXTlut* pGXTluts;        // 0x14  the textures' GX palette objects, by TexEntry.nGXObj
+    TX_STextureGroupTexture* pTextures;     // 0x08  its textures
+    TX_STextureGroupCLUT* pPalettes;        // 0x0C  its palettes
+    TX_STextureGroupTextureExtra* pGXObjs;  // 0x10  the textures' GX objects, by a texture's nGXObj
+    TX_STextureGroupCLUTExtra* pGXTluts;    // 0x14  the textures' GX palette objects, by nGXObj
     u8*  pPixels;               // 0x18  the pixel data
     s32  nUnreadPixelSize;      // 0x1C  the size of the pixel data, when the bank has its own copy; not read
     u8*  pColors;               // 0x20  the palette data
-    s32  nColorsSize;           // 0x24  the size of all its palettes' colours, one palette or more
+    s32  nColorsSize;           // 0x24  the size of all its palettes' colors, one palette or more
                                 //       (FE_LogoDesign copies this much)
     int  nVRAMOffset;           // 0x28  the load argument; added to every level's and palette's
                                 //       nUnreadVRAMAddress
     u8   bUnread;               // 0x2C  set to 0 on load; not read
-    u8   bNoFree;               // 0x2D  1: pPixels and pColors are not freed with the bank (loaded with -1)
+    u8   bNoFree;               // 0x2D  1: pPixels and pColors are not freed with the bank
+                                //       (TX_VRAMOFFSET_NO_FREE)
     u8   unk2E[2];
-} TexBank;
-LAYOUT_ASSERT(TexBank, 0x30);
+} TX_STextureGroup;
+LAYOUT_ASSERT(TX_STextureGroup, 0x30);
 
-// LLTex.c: the items gpObjCounterList lists (a count, then that many item pointers), which fn_8000E884
-// steps by message.
-typedef struct ObjCounterDef {
-    s32  nActorId;              // 0x00  the id its item goes by: a DynObj's nActorId
-                                //       (ObjCounter_UncountObject), a script's id (fn_8000E948)
-    u8   unk4[0x18 - 0x4];
-    u8   nGroup;                // 0x18  fn_8000E9A8 sends a message to every item of a group
-} ObjCounterDef;
-
+struct DynObjDef;
+// ObjCounter.c: a counter keeps how many course objects made from an actor are live.
 typedef struct ObjCounterState {
     u8   unk0[0x10];
-    u32  uUnread;               // 0x10  set to 0 when message 0x46 clears uFlags bit 0; not read
-    s16  nMaxLive;              // 0x14  message 0x47 steps only while nLive is below it
-    s16  uFlags;                // 0x16  bit 0 and two 4-bit counters (bits 8-11, 12-15)
-    s16  bStepAllowed;          // 0x18  message 0x47 steps only while it is not 0
-    s16  nLive;                 // 0x1A  one less when a DynObj with the def's id goes
-                                //       (ObjCounter_UncountObject)
+    u32  nUnread;               // 0x10  set to 0 when OBJCOUNTER_MSG_SET_ON clears OBJCOUNTER_OFF
+    s16  nMaxLive;              // 0x14  OBJCOUNTER_MSG_COUNT_UP does nothing once nLive reaches it
+    s16  uFlags;                // 0x16  OBJCOUNTER_OFF and two 4-bit counts
+    s16  bCountUpAllowed;       // 0x18  0: OBJCOUNTER_MSG_COUNT_UP does nothing
+    s16  nLive;                 // 0x1A  one fewer as an object goes (ObjCounter_UncountObject)
     u8   unk1C[0x2C - 0x1C];
-    ObjCounterDef* pDef;        // 0x2C
+    struct DynObjDef* pDef;     // 0x2C  its actor, and the group it answers to
 } ObjCounterState;
+
+// ObjCounterState.uFlags.
+#define OBJCOUNTER_OFF          0x0001
+#define OBJCOUNTER_COUNT1_MASK  0x0F00
+#define OBJCOUNTER_COUNT1_SHIFT 8
+#define OBJCOUNTER_COUNT2_MASK  0xF000
+#define OBJCOUNTER_COUNT2_SHIFT 12
 
 typedef struct ObjCounter {
     u8   unk0[4];
@@ -428,45 +434,132 @@ typedef struct ObjCounter {
 } ObjCounter;
 
 typedef struct ObjCounterList {
-    s32  nItems;                // 0x00  followed by nItems ObjCounter pointers
+    s32  nCounters;             // 0x00  followed by nCounters ObjCounter pointers
 } ObjCounterList;
-extern ObjCounterList* gpObjCounterList;
+extern ObjCounterList* gpObjCounterList;    // nothing sets it
 
-// LLTex.c's script interpreter (RPN_RunScript): its value stack, a flag that stops every script, and
-// the four variable tables its opcodes read and write. gpRPNVars's entries from 7 on hold
-// addresses that some opcodes read and write through; gpRPNVarsTimes5 keeps its values times 5.
-extern int gRPNStack[8];
+// The messages a script sends to a counter (ObjCounter_SendMessageToActor), with a value.
+typedef enum ObjCounterMessage {
+    OBJCOUNTER_MSG_SET_ON = 0x46,   // 0 sets OBJCOUNTER_OFF, any other value clears it
+    OBJCOUNTER_MSG_COUNT_UP = 0x47  // 0 adds one to the second count, any other value to the first
+} ObjCounterMessage;
+
+struct DynObj;
+void ObjCounter_UncountObject(struct DynObj* pObj);
+void ObjCounter_SendMessageToActor(int nActorId, int nMessage, int nValue);
+void ObjCounter_SendMessageToGroup(int nGroup, int nMessage, int nValue);
+
+// RPN.c: the script interpreter's stack, a flag that stops every script, and the tables its opcodes
+// work on. Nothing sets the flag or the tables' pointers.
+#define RPN_STACK_SIZE        8
+#define RPN_LOOKUP_TABLE_SIZE 32
+#define RPN_FIRST_POINTER_VAR 7     // the variables from here on are pointers to ints
+extern int gRPNStack[RPN_STACK_SIZE];
 extern u8 gbRPNDisabled;
 extern int* gpRPNVars;
 extern int* gpRPNLookupTable;
-extern int* gpRPNVarsTimes5;
+extern int* gpRPNVarsTimes5;        // each five times its value
 extern int* gpRPNExtraVars;
 
-struct DynObj;
+// A script's opcodes. From RPN_OP_NOT on one takes the top value off the stack, from RPN_OP_SET_VAR on
+// also the second, and from RPN_OP_POST_PAIR_TO_ACTOR on also the third. One said to push a value puts it
+// on the stack; one that jumps adds the next byte to its place.
+typedef enum RPNOpcode {
+    RPN_OP_END = 0,                     // the script ends
+    RPN_OP_PUSH_NEGATIVE = 1,           // push -1 - the next byte
+    RPN_OP_PUSH_BYTE = 2,               // push 0x80 + the next byte
+    RPN_OP_PUSH_SHORT = 3,              // push the next two bytes, signed
+    RPN_OP_PUSH_LONG = 4,               // push the next four bytes
+    RPN_OP_PUSH_ARGUMENT = 5,           // push the script's argument
+    RPN_OP_JUMP = 8,                    // jump
+    RPN_OP_NOT = 9,                     // push whether the top is 0
+    RPN_OP_KEEP1 = 10,                  // push the top back
+    RPN_OP_RANDOM = 11,                 // top below 0: push a random number from 0 to -top - 1; else
+                                        // push entry top (modulo the size) of gpRPNLookupTable
+    RPN_OP_KEEP2 = 14,                  // } push the top back
+    RPN_OP_KEEP3 = 15,                  // }
+    RPN_OP_GET_VAR = 16,                // push the variable the top gives
+    RPN_OP_GET_POINTED = 17,            // push what the pointer it gives points at
+    RPN_OP_GET_VAR_TIMES5 = 18,
+    RPN_OP_GET_EXTRA_VAR = 19,
+    RPN_OP_JUMP_IF_ZERO = 20,           // jump if the top is 0
+    RPN_OP_INCREMENT_VAR = 21,          // } add 1 to the variable the top gives (or to the pointer
+    RPN_OP_INCREMENT_POINTER = 22,      // } itself); push the top back
+    RPN_OP_INCREMENT_VAR_TIMES5 = 23,   // }
+    RPN_OP_INCREMENT_EXTRA_VAR = 24,    // }
+    RPN_OP_DECREMENT_VAR = 25,          // } take 1 from it; push the top back
+    RPN_OP_DECREMENT_POINTER = 26,      // }
+    RPN_OP_DECREMENT_VAR_TIMES5 = 27,   // }
+    RPN_OP_DECREMENT_EXTRA_VAR = 28,    // }
+    RPN_OP_SET_VAR = 29,                // } set the variable the top gives (or what the pointer points
+    RPN_OP_SET_POINTED = 30,            // } at) to the second
+    RPN_OP_SET_VAR_TIMES5 = 31,         // }
+    RPN_OP_SET_EXTRA_VAR = 32,          // }
+    RPN_OP_EQUAL = 33,                  // } push whether the second compares so with the top
+    RPN_OP_NOT_EQUAL = 34,              // }
+    RPN_OP_GREATER = 35,                // }
+    RPN_OP_GREATER_EQUAL = 36,          // }
+    RPN_OP_LESS = 37,                   // }
+    RPN_OP_LESS_EQUAL = 38,             // }
+    RPN_OP_ADD = 39,                    // push second + top
+    RPN_OP_SUBTRACT = 40,               // push second - top
+    RPN_OP_MULTIPLY = 41,               // push second * top
+    RPN_OP_DIVIDE = 42,                 // push second / top
+    RPN_OP_MODULO = 43,                 // push second % top, or second & -top for a top of 0 or less
+    RPN_OP_AND = 44,                    // push whether both are not 0
+    RPN_OP_OR = 45,                     // push whether either is not 0
+    RPN_OP_RETURN_IF_ZERO = 46,         // the second is 0: end the script with the top as its answer
+    RPN_OP_GET_OBJECT_VALUE = 47,       // push value top (DynObjValue) of the script's own object when the
+                                        // second is 0, of the first object made from actor second when it
+                                        // is above 0
+    RPN_OP_ADD_TO_VAR = 48,             // } add the second to the variable the top gives (or to the
+    RPN_OP_ADD_TO_POINTER = 49,         // } pointer itself); push the top back
+    RPN_OP_ADD_TO_VAR_TIMES5 = 50,      // }
+    RPN_OP_ADD_TO_EXTRA_VAR = 51,       // }
+    RPN_OP_SUBTRACT_FROM_VAR = 52,      // } take the second from it; push the top back
+    RPN_OP_SUBTRACT_FROM_POINTER = 53,  // }
+    RPN_OP_SUBTRACT_FROM_VAR_TIMES5 = 54,   // }
+    RPN_OP_SUBTRACT_FROM_EXTRA_VAR = 55,    // }
+    RPN_OP_POST_PAIR_TO_ACTOR = 56,     // } post the pair second, top to the objects made from actor
+    RPN_OP_POST_PAIR_TO_GROUP = 57,     // } third (0: the script's own object's actor), of group third,
+    RPN_OP_POST_PAIR_TO_KEY = 58,       // } with key third
+    RPN_OP_SEND_COUNTER_MESSAGE = 60,       // } send message second with value top to the counter for
+    RPN_OP_SEND_COUNTER_GROUP_MESSAGE = 61, // } actor third, or to group third's counters
+    RPN_OP_PUSH_LOW_BITS = 0x80         // a bit: push the opcode's other seven bits
+} RPNOpcode;
+
 // Runs a byte-code script and returns the value left on top of the stack (1 for an empty script).
-// An opcode reads nArg; nPush, when not negative, starts on the stack; pObj is the DynObj the
-// script asks for values or sends messages (NULL for a stream object's scripts).
-int  RPN_RunScript(u8* pCode, int nArg, int nPush, struct DynObj* pObj);
+// nFirstValue, when not negative, starts on the stack; pObj is the object the script belongs to (NULL
+// for a stream object's scripts).
+int  RPN_RunScript(u8* pCode, int nArgument, int nFirstValue, struct DynObj* pObj);
 
 // LLTexGrp.c: find a loaded texture by its packed name: its bank and entry (both NULL if none).
-int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TexBank** sppTextureGroup_p,
-                                    TexEntry** sppTextureGroupTexture_p);
+int  TG_iFindTextureGroupAndTexture(u64 uiTextureID_p, TX_STextureGroup** sppTextureGroup_p,
+                                    TX_STextureGroupTexture** sppTextureGroupTexture_p);
 // LLTexGrp.c: a bank's texture by its index.
-TexEntry* TX_spGetTextureGroupTextureFromIndex(TexBank* spTextureGroup_p, int uiTextureIndex_p);
-// Makes a texture bank from a 'txf ' stream object's data (LLTex.c), in pBank or, when it is NULL,
-// a new allocation.
-TexBank* TX_spDownloadData(struct TStreamData* pObject, TexBank* pBank, int n);
-void TX_vFreeTextureDataInTextureGroup(TexBank* pBank); // LLTex.c: free a bank's pixel and palette data
-// LLTex.c: the index of the bank's texture with this packed name, or TX_NO_TEXTURE_INDEX.
-int  TX_uiFindTextureIndexFromID(TexBank* pBank, u64 uHash);
+TX_STextureGroupTexture* TX_spGetTextureGroupTextureFromIndex(TX_STextureGroup* spTextureGroup_p,
+                                                              int uiTextureIndex_p);
+// LLTex.c: makes a texture bank from a stream object's data, in spTextureGroupSrc or, when it is NULL, a
+// new block. iVRAMOffset_p is added to addresses nothing reads, or is one of the two below.
+#define TX_VRAMOFFSET_NO_FREE  (-1)     // the bank's pixels and colors are not freed with it; no caller
+                                        // passes this
+#define TX_VRAMOFFSET_IN_PLACE (-2)     // the bank points at the pixels and colors in the object's data
+                                        // instead of copying them, and can't be drawn with
+TX_STextureGroup* TX_spDownloadData(struct TStreamData* spStreamData_p, TX_STextureGroup* spTextureGroupSrc,
+                                    int iVRAMOffset_p);
+#define TX_ONE_PALETTE_SIZE 0x200       // 256 colors of two bytes
+void TX_vFreeTextureDataInTextureGroup(TX_STextureGroup* spTextureGroup_p);
 #define TX_NO_TEXTURE_INDEX 0x80000000
-void TX_vSetupTexture(TexBank* pBank, TexEntry* pTex);   // LLTex.c: set up the texture's TEV stages
-void ObjCounter_UncountObject(struct DynObj* pObj);
+u32  TX_uiFindTextureIndexFromID(TX_STextureGroup* spTextureGroup_p, u64 uiTextureID_p);
+void TX_vSetupTexture(TX_STextureGroup* spTextureGroup, TX_STextureGroupTexture* spTextureGroupTexture);
 void TX_vInitModule(void);
 void TX_vCloseModule(void);
-void TX_vFreeTextureGroup(TexBank* pBank);
-void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* p14, int nNumTex,
-                 int nNumPalettes);
+void TX_vFreeTextureGroup(TX_STextureGroup* spTextureGroup_p);
+void TX_vInitEmptyDataTextureGroup(TX_STextureGroup* spTextureGroup_p,
+                                   TX_STextureGroupTexture* spTextureDesc_p, TX_STextureGroupCLUT* pPalettes,
+                                   TX_STextureGroupTextureExtra* spTextureExtraInfo_p,
+                                   TX_STextureGroupCLUTExtra* pGXTluts, int iNumTextures, int nNumPalettes);
+void TX_OnMaterialsSetUp_Empty(TX_STextureGroup* spTextureGroup_p);
 
 // FETextureMgr.c: the front end's texture banks, one per 'txf2' stream object, each in the slot of
 // its object's id (modulo 100000) and found by a texture's name; the loading bar's 'txf2' object;
@@ -475,7 +568,7 @@ void fn_800100B0(TexBank* pBank, TexEntry* p8, TexPalette* pC, void* p10, void* 
 #define FETM_LOADING_BAR_ID 10000               // the 'txf2' object kept for the loading bar
 #define FETM_LOADING_BAR_DATA_SIZE 0x8000       // how much of its data is kept
 #define FETM_LOAD_SCREEN_DATA_SIZE 147700       // the loading screen's data buffer
-extern TexBank* gFEtmBanks[FETM_NUM_BANKS];
+extern TX_STextureGroup* gFEtmBanks[FETM_NUM_BANKS];
 void FEtm_InitFETextureMgr(void);
 void FEtm_CloseFETextureMgr(void);
 void FEtm_AllocBuffers(void);
@@ -483,7 +576,7 @@ void FEtm_vRegisterStreamClients(void);
 void FEtm_vUnregisterStreamClients(void);
 void FEtm_StreamLoadScreen(void);
 u8   FEtm_GetTexturePixels(char* pName, u8** ppPixels);
-int  FEtm_FindTexture(char* pName, TexBank** ppBank, TexEntry** ppTex);
+int  FEtm_FindTexture(char* pName, TX_STextureGroup** ppBank, TX_STextureGroupTexture** ppTex);
 u64  FEtm_PackName(char* pName);
 
 // What FETextureMgr.c keeps of the 'load' stream object: the size of its data, which is copied into
@@ -511,7 +604,7 @@ typedef enum TG_ETextureGroupClass {
 } TG_ETextureGroupClass;
 
 typedef struct TG_STextureGroupDesc {
-    TexBank* pBank;             // 0x0  NULL: a free slot
+    TX_STextureGroup* pBank;    // 0x0  NULL: a free slot
     TG_ETextureGroupClass nClass;   // 0x4  the manager's nCurrentClass when the bank came in
                                 //      (TG_vFreeClassTextureGroups frees by it)
     int  nReferenceID;          // 0x8  the manager's nCurrentReferenceID when the bank came in
@@ -549,14 +642,13 @@ typedef struct TG_STextureGroupManager {
 LAYOUT_ASSERT(TG_STextureGroupManager, 0x20);
 
 // Puts a bank made elsewhere in a free slot; returns the slot.
-int  TG_iAddTextureGroup(TexBank* spTextureGroup_p);
+int  TG_iAddTextureGroup(TX_STextureGroup* spTextureGroup_p);
 // Makes a stream object's data into a bank in a slot; returns the slot.
-int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TexBank* pTextureGroupSrc,
+int  TG_iAddTextureGroupFromStreamData(struct TStreamData* xpStreamData_p, TX_STextureGroup* pTextureGroupSrc,
                                        int iVRAMOffset_p);
-TexBank* TG_spGetTextureGroup(int iTextureGroupDesc_p);     // the bank in a slot
+TX_STextureGroup* TG_spGetTextureGroup(int iTextureGroupDesc_p); // the bank in a slot
 void TG_vRemoveTextureGroupID(int iTextureGroupDesc_p);     // empties a slot, the bank not freed
 void TG_vFreeTextureGroupID(int iTextureGroupDesc_p);       // frees a slot's bank and empties the slot
-void TX_OnMaterialsSetUp_Empty(TexBank* pTextureGroup); // LLTex.c: empty
 
 // ---- disc reads (LLFileIO_Gc.c) ------------------------------------------------------------------
 
@@ -804,8 +896,8 @@ typedef struct RenderState {
     s32  uSurfaceWrites;        // 0x0F4  }
     s32  nSurfacePixelFormat;   // 0x0F8  }
     s32  nClipMode;             // 0x0FC  GX_CLIP_*; GX_CLIP_ENABLE at reset
-    TexBank*  pTexBank;         // 0x100  } the texture of the next draw
-    TexEntry* pTexEntry;        // 0x104  } (RenderState_SetBankTexture)
+    TX_STextureGroup* pTexBank;         // 0x100  } the texture of the next draw
+    TX_STextureGroupTexture* pTexEntry; // 0x104  } (RenderState_SetBankTexture)
     struct GxTexture* pTexture; // 0x108  or this texture (RenderState_SetTexture)
     struct LLPict* pPicture;    // 0x10C  or this picture (LLVideo.c RenderState_SetPicture): a
                                 //        movie's frame or a menu picture
@@ -846,6 +938,12 @@ LAYOUT_ASSERT(BufferPool, 0x14080);
 extern BufferPool* gpBufferPool;
 BufferPoolBlock* BufferPool_GetFreeBlock(void);
 
+// What primitives are drawn for (ViewState.nUsage).
+typedef enum PR_EUsage {
+    PR_USAGE_2D = 0,            // in the 2D view: its own viewport and matrices
+    PR_USAGE_3D = 1             // with the viewport and matrices the renderer already has
+} PR_EUsage;
+
 // The 2D view primitives are drawn in (gRenderView, reached through gpRenderView).
 typedef struct ViewState {
     f32  mProjection[4][4];     // 0x000  positions run from 0 to 1 across and down the viewport
@@ -856,7 +954,7 @@ typedef struct ViewState {
     s32  nHeight;               // 0x07C  }
     f32  mUnreadViewport[4][4]; // 0x080  from a position in the view to pixels
     u8   unkC0[0xD0 - 0xC0];
-    s32  bUseCurrentMatrices;   // 0x0D0  draw with the viewport and matrices GX has, not these
+    s32  nUsage;                // 0x0D0  PR_EUsage (PR_vSetCurrentUsage)
     f32  fLeft;                 // 0x0D4  } the viewport as fractions of the screen
     f32  fTop;                  // 0x0D8  }
     f32  fWidth;                // 0x0DC  }
@@ -890,12 +988,12 @@ void RenderView_SetScale(f32 fX, f32 fY);
 #define PR_RECTANGLES 0xA1
 
 // Draw in the view: four floats a vertex in each array. Without xpColors_p the view's color is used
-// (RenderView_SetColor); without xpUVs_p nothing is textured.
+// (PR_vSetCurrentColor); without xpUVs_p nothing is textured.
 void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, f32* xpUVs_p,
                                int iNumberOfVertices_p);
 
 // Swing.c: the texture of the next draw.
-void RenderState_SetBankTexture(TexBank* pBank, TexEntry* pTex);
+void RenderState_SetBankTexture(TX_STextureGroup* pBank, TX_STextureGroupTexture* pTex);
 
 // ---- shader objects ----------------------------------------------------------------------------
 
@@ -1071,8 +1169,8 @@ void SD_vShaderObject_Particle_Dynamic_Refresh(ParticleObject* pObject, Particle
 // A particle system (ParticleObject.pData): its run of particles in the buffers and what it is drawn with.
 // The run is a ring: new particles go in after the live ones and wrap from its end to its start.
 typedef struct ParticleSystem {
-    TexBank*  pBank;            // 0x00  } its texture (TG_iFindTextureGroupAndTexture)
-    TexEntry* pTex;             // 0x04  }
+    TX_STextureGroup* pBank;       // 0x00  } its texture (TG_iFindTextureGroupAndTexture)
+    TX_STextureGroupTexture* pTex; // 0x04  }
     u16  nFirst;                // 0x08  its first particle in the buffers
     u16  nCount;                // 0x0A  how many
     u16  aStarts[PARTICLE_NUM_BUFFERS];     // 0x0C  the first live one in each buffer, counted from nFirst
@@ -1683,7 +1781,7 @@ typedef struct FO_SFontFileHeader {
     s8    nLineHeight;            // 0x13  in 1/448ths of the text area's height
     s32   nGlyphsOffset;          // 0x14  where the glyph records are
     s32   nUnread3;               // 0x18
-    s32   nBitmapOffset;          // 0x1C  where the bitmap is (an LLFontBitmap, then 4-bit texels)
+    s32   nBitmapOffset;          // 0x1C  where the bitmap is (an FO_SFontShape, then 4-bit texels)
 } FO_SFontFileHeader;
 LAYOUT_ASSERT(FO_SFontFileHeader, 0x20);
 
@@ -1698,7 +1796,7 @@ LAYOUT_ASSERT(FO_SFontFileHeader, 0x20);
 
 // A glyph record as the stream stores it, copied 0x10 bytes at a time.
 // Multi-byte values are little-endian bytes.
-typedef struct LLGlyphRec {
+typedef struct FO_SFontCharacter {
     u8    aCode[2];               // 0x00  the character code
     u8    nWidth;                 // 0x02  in texels
     u8    nHeight;                // 0x03
@@ -1708,11 +1806,11 @@ typedef struct LLGlyphRec {
     s8    nOffsetX;               // 0x09  where the glyph sits from its character's place (1/512ths)
     s8    nOffsetY;               // 0x0A  (1/448ths)
     u8    unkB[0x10 - 0xB];
-} LLGlyphRec;
-LAYOUT_ASSERT(LLGlyphRec, 0x10);
+} FO_SFontCharacter;
+LAYOUT_ASSERT(FO_SFontCharacter, 0x10);
 
 // The bitmap's header in the stream. Little-endian.
-typedef struct LLFontBitmap {
+typedef struct FO_SFontShape {
     u8    unk0[4];
     s16   nWidth;                 // 0x04  in texels
     s16   nHeight;                // 0x06
@@ -1720,17 +1818,17 @@ typedef struct LLFontBitmap {
     s16   nUnread2;               // 0x0A
     s16   nUnread3;               // 0x0C
     s16   nUnread4;               // 0x0E
-} LLFontBitmap;
-LAYOUT_ASSERT(LLFontBitmap, 0x10);
+} FO_SFontShape;
+LAYOUT_ASSERT(FO_SFontShape, 0x10);
 
 // Two 4-bit texels of a C4 texture.
-typedef struct LLTexelPair {
+typedef struct FO_SFontTexturePixel {
     u8    nFirst : 4;
     u8    nSecond : 4;
-} LLTexelPair;
+} FO_SFontTexturePixel;
 
 // A glyph of a loaded font. Sizes are fractions of the text area (a 512 x 448 screen).
-typedef struct LLGlyph {
+typedef struct FO_SFontCharacterExtra {
     f32   fWidth;                 // 0x00
     f32   fHeight;                // 0x04
     f32   fU0;                    // 0x08  its texture coordinates in the font's bitmap
@@ -1740,9 +1838,9 @@ typedef struct LLGlyph {
     f32   fAdvance;               // 0x18  how far on the next character is
     f32   fOffsetX;               // 0x1C  where it sits from its character's place
     f32   fOffsetY;               // 0x20
-    LLGlyphRec* pRec;             // 0x24  its record
-} LLGlyph;
-LAYOUT_ASSERT(LLGlyph, 0x28);
+    FO_SFontCharacter* pRec;      // 0x24  its record
+} FO_SFontCharacterExtra;
+LAYOUT_ASSERT(FO_SFontCharacterExtra, 0x28);
 
 // A loaded font, from an 'sfn ' stream object (FO_spLoadFontFromStream). Its glyph records and
 // glyphs follow it in the same block.
@@ -1750,13 +1848,13 @@ typedef struct FO_SFont {
     f32   fLineHeight;            // 0x00  as a fraction of the text area's height
     s32   nUnread1;               // 0x04
     u8    unk8[0xC - 0x8];
-    LLGlyph* apGlyphs[256];       // 0x0C  by character code; NULL: the font has no such glyph
-    LLGlyphRec* pRecs;            // 0x40C
-    LLGlyph* pGlyphs;             // 0x410
+    FO_SFontCharacterExtra* apGlyphs[256]; // 0x0C  by character code; NULL: the font has no such glyph
+    FO_SFontCharacter* pRecs;              // 0x40C
+    FO_SFontCharacterExtra* pGlyphs;       // 0x410
     u8    unk414[0x418 - 0x414];
     s32   nSaved;                 // 0x418  drawing a string saves it and puts it back; nothing else
                                   //        touches it
-    LLFontBitmap bitmap;          // 0x41C
+    FO_SFontShape bitmap;         // 0x41C
     s32   nUnread2;               // 0x42C
     s32   nUnread3;               // 0x430
     s32   nUnreadWidth1;          // 0x434
@@ -1807,13 +1905,13 @@ extern UFontState* gpUFontState;
 FO_SFont* FO_spLoadFontFromStream(void* pData, UFontState* pState);
 void FO_InitPalettes(UFontState* pState);
 void FO_ClosePalettes_Empty(UFontState* pState);
-void FO_vFreeFont(FO_SFont* pFont);     // free a font
+void FO_vFreeFont(FO_SFont* spFont_p);
 void FO_SetGXFontContext(void);         // set GX up for text (saves the viewport and projection)
 void FO_RestoreGXFontContext(void);     // put the saved viewport and projection back
 void FO_InitFontTexture(FO_SFont* pFont, UFontState* pState);
-void FO_vAddPacketToFontSequence(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz);
-void FO_vFlushText(FO_SFont* pFont);    // once a font's strings are drawn: empty
-f32  FO_fComputeStringSize(FO_SFont* pFont, FO_SFontPacket* pPacket, char* sz); // a string's width
+void FO_vAddPacketToFontSequence(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* chpOverString_p);
+void FO_vFlushText(FO_SFont* spFont);   // once a font's strings are drawn: empty
+f32  FO_fComputeStringSize(FO_SFont* spFont_p, FO_SFontPacket* spPacket_p, char* chpString_p); // the width
 extern u32 gFontColors[FO_NUM_COLORS];  // the text colors, a GXColor's bytes, by FO_SFontPacket.nColor
 void FO_ResetDrawMode(FO_SFont* pFont);
 
@@ -1894,28 +1992,73 @@ void Input_vSetVibrationStatus(int joyPad, int vibOn);  // the pad may rumble or
 void Input_vUpdate(void);                       // read the controllers, once a frame
 Controller_StickInfo* Input_sGetStickInfo(int joyPad);  // the pad's sticks and triggers, 0-255
 u32  Input_ReadControlPad(int joyPad);          // buttons: held << 16 | pressed this frame
-void RenderState_SetDrawFlags(int a);
-// A screen quad: RenderView_MakeQuad fills its corners (x0, y0)-(x1, y1), RenderView_SetColor sets
+void RenderState_SetDrawFlags(int uFlags);     // DS_DRAW_*
+// A screen quad: PR_vFillVerticesWith2DRect fills its corners, PR_vSetCurrentColor sets
 // its color (four floats), PR_vAddPrimsToDisplayList draws it as PR_RECTANGLES.
-void RenderView_SetColor(f32* pColour);
-void RenderView_SetDefaultColor(void);  // GoRenderCtx_Gc.c: the default vertex colour
-void RenderView_MakeQuad(f32* pXY, f32* pUV, f32 x0, f32 y0, f32 x1, f32 y1);
-void RenderView_SetUseCurrentMatrices(int a);
+void PR_vSetCurrentColor(const f32* xColor_p);
+void PR_vSetDefaultCurrentColor(void);  // GoRenderCtx_Gc.c: the default vertex color
+void PR_vFillVerticesWith2DRect(f32* xpVertices_p, f32* xpUVs_p, f32 fRectLeft_p, f32 fRectTop_p,
+                                f32 fRectRight_p, f32 fRectBottom_p);
+void PR_vSetCurrentUsage(PR_EUsage eUsage_p);
 // LLVideo.c's render helpers (the movies and the menus draw pictures with them).
 void RenderState_SetScissor(int nLeft, int nTop, int nRight, int nBottom);  // both edges inclusive
 void RenderState_SetPicture(struct LLPict* pPict);           // texture the next draw with pPict
 void RenderView_MakePictUV(f32* pUV, struct LLPict* pPict);  // a quad's UVs covering pPict
 void FO_vSetCurrentColor(FO_EColors eColorID_p);   // the next strings' color
 void ScreenClear_DarkenScreen(u8 bFade);    // ScreenClear.c: a black quad over 1, 2 or 30 frames
+
+// LLInput.c: the game's own buttons, each with a pad button mask in gInputButtonMap (Input_uiMap). The
+// numbers missing here are in the table too, but no code asks for them. Nothing starts GS_GREEN,
+// GS_KNEE_CAM or GS_GREEN_MORPH, so the buttons marked with them do nothing in play.
+typedef enum InputButton {
+    INPUT_ANY = 0,              // any button
+    INPUT_GREEN_CAM = 2,        // } GS_GREEN: either one held keeps the green camera
+    INPUT_GREEN_CAM_ALT = 3,    // }
+    INPUT_KNEE_CAM_ZOOM = 4,    // GS_KNEE_CAM: held, the camera zooms in
+    INPUT_REVERSE_PUTT = 5,     // held: the reverse putt view, on a putt
+    INPUT_RESET_SHOT = 6,       // plan the shot again
+    INPUT_ELEVATOR_CAM = 7,     // held: stay in the elevator camera
+    INPUT_ZOOM_CAM = 8,         // held: the zoom camera; tapped: the mid-hole flyover
+    INPUT_NEXT_CLUB = 9,        // the next club
+    INPUT_PREV_CLUB = 10,       // the previous club
+    INPUT_AIM_LEFT = 11,        // } move the aim point
+    INPUT_AIM_RIGHT = 12,       // }
+    INPUT_AIM_FORWARD = 13,     // }
+    INPUT_AIM_BACK = 14,        // }
+    INPUT_KNEE_CAM = 19,        // GS_KNEE_CAM: held, the knee camera stays
+    INPUT_DOUBLE_TIME = 22,     // } held while the ball flies: the game runs faster or slower
+    INPUT_HALF_TIME = 23,       // }
+    INPUT_REPLAY = 24,          // watch the shot again
+    INPUT_MULLIGAN = 25,        // take the shot back
+    INPUT_PLACE_BALL_LEFT = 26, // } move the spot the ball is placed at, and the runner in speed golf
+    INPUT_PLACE_BALL_RIGHT = 27,    // }
+    INPUT_PLACE_BALL_FORWARD = 28,  // }
+    INPUT_PLACE_BALL_BACK = 29, // }
+    INPUT_SHOT_TYPE = 30,       // the next shot type
+    INPUT_POWER_BOOST = 31,     // tapped in the backswing: more power
+    INPUT_SPIN = 32,            // tapped after impact: more spin; held in play: GUI_SendButtonHeld
+    INPUT_DROP_BALL = 35,       // place the ball; in speed golf, stop it
+    INPUT_RUN_PACE = 36,        // tapped in speed golf: run faster
+    INPUT_BACK_TO_TEE = 37,     // in speed golf: start the hole again
+    INPUT_GREEN_MORPH = 46,     // GS_GREEN_MORPH: held, the putt-line view from behind the ball
+    INPUT_ALT_SWING_CAM = 47,   // tapped: the next swing camera; held: the elevator camera. With
+                                // bTargetCycling: the next target
+    INPUT_GREEN_MORPH_FROM_PIN = 48,    // GS_GREEN_MORPH: held, the same from behind the pin
+    INPUT_GREEN_ORBIT_PLUS = 49,    // } GS_GREEN_MORPH: turn the view round
+    INPUT_GREEN_ORBIT_MINUS = 50,   // }
+    INPUT_GOLFER_TURN_PLUS = 51,    // } turn the golfer on the create-a-player screen
+    INPUT_GOLFER_TURN_MINUS = 52,   // }
+    INPUT_GOLFER_ZOOM = 53,     // held: move in on the golfer
+    INPUT_NUM_BUTTONS = 58
+} InputButton;
+
 void Input_vSelectControlSet(s8 set);                   // the row of gInputButtonMap to use
-u32  Input_uiMap(int nButton, u8 held);                  // a button's mask, for the pressed or held half
-                                                        // of Input_ReadControlPad
-extern s8   gInputControlSet;          // GoRenderCtx_Gc.c: the row of gInputButtonMap in use
-                                        // (Input_vSelectControlSet)
-#define INPUT_NUM_BUTTONS 58            // the game's buttons, each with a pad mask in gInputButtonMap
+// The pad mask of button Button (InputButton), for the held or the pressed half of Input_ReadControlPad.
+u32  Input_uiMap(u32 Button, u8 held);
+extern s8   gInputControlSet;           // the row of gInputButtonMap in use
 extern u32  gInputButtonMap[][INPUT_NUM_BUTTONS];
-u8   Input_AnyPadPressed(u32 whichbutton);              // any pad has one of these buttons down (0: any)
-void Input_vStopAllVibration(void);                     // GoRenderCtx_Gc.c: every pad's rumble off
+u8   Input_AnyPadPressed(u32 whichbutton);              // any pad has one of these buttons (0: any)
+void Input_vStopAllVibration(void);                     // every pad's rumble off
 
 // ---- events, sound, effects ------------------------------------------------------------------
 

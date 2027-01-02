@@ -115,9 +115,9 @@ static void Object_Render(TObject* pObj) {
     if (bLit) {
         if (gSession.nGameType != GAMESTATE_FE_RUN) {
             Ter_GetAmbientLight(Ter_GetTGD(), pObj->mObjToWorld[3]);
-            LF_SetCurrentBrightness(0.8f);
+            LF_vSetGeneralColorationColorModifier(0.8f);
         }
-        LF_LoadCurrentLights();
+        LF_vApplyLightingEnvironment();
         LI_SetObjectLights(pObj);
     } else if (nFlags0 & UOBJMESH_F0_ANIMATED) {
         if ((nFlags0 & UOBJMESH_F0_POSES) || (nFlags2 & UOBJMESH_F2_POSE_KIND0)

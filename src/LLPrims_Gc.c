@@ -29,8 +29,8 @@ ViewState* gpRenderView = &gRenderView;
 // Starts the view as the whole 512 x 448 screen, unscaled.
 void PR_vInitModule(void) {
     RenderView_SetScale(1.0f, 1.0f);
-    RenderView_SetUseCurrentMatrices(0);
-    RenderView_SetDefaultColor();
+    PR_vSetCurrentUsage(PR_USAGE_2D);
+    PR_vSetDefaultCurrentColor();
     gpRenderView->fScaleX = 1.0f;
     gpRenderView->fScaleY = 1.0f;
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
@@ -121,7 +121,7 @@ void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, 
         PR_vDrawQuad(xpVertices_p, xpColors_p, xpUVs_p, iNumberOfVertices_p);
         return;
     }
-    if (!pView->bUseCurrentMatrices) {
+    if (pView->nUsage == PR_USAGE_2D) {
         GXGetProjectionv(aProjection);
         GXGetViewportv(aViewport);
         GXSetViewport(pView->nLeft, pView->nTop, pView->nWidth, pView->nHeight, 0.0f, 1.0f);
@@ -161,7 +161,7 @@ void PR_vAddPrimsToDisplayList(int ePrim_p, f32* xpVertices_p, f32* xpColors_p, 
         }
     }
     GxUtil_End();
-    if (!pView->bUseCurrentMatrices) {
+    if (pView->nUsage == PR_USAGE_2D) {
         GXSetProjectionv(aProjection);
         RenderView_SetGXViewport(aViewport);
         RenderState_SetCameraMatrices();

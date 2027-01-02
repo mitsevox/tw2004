@@ -191,10 +191,10 @@ static void BreakLine_Render(int viewport) {
                 gpBreakLine->nVerts[viewport] += 2;
                 gpBreakLine->nTexturePoint[viewport]++;
                 if (gpBreakLine->nTexturePoint[viewport] == gpBreakLine->nPointsPerTexture + 1) {
-                    Vec3Copy(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 2],
-                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
-                    Vec3Copy(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 1],
-                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
+                    vec4flt_Copy3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 2],
+                                  gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
+                    vec4flt_Copy3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] - 1],
+                                  gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
                     gpBreakLine->nVerts[viewport] += 2;
                 }
                 if (gpBreakLine->nTexturePoint[viewport] > gpBreakLine->nPointsPerTexture) {
