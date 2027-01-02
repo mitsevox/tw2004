@@ -3,7 +3,7 @@
 // formats), 'PGAp' (sponsorship offers) and 'PGAn' (names) stream objects. The player plays a
 // tournament's rounds one by one against a simulated field (PGATourSimulation.c), with a cut after
 // the second round and a playoff on a tie for the lead; the calendar (FE_Calendar.c) can skip
-// ahead, simulating the tournaments in between. The season is kept in save profile 0 (TourSeason):
+// ahead, simulating the tournaments in between. The season is kept in save profile 0 (SeasonInfo):
 // the current tournament and round, each tournament's champion and the player's result ("Did Not
 // Play", "Cut" or a place). The prize bracket grows with the tournaments won.
 
@@ -25,7 +25,7 @@ PgaData gPgaData;               // the tour data, from the 'PGA' stream objects
 PgaTour_WinInfo gPgaWinInfo;    // the player's prize in the tournament just played: set when it
                                 //   is paid (GameModeDriverPGATour_AwardMoney), shown on the
                                 //   result screen
-PgaStatCounts gPgaRoundStats;   // the current round's statistics (see pgatour.h)
+GM_Pga_StatCounts gPgaRoundStats;   // the current round's statistics (see pgatour.h)
 
 s32 gPgaPlayoffHole;            // the playoff hole index: set to 16, each playoff moves it on
                                 //   (17, 15, 16, 17, ...; GameModeDriverPGATour_GoToPlayoff)
@@ -45,8 +45,8 @@ static u8   GameModeDriverPGATour_IsPuttForWin(s32 nPlayer);
 static s32  GameModeDriverPGATour_GetCurrentLead(int nPlayer);
 static s32  GameModeDriverPGATour_GetPotentialLead(int nPlayer);
 static s32  GameModeDriverPGATour_GetPotentialHoleResult(int nPlayer);
-static void GameModeDriverPGATour_EndTournament(int nPlayer);
-static void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser);
+static void GameModeDriverPGATour_EndTournament(PlayerNumber_t nPlayer);
+static void GameModeDriverPGATour_SimCurrentTournament(PlayerNumber_t nPlayer, u8 bSimUser);
 static void GameModeDriverPGATour_PostHoleLoadInit(void);
 static void GameModeDriverPGATour_EndHole(void);
 static u8   GameModeDriverPGATour_GameFinished(u8 bCheck);
@@ -189,13 +189,13 @@ static void GameModeDriverPGATour_SetTournament(s32 i) {
 // tour-round flag (GM_Currently_PgaTourMode) set, the playoff hole reset and the win info cleared. For
 // a tournament with a format: one player, the round number and count, the format's course set up
 // (SetTournament), the user-quit flag cleared, the round started for the field
-// (GM_PgaTourSim_SimRound, flags 5: the player in it, scores not kept yet) at the bracket's strength,
+// (GM_PgaTourSim_SimRound: the player in it, scores not kept yet) at the bracket's strength,
 // the round's statistics cleared and counted (a round, and a tournament on its first round), and all
 // 18 holes selected.
 void GameModeDriverPGATour_PrepareForTeeOff(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
     s32 nEvent = gpSaveData[nPlayer].tour.nEvent;
-    PgaStatCounts* pRec = &gPgaRoundStats;
+    GM_Pga_StatCounts* pRec = &gPgaRoundStats;
     s32 nFormat;
     gPgaSavedWeather = gSession.options.nWeather;
     gPgaSavedWind = gSession.options.nWind;
@@ -211,16 +211,16 @@ void GameModeDriverPGATour_PrepareForTeeOff(void) {
         gpGame->nNumRoundsToPlay = gPgaData.aTourEvent[nFormat].nRounds;
         GameModeDriverPGATour_SetTournament(gPgaData.aTournament[nEvent].nTourEvent - 1);
         GM_PgaTourSim_SetUserQuit(0, 0);
-        GM_PgaTourSim_SimRound(0, &gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent],
+        GM_PgaTourSim_SimRound(0, &gpSaveData[nPlayer].tour.aEvents[gpSaveData[nPlayer].tour.nEvent],
                     gpSaveData[nPlayer].tour.nRound,
                     gPgaData.aTourEvent[nFormat].aFieldLowScore[GameModeDriverPGATour_GetCurrentBracket(0)],
-                    5);
+                    PGATOURSIM_SIMROUND_USER_ENTERED | PGATOURSIM_SIMROUND_USER_TEES_OFF);
         Mem_set(pRec, 0, sizeof(*pRec));
         pRec->nRounds++;
         if (gpSaveData[nPlayer].tour.nRound == 0) {
             pRec->nEvents++;
         }
-        GM_SelectHoleSet(1);
+        GM_SelectHoleSet(GM_HOLES_ALL);
     }
 }
 
@@ -237,8 +237,8 @@ static inline SaveProfile* Tour_Profile(PlayerNumber_t nPlayer) {
     return &gpSaveData[nPlayer];
 }
 
-static inline SeasonEvent* Tour_CurrentEvent(PlayerNumber_t nPlayer) {
-    return &gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent];
+static inline PGATourSeason_EventData* Tour_CurrentEvent(PlayerNumber_t nPlayer) {
+    return &gpSaveData[nPlayer].tour.aEvents[gpSaveData[nPlayer].tour.nEvent];
 }
 
 // pfnEndGame, when a tour round ends, for profile 0: the first round counts a tournament started
@@ -255,12 +255,12 @@ static void GameModeDriverPGATour_EndGame(void) {
     if (GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent) >= PGA_MAX_ROUNDS &&
         gpSaveData[nPlayer].tour.nRound == 1) {
         GM_PgaTourSim_CutBadGolfers(0);
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(0, 0)) {
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(0, PGA_USER_ENTRANT)) {
             Tour_CurrentEvent(nPlayer)->nUserRankType = GM_PGA_RANKTYPE_CUT;
         }
     }
-    gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent].nUserScore
-            = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, 0, 1);
+    gpSaveData[nPlayer].tour.aEvents[gpSaveData[nPlayer].tour.nEvent].nUserScore
+            = GM_PgaTourSim_GetTotalScoreFromEntrantID(0, PGA_USER_ENTRANT, 1);
     if (gpSaveData[nPlayer].tour.nRound + 1 >=
         GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent)) {
         GameModeDriverPGATour_EndTournament(0);
@@ -348,7 +348,7 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
         if (p->bIsAMajor) {
             nWins = 0;
             for (i = 0; i <= gpSaveData[nPlayer].tour.nEvent; i++) {
-                if (gPgaData.aTournament[i].bIsAMajor && gpSaveData[nPlayer].tour.aEvent[i].nUserRank == 1) {
+                if (gPgaData.aTournament[i].bIsAMajor && gpSaveData[nPlayer].tour.aEvents[i].nUserRank == 1) {
                     nWins++;
                 }
             }
@@ -370,22 +370,22 @@ static void GameModeDriverPGATour_PlayEndOfGameMovies(void) {
 // is won, the win is recorded in the profile (aTourWins: the date, the score and the tournament's first
 // prize aPrize[bracket][1]). The player's leaderboard winnings, if any, are paid
 // (GM_Earnings_AwardMoney) and added to gPlayers[].money.tournMoneyThisCourse.
-static void GameModeDriverPGATour_EndTournament(int nPlayer) {
+static void GameModeDriverPGATour_EndTournament(PlayerNumber_t nPlayer) {
     s32 nBracket = GameModeDriverPGATour_GetCurrentBracket(nPlayer);
     Tournament* p = GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent);
     s32 nMoney;
     GM_PgaTourSim_SimTournamentWinner(nPlayer);
-    if (GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0) == 1) {
+    if (GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, PGA_USER_ENTRANT) == 1) {
         GameModeDriverPGATour_PlayEndOfGameMovies();
         if (GM_Earnings_GiveAwardToUser(
                 nPlayer, &gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].award)) {
             gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nScore
-                    = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, 0, 1);
+                    = GM_PgaTourSim_GetTotalScoreFromEntrantID(nPlayer, PGA_USER_ENTRANT, 1);
             gpSaveData[nPlayer].aTourWins[gpSaveData[nPlayer].tour.nEvent].nPrizeThousands
                     = p->aPrize[nBracket][1];
         }
     }
-    nMoney = GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(nPlayer, 0);
+    nMoney = GM_PgaTourSim_GetLeaderboardWinningsFromEntrantID(nPlayer, PGA_USER_ENTRANT);
     if (nMoney) {
         GM_Earnings_AwardMoney(0, nMoney, NULL);
         gPlayers[nPlayer].money.tournMoneyThisCourse += nMoney;
@@ -394,20 +394,20 @@ static void GameModeDriverPGATour_EndTournament(int nPlayer) {
 
 // The tournament is over for the player: its champion and winning score are kept with the
 // player's result (cut, a place, or did not play), and the season moves on to the next tournament.
-static void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
-    SeasonEvent* p = &gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent];
+static void GameModeDriverPGATour_AdvanceEvent(PlayerNumber_t nPlayer) {
+    PGATourSeason_EventData* p = &gpSaveData[nPlayer].tour.aEvents[gpSaveData[nPlayer].tour.nEvent];
     s32 nLeader = GM_PgaTourSim_GetEntrantIDFromScoreRow(nPlayer, 0);
     s32 nGolfer = GM_PgaTourSim_GetGolferIDFromEntrantID(nPlayer, nLeader);
     strcpy(p->szChampName, GM_PgaTourSim_GetNameFromGolferID(nPlayer, nGolfer));
     p->nChampScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, nLeader, 1);
-    if (GM_PgaTourSim_IsEntrantUser(nPlayer, 0)) {
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, 0)) {
+    if (GM_PgaTourSim_IsEntrantUser(nPlayer, PGA_USER_ENTRANT)) {
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, PGA_USER_ENTRANT)) {
             p->nUserRank = 0;
             p->nUserScore = 0;
             p->nUserRankType = GM_PGA_RANKTYPE_CUT;
         } else {
-            p->nUserRank = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0);
-            p->nUserScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, 0, 1);
+            p->nUserRank = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, PGA_USER_ENTRANT);
+            p->nUserScore = GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, PGA_USER_ENTRANT, 1);
             p->nUserRankType = GM_PGA_RANKTYPE_PLACED;
         }
     } else {
@@ -422,19 +422,19 @@ static void GameModeDriverPGATour_AdvanceEvent(int nPlayer) {
 
 // The round's statistics go into the player's own season counts (golfer PGA_USER_GOLFER): most
 // are added, the longest drive and putt keep the higher value.
-static void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
-    PgaStatCounts* pRound = &gPgaRoundStats;
-    PgaStatCounts* pTotal = &gpSaveData[nPlayer].tour.aStats[PGA_USER_GOLFER];
+static void GameModeDriverPGATour_CommitUserRoundStatCounts(PlayerNumber_t nPlayer) {
+    GM_Pga_StatCounts* pRound = &gPgaRoundStats;
+    GM_Pga_StatCounts* pTotal = &gpSaveData[nPlayer].tour.aStats[PGA_USER_GOLFER];
     pTotal->nEvents += pRound->nEvents;
     pTotal->nRounds += pRound->nRounds;
-    pTotal->nLongestDrive = pTotal->nLongestDrive <= pRound->nLongestDrive
-                  ? pRound->nLongestDrive : pTotal->nLongestDrive;
+    pTotal->longestDrive = pTotal->longestDrive <= pRound->longestDrive
+                  ? pRound->longestDrive : pTotal->longestDrive;
     pTotal->nDrives += pRound->nDrives;
-    pTotal->nDriveDistance += pRound->nDriveDistance;
-    pTotal->nLongestPutt = pTotal->nLongestPutt <= pRound->nLongestPutt
-                  ? pRound->nLongestPutt : pTotal->nLongestPutt;
+    pTotal->totalDriveDistance += pRound->totalDriveDistance;
+    pTotal->longestPutt = pTotal->longestPutt <= pRound->longestPutt
+                  ? pRound->longestPutt : pTotal->longestPutt;
     pTotal->nFairwaysHit += pRound->nFairwaysHit;
-    pTotal->nFairways += pRound->nFairways;
+    pTotal->nFairwaysPossible += pRound->nFairwaysPossible;
     pTotal->nGreensHit += pRound->nGreensHit;
     pTotal->nHoles += pRound->nHoles;
     pTotal->nPutts += pRound->nPutts;
@@ -443,7 +443,7 @@ static void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
     pTotal->nBunkers += pRound->nBunkers;
     pTotal->nNonGIRPars += pRound->nNonGIRPars;
     pTotal->nBirdiesAfterBogey += pRound->nBirdiesAfterBogey;
-    pTotal->nBogeys += pRound->nBogeys;
+    pTotal->nBogeysOrWorse += pRound->nBogeysOrWorse;
     pTotal->nEagles += pRound->nEagles;
     pTotal->nBirdies += pRound->nBirdies;
     pTotal->nPar3Birdies += pRound->nPar3Birdies;
@@ -457,11 +457,11 @@ static void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
     pTotal->nPar3Strokes += pRound->nPar3Strokes;
     pTotal->nPar4Strokes += pRound->nPar4Strokes;
     pTotal->nPar5Strokes += pRound->nPar5Strokes;
-    pTotal->nSeasonWinnings += pRound->nSeasonWinnings;
-    pTotal->nMonthWinnings += pRound->nMonthWinnings;
+    pTotal->seasonWinnings += pRound->seasonWinnings;
+    pTotal->monthlyWinnings += pRound->monthlyWinnings;
     pTotal->nSeasonWins += pRound->nSeasonWins;
-    pTotal->nPlayerOfYearPoints += pRound->nPlayerOfYearPoints;
-    pTotal->nCareerWinnings += pRound->nCareerWinnings;
+    pTotal->playerOfYearPoints += pRound->playerOfYearPoints;
+    pTotal->careerWinnings += pRound->careerWinnings;
     pTotal->nCareerWins += pRound->nCareerWins;
 }
 
@@ -472,7 +472,7 @@ static void GameModeDriverPGATour_CommitUserRoundStatCounts(s32 nPlayer) {
 // and every entrant's round score), the hole scores reset and the round number moved on; a player
 // who missed the cut has the rest of the tournament simulated (SimCurrentTournament), and after the
 // last round the tournament ends (AdvanceEvent).
-void GameModeDriverPGATour_CheckAdvanceTournament(s32 nPlayer) {
+void GameModeDriverPGATour_CheckAdvanceTournament(PlayerNumber_t nPlayer) {
     if (GM_PgaTourSim_DidUserQuit(nPlayer)) {
         GM_PgaTourSim_ResetHoleScores(nPlayer);
         if (gpSaveData[nPlayer].tour.nRound == 0) {
@@ -484,7 +484,7 @@ void GameModeDriverPGATour_CheckAdvanceTournament(s32 nPlayer) {
         GM_PgaTourSim_CommitRoundScores(nPlayer);
         GM_PgaTourSim_ResetHoleScores(nPlayer);
         gpSaveData[nPlayer].tour.nRound++;
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, 0)) {
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(nPlayer, PGA_USER_ENTRANT)) {
             GameModeDriverPGATour_SimCurrentTournament(nPlayer, 0);
         }
         if (gpSaveData[nPlayer].tour.nRound >=
@@ -495,28 +495,28 @@ void GameModeDriverPGATour_CheckAdvanceTournament(s32 nPlayer) {
 }
 
 // The tour simulation's payout for the player (SplitWinnings): the win info (GetWinInfo) says the
-// player placed, at entrant 0's rank on the leaderboard, winning nCash. No money is paid here;
+// player was paid, with the player's place on the leaderboard and nCash. No money is paid here;
 // EndTournament pays it.
-void GameModeDriverPGATour_AwardMoney(int nPlayer, s32 nCash) {
+void GameModeDriverPGATour_AwardMoney(PlayerNumber_t nPlayer, s32 nCash) {
     gPgaWinInfo.bPlaced = 1;
-    gPgaWinInfo.nPosition = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, 0);
+    gPgaWinInfo.nPosition = GM_PgaTourSim_GetScoreRankFromEntrantID(nPlayer, PGA_USER_ENTRANT);
     gPgaWinInfo.nWinnings = nCash;
 }
 
 // The player's bracket, 0..9: tournaments won (GameModeDriverPGATour_GetNumEventsWon) x 10 / 31, at
 // most 9. It picks the prize column (Tournament.aPrize) and the field's strength
 // (TourEvent.aFieldLowScore). Profile 0's wins; nPlayer is not read.
-s32 GameModeDriverPGATour_GetCurrentBracket(int nPlayer) {
+s32 GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t nPlayer) {
     s32 n = GameModeDriverPGATour_GetNumEventsWon() * 10 / PGA_NUM_TOURNAMENTS;
     return n > 9 ? 9 : n;
 }
 
 // The rounds of the current tournament not played yet are simulated: each round's course is set and
-// the round simulated for the field (GM_PgaTourSim_SimRound, flags 3 when bSimUser is set: the
-// player's rounds simulated too, else 0), then the playoff and the winner are settled.
+// the round simulated for the field (GM_PgaTourSim_SimRound), then the playoff and the
+// winner are settled. bSimUser would have the player's rounds simulated too; both callers pass 0.
 // GameModeDriverPGATour_SkipToEvent uses it to skip ahead, CheckAdvanceTournament after the player
 // misses the cut.
-static void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser) {
+static void GameModeDriverPGATour_SimCurrentTournament(PlayerNumber_t nPlayer, u8 bSimUser) {
     s32 nRounds = GameModeDriverPGATour_GetRounds(gpSaveData[nPlayer].tour.nEvent);
     Tournament* pEventInfo = GameModeDriverPGATour_GetEventInfo(gpSaveData[nPlayer].tour.nEvent);
     s32 uFlags;
@@ -528,9 +528,10 @@ static void GameModeDriverPGATour_SimCurrentTournament(int nPlayer, u8 bSimUser)
             uFlags = 0;
             nTourEvent = gPgaData.aTournament[gpSaveData[nPlayer].tour.nEvent].nTourEvent - 1;
             if (bSimUser) {
-                uFlags = 3;
+                uFlags = PGATOURSIM_SIMROUND_USER_ENTERED | PGATOURSIM_SIMROUND_SIM_USER;
             }
-            GM_PgaTourSim_SimRound(nPlayer, &gpSaveData[nPlayer].tour.aEvent[gpSaveData[nPlayer].tour.nEvent],
+            GM_PgaTourSim_SimRound(nPlayer,
+                        &gpSaveData[nPlayer].tour.aEvents[gpSaveData[nPlayer].tour.nEvent],
                         gpSaveData[nPlayer].tour.nRound,
                         gPgaData.aTourEvent[nTourEvent]
                             .aFieldLowScore[GameModeDriverPGATour_GetCurrentBracket(nPlayer)],
@@ -556,7 +557,7 @@ static void GameModeDriverPGATour_PostHoleLoadInit(void) {
 // (GM_PgaTourSim_AdvancePlayer).
 static void GameModeDriverPGATour_EndHole(void) {
     PlayerNumber_t nPlayer;
-    PgaStatCounts* pRound;
+    GM_Pga_StatCounts* pRound;
     Player* p;
     int nHole;
     int nPar;
@@ -588,7 +589,7 @@ static void GameModeDriverPGATour_EndHole(void) {
         }
     }
     if (nPar >= 4) {
-        pRound->nFairways++;
+        pRound->nFairwaysPossible++;
         if (p->fairways[nHole]) {
             pRound->nFairwaysHit++;
         }
@@ -609,7 +610,7 @@ static void GameModeDriverPGATour_EndHole(void) {
         }
         pRound->nBirdies++;
     } else if (nStrokes > nPar) {
-        pRound->nBogeys++;
+        pRound->nBogeysOrWorse++;
     }
     switch (nPar) {
     case 3:
@@ -642,14 +643,14 @@ static void GameModeDriverPGATour_EndHole(void) {
     }
     if (GM_GetHoleIndexCountsForDrivingStat(nHole)) {
         pRound->nDrives++;
-        pRound->nDriveDistance += p->driveDist;
+        pRound->totalDriveDistance += p->driveDist;
     }
-    pRound->nLongestDrive =
-        pRound->nLongestDrive <= (u16)p->longestdrive ? (u16)p->longestdrive : pRound->nLongestDrive;
-    pRound->nLongestPutt =
-        pRound->nLongestPutt <= (u16)p->longestputt ? (u16)p->longestputt : pRound->nLongestPutt;
+    pRound->longestDrive =
+        pRound->longestDrive <= (u16)p->longestdrive ? (u16)p->longestdrive : pRound->longestDrive;
+    pRound->longestPutt =
+        pRound->longestPutt <= (u16)p->longestputt ? (u16)p->longestputt : pRound->longestPutt;
     if (nHole == 17) {
-        n = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, 0, gpSaveData[nPlayer].tour.nRound);
+        n = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, PGA_USER_ENTRANT, gpSaveData[nPlayer].tour.nRound);
         if (n <= GM_GetCurrentCourseTotalPar(gSession.nTeeSet[0])) {
             gpSaveData[nPlayer].tour.nParRoundStreak++;
         } else {
@@ -690,7 +691,7 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
     u8 bPlayoff = 0;
     s32 i;
     int h;
-    if (GM_PgaTourSim_GetNumPlayoffEntrants(0) > 1 && GM_PgaTourSim_EntrantIsInPlayoff(0, 0)) {
+    if (GM_PgaTourSim_GetNumPlayoffEntrants(0) > 1 && GM_PgaTourSim_EntrantIsInPlayoff(0, PGA_USER_ENTRANT)) {
         bPlayoff = 1;
     }
     if (bPlayoff) {
@@ -705,7 +706,7 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
         if (gPgaPlayoffHole > 17) {
             gPgaPlayoffHole = 15;
         }
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(GM_HOLES_NONE);
         GM_SelectSingleHole(gPgaPlayoffHole);
         gpGame->bInPlayoff = 1;
         GUI_GolfersTiedUIMessage();
@@ -783,7 +784,7 @@ s32 GameModeDriverPGATour_GetFinalEventOfSeason(void) {
 void GameModeDriverPGATour_SkipToEvent(s32 nEvent) {
     PlayerNumber_t nPlayer = PLR_1_e;
     if (nEvent != gpSaveData[nPlayer].tour.nEvent && gpSaveData[nPlayer].tour.nRound > 0) {
-        GM_PgaTourSim_CutEntrant(0, 0);
+        GM_PgaTourSim_CutEntrant(0, PGA_USER_ENTRANT);
     }
     while (gpSaveData[nPlayer].tour.nEvent < nEvent) {
         GameModeDriverPGATour_SimCurrentTournament(0, 0);
@@ -955,7 +956,7 @@ s32 GameModeDriverPGATour_GetCourses(Tournament* p, s32* pCourses) {
 // in for a tournament already past, else in the player's current bracket.
 void GameModeDriverPGATour_GetPurseString(s32 i, char* pDst) {
     PlayerNumber_t nPlayer = PLR_1_e;
-    SeasonEvent* p = &gpSaveData[nPlayer].tour.aEvent[i];
+    PGATourSeason_EventData* p = &gpSaveData[nPlayer].tour.aEvents[i];
     s32 nBracket;
     if (i < GameModeDriverPGATour_GetCurrentEventID()) {
         nBracket = p->nUserBracket;
@@ -990,7 +991,7 @@ int GameModeDriverPGATour_GetCurrentLeaderScore(void) {
 // profile 0 played it in for a tournament already past, else in the player's current bracket.
 void GameModeDriverPGATour_GetWinnerEarningsString(s32 i, char* pDst) {
     PlayerNumber_t nPlayer = PLR_1_e;
-    SeasonEvent* p = &gpSaveData[nPlayer].tour.aEvent[i];
+    PGATourSeason_EventData* p = &gpSaveData[nPlayer].tour.aEvents[i];
     s32 nBracket;
     if (i < GameModeDriverPGATour_GetCurrentEventID()) {
         nBracket = p->nUserBracket;
@@ -1000,16 +1001,17 @@ void GameModeDriverPGATour_GetWinnerEarningsString(s32 i, char* pDst) {
     UI_GetMoneyString(GameModeDriverPGATour_ComputeFirstPrizeForBracket(i, nBracket), pDst);
 }
 
-// The player's score to par so far in the current tournament (entrant 0). nEvent is not read
+// The player's score to par so far in the current tournament. nEvent is not read
 // (FE_CalendarPopups.c passes the tournament shown).
 int GameModeDriverPGATour_GetUserScore(s32 nEvent) {
-    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(0, 0, GM_PgaTourSim_IsEntrantUser(0, 0) == 0);
+    return GM_PgaTourSim_GetRelativeScoreFromEntrantID(
+        0, PGA_USER_ENTRANT, GM_PgaTourSim_IsEntrantUser(0, PGA_USER_ENTRANT) == 0);
 }
 
 // Profile 0's result in tournament i this season into pDst: "Did Not Play", "Cut", or the place as
 // a number (pDst is left as it is for any other result kind).
 void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst) {
-    switch (gpSaveData->tour.aEvent[i].nUserRankType) {
+    switch (gpSaveData->tour.aEvents[i].nUserRankType) {
     case GM_PGA_RANKTYPE_DID_NOT_PLAY:
         strcpy(pDst, "Did Not Play");
         return;
@@ -1017,7 +1019,7 @@ void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst) {
         strcpy(pDst, "Cut");
         return;
     case GM_PGA_RANKTYPE_PLACED:
-        sprintf(pDst, "%d", gpSaveData->tour.aEvent[i].nUserRank);
+        sprintf(pDst, "%d", gpSaveData->tour.aEvents[i].nUserRank);
         return;
     }
 }
@@ -1025,13 +1027,13 @@ void GameModeDriverPGATour_GetUserFinishString(s32 i, char* pDst) {
 // Tournament i's latest champion into pDst, from profile 0's tour: set when the tournament ends,
 // the tour data's champion (GameModeDriverPGATour_GetInitialChampName) until then.
 void GameModeDriverPGATour_GetChamp(s32 i, char* pDst) {
-    strcpy(pDst, gpSaveData->tour.aEvent[i].szChampName);
+    strcpy(pDst, gpSaveData->tour.aEvents[i].szChampName);
 }
 
 // The winning score of tournament i's latest champion (to par when the tournament was played on the
 // tour), from profile 0's tour.
 s32 GameModeDriverPGATour_GetChampScore(s32 i) {
-    return gpSaveData->tour.aEvent[i].nChampScore;
+    return gpSaveData->tour.aEvents[i].nChampScore;
 }
 
 // How many of the 31 tournaments profile 0 has won: its awards (aTourWins[].award), so each tournament
@@ -1070,8 +1072,9 @@ s32 GameModeDriverPGATour_GetSponsorshipBonusCash(s32 i) {
 // the playoff hole, which the player must beat.
 s32 GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst) {
     PlayerNumber_t nPlayer = PLR_1_e;
-    if (gpSaveData[nPlayer].tour.nRound == 1 && GM_PgaTourSim_GetCurrentHoleFromEntrantID(0, 0) == 18) {
-        if (GM_PgaTourSim_GetWasCutFromEntrantID(0, 0)) {
+    if (gpSaveData[nPlayer].tour.nRound == 1
+        && GM_PgaTourSim_GetCurrentHoleFromEntrantID(0, PGA_USER_ENTRANT) == 18) {
+        if (GM_PgaTourSim_GetWasCutFromEntrantID(0, PGA_USER_ENTRANT)) {
             strcpy(pDst, "TOURNAMENT CUT\n\nYou did not place in the top 70 after two\n"
                          "rounds. You have been cut from the tournament.");
             return 1;
@@ -1080,7 +1083,7 @@ s32 GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst) {
                      "after two rounds. You made the cut!");
         return 1;
     }
-    if (gpGame->bInPlayoff && GM_PgaTourSim_EntrantIsInPlayoff(0, 0)
+    if (gpGame->bInPlayoff && GM_PgaTourSim_EntrantIsInPlayoff(0, PGA_USER_ENTRANT)
         && GM_PgaTourSim_GetNumPlayoffEntrants(0) > 1) {
         sprintf(pDst, "TOURNAMENT PLAYOFF\n\nYou're tied for first place. You must beat\n"
                       "your opponent's score of %d on the playoff\nhole to win.",

@@ -251,7 +251,8 @@ static s32 PGATour_FillCell(char* dayCellText, CalendarDate date, s32* cellColor
             strcpy(dayCellText, "");
         }
         if (date == CalendarState.nToday - 1 && onCurrentTournament) {
-            GetRankText(GM_PgaTourSim_GetScoreRankFromEntrantID(FE_GetCurrUserID(), 0), dayCellText);
+            GetRankText(GM_PgaTourSim_GetScoreRankFromEntrantID(FE_GetCurrUserID(), PGA_USER_ENTRANT),
+                        dayCellText);
         }
         if (onCurrentTournament) {
             *cellColor = CALENDAR_CELLCOLOR_CURRENT_EVENT;

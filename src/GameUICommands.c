@@ -601,9 +601,9 @@ static void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 4: the round's course (Game_GetCourse); -1 when any of gpGame->bRandom18, bDream18 or
-// nRegionalRound is set, -2 for a custom course (bCustomRound).
+// nCompilation is set, -2 for a custom course (bCustomRound).
 static void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
-    if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nRegionalRound != 0) {
+    if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nCompilation != 0) {
         pResult->i = -1;
         return;
     }
@@ -1018,7 +1018,7 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = GM_GetPlayerRoundScore(pArgs[0].i);
         return;
     case GM_PgaTour_mode:
-        pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(pArgs[0].i, 0, 0);
+        pResult->i = GM_PgaTourSim_GetRelativeScoreFromEntrantID(pArgs[0].i, PGA_USER_ENTRANT, 0);
         return;
     case GM_BestBall_mode:
         pResult->i = GM_BestBallMode_GetTeamRelativeScore(pArgs[0].i, 1);
@@ -1034,7 +1034,7 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     switch (GM_GetModeType()) {
     case GM_PgaTour_mode:
-        pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(pArgs[0].i, 0, pArgs[1].i);
+        pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(pArgs[0].i, PGA_USER_ENTRANT, pArgs[1].i);
         return;
     }
     pResult->i = gPlayers[pArgs[0].i].roundscore[pArgs[1].i];
@@ -1086,15 +1086,15 @@ static void GM_vLeaderboard_RoundScore(MsgArg* pArgs, MsgArg* pResult) {
                                                                   pArgs[0].i), pArgs[1].i);
 }
 
-// Message 49: the player's place on the PGA TOUR leaderboard (entrant 0).
+// Message 49: the player's place on the PGA TOUR leaderboard.
 static void GM_vLeaderboard_PlayerPosition(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, 0);
+    pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, PGA_USER_ENTRANT);
 }
 
-// Message 50: whether the player (entrant 0) shares his place on the leaderboard
+// Message 50: whether the player shares his place on the leaderboard
 // (GM_PgaTourSim_IsEntrantTied).
 static void GM_vLeaderboard_PlayerTied(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_IsEntrantTied(0, 0);
+    pResult->i = GM_PgaTourSim_IsEntrantTied(0, PGA_USER_ENTRANT);
 }
 
 // Message 51: how many entrants the PGA TOUR leaderboard has; 0 outside the PGA TOUR.
@@ -1142,11 +1142,11 @@ static void GM_vGetPuttHelp(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // A tournament entrant in a profile.
-static inline PgaEntrantMC* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
-    return &gpSaveData[nPlayer].tour.field.aEntrant[nEntrant];
+static inline PgaTourSim_Entrant_MC_t* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
+    return &gpSaveData[nPlayer].tour.field.aEntrants[nEntrant];
 }
 
-// Message 56: the winnings (PgaEntrantMC.nWinnings, profile 0) of the PGA TOUR entrant on
+// Message 56: the winnings (PgaTourSim_Entrant_MC_t.nWinnings, profile 0) of the PGA TOUR entrant on
 // leaderboard row pArgs[0].
 static void GM_vLeaderboard_Winnings(MsgArg* pArgs, MsgArg* pResult) {
     PlayerNumber_t nPlayer = PLR_1_e;
@@ -1154,11 +1154,11 @@ static void GM_vLeaderboard_Winnings(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Tour_EntrantMC(nPlayer, GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i))->nWinnings;
 }
 
-// Message 57: the winnings of the player (entrant 0) in save profile pArgs[0].
+// Message 57: the winnings of the player in save profile pArgs[0].
 static void GM_vLeaderboard_PlayerWinnings(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = &gpSaveData[pArgs[0].i];
 
-    pResult->i = pProfile->tour.field.aEntrant[0].nWinnings;
+    pResult->i = pProfile->tour.field.aEntrants[PGA_USER_ENTRANT].nWinnings;
 }
 
 // Message 58: in lesson mode, the lesson stops waiting and goes on (Lessons_StopWaiting).
@@ -1584,12 +1584,12 @@ static void GM_vGetPlayerBackSwing(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// The lessons: the player chose to stop after lesson 7 (command 94; Lessons_ChooseQuit).
+// The lessons: the player chose to stop after LESSON_PUTT (command 94; Lessons_ChooseQuit).
 static void GM_vLessonsQuit(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseQuit();
 }
 
-// The lessons: the player chose to go on to lesson 8 (command 95; Lessons_ChooseContinue).
+// The lessons: the player chose to go on to LESSON_HOOK (command 95; Lessons_ChooseContinue).
 static void GM_vLessonsContinue(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_ChooseContinue();
 }
@@ -2249,8 +2249,8 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The name of the round's course into pArgs[1] (command 144): a custom round's saved name, "Random
-// 18", "Dream 18" or a regional round's region, else the course's name, with "Sherwood CC" for
-// course 7 (the skills course) and for hole indexes 15 and up. In the demo set-up
+// 18", "Dream 18" or a compilation course's region, else the course's name, with "Sherwood CC" for
+// COURSE_SKILLZ and for hole indexes 15 and up. In the demo set-up
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
@@ -2263,7 +2263,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (gpGame->bCustomRound != 0) {
         strcpy(((MsgString*)pArgs[1].p)->pStr,
-               gpSaveData[gpGame->nSaveSlot].aSavedRound[gpGame->nSaveCourse].szName);
+               gpSaveData[gpGame->nSaveSlot].aSavedRound[gpGame->nCustomRound].szName);
         return;
     }
     if (gpGame->bRandom18 != 0) {
@@ -2274,25 +2274,24 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "Dream 18");
         return;
     }
-    if (gpGame->nRegionalRound != 0) {
-        // the regions follow the courses: region 1 is 24
-        switch (gpGame->nRegionalRound + 23) {
-        case 24:
+    if (gpGame->nCompilation != 0) {
+        switch (gpGame->nCompilation + (COURSE_COMPILATION_1 - COMPILATION_1)) {
+        case COURSE_COMPILATION_1:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US Northwest");
             return;
-        case 25:
+        case COURSE_COMPILATION_2:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US Southwest");
             return;
-        case 26:
+        case COURSE_COMPILATION_3:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US East");
             return;
-        case 27:
+        case COURSE_COMPILATION_4:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Europe");
             return;
-        case 28:
+        case COURSE_COMPILATION_5:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Pacific");
             return;
-        case 29:
+        case COURSE_COMPILATION_6:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "S. Hemisphere");
             return;
         default:
@@ -2970,9 +2969,9 @@ static void IG_vLeaderboard_WasCut(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Command 213: whether player pArgs[0] missed the cut in the PGA TOUR event
-// (GM_PgaTourSim_GetWasCutFromEntrantID of entrant 0, the player's own entry).
+// (GM_PgaTourSim_GetWasCutFromEntrantID of the player's own entry).
 static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(pArgs[0].i, 0);
+    pResult->i = GM_PgaTourSim_GetWasCutFromEntrantID(pArgs[0].i, PGA_USER_ENTRANT);
 }
 
 // The round's scoring kind, gpGame->nScoringType: 0 strokes, 1 holes won, 2 skins (the kinds

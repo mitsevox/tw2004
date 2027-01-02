@@ -304,9 +304,13 @@ typedef struct CourseMoneyTracking {
 #define PLAYER_SG_HOLE_OVER 0x2000000   // the hole is over for the player (mode 7 only)
 #define PLAYER_SG_TIME_OUT  0x4000000   // the hole's time ran out before the shot; mode 13 sets it too
 
+#define PLAYER_SG_START_POINTS 3000     // Player.nSGPoints as a round starts
+
 // Player.roundEventFlag.
 #define ROUNDEVENT_DROVE_GREEN 0x1  // drove the green of a par 4 or longer
 #define ROUNDEVENT_HIT_WATER   0x2
+
+#define PLAYER_NUM_ROUND_SCORES 4       // Player.roundscore
 
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
@@ -323,12 +327,12 @@ typedef struct Player {
     s32  skinwins;              // 0x274  skins: their sum, paid at the end
     s32  matchwins;             // 0x278  match play: holes won (a team's on its first player);
                                 //        Skins: how many skins
-    s32  roundscore[4];         // 0x27C
-    u8   playercut;             // 0x28C
+    s32  roundscore[PLAYER_NUM_ROUND_SCORES];   // 0x27C  a tour event's rounds; nothing sets it but to 0
+    u8   playercut;             // 0x28C  the player missed the cut; nothing sets it but to 0
     u8   unk28D[3];
     s32  timetaken[18];         // 0x290  per hole; mode 13 keeps the time the player has left here, in frames
     s32  playoffrelscore;       // 0x2D8  the score to par over the playoff
-                                //        (GM_GetGolferRelativeCumulativeScore)
+                                //        (GM_GetGolferRelativeCumulativeScore); nothing sets it but to 0
     s32  longestdrive;          // 0x2DC  the round's longest drive, in yards
                                 //        (GM_RecordIndividualShotStats)
     s32  longestputt;           // 0x2E0  the round's longest holed putt, in feet
@@ -411,7 +415,7 @@ typedef struct Player {
     f32  timer;                 // 0xC1C  seconds a CPU has spent in state 2
     f32  delayTime;             // 0xC20  seconds in the swing state without a button or a swing; starts again
                                 //        at 10
-    s32  driveDist;             // 0xC24  added to PgaStatCounts.nDriveDistance at the end of a hole
+    s32  driveDist;             // 0xC24  added to GM_Pga_StatCounts.totalDriveDistance at the end of a hole
                                 //        (GameModeDriverPGATour_EndHole)
     u8   mulligan;              // 0xC28  the one mulligan of a one-per-player mode is used
                                 //        (GM_PlayerTakeMulligan)
@@ -433,7 +437,7 @@ typedef struct Player {
                                 //        countdown, drive measured, tips, out / won)
     s32  nRunStartLie;          // 0xC40  the ball's lie as the run starts (SpeedGolf_RunInit);
                                 //        never read
-    s32  nSGPoints;             // 0xC44  speed golf mode 7: 3000 at the start of a round; 0 loses
+    s32  nSGPoints;             // 0xC44  speed golf mode 7: PLAYER_SG_START_POINTS at first; 0 loses
                                 //        (the winner gets 6000)
     u64  uSGEventFlags;         // 0xC48  speed golf: the events' flags (SGEvent), 64 bits
     f32  fDriveLength;          // 0xC50  speed golf: the tee shot's length from the tee (TeePosn),
@@ -623,7 +627,7 @@ typedef struct GAME_OPTIONS_t {
     u8   unk7F;
     s32  nEATraxOption;         // 0x80  } (GM_vSetEATraxOptions)
     u8   bPuttingGrid;          // 0x84  the green grid shows with the putter (GoGreenGrid.c); the
-                                //       lessons turn it on for lessons 7..9
+                                //       lessons turn it on for LESSON_PUTT..LESSON_SLICE
 } GAME_OPTIONS_t;
 LAYOUT_ASSERT(GAME_OPTIONS_t, 0x88);
 
@@ -736,7 +740,7 @@ typedef struct GAME_GLOBALS_t {
     f32  fFrameTime;            // 0x018  seconds per frame
     f32  fSecondTimer;          // 0x01C  adds up frame times to raise an event each second (gomainloop.c)
     s32  nFrameCount16ths;      // 0x020  nFrameCount in sixteenths of a frame
-    s32  nFrameCount;           // 0x024  frames counted; GameRound turns a difference of it into seconds
+    s32  nFrameCount;           // 0x024  frames counted (GM_GetElapsedHoleTime times a hole with it)
     s32  nRoundsStarted;        // 0x028  one more each time a round is set up
     s32  nNumPlayers;           // 0x02C
     s32  nController[NUM_PLAYER_SLOTS]; // 0x030  per player
@@ -762,7 +766,7 @@ typedef struct GAME_GLOBALS_t {
     s32  bHoleFileOverride;     // 0x5B34  no code sets it
     s8   nPinSet;               // 0x5B38  the pin position every hole uses (0..3 or PIN_SET_NONE), copied to
                                 //         gpGame->nPinSet[] at the start of a round
-    u8   bStrokeLimit;          // 0x5B39  the stroke-limit option (GameRound.c), on by default
+    u8   bStrokeLimit;          // 0x5B39  the stroke-limit option (GM_IsShotOverLimit), on by default
     u8   unk5B3A[2];
     f32  vSunPos[4];            // 0x5B3C  the position of the light shadows are cast from (shadow.c,
                                 //         GoBallShadow.c); set per hole by Ter_CourseLoadCallback; the
@@ -788,13 +792,25 @@ typedef enum GM_HoleResult_t {
                                     // PGA TOUR, which never says
 } GM_HoleResult_t;
 
-// GameState.nMulligans: the mode's mulligan rule (Game_GetMulliganRule; GM_PlayerTakeMulligan,
+// GameState.nMulligans: the mode's mulligan rule (GM_GetMulligans; GM_PlayerTakeMulligan,
 // GM_CanPlayerTakeMulligan).
 typedef enum GM_MulliganType_t {
     GM_MULLIGANS_NONE = 0,
     GM_MULLIGANS_ANY = 1,               // any number
     GM_MULLIGANS_ONE_PER_NINE = 2       // one per player per nine (GM_ClearMulliganCounters at the turn)
 } GM_MulliganType_t;
+
+// The sets of holes a round can be (GM_SelectHoleSet).
+typedef enum GM_HoleSelectType_t {
+    GM_HOLES_NONE = 0,                  // the caller then selects its own (GM_SelectSingleHole)
+    GM_HOLES_ALL = 1,
+    GM_HOLES_FRONT_NINE = 2,
+    GM_HOLES_BACK_NINE = 3,
+    GM_HOLES_PAR5S = 4,
+    GM_HOLES_PAR4S = 5,
+    GM_HOLES_PAR3S = 6,
+    GM_HOLES_ALL_ALT = 7                // all 18 too, but PlayNow_GetHolesLeft counts none for it
+} GM_HoleSelectType_t;
 
 // GameState.nPreShotAnimationsMode and nPostShotAnimationsMode: whether the golfer plays his
 // animations before the shot (GM_DoPreshotAnimation) and his reaction after it
@@ -869,14 +885,14 @@ typedef struct GameState {
                                 //        loads it instead of stepping on; cleared at the start of a hole
     u8   bNeedToBuildPlayoffHoleList; // 0x135
     // The holes are not one course's 1..18 when any of these four is set (GM_SetCurrentCourse):
-    u8   bCustomRound;          // 0x136  a custom round (nSaveSlot, nSaveCourse)
-    u8   bRandom18;             // 0x137  "Random 18" (course 23, GM_BuildRandom18)
-    u8   bDream18;              // 0x138  "Dream 18" (course 22, GM_BuildDream18)
-    u8   nRegionalRound;        // 0x139  a regional round, 1..6 = courses 24..29
-                                //        (GM_BuildRegionalRound); 0 none
+    u8   bCustomRound;          // 0x136  a custom round (nSaveSlot, nCustomRound)
+    u8   bRandom18;             // 0x137  "Random 18" (COURSE_RANDOM_18, GM_BuildRandom18)
+    u8   bDream18;              // 0x138  "Dream 18" (COURSE_TIGERS_DREAM_18, GM_BuildDream18)
+    u8   nCompilation;          // 0x139  a compilation course, COMPILATION_1 .. COMPILATION_6
+                                //        (GM_BuildCompilationCourse); 0 none
     u8   unk13A[2];
     s32  nSaveSlot;             // 0x13C  the save slot (0x10600 bytes each) of a custom round
-    s32  nSaveCourse;           // 0x140  the custom round in it (0x70 bytes each)
+    s32  nCustomRound;          // 0x140  the custom round in it (0x70 bytes each)
     s32  nFlybyButtonCounter[NUM_PLAYER_SLOTS]; // 0x144  per player: flyover button hold in frames,
                                 //        cleared at the start of a hole
     s32  nAltCameraCounter[NUM_PLAYER_SLOTS]; // 0x158  per player: the same for the alternate-camera button
@@ -928,7 +944,7 @@ typedef struct GameState {
     void (*pfnResetShot)(int nPlayer);  // 0x22C  after a re-plan (STATEFUNC_SwingUpdate,
                                 //        STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
-                                //        the place-ball state (Target.c, GameRound.c)
+                                //        the place-ball state (GM_RenderBallTarget)
     u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be
                                 //        checked for this frame (GM_CheckControllerPulled)
     u8   (*pfnOKToShoot)(int nPlayer);  // 0x238  nonzero (the default): the pre-shot state may
@@ -1159,10 +1175,7 @@ extern GameState*   gpGame;
 
 GM_ModeType_t GM_GetModeType(void);    // FETextureMgr.c: gpGame->nMode
 int  GolferStats_GetStatIndexFromModelID(int modelID); // the gGolferTable row with that modelID, -1 none
-int  Lessons_GetShotKind(void);                 // shot kind override, SHOT_TYPES_MAX_e = none
-int  Lessons_GetClub(int nPlayer);          // club override, CLUB_MAX_e = none
 int  Game_GetCurHoleNum(void);
-u8   Lessons_AllowCPUSpin(void);
 f32  SW_GetSpinScale(s8 nSpin);         // how much spin SPIN allows: 0.15 at 0 .. 1.0 at 110 (Swing.c)
 f32  SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer);       // the swing's fNonPowerShotPower (Swing.c)
 void SW_KillVibration(int nPlayer);      // stops the pad rumble (Swing.c)

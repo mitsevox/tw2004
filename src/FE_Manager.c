@@ -52,7 +52,10 @@ FEBio* gpFEBios;                // the golfers' bios, copied from the 'BIO ' str
 // gStartUnlockedGolfers and gStartLockedGolfers (the ones the single-golfer cheat codes unlock);
 // every course is unlocked but gStartLockedCourses. GM_GetGameProgress counts the locked ones since
 // unlocked.
-s32 gStartLockedCourses[NUM_START_LOCKED_COURSES] = {3, 9, 12, 17, 18, 4};
+s32 gStartLockedCourses[NUM_START_LOCKED_COURSES] = {
+    COURSE_BLACK_ROCK_COVE, COURSE_THE_PREDATOR, COURSE_THE_HIGHLANDS, COURSE_JAPAN, COURSE_WALLABY_CREEK,
+    COURSE_PENGUIN_FALLS
+};
 s32 gStartUnlockedGolfers[NUM_START_UNLOCKED_GOLFERS] = {
     0, 18, 21, 3, 5, 7, 11, 23, 10, 13, 14, 28, 22, 24, 4, 12,
 };

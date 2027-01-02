@@ -1181,14 +1181,13 @@ static void GM_vSetCourse(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 13: the round is the one hole pArgs[0] (1..18): every hole unselected
-// (GM_SelectHoleSet(0)), then that one selected and made current (GM_SelectSingleHole).
+// (GM_HOLES_NONE), then that one selected and made current (GM_SelectSingleHole).
 static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult) {
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(GM_HOLES_NONE);
     GM_SelectSingleHole((u8)pArgs[0].i - 1);
 }
 
-// Front-end message 14: the round's holes by preset pArgs[0] (GM_SelectHoleSet: 1 all 18, 2 the
-// front nine, 3 the back nine, 4/5/6 the par 5s/4s/3s...).
+// Front-end message 14: selects the round's holes, pArgs[0] (a GM_HoleSelectType_t).
 static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectHoleSet((u8)pArgs[0].i);
 }
@@ -1226,18 +1225,18 @@ static void GetGolferName(int nGolfer, char* szName) {
 static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 18: a custom round (gpGame->bCustomRound) of four holes: course 8's hole 17,
-// course 5's hole 4, course 17's hole 2 and course 18's hole 9, the rest unselected. In the demo of
+// Front-end message 18: a custom round (gpGame->bCustomRound) of four holes: Bay Hill's 17th,
+// Bethpage Black's 4th, Emerald Dragon's 2nd and Wallaby Creek's 9th, the rest unselected. In the demo of
 // Pebble Beach's 18th (SESSION_DEMO_STAGED) instead: commentary off (options.nCommentaryVolume 0)
-// and all 18 slots course 0's hole 18.
+// and every slot is that one hole.
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     s32 i;
 
-    gpGame->nHoleCourse[0] = 8;
+    gpGame->nHoleCourse[0] = COURSE_BAY_HILL;
     gpGame->nHoleNum[0] = 16;
-    gpGame->nHoleCourse[1] = 5;
+    gpGame->nHoleCourse[1] = COURSE_BETHPAGE_BLACK;
     gpGame->nHoleNum[1] = 3;
-    gpGame->nHoleCourse[2] = 17;
+    gpGame->nHoleCourse[2] = COURSE_JAPAN;
     gpGame->nHoleNum[2] = 1;
     gpGame->nHoleCourse[3] = COURSE_WALLABY_CREEK;
     gpGame->nHoleNum[3] = 8;
@@ -2062,7 +2061,7 @@ static void GM_vIsGolferUnlocked(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 79: whether course pArgs[1] can be picked: 1 when a loaded save profile
 // (bActive) or a cheat code (gpPasswordUnlocks) has unlocked it, and always for Random 18, else 0.
-// pArgs[0] is not read. For Random 18 (course 23) the tests read aCourseUnlocked[23], one past its
+// pArgs[0] is not read. For Random 18 (COURSE_RANDOM_18) the tests read aCourseUnlocked[23], one past its
 // 23 entries; the answer is already 1 then.
 static void GM_vIsCourseUnlockedOnAnyProfile(MsgArg* pArgs, MsgArg* pResult) {
     int i;
@@ -2977,7 +2976,7 @@ static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
 // (tour.aStats[PGA_USER_GOLFER]).
 static void GM_vGetProfileMoney(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = gpSaveData[pArgs[0].i].nTotalCash;
-    *(u32*)pArgs[2].p = gpSaveData[pArgs[0].i].tour.aStats[PGA_USER_GOLFER].nCareerWinnings;
+    *(u32*)pArgs[2].p = gpSaveData[pArgs[0].i].tour.aStats[PGA_USER_GOLFER].careerWinnings;
 }
 
 // Front-end message 169: empty.
@@ -3081,14 +3080,20 @@ static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 172: save profile pArgs[0]'s stats, into the values pArgs[1..9] point at: [1]
 // the best round, [2] the longest drive (yards), [3] the longest putt (feet), [4] holes in one, [5]
 // and [6] 0, [7] the game progress (an f32, GM_GetGameProgress), [8] the golfers unlocked (of 30)
-// and [9] the courses unlocked. The courses counted are 0..20 but 4 and 7, with course 0 listed
-// twice and one taken off again; one more is added when all 18 rewards are unlocked.
+// and [9] the courses unlocked. Penguin Falls and Skillz are not counted; Pebble Beach is listed twice
+// and one taken off again; one more is added when all 18 rewards are unlocked.
 static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfers = 0;
     int nCourses = 0;
     int nRewards = 0;
     int nProfile = pArgs[0].i;
-    int aCourses[20] = {0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
+    int aCourses[20] = {
+        COURSE_PEBBLE, COURSE_PRINCEVILLE, COURSE_SAWGRASS, COURSE_BLACK_ROCK_COVE, COURSE_PEBBLE,
+        COURSE_BETHPAGE_BLACK, COURSE_ROYAL_BIRKDALE, COURSE_BAY_HILL, COURSE_THE_PREDATOR,
+        COURSE_SPYGLASS_HILL, COURSE_POPPY_HILLS, COURSE_THE_HIGHLANDS, COURSE_SCOTTSDALE,
+        COURSE_TORREY_PINES, COURSE_SAINTANDREWS, COURSE_SAHALEE, COURSE_JAPAN, COURSE_WALLABY_CREEK,
+        COURSE_KAPALUA, COURSE_PINEHURST
+    };
     int i;
 
     *(s32*)pArgs[1].p = gpSaveData[nProfile].nBestRound;
@@ -3779,16 +3784,22 @@ static void GM_vFEMessage227_Return0(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 228: fills entry pArgs[2] of save slot pArgs[0]'s custom round pArgs[1] with a
-// random hole: a random course from a list of 20 (course 0 twice, so twice as likely; no 4, 7, 21
-// or 22) among those this profile or a cheat code (gpPasswordUnlocks) has unlocked, and a random hole
-// number 0..17, both drawn again while the round already holds that course and hole (the entry
-// being filled counts too).
+// random hole: a random course from a list of 20 (every course but Penguin Falls and Skillz; Pebble
+// Beach twice, so twice as likely) among those this profile or a cheat code (gpPasswordUnlocks) has
+// unlocked, and a random hole number 0..17, both drawn again while the round already holds that course
+// and hole (the entry being filled counts too).
 static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
     int i;
     int nSlot = pArgs[0].i;
     int nRound = pArgs[1].i;
     int nEntry = pArgs[2].i;
-    s32 aCourses[20] = {0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
+    s32 aCourses[20] = {
+        COURSE_PEBBLE, COURSE_PRINCEVILLE, COURSE_SAWGRASS, COURSE_BLACK_ROCK_COVE, COURSE_PEBBLE,
+        COURSE_BETHPAGE_BLACK, COURSE_ROYAL_BIRKDALE, COURSE_BAY_HILL, COURSE_THE_PREDATOR,
+        COURSE_SPYGLASS_HILL, COURSE_POPPY_HILLS, COURSE_THE_HIGHLANDS, COURSE_SCOTTSDALE,
+        COURSE_TORREY_PINES, COURSE_SAINTANDREWS, COURSE_SAHALEE, COURSE_JAPAN, COURSE_WALLABY_CREEK,
+        COURSE_KAPALUA, COURSE_PINEHURST
+    };
     int nCourse = 0;
     int nUnlocked = 0;
     u32 nPick;
@@ -4288,13 +4299,13 @@ static void GM_vGetOptionLevel2(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 255: whether the round is a custom round (pArgs[0] nonzero;
-// gpGame->bCustomRound), the one saved as custom round pArgs[2] (gpGame->nSaveCourse) of save slot
+// gpGame->bCustomRound), the one saved as custom round pArgs[2] (gpGame->nCustomRound) of save slot
 // pArgs[1] (gpGame->nSaveSlot). For a custom round its 18 holes are copied in
 // (GM_SetupCustomHoleSelection) and the current hole set to the first selected one.
 static void GM_vSelectCustomRound(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->bCustomRound = pArgs[0].i;
     gpGame->nSaveSlot = pArgs[1].i;
-    gpGame->nSaveCourse = pArgs[2].i;
+    gpGame->nCustomRound = pArgs[2].i;
     if (gpGame->bCustomRound != 0) {
         GM_SetupCustomHoleSelection();
         GM_InitializeCurrentHoleToFirstSelected();
@@ -4947,10 +4958,9 @@ static void GM_vIsCourseChoiceUnlocked(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 323: for the current ladder event (GameMode4_GetCurrentEvent, its challenge in
 // PlayNowMode's list), the most a single opponent's skins are worth over the holes played
-// (GameMode4_GetCurrentEventHoles: 1 all 18, 2 the front nine, 3 the back nine; each hole's skin
-// from gEarningsTable.aSkins at the opponent's money rating). Then each opponent playing the same
-// golfer model as the player's own golfer gets the look after the player's
-// (gSession.aCharacterStyles[].nShirt, 0..3, wrapping).
+// (GameMode4_GetCurrentEventHoles; each hole's skin from gEarningsTable.aSkins at the opponent's money
+// rating). Then each opponent playing the same golfer model as the player's own golfer gets the look
+// after the player's (gSession.aCharacterStyles[].nShirt, 0..3, wrapping).
 static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
     int  nChallenge = GameMode4_GetCurrentEvent() - 1;
     s32  nOpponents = PlayNow_GetNumOpponents(nChallenge);
@@ -4968,27 +4978,27 @@ static void GM_vGetLadderEventMaxSkins(MsgArg* pArgs, MsgArg* pResult) {
         nGolfer = PlayNow_GetOpponent(nChallenge, i);
         nSum = 0;
         for (h = 0; h < 6; h++) {
-            if (nHoles == 2 || nHoles == 1) {
+            if (nHoles == GM_HOLES_FRONT_NINE || nHoles == GM_HOLES_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[0];
             }
         }
         for (h = 6; h < 9; h++) {
-            if (nHoles == 2 || nHoles == 1) {
+            if (nHoles == GM_HOLES_FRONT_NINE || nHoles == GM_HOLES_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[1];
             }
         }
         for (h = 9; h < 12; h++) {
-            if (nHoles == 3 || nHoles == 1) {
+            if (nHoles == GM_HOLES_BACK_NINE || nHoles == GM_HOLES_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[1];
             }
         }
         for (h = 12; h < 17; h++) {
-            if (nHoles == 3 || nHoles == 1) {
+            if (nHoles == GM_HOLES_BACK_NINE || nHoles == GM_HOLES_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[2];
             }
         }
         for (h = 17; h < 18; h++) {
-            if (nHoles == 3 || nHoles == 1) {
+            if (nHoles == GM_HOLES_BACK_NINE || nHoles == GM_HOLES_ALL) {
                 nSum += gEarningsTable.aSkins[GM_GetGolferMoneyRating(nGolfer)].aValue[3];
             }
         }

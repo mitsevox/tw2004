@@ -1,15 +1,6 @@
-// GameMode11.c: game mode 11, the lessons. One player (golfer 1) on hole 14 of course 10
-// works through eleven lessons (gLessonNum, 1..11; 12 when all are done), each a shot from a set
-// spot with its own shot kind, club and shape (gLessons): 1 a drive to the fairway, 2..6 shots to
-// the green (a pitch, shot kind 5, a 5-iron punch, a short lob-wedge swing, a sand-wedge chip), 7
-// a putt to hole, 8 and 9 a shot curved one way and then the other, 10 a drive with a power boost,
-// 11 a shot with spin. Each lesson has the coach's lines (gLessonLines), a demonstration by the
-// CPU, then the player's tries with swing hints and highlighted HUD items until one passes
-// (Lessons_JudgeShot); Lessons_Update runs it all as a sequence of steps (gLessonStep). After
-// lesson 7 the player has earned the first TOUR card level and may stop. The mode saves some of
-// the player's options when it starts and puts them back when it ends. Expert.c, Swing.c,
-// ai_brain.c, char_state.c, skalib.c and stateFunc.c ask it what the lesson allows; event.c lets it
-// block or react to the game's events (Lessons_OnEvent).
+// GameMode11.c: game mode 11, the lessons. One player works through eleven lessons (gCurrentLesson) on hole
+// 14 of Spyglass Hill. In each the CPU demonstrates a shot, then the player tries it, with the coach's lines
+// and swing hints, until a try passes.
 
 #include "golfer.h"
 #include "game.h"
@@ -20,29 +11,93 @@
 #include "game/save.h"
 #include "core/gameaudio.h"
 
-// One lesson: where the ball is placed and the shot kind, club and shape it sets (lessons 1..11;
-// 12 is the end).
+// A lesson's shot: where the ball is placed, and what the shot is.
 typedef struct Lesson {
-    f32 vPos[4];                // 0x00  (-1, -1, -1): the ball stays on the tee
-    s32 nShotKind;              // 0x10  SHOT_TYPES_MAX_e = any
-    s32 nClub;                  // 0x14  CLUB_MAX_e = any
-    s32 nShape;                 // 0x18  AI_SHOT_SHAPE_MAX = any
+    f32 vPos[4];                // 0x00  (-1, -1, -1): the tee
+    s32 nShotKind;              // 0x10  SHOT_TYPES_MAX_e: any
+    s32 nClub;                  // 0x14  CLUB_MAX_e: any
+    s32 nShape;                 // 0x18  AI_SHOT_SHAPE_MAX: any
 } Lesson;
+LAYOUT_ASSERT(Lesson, 0x1C);
 
-// Each lesson's golfer animation (index 0 unused), picked by Lessons_GetAnimName: gLessonTryAnims
-// from step 6 on (the player's tries), gLessonDemoAnims before it (the demonstration). Only lesson 6
-// differs. Lessons_IsLessonAnim checks a clip name against both.
-char* gLessonTryAnims[12] = {
+// The steps of a lesson (gLessonStep), run by Lessons_Update.
+typedef enum LessonStep {
+    LESSONSTEP_WAIT_FOR_BUTTON = 0,     // } until a button, the end of the coach's line or the end of a
+    LESSONSTEP_WAIT_FOR_LINE = 1,       // } fade-out: then gLessonNextStep. Nothing starts the first
+    LESSONSTEP_START_LESSONS = 2,
+    LESSONSTEP_OPENING = 3,
+    LESSONSTEP_SETUP_DEMO = 4,          // the CPU's demonstration, once the flyover is over
+    LESSONSTEP_DEMO = 5,
+    LESSONSTEP_START_TRY = 6,           // the lesson's first try
+    LESSONSTEP_TRY = 7,
+    LESSONSTEP_TRY_MISSED = 8,          // } a try failed (Lessons_JudgeShot): the coach says why and the
+    LESSONSTEP_TRY_SHORT = 9,           // } next one starts
+    LESSONSTEP_TRY_FAULT = 10,          // }
+    LESSONSTEP_TRY_SEVERAL = 11,        // } more than one of the three
+    LESSONSTEP_TRY_PASSED = 12,
+    LESSONSTEP_QUIT = 13,
+    LESSONSTEP_CONTINUE = 14,           // the player goes on after the putting lesson
+    LESSONSTEP_NEXT_LESSON = 15,
+    LESSONSTEP_DEMO_DONE = 16,
+    LESSONSTEP_ASK_CONTINUE = 17,       // the question whether to go on is up
+    LESSONSTEP_WAIT_FOR_FADE = 18,      // (see the first two)
+    LESSONSTEP_BREAK = 19               // after the putting lesson and the last one
+} LessonStep;
+
+// The swing hints (Lessons_ShowSwingHint). The hook and slice lessons have their own, the others share
+// the straight pair.
+typedef enum LessonSwingHint {
+    LESSONSWINGHINT_NONE = 0,
+    LESSONSWINGHINT_DOWNSWING_SLICE = 1,
+    LESSONSWINGHINT_DOWNSWING_STRAIGHT = 2,
+    LESSONSWINGHINT_DOWNSWING_HOOK = 3,
+    LESSONSWINGHINT_BACKSWING_HOOK = 4,
+    LESSONSWINGHINT_BACKSWING_STRAIGHT = 5,
+    LESSONSWINGHINT_BACKSWING_SLICE = 6
+} LessonSwingHint;
+
+// The part of the swing the hints are for (Lessons_SetHintPhase).
+typedef enum LessonHintPhase {
+    LESSONHINTPHASE_NONE = 0,
+    LESSONHINTPHASE_BACKSWING = 1,
+    LESSONHINTPHASE_DOWNSWING = 2,
+    LESSONHINTPHASE_SPIN = 3            // the ball's flight in the spin lesson
+} LessonHintPhase;
+
+// A row of gLessonLines: where each group of lines starts, and the size of the groups of several.
+#define LESSONLINES_OPENING         0
+#define LESSONLINES_BEFORE_DEMO     1
+#define LESSONLINES_AFTER_DEMO      2
+#define LESSONLINES_MISSED          3
+#define LESSONLINES_NUM_MISSED      5
+#define LESSONLINES_FAULT           8
+#define LESSONLINES_NUM_FAULT       3
+#define LESSONLINES_SHORT           11
+#define LESSONLINES_NUM_SHORT       2
+#define LESSONLINES_SEVERAL         13
+#define LESSONLINES_NUM_SEVERAL     2
+#define LESSONLINES_ROW_SIZE        16
+
+#define LESSONS_NUM_CYCLED_ITEMS    4   // HUD items 4..7, lit in turn in the chip and putting lessons
+
+// Frames until the swing hint changes between the backswing's and the downswing's.
+#define LESSONS_HINT_SWAP_FRAMES    59
+#define LESSONS_ALL_ITEMS_FRAMES    389 // the four items are lit together for so long, then
+#define LESSONS_ONE_ITEM_FRAMES     83  // one at a time
+
+// Each lesson's pre-shot clip by lesson number (no lesson has row 0): for the player's tries and for the
+// CPU's demonstration. Only the chip lesson's differ.
+static char* gLessonTryAnims[LESSON_ALL_DONE] = {
     "tdlpre01", "tdlpre04", "gdlpre03", "gdlpre53", "g3lpre02", "g3lpre01",
     "g3lpre03", "gplpre51", "tdlpre04", "tdlpre05", "tdlpre04", "g3lpre04",
 };
-char* gLessonDemoAnims[12] = {
+static char* gLessonDemoAnims[LESSON_ALL_DONE] = {
     "tdlpre01", "tdlpre04", "gdlpre03", "gdlpre53", "g3lpre02", "g3lpre01",
     "g3lpre02", "gplpre51", "tdlpre04", "tdlpre05", "tdlpre04", "g3lpre04",
 };
 
-// The lessons, indexed by gLessonNum - 1.
-Lesson gLessons[11] = {
+// The lessons, from LESSON_TEE_SHOT on.
+static Lesson gLessons[LESSON_ALL_DONE - 1] = {
     {{-1.0f, -1.0f, -1.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
     {{-372.0f, 0.0f, 324.0f, 1.0f}, SHOT_TYPE_PITCH_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
     {{-406.9f, 0.0f, 312.5f, 1.0f}, SHOT_TYPE_FLOP_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
@@ -56,11 +111,9 @@ Lesson gLessons[11] = {
     {{-407.0f, 0.0f, 340.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
 };
 
-// The coach's lines (commentary kind 9 ids, -1 = none), 16 per row: 0 the lesson's opening line, 1
-// before the demonstration, 2 after it, 3..7 a missed shot, 8..10 a fault, 11..12 a short shot,
-// 13..14 several failings (Lessons_PlayLine). gLessonLineRow is the lesson's row: lessons 1, 8, 9,
-// 2, 5, 6, 3, 4, 7, 10, 11 in that order, then the closing line.
-s16 gLessonLines[12 * 16] = {
+// The coach's lines, commentary line numbers (-1: none), a row per lesson in LESSONLINES_* groups. The rows
+// are in an order of their own (Lessons_NextLesson); the last one is the closing line's.
+static s16 gLessonLines[LESSON_ALL_DONE * LESSONLINES_ROW_SIZE] = {
     3, 4, 5, -1, -1, -1, -1, -1, 6, 7, 8, 9, 10, 11, 12, -1,
     -1, 13, 14, 15, 16, 17, -1, -1, 6, 7, 8, 18, 19, 20, 21, 12,
     -1, 22, 23, 24, 25, 26, -1, -1, 6, 7, 8, 18, -1, 20, 21, 12,
@@ -75,35 +128,37 @@ s16 gLessonLines[12 * 16] = {
     60, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 };
 
-s32 gLessonSavedOptionC = WEATHER_OPTION_MODE_CLEAR;       // the options' nWeather, saved while the mode runs
-s32 gLessonStep;                    // the step Lessons_Update is at
-s32 gLessonNextStep;                // where a waiting step (0, 1, 18) goes next
-s32 gLessonLineRow;                 // the lesson's row in gLessonLines (a multiple of 16)
-s32 gLessonBackswingHint;           // the value message 15 shows with the backswing hint (5; 4, 6)
-s32 gLessonDownswingHint;           // the value message 15 shows with the downswing hint (2; 3, 1)
-s32 gLessonHintSwapTimer;           // frames until the two swing hints swap (59)
-s32 gLessonHighlightTimer;          // frames until the next HUD item is highlighted (389, then 83)
-s32 gLessonHighlight;               // lessons 6 and 7: which of HUD items 4..7 is lit (4 = none yet)
-u8  gLessonSavedCommentLevel;       // options nCommentaryVolume (the commentary level), saved
-u8  gLessonSavedPuttGrid;           // options.bPuttingGrid, saved
-u8  gLessonSavedBoost;              // the boost option, saved
-u8  gLessonSavedSpin;               // the spin option, saved
-s32 gLessonController;              // player 0's controller, kept while the CPU demonstrates
-f32 gLessonHookSlice;               // the try's hook-slice (SW_vGetHookSlice): lessons 8 and 9
-s32 gLessonNum;                     // the current lesson, 1..11 (12: all done)
-u8  gLessonPauseClosed;             // the pause menu closed: send message 39 next frame
-s32 gLessonPanel;                   // the value message 60 shows with the hints (the lesson - 1)
-u8  gLessonShowBackswingHint;       // which of the two swing hints is showing (1: backswing)
-u8  gLessonTryHintsSet;             // the player's try has set up its hints
-u8  gLessonSkipPending;             // Lessons_StopWaiting goes to gLessonNextStep; never set
-s32 gLessonSavedWind;               // the wind option, saved while the mode runs
-u32 gLessonFailedTries;             // this lesson's failed tries: picks the coach's line
-u8  gLessonSwingCommitted;          // the backswing passed its mark; lesson 11's spin hint shows
-u8  gLessonQuitChosen;              // after lesson 7: the player chose to stop
-u8  gLessonContinueChosen;          // after lesson 7: the player chose to go on
-u8  gLessonWaitingForLine;          // step 1 is waiting for the coach's line to end
-u8  gLessonBoostUsed;               // this try used a power boost (event 45): lesson 10
-u8  gLessonSpinUsed;                // this try used spin (event 46): lesson 11
+// The options the mode changes, kept to put back: gLessonSaved* and gbLessonSaved*.
+static s32 gLessonSavedWeather = WEATHER_OPTION_MODE_CLEAR;
+static s32 gLessonStep;                     // a LessonStep
+static s32 gLessonNextStep;                 // where a waiting step goes next
+static s32 gLessonLineRow;                  // where the lesson's row in gLessonLines starts
+static s32 gLessonBackswingHint;            // } the lesson's two swing hints (LessonSwingHint)
+static s32 gLessonDownswingHint;            // }
+static s32 gLessonHintSwapTimer;
+static s32 gLessonHighlightTimer;           // frames until the next of the cycled HUD items is lit
+static s32 gLessonHighlight;                // which one is lit, 0..3; LESSONS_NUM_CYCLED_ITEMS: all of them
+static u8  gLessonSavedCommentaryVolume;
+static u8  gbLessonSavedPuttingGrid;
+static u8  gbLessonSavedBoost;
+static u8  gbLessonSavedSpin;
+static s32 gLessonController;               // player 0's controller, kept while the CPU demonstrates
+static f32 gLessonHookSlice;                // the try's SW_vGetHookSlice
+s32 gCurrentLesson;                         // a LessonNumber
+static u8  gbLessonPauseMenuClosed;         // the next update tells the front end that the pause menu closed
+static s32 gLessonText;                     // the text shown with the hints
+static u8  gbLessonShowBackswingHint;       // the backswing's hint is the one showing, not the downswing's
+static u8  gbLessonTryHintsSet;             // the lesson's first try has put its hints up
+static u8  gbLessonSkipPending;             // Lessons_StopWaiting ends the step; nothing sets it
+static s32 gLessonSavedWind;
+static u32 gLessonFailedTries;              // the lesson's failed tries: picks among the coach's lines
+static u8  gbLessonShowSpinHint;            // the spin lesson's hints may show after the hit: until the first
+                                            // bounce
+static u8  gbLessonQuitChosen;              // } the player's answer after the putting lesson
+static u8  gbLessonContinueChosen;          // }
+static u8  gbLessonWaitingForLine;          // the step is LESSONSTEP_WAIT_FOR_LINE
+static u8  gbLessonBoostUsed;               // } in this try
+static u8  gbLessonSpinUsed;                // }
 
 static void Lessons_LoadHole(void);
 static void Lessons_RestartHole(void);
@@ -111,29 +166,21 @@ static void Lessons_Reset(void);
 static void Lessons_StartGamePreData(void);
 static void Lessons_Shutdown(void);
 static void Lessons_StopWaitingForLine(void);
-static void Lessons_PlaceBall(void);
-static int  Lessons_PlayLine(int nList, int nCount);
-static void Lessons_SetHintPhase(int nPhase);
-static void Lessons_ShowSwingHint(u8 bShow, int nHint);
-static void Lessons_StartLine(int nLine, int a);
-static void Lessons_AfterReplan(int nPlayer);
+static int  Lessons_PlayLine(int nGroup, int nCount);
+static void Lessons_ResetShot(int nPlayer);
 static void Lessons_Update(void);
+static void Lessons_JudgeShot(void);
 static u8   Lessons_HoleFinished(int nPlayer, u8 bCheck);
 static u8   Lessons_GameFinished(u8 bCheck);
 static void Lessons_EndGame(void);
-static void Lessons_JudgeShot(void);
-static void Lessons_StartTry(void);
+static void Lessons_SetHintPhase(int nPhase);
+static void Lessons_ShowSwingHint(u8 bShow, int nHint);
 static void Lessons_AskContinue(void);
 static void Lessons_HighlightHudItem(int nItem, int bOn);
+static void Lessons_StartLine(int nLine, int a);
 
-// Mode 11 starts (pfnInit): its callbacks; the yardage, the stroke limit, gimmes, the flyovers
-// (bDoFlyBy, bDoMidholeFlyBy), caddie tips, the re-plan button, the flight speed buttons and in-flight
-// replays off, with bDisplayScorecard, bRecordShotStats..bRecordGameStats, bAllowGameBreakers and
-// bAllowSpecialSwings; the pre-shot animations always (GM_ANIMS_ON), nMaxGolfers, nMinGolfers and
-// bAIPreshotSetup (re-plan as the swing begins) set to 1; the ball's random rolls off
-// (Physics_SetNoRandomRolls: lies and bounces come out as in a simulation). The options the lessons
-// change are saved and set: commentary level 4, the putting grid off, power boost and spin on.
-// RANDOM_GAME is seeded with 69, so the lessons play the same each time.
+// The mode's rules. They leave out what would disturb a lesson, and the ball's rolls are not random. The
+// options the lessons need are set until the mode ends.
 void Lessons_Init(void) {
     gpGame->pfnInit = Lessons_Init;
     gpGame->pfnShutdown = Lessons_Shutdown;
@@ -142,7 +189,7 @@ void Lessons_Init(void) {
     gpGame->pfnLoadHole = Lessons_LoadHole;
     gpGame->pfnUpdate = Lessons_Update;
     gpGame->pfnRestartHole = Lessons_RestartHole;
-    gpGame->pfnResetShot = Lessons_AfterReplan;
+    gpGame->pfnResetShot = Lessons_ResetShot;
     gpGame->pfnStartGamePreData = Lessons_StartGamePreData;
     gpGame->pfnEndGame = Lessons_EndGame;
     gpGame->bShowYardage = 0;
@@ -165,10 +212,10 @@ void Lessons_Init(void) {
     gpGame->nMinGolfers = 1;
     gpGame->bAIPreshotSetup = 1;
     Physics_SetNoRandomRolls(1);
-    gLessonSavedCommentLevel = gSession.options.nCommentaryVolume;
-    gLessonSavedPuttGrid = gSession.options.bPuttingGrid;
-    gLessonSavedBoost = gSession.options.bBoostEnabled;
-    gLessonSavedSpin = gSession.options.bSpinEnabled;
+    gLessonSavedCommentaryVolume = gSession.options.nCommentaryVolume;
+    gbLessonSavedPuttingGrid = gSession.options.bPuttingGrid;
+    gbLessonSavedBoost = gSession.options.bBoostEnabled;
+    gbLessonSavedSpin = gSession.options.bSpinEnabled;
     gSession.options.nCommentaryVolume = 4;
     gSession.options.bPuttingGrid = 0;
     gSession.options.bBoostEnabled = 1;
@@ -176,39 +223,34 @@ void Lessons_Init(void) {
     Misc_SetSeedFunc(RANDOM_GAME, 69);
 }
 
-// Hole start (pfnLoadHole): the lessons start over (Lessons_Reset).
 static void Lessons_LoadHole(void) {
     Lessons_Reset();
 }
 
-// The hole restarts (pfnRestartHole): the lessons start over (Lessons_Reset).
 static void Lessons_RestartHole(void) {
     Lessons_Reset();
 }
 
-// Back to the start: lesson 1 at step 2 (where the lessons begin), its row of lines, and the
-// flyover mode reset (GM_FlyByMode_Init).
+// Back to the first lesson, and the hole's flyover starts.
 static void Lessons_Reset(void) {
-    gLessonStep = 2;
-    gLessonNum = 1;
+    gLessonStep = LESSONSTEP_START_LESSONS;
+    gCurrentLesson = LESSON_TEE_SHOT;
     gLessonLineRow = 0;
     GM_FlyByMode_Init();
 }
 
-// Before the round (pfnStartGamePreData; also Lessons_StartFromMenu): course 10 with only hole 14,
-// tee set 0 and pin 0; the options' nWeather saved and set to 4 and the wind saved and set to calm
-// (0); one player, golfer 1, played by the CPU (who demonstrates each lesson); no mulligans; the
-// continue / stop answers cleared.
+// Before the round, and when the menus start the lessons (Lessons_StartFromMenu): hole 14 of Spyglass Hill
+// alone, in clear and calm weather, and one player, on the CPU's controller.
 static void Lessons_StartGamePreData(void) {
-    GM_SetCurrentCourse(10);
-    GM_SelectHoleSet(0);
+    GM_SetCurrentCourse(COURSE_SPYGLASS_HILL);
+    GM_SelectHoleSet(GM_HOLES_NONE);
     gpGame->bHoleSelected[13] = 1;
     GM_InitializeCurrentHoleToFirstSelected();
     gSession.nTeeSet[0] = 0;
     gSession.nTeeSet[1] = 0;
     gSession.nPinSet = 0;
     gpGame->nPinSet[GM_GetCurrentHoleIndex()] = 0;
-    gLessonSavedOptionC = gSession.options.nWeather;
+    gLessonSavedWeather = gSession.options.nWeather;
     gLessonSavedWind = gSession.options.nWind;
     gSession.options.nWeather = WEATHER_OPTION_MODE_CLEAR;
     gSession.options.nWind = WIND_CALM;
@@ -216,151 +258,139 @@ static void Lessons_StartGamePreData(void) {
     Session_SetGolfer(GOLFER_SUPERTIGER_e, 0);
     gPlayers[0].Controller = PLR_CONTROLLER_AI_e;
     gpGame->nMulligans = GM_MULLIGANS_NONE;
-    gLessonContinueChosen = 0;
-    gLessonQuitChosen = 0;
+    gbLessonContinueChosen = 0;
+    gbLessonQuitChosen = 0;
 }
 
-// The mode ends (pfnShutdown): the options it changed go back (weather, wind, commentary level, putting
-// grid, power boost, spin) and the ball's random rolls come back on.
+// The mode ends: the options it changed go back.
 static void Lessons_Shutdown(void) {
-    GAME_GLOBALS_t* pSession;
-    gSession.options.nWeather = gLessonSavedOptionC;
+    gSession.options.nWeather = gLessonSavedWeather;
     gSession.options.nWind = gLessonSavedWind;
     Physics_SetNoRandomRolls(0);
-    // fake match: &gSession re-taken inside the first store after the call, as the original
-    // recomputes it
-    (pSession = &gSession)->options.nCommentaryVolume = gLessonSavedCommentLevel;
-    (pSession)->options.bPuttingGrid = gLessonSavedPuttGrid;
-    (pSession)->options.bBoostEnabled = gLessonSavedBoost;
-    (pSession)->options.bSpinEnabled = gLessonSavedSpin;
+    gSession.options.nCommentaryVolume = gLessonSavedCommentaryVolume;
+    gSession.options.bPuttingGrid = gbLessonSavedPuttingGrid;
+    gSession.options.bBoostEnabled = gbLessonSavedBoost;
+    gSession.options.bSpinEnabled = gbLessonSavedSpin;
 }
 
-// Is a lesson running (mode 11)?
+// Whether the game mode is the lessons.
 u8 Lessons_IsRunning(void) {
     return GM_GetModeType() == GM_Lessons_mode;
 }
 
-// The front end ends the current wait (UI command GM_vLessonStopWaiting), in mode 11 only: a step
-// waiting for the coach's line goes on to gLessonNextStep (the line plays on); so does a wait flagged in
-// gLessonSkipPending, which nothing sets.
+// The front end asks to go on without waiting for the coach's line to end. The line plays on.
 void Lessons_StopWaiting(void) {
     if (Lessons_IsRunning()) {
-        if (gLessonSkipPending) {
-            gLessonSkipPending = 0;
+        if (gbLessonSkipPending) {
+            gbLessonSkipPending = 0;
             gLessonStep = gLessonNextStep;
         }
         Lessons_StopWaitingForLine();
     }
 }
 
-// If the step is waiting for the coach's line to end (step 1), it waits no more: on to
-// gLessonNextStep.
 static void Lessons_StopWaitingForLine(void) {
-    if (gLessonWaitingForLine) {
-        gLessonWaitingForLine = 0;
+    if (gbLessonWaitingForLine) {
+        gbLessonWaitingForLine = 0;
         gLessonStep = gLessonNextStep;
     }
 }
 
-// On to the next lesson (gLessonNum + 1): its row of lines in gLessonLines (the rows are not in
-// lesson order), the values its backswing and downswing hints show (5 and 2; 4 and 3 in lesson 8, 6
-// and 1 in lesson 9), the putting grid option on from lesson 7 and off again from lesson 10,
-// gLessonSwingCommitted set for lesson 11, and gLessonPanel = the lesson - 1. After the last lesson
-// (12) the hints are hidden and the closing line plays.
+// On to the next lesson: its lines, its swing hints and its text. The putting grid is on for the putting,
+// hook and slice lessons. After the last lesson the hints go and the closing line plays.
 static void Lessons_NextLesson(void) {
-    switch (++gLessonNum) {
-    case 1:
-        gLessonLineRow = 0x00;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+    switch (++gCurrentLesson) {
+    case LESSON_TEE_SHOT:
+        gLessonLineRow = 0 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 8:
-        gLessonLineRow = 0x10;
-        gLessonBackswingHint = 4;
-        gLessonDownswingHint = 3;
+    case LESSON_HOOK:
+        gLessonLineRow = 1 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_HOOK;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_HOOK;
         break;
-    case 9:
-        gLessonLineRow = 0x20;
-        gLessonBackswingHint = 6;
-        gLessonDownswingHint = 1;
+    case LESSON_SLICE:
+        gLessonLineRow = 2 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_SLICE;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_SLICE;
         break;
-    case 2:
-        gLessonLineRow = 0x30;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+    case LESSON_PITCH:
+        gLessonLineRow = 3 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 5:
-        gLessonLineRow = 0x40;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+    case LESSON_SHORT_SWING:
+        gLessonLineRow = 4 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 6:
-        gLessonLineRow = 0x50;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+    case LESSON_CHIP:
+        gLessonLineRow = 5 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 3:
-        gLessonLineRow = 0x60;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+    case LESSON_FLOP:
+        gLessonLineRow = 6 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 4:
-        gLessonLineRow = 0x70;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+    case LESSON_PUNCH:
+        gLessonLineRow = 7 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 7:
+    case LESSON_PUTT:
         gSession.options.bPuttingGrid = 1;
-        gLessonLineRow = 0x80;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+        gLessonLineRow = 8 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 10:
+    case LESSON_POWER_BOOST:
         gSession.options.bPuttingGrid = 0;
-        gLessonLineRow = 0x90;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
+        gLessonLineRow = 9 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
         break;
-    case 11:
-        gLessonLineRow = 0xA0;
-        gLessonBackswingHint = 5;
-        gLessonDownswingHint = 2;
-        gLessonSwingCommitted = 1;
+    case LESSON_SPIN:
+        gLessonLineRow = 10 * LESSONLINES_ROW_SIZE;
+        gLessonBackswingHint = LESSONSWINGHINT_BACKSWING_STRAIGHT;
+        gLessonDownswingHint = LESSONSWINGHINT_DOWNSWING_STRAIGHT;
+        gbLessonShowSpinHint = 1;
         break;
-    case 12:
-        gLessonLineRow = 0xB0;
-        Lessons_ShowSwingHint(0, 0);
-        GUI_ShowLessonText(-1);
-        Lessons_SetHintPhase(0);
-        Lessons_PlayLine(0, 1);
+    case LESSON_ALL_DONE:
+        gLessonLineRow = 11 * LESSONLINES_ROW_SIZE;
+        Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+        GUI_ShowLessonText(LESSON_TEXT_NONE);
+        Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
+        Lessons_PlayLine(LESSONLINES_OPENING, 1);
         break;
     }
-    gLessonPanel = gLessonNum - 1;
+    gLessonText = gCurrentLesson - 1;
 }
 
-// Puts player 0's ball where the lesson starts (the tee when the lesson has no spot; a spot's
-// height comes from the ground) and drops it; clears the player's attribute modifiers 0, 2, 3, 5..8
-// and 11 and idles the swing; and hands the player to the CPU for the demonstration, keeping a
-// human's controller in gLessonController.
+// Puts player 0's ball at the lesson's spot, on the ground there, and the player in the CPU's hands for the
+// demonstration. A human's controller is kept, for Lessons_StartTry to give back.
 static void Lessons_PlaceBall(void) {
-    int n = gLessonNum - 1;
+    int nLesson = gCurrentLesson - 1;
     f32 fHeight;
     TGD_TerrainInfo* pCourse;
-    if (-1.0f == gLessons[n].vPos[0] && -1.0f == gLessons[n].vPos[1] &&
-        -1.0f == gLessons[n].vPos[2]) {
+    if (-1.0f == gLessons[nLesson].vPos[0] && -1.0f == gLessons[nLesson].vPos[1] &&
+        -1.0f == gLessons[nLesson].vPos[2]) {
         pCourse = Ter_GetTGD();
         LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[0]].x, gPlayers[0].Pos);
     } else {
-        fHeight = CamScript_GuessBestPlayableHeight(gLessons[n].vPos, NULL);
-        if (-65536.125f != fHeight) {
-            gLessons[n].vPos[1] = fHeight;
+        fHeight = CamScript_GuessBestPlayableHeight(gLessons[nLesson].vPos, NULL);
+        if (TER_NO_GROUND != fHeight) {
+            gLessons[nLesson].vPos[1] = fHeight;
         }
-        LLMath_CopyVec(gLessons[n].vPos, gPlayers[0].Pos);
+        LLMath_CopyVec(gLessons[nLesson].vPos, gPlayers[0].Pos);
     }
     LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].PreShotBallPos);
     LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.vPos);
     Physics_InitBall(&gPlayers[0].ball, gPlayers[0].Pos, 0);
-    if (gLessonNum != 1 || gLessonNum != 8 || gLessonNum != 9 || gLessonNum != 11) {
+    if (gCurrentLesson != LESSON_TEE_SHOT || gCurrentLesson != LESSON_HOOK ||
+        gCurrentLesson != LESSON_SLICE || gCurrentLesson != LESSON_SPIN) {
         Physics_DropBall(&gPlayers[0].ball, gPlayers[0].Pos);
     }
     gPlayers[0].modStats[ATTR_POWER] = 0;
@@ -371,98 +401,91 @@ static void Lessons_PlaceBall(void) {
     gPlayers[0].modStats[ATTR_PUTTING] = 0;
     gPlayers[0].modStats[ATTR_RECOVERY] = 0;
     gPlayers[0].modStats[ATTR_LUCK] = 0;
-    gPlayers[0].swing.nState = 0;
+    gPlayers[0].swing.nState = SW_IDLE_SWING;
     if (gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         gLessonController = gPlayers[0].Controller;
     }
     gPlayers[0].Controller = PLR_CONTROLLER_AI_e;
 }
 
-// The shape the lesson sets, any (AI_SHOT_SHAPE_MAX) outside mode 11.
+// The lesson's shot shape; AI_SHOT_SHAPE_MAX (any) in the other modes. nPlayer is unused.
 int Lessons_GetShape(int nPlayer) {
-    int n = gLessonNum - 1;
+    int nLesson = gCurrentLesson - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
         return AI_SHOT_SHAPE_MAX;
     }
-    return gLessons[n].nShape;
+    return gLessons[nLesson].nShape;
 }
 
-// The club the lesson sets, any (CLUB_MAX_e) outside mode 11.
+// The lesson's club; CLUB_MAX_e (any) in the other modes. nPlayer is unused.
 int Lessons_GetClub(int nPlayer) {
-    int n = gLessonNum - 1;
+    int nLesson = gCurrentLesson - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
         return CLUB_MAX_e;
     }
-    return gLessons[n].nClub;
+    return gLessons[nLesson].nClub;
 }
 
-// The shot kind the lesson sets, any (SHOT_TYPES_MAX_e) outside mode 11.
+// The lesson's shot kind; SHOT_TYPES_MAX_e (any) in the other modes.
 int Lessons_GetShotKind(void) {
-    int n = gLessonNum - 1;
+    int nLesson = gCurrentLesson - 1;
     if (GM_GetModeType() != GM_Lessons_mode) {
         return SHOT_TYPES_MAX_e;
     }
-    return gLessons[n].nShotKind;
+    return gLessons[nLesson].nShotKind;
 }
 
-// Plays one of the coach's lines for the lesson: list nList of its row, nCount entries long (0 the
-// opening line, 1 before the demonstration, 2 after it, 3..7 a missed shot, 8..10 a fault, 11..12 a
-// short shot, 13..14 several faults), the one gLessonFailedTries picks or the next one that is not
-// empty. Nonzero if a line played. In lesson 7 the missed-shot line also picks the panel shown (12,
-// 11 or 6).
-static int Lessons_PlayLine(int nList, int nCount) {
-    s16* pList = &gLessonLines[gLessonLineRow] + nList;
-    u32 i = gLessonFailedTries % nCount;
-    int n = 0;
-    while (pList[i] == -1 && n < nCount) {
-        i = (i + 1) % nCount;
-        n++;
+// Plays one of the coach's lines for the lesson: of the nCount entries from nGroup (LESSONLINES_*) on in its
+// row, the one the failed tries have come round to, or the next that is not empty. Returns 0 when all are
+// empty. Two of the lines for a missed putt come with a text of their own.
+static int Lessons_PlayLine(int nGroup, int nCount) {
+    s16* pLines = &gLessonLines[gLessonLineRow] + nGroup;
+    u32 nLine = gLessonFailedTries % nCount;
+    int nTried = 0;
+    while (pLines[nLine] == -1 && nTried < nCount) {
+        nLine = (nLine + 1) % nCount;
+        nTried++;
     }
-    if (pList[i] != -1) {
-        Lessons_StartLine((u16)pList[i], COMMENT_PLAY_NEXT);
-        if (nList == 3 && gLessonNum == 7) {
-            if (i == 0) {
-                gLessonPanel = 12;
-            } else if (i == 2) {
-                gLessonPanel = 11;
+    if (pLines[nLine] != -1) {
+        Lessons_StartLine((u16)pLines[nLine], COMMENT_PLAY_NEXT);
+        if (nGroup == LESSONLINES_MISSED && gCurrentLesson == LESSON_PUTT) {
+            if (nLine == 0) {
+                gLessonText = 12;
+            } else if (nLine == 2) {
+                gLessonText = 11;
             } else {
-                gLessonPanel = 6;
+                gLessonText = LESSON_PUTT - 1;
             }
         }
     }
-    return !(pList[i] == -1);
+    return !(pLines[nLine] == -1);
 }
 
-// The name of the golfer's animation for the lesson (char_state.c uses it for IGSKA_PRESHOT): from
-// gLessonTryAnims from step 6 on (the player's tries), from gLessonDemoAnims before (the
-// demonstration); NULL outside lessons 1..11.
+// The name of the lesson's pre-shot clip (char_state.c), the player's or the demonstration's; NULL when
+// gCurrentLesson is no lesson.
 char* Lessons_GetAnimName(void) {
-    if (gLessonNum > 0 && gLessonNum < 12) {
-        if (gLessonStep >= 6) {
-            return gLessonTryAnims[gLessonNum];
+    if (gCurrentLesson > LESSON_NONE && gCurrentLesson < LESSON_ALL_DONE) {
+        if (gLessonStep >= LESSONSTEP_START_TRY) {
+            return gLessonTryAnims[gCurrentLesson];
         }
-        return gLessonDemoAnims[gLessonNum];
+        return gLessonDemoAnims[gCurrentLesson];
     }
-    return 0;
+    return NULL;
 }
 
-// The player's try starts: the hints hidden, the ball back at the lesson's spot
-// (Lessons_PlaceBall), player 0 given back its controller and sent to pre-shot, and
-// CharacterState_ResetSKAState on the golfer after a failed try (steps 8..11). In lesson 7 (the
-// putt) the default target is aimed at, the shot prepared, the putt line reset, the golfer lined up
-// and the swing reset (and animation 1 played, unless after a failed try). The boost and spin flags
-// clear, the step becomes 7, and DynObj_ShotDivotHoleHide / DynObj_DivotHide are called with no ball.
+// The player's try starts: the ball is back at the lesson's spot and player 0 has the controller again.
 static void Lessons_StartTry(void) {
-    Lessons_ShowSwingHint(0, 0);
-    GUI_ShowLessonText(-1);
-    Lessons_SetHintPhase(0);
+    Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+    GUI_ShowLessonText(LESSON_TEXT_NONE);
+    Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
     Lessons_PlaceBall();
     gPlayers[0].Controller = gLessonController;
     GOLFERSTATE_Switch(GS_PRE_SHOT, 0);
-    if (gLessonStep == 8 || gLessonStep == 9 || gLessonStep == 10 || gLessonStep == 11) {
+    if (gLessonStep == LESSONSTEP_TRY_MISSED || gLessonStep == LESSONSTEP_TRY_SHORT ||
+        gLessonStep == LESSONSTEP_TRY_FAULT || gLessonStep == LESSONSTEP_TRY_SEVERAL) {
         CharacterState_ResetSKAState(gPlayers[0].pCharacterAnim);
     }
-    if (gLessonNum == 7) {
+    if (gCurrentLesson == LESSON_PUTT) {
         AI_DefaultTarget(0);
         AIBrain_SetupShot(0, 1);
         BreakLine_Reset(gPlayers[0].viewControllerID[0]);
@@ -470,21 +493,22 @@ static void Lessons_StartTry(void) {
         Character_AlignShotWithTarget(0, 1, 1);
         CharacterState_ResetSKAState(gPlayers[0].pCharacterAnim);
         SW_vInitSwing(0);
-        if (gLessonStep != 8 && gLessonStep != 9 && gLessonStep != 10 && gLessonStep != 11) {
+        if (gLessonStep != LESSONSTEP_TRY_MISSED && gLessonStep != LESSONSTEP_TRY_SHORT &&
+            gLessonStep != LESSONSTEP_TRY_FAULT && gLessonStep != LESSONSTEP_TRY_SEVERAL) {
             CharacterState_SetSKAState(gPlayers[0].pCharacterAnim, CHARANIM_PRESHOT);
         }
     }
-    gLessonSpinUsed = 0;
-    gLessonBoostUsed = 0;
-    gLessonStep = 7;
+    gbLessonSpinUsed = 0;
+    gbLessonBoostUsed = 0;
+    gLessonStep = LESSONSTEP_TRY;
     DynObj_ShotDivotHoleHide(NULL, 0);
     DynObj_DivotHide(NULL, 0);
 }
 
-// After a re-plan (pfnResetShot): player 0's target is picked again (the default one for a putt,
-// else the AI's choice) and the shot prepared, keeping the club and shot kind the lesson set; the
-// putt line, the golfer's aim and animation 5 are set up again. nPlayer is unused.
-static void Lessons_AfterReplan(int nPlayer) {
+// The player asks for the shot to be planned again (INPUT_RESET_SHOT; the usual re-plan is off in the
+// lessons, bAllowShotReset): player 0's shot is aimed and set up again, but keeps its club and shot kind.
+// nPlayer is unused.
+static void Lessons_ResetShot(int nPlayer) {
     s32 nShotKind = gPlayers[0].type;
     s32 nClub = gPlayers[0].club;
     if (nShotKind == SHOT_TYPE_PUTT_e) {
@@ -503,222 +527,212 @@ static void Lessons_AfterReplan(int nPlayer) {
     GUI_UpdateShotUIData();
 }
 
-// Lesson 5 is running: its swing is a short one, so the CPU's demonstration stops its backswing at
-// 65% of the way to the top instead of 98% (Swing.c).
+// Whether the lesson is the short swing's: the CPU then starts down well before the top (Swing.c).
 u8 Lessons_IsShortBackswingLesson(void) {
-    if (Lessons_IsRunning() && gLessonNum == 5) {
+    if (Lessons_IsRunning() && gCurrentLesson == LESSON_SHORT_SWING) {
         return 1;
     }
     return 0;
 }
 
-// Starts the current lesson over from its demonstration (lesson 1 if none), from the pause menu or
-// the front end's commands, unless the lessons are over, the game is paused or the continue / stop
-// question is up (step 17): the coach stops, step 4 (the demonstration set up again after the
-// flyover), no failed tries, the turn ended, the HUD off (GUI_ToggleTargetInfo, GUI_ToggleUI) and the
-// hints hidden.
+// Starts the current lesson again from its demonstration: the pause menu closed, or the front end says a
+// controller is plugged in. Not once the lessons are over, while the game is still paused, or while the
+// player is asked whether to go on.
 void Lessons_RestartLesson(void) {
-    if (!Lessons_IsRunning() || gLessonNum == 12) {
+    if (!Lessons_IsRunning() || gCurrentLesson == LESSON_ALL_DONE) {
         return;
     }
-    if (gSession.nPaused == 0 && gLessonStep != 17) {
+    if (gSession.nPaused == 0 && gLessonStep != LESSONSTEP_ASK_CONTINUE) {
         Gaud_StopComment();
-        if (gLessonNum == 0) {
-            gLessonNum = 1;
+        if (gCurrentLesson == LESSON_NONE) {
+            gCurrentLesson = LESSON_TEE_SHOT;
         }
-        gLessonStep = 4;
+        gLessonStep = LESSONSTEP_SETUP_DEMO;
         gLessonFailedTries = 0;
-        gLessonWaitingForLine = 0;
+        gbLessonWaitingForLine = 0;
         GM_EndOfGolferTurn(0);
         GUI_ToggleTargetInfo(gPlayers[0].nUISlot, 0);
         GUI_ToggleUI(0, 0);
-        Lessons_ShowSwingHint(0, 0);
-        Lessons_SetHintPhase(0);
-        GUI_ShowLessonText(-1);
+        Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+        Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
+        GUI_ShowLessonText(LESSON_TEXT_NONE);
     }
 }
 
-// Whether the swing reads a neutral pad instead of the player's sticks (SW_vGetStickInfo): always 0.
+// Whether the swing reads a neutral pad instead of the player's stick (SW_vGetStickInfo): never.
 u8 Lessons_UseNeutralPad(void) {
     return 0;
 }
 
-// The item (4..7) of the highlighted one of the four hints that take turns (gLessonHighlight).
-static inline int Hint(void) {
-    int nHint;
+// The HUD item that gLessonHighlight stands for.
+static inline int Lessons_GetCycledItem(void) {
+    int nItem;
     if (gLessonHighlight == 0) {
-        nHint = 4;
+        nItem = 4;
     } else if (gLessonHighlight == 1) {
-        nHint = 5;
+        nItem = 5;
     } else {
-        nHint = 7;
+        nItem = 7;
         if (gLessonHighlight == 2) {
-            nHint = 6;
+            nItem = 6;
         }
     }
-    return nHint;
+    return nItem;
 }
 
-// Every frame (pfnUpdate): runs the lesson's steps (gLessonStep). 2 starts the lessons (lesson 1,
-// Lessons_NextLesson, Lessons_PlaceBall); 3 plays the lesson's opening line (no failed tries yet);
-// 4 waits out the flyover and sets up the demonstration; 5 shows the swing hints while the CPU
-// demonstrates; 6 starts a try (Lessons_StartTry) and 7 shows the hints during it (the backswing
-// and downswing hints take turns every 59 frames; in lessons 6 and 7 HUD items 4..7 are highlighted
-// in turn every 83 frames); 8..11 play the line for a missed, short, faulty or much-faulted try and
-// start another; 12 goes on to the next lesson (through 19 after lesson 7 and after the last one).
-// 1 waits for the line being spoken, 18 for the fade-out and 0 for any button (nothing sets it), each
-// then going to gLessonNextStep; 14 waits for the line and then ends the turn; 15 and 16 end the
-// turn (then 3 or 6); 13 quits (event 5). 19 waits for the camera, then after lesson 7 gives
-// profile 0 its first TOUR card level and asks whether to go on (17: on to lesson 8 or quit), and
-// after the last lesson waits for the closing line, fades out and quits. After the pause menu
-// closes, message 39 is sent first.
+// Every frame of the round: runs the lesson's step. In a try the hints follow the swing: before it the
+// backswing's and the downswing's take turns, and in the chip and putting lessons HUD items 4..7 are lit in
+// turn too, after all four together in the lesson's first try.
 static void Lessons_Update(void) {
-    f32 v[4] = {0.0f, 0.0f, 0.0f, 0.5f};
+    f32 vFadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     int nView;
-    if (gLessonPauseClosed) {
+    if (gbLessonPauseMenuClosed) {
         GameMsg_Send(GAMEMSG_PAUSE_MENU_CLOSED);
-        gLessonPauseClosed = 0;
+        gbLessonPauseMenuClosed = 0;
     }
     switch (gLessonStep) {
-    case 0:
+    case LESSONSTEP_WAIT_FOR_BUTTON:
         if (Input_ReadControlPad(gPlayers[0].Controller) & Input_uiMap(INPUT_ANY, 0)) {
             gLessonStep = gLessonNextStep;
         }
         break;
-    case 1:
-        gLessonWaitingForLine = 1;
+    case LESSONSTEP_WAIT_FOR_LINE:
+        gbLessonWaitingForLine = 1;
         if (!Gaud_GetCommentStatus()) {
-            gLessonWaitingForLine = 0;
+            gbLessonWaitingForLine = 0;
             gLessonStep = gLessonNextStep;
-            if (gLessonNextStep == 13) {
-                gLessonStep = 18;
-                gLessonNextStep = 13;
+            if (gLessonNextStep == LESSONSTEP_QUIT) {
+                gLessonStep = LESSONSTEP_WAIT_FOR_FADE;
+                gLessonNextStep = LESSONSTEP_QUIT;
                 CameraController_FadeOut(ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]),
-                                         0.25f, v);
+                                         0.25f, vFadeColor);
             }
         }
         break;
-    case 18:
+    case LESSONSTEP_WAIT_FOR_FADE:
         if (CameraController_IsFadeOutDone(
                 ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
             gLessonStep = gLessonNextStep;
         }
         break;
-    case 2:
+    case LESSONSTEP_START_LESSONS:
         Gaud_InitCrowdReactionSound(2, 1);
-        gLessonNum = 0;
+        gCurrentLesson = LESSON_NONE;
         Lessons_NextLesson();
         Lessons_PlaceBall();
-        gLessonStep = 3;
+        gLessonStep = LESSONSTEP_OPENING;
         break;
-    case 3:
-        Lessons_ShowSwingHint(0, 0);
-        Lessons_SetHintPhase(0);
-        GUI_ShowLessonText(-1);
-        Lessons_PlayLine(0, 1);
-        gLessonStep = 4;
+    case LESSONSTEP_OPENING:
+        Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+        Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
+        GUI_ShowLessonText(LESSON_TEXT_NONE);
+        Lessons_PlayLine(LESSONLINES_OPENING, 1);
+        gLessonStep = LESSONSTEP_SETUP_DEMO;
         gLessonFailedTries = 0;
         break;
-    case 4:
-        if ((s8)GOLFERSTATE_GetCurrentState(0) != GS_INITIAL_FLY_BY) {
+    case LESSONSTEP_SETUP_DEMO:
+        if (GOLFERSTATE_GetCurrentState(0) != GS_INITIAL_FLY_BY) {
             Lessons_PlaceBall();
             GOLFERSTATE_Switch(GS_PRE_SHOT, 0);
-            Lessons_ShowSwingHint(0, 0);
-            GUI_ShowLessonText(-1);
-            Lessons_SetHintPhase(0);
-            Lessons_PlayLine(1, 1);
-            gLessonStep = 5;
+            Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+            GUI_ShowLessonText(LESSON_TEXT_NONE);
+            Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
+            Lessons_PlayLine(LESSONLINES_BEFORE_DEMO, 1);
+            gLessonStep = LESSONSTEP_DEMO;
         }
         break;
-    case 5:
-        if ((s8)GOLFERSTATE_GetCurrentState(0) != GS_PRE_SHOT) {
-            if (gPlayers[0].swing.nState == 1 || gPlayers[0].swing.nState == 2) {
+    case LESSONSTEP_DEMO:
+        if (GOLFERSTATE_GetCurrentState(0) != GS_PRE_SHOT) {
+            if (gPlayers[0].swing.nState == SW_BACK_SWING ||
+                gPlayers[0].swing.nState == SW_BACK_FIDGET_SWING) {
                 Lessons_HighlightHudItem(2, 0);
                 Lessons_ShowSwingHint(1, gLessonBackswingHint);
-                GUI_ShowLessonText(gLessonPanel);
-                Lessons_SetHintPhase(1);
-                if (gLessonNum == 10) {
+                GUI_ShowLessonText(gLessonText);
+                Lessons_SetHintPhase(LESSONHINTPHASE_BACKSWING);
+                if (gCurrentLesson == LESSON_POWER_BOOST) {
                     Lessons_HighlightHudItem(0, 1);
                 }
-            } else if (gPlayers[0].swing.nState == 3 || gPlayers[0].swing.nState == 4 ||
-                       gPlayers[0].swing.nState == 5) {
+            } else if (gPlayers[0].swing.nState == SW_DOWN_SWING ||
+                       gPlayers[0].swing.nState == SW_FOLLOW_SWING ||
+                       gPlayers[0].swing.nState == SW_POST_SWING) {
                 Lessons_HighlightHudItem(0, 0);
-                if (gLessonNum == 11 && gPlayers[0].swing.nState == 5) {
-                    if (gLessonSwingCommitted) {
+                if (gCurrentLesson == LESSON_SPIN && gPlayers[0].swing.nState == SW_POST_SWING) {
+                    if (gbLessonShowSpinHint) {
                         Lessons_ShowSwingHint(1, gLessonBackswingHint);
-                        GUI_ShowLessonText(gLessonPanel);
-                        Lessons_SetHintPhase(3);
+                        GUI_ShowLessonText(gLessonText);
+                        Lessons_SetHintPhase(LESSONHINTPHASE_SPIN);
                         Lessons_HighlightHudItem(2, 1);
                     } else {
-                        Lessons_ShowSwingHint(0, 0);
-                        GUI_ShowLessonText(-1);
-                        Lessons_SetHintPhase(0);
+                        Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+                        GUI_ShowLessonText(LESSON_TEXT_NONE);
+                        Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
                     }
                 } else {
                     Lessons_ShowSwingHint(1, gLessonDownswingHint);
-                    GUI_ShowLessonText(gLessonPanel);
-                    Lessons_SetHintPhase(2);
+                    GUI_ShowLessonText(gLessonText);
+                    Lessons_SetHintPhase(LESSONHINTPHASE_DOWNSWING);
                     Lessons_HighlightHudItem(2, 0);
                 }
             } else {
-                Lessons_ShowSwingHint(1, 0);
-                GUI_ShowLessonText(gLessonPanel);
+                Lessons_ShowSwingHint(1, LESSONSWINGHINT_NONE);
+                GUI_ShowLessonText(gLessonText);
                 Lessons_HighlightHudItem(0, 0);
             }
         }
         break;
-    case 6:
+    case LESSONSTEP_START_TRY:
         Lessons_StartTry();
-        gLessonTryHintsSet = 0;
-        gLessonSwingCommitted = 0;
+        gbLessonTryHintsSet = 0;
+        gbLessonShowSpinHint = 0;
         // falls through
-    case 7:
-        if (gPlayers[0].swing.nState == 0) {
-            if (gLessonTryHintsSet) {
+    case LESSONSTEP_TRY:
+        if (gPlayers[0].swing.nState == SW_IDLE_SWING) {
+            if (gbLessonTryHintsSet) {
                 if (--gLessonHintSwapTimer <= 0) {
-                    gLessonHintSwapTimer = 59;
-                    gLessonShowBackswingHint = !gLessonShowBackswingHint;
+                    gLessonHintSwapTimer = LESSONS_HINT_SWAP_FRAMES;
+                    gbLessonShowBackswingHint = !gbLessonShowBackswingHint;
                 }
-                if (gLessonShowBackswingHint) {
+                if (gbLessonShowBackswingHint) {
                     Lessons_ShowSwingHint(1, gLessonBackswingHint);
-                    GUI_ShowLessonText(gLessonPanel);
-                    Lessons_SetHintPhase(1);
-                    if (gLessonNum == 10) {
+                    GUI_ShowLessonText(gLessonText);
+                    Lessons_SetHintPhase(LESSONHINTPHASE_BACKSWING);
+                    if (gCurrentLesson == LESSON_POWER_BOOST) {
                         Lessons_HighlightHudItem(0, 1);
                     }
                 } else {
                     Lessons_ShowSwingHint(1, gLessonDownswingHint);
-                    GUI_ShowLessonText(gLessonPanel);
-                    Lessons_SetHintPhase(2);
-                    if (gLessonNum == 10) {
+                    GUI_ShowLessonText(gLessonText);
+                    Lessons_SetHintPhase(LESSONHINTPHASE_DOWNSWING);
+                    if (gCurrentLesson == LESSON_POWER_BOOST) {
                         Lessons_HighlightHudItem(0, 0);
                     }
                 }
-                if ((gLessonNum == 6 || gLessonNum == 7) && --gLessonHighlightTimer <= 0) {
-                    gLessonHighlightTimer = 83;
-                    if (gLessonHighlight == 4) {
+                if ((gCurrentLesson == LESSON_CHIP || gCurrentLesson == LESSON_PUTT) &&
+                    --gLessonHighlightTimer <= 0) {
+                    gLessonHighlightTimer = LESSONS_ONE_ITEM_FRAMES;
+                    if (gLessonHighlight == LESSONS_NUM_CYCLED_ITEMS) {
                         gLessonHighlight = 0;
                         Lessons_HighlightHudItem(4, 1);
                         Lessons_HighlightHudItem(5, 0);
                         Lessons_HighlightHudItem(6, 0);
                         Lessons_HighlightHudItem(7, 0);
                     } else {
-                        Lessons_HighlightHudItem(Hint(), 0);
+                        Lessons_HighlightHudItem(Lessons_GetCycledItem(), 0);
                         gLessonHighlight++;
-                        gLessonHighlight %= 4;
-                        Lessons_HighlightHudItem(Hint(), 1);
+                        gLessonHighlight %= LESSONS_NUM_CYCLED_ITEMS;
+                        Lessons_HighlightHudItem(Lessons_GetCycledItem(), 1);
                     }
                 }
             } else {
-                gLessonHighlightTimer = 389;
-                gLessonHighlight = 4;
-                gLessonHintSwapTimer = 59;
+                gLessonHighlightTimer = LESSONS_ALL_ITEMS_FRAMES;
+                gLessonHighlight = LESSONS_NUM_CYCLED_ITEMS;
+                gLessonHintSwapTimer = LESSONS_HINT_SWAP_FRAMES;
                 Lessons_ShowSwingHint(1, gLessonBackswingHint);
-                GUI_ShowLessonText(gLessonPanel);
-                Lessons_SetHintPhase(1);
-                gLessonTryHintsSet = 1;
-                gLessonShowBackswingHint = 1;
-                if (gLessonNum == 6 || gLessonNum == 7) {
+                GUI_ShowLessonText(gLessonText);
+                Lessons_SetHintPhase(LESSONHINTPHASE_BACKSWING);
+                gbLessonTryHintsSet = 1;
+                gbLessonShowBackswingHint = 1;
+                if (gCurrentLesson == LESSON_CHIP || gCurrentLesson == LESSON_PUTT) {
                     Lessons_HighlightHudItem(4, 1);
                     Lessons_HighlightHudItem(5, 1);
                     Lessons_HighlightHudItem(6, 1);
@@ -729,13 +743,13 @@ static void Lessons_Update(void) {
                     Lessons_HighlightHudItem(6, 0);
                     Lessons_HighlightHudItem(7, 0);
                 }
-                if (gLessonNum == 10) {
+                if (gCurrentLesson == LESSON_POWER_BOOST) {
                     Lessons_HighlightHudItem(0, 1);
-                } else if (gLessonNum == 8) {
+                } else if (gCurrentLesson == LESSON_HOOK) {
                     Lessons_HighlightHudItem(5, 1);
-                } else if (gLessonNum == 9) {
+                } else if (gCurrentLesson == LESSON_SLICE) {
                     Lessons_HighlightHudItem(4, 1);
-                } else if (gLessonNum == 2) {
+                } else if (gCurrentLesson == LESSON_PITCH) {
                     Lessons_HighlightHudItem(8, 1);
                 }
             }
@@ -745,179 +759,179 @@ static void Lessons_Update(void) {
             Lessons_HighlightHudItem(6, 0);
             Lessons_HighlightHudItem(7, 0);
             Lessons_HighlightHudItem(8, 0);
-            if (gPlayers[0].swing.nState == 2 || gPlayers[0].swing.nState == 3 ||
-                (gPlayers[0].swing.nState == 1 &&
-                 ((gLessonNum == 5 && gPlayers[0].pCharacterAnim->fBackswing > 0.45f) ||
-                  (gLessonNum != 5 && gPlayers[0].pCharacterAnim->fBackswing > 0.75f)))) {
+            // The downswing's hints come up before the top, earlier in the short swing's lesson.
+            if (gPlayers[0].swing.nState == SW_BACK_FIDGET_SWING ||
+                gPlayers[0].swing.nState == SW_DOWN_SWING ||
+                (gPlayers[0].swing.nState == SW_BACK_SWING &&
+                 ((gCurrentLesson == LESSON_SHORT_SWING && gPlayers[0].pCharacterAnim->fBackswing > 0.45f) ||
+                  (gCurrentLesson != LESSON_SHORT_SWING &&
+                   gPlayers[0].pCharacterAnim->fBackswing > 0.75f)))) {
                 Lessons_ShowSwingHint(1, gLessonDownswingHint);
-                GUI_ShowLessonText(gLessonPanel);
-                Lessons_SetHintPhase(2);
-                gLessonSwingCommitted = 1;
-                if (gLessonNum == 10) {
+                GUI_ShowLessonText(gLessonText);
+                Lessons_SetHintPhase(LESSONHINTPHASE_DOWNSWING);
+                gbLessonShowSpinHint = 1;
+                if (gCurrentLesson == LESSON_POWER_BOOST) {
                     Lessons_HighlightHudItem(0, 0);
-                } else if (gLessonNum == 11) {
+                } else if (gCurrentLesson == LESSON_SPIN) {
                     Lessons_HighlightHudItem(2, 0);
                 }
-            } else if (gPlayers[0].swing.nState == 5 || gPlayers[0].swing.nState == 4) {
+            } else if (gPlayers[0].swing.nState == SW_POST_SWING ||
+                       gPlayers[0].swing.nState == SW_FOLLOW_SWING) {
                 gLessonHookSlice = SW_vGetHookSlice(0);
-                if (gLessonNum == 11) {
+                if (gCurrentLesson == LESSON_SPIN) {
                     Lessons_HighlightHudItem(2, 1);
-                    if (!gLessonSwingCommitted) {
-                        Lessons_ShowSwingHint(0, 0);
-                        GUI_ShowLessonText(-1);
-                        Lessons_SetHintPhase(0);
+                    if (!gbLessonShowSpinHint) {
+                        Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+                        GUI_ShowLessonText(LESSON_TEXT_NONE);
+                        Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
                     } else {
                         Lessons_ShowSwingHint(1, gLessonBackswingHint);
-                        GUI_ShowLessonText(gLessonPanel);
-                        Lessons_SetHintPhase(3);
+                        GUI_ShowLessonText(gLessonText);
+                        Lessons_SetHintPhase(LESSONHINTPHASE_SPIN);
                     }
                 } else {
-                    Lessons_ShowSwingHint(0, 0);
-                    GUI_ShowLessonText(-1);
-                    Lessons_SetHintPhase(0);
+                    Lessons_ShowSwingHint(0, LESSONSWINGHINT_NONE);
+                    GUI_ShowLessonText(LESSON_TEXT_NONE);
+                    Lessons_SetHintPhase(LESSONHINTPHASE_NONE);
                 }
             } else {
                 Lessons_ShowSwingHint(1, gLessonBackswingHint);
-                GUI_ShowLessonText(gLessonPanel);
-                Lessons_SetHintPhase(1);
-                if (gLessonNum == 10) {
+                GUI_ShowLessonText(gLessonText);
+                Lessons_SetHintPhase(LESSONHINTPHASE_BACKSWING);
+                if (gCurrentLesson == LESSON_POWER_BOOST) {
                     Lessons_HighlightHudItem(0, 1);
                 }
             }
         }
         break;
-    case 8:
-        if (gLessonNum == 10) {
+    case LESSONSTEP_TRY_MISSED:
+        if (gCurrentLesson == LESSON_POWER_BOOST) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gCurrentLesson == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gCurrentLesson == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
-        Lessons_PlayLine(3, 5);
+        Lessons_PlayLine(LESSONLINES_MISSED, LESSONLINES_NUM_MISSED);
         break;
-    case 9:
-        if (gLessonNum == 10) {
+    case LESSONSTEP_TRY_SHORT:
+        if (gCurrentLesson == LESSON_POWER_BOOST) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gCurrentLesson == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gCurrentLesson == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
-        Lessons_PlayLine(11, 2);
+        Lessons_PlayLine(LESSONLINES_SHORT, LESSONLINES_NUM_SHORT);
         break;
-    case 10:
-        if (gLessonNum == 10) {
+    case LESSONSTEP_TRY_FAULT:
+        if (gCurrentLesson == LESSON_POWER_BOOST) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gCurrentLesson == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gCurrentLesson == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
-        Lessons_PlayLine(8, 3);
+        Lessons_PlayLine(LESSONLINES_FAULT, LESSONLINES_NUM_FAULT);
         break;
-    case 11:
-        if (gLessonNum == 10) {
+    case LESSONSTEP_TRY_SEVERAL:
+        if (gCurrentLesson == LESSON_POWER_BOOST) {
             Lessons_HighlightHudItem(0, 1);
-        } else if (gLessonNum == 8) {
+        } else if (gCurrentLesson == LESSON_HOOK) {
             Lessons_HighlightHudItem(5, 1);
-        } else if (gLessonNum == 9) {
+        } else if (gCurrentLesson == LESSON_SLICE) {
             Lessons_HighlightHudItem(4, 1);
         }
         Lessons_StartTry();
-        Lessons_PlayLine(13, 2);
+        Lessons_PlayLine(LESSONLINES_SEVERAL, LESSONLINES_NUM_SEVERAL);
         break;
-    case 12:
-        if (gLessonNum == 10) {
+    case LESSONSTEP_TRY_PASSED:
+        if (gCurrentLesson == LESSON_POWER_BOOST) {
             Lessons_HighlightHudItem(2, 1);
         }
         Lessons_NextLesson();
-        if (gLessonNum == 12) {
-            gLessonStep = 19;
-        } else if (gLessonNum == 8) {
-            gLessonStep = 19;
+        if (gCurrentLesson == LESSON_ALL_DONE) {
+            gLessonStep = LESSONSTEP_BREAK;
+        } else if (gCurrentLesson == LESSON_HOOK) {
+            gLessonStep = LESSONSTEP_BREAK;
         } else {
-            gLessonNextStep = 15;
+            gLessonNextStep = LESSONSTEP_NEXT_LESSON;
             Gaud_StopComment();
-            gLessonWaitingForLine = 0;
+            gbLessonWaitingForLine = 0;
             gLessonStep = gLessonNextStep;
-            if (gLessonNextStep == 15) {
+            if (gLessonNextStep == LESSONSTEP_NEXT_LESSON) {
                 GM_EndOfGolferTurn(0);
-                gLessonStep = 3;
+                gLessonStep = LESSONSTEP_OPENING;
             }
         }
         break;
-    case 15:
+    case LESSONSTEP_NEXT_LESSON:
         GM_EndOfGolferTurn(0);
-        gLessonStep = 3;
+        gLessonStep = LESSONSTEP_OPENING;
         break;
-    case 16:
+    case LESSONSTEP_DEMO_DONE:
         GM_EndOfGolferTurn(0);
-        gLessonStep = 6;
+        gLessonStep = LESSONSTEP_START_TRY;
         break;
-    case 14:
-        gLessonNextStep = 15;
-        gLessonStep = 1;
+    case LESSONSTEP_CONTINUE:
+        gLessonNextStep = LESSONSTEP_NEXT_LESSON;
+        gLessonStep = LESSONSTEP_WAIT_FOR_LINE;
         break;
-    case 13:
+    case LESSONSTEP_QUIT:
         gSession.bEndLoop = 1;
-        EVENT_Trigger(0, 5, 0, -1);
+        EVENT_Trigger(0, kEventID_EndGame, 0, -1);
         break;
-    case 17:
-        if (gLessonContinueChosen) {
+    case LESSONSTEP_ASK_CONTINUE:
+        if (gbLessonContinueChosen) {
             gLessonStep = gLessonNextStep;
-        } else if (gLessonQuitChosen) {
-            gLessonStep = 13;
+        } else if (gbLessonQuitChosen) {
+            gLessonStep = LESSONSTEP_QUIT;
         }
         // falls through
-    case 19:
+    case LESSONSTEP_BREAK:
         if (CameraController_IsFadeOutDone(
                 ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]))) {
             nView = gPlayers[0].viewControllerID[0];
             CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_TUTORIAL_WAIT, 0,
                                            nView);
-            if (gLessonNum == 12) {
-                gLessonNextStep = 13;
-                gLessonStep = 1;
-                gLessonWaitingForLine = 1;
+            if (gCurrentLesson == LESSON_ALL_DONE) {
+                gLessonNextStep = LESSONSTEP_QUIT;
+                gLessonStep = LESSONSTEP_WAIT_FOR_LINE;
+                gbLessonWaitingForLine = 1;
                 break;
             }
-            // Profile 0 gets its first TOUR card level (lesson 12, the end, has left above).
+            // The lessons up to the putt earn profile 0 its first TOUR card level.
             if (gpSaveData->nTourCardLevel < 1) {
                 gpSaveData->nTourCardLevel = 1;
             }
-            gLessonNextStep = 14;
+            gLessonNextStep = LESSONSTEP_CONTINUE;
             Lessons_AskContinue();
-            gLessonContinueChosen = 0;
-            gLessonQuitChosen = 0;
-            gLessonStep = 17;
+            gbLessonContinueChosen = 0;
+            gbLessonQuitChosen = 0;
+            gLessonStep = LESSONSTEP_ASK_CONTINUE;
         }
         break;
     }
 }
 
-// Whether the ball's flight gets its camera (CAMMODE_BALL_FLIGHT, STATEFUNC_SimulateInit): not during the
-// demonstration (step 5) of the tee-shot lessons 1, 8, 9 and 10, which is cut short at event 28
-// (Lessons_OnEvent); always otherwise.
+// Whether the ball's flight gets its camera (CAMMODE_BALL_FLIGHT, STATEFUNC_SimulateInit): not in the
+// demonstrations from the tee, which are cut short at event 28 (Lessons_OnEvent).
 u8 Lessons_AllowFlightCamera(void) {
-    if (GM_GetModeType() == GM_Lessons_mode && gLessonStep == 5 &&
-        (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == 8 || gLessonNum == 9)) {
+    if (GM_GetModeType() == GM_Lessons_mode && gLessonStep == LESSONSTEP_DEMO &&
+        (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_POWER_BOOST ||
+         gCurrentLesson == LESSON_HOOK || gCurrentLesson == LESSON_SLICE)) {
         return 0;
     }
     return 1;
 }
 
-// Judges the shot when it ends. The demonstration's shot (step 5) only plays its closing line and
-// goes to step 16. A try: lessons 1 and 10 want a length of 260 (else short), lesson 1 the fairway
-// (else a fault), lesson 10 a power boost (else missed and a fault); lesson 8 wants a hook-slice of
-// at least 0.01 and lesson 9 of at most -0.01; lessons 2..5 the green or the cup, lesson 7 the cup,
-// lesson 11 spin (else missed) and the green or the cup (else a fault). Two failings or more go to
-// step 11, a short shot to 9, a miss to 8, a fault to 10, each with crowd reaction sound 5 and one
-// more failed try; a pass goes to step 12 (crowd reaction sound 3 after lessons 7 and 11, else 1).
-// Lesson 6 is never tested, so its every try passes.
+// The shot is over. The demonstration's only gets its closing line. A try is judged by what its lesson asks
+// for, the chip's by nothing, so it always passes: a length of 260 (else short), the right lie, curve,
+// power boost or spin (else missed, or a fault). With more than one of the three it is
+// LESSONSTEP_TRY_SEVERAL.
 static void Lessons_JudgeShot(void) {
     u8 bShort = 0;
     u8 bMissed = 0;
@@ -925,17 +939,17 @@ static void Lessons_JudgeShot(void) {
     f32 fLength;
     int nLesson;
     int nLie;
-    if (gLessonStep == 5) {
+    if (gLessonStep == LESSONSTEP_DEMO) {
         Gaud_InitCrowdReactionSound(1, 1);
-        Lessons_PlayLine(2, 1);
-        gLessonStep = 16;
+        Lessons_PlayLine(LESSONLINES_AFTER_DEMO, 1);
+        gLessonStep = LESSONSTEP_DEMO_DONE;
         return;
     }
     fLength = GameAnalysis_GetCurrentBallFlightDistance(0);
-    nLesson = gLessonNum;
+    nLesson = gCurrentLesson;
     nLie = gPlayers[0].ball.nLie;
     switch (nLesson) {
-    case 1:
+    case LESSON_TEE_SHOT:
         if (fLength < 260.0f) {
             bShort = 1;
         }
@@ -943,22 +957,22 @@ static void Lessons_JudgeShot(void) {
             bFault = 1;
         }
         break;
-    case 8:
+    case LESSON_HOOK:
         if (gLessonHookSlice < 0.01f) {
             bMissed = 1;
         }
         break;
-    case 9:
+    case LESSON_SLICE:
         if (gLessonHookSlice > -0.01f) {
             bMissed = 1;
         }
         break;
-    case 2:
+    case LESSON_PITCH:
         if (nLie != LIE_GREEN_e && nLie != 12) {
             bMissed = 1;
         }
         break;
-    case 5:
+    case LESSON_SHORT_SWING:
         if (nLie != LIE_GREEN_e && nLie != 12) {
             bMissed = 1;
         }
@@ -968,23 +982,23 @@ static void Lessons_JudgeShot(void) {
             bMissed = 1;
         }
         break;
-    case 3:
+    case LESSON_FLOP:
         if (nLie != LIE_GREEN_e && nLie != 12) {
             bMissed = 1;
         }
         break;
-    case 4:
+    case LESSON_PUNCH:
         if (nLie != LIE_GREEN_e && nLie != 12) {
             bMissed = 1;
         }
         break;
-    case 7:
+    case LESSON_PUTT:
         if (nLie != 12) {
             bMissed = 1;
         }
         break;
-    case 10:
-        if (!gLessonBoostUsed) {
+    case LESSON_POWER_BOOST:
+        if (!gbLessonBoostUsed) {
             bMissed = 1;
             bFault = 1;
         }
@@ -992,8 +1006,8 @@ static void Lessons_JudgeShot(void) {
             bShort = 1;
         }
         break;
-    case 11:
-        if (!gLessonSpinUsed) {
+    case LESSON_SPIN:
+        if (!gbLessonSpinUsed) {
             bMissed = 1;
         }
         if (nLie != LIE_GREEN_e && nLie != 12) {
@@ -1002,24 +1016,24 @@ static void Lessons_JudgeShot(void) {
         break;
     }
     if ((bShort & bMissed) || (bShort & bFault) || (bMissed & bFault)) {
-        gLessonStep = 11;
+        gLessonStep = LESSONSTEP_TRY_SEVERAL;
         Gaud_InitCrowdReactionSound(5, 1);
         gLessonFailedTries++;
     } else if (bShort) {
-        gLessonStep = 9;
+        gLessonStep = LESSONSTEP_TRY_SHORT;
         Gaud_InitCrowdReactionSound(5, 1);
         gLessonFailedTries++;
     } else if (bMissed) {
-        gLessonStep = 8;
+        gLessonStep = LESSONSTEP_TRY_MISSED;
         Gaud_InitCrowdReactionSound(5, 1);
         gLessonFailedTries++;
     } else if (bFault) {
-        gLessonStep = 10;
+        gLessonStep = LESSONSTEP_TRY_FAULT;
         Gaud_InitCrowdReactionSound(5, 1);
         gLessonFailedTries++;
     } else {
-        gLessonStep = 12;
-        if (nLesson == 7 || nLesson == 11) {
+        gLessonStep = LESSONSTEP_TRY_PASSED;
+        if (nLesson == LESSON_PUTT || nLesson == LESSON_SPIN) {
             Gaud_InitCrowdReactionSound(3, 1);
         } else {
             Gaud_InitCrowdReactionSound(1, 1);
@@ -1028,20 +1042,19 @@ static void Lessons_JudgeShot(void) {
 }
 
 // Asked first by event.c's handlers with their event number; nonzero blocks the event's usual work
-// (0 outside mode 11). Event 10 picks the crowd reaction sound (2 in the tee-shot lessons 1, 8, 9
-// and 10 outside the demonstration, else 0); 29 clears gLessonSwingCommitted; 28 ends the
-// demonstration of a tee-shot lesson (its closing line, step 16); 32 and 34 end the shot, which is
-// judged (Lessons_JudgeShot); 46 (spin) and 45 (a power boost tap) are noted for lessons 11 and 10.
-// Blocked: events 28 (in that case), 32, 34, 45, 46, 4, and 0, 1, 3, 6, 7, 13..17, 20 and 21,
-// except 20 and 21 in lessons 6 and 7.
+// (0 in other modes). Event 10 picks the crowd reaction sound (2 for a try from the tee, else 0); 29, the
+// first bounce, ends the spin hints; 28, the top of the arc, ends a demonstration from the tee; 32 and 34
+// end the shot, which is judged (Lessons_JudgeShot); 46 (spin) and 45 (a power boost tap) are noted for the
+// lessons about them. Events 20 and 21 are blocked except in the chip and putting lessons.
 u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     if (!Lessons_IsRunning()) {
         return 0;
     }
     if (nEvent == 10) {
-        if (gLessonStep == 5) {
+        if (gLessonStep == LESSONSTEP_DEMO) {
             Gaud_InitCrowdReactionSound(0, 0);
-        } else if (gLessonNum == 1 || gLessonNum == 8 || gLessonNum == 9 || gLessonNum == 10) {
+        } else if (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_HOOK ||
+                   gCurrentLesson == LESSON_SLICE || gCurrentLesson == LESSON_POWER_BOOST) {
             Gaud_InitCrowdReactionSound(2, 0);
         } else {
             Gaud_InitCrowdReactionSound(0, 0);
@@ -1049,13 +1062,14 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
         return 0;
     }
     if (nEvent == 29) {
-        gLessonSwingCommitted = 0;
+        gbLessonShowSpinHint = 0;
         return 0;
     }
-    if (nEvent == 28 && gLessonStep == 5 &&
-        (gLessonNum == 1 || gLessonNum == 10 || gLessonNum == 8 || gLessonNum == 9)) {
-        Lessons_PlayLine(2, 1);
-        gLessonStep = 16;
+    if (nEvent == 28 && gLessonStep == LESSONSTEP_DEMO &&
+        (gCurrentLesson == LESSON_TEE_SHOT || gCurrentLesson == LESSON_POWER_BOOST ||
+         gCurrentLesson == LESSON_HOOK || gCurrentLesson == LESSON_SLICE)) {
+        Lessons_PlayLine(LESSONLINES_AFTER_DEMO, 1);
+        gLessonStep = LESSONSTEP_DEMO_DONE;
         return 1;
     }
     if (nEvent == 4) {
@@ -1066,17 +1080,17 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
         return 1;
     }
     if (nEvent == 46) {
-        gLessonSpinUsed = 1;
+        gbLessonSpinUsed = 1;
         return 1;
     }
     if (nEvent == 45) {
-        gLessonBoostUsed = 1;
+        gbLessonBoostUsed = 1;
         return 1;
     }
-    if (gLessonNum == 7 && (nEvent == 20 || nEvent == 21)) {
+    if (gCurrentLesson == LESSON_PUTT && (nEvent == 20 || nEvent == 21)) {
         return 0;
     }
-    if (gLessonNum == 6 && (nEvent == 20 || nEvent == 21)) {
+    if (gCurrentLesson == LESSON_CHIP && (nEvent == 20 || nEvent == 21)) {
         return 0;
     }
     if (nEvent == 13 || nEvent == 14 || nEvent == 15 || nEvent == 16 || nEvent == 17 || nEvent == 20 ||
@@ -1086,18 +1100,18 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     return 0;
 }
 
-// The hole is over (pfnHoleFinished) once the lessons are done (lesson 12) and the closing camera
-// (step 19) has finished. nPlayer and bCheck are unused.
+// The hole is over (pfnHoleFinished) once the lessons are done and LESSONSTEP_BREAK is past. nPlayer and
+// bCheck are unused.
 static u8 Lessons_HoleFinished(int nPlayer, u8 bCheck) {
-    if (gLessonNum == 12 && gLessonStep != 19) {
+    if (gCurrentLesson == LESSON_ALL_DONE && gLessonStep != LESSONSTEP_BREAK) {
         return 1;
     }
     return 0;
 }
 
-// The game is over (pfnGameFinished) once the lessons are done (lesson 12).
+// The game is over (pfnGameFinished) once the lessons are done. bCheck is unused.
 static u8 Lessons_GameFinished(u8 bCheck) {
-    return gLessonNum == 12;
+    return gCurrentLesson == LESSON_ALL_DONE;
 }
 
 // Game finished (pfnEndGame): one more game won in the EA Sports Bio.
@@ -1105,37 +1119,36 @@ static void Lessons_EndGame(void) {
     EASBio_IncrementGamesWon(1);
 }
 
-// The player chose to stop after lesson 7 (UI command GM_vLessonsQuit): step 17 goes on to quitting.
-// The crowd sound ends.
+// The player chose to stop after the putting lesson (UI command GM_vLessonsQuit). The crowd sound ends.
 void Lessons_ChooseQuit(void) {
-    gLessonQuitChosen = 1;
+    gbLessonQuitChosen = 1;
     Gaud_ExitCrowdReactionSound();
 }
 
-// The player chose to go on after lesson 7 (UI command GM_vLessonsContinue): step 17 goes on to lesson 8.
-// The crowd sound ends.
+// The player chose to go on after the putting lesson (UI command GM_vLessonsContinue). The crowd sound ends.
 void Lessons_ChooseContinue(void) {
-    gLessonContinueChosen = 1;
+    gbLessonContinueChosen = 1;
     Gaud_ExitCrowdReactionSound();
 }
 
-// A CPU player in a lesson is always lucky, except in lessons 5, 8, 9 and 11; in lesson 7 only while
-// player 0 is the CPU.
+// A CPU player in a lesson is always lucky, except in the short swing, hook, slice and spin lessons; in the
+// putting lesson only while player 0 is the CPU.
 u8 Lessons_IsLucky(int nPlayer) {
-    if (gLessonNum == 7 && gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
+    if (gCurrentLesson == LESSON_PUTT && gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         return 0;
     }
-    if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 5 && gLessonNum != 11 && gLessonNum != 8 &&
-        gLessonNum != 9 && gPlayers[nPlayer].Controller == PLR_CONTROLLER_AI_e) {
+    if (GM_GetModeType() == GM_Lessons_mode && gCurrentLesson != LESSON_SHORT_SWING &&
+        gCurrentLesson != LESSON_SPIN && gCurrentLesson != LESSON_HOOK &&
+        gCurrentLesson != LESSON_SLICE && gPlayers[nPlayer].Controller == PLR_CONTROLLER_AI_e) {
         return 1;
     }
     return 0;
 }
 
-// Whether a CPU's shot may get spin from its aim error (AIBrain_ScrewItUp): in mode 11 only in lesson
-// 11 (the spin lesson); always outside it.
+// Whether a CPU's shot may get spin from its aim error (AIBrain_ScrewItUp): in the lessons only in the spin
+// lesson; always in other modes.
 u8 Lessons_AllowCPUSpin(void) {
-    if (GM_GetModeType() == GM_Lessons_mode && gLessonNum != 11) {
+    if (GM_GetModeType() == GM_Lessons_mode && gCurrentLesson != LESSON_SPIN) {
         return 0;
     }
     return 1;
@@ -1147,7 +1160,7 @@ u8 Lessons_IsLessonAnim(char* szName) {
     if (szName == 0) {
         return 0;
     }
-    for (i = 0; i < 12; i++) {
+    for (i = 0; i < LESSON_ALL_DONE; i++) {
         if (strcmp(gLessonTryAnims[i], szName) == 0 || strcmp(gLessonDemoAnims[i], szName) == 0) {
             return 1;
         }
@@ -1155,10 +1168,10 @@ u8 Lessons_IsLessonAnim(char* szName) {
     return 0;
 }
 
-// The pause menu closed during a lesson (GUI_PauseMenuClosed): the next update sends front-end
-// message 39.
+// The pause menu closed during a lesson (GUI_PauseMenuClosed): the next update tells the
+// front end (GAMEMSG_PAUSE_MENU_CLOSED).
 void Lessons_PauseMenuClosed(void) {
-    gLessonPauseClosed = 1;
+    gbLessonPauseMenuClosed = 1;
 }
 
 // The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup
@@ -1169,27 +1182,23 @@ void Lessons_StartFromMenu(void) {
     gPlayers[0].Controller = PLR_CONTROLLER_1a_e;
 }
 
-// Front-end message 43: which swing hint phase shows: 0 none, 1 the backswing, 2 the downswing, 3
-// the spin of lesson 11.
+// Tells the front end which part of the swing the hints are for (a LessonHintPhase).
 static void Lessons_SetHintPhase(int nPhase) {
     GameMsg_SendInt(GAMEMSG_LESSON_HINT_PHASE, nPhase);
 }
 
-// Front-end message 15: the swing hint shown (bShow 1) with its value (gLessonBackswingHint or
-// gLessonDownswingHint; 0 in the demonstration's other swing states) or hidden (0, 0).
+// Shows swing hint nHint (a LessonSwingHint), or hides the hint.
 static void Lessons_ShowSwingHint(u8 bShow, int nHint) {
     GameMsg_Send2Ints(GAMEMSG_LESSON_SWING_HINT, bShow, nHint);
 }
 
-// Front-end message 40, sent after lesson 7: the question whether to go on, answered by
-// Lessons_ChooseContinue or Lessons_ChooseQuit.
+// Asks, after the putting lesson, whether to go on: answered by Lessons_ChooseContinue or Lessons_ChooseQuit.
 static void Lessons_AskContinue(void) {
     GameMsg_Send(GAMEMSG_LESSON_ASK_CONTINUE);
 }
 
-// Front-end message 38: HUD item nItem (0..8) highlighted (bOn 1) or not. The lessons use item 0
-// (lesson 10), 2 (lessons 10 and 11), 4..7 (the four hints of lessons 6 and 7; 5 in lesson 8, 4 in
-// lesson 9) and 8 (lesson 2).
+// HUD item nItem highlighted (bOn 1) or not. The lessons use item 0 (power boost), 2 (spin), 4..7 (the four
+// of the chip and putting lessons; 5 alone for the hook, 4 alone for the slice) and 8 (the pitch).
 static void Lessons_HighlightHudItem(int nItem, int bOn) {
     GameMsg_Send2Ints(GAMEMSG_LESSON_HIGHLIGHT, nItem, bOn);
 }

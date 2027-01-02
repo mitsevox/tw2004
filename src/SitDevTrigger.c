@@ -152,14 +152,15 @@ static u8 SitDev_InvokeAction(Action* a, int PlayerID, u8 situation) {
 }
 
 // Whether an action is held back. Script files 21 and 22 never run in a round of picked holes (custom,
-// Random 18, Dream 18 or regional), and in a Play Now challenge only file 22 does, for a tee shot.
+// Random 18, Dream 18 or a compilation course), and in a Play Now challenge only file 22 does, for a
+// tee shot.
 // Nothing but file 2 runs for the shot's prediction, or soon after the hit, while a GameBreaker is up.
 // Commentary is off in replays, speed golf, target games and lessons.
 static u8 SitDev_SuppressAction(Action* a, int iFileIndex, int PlayerID, u8 situation) {
     int nMode = GM_GetModeType();
 
     if (iFileIndex == 22 || iFileIndex == 21) {
-        if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nRegionalRound) return 1;
+        if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nCompilation) return 1;
         if (PlayNow_IsChallengeRunning()) {
             if (iFileIndex == 21) return 1;
             if (iFileIndex == 22 && gPlayers[PlayerID].ball.nLie != LIE_TEE_e) return 1;
