@@ -985,7 +985,7 @@ config.libs = [
             Object(Matching, "GoCamCont.c"),
             Object(Matching, "skalib.c"),
             Object(Matching, "GoStaticCam.c"),
-            Object(Matching, "target.c"),
+            Object(Matching, "Target.c"),
             Object(Matching, "emotion.c"),
             Object(Matching, "Replay.c"),
             Object(Matching, "gomainloop.c"),
