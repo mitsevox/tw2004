@@ -527,8 +527,10 @@ typedef struct CameraScriptSettings_t {
     f32  vLookAt[4];            // 0x20  where the current shot's camera looks (CamScript_GetLookAtPoint)
     f32  vNextLookAt[4];        // 0x30  where the next shot's looks
     f32  vFadeColor[4];         // 0x40  the screen fade's color, its alpha [3] the most it reaches
-    f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land (the aim, at
-                                //       the club's full distance)
+    f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land. It starts
+                                //       towards the target at the shot's reach (club, lie and power);
+                                //       CameraScript_UpdateLandingEstimate then works it out from the
+                                //       ball
     f32  vCamMove[4];           // 0x60  CamScript_RunScript: how far the camera moved this frame (0 when
                                 //       CameraScript_SnapToScript holds)
     f32  vLastBallPos[4];       // 0x70  the ball's position as CamScript_RunScript last kept it
@@ -843,8 +845,9 @@ typedef struct sCameraTuningVars {
                                 //        product of its level direction to the ball with the camera's
                                 //        is below this
     f32  fUnread1;              // 0x0F8  never read
-    f32  fDefaultSwingCamMinDot; // 0x0FC  CameraScript_IsDefaultSwingCam: the least dot product of the
-                                //        camera's and the aim's level directions from the ball
+    f32  fDefaultSwingCamMinDot; // 0x0FC  CameraScript_IsDefaultSwingCam: the dot product of the level
+                                //        directions from the camera to the ball's spot and from there
+                                //        to the aim must be above this
     f32  fFairwayCamMoveDist;   // 0x100  the fairway camera (CamScript_UpdateFairwayCam) moves on only
                                 //        from this level distance to the spot by the ball ...
     f32  fFairwayCamMinTime;    // 0x104  ... after this long on the camera ...
@@ -1252,11 +1255,11 @@ u8     CamScript_DoesScriptTrackGolfer(CameraChainLink* script);
 // vLastBallPos follows the ball).
 void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CameraChainLink* script,
                                         int ePlayerID, f32* position, u8 set);
-// Whether camera offsets are mirrored: for a left-handed golfer outside the front end.
-u8     CameraScript_FlipCameraForLefty(int ePlayerID, CameraChainLink* pCameraScript);
 
 // ---- the camera scripts (GoCamScripts.c) ----------------------------------------
 
+// Whether camera offsets are mirrored: for a left-handed golfer outside the front end.
+u8       CameraScript_FlipCameraForLefty(int ePlayerID, CameraChainLink* pCameraScript);
 f32      CamScript_GetBallToPinPercent(int ePlayerID, CameraScriptSettings_t* settings);
 // cameraOrigin and lookAt are the camera's position and the point it looks at, moved in place. For
 // CamScript_RunFlybyCamera lookAt holds the camera's look angles instead.

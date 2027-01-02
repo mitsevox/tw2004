@@ -305,6 +305,9 @@ TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, 
 // Target.c: placing the ball
 u8   PlaceBall_CheckInBounds(f32* vec);             // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
+
+// GoCamScripts.c: the height of the ground a camera (or a target) would stand on at pos, and its surface
+// in pMaterialInfo unless that is NULL; TER_NO_GROUND with no ground there
 f32  CamScript_GuessBestPlayableHeight(f32* pos, const TGD_MaterialInfo** pMaterialInfo);
 
 // TerrainGround.c: the ground under a quad or a point

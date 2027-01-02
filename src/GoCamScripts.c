@@ -44,7 +44,7 @@ static void CamScript_ArcCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
 static void CamScript_CircleCameras(int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep);
 static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* lookAt, f32* position,
-                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep);
+                                     CameraScriptSettings_t* settings, f32* origPosition, f32 timeStep);
 static void CameraScript_GoToNewScript(CameraScriptSettings_t* settings, CameraChainLink* newLink,
                                        int ePlayerID, f32* cameraOrigin, f32* lookAt,
                                        CameraChainLink* linkStorage);
@@ -1310,7 +1310,7 @@ static void CamScript_PickArcDirection(CameraScriptSettings_t* settings, f32* lo
 // (CameraScript_FlipCameraForLefty). The shoulder shake of the last frame is taken off first, and this
 // frame's added last.
 static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* lookAt, f32* position,
-                                     CameraScriptSettings_t* settings, f32* origPos, f32 timeStep) {
+                                     CameraScriptSettings_t* settings, f32* origPosition, f32 timeStep) {
     f32 ballPosition[4];
     f32 camToDest[4];
     f32 leftFootPos[4];
@@ -1356,7 +1356,7 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, link->fLookSideOffset);
             settings->fLagAngle = gpCamTuning->fBallLagAngle;
         } else {
-            CameraScript_LagBallFlight(ePlayerID, lookAt, position, link, settings, origPos, timeStep);
+            CameraScript_LagBallFlight(ePlayerID, lookAt, position, link, settings, origPosition, timeStep);
         }
         break;
     case CAMPOINT_BALL_AHEAD:
@@ -1889,7 +1889,8 @@ void CameraScript_RecordCurrentCam(CameraChainLink* link, f32* origin, f32* look
 // in flight it is where a straight line from it (from further along its velocity while it climbs), bent
 // down by its height, meets the ground, brought back to the shot's reach (club, lie and power) when more
 // than 50 past it. For a ball in any other state it is a little way along its velocity, on the ground.
-// Where there is no ground the estimate stays as it was.
+// When the brought-back spot has no ground, the place the line met the ground is kept. Where no ground is
+// found at all the estimate stays as it was.
 void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int ePlayerID) {
     f32 estimatedCollision[4];
     f32 surfaceNormal[4];
