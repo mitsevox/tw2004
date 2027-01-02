@@ -521,17 +521,17 @@ static void EVENT_PlayerEmotionUpdated(int nPlayer, int nEvent, void* pData, int
         if (nEmotionType == EMOTION_GOOD) {
             switch (nEmotionStrength) {
             case EMOTIONSTRENGTH_LOWEST:
-                Ter_StartCrowdAnimation(0.3f, 3.0f, 0.0f);
+                Ter_StartCrowdCheerAnimation(0.3f, 3.0f, 0.0f);
                 break;
             case EMOTIONSTRENGTH_LOW:
-                Ter_StartCrowdAnimation(0.5f, 6.0f, 0.0f);
+                Ter_StartCrowdCheerAnimation(0.5f, 6.0f, 0.0f);
                 break;
             case EMOTIONSTRENGTH_HIGH:
-                Ter_StartCrowdAnimation(0.8f, 8.0f, 0.0f);
+                Ter_StartCrowdCheerAnimation(0.8f, 8.0f, 0.0f);
                 break;
             case EMOTIONSTRENGTH_HIGHEST:
             default:
-                Ter_StartCrowdAnimation(1.0f, 10.0f, 0.0f);
+                Ter_StartCrowdCheerAnimation(1.0f, 10.0f, 0.0f);
                 break;
             }
         }
@@ -552,9 +552,9 @@ static void EVENT_SpinWindowFinished(int nPlayer, int nEvent, void* pData, int n
 }
 
 // Event 44 (Swing.c: the backswing starts): the crowd stops animating and its objects go back to
-// rest (Ter_StopCrowdAnimation).
+// rest (Ter_StopCrowdCheerAnimation).
 static void EVENT_BeganBackswing(int nPlayer, int nEvent, void* pData, int nArg) {
-    Ter_StopCrowdAnimation(0);
+    Ter_StopCrowdCheerAnimation(0);
 }
 
 // Event 46 (Swing.c: spin is added while the ball flies): Gaud_Spina, then the lessons are told
@@ -829,10 +829,11 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 // EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1):
 // CAMEVENT_COLLISION for the player's view, Gaud_BallBounce, the surface's collision effect
 // (PsBallFx_BallCollision), the golfer's emotion; on an object that object's nTargetPose
-// (Ter_SetObjectHit) and Player.hitObstacle set; on the flagstick Player.hitFlag set and Gaud_BallHitPole;
-// a commentary situation event for a tree, one for an object or a tree, one for the flagstick; then the
-// game mode's landing hook (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object
-// aborts the simulation (AIBrain_HandleCollision).
+// (Ter_UpdateObjectRenderStateForCollision) and Player.hitObstacle set; on the flagstick
+// Player.hitFlag set and Gaud_BallHitPole; a commentary situation event for a tree, one for an
+// object or a tree, one for the flagstick; then the game mode's landing hook
+// (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
+// (AIBrain_HandleCollision).
 static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
@@ -842,7 +843,7 @@ static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
         PsBallFx_BallCollision(pData, nPlayer);
         Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_COLLISION);
         if (nEvent == 36 && gPlayers[nPlayer].ball.pHitObject != NULL) {
-            Ter_SetObjectHit(gPlayers[nPlayer].ball.pHitObject->nPatch,
+            Ter_UpdateObjectRenderStateForCollision(gPlayers[nPlayer].ball.pHitObject->nPatch,
                         gPlayers[nPlayer].ball.pHitObject->nObjList);
         }
         if (nEvent == 38) {

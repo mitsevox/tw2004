@@ -173,7 +173,7 @@ void REPLAY_Restore(int nPlayer) {
         gNumEventWonMessages = gpReplayBuffer->nNumEventWonMessages;
         gNumLadderMessages = gpReplayBuffer->nNumLadderMessages;
         gPlayers[nPlayer].tcsInitialized = 0;
-        Ter_StopCrowdAnimation(1);
+        Ter_StopCrowdCheerAnimation(1);
     }
 }
 

@@ -9,7 +9,7 @@
 #define ANIMAL_MIN_SPIN_SPEED (72.0f / 180.0f * PI)
 
 // The pose changes from standing to moving and back, by way of poses 1 and 2.
-static TerPoseStep gAnimalPoseSteps[6] = {
+static Ter_AnimationTransitionDesc gAnimalPoseSteps[6] = {
     { ANIMAL_POSE_STANDING, ANIMAL_POSE_MOVING, 1, 0.5f, 0.0f },
     { 1, ANIMAL_POSE_MOVING, 2, 1.0f, 0.0f },
     { 2, ANIMAL_POSE_MOVING, ANIMAL_POSE_MOVING, 1.0f, 0.5f },

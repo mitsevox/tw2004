@@ -47,9 +47,9 @@ typedef enum DynObjValue {
 typedef enum DynObjType {
     DYNOBJ_TYPE_BASE = 0,       // the base type, with no behavior of its own (GoDynObjBase.c)
     DYNOBJ_TYPE_TURNING = 2,    // it turns at a steady speed (GoDynObjBase.c)
-    DYNOBJ_TYPE_TEE = 5,        // a tee's position, for Ter_TeeLoadCallback
+    DYNOBJ_TYPE_TEE = 5,        // a tee's position, for Ter_ParseTeeActor
     DYNOBJ_TYPE_PIN = 6,        // a pin position: Kernel_DownloadActors hands the actor to
-                                // Ter_PinLoadCallback, which always answers 0, so no object of
+                                // Ter_ParseCupActor, which always answers 0, so no object of
                                 // this type is made
     DYNOBJ_TYPE_EMITTER = 7,    // a particle emitter, for FstPart_StartActorEmitter
     DYNOBJ_TYPE_IGNORED = 8,    // freed as it arrives, with nothing read but its type
@@ -207,8 +207,9 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
                                     // }   A child mesh is drawn too
 #define UOBJMESH_F2_LIT        0x04 // lit by the light set (Object_Render)
-// The next three are a course object's (GoTerrain.c).
+// The next four are a course object's or the panorama's (GoTerrain.c).
 #define UOBJMESH_F2_NOT_IN_SPLIT_SCREEN 0x08
+#define UOBJMESH_F2_NO_FOG     0x20 // the panorama's
 #define UOBJMESH_F2_ONE_LOD    0x40 // it has one level of detail
 #define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view, and only up to
                                     // Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
@@ -218,6 +219,9 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F3_CROWD_KIND0 0x04
 #define UOBJMESH_F3_CROWD_KIND1 0x10
 #define UOBJMESH_F3_CROWD_KIND2 0x20
+// The same byte, for a UOBJMESH_F0_ANIMATED course object (GoTerrain.c Ter_AnimateObjects).
+#define UOBJMESH_F3_MOVES_WHEN_HIT 0x01 // without UOBJMESH_F0_POSES: still until the ball hits it
+#define UOBJMESH_F3_TWO_POSES   0x40    // with UOBJMESH_F0_POSES: it has two poses, not four
 
 #define UOBJ_NUM_ARRAY_SETS 4   // array sets in a model, and the most parts a mesh has
 

@@ -62,10 +62,10 @@ static void Kernel_DownloadActors(TStreamData* pData) {
         StaticCam_ParseStaticCameraActor(pData);
         return;
     case DYNOBJ_TYPE_TEE:
-        Ter_TeeLoadCallback(pData);
+        Ter_ParseTeeActor(pData);
         return;
     case DYNOBJ_TYPE_PIN:
-        if (!Ter_PinLoadCallback(pData)) return;
+        if (!Ter_ParseCupActor(pData)) return;
         break;
     case DYNOBJ_TYPE_EMITTER:
         FstPart_StartActorEmitter((PsEmitterRecord*)pData->pData, pData->uSize);
