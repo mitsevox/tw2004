@@ -118,7 +118,7 @@ GoShaderObject_PrelitUVAnimation_Gc.c	done	df03b4cf	claude-review
 GoShaderObject_Rain_Gc.c	done	e2ee09ab	claude-review
 GoSignature.c	done	d5de21af	claude-review
 GoStaticCam.c	done	3dfcfcd0	claude-review
-GoTerrain.c	open		
+GoTerrain.c	done	e5d86fc3	claude-review
 GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review

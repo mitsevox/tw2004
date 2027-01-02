@@ -331,7 +331,7 @@ order	area	file	task	scope	state
 324	Rendering	GoTerrain.c	chunk 2/4	GoTerrain_OrderConstants4 .. Ter_SetObjectRenderState	done
 325	Rendering	GoTerrain.c	chunk 3/4	Ter_StartCrowdCheerAnimation .. Ter_DrawGrassGroundLayer3	done
 326	Rendering	GoTerrain.c	chunk 4/4	Ter_BuildGrassPatchList .. SF_vSetSunColor	done
-327	Rendering	GoTerrain.c	whole-file review	the whole file	open
+327	Rendering	GoTerrain.c	whole-file review	the whole file	done
 328	Rendering	GoGrass.c	pass	the whole file	done
 329	Rendering	unsorted/sweep_8009B314.c	fold	prove its file and fold it in	done
 330	Rendering	unsorted/code_800080D0.c	fold	prove its file and fold it in	done
