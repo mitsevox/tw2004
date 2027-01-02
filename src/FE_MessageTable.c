@@ -1,15 +1,6 @@
-// FE_MessageTable.c: the front end's messages, the questions and orders the menu UI sends while the
-// menus run (game type 3; uiProcessInterface.c routes them to FE_RunGameMessage). FE_InitGameMessages
-// fills gFEMessageHandlers, 612 of 770 slots, with this file's handlers and those of the other
-// front-end files (Create-A-Player, the logo editor, the PGA TOUR screens, the calendar, the ladder,
-// the trophy room). This file's handlers set up the game the menus start (mode, players, golfers,
-// controllers, course, holes, tees, weather, custom rounds), work the memory card screens (card state,
-// loading and saving profiles, options and replays, profile backups), set the options (course
-// conditions, swing and putting aids, commentary, music and sounds, vibration), and read the save
-// profiles' stats and records for the menus; others run the EA Sports Bio, the Game Boy Advance link,
-// the disc swap and the Play Now groups. A handler that is empty or answers a constant is named after
-// its message number (GM_vFEMessage<N>_Empty / _Return<value>). The round's twin is GameUICommands.c
-// (IG_RunGameMessage).
+// FE_MessageTable.c: the messages the menu screens' scripts send while the front end runs: the table of
+// their handlers by number, and the handlers for the next game's set-up, the memory card, the options, the
+// players' profiles and records, the EA Sports Bio, the Game Boy Advance link and Play Now.
 
 #include "game.h"
 #include "camera.h"
@@ -31,15 +22,11 @@
 #include "game/modes/pgatour.h"
 #include "game/modes/pgatoursim.h"
 
-// This file.
-static void GetGolferName(int nGolfer, char* szName);
-static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult);
-static s32  MC_CallActionFnNumFilesOnCard(void* pArg);
-static s32  MC_CallActionFnDataCorrupt(void* pArg);
-static s32  MC_CallActionFnLoad(void* pArg);
-static s32  MC_CallActionFnSave(void* pArg);
+#define FE_NUM_MESSAGES 770
 
-// This file's message handlers.
+// The handlers by message number, NULL for a number that has none.
+MsgHandler gFEMessageHandlers[FE_NUM_MESSAGES];
+
 static void GM_vGetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMessage4_GetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vMessage6_GetMinPlayersForMode(MsgArg* pArgs, MsgArg* pResult);
@@ -53,6 +40,7 @@ static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetGolferAttribute(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetGolferName(MsgArg* pArgs, MsgArg* pResult);
+static void GetGolferName(int nGolfer, char* szName);
 static void GM_vFEMessage17_Empty(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vInitCustomRound(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetDemoSetupFlag(MsgArg* pArgs, MsgArg* pResult);
@@ -189,6 +177,7 @@ static void GM_vToggleClub(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vFEMessage305_Empty(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetWindOption(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSetVibration(MsgArg* pArgs, MsgArg* pResult);
+static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetLowRoundRecord(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetLongestDriveRecord(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetLongestPuttRecord(MsgArg* pArgs, MsgArg* pResult);
@@ -486,23 +475,18 @@ static void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vFEMessage765_Empty(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vEASBioCreate(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vEASBioGetRewardMessage(MsgArg* pArgs, MsgArg* pResult);
+static s32 MC_CallActionFnNumFilesOnCard(void* pArg);
+static s32 MC_CallActionFnDataCorrupt(void* pArg);
+static s32 MC_CallActionFnLoad(void* pArg);
+static s32 MC_CallActionFnSave(void* pArg);
 
-// The front end's message handlers by message number (FE_InitGameMessages fills 612 of the 770
-// slots; the rest stay NULL). GameUICommands.c's gIGMessageHandlers is the round's twin.
-#define FE_NUM_MESSAGES 770
-MsgHandler gFEMessageHandlers[FE_NUM_MESSAGES];
-
-// Runs front-end message nMsg: the handler in gFEMessageHandlers[nMsg] gets the message's values
-// (pArgs) and its answer (pResult). uiProcessInterface.c sends the menu UI's messages here while
-// the front end runs (game type 3). The slot is not checked: slots without a handler are NULL.
+// Runs message nMsg, which a menu screen's script sent, with the message's values (pArgs) and the place for
+// its answer (pResult).
 void FE_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult) {
     gFEMessageHandlers[nMsg](pArgs, pResult);
 }
 
-// Fills gFEMessageHandlers, the front end's messages by number (called from FE_Manager.c's
-// FE_vInitModule as the front end starts): every slot NULL, then 612 handlers of this file and the
-// other front-end files (Create-A-Player, the logo editor, the PGA TOUR screens, the calendar, the
-// ladder, the trophy room...); the rest, message 1 among them, stay NULL.
+// Fills in the table of message handlers, as the front end starts.
 void FE_InitGameMessages(void) {
     memset(gFEMessageHandlers, 0, sizeof(gFEMessageHandlers));
     gFEMessageHandlers[1] = NULL;
