@@ -1037,7 +1037,7 @@ u8 GM_CheckForBallInHole(int nPlayer) {
     return 0;
 }
 
-// Whether target.c draws the player's ball-placement target: while the golfer is placing the ball
+// Whether Target.c draws the player's ball-placement target: while the golfer is placing the ball
 // (GS_PLACE_BALL), or when the mode's pfnRenderBallTarget says so.
 u8 GM_RenderBallTarget(int nPlayer) {
     s8  nState = GOLFERSTATE_GetCurrentState(nPlayer);

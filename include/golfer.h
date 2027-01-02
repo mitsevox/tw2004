@@ -95,6 +95,10 @@ typedef enum RehearseState {
 #define BPTARGET_CAN_PLACE   0x1  // the ball can be placed at BPtargetPos (PlaceBall_ResetMomentums)
 #define BPTARGET_ON_CUP      0x2  // the target (targetPos) is on the cup (AICore_SetTarget)
 
+// Player.distanceTargetMomentum: this when the aim point was pushed as far as it goes, minus this when as
+// near. It stays so until the aim point is pushed the other way or the momentum is cleared.
+#define TARGET_MOMENTUM_AT_LIMIT 1000.0f
+
 // A player slot. The save profiles (gpSaveData) are indexed by it.
 typedef enum PlayerNumber_t {
     PLR_1_e,
@@ -383,15 +387,16 @@ typedef struct Player {
     f32  targetDistance;        // 0xA54  to the target
     f32  bounceDistance;        // 0xA58  to bouncePos
     f32  rotationTargetMomentum; // 0xA5C  turns the aim left or right, -1..1, built up while the D-pad
-                                 //        is held (target.c)
-    f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1; 1000 or -1000 when
-                                 //        it is at its limit
-    f32  distanceToPin;         // 0xA64
+                                 //        is held (Target.c)
+    f32  distanceTargetMomentum; // 0xA60  moves the aim target nearer or farther, -1..1;
+                                 //        plus or minus TARGET_MOMENTUM_AT_LIMIT at a limit
+    f32  distanceToPin;         // 0xA64  yards from where the shot starts to the pin
     s32  targetedSurfaceID;     // 0xA68  surface type under the target, -1 none, SURFACE_GREEN on
                                 //        the cup
-    f32  BPtargetPos[4];        // 0xA6C  where the ball may be placed (swing state 22)
-    // The ball placement point (swing state 22; speed golf's runner): stick inputs, -1..1, eased
-    // back to 0 by 0.05 a frame (PlaceBall_UpdateMomentums, target.c), and its heading.
+    f32  BPtargetPos[4];        // 0xA6C  the placement point: where the ball would be placed
+                                //        (GS_PLACE_BALL); speed golf: where the runner is
+    // The ball placement point (GS_PLACE_BALL; speed golf's runner): stick and D-pad inputs,
+    // -1..1, eased back to 0 by 0.05 a frame (PlaceBall_UpdateMomentums), and its heading.
     f32  BProtationTargetMomentum; // 0xA7C  turns the heading
     f32  BPXdistanceTargetMomentum; // 0xA80  moves the point sideways
     f32  BPZdistanceTargetMomentum; // 0xA84  moves it forward
@@ -446,8 +451,9 @@ typedef struct Player {
                                 //        and 8 seconds plus 3 a stroke (SpeedGolf_SetHoleTime)
     f32  fRunPace;              // 0xCB4  speed golf: raised by a button, falls every frame
     s32  nRunPaceIdleFrames;    // 0xCB8  speed golf: frames since that button was last pressed
-    f32  vMoveStep[3];          // 0xCBC  the placement point's or the runner's last step, in x and z
-                                //        (target.c): the first-person camera's step is three times its length
+    f32  vMoveStep[3];          // 0xCBC  the placement point's or the runner's last push in yards: [0]
+                                //        sideways, [2] forward (PlaceBall_UpdateMomentums); the first-person
+                                //        camera's step is three times its length
     u8   unkCC8[0xCD0 - 0xCC8];
     // Mode 12 and the target games (modes 13..17, GameMode_SkillZoneBase.c)
     s32  collisionCount;        // 0xCD0  how many surfaces this shot has scored on (modes 12, 13 and 14)
@@ -778,7 +784,8 @@ typedef enum GM_HoleResult_t {
     kGolferLosesHole = 0,
     kGolferTiesHole = 1,
     kGolferWinsHole = 2,
-    kGolferHoleResultUnknown = 3    // playing alone, the hole goes on, or the PGA TOUR, which never says
+    kGolferHoleResultUnknown = 3    // playing alone, the mode would not end the hole yet, or the
+                                    // PGA TOUR, which never says
 } GM_HoleResult_t;
 
 // GameState.nMulligans: the mode's mulligan rule (Game_GetMulliganRule; GM_PlayerTakeMulligan,
@@ -921,7 +928,7 @@ typedef struct GameState {
     void (*pfnResetShot)(int nPlayer);  // 0x22C  after a re-plan (STATEFUNC_SwingUpdate,
                                 //        STATEFUNC_GreenMorphUpdate)
     u8   (*pfnRenderBallTarget)(int nPlayer);   // 0x230  nonzero: the ball target is drawn as in
-                                //        the place-ball state (target.c, GameRound.c)
+                                //        the place-ball state (Target.c, GameRound.c)
     u8   (*pfnCheckControllerPulled)(void);    // 0x234  nonzero: an unplugged controller may be
                                 //        checked for this frame (GM_CheckControllerPulled)
     u8   (*pfnOKToShoot)(int nPlayer);  // 0x238  nonzero (the default): the pre-shot state may
@@ -1026,20 +1033,21 @@ typedef struct AITarget {
 LAYOUT_ASSERT(AITarget, 0xC);
 
 // How a player's aim marker (or, while the ball is being placed, the placement marker) is drawn:
-// the "tball" texture standing at the spot, over a shadow. Sizes are in yards. TARGET_SetupTarget
-// and PlaceBall_SetupTarget fill it, with a smaller and still marker for putts and chips.
+// the "tball" texture standing at the spot, over a shadow. Sizes are in yards. TARGET_Init,
+// TARGET_SetupTarget and PlaceBall_SetupTarget fill it; for putts and chips TARGET_SetupTarget makes the
+// marker smaller and still.
 typedef struct TargetMarker {
     f32  fBobSpeed;             // 0x00  how far the placement marker moves each frame; 0: it is still
     f32  fBob;                  // 0x04  how far it is below its top now (0..fBobRange)
     f32  fPulseStep;            // 0x08  how fast the aim marker's three copies change shades; 0: one copy
     f32  fPulse;                // 0x0C  counts down from 0.5; below 0.125 the shades change places
-    s32  nPulsePhase;           // 0x10  which copy is the bright one (0..2)
+    s32  nPulsePhase;           // 0x10  where the brightest copy is: top, middle, bottom (0..2)
     f32  fDrop;                 // 0x14  how far the marker is lowered (negative: raised)
     f32  fBobRange;             // 0x18  the bob's height; the three copies are half of it apart
     f32  fShadowSize;           // 0x1C  half the shadow's width
     f32  fShadowRaise;          // 0x20  how far the shadow is above the ground
     f32  fSize;                 // 0x24  half the marker's width
-    u8   bOnScreen;             // 0x28  the aim marker was on screen last frame
+    u8   bOnScreen;             // 0x28  the aim marker was on screen when last drawn
     u8   unk29[3];
 } TargetMarker;
 LAYOUT_ASSERT(TargetMarker, 0x2C);

@@ -304,46 +304,46 @@ int  GM_CurrentCourseTotalPar4andPar5Holes(void);
 
 // ---- the game manager ------------------------------------------------------------------------
 
-f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID); // from the ball, in yards
-f32  GameAnalysis_GetCurrentBallFlightDistance(int nPlayer); // the shot's length
-int  GameAnalysis_IsPuttFor(int nPlayer); // HoleScore.c
-u8   GameAnalysis_IsPuttForLead(int nPlayer); // gpGame->pfnIsPuttForLead: holing this ball takes the lead
-u8   GameAnalysis_IsPuttForWin(int nPlayer); // gpGame->pfnIsPuttForWin: holing this ball wins
-s32  GameAnalysis_GetCurrentEventLead(int nPlayer); // gpGame->pfnGetCurrentLead: the lead so far
-s32  GameAnalysis_GetPotentialEventLead(int nPlayer); // gpGame->pfnGetPotentialLead: the lead if this ball
-                                                      // drops
-s32  GameAnalysis_GetPotentialHoleResult(int nPlayer); // gpGame->pfnGetPotentialHoleResult: how the hole ends
-                                                       // if it drops
-int  GameAnalysis_NumBirdiesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlagged); // holes under par so
-                                                                                       // far
-int  GameAnalysis_NumEaglesSoFarThisRound(int nPlayer, u8 bCurrent, u8 bOnlyFlagged); // two under par or
-                                                                                      // better so far
-int  GameAnalysis_CurrentBirdieStreak(int nPlayer, u8 bCurrent); // the current run of holes under par
-int  GameAnalysis_CurrentEagleStreak(int nPlayer, u8 bCurrent); // the current run of holes two under par or
-                                                                // better
-u8   GameAnalysis_LastHoleWasTied(void); // nobody took anything on the last hole played
-u8   GameAnalysis_IsPredictedBallRecord(int nPlayer); // HoleScore.c
-u8   GameAnalysis_IsPredictedBallTrophy(int nPlayer); // HoleScore.c
-u32  GameAnalysis_IsShotForRecord(int nPlayer); // HoleScore.c
-u32  GameAnalysis_IsShotForTrophyBall(int nPlayer); // HoleScore.c
-int  GameAnalysis_GetPotentailRoundParScore(int nPlayer); // HoleScore.c
-f32  GameAnalysis_GetEstimatedDistanceToPin(int nPlayer); // HoleScore.c
-int  GameAnalysis_GetEstimatedLie(int nPlayer); // HoleScore.c
-f32  GameAnalysis_GetPuttBreakAngle(int nPlayer); // HoleScore.c
-int  GameAnalysis_CountTotalFairways(int nPlayer); // HoleScore.c
-int  GameAnalysis_CountStreakFairways(int nPlayer); // HoleScore.c
-int  GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged); // HoleScore.c
-int  GameAnalysis_CountStreakGIRs(int nPlayer); // HoleScore.c
-int  GameAnalysis_vGetPlayerWindDirection(int nPlayer); // HoleScore.c
-int  GameAnalysis_GetSidehillLie(int nPlayer); // HoleScore.c
-f32  GameAnalysis_GetInitialDistanceToPin(int nPlayer);
+// AnalysisUtilities.c: what a player's round and this shot come to
+extern u8  gbTestingHoleEnd;    // the mode is asked whether the hole would be over if this ball dropped
+// The next five are the defaults of gpGame's callbacks.
+u8   GameAnalysis_IsPuttForLead(int playerID);
+u8   GameAnalysis_IsPuttForWin(int playerID);
+s32  GameAnalysis_GetCurrentEventLead(int playerID);
+s32  GameAnalysis_GetPotentialEventLead(int playerID);
+s32  GameAnalysis_GetPotentialHoleResult(int playerID);              // a GM_HoleResult_t
+
+u8   GameAnalysis_IsPredictedBallRecord(int playerID);
+u8   GameAnalysis_IsPredictedBallTrophy(int playerID);
+u32  GameAnalysis_IsShotForRecord(int playerID);                     // a bit per HighScoreRecord
+u32  GameAnalysis_IsShotForTrophyBall(int playerID);                 // a bit per trophy ball
+int  GameAnalysis_GetPotentailRoundParScore(int playerID);
+f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID);  // in yards
+f32  GameAnalysis_GetInitialDistanceToPin(int playerID);             // from where the shot started
+f32  GameAnalysis_GetEstimatedDistanceToPin(int playerID);           // from Player.estimatedBall
+int  GameAnalysis_GetEstimatedLie(int playerID);                     // a SurfaceClass_t or -1
+f32  GameAnalysis_GetCurrentBallFlightDistance(int playerID);        // the shot so far, in yards
+int  GameAnalysis_NumBirdiesSoFarThisRound(int playerID, u8 includeCurrentHole, u8 onlyCompletedHoles);
+int  GameAnalysis_NumEaglesSoFarThisRound(int playerID, u8 includeCurrentHole, u8 onlyCompletedHoles);
+int  GameAnalysis_CurrentBirdieStreak(int playerID, u8 includeCurrentHole);
+int  GameAnalysis_CurrentEagleStreak(int playerID, u8 includeCurrentHole);
+f32  GameAnalysis_GetPuttBreakAngle(int PlayerID);                   // in radians
+int  GameAnalysis_IsPuttFor(int nPlayer);
+u8   GameAnalysis_LastHoleWasTied(void);
 u32  GameAnalysis_GetInitialStartingLie(int nPlayer);
 u8   GameAnalysis_CurrentShotGIR(int nPlayer, u8 bUnder, u8 bAnyLie);
 u8   GameAnalysis_GetFairwayDrive(int nPlayer);
 int  GameAnalysis_CountHoleScoresOrBetter(int nPlayer, int nToPar);
 int  GameAnalysis_CountHolesOverPar(int nPlayer);
 int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
+int  GameAnalysis_CountTotalFairways(int nPlayer);
+int  GameAnalysis_CountStreakFairways(int nPlayer);
+int  GameAnalysis_CountTotalGIRs(int nPlayer, u8 bOnlyFlagged);
+int  GameAnalysis_CountStreakGIRs(int nPlayer);
 int  GameAnalysis_CountTotalPutts(int nPlayer);
+int  GameAnalysis_vGetPlayerWindDirection(int nPlayer);
+int  GameAnalysis_GetSidehillLie(int nPlayer);
+
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
 // SitDevStateVector.c: what the game mode answers the situation scripts with
@@ -909,7 +909,6 @@ int  GM_BestBallMode_GetTeamHoleScore(int PlayerID, int holeNum);   // GameMode_
 int  GM_BestBallMode_GetTeamRelativeScore(int PlayerID, u8 bIncludeCurrentHole);
 
 // GameMode_Match.c: match play; the ladder's matches, Battle and the real-time events reuse it
-extern u8  gbTestingHoleEnd;            // the hole-finished test excuses the holed side's own players
 void GameModeMatch_SetupNextGolfer(void);
 s32  GameModeMatch_GetHonors(int ignore);
 u8   GameModeMatch_HoleFinished(int PlayerID, u8 predict);
@@ -1233,20 +1232,25 @@ int  DiscCheck_AreOptionsLoaded(void);
 int  DiscCheck_GetDisc(void);               // GAME_DISC_1 or 2: in the drive, or asked for
 DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // of the front end's disc change
 
-// target.c
-void PlaceBall_ResetPBNetwork(void);
+// Target.c
 void TARGET_Init(void);
-void TARGET_RenderMarker(int nPlayer);
-void TARGET_ResetMomentums(int nPlayer);
-void Target_RotateLeft(int nPlayer);
-void Target_RotateRight(int nPlayer);
-void Target_MoveForward(int nPlayer);
-void Target_MoveBack(int nPlayer);
-void PlaceBall_ResetMomentums(int nPlayer);
+void TARGET_RenderMarker(int PlayerID);
+void TARGET_SetupTarget(int PlayerID);
+void TARGET_ResetMomentums(int PlayerID);
+u8   TARGET_UpdateMomentums(int PlayerID);      // 1 when the aim point was turned or pushed
+void Target_RotateLeft(int PlayerID);
+void Target_RotateRight(int PlayerID);
+void Target_MoveForward(int PlayerID);
+void Target_MoveBack(int PlayerID);
+void PlaceBall_Set(int PlayerID, f32* targetPos);
+void PlaceBall_ResetMomentums(int PlayerID);
+u8   PlaceBall_UpdateMomentums(int PlayerID, f32 tappaScale);  // 0 when the placement point was stopped
 void PlaceBall_MoveForward(int nPlayer);
 void PlaceBall_MoveBack(int nPlayer);
 void PlaceBall_MoveLeft(int nPlayer);
 void PlaceBall_MoveRight(int nPlayer);
+void PlaceBall_SetupTarget(int nPlayer);
+void PlaceBall_ResetPBNetwork(void);
 void GUI_UpdateWindUIData(void);
 // weather.c
 void Weather_Init(void);

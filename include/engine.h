@@ -1775,7 +1775,7 @@ f32  FO_fGetStringSize(char* chpString_p);      // a string's width in the font 
 void FO_vAddStringToDisplayList(f32 fPositionX_p, f32 fPositionY_p, char* chpString_p);
 void FO_vAddAllToDisplayList(void);             // draws the queued strings
 void FO_PackColor(const f32* vColor, u8* pOut); // packs an RGBA color into four bytes
-void FO_vSetCurrentColorRGB(f32* pColor);                  // target.c: draw text in this colour
+void FO_vSetCurrentColorRGB(f32* pColor);                  // Target.c: draw text in this colour
 
 // The header of an 'sfn ' font stream object. A stream whose uFlags reads above 100 is stored
 // little-endian; FO_spLoadFontFromStream swaps it in place.
@@ -2123,11 +2123,6 @@ typedef void (*EventHandler)(int nPlayer, int nEvent, void* pData, int nArg);   
 void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg);
 void EVENT_InitForGame(void);
 void GUI_ClubSelected(void);
-void TARGET_SetupTarget(int nPlayer);
-u8   TARGET_UpdateMomentums(int nPlayer);       // 1 when the aim point was turned or moved
-void PlaceBall_Set(int nPlayer, f32* pPos);
-u8   PlaceBall_UpdateMomentums(int nPlayer, f32 fSpeed);   // 0 when the placement point was stopped
-void PlaceBall_SetupTarget(int nPlayer);
 
 void MC_ParkSaveImages(void);
 void Gaud_StopShotClock(void);
