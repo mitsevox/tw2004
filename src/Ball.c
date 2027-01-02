@@ -412,7 +412,7 @@ u8  gSimFullCup;                          // a sim that still gets the cup pull 
 u8  gSimulating;                          // a rehearsal: no sounds or effects
 
 static inline u8 Ball_NoGround(f32 fHeight) {
-    return fHeight < -60000.0f;
+    return fHeight < TER_MIN_GROUND_HEIGHT;
 }
 
 static inline f32 Ball_Clamp(f32 x, f32 fLo, f32 fHi) {
@@ -504,10 +504,10 @@ f32 Physics_EstimatePuttPower(f32 fDist) {
     return fPower;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 20.0,
-// 0.5, 2.0, 1.0, 0.0, 0.1 in that order right after Physics_EstimatePuttPower's constants, before the
-// functions below use them (Physics_EstimateShotPower would put -60000 and 0.375 before 0.1); its body is
-// unknown, this one only reproduces the order.
+// fake match: stands in for a function the original linker stripped. The file's pool has 20.0, 0.5, 2.0,
+// 1.0, 0.0, 0.1 in that order right after Physics_EstimatePuttPower's constants, before the functions
+// below use them (Physics_EstimateShotPower would put TER_MIN_GROUND_HEIGHT and 0.375 before 0.1); its
+// body is unknown, this one only reproduces the order.
 static f32 Ball_StrippedFn(f32 x) {
     x = (x + 2.0f) * 0.5f + 20.0f;
     if (x < 0.1f) return 1.0f;
@@ -597,7 +597,8 @@ f32 Physics_EstimateShotPower(f32 fDist, Ball* pBall, int nKind, int nClub) {
     if (pBall == NULL) return 0.0f;
     if (!Physics_GetShotTableAndSurfaceID(nKind, nClub, 0, &pRow, &nSurface)) return 1.0f;
     fBase = gSurfaceTypes[nSurface].impactV;
-    if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal) < -60000.0f ||
+    if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal)
+            < TER_MIN_GROUND_HEIGHT ||
         0.375f != pSurface->precession) {
         pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
     }
@@ -715,7 +716,8 @@ static u8 Physics_GetShotData(Ball* pBall, int nClub, int nKind, f32 fPower, f32
     f32          fSpeed, fSlope, fSide, fMax, fLaunch, fKeep, fSpin;
     int          nLie;
 
-    if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal) < -60000.0f) return 0;
+    if (Ter_GetSupportingGroundData(pBall->pCourse, pBall->vPos, &pSurface, vNormal)
+        < TER_MIN_GROUND_HEIGHT) return 0;
     if (0.375f != pSurface->precession) {
         pSurface = &gSurfaceTypes[SURFACE_FAIRWAY];
     }
@@ -1073,13 +1075,13 @@ static u8 Physics_GetSurfaceInfo(Ball* pBall, const TGD_MaterialInfo** ppSurface
     Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &gBallGroundHeight, &pSurface, vNormal,
                                &gBallGroundHeight2, &pSurface2, vNormal2);
     gBallGroundValid = 1;
-    if (gBallGroundHeight < -60000.0f) {
+    if (gBallGroundHeight < TER_MIN_GROUND_HEIGHT) {
         if (!Ball_NoGround(gBallGroundHeight2)) {
             fDrop = gBallGroundHeight2 - pBall->vPos[1];
         }
-        if (gBallGroundHeight2 < -60000.0f || fDrop > 0.028f) {
+        if (gBallGroundHeight2 < TER_MIN_GROUND_HEIGHT || fDrop > 0.028f) {
             nPlayer = Ball_Owner(pBall);
-            if (gBallGroundHeight2 < -60000.0f && pBall->fTicksWithoutGround < 2.0f
+            if (gBallGroundHeight2 < TER_MIN_GROUND_HEIGHT && pBall->fTicksWithoutGround < 2.0f
                 && !GM_IsBallOOB(nPlayer, pBall)) {
                 if (pBall->nSurface < 0 || pBall->nSurface < NUM_SURFACE_TYPES) {
                     pBall->nSurface = SURFACE_NO_GROUND;
@@ -1870,9 +1872,9 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
                                          &gBallGroundHeight2);
         }
         fGround = gBallGroundHeight;
-        if (fGround < -60000.0f) {
+        if (fGround < TER_MIN_GROUND_HEIGHT) {
             fGround = gBallGroundHeight2;
-            if (fGround < -60000.0f) {
+            if (fGround < TER_MIN_GROUND_HEIGHT) {
                 Physics_OutOfBounds(pBall, 1);
                 return;
             }
@@ -1882,7 +1884,7 @@ static void Physics_FixBallHeight(Ball* pBall, u8 bSettle, f32 fTicks) {
             return;
         }
         if (pBall->vPos[1] - fGround > 0.0466666669f) {
-            if (pBall->nSurface != SURFACE_CUP && !(gBallGroundHeight2 < -60000.0f)
+            if (pBall->nSurface != SURFACE_CUP && !(gBallGroundHeight2 < TER_MIN_GROUND_HEIGHT)
                 && gBallGroundHeight2 - pBall->vPos[1] <= 0.07f) {
                 fGround = gBallGroundHeight2;
             } else if (!bRetried) {
@@ -2258,7 +2260,7 @@ static f32 Physics_GetBallAltitude(Ball* pBall) {
     if (pBall->nState != 2) return 0.0f;
     Ter_GetEnclosingGroundData(pBall->pCourse, pBall->vPos, &fHeight, &pSurface, vNormal, &fHeight2,
                                &pSurface2, vNormal2);
-    if (fHeight < -60000.0f) {
+    if (fHeight < TER_MIN_GROUND_HEIGHT) {
         LLMath_CopyVec(PIN(pBall), vPin);
         vPin[1] += BALL_RADIUS;
         if (LLMath_DistanceBetween3(vPin, pBall->vPos) < 2.66666675f) {
@@ -2266,7 +2268,7 @@ static f32 Physics_GetBallAltitude(Ball* pBall) {
             pBall->nSurface = -1;
             return 0.0f;
         }
-        if (!(fHeight2 < -60000.0f) && fHeight2 - pBall->vPos[1] < 0.0466666669f) {
+        if (!(fHeight2 < TER_MIN_GROUND_HEIGHT) && fHeight2 - pBall->vPos[1] < 0.0466666669f) {
             pBall->vPos[1] = 0.0013888889f + (BALL_RADIUS + fHeight2);
             fHeight  = fHeight2;
             pSurface = pSurface2;
@@ -2390,9 +2392,9 @@ u8 Physics_DropBall(Ball* pBall, f32* pPos) {
     vec4flt_Copy3(pPos, v);
     v[1] += INCHES(2.0f);
     fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, v);
-    if (fGround < -60000.0f) {
+    if (fGround < TER_MIN_GROUND_HEIGHT) {
         fGround = Ter_GetHighestGroundHeight(pBall->pCourse, v);
-        if (fGround < -60000.0f) return 0;
+        if (fGround < TER_MIN_GROUND_HEIGHT) return 0;
     }
     v[1] = 0.0013888889f + (BALL_RADIUS + fGround);
     pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, v);
@@ -2417,7 +2419,7 @@ u8 Physics_SetBallPosition(Ball* pBall, f32* pPos) {
     f32 fGround;
     vec4flt_Copy3(pPos, v);
     fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, v);
-    if (fGround < -60000.0f) return 0;
+    if (fGround < TER_MIN_GROUND_HEIGHT) return 0;
     if (v[1] <= fGround) {
         v[1] = 0.0069444445f + fGround;
     }
@@ -2475,9 +2477,9 @@ u8 Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer) {
     if (pBall->pCourse == NULL) return 1;
     pBall->vPos[1] += 0.053444445f;
     fGround = Ter_GetSupportingGroundHeight(pBall->pCourse, pBall->vPos);
-    if (fGround < -60000.0f) {
+    if (fGround < TER_MIN_GROUND_HEIGHT) {
         fGround = Ter_GetHighestGroundHeight(pBall->pCourse, pBall->vPos);
-        if (fGround < -60000.0f) {
+        if (fGround < TER_MIN_GROUND_HEIGHT) {
             fGround = pBall->vPos[1];
         }
     }

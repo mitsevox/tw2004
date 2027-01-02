@@ -590,7 +590,7 @@ void CameraController_PostEvent(CameraController_t* pCameraController, int event
     }
     if (event == CAMEVENT_COLLISION) {
         if (!(Ter_GetSupportingWorldData(Ter_GetTGD(), gPlayers[ePlayerID].ball.vPos, &pSurface, vNormal)
-              < -60000.0f)
+              < TER_MIN_GROUND_HEIGHT)
             && pSurface != NULL
             && (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e)) {
             event = CAMEVENT_WATER;

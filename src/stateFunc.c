@@ -1754,7 +1754,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
         vec4flt_Copy3(pBall->vPos, vPos);
         vPos[1] += 30.0f;
         fGround = Ter_GetSupportingGroundHeight(Ter_GetTGD(), vPos);
-        if (!(fGround < -60000.0f)) {
+        if (!(fGround < TER_MIN_GROUND_HEIGHT)) {
             if (gPlayers[nPlayer].ball.vPos[1] - gRealBallRadiusInches / 36.0f < fGround) {
                 gPlayers[nPlayer].ball.vPos[1] = fGround + gRealBallRadiusInches / 36.0f;
             }

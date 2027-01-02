@@ -156,8 +156,8 @@ void GolfCamera_InitZoomToAimCamera(CameraController_t* pView, int nPlayer) {
     pSub = CameraController_GetCameraLookPoint(pView);
     LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
     Ter_GetEnclosingGroundHeight(Ter_GetTGD(), pCam, &fLow, &fHigh);
-    if (fLow < -60000.0f) {
-        if (!(fHigh < -60000.0f)) {
+    if (fLow < TER_MIN_GROUND_HEIGHT) {
+        if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
             fGround = fHigh;
         } else {
             fGround = gPlayers[nPlayer].Pos[1];
@@ -315,8 +315,8 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
     }
     if (pCourse != NULL) {
         Ter_GetEnclosingGroundHeight(pCourse, vTarget, &fLow, &fHigh);
-        if (fLow < -60000.0f) {
-            if (!(fHigh < -60000.0f)) {
+        if (fLow < TER_MIN_GROUND_HEIGHT) {
+            if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
                 pView->script.fGroundHeight = fHigh;
             }
         } else {
@@ -334,8 +334,8 @@ void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
     }
     if (pCourse != NULL) {
         Ter_GetEnclosingGroundHeight(pCourse, vAim, &fLow, &fHigh);
-        if (fLow < -60000.0f) {
-            if (!(fHigh < -60000.0f)) {
+        if (fLow < TER_MIN_GROUND_HEIGHT) {
+            if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
                 fAimY = fHigh;
             } else {
                 fAimY = gPlayers[nPlayer].Pos[1];
@@ -411,8 +411,8 @@ void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pView, int nPlayer)
         LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
         Ter_GetEnclosingGroundData(Ter_GetTGD(), pCam, &fLow, &pSurfaceLow, vNormalLow, &fHigh,
                                    &pSurfaceHigh, vNormalHigh);
-        if (fLow < -60000.0f) {
-            if (!(fHigh < -60000.0f)) {
+        if (fLow < TER_MIN_GROUND_HEIGHT) {
+            if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
                 fGround = fHigh;
                 if (pSurfaceHigh != NULL && pSurfaceHigh->lieID != SURFCLASS_GREEN_e
                     && pSurfaceHigh->lieID != SURFCLASS_FRINGE_e
@@ -768,7 +768,7 @@ void GolfCamera_ProcessPlaceBallCamera(CameraController_t* pView, int nPlayer) {
             pCam[0] = fX + gPlayers[nPlayer].BPtargetPos[0];
             pCam[2] = fZ + gPlayers[nPlayer].BPtargetPos[2];
             fGround = CamScript_GuessBestPlayableHeight(pCam, &pSurfaceAt);
-            if (fGround < -60000.0f) {
+            if (fGround < TER_MIN_GROUND_HEIGHT) {
                 fGround = gPlayers[nPlayer].BPtargetPos[1];
             }
             if (pView->script.nModeStep == 0) {
@@ -808,7 +808,7 @@ void GolfCamera_ProcessPlaceBallCamera(CameraController_t* pView, int nPlayer) {
                 }
                 fGround = pView->script.fGroundHeight;
             }
-            if (fGround < -60000.0f) {
+            if (fGround < TER_MIN_GROUND_HEIGHT) {
                 fGround = 0.0f;
             }
             if (pView->script.nModeStep != 0) {
@@ -838,7 +838,7 @@ void GolfCamera_ProcessPlaceBallCamera(CameraController_t* pView, int nPlayer) {
             pSub[0] = gPlayers[nPlayer].BPtargetPos[0];
             pSub[2] = gPlayers[nPlayer].BPtargetPos[2];
             fGround = gPlayers[nPlayer].BPtargetPos[1];
-            if (fGround < -60000.0f) {
+            if (fGround < TER_MIN_GROUND_HEIGHT) {
                 fGround = 0.0f;
             }
             if (pView->script.nModeStep != 0) {
@@ -1006,7 +1006,7 @@ void GolfCamera_ProcessSpeedGolfRunCamera(CameraController_t* pView, int nPlayer
             if (fY < pCam[1] - 5.0f) {
                 fY = pCam[1] - 5.0f;
             }
-            if (fY < -60000.0f) {
+            if (fY < TER_MIN_GROUND_HEIGHT) {
                 fY = 0.0f;
             }
             if (pView->script.nModeStep != 0) {

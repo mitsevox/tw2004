@@ -264,6 +264,7 @@ LAYOUT_ASSERT(TerBox, 0x20);
 
 #define MAX_OBJECTS 1000        // course objects a line test can mark
 #define TER_NO_GROUND -65536.125f   // the height the ground lookups return when nothing is under the point
+#define TER_MIN_GROUND_HEIGHT -60000.0f // a lookup's height below this is no ground (TER_NO_GROUND)
 
 extern TerBox   gTerCupGeometryBounds[NUM_CUP_POSITIONS];  // the 3D cup geometry of each pin position
 extern TNetwork* gTerFreeDropNetworks[MAX_FREE_DROP_NETWORKS];

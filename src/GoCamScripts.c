@@ -534,9 +534,9 @@ static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* settings, f32*
         } else {
             fGroundHeight = settings->fGroundHeight;
         }
-        if (fGroundHeight < -60000.0f) {
+        if (fGroundHeight < TER_MIN_GROUND_HEIGHT) {
             fGroundHeight = Ter_GetLowestGroundHeight(pTerrainGameData, cameraOrigin);
-            if (fGroundHeight < -60000.0f) {
+            if (fGroundHeight < TER_MIN_GROUND_HEIGHT) {
                 fGroundHeight = settings->fGroundHeight;
                 settings->bNoGround = 1;
             }
@@ -565,7 +565,8 @@ static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* settings, f32*
                 settings->fGroundHeight = fGroundHeight + maxHeightDiff;
             }
         }
-        if (settings->fGroundHeight < -60000.0f || settings->fGroundHeight < Ter_GetTGD()->fFloor) {
+        if (settings->fGroundHeight < TER_MIN_GROUND_HEIGHT
+            || settings->fGroundHeight < Ter_GetTGD()->fFloor) {
             settings->fGroundHeight = Ter_GetTGD()->fFloor;
         }
     }
@@ -1943,7 +1944,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
                     Vec3_Scale(fReach, vLand, vLand);
                     LLMath_Add3(pBall->vStart, vLand, vLand);
                     fHeight = CamScript_GuessBestPlayableHeight(vLand, NULL);
-                    if (!(fHeight < -60000.0f)) {
+                    if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
                         vLand[1] = fHeight;
                         vec4flt_Copy3(vLand, pScript->vLandingEstimate);
                         return;
@@ -1959,7 +1960,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* pScript, int nPl
         Vec3_Scale(5.0f * Physics_GetLiePowerPercentage(&gPlayers[nPlayer].ball), vStep, vStep);
         LLMath_Add3(vPos, vStep, vStep);
         fHeight = CamScript_GuessBestPlayableHeight(vStep, NULL);
-        if (!(fHeight < -60000.0f)) {
+        if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
             vStep[1] = fHeight;
             vec4flt_Copy3(vStep, pScript->vLandingEstimate);
         }
@@ -2570,7 +2571,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* pScript, f32* pOut,
     if (pHeight != NULL) {
         *pHeight = fHeight;
     }
-    if (!(fHeight < -60000.0f)) {
+    if (!(fHeight < TER_MIN_GROUND_HEIGHT)) {
         vSpot[1] = fHeight + gpCamTuning->fFairwayCamHeight;
         LLMath_CopyVec(vSpot, pOut);
     }
@@ -2634,7 +2635,7 @@ void CamScript_PutBackOnFairway(CameraScriptSettings_t* pScript, f32* pCam, f32*
     pScript->pShot->fFovEnd = pScript->pShot->fFovStart;
     pScript->nTimeTrigger = CAMEVENT_NONE;
     pScript->fGroundHeight = fHeight;
-    if (pScript->fGroundHeight < -60000.0f || pScript->fGroundHeight < Ter_GetTGD()->fFloor) {
+    if (pScript->fGroundHeight < TER_MIN_GROUND_HEIGHT || pScript->fGroundHeight < Ter_GetTGD()->fFloor) {
         pScript->fGroundHeight = Ter_GetTGD()->fFloor;
     }
     CameraScript_InterpToNewScript(pScript, pShot, nPlayer, pCam, pSub, CAMINTERP_CUT, 0.0f, 100.0f,
@@ -2694,7 +2695,7 @@ static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* pScript, f32* pCa
         if (fDist < gpCamTuning->fFairwayCamMoveDist) return;
         if (fDot > gpCamTuning->fFairwayCamMaxDot) return;
         fHeight = CamScript_GuessBestPlayableHeight(vSpot, NULL);
-        if (!(fHeight < -60000.0f) && pScript->pShot != NULL) {
+        if (!(fHeight < TER_MIN_GROUND_HEIGHT) && pScript->pShot != NULL) {
             vec4flt_Copy3(vSpot, pScript->pShot->vPos);
             pScript->pShot->vPos[1] = fHeight + gpCamTuning->fFairwayCamHeight;
             pScript->pShot->fFovStart = fFov;
@@ -2921,22 +2922,22 @@ u8 CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckPath, u
                 vHit[1] += 0.1f;
                 fGround = CamScript_GetCoveringHeight(aHeights, nHeights, vHit[1]);
             }
-            if (fGround < -60000.0f) {
+            if (fGround < TER_MIN_GROUND_HEIGHT) {
                 fGround = CamScript_GetSupportingHeight(aHeights, nHeights, vHit[1]);
             }
         } else {
             fGround = fBelow;
-            if (fBelow < -60000.0f) {
+            if (fBelow < TER_MIN_GROUND_HEIGHT) {
                 fGround = fAbove;
             }
         }
     } else {
         fGround = fBelow;
-        if (fBelow < -60000.0f) {
+        if (fBelow < TER_MIN_GROUND_HEIGHT) {
             fGround = fAbove;
         }
     }
-    if (!(fGround < -60000.0f) && pNew[1] - fGround < fClearance) {
+    if (!(fGround < TER_MIN_GROUND_HEIGHT) && pNew[1] - fGround < fClearance) {
         pNew[1] = fGround + fClearance;
         if (pbRaised != NULL) {
             *pbRaised = 1;

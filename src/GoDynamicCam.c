@@ -531,7 +531,7 @@ void DynamicCam_ProcessScript(CameraChainLink* link, int ePlayerID, CameraScript
                     }
                 }
                 settings->fGroundHeight = fActualGroundHeight;
-                if (settings->fGroundHeight < -60000.0f) {
+                if (settings->fGroundHeight < TER_MIN_GROUND_HEIGHT) {
                     settings->fGroundHeight = Ter_GetTGD()->fFloor;
                 }
             } else {
@@ -546,7 +546,7 @@ void DynamicCam_ProcessScript(CameraChainLink* link, int ePlayerID, CameraScript
                         (minTerrainHeight <= fActualGroundHeight) ? fActualGroundHeight : minTerrainHeight;
                 }
                 settings->fGroundHeight = fActualGroundHeight;
-                if (settings->fGroundHeight < -60000.0f) {
+                if (settings->fGroundHeight < TER_MIN_GROUND_HEIGHT) {
                     settings->fGroundHeight = Ter_GetTGD()->fFloor;
                 }
             }
@@ -559,7 +559,7 @@ void DynamicCam_ProcessScript(CameraChainLink* link, int ePlayerID, CameraScript
     } else {
         fActualGroundHeight = 0.0f;
     }
-    if (fActualGroundHeight < -60000.0f) {
+    if (fActualGroundHeight < TER_MIN_GROUND_HEIGHT) {
         fActualGroundHeight = Ter_GetLowestGroundHeight(pTerrainGameData, position);
     }
     if (DynamicCam_bIsSwingCamera(link) || CamScript_DoesScriptTrackGolfer(link)) {
