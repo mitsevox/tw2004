@@ -14,17 +14,23 @@
 
 // ---- the menu screens (FE_Manager.c) ---------------------------------------------------------
 
+// The movies the menus can queue.
+typedef enum FE_eMovieType {
+    FE_MOVIE_CREDITS = 1,       // "credits"
+    FE_MOVIE_EMPTY_2 = 2,       // plays nothing: the menus only fade to black and come back
+    FE_MOVIE_BIO = 3,           // a golfer's, "bios/bio<nn>"
+    FE_MOVIE_EMPTY_4 = 4        // plays nothing; no code queues it
+} FE_eMovieType;
+
 // A movie waiting to be played (0x108 bytes).
-typedef struct FEMovie {
-    s32 nKind;                  // 0x000  FE_MOVIE_CREDITS or FE_MOVIE_BIO
+typedef struct FE_MovieInfoEntry {
+    s32 nType;                  // 0x000  FE_eMovieType
     u8  unk4[0x104 - 0x4];
     s32 nBio;                   // 0x104  FE_MOVIE_BIO: which one, from 0 ("bio01"); nothing writes
                                 //        it (GM_vQueueMovie): always bio01
-} FEMovie;
-LAYOUT_ASSERT(FEMovie, 0x108);
+} FE_MovieInfoEntry;
+LAYOUT_ASSERT(FE_MovieInfoEntry, 0x108);
 
-#define FE_MOVIE_CREDITS 1      // "credits"
-#define FE_MOVIE_BIO     3      // "bios/bio<nn>"
 #define FE_NUM_MOVIES    6      // the length of the movie queue
 
 // The front end's state (gFEState, 0x660 bytes).
@@ -51,7 +57,7 @@ typedef struct FEState {
                                 //        new profile gets it on top of SAVE_START_CASH
     s32 nMovieNext;             // 0x020  } the movie queue: the next to play, and where the next
     s32 nMovieFree;             // 0x024  } one is added (equal when it is empty)
-    FEMovie aMovies[FE_NUM_MOVIES];     // 0x028
+    FE_MovieInfoEntry aMovies[FE_NUM_MOVIES]; // 0x028
     SaveProfile* pProfileBackups; // 0x658  backup copies of the profiles; moved to ARAM and freed
                                 //        by FE_MoveBackupsToARAM
     u8  unk65C[0x660 - 0x65C];
@@ -213,6 +219,17 @@ extern UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 // (uiProcessInterface.c UI_CloseInterface). Nothing sets one.
 extern u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 
+// What the pro shop puts on sale each day, as the menus ask for it.
+typedef enum FE_eCrAP_Sale_Categories {
+    CRAP_SALE_CLOTHES = -1,     // headwear, shirts, pants and shoes
+    CRAP_SALE_ACCESSORIES = -2, // eyewear, watches and jewelry, miscellaneous
+    CRAP_SALE_CLUBS = -3        // clubs and balls
+} FE_eCrAP_Sale_Categories;
+#define CRAP_NUM_SALE_CATEGORIES 3
+#define CRAP_NUM_GENDERS         2
+#define CRAP_GENDER_EITHER       2  // CrAPAsset.nGender: for both
+#define CRAP_NUM_SALE_ITEMS      5  // on sale in a category at once, at most
+
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
 // and cleared by FE_InitManager).
 typedef struct FEProfile {
@@ -236,12 +253,13 @@ typedef struct FEProfile {
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
     // The day's sale items (FE_CrAP_UpdateSaleInfo, seeded from today's date), per gender and sale category
-    // (-1 clothes, -2 accessories, -3 clubs and balls): a part picked at random, then up to five of
-    // its assets as list entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
+    // (FE_GetSaleIDFromSaleCategory): a part picked at random, then up to five of its assets as list
+    // entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
     s32 nDateSeed;              // 0x10644  the seed (today's date, packed)
-    s16 aSalePart[2][3];        // 0x10648  the part on sale
-    s16 aSaleEntry[2][3][5];    // 0x10654  its items' list entries
-    s16 aSaleChoice[2][3][5];   // 0x10690  and choices
+    s16 aSalePart[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];     // 0x10648  the part on sale
+    s16 aSaleEntry[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];    // 0x10654  its
+                                //          items' list entries
+    s16 aSaleChoice[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];  // 0x10690  and choices
     u8  unk106CC[0x106D0 - 0x106CC];
     u64 uSquareHash;            // 0x106D0  the hash of "__LogoSquare" (the square logo's texture)
     u64 uRectHash;              // 0x106D8  the hash of "__LogoRect"
@@ -279,7 +297,8 @@ void FE_Manager_RegisterStreamClients(void);        // FE_Manager.c
 
 // The profile backups (FEState.pProfileBackups) can be moved out to ARAM (FE_MoveBackupsToARAM) and back
 // (FE_RestoreBackupsFromARAM).
-#define FE_BACKUP_SIZE 0x41820  // the four slots' backups (4 x 0x10600) and 0x20 more
+#define FE_NUM_BACKUP_ROWS 4
+#define FE_BACKUP_SIZE (FE_NUM_BACKUP_ROWS * sizeof(SaveProfile) + 32)
 extern u32 gFEBackupSize;       // their size
 extern u32 gFEBackupAramAddr;   // their ARAM address while they are there (0: not there)
 
@@ -315,6 +334,18 @@ void FE_lite_vRegisterStreamClients(void);
 // A created golfer is put together from CRAP_NUM_PARTS parts (headwear, shirts, shoes...), and
 // each part offers a list of assets to choose from.
 #define CRAP_NUM_PARTS 24
+
+// Some of the parts (CrAPAsset.nPart).
+typedef enum FE_CrAP_Asset_Category_e {
+    CRAP_PART_HEADWEAR = 0,
+    CRAP_PART_SHIRTS = 1,
+    CRAP_PART_PANTS = 2,        // and shorts
+    CRAP_PART_SHOES = 7,
+    CRAP_PART_EYEWEAR = 8,
+    CRAP_PART_CLUBS = 12,       // and balls
+    CRAP_PART_JEWELRY = 19,     // and watches
+    CRAP_PART_MISCELLANEOUS = 20
+} FE_CrAP_Asset_Category_e;
 
 // A Create-A-Player asset (0x118 bytes): a hat, a shirt, a colour... The 'CR_A' stream object is
 // the array of them all (FE_CrAP_LoadAssetsFromStream).
@@ -366,11 +397,38 @@ typedef struct CrAPAsset {
 } CrAPAsset;
 LAYOUT_ASSERT(CrAPAsset, 0x118);
 
-// CrAPAsset.nLockKind: how an asset is unlocked.
-enum {
-    CRAP_LOCK_EASBIO_LEVEL = 12,    // by EA Sports Bio level nLock (EASBio_GetGameLevel)
-    CRAP_LOCK_RTE_AWARD = 17    // by real-time event award nLock
-};
+// CrAPAsset.nLockKind: what unlocks an asset, as FE_CrAP_IsItemLocked tests it.
+typedef enum FE_eCrAP_LockMode {
+    CRAP_LOCK_NONE = -1,                // never locked
+    CRAP_LOCK_OWNED = 0,                // asset nLock is owned
+    CRAP_LOCK_GBA_LINK = 2,             // the Game Boy Advance link's unlocks were given
+    CRAP_LOCK_ALWAYS = 3,               // nothing: always locked
+    CRAP_LOCK_NEVER = 4,                // never locked
+    CRAP_LOCK_PASSWORD = 6,             // the code "A" to "E" (nLock 0 to 4) was entered
+    CRAP_LOCK_TOUR_WIN = 7,             // PGA TOUR tournament nLock won
+    CRAP_LOCK_NUM_TOUR_WINS = 8,        // nLock different tournaments won
+    CRAP_LOCK_TOUR_SEASON = 9,          // PGA TOUR season nLock reached (0: the first)
+    CRAP_LOCK_SPONSOR = 10,             // sponsor nLock signed, or its code entered
+    CRAP_LOCK_NUM_SPONSORS = 11,        // nLock sponsorships signed
+    CRAP_LOCK_EASBIO_LEVEL = 12,        // EA Sports Bio level nLock (EASBio_GetGameLevel)
+    CRAP_LOCK_ALWAYS_13 = 13,           // nothing: always locked
+    CRAP_LOCK_LADDER_AWARD = 14,        // ladder event nLock's award won
+    CRAP_LOCK_NUM_LADDER_AWARDS = 15,   // nLock of them
+    CRAP_LOCK_GAME_PROGRESS = 16,       // a game progress of nLock (GM_GetGameProgress)
+    CRAP_LOCK_RTE_AWARD = 17,           // real-time event award nLock
+    CRAP_LOCK_NUM_RTE_AWARDS = 18,      // nLock of them
+    CRAP_LOCK_BEST_MEDAL = 19,          // the best medal in challenge group nLock
+    CRAP_LOCK_NUM_MEDALS = 20,          // nLock challenge groups whose aMedal is not 0, the best; a TOUR
+                                        // card counts as one more
+    CRAP_LOCK_TROPHY_BALL = 21,         // trophy ball nLock
+    CRAP_LOCK_NUM_TROPHY_BALLS = 22,    // nLock of the first SAVE_NUM_GAME_AWARDS
+    CRAP_LOCK_BONUS_TROPHY_BALL = 23,   // trophy ball nLock of the ones after those
+    CRAP_LOCK_NUM_BONUS_TROPHY_BALLS = 24,  // for nLock of those, but they are never counted
+    CRAP_LOCK_TOUR_TROPHY = 25,         // trophy nLock of the PGA TOUR season's four
+    CRAP_LOCK_NUM_TOUR_TROPHIES = 26,   // nLock of them
+    CRAP_LOCK_TOUR_CARD_LEVEL = 27,     // TOUR card level nLock
+    CRAP_LOCK_LINKED_ASSET = 28         // never locked; takes its attributes from asset nLock
+} FE_eCrAP_LockMode;
 
 // The Create-A-Player database (0x18 bytes, allocated by FE_CrAP_InitModule).
 typedef struct CrAPDB {
@@ -500,8 +558,8 @@ void FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(int nAsset, s16 nPart, in
 // The asset in the first slot of aEquippedAssets of the part that fits its entry n (-1: none)
 int  FE_CrAP_GetFirstEquippedIndexForCategoryAndSubcategory(s16 nPart, int n);
 
-void FE_MakeMoviePath(char* pName, char* pPath);        // "data/movies/<name>.NGC"
-void FE_MakeCameoMoviePath(char* pName, char* pPath);   // "data/movies/cameos/<name>.NGC"
+void FE_MakeMoviePath(const char* movieName, char* moviePathOut);       // "data/movies/<name>.NGC"
+void FE_MakeCameoMoviePath(const char* movieName, char* moviePathOut);  // "data/movies/cameos/<name>.NGC"
 // A movie's skip test for LLVideo.c's LLVideo_PlayFile (whose arguments it ignores): any button.
 u8   FE_IsMovieSkipPressed(struct Video* pVideo, int nArg);
 
@@ -531,11 +589,11 @@ s32  FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 nKind, s32 nLock);
 s32  FE_CrAP_GetNextUnlockVal(s32 nKind, s32 nAfter);
 void FE_CrAP_UnequipSlot(s16 nSlot);
 SaveProfile* FE_GetCurrentProfile(void);         // the profile being worked on
-u8   FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
+u8   FE_CrAP_IsItemLocked(s32 assetID, SaveProfile* pProfile);  // the asset is locked (FE_Manager.c)
 int  FE_DateToInt(int nMonth, int nDay, int nYear);  // nDay * 1000000 + nMonth * 10000 + nYear
-int  FE_GetCurrUserID(void);                 // its player slot
+PlayerNumber_t FE_GetCurrUserID(void);       // its player slot
 u8   FE_movieIsQueueEmpty(void);
-int  FE_GetSaleIDFromSaleCategory(int n);                // -1, -2, -3 to 0, 1, 2; anything else to 0
+int  FE_GetSaleIDFromSaleCategory(int saleCategory);     // its index in FEProfile's sale arrays
 void FE_CrAP_SetupLockedAssets(SaveProfile* pProfile);    // note which assets are locked (aAssetLocked)
 void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile);
 void FE_CrAP_RandomizeCategoryWithUndesirableTest(s16 nPart, int nChance);
@@ -545,14 +603,14 @@ void FE_CrAP_RandomizeAll(SaveProfile* pProfile);
 // (FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem)
 int  FE_CrAP_RandomizeCrAPCategoryInOneSubcategory(SaveProfile* pProfile, s16 nPart, int nChance);
 int  FE_CrAP_RandomizeCrAPCategoryAndSubcategoryItem(SaveProfile* pProfile, s16 nPart, int b, int nChance);
-u8   FE_bIsLicensedGolfer(int n);    // 16 of golfers 0..28: ball type 0 (Session_SetCharacterStyle)
-void FE_SetupSaleInfo(void);                 // pick the day's random assets (FE_CrAP_UpdateSaleInfo)
-FEMovie* FE_movieGetFreeEntry(void);             // the next free place in the movie queue
+u8   FE_bIsLicensedGolfer(Golfer_t golferNum);   // one of the 16 licensed golfers
+void FE_SetupSaleInfo(void);                 // pick the day's sale items
+FE_MovieInfoEntry* FE_movieGetFreeEntry(void);   // the next free place in the movie queue
 void FE_BackupAllProfiles(void);
 void FE_BackupProfileClaimRow(int nSlot);
 void FE_BackupProfile(int nSlot);
-void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (pProfileBackups)
-GolferData_t* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
+void FE_SwapBackupRows(int nRowA, int nRowB); // (pProfileBackups)
+GolferData_t* FE_spGetGolfer(Golfer_t golferNum); // a golfer's record (created golfers: the profile's)
 void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
 void FE_vOpenONCE(void);
