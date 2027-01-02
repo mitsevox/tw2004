@@ -418,6 +418,7 @@ round) answer. The menu screens themselves run on the [EA UI Studio library](#ea
 | FEObject.c | T7 | the ball models and logo on the Create-A-Player golfer (`'TEO '`, `'BALF'`) |
 | uiArc.c | ours | a UI arc or circle element |
 | FE_CrAPDB.c | EA | the Create-A-Player database (`'CR_A'`, `'CR_S'`) |
+| fe_hints.c | T6 *(unverified)* | sends the menus the messages that fill the EA Sports Bio screens *(where the file starts is unverified)* |
 | FE_CrAPMessages.c | ours | the Create-A-Player screens' message handlers |
 | FE_PGATourMessages.c | EA | the PGA TOUR menus: leaderboard, schedule, wrap-up, wins |
 | FE_TrophyRoom.c | ours | the trophy room: which awards are won, and when; sits just before GameMode22.c |
@@ -496,8 +497,9 @@ and an XOR cipher), EA Sports Bio, and the Game Boy Advance link.
 | SharedFileIOCallbacks.c | EA | the memory-card callbacks EA's shared file library calls |
 | gbacable.c | EA | the GBA link cable: link state and commands |
 | EASportsBio.c | EA | the game's side of EA Sports Bio |
-| EASBStorage.c | ours | the storage half of the EA Sports Bio library (may be several EA files) |
+| EASBStorage.c | ours | the lower half of the EA Sports Bio library: its records, the Bio's level, the memory-card operations (may be several EA files) |
 | EASB.c | ours (the library's file tag) | EA Sports Bio's public calls |
+| NGC/EASB/llEASB.c | ours | EA Sports Bio's GameCube part: describes its save file, a picture's BMP header |
 | Common/Checksum/ChecksumCRC32.c | EA | EA shared file library (ProDG GCC build): CRC32 |
 | Common/Crypt/CryptXOR.c | EA | EA shared file library: the XOR cipher that scrambles the save's records |
 | Common/SharedFileIO/SharedFileIO.c | EA | EA shared file library: the cross-platform save I/O |
