@@ -199,21 +199,21 @@ void FE_CharMgrClose(void) {
 
 // Show golfer nGolfer (the menus' message GM_vCharStream): the loader is interrupted and sent back to
 // idle; if the shown slot's pNext or pPrev holds him, that becomes the shown slot, else the shown slot
-// gets his id to load. Golfers 7 and 29 (as nGolfer, nOtherA or nOtherB) set bFreeAllBeforeLoad: every
-// slot's character is freed before the next load (FE_StreamManageCRaPMemory). On screen kind 3 his
-// animation starts again (FE_vLoadNextCrAPAnim).
+// gets his id to load. The created golfers' models (as nGolfer, nOtherA or nOtherB) set
+// bFreeAllBeforeLoad: every slot's character is freed before the next load (FE_StreamManageCRaPMemory).
+// On screen kind 3 his animation starts again (FE_vLoadNextCrAPAnim).
 void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     FE_StreamInterruptState();
     FE_StreamSetNextState(1);
-    if (nGolfer == 7 || nGolfer == 29) {
+    if (nGolfer == CREATED_GOLFER_MODEL_MALE || nGolfer == CREATED_GOLFER_MODEL_FEMALE) {
         nOtherA = -1;
         nOtherB = -1;
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
-    if (nOtherB == 7 || nOtherB == 29) {
+    if (nOtherB == CREATED_GOLFER_MODEL_MALE || nOtherB == CREATED_GOLFER_MODEL_FEMALE) {
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
-    if (nOtherA == 7 || nOtherA == 29) {
+    if (nOtherA == CREATED_GOLFER_MODEL_MALE || nOtherA == CREATED_GOLFER_MODEL_FEMALE) {
         gpCrAPState->bFreeAllBeforeLoad = 1;
     }
     if (gpCrAPState->pShown->nGolferId != nGolfer) {
@@ -236,9 +236,9 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     }
 }
 
-// Before golfer 7 or 29 loads (bFreeAllBeforeLoad): flag every slot that still holds a character to be
-// freed (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1 when loading
-// may go on.
+// Before a created golfer's model loads (bFreeAllBeforeLoad): flag every slot that still holds a
+// character to be freed (bFree) and return 0 until none does, then clear bFreeAllBeforeLoad. Returns 1
+// when loading may go on.
 static u8 FE_StreamManageCRaPMemory(void) {
     u8 bAllFree;
     int i;
@@ -358,15 +358,16 @@ static void FE_StreamFunc_SkinInterrupt(void) {
 }
 
 // The texture state's start, for the golfer just streamed in (pLoadingGolfer): profiles set up, his clubs and
-// clothes set for the current profile's slot (golfers 7 and 29 first get FE_CrAP_EquipDefaults's parts), his
-// dynamic textures emptied and a texture load requested (the front end's load callbacks).
+// clothes set for the current profile's slot (the created golfers' models first get
+// FE_CrAP_EquipDefaults's parts), his dynamic textures emptied and a texture load requested (the front
+// end's load callbacks).
 static void FE_StreamFunc_TexturesInit(void) {
     int nGolfer;
 
     Session_SetCharacterStyle();
     SkinPart_SetChangeAllCopies(1);
     nGolfer = gpCrAPState->pLoadingGolfer->pChar->nGolferId;
-    if (nGolfer == 7 || nGolfer == 29) {
+    if (nGolfer == CREATED_GOLFER_MODEL_MALE || nGolfer == CREATED_GOLFER_MODEL_FEMALE) {
         FE_CrAP_EquipDefaults();
     }
     Character_SetClubsAndClothes(gpCrAPState->pLoadingGolfer->pChar, gpFEProfile->nSlot);
@@ -615,8 +616,9 @@ void FE_vUpdateGolferAll(void) {
             gpCrAPState->fAlpha = 0.5f * gpCrAPState->fFadeOutTime / 0.5f;
             gpCrAPState->fFadeOutTime -= FRAME_TIME;
             if (gpCrAPState->fFadeOutTime < 0.0f) {
-                if ((gpCrAPState->nRenderState == 2 && gpCrAPState->nTempRenderState != 1)
-                    || gpCrAPState->nTempRenderState == 2) {
+                if ((gpCrAPState->nRenderState == CRAP_RENDER_BALL
+                     && gpCrAPState->nTempRenderState != CRAP_RENDER_CLUBS)
+                    || gpCrAPState->nTempRenderState == CRAP_RENDER_BALL) {
                     if (DynObj_GetGolfBallLogoIndex(gpCrAPState->szQueuedBall) >= 0) {
                         FEObj_UploadBallLogoTexture(gpCrAPState->szQueuedBall);
                     } else {
@@ -641,9 +643,9 @@ void FE_vUpdateGolferAll(void) {
                     FE_vTriggerCrAPAnimAndCamera(gpCrAPState->szQueuedAnim, gpCrAPState->szQueuedShot, 0);
                     if (gpCrAPState->bTempRenderState) {
                         gpCrAPState->nRenderState = gpCrAPState->nTempRenderState;
-                        if (gpCrAPState->nRenderState == 1) {
+                        if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
                             GolfCamera_SwitchCrAPCamera(pView, NULL, 3, 0, 0, 0);
-                        } else if (gpCrAPState->nRenderState == 2) {
+                        } else if (gpCrAPState->nRenderState == CRAP_RENDER_BALL) {
                             GolfCamera_SwitchCrAPCamera(pView, NULL, 4, 0, 0, 0);
                         }
                     }
@@ -666,7 +668,7 @@ void FE_vUpdateGolferAll(void) {
                     gpCrAPState->fAlpha = 0.0f;
                     gpCrAPState->nQueuedState = 3;
                     if (gpCrAPState->bTempRenderState) {
-                        gpCrAPState->nRenderState = 0;
+                        gpCrAPState->nRenderState = CRAP_RENDER_GOLFER;
                         gpCrAPState->bTempRenderState = 0;
                     }
                     if (gpCrAPState->nTempClub >= 0) {
@@ -737,7 +739,7 @@ void FE_vUpdateGolferAll(void) {
         Character_PlayClip(gpCrAPState->pShown->pChar, gpCrAPState->pShown->pChar->pCurClip, 0, 0.5f);
     } else if (gpCrAPState->pShown->pChar != NULL && gpCrAPState->nScreenKind == 3 && fLeft < fHalf
                && gpCrAPState->bNextClipStarted == 0 && gpCrAPState->nQueuedState == 4
-                       && gpCrAPState->nRenderState == 0) {
+                       && gpCrAPState->nRenderState == CRAP_RENDER_GOLFER) {
         gpCrAPState->bNextClipStarted = 1;
         FE_vLoadNextCrAPAnim(1);
     }
@@ -757,7 +759,7 @@ void FE_vUpdateGolferAll(void) {
         } else {
             FE_RotateCrAPModel(0.0f);
         }
-        if (gpCrAPState->bPadLocked == 0 && gpCrAPState->nRenderState == 0
+        if (gpCrAPState->bPadLocked == 0 && gpCrAPState->nRenderState == CRAP_RENDER_GOLFER
             && (Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_ZOOM, 0))
                 || Input_AnyPadPressed(Input_uiMap(INPUT_GOLFER_ZOOM, 1)))) {
             FE_ZoomCrAPModel(1);
@@ -769,7 +771,7 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->pShown->nSetupKind != gpCrAPState->nScreenKind) {
             FE_SetupCharState();
         }
-        if (gpCrAPState->nRenderState == 1) {
+        if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
             // Raise him by his club class's amount while he is placed, then put the spot back.
             LLMath_CopyVec(gFEGolferPos, vSaved);
             if (gpCrAPState->pShown->pChar->nClubClass == CLUBCLASS_IRON_3) {
@@ -832,7 +834,8 @@ void FE_vUpdateGolferAll(void) {
             gSession.nGolfer[0] = gpCrAPState->pShown->nGolferId;
         }
         DL_vWaitForEndOfDrawing();
-        if (gpCrAPState->pShown->nGolferId == 7 || gpCrAPState->pShown->nGolferId == 29) {
+        if (gpCrAPState->pShown->nGolferId == CREATED_GOLFER_MODEL_MALE
+            || gpCrAPState->pShown->nGolferId == CREATED_GOLFER_MODEL_FEMALE) {
             if (FE_GetCurrentProfile()->nGolferBallLogo >= 0) {
                 FEObj_UploadBallLogoTexture(
                         DynObj_GetGolfBallLogoTextureName(FE_GetCurrentProfile()->nGolferBallLogo));
@@ -1011,7 +1014,7 @@ static void FE_CopyGolferToTexture(void) {
 }
 
 // Draw the golfer shown (loaded, bLoaded, and not hidden, bHidden) with the display's camera (mModel):
-// his body, or only his club in the club close-up (nRenderState 1); on screen kind 3 the scissor
+// his body, or only his club in the club close-up (CRAP_RENDER_CLUBS); on screen kind 3 the scissor
 // keeps the top lbl_80281348 of the frame. bFull: into a 384 x 528 surface instead of the 512 x 448
 // frame (both passes pass 0). Then note which golfer and profile slot were drawn
 // (gFELastDrawnGolfer, gFELastDrawnSlot).
@@ -1043,9 +1046,9 @@ static void FE_RenderGolfer(u8 bFull) {
             RenderState_SetScissor(0, 0, SCREEN_WIDTH, (f32)SCREEN_HEIGHT * lbl_80281348);
         }
         RenderState_Flush();
-        if (gpCrAPState->nRenderState == 0) {
+        if (gpCrAPState->nRenderState == CRAP_RENDER_GOLFER) {
             SKN_DrawCharacterParts(gpCrAPState->pShown->pChar);
-        } else if (gpCrAPState->nRenderState == 1) {
+        } else if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
             SKN_DrawClubParts(gpCrAPState->pShown->pChar);
         }
         LI_ResetLights();
@@ -1072,7 +1075,7 @@ static void FE_SetupCharState(void) {
     int i;
 
     gpCrAPState->pShown->nSetupKind = gpCrAPState->nScreenKind;
-    gpCrAPState->nRenderState = 0;
+    gpCrAPState->nRenderState = CRAP_RENDER_GOLFER;
     gpCrAPState->bTempRenderState = 0;
     gpCrAPState->nTexSwapState = 0;
     gpCrAPState->bDelayTexSwap = 0;
@@ -1371,7 +1374,7 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 }
 
 // Start the shown golfer's next animation and switch the CrAP camera to it (bNoBlend: cut instead
-// of blending). In a club or ball close-up (nRenderState 1 or 2) that is his close-up clip
+// of blending). In a club or ball close-up (nRenderState) that is his close-up clip
 // (Char_SetClip 8) with camera 3 or 4. Otherwise it is his current clip again while nAnimRepeats
 // repeats are left, else the camera kind's idle clip (FE_CrapGetIdleAnim); nIdleCount counts the
 // idles, and after the fifth (not zoomed) the clip is picked with club 2 instead of 0, the zoom is
@@ -1385,8 +1388,8 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL) return;
-    if (gpCrAPState->nRenderState != 0) {
-        if (gpCrAPState->nRenderState == 1) {
+    if (gpCrAPState->nRenderState != CRAP_RENDER_GOLFER) {
+        if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
             Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_DRIVER);
         } else {
             Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_PUTTER);
@@ -1395,7 +1398,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
         gpCrAPState->szCurAnim[0] = '\0';
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, !bNoBlend, 0.5f);
         Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
-        if (gpCrAPState->nRenderState == 1) {
+        if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
             GolfCamera_SwitchCrAPCamera(pView, NULL, 3, bNoBlend, 0, 0);
             return;
         }
@@ -1579,9 +1582,9 @@ int FE_IsGolferReady(void) {
 }
 
 // Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended in
-// when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot kind 3
-// or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female created
-// golfer, falls back to the 'f' version of an animation he lacks. A clip with pSwingProfile set plays
+// when bBlend (else cut). The camera takes the club or ball screen's shot kind 3
+// or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). The female created
+// golfer falls back to the 'f' version of an animation he lacks. A clip with pSwingProfile set plays
 // with the profile's handedness (choices.bLeftHanded; a right-hander is turned round to PI for a
 // left-handed profile), any other right-handed. Returns 1 when the animation started (its name is kept
 // in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not switch
@@ -1595,9 +1598,9 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
     if (!FE_CrAP_GetTriggerAnims()) {
         return 0;
     }
-    if (gpCrAPState->nRenderState == 1) {
+    if (gpCrAPState->nRenderState == CRAP_RENDER_CLUBS) {
         GolfCamera_SwitchCrAPCamera(pView, szShot, 3, bBlend, 0, 0);
-    } else if (gpCrAPState->nRenderState == 2) {
+    } else if (gpCrAPState->nRenderState == CRAP_RENDER_BALL) {
         GolfCamera_SwitchCrAPCamera(pView, szShot, 4, bBlend, 0, 0);
     } else {
         GolfCamera_SwitchCrAPCamera(pView, szShot, gpCrAPState->nCamIdleState, bBlend, gpCrAPState->bZoom, 0);
@@ -1606,7 +1609,8 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
         strncpy(szName, szAnim, sizeof(szName));
         szName[sizeof(szName) - 1] = '\0';
         pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
-        if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == 29 && szName != NULL && szName[0]
+        if (pClip == NULL && gpCrAPState->pShown->pChar->nGolferId == CREATED_GOLFER_MODEL_FEMALE
+            && szName != NULL && szName[0]
             != '\0') {
             szName[0] = 'f';
             pClip = AnimLib_FindByName(gpCrAPState->pShown->pChar->pLib, szName);
@@ -1703,7 +1707,7 @@ void FE_RestartCrAPAnim(void) {
     gpCrAPState->nQueuedState = 4;
 }
 
-// Set what the CrAP screen shows (nRenderState: 0 the golfer, 1 his clubs, 2 the ball) and drop a
+// Set what the CrAP screen shows (nRenderState, a CRAP_RENDER value) and drop a
 // temporary state (FE_SetTempCrapRenderState). On a change the zoom is reset (FE_ResetCrAPZoom) and
 // the next animation starts with its camera (FE_vLoadNextCrAPAnim). Nothing while asset animations
 // are off (FE_CrAP_GetTriggerAnims).
@@ -1713,7 +1717,7 @@ void FE_SetCrapRenderState(int nState) {
     if (FE_CrAP_GetTriggerAnims()) {
         nOld = gpCrAPState->nRenderState;
         gpCrAPState->nRenderState = nState;
-        gpCrAPState->nTempRenderState = 0;
+        gpCrAPState->nTempRenderState = CRAP_RENDER_GOLFER;
         gpCrAPState->bTempRenderState = 0;
         if (nOld != gpCrAPState->nRenderState) {
             FE_ResetCrAPZoom();
@@ -1723,7 +1727,7 @@ void FE_SetCrapRenderState(int nState) {
 }
 
 // Show render state nState (as FE_SetCrapRenderState) for the queued animation only: it takes over
-// when that animation starts, and the screen goes back to the golfer (0) when it ends. Nothing
+// when that animation starts, and the screen goes back to the golfer when it ends. Nothing
 // while asset animations are off (FE_CrAP_GetTriggerAnims).
 void FE_SetTempCrapRenderState(int nState) {
     if (FE_CrAP_GetTriggerAnims()) {
@@ -1750,7 +1754,7 @@ u8 FE_GetDelayTextureSwap(void) {
 
 // bDelay: a texture swap that has loaded is not switched in at once
 // (Character_EndSwapTexturesCallbackFE) but by the queued animation, fTime seconds into it (0: as
-// it starts). Returns the old setting. FE_CrAP_TurnOnAsset delays the swap for the parts that fade
+// it starts). Returns the old setting. FE_CrAP_TurnOnAsset delays the swap for the categories that fade
 // out (FE_CrAP_IsFadeOutCategory).
 u8 FE_SetDelayTextureSwap(u8 bDelay, f32 fTime) {
     u8 bOld = gpCrAPState->bDelayTexSwap;
@@ -1796,13 +1800,13 @@ void FE_SetNewTexturesFlag(u8 bNew) {
 }
 
 // Make the golfer shown left-handed (bLefty) or right-handed and rebuild his skeleton to match;
-// only the created golfers (7 and 29) change hands.
+// only the created golfers change hands.
 static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL) {
-        if (gpCrAPState->pShown->pChar->nGolferId != 7) {
+        if (gpCrAPState->pShown->pChar->nGolferId != CREATED_GOLFER_MODEL_MALE) {
             // fake match: a one-case switch keeps the original's branch over a branch
             switch (gpCrAPState->pShown->pChar->nGolferId) {
-            case 29:
+            case CREATED_GOLFER_MODEL_FEMALE:
                 break;
             default:
                 return;
@@ -1845,10 +1849,10 @@ int FE_GetLastCrAPAsset(void) {
     return gpCrAPState->nLastAsset;
 }
 
-// The part of the asset last put on (-1: none): FE_CrAP_TurnOnAsset turns the
-// golfer to the front when the part changes.
-void FE_SetLastCrAPCategory(int nPart) {
-    gpCrAPState->nLastCategory = nPart;
+// The category of the asset last put on (-1: none): FE_CrAP_TurnOnAsset turns the
+// golfer to the front when it changes.
+void FE_SetLastCrAPCategory(int category) {
+    gpCrAPState->nLastCategory = category;
 }
 
 int FE_GetLastCrAPCategory(void) {

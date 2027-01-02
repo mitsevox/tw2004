@@ -1031,6 +1031,7 @@ config.libs = [
             Object(Matching, "SunFlr.c"),
             Object(Matching, "GoGreenGrid.c"),
             Object(Matching, "MC_Gc.c"),
+            Object(Matching, "GoShaderObjectCommon_RenderingMethod_Gc.c"),
             Object(Matching, "MC.c"),
             Object(Matching, "PsMgr.c"),
             Object(Matching, "PsBallFx.c"),

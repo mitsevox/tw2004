@@ -512,13 +512,15 @@ LAYOUT_ASSERT(SaveProfile, 0x10600);
 
 // The session's record tables as the save file keeps them: a copy of gSession from aCourseRecord
 // to aLongDriveRecords (0xF00..0x5B2C, the same layout). The replay recorder (Replay.c) keeps one too.
-typedef struct SaveRecords {
+typedef struct GAME_RECORDS_t {
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0000
-    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x41A0
-    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x44C0
-    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x4844
-} SaveRecords;
-LAYOUT_ASSERT(SaveRecords, 0x4C2C);
+    GLOBAL_RECORD_t aAllTimeRecords[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];    // 0x41A0
+    GLOBAL_RECORD_t aSkillZoneRecords[RECORD_NUM_SKILLZONE_HOLES][RECORD_NUM_SKILLZONE_TYPES]
+                                     [RECORD_NUM_PLACES];   // 0x44C0
+    GLOBAL_RECORD_t aLongDriveRecords[RECORD_NUM_LONG_DRIVE_HOLES][RECORD_NUM_LONG_DRIVE_TYPES]
+                                     [RECORD_NUM_PLACES];   // 0x4844
+} GAME_RECORDS_t;
+LAYOUT_ASSERT(GAME_RECORDS_t, 0x4C2C);
 
 extern SaveProfile* gpSaveData;         // the save profiles, SAVE_NUM_SLOTS of them (PlayerNumber_t)
 extern SaveProfile* gpPasswordUnlocks;  // unlocks that hold for every profile: the starting ones

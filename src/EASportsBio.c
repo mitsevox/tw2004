@@ -298,7 +298,7 @@ void EASBio_ShutdownFE(void) {
 
 // Whether a Bio file is on the card: TRUE when it opens (it is closed again) or fails to with
 // MC_ERR_BADDATA, the code of most library errors.
-int EASBio_MCFileExists(MCOpCard* pArgs) {
+s32 EASBio_MCFileExists(MC_ArgsNumFilesOnCardT* pArgs) {
     s32 nPort;
     s32 nSlot;
     s32 nError;
@@ -330,7 +330,7 @@ s32 EASBio_MCCheckFile(s32 nPort, s32 nSlot) {
 }
 
 // Saves this game's record into the Bio file on the card.
-s32 EASBio_MCSaveFile(MCOpCard* pArgs) {
+s32 EASBio_MCSaveFile(MC_ArgsSaveT* pArgs) {
     s32 nPort;
     s32 nSlot;
     s32 nError;
@@ -458,7 +458,7 @@ u8 EASBio_IsReplacingOldestProduct(s32 nPort, s32 nSlot) {
 }
 
 // Whether the Bio file fails to open with MC_ERR_BADDATA, the code of most library errors.
-s32 EASBio_MCIsDataCorrupt(MCOpCard* pArgs) {
+s32 EASBio_MCIsDataCorrupt(MC_ArgsDataCorruptT* pArgs) {
     s32 nError;
     s32 nPort;
     s32 nSlot;
@@ -475,7 +475,7 @@ s32 EASBio_MCIsDataCorrupt(MCOpCard* pArgs) {
 
 // The blocks the Bio file still needs on the card in the port and slot given: 0 when there is a Bio file,
 // but that is always looked for on the card in port 0, so for slot B the answer goes by slot A's card.
-s32 EASBio_MCMemoryRequired(MCOpCard* pArgs) {
+s32 EASBio_MCMemoryRequired(MC_ArgsMemoryRequiredT* pArgs) {
     return MC_BlocksNeededForSave(pArgs->nPort, pArgs->nSlot, 0, MC_FILETYPE_EASBIO);
 }
 
@@ -595,8 +595,8 @@ void EASBio_SetAccomplishment(const char* szName, s32 nImportance) {
     }
 }
 
-// The level this game's unlocks go by: the Bio's own, less the levels above 5 it already had when this
-// game joined it.
+// The level this game's unlocks go by: the Bio's own, less the levels above EASB_MAX_JOIN_LEVEL it already
+// had when this game joined it.
 s32 EASBio_GetGameLevel(void) {
     u16 nLevel;
 

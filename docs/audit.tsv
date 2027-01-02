@@ -104,6 +104,7 @@ GoRenderCtx_Gc.c	done	20e893e1	claude-review
 GoRenderSurface.c	done	4906e192	claude-review
 GoShaderObjectCommon_DynamicRenderingBuffer_Gc.c	done	ee24fa03	claude-review
 GoShaderObjectCommon_MorphAnimManager_Gc.c	done	f4451101	claude-review
+GoShaderObjectCommon_RenderingMethod_Gc.c	done	e31c9042	claude-review
 GoShaderObjectCommon_ShaderObjectsData_Gc.c	done	bed49c7c	claude-review
 GoShaderObjectCommon_TexAnimManager_Gc.c	done	60d959bc	claude-review
 GoShaderObjectContainer_OBFData_Gc.c	done	1629c076	claude-review
@@ -146,7 +147,7 @@ LLTime.c	done	49974e64	claude-review
 LLVideo.c	done	14ce4d80	claude-review
 LadderMap.c	done	8af28b75	claude-review
 LadderedMode.c	done	1a69726c	claude-review
-MC.c	open		
+MC.c	done	2539f2b8	claude-review
 MC_Gc.c	open		
 Main.c	done	c80db2da	claude-review
 MaterialTypes.c	done	5229ebff	claude-review
@@ -221,7 +222,7 @@ emotion.c	done	fa8a22df	claude-review
 event.c	open		
 fe_craputils.c	done	9b39ea5d	claude-review
 fe_stats.c	done	1d600d1f	claude-review
-gbacable.c	open		
+gbacable.c	done	9ab4c95c	claude-review
 globals.c	done	f2c298ad	claude-review
 goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		

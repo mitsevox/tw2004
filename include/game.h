@@ -7,7 +7,7 @@
 
 #include "golfer.h"
 #include "ball.h"
-#include "game/save.h"          // SaveProfile, SaveRecords (ReplayBuffer)
+#include "game/save.h"          // SaveProfile, GAME_RECORDS_t (ReplayBuffer)
 #include "holeloader.h"
 
 // ---- the round -------------------------------------------------------------------------------
@@ -26,7 +26,7 @@ extern char* gCourseNames[NUM_COURSES]; // each course's name ("Pebble Beach", .
 // taken back.
 typedef struct ReplayBuffer {
     SaveProfile profile;        // 0x00000  the player's save profile
-    SaveRecords records;        // 0x10600  the session's record tables
+    GAME_RECORDS_t records;     // 0x10600  the session's record tables
     // The display queues' counts (gNumRecordMessages and so on, below).
     s32  nNumRecordMessages;    // 0x1522C
     s32  nNumPrizeMessages;     // 0x15230
