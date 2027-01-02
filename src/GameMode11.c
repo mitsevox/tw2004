@@ -85,8 +85,8 @@ typedef enum LessonHintPhase {
 #define LESSONS_ALL_ITEMS_FRAMES    389 // the four items are lit together for so long, then
 #define LESSONS_ONE_ITEM_FRAMES     83  // one at a time
 
-// Each lesson's pre-shot clip by lesson number (row 0 unused): for the player's tries and for the CPU's
-// demonstration. Only the chip lesson's differ.
+// Each lesson's pre-shot clip by lesson number (no lesson has row 0): for the player's tries and for the
+// CPU's demonstration. Only the chip lesson's differ.
 static char* gLessonTryAnims[LESSON_ALL_DONE] = {
     "tdlpre01", "tdlpre04", "gdlpre03", "gdlpre53", "g3lpre02", "g3lpre01",
     "g3lpre03", "gplpre51", "tdlpre04", "tdlpre05", "tdlpre04", "g3lpre04",
@@ -148,7 +148,7 @@ s32 gCurrentLesson;                         // a LessonNumber
 static u8  gbLessonPauseMenuClosed;         // the next update tells the front end that the pause menu closed
 static s32 gLessonText;                     // the text shown with the hints
 static u8  gbLessonShowBackswingHint;       // the backswing's hint is the one showing, not the downswing's
-static u8  gbLessonTryHintsSet;             // the try's hints are up
+static u8  gbLessonTryHintsSet;             // the lesson's first try has put its hints up
 static u8  gbLessonSkipPending;             // Lessons_StopWaiting ends the step; nothing sets it
 static s32 gLessonSavedWind;
 static u32 gLessonFailedTries;              // the lesson's failed tries: picks among the coach's lines
@@ -505,8 +505,9 @@ static void Lessons_StartTry(void) {
     DynObj_DivotHide(NULL, 0);
 }
 
-// After a re-plan: player 0's shot is aimed and set up again, but keeps its club and shot kind. nPlayer is
-// unused.
+// The player asks for the shot to be planned again (INPUT_RESET_SHOT; the usual re-plan is off in the
+// lessons, bAllowShotReset): player 0's shot is aimed and set up again, but keeps its club and shot kind.
+// nPlayer is unused.
 static void Lessons_ResetShot(int nPlayer) {
     s32 nShotKind = gPlayers[0].type;
     s32 nClub = gPlayers[0].club;
@@ -534,9 +535,9 @@ u8 Lessons_IsShortBackswingLesson(void) {
     return 0;
 }
 
-// Starts the current lesson again from its demonstration: the pause menu closed, or a pulled controller is
-// back. Not once the lessons are over, while the game is still paused, or while the player is asked whether
-// to go on.
+// Starts the current lesson again from its demonstration: the pause menu closed, or the front end says a
+// controller is plugged in. Not once the lessons are over, while the game is still paused, or while the
+// player is asked whether to go on.
 void Lessons_RestartLesson(void) {
     if (!Lessons_IsRunning() || gCurrentLesson == LESSON_ALL_DONE) {
         return;
@@ -580,8 +581,8 @@ static inline int Lessons_GetCycledItem(void) {
 }
 
 // Every frame of the round: runs the lesson's step. In a try the hints follow the swing: before it the
-// backswing's and the downswing's take turns, and in the chip and putting lessons HUD items 4..7 are lit too,
-// first together, then in turn.
+// backswing's and the downswing's take turns, and in the chip and putting lessons HUD items 4..7 are lit in
+// turn too, after all four together in the lesson's first try.
 static void Lessons_Update(void) {
     f32 vFadeColor[4] = {0.0f, 0.0f, 0.0f, 0.5f};
     int nView;

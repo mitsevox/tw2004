@@ -1223,7 +1223,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 // bPreview: whether the profile has eagled every one of items 0..70. With it (predicting the hole
 // now being finished): whether this hole is a par 5 played in eagle or better, the profile holds 70
 // of items 0..70 and this hole's item is one it does not hold. The strokes are read at
-// Game_GetCurHoleNum (the hole's number on its course), and course 10 (items 27..30) is missing
+// Game_GetCurHoleNum (the hole's number on its course), and COURSE_SPYGLASS_HILL (items 27..30) is missing
 // from the table below.
 static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     int nProfile;
