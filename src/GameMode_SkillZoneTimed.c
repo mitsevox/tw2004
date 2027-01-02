@@ -570,12 +570,12 @@ static void GameModeSkillZoneTimed_CollisionActor(int PlayerID, int actorID) {
     gTimedBonusMultiplier += nIndex + 2;
 }
 
-// Which marker model a target shows: 1 when it scores no more.
+// A target's TargetType: closed when it scores no more.
 static s32 GameModeSkillZoneTimed_GreenType(int PlayerID, int iGreenIndex) {
     if (gPlayers[PlayerID].greensHit[iGreenIndex] > SKILLZONE_MAX_TARGET_HITS - 1) {
-        return 1;
+        return TARGETTYPE_CLOSED;
     }
-    return 0;
+    return TARGETTYPE_OPEN;
 }
 
 s32 GameModeSkillZoneTimed_GetDriveMultiplier(s32 PlayerID) {

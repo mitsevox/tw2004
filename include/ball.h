@@ -216,13 +216,16 @@ typedef struct TNodeS {
 } TNode;
 LAYOUT_ASSERT(TNode, 0x30);
 
-// The placement outline's nodes (Target.c PlaceBall_NetworkLoadCallback fills pNode;
-// gNumPlaceBallNodes counts them).
+#define PLACEBALL_MAX_NODES 85
+
+// A node of the placement outline (Target.c PlaceBall_NetworkLoadCallback; gNumPlaceBallNodes counts
+// them).
 typedef struct TPlaceNode {
-    TNode* pNode;               // 0x0
+    TNode* pUnreadNode;         // 0x0
     u8   unk4[4];
 } TPlaceNode;
-extern TPlaceNode gPlaceBallNodes[85];
+LAYOUT_ASSERT(TPlaceNode, 0x8);
+extern TPlaceNode gPlaceBallNodes[PLACEBALL_MAX_NODES];
 extern s32 gNumPlaceBallNodes;
 
 // A network: a set of linked nodes on the course, from the hole's 'Cnet' stream objects

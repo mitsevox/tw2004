@@ -177,14 +177,14 @@ typedef struct UObjMeshInfo {
     UObjMeshBounds bounds;      // 0x68  a course object's bounds
     s16  nPartType;             // 0x88  the shader object type of its parts
     u8   unk8A[0x8B - 0x8A];
-    u8   uDrawFlags;            // 0x8B  UOBJMESH_DRAW_CONSTANT_ALPHA; bit 1: a terrain object drawn
-                                //       without depth writes (GoTerrain.c Ter_SetObjectRenderState)
+    u8   uDrawFlags;            // 0x8B  UOBJMESH_DRAW_*
     s16  nParts;                // 0x8C  how many parts it has, each with an array set of its own
                                 //       (at most UOBJ_NUM_ARRAY_SETS)
     u16  nFrame;                // 0x8E  -> SD_SCommonInitShaderObjectData_Static.nFrame
 } UObjMeshInfo;
 
 #define UOBJMESH_DRAW_CONSTANT_ALPHA 1      // drawn with the renderer's constant alpha
+#define UOBJMESH_DRAW_NO_Z_WRITE 2          // in the terrain: blended and without depth writes while solid
 
 // UObjMeshInfo.aFlags[0] of an object's mesh.
 #define UOBJMESH_F0_ANIMATED   0x01 // it animates: a value goes to its shader each draw (a tree's
@@ -200,6 +200,8 @@ typedef struct UObjMeshInfo {
 #define UOBJMESH_F1_TEE_SET_0  0x01
 #define UOBJMESH_F1_TEE_SET_1  0x02
 #define UOBJMESH_F1_TEE_SET_2  0x04
+#define UOBJMESH_F1_UNUSED_STATE 0x20   // no effect: where it changes between two course objects, the same
+                                        // draw flags are set again (GoTerrain.c Ter_DrawObjectList)
 // UObjMeshInfo.aFlags[2] of an object's mesh (a terrain patch's ground uses the byte otherwise).
 #define UOBJMESH_F2_POSE_KIND0 0x01 // } with UOBJMESH_F0_ANIMATED, the other two kinds of poses:
 #define UOBJMESH_F2_POSE_KIND1 0x02 // }   an animal's ANIMAL_POSES_SWING and ANIMAL_POSES_MOVE_CYCLE.
@@ -208,8 +210,8 @@ typedef struct UObjMeshInfo {
 // The next three are a course object's (GoTerrain.c).
 #define UOBJMESH_F2_NOT_IN_SPLIT_SCREEN 0x08
 #define UOBJMESH_F2_ONE_LOD    0x40 // it has one level of detail
-#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view (Ter_DrawPostDrawObjects), and
-                                    // only up to Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
+#define UOBJMESH_F2_POST_DRAW  0x80 // drawn after the rest of the view, and only up to
+                                    // Ter_TerrainRendererMgr.fDistanceCullFrameYardsSquared
 // UObjMeshInfo.aFlags[3] of a course object's mesh: the three kinds of crowd. Kinds 1 and 2 have one
 // level of detail, fade as UOBJMESH_F0_CROWD and are drawn with the rest of the view even with
 // UOBJMESH_F2_POST_DRAW.
@@ -493,8 +495,8 @@ enum {
     TEO_SPIN_BALL = 10003,          // the spin display's ball (uiObject.c)
     TEO_TEE = 10004,
     TEO_PITCH_MARK = 10005,
-    TEO_TARGET = 10006,             // the target games' targets, one per kind (4)
-    TEO_TARGET_OVERLAY = 10020,     // what is drawn over the targets of kinds 0, 2 and 3 (3)
+    TEO_TARGET = 10006,             // the target games' targets, one per TargetType (4)
+    TEO_TARGET_OVERLAY = 10020,     // what is drawn over those not closed (3)
     TEO_BALL_LOGO = 10030,          // } each player's ball logo, drawn with two models (4 each)
     TEO_BALL_LOGO_SIDE = 10040      // }
 };
@@ -506,13 +508,13 @@ typedef struct DynObj_sTeeMgr {
     f32  fHeading;              // 0x0C  which way it flies
     f32  fFlightTime;           // 0x10  seconds since the launch
     u8   unk14[0x20 - 0x14];
-    f32  vStart[4];             // 0x20  where DynObj_TeeAdd put it (x, y, z, 1)
+    f32  vStart[4];             // 0x20  where DynObj_TeeAdd put it, under the ball (x, y, z, 1)
     f32  vPos[4];               // 0x30  where it is now (in the golfer's hand, STATEFUNC_PreShotUpdate
                                 //       fills it)
-    f32  vVel[4];               // 0x40  its launch velocity
+    f32  vVel[4];               // 0x40  its launch velocity (x, y, z; [3] is y again, never read)
     f32  vAngles[4];            // 0x50  its turn angles (STATEFUNC_PreShotUpdate fills them too)
     f32  vSpin[4];              // 0x60  how far they turn each frame
-    u8   bStruck;               // 0x70  the club has hit it (DynObj_TeeStruck)
+    u8   bStruck;               // 0x70  the ball was hit off it (DynObj_TeeStruck)
     u8   unk71[0xB4 - 0x71];
     f32  mRotation[4][4];       // 0xB4
     DynObj* pObj;               // 0xF4  its object (TEO_TEE)
@@ -531,7 +533,7 @@ typedef struct DynObj_sDivotMgr {
     u8   unk14[0x20 - 0x14];
     f32  vStart[4];             // 0x20  where DynObj_DivotAdd put it (x, y, z, 1)
     f32  vPos[4];               // 0x30  where it is now
-    f32  vVel[4];               // 0x40  its launch velocity
+    f32  vVel[4];               // 0x40  its launch velocity (x, y, z; [3] is y again, never read)
     f32  vAngles[4];            // 0x50  its turn angles
     f32  vSpin[4];              // 0x60  how far they turn each frame
     u8   unk70[0xB0 - 0x70];
@@ -543,6 +545,12 @@ typedef struct DynObj_sDivotMgr {
 } DynObj_sDivotMgr;
 LAYOUT_ASSERT(DynObj_sDivotMgr, 0x100);
 
+#define DYNOBJ_NUM_BALLS           4    // the players' balls
+#define DYNOBJ_NUM_BALL_LOGOS      27   // the logos a ball can have
+#define DYNOBJ_NUM_PITCH_MARKS     10
+#define DYNOBJ_NUM_TARGET_MODELS   4    // one per TargetType (game.h)
+#define DYNOBJ_NUM_TARGET_OVERLAYS 3    // one per TargetType but TARGETTYPE_CLOSED
+
 // GoDynObj.c's state (gpDynObjState, allocated by DynObj_InitModule): each player's tee, divot and
 // divot hole, the pitch marks, and the models drawn without an object of their own, which
 // DynObj_InitForHole makes from the 'TEO ' objects.
@@ -550,27 +558,29 @@ typedef struct DynObj_sDynObjMgr {
     DynObj_sTeeMgr aTeeMgr[NUM_PLAYER_SLOTS]; // 0x000
     DynObj_sDivotMgr aDivotMgr[NUM_PLAYER_SLOTS]; // 0x514
     DynObj* apDivotHole[NUM_PLAYER_SLOTS]; // 0xA14  each player's divot hole, NULL when there is none
-    DynObj* apPitchMark[10];            // 0xA28  the pitch marks, used in turn ...
+    DynObj* apPitchMark[DYNOBJ_NUM_PITCH_MARKS];    // 0xA28  the pitch marks, used in turn ...
     s32  nNextPitchMark;                // 0xA50  ... the next one
     TObject* pBallModel;                // 0xA54  the ball, drawn for every player
-    TObject* apBallLogoModel[4];        // 0xA58  } each player's ball logo
-    TObject* apBallLogoSideModel[4];    // 0xA68  }
-    TObject* apTargetOverlayModel[3];   // 0xA78  } the target games' targets, by kind
-    TObject* apTargetModel[4];          // 0xA84  }
+    TObject* apBallLogoModel[DYNOBJ_NUM_BALLS];        // 0xA58  } each player's ball logo
+    TObject* apBallLogoSideModel[DYNOBJ_NUM_BALLS];    // 0xA68  }
+    TObject* apTargetOverlayModel[DYNOBJ_NUM_TARGET_OVERLAYS];  // 0xA78  what is drawn over the target
+                                        //        games' targets
+    TObject* apTargetModel[DYNOBJ_NUM_TARGET_MODELS];  // 0xA84  the targets, by TargetType
     f32  fTeeSpeed;             // 0xA94  the tee's top launch speed
     f32  fDivotSpeed;           // 0xA98  the divot's top launch speed (at least half of it)
     f32  fTeeTilt;              // 0xA9C  how far from straight up the tee is launched (radians)
     f32  fDivotTilt;            // 0xAA0  and the divot
     f32  fTeeSpin;              // 0xAA4  the range of the tee's random spin, half of it either way
     f32  fDivotSpin;            // 0xAA8  and of the divot's
-    f32  fTeeRaise;             // 0xAAC  how far above its spot the tee is put (negative: into the ground)
+    f32  fTeeRaise;             // 0xAAC  added to the ball's height for the tee's (negative: down to about
+                                //        the ground under a teed ball)
 } DynObj_sDynObjMgr;
 LAYOUT_ASSERT(DynObj_sDynObjMgr, 0xAB0);
 
 extern DynObj_sDynObjMgr* gpDynObjState;
-extern s32  gAltShotPartner[4];                     // each player's partner in alternate shot
-extern char gGolfBallLogoTextureNames[27][13];      // the ball logos' textures
-extern char gGolfBallLogoSlotNames[4][13];          // the texture each player's ball logo is drawn with
+extern s32  gAltShotPartner[DYNOBJ_NUM_BALLS];      // each player's partner in alternate shot
+extern char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13];  // the ball logos' textures
+extern char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][13];  // the texture on each player's logo models
 extern f32  gGolfBallScale;                         // the drawn ball's size (1: its model's own)
 
 // UKernel.c's two node pools the objects are made in: an object smaller than a pool's nodes fits it.
@@ -597,18 +607,20 @@ void DynObj_CloseModule(void);
 void DynObj_InitForHole(void);
 void DynObj_DeInitForHole(void);
 void DynObj_UpdateDynamicObjects(void);
-void DynObj_RenderDynamicObjects(int nView);
-void DynObj_RenderBalls(int nView);
-void DynObj_PitchMarkAdd(f32* pPos, int nPlayer);       // a fast ball landing on the green marks it
+void DynObj_RenderDynamicObjects(int iViewportID);
+void DynObj_RenderBalls(int iViewportID);
+void DynObj_PitchMarkAdd(f32* pPos, int nPlayer);       // a fast ball that hits something over the
+                                                        // green leaves a mark
 void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer);   // put the player's divot hole at pPos
-void DynObj_ShotDivotHoleHide(f32* pPos, int nPlayer);  // and take it away (pPos unused)
-void DynObj_DivotAdd(f32* pPos, int nPlayer);           // throw the player's divot from pPos
-void DynObj_DivotHide(f32* pPos, int nPlayer);          // and take it away (pPos unused)
-void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap);   // put the player's tee at pPos; bSnap: upright
-                                                        // at once
-void DynObj_TeeStruck(int nPlayer);                     // knock the player's tee flying
-char* DynObj_GetGolfBallLogoTextureName(int i);
-int  DynObj_GetGolfBallLogoIndex(const char* szName);   // -1: no such logo
+void DynObj_ShotDivotHoleHide(f32* location, int PlayerID); // and take it away (location unused)
+void DynObj_DivotAdd(f32* location, int PlayerID);      // throw the player's divot from location
+void DynObj_DivotHide(f32* location, int PlayerID);     // and take it away (location unused)
+void DynObj_TeeAdd(f32* location, int PlayerID, u8 bSnap);  // put the player's tee under the ball at
+                                                        // location; bSnap: upright at once, unless
+                                                        // this call makes it (it keeps its angles)
+void DynObj_TeeStruck(int PlayerID);                    // send the player's tee flying
+const char* DynObj_GetGolfBallLogoTextureName(int index);
+int  DynObj_GetGolfBallLogoIndex(const char* name);     // -1: no such logo
 void DynObj_InitModule_Empty(void);
 void DynObj_CloseModule_Empty(void);
 

@@ -1018,7 +1018,7 @@ void GM_DoPostShotInHoleUI(int nPlayer) {
             && (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_REPLAY, 0)) &&
             gpGame->bAllowReplays && (s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_CONCEDED
                     && !GUI_IsAwardUIAnimating() &&
-            !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & 0x40)) {
+            !(gPlayers[nPlayer].pCharacterAnim->uCharFlags & CHARACTER_NOT_DRAWN)) {
             GUI_HidePostShotUI(nPlayer);
             REPLAY_Play(nPlayer);
             GOLFERSTATE_Switch(GS_REPLAY_SWING, nPlayer);
