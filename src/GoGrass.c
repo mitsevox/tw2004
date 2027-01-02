@@ -699,8 +699,8 @@ static void Grass_BuildVisibleList(void) {
     gpGrassMgr->nUnreadPlaced = 0;
     gpGrassMgr->nUnreadPlacedOther = 0;
     nRadius = 1.0f + gpGrassMgr->fDrawRadius / 2.5f;
-    Vec3Copy(pLens->mViewToWorld[2], vLook);
-    Vec3Copy(vLook, vFlat);
+    vec4flt_Copy3(pLens->mViewToWorld[2], vLook);
+    vec4flt_Copy3(vLook, vFlat);
     if (vLook[0] != 0.0f || vLook[1] != 0.0f || vLook[2] != 0.0f) {
         LLMath_Normalize3(vLook, vLook);
     }
@@ -757,7 +757,7 @@ static void Grass_BuildVisibleList(void) {
             if (nCull == CLIP_OUT_OF_VIEW) {
                 continue;
             }
-            Vec3Copy(&pSphere->x, vSphere);
+            vec4flt_Copy3(&pSphere->x, vSphere);
             Grass_PlaceCell(nX, nZ, nCull, LLMath_SquareDistanceBetween3(vSphere, vPos));
         }
     }

@@ -302,9 +302,9 @@ void Aud_EmiSet3DPos(u8 instID, const f32* pos, f32* lastpos, u8 micID) {
             }
         }
         if (lastpos != NULL) {
-            Vec3Copy(pemit->vPos, lastpos);
+            vec4flt_Copy3(pemit->vPos, lastpos);
         }
-        Vec3Copy(pos, pemit->vPos);
+        vec4flt_Copy3(pos, pemit->vPos);
         pemit->pSource->uChanged |= EMITINST_CHANGED_POS;
     }
 }

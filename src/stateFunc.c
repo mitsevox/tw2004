@@ -1549,10 +1549,10 @@ static void STATEFUNC_FadeToTapInInit(int nPlayer) {
     fn_80062B60(nPlayer);
     CameraController_FadeOut(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 0.75f,
                              (f32*)&vOffset);
-    Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
-    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
+    vec4flt_Copy3(gPlayers[nPlayer].Pos, vSaved);
+    vec4flt_Copy3(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
     AIBrain_InitialSetup(nPlayer, 0);
-    Vec3Copy(vSaved, gPlayers[nPlayer].Pos);
+    vec4flt_Copy3(vSaved, gPlayers[nPlayer].Pos);
     gPlayers[nPlayer].tapInCheat = 0;
     gPlayers[nPlayer].tapInFound = 0;
 }
@@ -1569,10 +1569,10 @@ static void STATEFUNC_FadeToTapInUpdate(int nPlayer) {
     if (gPlayers[nPlayer].tapInFound == 0) {
         int  nController = gPlayers[nPlayer].Controller;
         gPlayers[nPlayer].Controller = PLR_CONTROLLER_AI_e;
-        Vec3Copy(gPlayers[nPlayer].Pos, vSaved);
-        Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
+        vec4flt_Copy3(gPlayers[nPlayer].Pos, vSaved);
+        vec4flt_Copy3(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
         gPlayers[nPlayer].tapInFound = AIBrain_Think(nPlayer, NULL, 1, CPU_TOLERANCE);
-        Vec3Copy(vSaved, gPlayers[nPlayer].Pos);
+        vec4flt_Copy3(vSaved, gPlayers[nPlayer].Pos);
         gPlayers[nPlayer].Controller = nController;
     }
     if (CameraController_IsFadeDone(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]))) {
@@ -1684,7 +1684,7 @@ static void STATEFUNC_RemoveBallInit(int nPlayer) {
         Character_SetPosition(gPlayers[nPlayer].pCharacterAnim, &pCourse->pin[nPinSet].x, 1);
         Physics_DropBall(pBall, &pCourse->pin[nPinSet].x);
         gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
-        Vec3Copy(pBall->vPos, pBallBefore->vPos);
+        vec4flt_Copy3(pBall->vPos, pBallBefore->vPos);
     }
     CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_REMOVE_BALL);
 }
@@ -1713,12 +1713,12 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
     }
     if (Character_IsHoldingBall(gPlayers[nPlayer].pCharacterAnim)) {
         pBall = &gPlayers[nPlayer].ball;
-        Vec3Copy(
+        vec4flt_Copy3(
                 gPlayers[nPlayer].pCharacterAnim->pModel->pMatrices[CharModel_GetBoneIndex(
-                        gPlayers[nPlayer].pCharacterAnim->pModel,
-                                                                         SKEL_BONE_GBALL1)][3],
-                 gPlayers[nPlayer].ball.vPos);
-        Vec3Copy(pBall->vPos, vPos);
+                             gPlayers[nPlayer].pCharacterAnim->pModel,
+                                                                              SKEL_BONE_GBALL1)][3],
+                      gPlayers[nPlayer].ball.vPos);
+        vec4flt_Copy3(pBall->vPos, vPos);
         vPos[1] += 30.0f;
         fGround = Ter_GetSupportingGroundHeight(Ter_GetTGD(), vPos);
         if (!(fGround < -60000.0f)) {
@@ -1732,7 +1732,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
             Player* p     = &gPlayers[nPlayer];
             Ball*   pB    = &p->ball;
             f32*    pPrev = p->ball.vPrev;
-            Vec3Copy(pB->vPos, pPrev);
+            vec4flt_Copy3(pB->vPos, pPrev);
             Character_GetBallOnFingerPosition(gPlayers[nPlayer].pCharacterAnim, pB->vPos);
             if (fn_80062BB0(gPlayers[nPlayer].pCharacterAnim, 3)) {
                 f32 fT4 = Character_GetTagTime(gPlayers[nPlayer].pCharacterAnim, 4);
@@ -1762,7 +1762,7 @@ static void STATEFUNC_RemoveBallUpdate(int nPlayer) {
                     p     = &gPlayers[nPlayer];
                     pKept = &p->estimatedBall;
                     Physics_Simulate(pKept, 20);
-                    Vec3Copy(pKept->vPos, p->ball.vPos);
+                    vec4flt_Copy3(pKept->vPos, p->ball.vPos);
                     Physics_SetSimulating(0);
                 }
             }
@@ -1979,7 +1979,7 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
     TGD_TerrainInfo* pCourse;
 
     gSession.bReplay = 0;
-    Vec3Copy(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
+    vec4flt_Copy3(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
     pCourse = Ter_GetTGD();
     if (pCourse != NULL) {
         f32 fY;

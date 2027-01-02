@@ -520,7 +520,7 @@ static u32 fn_80099AE4(PsEmitter* pEmitter, Camera* pCamera) {
         return 1;
     }
     LLMath_mat44fltMultiply(pCamera->mModelToView, (Vec4*)pEmitter->params.vBoundingCenter, &vView);
-    Vec3Copy(&vView.x, &sphere.x);
+    vec4flt_Copy3(&vView.x, &sphere.x);
     sphere.radius = pEmitter->params.fBoundingRadius;
     return LLObj_ClipSphere(&sphere, pCamera, CLIP_TO_VIEW) != CLIP_OUT_OF_VIEW;
 }

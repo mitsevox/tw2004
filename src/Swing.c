@@ -1035,7 +1035,7 @@ void SW_vUIRender3D(int nPlayer) {
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;
             nGreen = 255.0f * pSw->fGreenColor;
-            Vec3Copy(vGrip, gpSwing->pTrailVertices[nView]);
+            vec4flt_Copy3(vGrip, gpSwing->pTrailVertices[nView]);
             gpSwing->pTrailVertices[nView][0] = vGrip[0];
             gpSwing->pTrailVertices[nView][1] = vGrip[1];
             gpSwing->pTrailVertices[nView][2] = vGrip[2];

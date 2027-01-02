@@ -862,7 +862,7 @@ static void Character_IKLegToGround(Character* pChar, TGD_TerrainInfo* pCourse, 
     }
 
     // the knee: the angle the thigh and shin must make for the hip to reach the ankle raised by fDropA
-    Vec3Copy(vAnkle, vOld);
+    vec4flt_Copy3(vAnkle, vOld);
     vAnkle[1] += fDropA;
     Char_Vec3Sub(vHip, vOld, vReach);
     Char_Vec3Sub(vHip, vAnkle, vLeg);
@@ -1982,8 +1982,8 @@ static void Character_CalculateClipPoints(Character* pChar) {
     if (pChar->pModel->nBones < 2) {
         return;
     }
-    Vec3Copy(pChar->pModel->pMatrices[1][3], pChar->vMin);
-    Vec3Copy(pChar->pModel->pMatrices[1][3], pChar->vMax);
+    vec4flt_Copy3(pChar->pModel->pMatrices[1][3], pChar->vMin);
+    vec4flt_Copy3(pChar->pModel->pMatrices[1][3], pChar->vMax);
     for (i = 2; i < pChar->pModel->nBones; i++) {
         pChar->vMin[0] = MIN(pChar->pModel->pMatrices[i][3][0], pChar->vMin[0]);
         pChar->vMin[1] = MIN(pChar->pModel->pMatrices[i][3][1], pChar->vMin[1]);
@@ -2030,11 +2030,11 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
         pChar->nClipResult = pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
         return;
     }
-    Vec3Copy(pChar->vSphereCentre, &xSpherePosInCamSpace.x);
+    vec4flt_Copy3(pChar->vSphereCentre, &xSpherePosInCamSpace.x);
     xSpherePosInCamSpace.w = 1.0f;
     LLMath_mat44fltMultiply(RC_spGetCurrentRenderCtx()->mModelToView, &xSpherePosInCamSpace,
                             &xSpherePosInCamSpace);
-    Vec3Copy(&xSpherePosInCamSpace.x, &sSphereInCamSpace.x);
+    vec4flt_Copy3(&xSpherePosInCamSpace.x, &sSphereInCamSpace.x);
     sSphereInCamSpace.radius = pChar->fSphereRadius;
     fDistInViewSpace = sSphereInCamSpace.z;
     pChar->nClipResult = LLObj_ClipSphere(&sSphereInCamSpace, RC_spGetCurrentRenderCtx(), CLIP_TO_VIEW);
@@ -3005,7 +3005,7 @@ void Character_GetBallOnFingerPosition(Character* pChar, f32* pPos) {
     f32 vAxis[3];
 
     LLMath_CopyVec(pMtx[3], pPos);
-    Vec3Copy(pMtx[0], vAxis);
+    vec4flt_Copy3(pMtx[0], vAxis);
     LLMath_Normalize3(vAxis, vAxis);
     if (Character_IsLeftHanded(pChar)) {
         LLMath_AddScale3(pPos, vAxis, 0.05f, pPos);
@@ -3027,7 +3027,7 @@ void Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAng
     if (pChar != NULL && pChar->pModel != NULL) {
         pMtx = Character_GetBoneMatrixSwapIfLefty(pChar, 0x1A);
         LLMath_CopyVec(pMtx[3], pPos);
-        Vec3Copy(pMtx[0], vAxis);
+        vec4flt_Copy3(pMtx[0], vAxis);
         LLMath_Normalize3(vAxis, vAxis);
         if (Character_IsLeftHanded(pChar)) {
             LLMath_AddScale3(pPos, vAxis, -0.000625f, pPos);
@@ -3051,7 +3051,7 @@ void Character_GetEndOfAnimationPosition(Character* pChar, f32* pOut) {
     if (pChar->pCurClip != NULL) {
         CharModel_GetBoneIndex(pChar->pModel, 1);  // the result is not used
         pMtx = Character_GetBoneMatrix(pChar, 0);
-        Vec3Copy(pChar->pCurClip->vEndOffset, &vPos.x);
+        vec4flt_Copy3(pChar->pCurClip->vEndOffset, &vPos.x);
         vPos.w = 1.0f;
         LLMath_mat44fltMultiply(pMtx, &vPos, (Vec4*)pOut);
         return;

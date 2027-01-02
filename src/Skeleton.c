@@ -160,7 +160,7 @@ static f32 SKEL_ItterateIKChain(CharModel* pModel, IKChain* pChain, f32* pTarget
         }
     }
     SKEL_SetIKChainRotations(pSkel, pChain);
-    Vec3Copy(vEnd, pChain->vEnd);
+    vec4flt_Copy3(vEnd, pChain->vEnd);
     SKEL_Vec3Sub(vEnd, pTarget, vDiff);
     return (f32)Math_Sqrt(LLMath_LengthSquared3(vDiff));
 }

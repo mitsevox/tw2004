@@ -129,7 +129,7 @@ void LF_vSetLightModifiers(LightParams* pParams) {
     LI_SLight* spLight;
 
     spLightFogEnvironment = LF_spGetCurrentLightFogEnvironment();
-    Vec3Copy(pParams->vKeyLightColor, spLightFogEnvironment->group.vKeyLightColor);
+    vec4flt_Copy3(pParams->vKeyLightColor, spLightFogEnvironment->group.vKeyLightColor);
     spLight = spLightFogEnvironment->group.apLights[LI_LIGHT_AMBIENT];
     spLight->u.ambient.fIntensity = pParams->fAmbientIntensity;
     spLight = spLightFogEnvironment->group.apLights[LI_LIGHT_KEY];

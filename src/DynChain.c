@@ -268,7 +268,7 @@ static void DynChain_UpdateChest(CharModel* pModel, DynChain* pChain, f32 fDelta
     LLMath_Normalize3(vZ, vZ);
     LLMath_Normalize3(vX, vX);
     LLMath_Normalize3(vUp, vUp);
-    Vec3Copy(vZ, vWas);
+    vec4flt_Copy3(vZ, vWas);
     vHang[0] = vZ[0] * pChain->pLinks->fLength + pModel->pMatrices[pChain->nBone][3][0];
     vHang[1] = vZ[1] * pChain->pLinks->fLength + pModel->pMatrices[pChain->nBone][3][1];
     vHang[2] = vZ[2] * pChain->pLinks->fLength + pModel->pMatrices[pChain->nBone][3][2];
@@ -336,7 +336,7 @@ static void DynChain_UpdateChest(CharModel* pModel, DynChain* pChain, f32 fDelta
         LLMath_CopyVec(vPos, pModel->pMatrices[pChain->nBone][3]);
         SKEL_UpdateSkinningMatrix(pModel, pModel->pMatrices[pChain->nBone], pChain->nBone);
     }
-    Vec3Copy(pChain->pLinks->vPosition, pChain->pLinks->vLastPosition);
+    vec4flt_Copy3(pChain->pLinks->vPosition, pChain->pLinks->vLastPosition);
 }
 
 // Moves a ponytail: each link below the top one trails behind, staying nearer to where it was the
@@ -377,7 +377,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
     vUnitZ[2] = 1.0f;
     DynChain_RotateVector(pModel->pMatrices[pChain->nBone], vUnitZ, vZ);
     LLMath_Normalize3(vZ, vZ);
-    Vec3Copy(pModel->pMatrices[pChain->nBone][3], vTop);
+    vec4flt_Copy3(pModel->pMatrices[pChain->nBone][3], vTop);
     Vec3_Scale(0.025f, vZ, vOff);
     DynChain_Vec3Add(vTop, vOff, vTop);
 
@@ -455,7 +455,7 @@ static void DynChain_UpdateTail(CharModel* pModel, DynChain* pChain, f32 fDelta)
             vBone[2] =
                 pModel->pPoses[pChain->nBone + i + 1].vPos[2] - pModel->pPoses[pChain->nBone + i].vPos[2];
             vBone[3] = 0.0f;
-            Vec3Copy(pChain->pLinks[i].vToNext, vWas);
+            vec4flt_Copy3(pChain->pLinks[i].vToNext, vWas);
             if (0.0f != vBone[0] || 0.0f != vBone[1] || 0.0f != vBone[2]) {
                 LLMath_Normalize3(vBone, vBone);
             }

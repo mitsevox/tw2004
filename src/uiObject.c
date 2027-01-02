@@ -244,7 +244,7 @@ void UI_Obj_RenderBoostUI(int nObj) {
     RenderState_SetBankTexture(gpUIObjTexBank, gpUIObjBoostTexture);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     if (gPlayers[nPlayer].swing.nPowerBoost > 0) {
-        Vec3Copy(gBoostLevelColours[gPlayers[nPlayer].swing.nPowerBoost - 1], aColour);
+        vec4flt_Copy3(gBoostLevelColours[gPlayers[nPlayer].swing.nPowerBoost - 1], aColour);
     }
     RenderView_SetColor(aColour);
     RenderState_Flush();

@@ -172,7 +172,7 @@ void RTClock_GetDateTimeString(char* s);
 #define MIN(a, b) ((a) <= (b) ? (a) : (b))
 #define MAX(a, b) ((a) <= (b) ? (b) : (a))
 
-void Vec3Copy(const f32* pSrc, f32* pDst);
+void vec4flt_Copy3(const f32* src, f32* dest);
 extern f32 __float_max[];               // FLT_MAX
 
 // UMatFlt.c: 4x4 float matrices and four-float vectors. A vector is a row times a matrix, so a

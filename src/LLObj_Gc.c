@@ -258,10 +258,10 @@ static int LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pCamera, f32* pDept
     Vec4 vPos;
     Sphere* pBounds = LLObj_GetBoundingSphere(pMesh);
 
-    Vec3Copy(&pBounds->x, &vPos.x);
+    vec4flt_Copy3(&pBounds->x, &vPos.x);
     vPos.w = 1.0f;
     LLMath_mat44fltMultiply(pCamera->mModelToView, &vPos, &vPos);
-    Vec3Copy(&vPos.x, &sphere.x);
+    vec4flt_Copy3(&vPos.x, &sphere.x);
     if (pDepth != NULL) {
         *pDepth = sphere.z;
     }
@@ -272,10 +272,10 @@ static int LLObj_ClipObjectGetDepth(UObjMesh* pMesh, Camera* pCamera, f32* pDept
 static void RC_TransformModelToView(Camera* pCamera, const Vec3* pModel, Vec3* pView) {
     Vec4 vPos;
 
-    Vec3Copy(&pModel->x, &vPos.x);
+    vec4flt_Copy3(&pModel->x, &vPos.x);
     vPos.w = 1.0f;
     LLMath_mat44fltMultiply(pCamera->mModelToView, &vPos, &vPos);
-    Vec3Copy(&vPos.x, &pView->x);
+    vec4flt_Copy3(&vPos.x, &pView->x);
 }
 
 // Where a mesh's bounding sphere, scaled by fScale, is in the view: LLObj_ClipSphere's answer.
@@ -442,10 +442,10 @@ static Sphere* LLObj_GetBoundingSphere(UObjMesh* pMesh) {
     return (Sphere*)pMesh->pInfo->vCenter;
 }
 
-void Vec3Copy(const f32* pSrc, f32* pDst) {
-    pDst[0] = pSrc[0];
-    pDst[1] = pSrc[1];
-    pDst[2] = pSrc[2];
+void vec4flt_Copy3(const f32* src, f32* dest) {
+    dest[0] = src[0];
+    dest[1] = src[1];
+    dest[2] = src[2];
 }
 
 static f32 RC_GetRenderCtxWideViewCosY(Camera* pCamera) {

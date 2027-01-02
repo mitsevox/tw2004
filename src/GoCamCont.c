@@ -629,7 +629,7 @@ void CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut) {
     f32 fAngle;
 
     if (gSession.nPaused != 0) {
-        Vec3Copy(pA, pOut);
+        vec4flt_Copy3(pA, pOut);
         return;
     }
     if (pA[0] != 0.0f || pA[1] != 0.0f || pA[2] != 0.0f) {

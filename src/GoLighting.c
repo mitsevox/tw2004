@@ -223,8 +223,8 @@ void LI_vUseLightingEnvironment(LI_SLightingEnvironment* spLightingEnvironment_p
                     spLight->u.directional.vDirection[1];
                 gpLighting->aUnreadDirectionZ[gpLighting->nDirectionals] =
                     spLight->u.directional.vDirection[2];
-                Vec3Copy(spLight->u.directional.vDirection,
-                         gpLighting->aDirections[gpLighting->nDirectionals]);
+                vec4flt_Copy3(spLight->u.directional.vDirection,
+                              gpLighting->aDirections[gpLighting->nDirectionals]);
                 gpLighting->nDirectionals++;
                 break;
             }

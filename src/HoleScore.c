@@ -1032,7 +1032,7 @@ int GameAnalysis_GetSidehillLie(int nPlayer) {
     fAim = gPlayers[nPlayer].direction;
     fSin = sinf(fAim);
     fCos = cosf(fAim);
-    Vec3Copy(vNormal, vTurned);
+    vec4flt_Copy3(vNormal, vTurned);
     Ball_RotatePair(&vTurned[2], &vTurned[0], fSin, fCos);
     fEpsilon = 0.000001f;
     if (vTurned[1] < fEpsilon && vTurned[1] > -fEpsilon) {

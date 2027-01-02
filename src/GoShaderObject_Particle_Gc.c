@@ -395,13 +395,13 @@ static void fn_80094E34(SD_SShaderObject_Static* pObject, ParticleMsg* pMsg) {
             v.z = pVert->vPos[2];
             v.w = 1.0f;
             LLMath_mat44fltMultiply(pMsg->u.emit.pMtx, &v, &v);
-            Vec3Copy(&v.x, pVert->vPos);
+            vec4flt_Copy3(&v.x, pVert->vPos);
             v.x = pVert->vVel[0];
             v.y = pVert->vVel[1];
             v.z = pVert->vVel[2];
             v.w = 1.0f;
             LLMath_mat44fltMultiply33(pMsg->u.emit.pMtx, &v.x, &v.x);
-            Vec3Copy(&v.x, pVert->vVel);
+            vec4flt_Copy3(&v.x, pVert->vVel);
             // the next three slots get copies of it
             Mem_cpy(pVert + 1, pVert, sizeof(ParticleVertex));
             Mem_cpy(pVert + 2, pVert, 2 * sizeof(ParticleVertex));

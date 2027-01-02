@@ -386,7 +386,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
     fStep = 0.5f;
     bInRange = 0;
     bMoved = 0;
-    Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
+    vec4flt_Copy3(gPlayers[nPlayer].targetPos, vSaved);
     fZoom = Camera_GetLensFovScale(
             RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])));
 
@@ -435,7 +435,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
         GUI_UpdateWindUIData();
     }
 
-    Vec3Copy(gPlayers[nPlayer].targetPos, vSaved);
+    vec4flt_Copy3(gPlayers[nPlayer].targetPos, vSaved);
     if (1000.0f == fabsf(gPlayers[nPlayer].distanceTargetMomentum)) {
         return bMoved;
     }
@@ -515,7 +515,7 @@ u8 TARGET_UpdateMomentums(int nPlayer) {
             } else {
                 gPlayers[nPlayer].distanceTargetMomentum = 1000.0f;
             }
-            Vec3Copy(vSaved, gPlayers[nPlayer].targetPos);
+            vec4flt_Copy3(vSaved, gPlayers[nPlayer].targetPos);
         }
     }
     return bMoved;
