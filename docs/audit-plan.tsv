@@ -280,7 +280,7 @@ order	area	file	task	scope	state
 274	Shader objects and effects	GoShaderObjectContainer_OBFData_Gc.c	pass	the whole file	done
 275	Shader objects and effects	PsMgr.c	pass	the whole file	done
 276	Shader objects and effects	weather.c	pass	the whole file	done
-277	Shader objects and effects	GoShaderObject_Rain_Gc.c	pass	the whole file	open
+277	Shader objects and effects	GoShaderObject_Rain_Gc.c	pass	the whole file	done
 278	Shader objects and effects	GoShaderObject_Particle_Gc.c	pass	the whole file	open
 278	Core services	LLMem.c	pass	the whole file	done
 279	Shader objects and effects	GoShaderObject_Grass_Gc.c	pass	the whole file	open
