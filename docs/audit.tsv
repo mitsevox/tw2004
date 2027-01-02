@@ -11,7 +11,7 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
-CharRend.c	open		
+CharRend.c	done	148f58d6	claude-review
 CharSliders.c	done	53d31e1d	claude-review
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
@@ -119,7 +119,7 @@ GoShaderObject_PrelitUVAnimation_Gc.c	done	df03b4cf	claude-review
 GoShaderObject_Rain_Gc.c	done	e2ee09ab	claude-review
 GoSignature.c	done	d5de21af	claude-review
 GoStaticCam.c	done	3dfcfcd0	claude-review
-GoTerrain.c	open		
+GoTerrain.c	done	e5d86fc3	claude-review
 GoTerrainCollision.c	done	889ca522	claude-review
 GoViewCont.c	done	4dd6d8e6	claude-review
 GoViewport.c	done	a131c343	claude-review
