@@ -85,7 +85,7 @@ GoCamCont.c	done	6eb42bce	claude-review
 GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	done	af074ac7	claude-review
 GoComicCam.c	done	1fcc7a5f	claude-review
-GoDynObj.c	open		
+GoDynObj.c	done	803f713e	claude-review
 GoDynObjBase.c	done	98d241d1	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
 GoDynamicCam.c	done	62ac5a6d	claude-review

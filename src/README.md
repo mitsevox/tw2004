@@ -225,7 +225,7 @@ all arriving as stream chunks when a hole loads.
 | File | Name | What it is |
 |---|---|---|
 | UNetwork.c | T7 | the hole's networks (out of bounds, free-drop areas, commentary zones, the AI's aim points, the grass) from `'Cnet'` objects, handed to the loader registered for their type; outline tests |
-| GoDynObj.c | EA | the objects play puts on the course: the players' balls with their logos, shadows and markers, the tees, divots and pitch marks, the target games' targets; their models' stream handlers (`'TEO '`, `'BALL'`) |
+| GoDynObj.c | EA | the per-frame update and draw of the course's dynamic objects, and what play puts on the course: the players' balls with their logos, shadows and markers, the tees, divots, divot holes and pitch marks, the target games' targets; their models' stream handlers (`'TEO '`, `'BALL'`) |
 | UObject.c | EA | a drawable object: three matrices, a model with up to four LODs |
 | UKernel.c | EA | the kernel's list of the course's dynamic objects |
 | GoDynObjBase.c | ours | the base type of dynamic object, the one that turns at a steady speed, and each type's handler |
