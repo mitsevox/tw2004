@@ -10,6 +10,7 @@ The code does this, and the effect can happen in play.
 
 | Where | What |
 |---|---|
+| Physics.c Physics_SetRoughLengthByType, Physics_SetGreenSpeedByType | on Royal Birkdale and St Andrews they store the rough one longer and fast greens as medium, and the getters give that stored value, which REPLAY_Save keeps. A saved replay (GameMode_Replay.c GameModeReplay_LoadHole) puts it through the setters again: a shot played in short or medium rough is replayed in rough one longer, and one played on fast greens (set while another course was the current one) on medium, so its ball can roll differently from the real shot's |
 | GameMode_Stableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
 | GameMode_BestBall.c GameModeBestBall_EndGame | adds up the round scores of both partners, but in this mode GM_GetPlayerRoundScore already gives the team's: the prize counts every stroke of the margin twice (up to its limit of 5) |
 | GameMode_BestBall.c GameModeBestBall_EndHole | the ball that does not count is given 9 strokes even when the one that counts took more (a ball at the stroke limit has 11): GM_BestBallMode_GetTeamHoleScore then gives the team 9 |

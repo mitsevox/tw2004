@@ -2466,9 +2466,10 @@ u8 Physics_SetBallPosition(Ball* pBall, f32* where) {
     return 1;
 }
 
-// A fresh ball for a player, on a tee (1 in up) at a point: nothing of an earlier shot's flight is left, and
-// it lies on SURFACE_TEE. vPrev and the spots where players 0 to 3 may drop their ball are the point itself.
-// Returns 1 with no hole loaded, the ball left at the point; otherwise 0.
+// Puts a player's ball on a tee (1 in up) at a point: at rest, on SURFACE_TEE, its collision counts at 0. The
+// last shot's start, spin input and sand landing stay until the next strike (Physics_ShotImpact). vPrev and
+// the spots where players 0 to 3 may drop their ball are the point itself. Returns 1 with no hole loaded
+// (the ball left at the point, vPrev and the spots not set); otherwise 0.
 u8 Physics_InitBall(Ball* pBall, f32* initialPosition, int playerID) {
     f32 groundHeight;
     LLMath_CopyVec(initialPosition, pBall->vPos);
