@@ -146,8 +146,8 @@ static void GameModeSkillZoneHorse_EndGolferTurn(int PlayerID) {
 
 // Scores a finished shot. With no leader, a ball on a target makes its player the leader. Against one, the
 // leader's ring on the leader's target keeps the lead as it is, a closer ring takes it over, and anything
-// else, a ball past the drive line too, earns a letter and ends the lead. A target's points go to the
-// player's score either way.
+// else, a ball past the drive line too, earns a letter and ends the lead. A target hit short
+// of the drive line adds its points to the player's score either way.
 static void GameModeSkillZoneHorse_CheckShotAwards(int PlayerID) {
     s32 collisionSurfaceID;
     s8 greenIndex;
@@ -186,13 +186,12 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int PlayerID) {
                 if (!gSession.bReplay) {
                     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
                         ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0]),
-                        gPlayers[PlayerID].ball.vPrev, &xpos, &ypos, 0);
+                        gPlayers[PlayerID].ball.vPrev, &xpos, &ypos, NULL);
                     RC_vCoordPrimitiveToFrame(
                         ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0]),
                         &xpos, &ypos);
                     GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, gHorseShotPoints, SCREEN_WIDTH * xpos,
-                                      SCREEN_HEIGHT * ypos,
-                                      collisionSurfaceID, 1);
+                                      SCREEN_HEIGHT * ypos, collisionSurfaceID, 1);
                 }
             }
             if (gHorseLeader != PLAYER_NONE) {
@@ -327,7 +326,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int PlayerID) {
                     commentID = 8;
                 }
                 break;
-            case 5:
+            case SKILLZONEHORSE_NUM_LETTERS:
                 commentID = 9;
                 break;
             }

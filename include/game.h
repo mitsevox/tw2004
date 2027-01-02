@@ -1056,7 +1056,8 @@ enum {
     SKILLZONE_TEXT_SHORT_DRIVE = 203,   // a drive shorter than the player's longest
     SKILLZONE_TEXT_NOT_CLOSER = 204,    // mode 14: the target is held with a ring as close or closer
     SKILLZONE_TEXT_LOCKED = 205,        // mode 14: the target is held with a bullseye
-    SKILLZONE_TEXT_MISSED = 206,        // mode 15: off the targets, or too far out on the right one
+    SKILLZONE_TEXT_MISSED = 206,        // mode 15: off the targets, past the drive line, or too far
+                                        // out on the right one
     SKILLZONE_TEXT_LEAD_TAKEN = 207,    // mode 15: a closer ring than the leader's
     SKILLZONE_TEXT_WRONG_TARGET = 208,  // modes 15 and 17: not the target the player had to hit
     SKILLZONE_TEXT_SHOT_CLOCK_OUT = 209,    // modes 14 and 15
