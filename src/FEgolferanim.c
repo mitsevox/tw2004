@@ -1705,7 +1705,6 @@ void FE_SetNewTexturesFlag(u8 bNew) {
 static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL) {
         if (gpCrAPState->pShown->pChar->nGolferId != CREATED_GOLFER_MODEL_MALE) {
-            // fake match: a one-case switch, for a branch over a branch
             switch (gpCrAPState->pShown->pChar->nGolferId) {
             case CREATED_GOLFER_MODEL_FEMALE:
                 break;

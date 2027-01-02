@@ -323,7 +323,7 @@ static void GameModeBestBall_EndGame(void) {
                         totalearned = baseearned +
                                       gEarningsTable.aStrokePrize[rank1].nPerStroke * strokesAhead;
                         totalearned += gEarningsTable.aStrokePrize[rank2].nPerStroke * strokesAhead;
-                        playerscore = baseearned / 2;   // fake match: a spent score holds the base prize
+                        playerscore = baseearned / 2;   // from here on, each partner's base prize
                         totalearned /= 2;
                         for (i = 0; i < 2; i++) {
                             player = plr1 + i;

@@ -105,7 +105,7 @@ static void MC_MergeRecords(GAME_RECORDS_t* newRecords) {
             }
         }
     }
-    // fake match: pRow and pRow3 walk the tables one GLOBAL_RECORD_t at a time, in place of indexes
+    // pRow and pRow3 walk the tables one GLOBAL_RECORD_t at a time
     gpGame->nMode = GM_SkillZoneTarget_mode;
     for (nHole = 0; nHole < RECORD_NUM_SKILLZONE_HOLES; nHole++) {
         gpGame->nCurHoleNum = nHole;

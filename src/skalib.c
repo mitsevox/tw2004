@@ -868,7 +868,7 @@ static int SKALIB_BuildMergedLibraryCallback(TSKALibrary* pLibA, TSKALibrary* pL
     } else if (pLeafA != NULL && pLeafB != NULL) {
         if ((pLeafA->uMask & ANIMLEAF_UNUSED) || !(pLeafB->uMask & ANIMLEAF_KEEP_LIBRARY)) {
             if (!bStreamed || !(pLeafB->uMask & ANIMLEAF_KEEP_LIBRARY)) {
-                goto useOverlay;    // fake match: a jump into the other branch
+                goto useOverlay;
             }
         }
     } else {
@@ -1770,7 +1770,6 @@ static u8 SKALIB_WasLastPlayed(int nPlayer, const char* szName, char** ppLastNam
         return 0;
     }
     if (nPlayer < 0 || nPlayer >= LASTPLAYED_NUM_PLAYERS) return 0;
-    // fake match: the name's place is added up as a byte offset
     nOffset = nPlayer * sizeof(gpLastPlayedClips[0]) + nKind * sizeof(gpLastPlayedClips[0][0]);
     nOffset += nEmotion * sizeof(gpLastPlayedClips[0][0][0]);
     nOffset += nClub * sizeof(gpLastPlayedClips[0][0][0][0]);

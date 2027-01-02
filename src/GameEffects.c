@@ -477,7 +477,7 @@ static void GameEffects_RenderPredictedGB(void) {
     } else {
         letterBoxHeight = GB_LETTERBOX_HEIGHT;
     }
-    pGE = &gGameEffects;       // fake match: makes the compiler read nPlayer again
+    pGE = &gGameEffects;
     LLMath_Subtract3(gPlayers[pGE->nPlayer].ball.location, gPlayers[pGE->nPlayer].estimatedBall.location,
                      distToBallVec);
     distToBallVec[1] = 0.0f;

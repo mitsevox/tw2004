@@ -328,7 +328,7 @@ static f32 Character_GetTerrainHeightAndNormal(TCharacter* pCharacter, f32* test
                     return coveringHeight;
                 }
             } else if (supportingHeight < TER_MIN_GROUND_HEIGHT) {
-                goto none;  // fake match: puts this return after the supporting height's
+                goto none;
             }
             if (supportingSurface->lieID == SURFCLASS_CUP_e ||
                 supportingSurface->lieID == SURFCLASS_CUP_GREEN_e) {
