@@ -400,7 +400,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Stores after a divide-by-w are scheduled z first**: write `z = 0` before x and y (GoDynObj
   DynObj_GetBallPixels).
 - **[verified] Calls inside a later argument can run before a call in an earlier one**: write the
-  expression inline as the argument (GoTerrain Ter_RenderView 96.7 -> 100).
+  expression inline as the argument (GoTerrain Ter_DrawView 96.7 -> 100).
 - **[verified] Two calls multiplied: the right-hand one runs first** (`f(a) * f(b)`; Skeleton SKEL_ItterateIKChain,
   GoRenderCtx RenderState_SetViewport). `f = call(); f *= c;` puts the call result first in `fmuls`; `call() * c` puts
   the constant first (GoCamCont CameraController_LagSideVector, TexAnimManager TexAnim_Update).
