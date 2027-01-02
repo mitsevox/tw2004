@@ -722,7 +722,8 @@ typedef struct CameraController_t {
     CameraChainLink* pSwingShot;  // 0x080  the swing camera's shot; the menu camera keeps its last shot here
                                 //        too
     CameraScriptSettings_t script;           // 0x084  the camera script the camera functions drive
-    CameraChainLink  customShot;  // 0x19C  a shot built by hand (the knee, steep-slope and elevator cameras)
+    CameraChainLink  customShot;  // 0x19C  a shot built by hand (the knee, steep-slope and elevator cameras);
+                                  //        the zoom-to-aim cameras keep their offsets and heights here
     s32      nSavedCamera;      // 0x25C  the camera mode to go back to after a mid-hole fly-by
     s32      nSpecialSwingType; // 0x260  the special swing camera picked for this shot
                                 //        (CameraSpecialSwings_t; GolfCamera_ChooseSpecialSwing)
@@ -1374,15 +1375,15 @@ void     StaticCam_GetFlybyInformation(CameraScriptSettings_t* settings, int nRo
 
 // ---- the camera modes' setups (GoGolfCam.c), one per camera mode (CameraMode_t) ------------
 
-void   GolfCamera_InitShotSetupCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitZoomToAimCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitElevatorCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_InitShotSetupCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_InitElevatorCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitGreenCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitGreenRollCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitReversePuttCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitKneeCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitPlaceBallCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_InitPlaceBallCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_InitSpeedGolfRunCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitFlyByCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitPreShotCamera(CameraController_t* pView, int nPlayer);
@@ -1393,7 +1394,7 @@ void   GolfCamera_InitPostShotCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitInHoleCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitScoreCardCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitTutorialWaitCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_InitSteepSlopeCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_InitSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_Init3ScreenCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitHeartBeatCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitShutterCamera(CameraController_t* pView, int nPlayer);
@@ -1401,15 +1402,15 @@ void   GolfCamera_InitFECamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_InitGolferBoneCamera(CameraController_t* pView, int nPlayer);
 
 // ... and their per-frame updates (GoGolfCam.c), one per mode, run by CameraController_Idle.
-void   GolfCamera_ProcessShotSetupCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessElevatorCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_ProcessShotSetupCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID);
+void   GolfCamera_ProcessElevatorCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessGreenCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessGreenRollCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessReversePuttCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessKneeCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessPlaceBallCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_ProcessPlaceBallCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_ProcessSpeedGolfRunCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessFlyByCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessPreShotCamera(CameraController_t* pView, int nPlayer);
@@ -1420,7 +1421,7 @@ void   GolfCamera_ProcessPostShotCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessInHoleCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessScoreCardCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessTutorialWaitCamera(CameraController_t* pView, int nPlayer);
-void   GolfCamera_ProcessSteepSlopeCamera(CameraController_t* pView, int nPlayer);
+void   GolfCamera_ProcessSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID);
 void   GolfCamera_Process3ScreenCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessHeartBeatCamera(CameraController_t* pView, int nPlayer);
 void   GolfCamera_ProcessShutterCamera(CameraController_t* pView, int nPlayer);

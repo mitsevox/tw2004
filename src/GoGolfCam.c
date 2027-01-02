@@ -46,15 +46,14 @@ GolfCamManager_t* gpGolfCamManager;    // the shared state (GolfCamera_Init)
 
 s32 gSteepSlopeCamLastTries = -1;   // the steep-slope camera's tries last time (-1: none yet)
 
-// fake match: never called, puts 1.0 first among the file's float constants
+// fake match: never called, puts 1.0f first among the constants
 static f32 GoGolfCam_StrippedFn(f32 x) {
     return x + 1.0f;
 }
 
-// Allocate the golf cameras' shared state (gpGolfCamManager, 0x200 bytes of static memory) and reset
-// it: the special-camera flags (0x54..0x5C) off, fly-by route 0 (nFlyByRoute), each player's next special
-// swing SPECIALSWING_MATRIX and each course's elevator camera height 10. Called when the menus or a
-// round start (CameraController_Init).
+// Allocates the golf cameras' shared state and resets it: no special camera running, the first fly-by
+// route, SPECIALSWING_MATRIX as each player's next special swing and the elevator camera 10 up on every
+// course.
 void GolfCamera_Init(void) {
     int i;
     gpGolfCamManager = Circular_MemAllocFunc(sizeof(GolfCamManager_t), MEMTYPE_LOW, 0, "GoGolfCam.c", 164);
@@ -77,782 +76,828 @@ void GolfCamera_Init(void) {
     }
 }
 
-// Free the shared camera state GolfCamera_Init allocated (called when a round's systems stop,
-// CameraController_DeInit).
+// Frees the golf cameras' shared state.
 void GolfCamera_DeInit(void) {
     Circular_MemFreeFunc(gpGolfCamManager);
     gpGolfCamManager = NULL;
 }
 
-// The shot set-up camera: the follow-on of the current sequence when that is a type-1
-// sequence followed by a type-2 one, else a new pre-flight sequence (type 2) for the ball's lie;
-// its CAMEVENT_BALL_LOW shot starts, as a cut unless the current shot is of type 1 (nStateType) with
-// nothing queued. A color fade in progress is restarted at stage 2.
-void GolfCamera_InitShotSetupCamera(CameraController_t* pView, int nPlayer) {
-    f32* pCam;
-    f32* pSub;
-    CameraChainLink* pShot;
-    CameraSequence_t* pSeq;
-    int nA;
-    f32 f1;
-    f32 f2;
-    int nB;
-    f32 f3;
-    int nLie;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    pView->script.bFairwayFix = 0;
+// The shot set-up camera: the sequence that follows the current pre-shot one when that is for the shot
+// set-up, else a new pre-flight sequence for the ball's lie. Its CAMEVENT_BALL_LOW shot starts: with its
+// own blend from a pre-shot shot with none queued after it, else with a cut. A color fade under way becomes
+// a fade in from its start.
+void GolfCamera_InitShotSetupCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    CameraChainLink* setupLink;
+    CameraSequence_t* sequence;
+    int interpType;
+    f32 interpTime;
+    f32 interpSpeed;
+    int timeTrigger;
+    f32 timeTriggerTime;
+    int startLie;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    pCameraController->script.bFairwayFix = 0;
     gpGolfCamManager->fUnread = 0.0f;
-    nLie = gPlayers[nPlayer].ball.nLie;
-    pSeq = pView->pSequence;
-    if (pSeq != NULL && pSeq->nStateType == CAMSTATE_PRE_SHOT && pSeq->pNext != pSeq && pSeq->pNext != NULL
-        && pSeq->pNext->nStateType == CAMSTATE_SHOT_SETUP) {
-        pView->pSequence = pSeq->pNext;
+    startLie = gPlayers[ePlayerID].ball.nLie;
+    sequence = pCameraController->pSequence;
+    if (sequence != NULL && sequence->nStateType == CAMSTATE_PRE_SHOT && sequence->pNext != sequence
+        && sequence->pNext != NULL && sequence->pNext->nStateType == CAMSTATE_SHOT_SETUP) {
+        pCameraController->pSequence = sequence->pNext;
     } else {
-        pView->pSequence = DynamicCam_ChoosePreFlightSequence(nPlayer, nLie, CAMSTATE_SHOT_SETUP);
+        pCameraController->pSequence =
+                DynamicCam_ChoosePreFlightSequence(ePlayerID, startLie, CAMSTATE_SHOT_SETUP);
     }
-    pShot = DynamicCam_ChooseScriptInSequence(pView->pSequence, CAMEVENT_BALL_LOW, &nA, &f1, &f2, &nB, &f3,
-                                              nPlayer);
-    if (pShot != NULL) {
-        if (pView->script.pShot == NULL || pView->script.pShot->nStateType != CAMSTATE_PRE_SHOT
-            || pView->script.pNextShot
-            != NULL) {
-            nA = CAMINTERP_CUT;
+    setupLink =
+            DynamicCam_ChooseScriptInSequence(pCameraController->pSequence, CAMEVENT_BALL_LOW, &interpType,
+                                              &interpTime, &interpSpeed, &timeTrigger, &timeTriggerTime,
+                                              ePlayerID);
+    if (setupLink != NULL) {
+        if (pCameraController->script.pShot == NULL
+            || pCameraController->script.pShot->nStateType != CAMSTATE_PRE_SHOT
+            || pCameraController->script.pNextShot != NULL) {
+            interpType = CAMINTERP_CUT;
         }
-        CameraScript_InterpToNewScript(&pView->script, pShot, nPlayer, pCam, pSub, nA, f1, f2, nB, f3);
-        if (pView->script.nFade != CAMFADE_NONE) {
-            pView->script.fFadeTime = 0.0f;
-            pView->script.nFade = CAMFADE_IN;
+        CameraScript_InterpToNewScript(&pCameraController->script, setupLink, ePlayerID, pCameraOrigin,
+                                       pCameraLookPoint, interpType, interpTime, interpSpeed, timeTrigger,
+                                       timeTriggerTime);
+        if (pCameraController->script.nFade != CAMFADE_NONE) {
+            pCameraController->script.fFadeTime = 0.0f;
+            pCameraController->script.nFade = CAMFADE_IN;
         }
     }
 }
 
-// The shot set-up camera's tick: only the script's per-frame update.
-void GolfCamera_ProcessShotSetupCamera(CameraController_t* pView, int nPlayer) {
-    void* pCam;
-    void* pSub;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    CamScript_RunScript(nPlayer, pCam, pSub, &pView->script, &pView->customShot, 0, gSession.fFrameTime);
+// The shot set-up camera's frame: runs the script.
+void GolfCamera_ProcessShotSetupCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    CamScript_RunScript(ePlayerID, pCameraOrigin, pCameraLookPoint, &pCameraController->script,
+                        &pCameraController->customShot, 0, gSession.fFrameTime);
 }
 
-// The zoom-to-aim camera (the view flies out to look at the aim point): start from the
-// current camera, keeping its height over the ground (the lower ground height, else the higher,
-// else the ball's) and the offsets of the last shot of the current run (up to one whose move waits for
-// the flight or the downswing; across and along swapped, one negated, for shots of type 0x15). Unless the
-// golfer is in shot setup, the look-at point moves along the current look direction to the aim point's
-// distance. Fires event 0x30.
-void GolfCamera_InitZoomToAimCamera(CameraController_t* pView, int nPlayer) {
-    f32 vAim[4];
-    f32 v[4];
-    f32 vDir[4];
-    f32 fLow;
-    f32 fHigh;
-    CameraChainLink* pShot;
-    f32 fGround;
-    f32* pCam;
-    f32* pSub;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
-    Ter_GetEnclosingGroundHeight(Ter_GetTGD(), pCam, &fLow, &fHigh);
-    if (fLow < TER_MIN_GROUND_HEIGHT) {
-        if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
-            fGround = fHigh;
+// The zoom-to-aim camera (the view flies out to look at the aim): it starts where the camera is, and
+// customShot keeps its height over the ground and the offsets of the last shot before the next move that
+// waits for the flight or the downswing. A shot placed along the golfer's z axis has its two level offsets
+// swapped. Unless the golfer is in shot setup, the look point moves along the camera's look to as far out
+// as the aim.
+void GolfCamera_InitZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32 targetPos[4];
+    f32 originToTarget[4];
+    f32 originToLook[4];
+    f32 fSupportingGroundHeight;
+    f32 fCoveringGroundHeight;
+    CameraChainLink* finalLink;
+    f32 fStartGroundHeight;
+    f32 originToTargetDist;
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    LLMath_CopyVec(gPlayers[ePlayerID].bouncePos, targetPos);
+    Ter_GetEnclosingGroundHeight(Ter_GetTGD(), pCameraOrigin, &fSupportingGroundHeight,
+                                 &fCoveringGroundHeight);
+    if (fSupportingGroundHeight < TER_MIN_GROUND_HEIGHT) {
+        if (!(fCoveringGroundHeight < TER_MIN_GROUND_HEIGHT)) {
+            fStartGroundHeight = fCoveringGroundHeight;
         } else {
-            fGround = gPlayers[nPlayer].Pos[1];
+            fStartGroundHeight = gPlayers[ePlayerID].Pos[1];
         }
     } else {
-        fGround = fLow;
+        fStartGroundHeight = fSupportingGroundHeight;
     }
-    if (pView->script.pShot != NULL) {
-        for (pShot = pView->script.pShot; pShot->pNext != NULL; pShot = pShot->pNext) {
-            if (pShot->pNext->nInterpType == CAMINTERP_LERP_IN_FLIGHT
-                || pShot->pNext->nInterpType == CAMINTERP_ARC_IN_FLIGHT
-                || pShot->pNext->nInterpType == CAMINTERP_LERP_ON_DOWNSWING
-                || pShot->pNext->nInterpType == CAMINTERP_ARC_ON_DOWNSWING) {
+    if (pCameraController->script.pShot != NULL) {
+        for (finalLink = pCameraController->script.pShot; finalLink->pNext
+                 != NULL; finalLink = finalLink->pNext) {
+            if (finalLink->pNext->nInterpType == CAMINTERP_LERP_IN_FLIGHT
+                || finalLink->pNext->nInterpType == CAMINTERP_ARC_IN_FLIGHT
+                || finalLink->pNext->nInterpType == CAMINTERP_LERP_ON_DOWNSWING
+                || finalLink->pNext->nInterpType == CAMINTERP_ARC_ON_DOWNSWING) {
                 break;
             }
         }
-        pView->customShot.fMinHeight = pCam[1] - fGround;
-        pView->customShot.fLookUpOffset = pShot->fLookUpOffset;
-        pView->customShot.fLookSideOffset = 0.0f;
-        if (pShot->nFromPoint == CAMPOINT_GOLFER_AXIS_Z || pShot->nToPoint == CAMPOINT_GOLFER_AXIS_Z) {
-            pView->customShot.fSideOffset = pShot->fDist;
-            pView->customShot.fDist = -pShot->fSideOffset;
+        pCameraController->customShot.fMinHeight = pCameraOrigin[1] - fStartGroundHeight;
+        pCameraController->customShot.fLookUpOffset = finalLink->fLookUpOffset;
+        pCameraController->customShot.fLookSideOffset = 0.0f;
+        if (finalLink->nFromPoint == CAMPOINT_GOLFER_AXIS_Z
+            || finalLink->nToPoint == CAMPOINT_GOLFER_AXIS_Z) {
+            pCameraController->customShot.fSideOffset = finalLink->fDist;
+            pCameraController->customShot.fDist = -finalLink->fSideOffset;
         } else {
-            pView->customShot.fDist = pShot->fDist;
-            pView->customShot.fSideOffset = pShot->fSideOffset;
+            pCameraController->customShot.fDist = finalLink->fDist;
+            pCameraController->customShot.fSideOffset = finalLink->fSideOffset;
         }
     } else {
-        pView->customShot.fMinHeight = pCam[1] - fGround;
-        pView->customShot.fLookUpOffset = 0.0f;
-        pView->customShot.fLookSideOffset = 0.0f;
-        pView->customShot.fDist = 0.0f;
-        pView->customShot.fSideOffset = 0.0f;
+        pCameraController->customShot.fMinHeight = pCameraOrigin[1] - fStartGroundHeight;
+        pCameraController->customShot.fLookUpOffset = 0.0f;
+        pCameraController->customShot.fLookSideOffset = 0.0f;
+        pCameraController->customShot.fDist = 0.0f;
+        pCameraController->customShot.fSideOffset = 0.0f;
     }
-    vec4flt_Copy3(pCam, pView->customShot.vLook);
-    pView->script.pShot = NULL;
-    pView->script.fModeProgress = -1.0f;
-    if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SHOT_SETUP) {
-        LLMath_Subtract3(pSub, pCam, vDir);
-        if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
-            LLMath_Normalize3(vDir, vDir);
+    vec4flt_Copy3(pCameraOrigin, pCameraController->customShot.vLook);
+    pCameraController->script.pShot = NULL;
+    pCameraController->script.fModeProgress = -1.0f;
+    if (GOLFERSTATE_GetCurrentState(ePlayerID) != GS_SHOT_SETUP) {
+        LLMath_Subtract3(pCameraLookPoint, pCameraOrigin, originToLook);
+        if (originToLook[0] != 0.0f || originToLook[1] != 0.0f || originToLook[2] != 0.0f) {
+            LLMath_Normalize3(originToLook, originToLook);
         }
-        LLMath_Subtract3(vAim, pCam, v);
-        Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
-        LLMath_Add3(pCam, vDir, pSub);
+        LLMath_Subtract3(targetPos, pCameraOrigin, originToTarget);
+        originToTargetDist = Math_Sqrt(LLMath_LengthSquared3(originToTarget));
+        Vec3_Scale(originToTargetDist, originToLook, originToLook);
+        LLMath_Add3(pCameraOrigin, originToLook, pCameraLookPoint);
     }
-    EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
+    EVENT_Trigger(ePlayerID, kEventID_StartCameraZoom, NULL, -1);
 }
 
-// The zoom-to-aim camera's tick: fly the camera to the goal GolfCamera_ZoomCamGetStartAndEndVecs works
-// out, faster the further it has to go (ramping up over the tuning's fZoomToAimRampDist), with
-// GoPostFx's screen effect (PostFx_SetBlur) set by its speed while it moves. script.fModeProgress runs
-// from below 0 (not set off yet) to 1 (arrived); on the way the height blends from the aim's ground
-// plus the shot's fMinHeight to the tuning's fZoomToAimHeight over CameraController_t.script.fGroundHeight
-// (the ground at the target) in the second half. Arrived, it creeps on towards the goal and eases its
-// height.
-void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pView, int nPlayer) {
-    f32 vMove[4];
-    f32 vGoal[4];
-    f32 vAimMove[4];
-    f32 vCreep[4];
-    f32 vTarget[4];
-    f32 vStart[4];
-    f32 vOld[4];
-    f32 vAim[4];
-    f32 fLow;
-    f32 fHigh;
-    u8 bHit;
-    f32* pCam;
-    f32* pSub;
-    TGD_TerrainInfo* pCourse;
-    u8 bMirror;
-    s8 bKeepFlat; // fake match: signed, where a flag is a u8
-    f32 fSpeed;
-    f32 fDist;
-    f32 fTotal;
-    f32 fBase;
-    f32 f;
-    f32 fSlow;
-    f32 fAimY;
-    f32 fCamY;
-    f32 fFlatDist;
-    f32 fAmount;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    vec4flt_Copy3(pCam, vOld);
-    LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
-    bMirror = GolfCamera_ZoomCamGetStartAndEndVecs(pView, nPlayer, pCam, vAim, vGoal);
-    pCourse = Ter_GetTGD();
-    fBase = gpCamTuning->fZoomToAimSpeed;
-    fSlow = gpCamTuning->fZoomToAimRampDist;
-    // flat distances to the goal: from the camera, from the aim and from where it started
-    LLMath_Subtract3(vGoal, pCam, vMove);
-    vMove[1] = 0.0f;
-    fDist = Math_Sqrt(LLMath_LengthSquared3(vMove));
-    LLMath_Subtract3(vGoal, vAim, vAimMove);
-    vAimMove[1] = 0.0f;
-    fTotal = Math_Sqrt(LLMath_LengthSquared3(vAimMove));
-    LLMath_Subtract3(vGoal, pView->customShot.vLook, vStart);
-    vStart[1] = 0.0f;
-    f = Math_Sqrt(LLMath_LengthSquared3(vStart));
-    if (fTotal < f) {
-        fTotal = f;
+// The zoom-to-aim camera's frame. First it waits (script.fModeProgress -1), rising to the course's elevator
+// height when it has more than 20 to go. Then it flies on the level to the goal from
+// GolfCamera_ZoomCamGetStartAndEndVecs, faster the further it has left, ramping up over the tuning's
+// fZoomToAimRampDist, with the view blurred by its speed; fModeProgress is the share of the way flown. Its
+// height is customShot.fMinHeight over the ground at that function's start position, and goes over the
+// second half of the way to the tuning's fZoomToAimHeight over the ground at the aim. Once there
+// (fModeProgress 1) it eases on to the goal and that height. The look point trails the aim
+// (CameraScript_LagAimMarker) from when it sets off.
+void GolfCamera_ProcessZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32 position[4];
+    f32 endPosition[4];
+    f32 playerToEndPos[4];
+    f32 posToCam[4];
+    f32 targetPos[4];
+    f32 origCamToEnd[4];
+    f32 oldCameraPos[4];
+    f32 startingPosition[4];
+    f32 fSupportingGroundHeight;
+    f32 fCoveringGroundHeight;
+    u8 validTerrain;
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    TGD_TerrainInfo* pTerrainGameData;
+    u8 outsideBounds;
+    u8 keepFlat;
+    f32 zoomSpeed;
+    f32 curDist;
+    f32 totalDist;
+    f32 fBaseSpeed;
+    f32 camToPosDist;
+    f32 easeOut;
+    f32 zoomAmount;
+    f32 heightVal;
+    f32 aimLag;
+    f32 fStartGroundHeight;
+    f32 fEndGroundHeight;
+    f32 flatDist;
+    f32 blurAmount;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    vec4flt_Copy3(pCameraOrigin, oldCameraPos);
+    LLMath_CopyVec(gPlayers[ePlayerID].bouncePos, targetPos);
+    outsideBounds =
+            GolfCamera_ZoomCamGetStartAndEndVecs(pCameraController, ePlayerID, pCameraOrigin,
+                                                 startingPosition, endPosition);
+    pTerrainGameData = Ter_GetTGD();
+    fBaseSpeed = gpCamTuning->fZoomToAimSpeed;
+    easeOut = gpCamTuning->fZoomToAimRampDist;
+    // level distances to the goal: from the camera, the start position and where the camera set off
+    LLMath_Subtract3(endPosition, pCameraOrigin, position);
+    position[1] = 0.0f;
+    curDist = Math_Sqrt(LLMath_LengthSquared3(position));
+    LLMath_Subtract3(endPosition, startingPosition, playerToEndPos);
+    playerToEndPos[1] = 0.0f;
+    totalDist = Math_Sqrt(LLMath_LengthSquared3(playerToEndPos));
+    LLMath_Subtract3(endPosition, pCameraController->customShot.vLook, origCamToEnd);
+    origCamToEnd[1] = 0.0f;
+    camToPosDist = Math_Sqrt(LLMath_LengthSquared3(origCamToEnd));
+    if (totalDist < camToPosDist) {
+        totalDist = camToPosDist;
     }
-    if (pView->script.fModeProgress >= 1.0f) {
-        LLMath_Subtract3(vGoal, pCam, vCreep);
-        vCreep[1] = 0.0f;
-        fSlow = Math_Sqrt(LLMath_LengthSquared3(vCreep));
-        if (vCreep[0] != 0.0f || vCreep[1] != 0.0f || vCreep[2] != 0.0f) {
-            LLMath_Normalize3(vCreep, vCreep);
+    if (pCameraController->script.fModeProgress >= 1.0f) {
+        LLMath_Subtract3(endPosition, pCameraOrigin, posToCam);
+        posToCam[1] = 0.0f;
+        camToPosDist = Math_Sqrt(LLMath_LengthSquared3(posToCam));
+        if (posToCam[0] != 0.0f || posToCam[1] != 0.0f || posToCam[2] != 0.0f) {
+            LLMath_Normalize3(posToCam, posToCam);
         }
-        fSlow /= gpCamTuning->fZoomToAimLag;
-        Vec3_Scale(fSlow, vCreep, vCreep);
-        LLMath_Add3(pCam, vCreep, pCam);
-        fDist = 0.0f;
-    } else if (fDist > gpCamTuning->fZoomArriveDist && LLMath_DotProduct3(vMove, vAimMove) > 0.0f
-               && pView->script.fModeProgress >= 0.0f) {
+        camToPosDist /= gpCamTuning->fZoomToAimLag;
+        Vec3_Scale(camToPosDist, posToCam, posToCam);
+        LLMath_Add3(pCameraOrigin, posToCam, pCameraOrigin);
+        curDist = 0.0f;
+    } else if (curDist > gpCamTuning->fZoomArriveDist && LLMath_DotProduct3(position, playerToEndPos) > 0.0f
+               && pCameraController->script.fModeProgress >= 0.0f) {
         // on the way: faster the further it is
-        if (fDist < 1.0f) {
-            f = fBase;
+        if (curDist < 1.0f) {
+            zoomSpeed = fBaseSpeed;
         } else {
-            f = fBase * (f32)Math_Sqrt(fDist);
+            zoomSpeed = fBaseSpeed * (f32)Math_Sqrt(curDist);
         }
-        fSpeed = f;
-        if (fTotal - fDist < fSlow && fSlow > 0.0f) {
-            fSpeed *= (fTotal - fDist) / fSlow;
-            if (fSpeed < fBase) {
-                fSpeed = fBase - (fBase - fSpeed);
+        if (totalDist - curDist < easeOut && easeOut > 0.0f) {
+            zoomSpeed *= (totalDist - curDist) / easeOut;
+            if (zoomSpeed < fBaseSpeed) {
+                zoomSpeed = fBaseSpeed - (fBaseSpeed - zoomSpeed);
             }
-            if (fSpeed < 0.5f) {
-                fSpeed = 0.5f;
+            if (zoomSpeed < 0.5f) {
+                zoomSpeed = 0.5f;
             }
         }
-        fSlow = fSpeed * gSession.fFrameTime;
-        if (fDist - fSlow < 0.0f) {
-            fSlow = fDist;
+        zoomAmount = zoomSpeed * gSession.fFrameTime;
+        if (curDist - zoomAmount < 0.0f) {
+            zoomAmount = curDist;
         }
-        if (vMove[0] != 0.0f || vMove[1] != 0.0f || vMove[2] != 0.0f) {
-            LLMath_Normalize3(vMove, vMove);
+        if (position[0] != 0.0f || position[1] != 0.0f || position[2] != 0.0f) {
+            LLMath_Normalize3(position, position);
         }
-        Vec3_Scale(fSlow, vMove, vMove);
-        LLMath_Add3(vMove, pCam, pCam);
-        fAmount = gpCamTuning->fZoomBlur * (1.0f - fBase / fSpeed);
-        if (fAmount < 0.0f) {
-            fAmount = 0.0f;
+        Vec3_Scale(zoomAmount, position, position);
+        LLMath_Add3(position, pCameraOrigin, pCameraOrigin);
+        blurAmount = gpCamTuning->fZoomBlur * (1.0f - fBaseSpeed / zoomSpeed);
+        if (blurAmount < 0.0f) {
+            blurAmount = 0.0f;
         }
         if (gSession.nPaused == 0) {
-            PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, fAmount);
+            PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, blurAmount);
         }
-        pView->script.fModeProgress = 1.0f - fDist / fTotal;
-    } else if (pView->script.fModeProgress >= 0.0f) {
-        EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
-        pView->script.fModeProgress = 1.0f;
+        pCameraController->script.fModeProgress = 1.0f - curDist / totalDist;
+    } else if (pCameraController->script.fModeProgress >= 0.0f) {
+        EVENT_Trigger(ePlayerID, kEventID_EndCameraZoom, NULL, -1);
+        pCameraController->script.fModeProgress = 1.0f;
     } else if (gSession.nPaused == 0) {
-        PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, gpCamTuning->fZoomToAimWaitBlur);
+        PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f,
+                       gpCamTuning->fZoomToAimWaitBlur);
     }
-    if (pCourse != NULL) {
-        Ter_GetEnclosingGroundHeight(pCourse, vTarget, &fLow, &fHigh);
-        if (fLow < TER_MIN_GROUND_HEIGHT) {
-            if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
-                pView->script.fGroundHeight = fHigh;
+    if (pTerrainGameData != NULL) {
+        Ter_GetEnclosingGroundHeight(pTerrainGameData, targetPos, &fSupportingGroundHeight,
+                                     &fCoveringGroundHeight);
+        if (fSupportingGroundHeight < TER_MIN_GROUND_HEIGHT) {
+            if (!(fCoveringGroundHeight < TER_MIN_GROUND_HEIGHT)) {
+                pCameraController->script.fGroundHeight = fCoveringGroundHeight;
             }
         } else {
-            pView->script.fGroundHeight = fLow;
+            pCameraController->script.fGroundHeight = fSupportingGroundHeight;
         }
     }
     // before setting off, far from the goal: rise to the course's elevator height
-    if (pView->customShot.fMinHeight < gpGolfCamManager->fElevatorHeight[Game_GetCourse()]
-        && pView->script.fModeProgress
-        < 0.0f
-        && fDist > 20.0f) {
-        pView->customShot.fMinHeight += 0.25f * (FRAME_RATE * gSession.fFrameTime);
-    } else if (pView->script.fModeProgress < 0.0f) {
-        pView->script.fModeProgress = 0.0f;
+    if (pCameraController->customShot.fMinHeight < gpGolfCamManager->fElevatorHeight[Game_GetCourse()]
+        && pCameraController->script.fModeProgress < 0.0f && curDist > 20.0f) {
+        pCameraController->customShot.fMinHeight += 0.25f * (FRAME_RATE * gSession.fFrameTime);
+    } else if (pCameraController->script.fModeProgress < 0.0f) {
+        pCameraController->script.fModeProgress = 0.0f;
     }
-    if (pCourse != NULL) {
-        Ter_GetEnclosingGroundHeight(pCourse, vAim, &fLow, &fHigh);
-        if (fLow < TER_MIN_GROUND_HEIGHT) {
-            if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
-                fAimY = fHigh;
+    if (pTerrainGameData != NULL) {
+        Ter_GetEnclosingGroundHeight(pTerrainGameData, startingPosition, &fSupportingGroundHeight,
+                                     &fCoveringGroundHeight);
+        if (fSupportingGroundHeight < TER_MIN_GROUND_HEIGHT) {
+            if (!(fCoveringGroundHeight < TER_MIN_GROUND_HEIGHT)) {
+                fStartGroundHeight = fCoveringGroundHeight;
             } else {
-                fAimY = gPlayers[nPlayer].Pos[1];
+                fStartGroundHeight = gPlayers[ePlayerID].Pos[1];
             }
         } else {
-            fAimY = fLow;
+            fStartGroundHeight = fSupportingGroundHeight;
         }
-        fAimY += pView->customShot.fMinHeight;
-        fCamY = pView->script.fGroundHeight;
-        fCamY += gpCamTuning->fZoomToAimHeight;
+        fStartGroundHeight += pCameraController->customShot.fMinHeight;
+        fEndGroundHeight = pCameraController->script.fGroundHeight;
+        fEndGroundHeight += gpCamTuning->fZoomToAimHeight;
     } else {
-        fAimY = 0.0f;
-        fCamY = 0.0f;
+        fStartGroundHeight = 0.0f;
+        fEndGroundHeight = 0.0f;
     }
-    if (pView->script.fModeProgress < 0.0f || fDist / fTotal > 0.5f) {
-        f = fAimY;
+    if (pCameraController->script.fModeProgress < 0.0f || curDist / totalDist > 0.5f) {
+        heightVal = fStartGroundHeight;
     } else {
-        f = fDist / fTotal;
-        f *= 2.0f;
-        f = fAimY + (1.0f - f) * (fCamY - fAimY);
+        heightVal = curDist / totalDist;
+        heightVal *= 2.0f;
+        heightVal = fStartGroundHeight + (1.0f - heightVal) * (fEndGroundHeight - fStartGroundHeight);
     }
-    if (pView->script.fModeProgress >= 1.0f) {
-        pCam[1] = pCam[1] + gpCamTuning->fZoomToAimHeightShare * (f - pCam[1]);
+    if (pCameraController->script.fModeProgress >= 1.0f) {
+        pCameraOrigin[1] = pCameraOrigin[1] + gpCamTuning->fZoomToAimHeightShare
+                * (heightVal - pCameraOrigin[1]);
     } else {
-        pCam[1] = f;
+        pCameraOrigin[1] = heightVal;
     }
-    CamScript_KeepAboveGround(nPlayer, pCam, vOld, 1, &bHit, NULL, NULL, 0.5f);
-    if (pView->script.fModeProgress >= 1.0f) {
-        fFlatDist = 1.0f + gpCamTuning->fZoomToAimBack;
-        fFlatDist *= 1.0f
+    CamScript_KeepAboveGround(ePlayerID, pCameraOrigin, oldCameraPos, 1, &validTerrain, NULL, NULL, 0.5f);
+    if (pCameraController->script.fModeProgress >= 1.0f) {
+        flatDist = 1.0f + gpCamTuning->fZoomToAimBack;
+        flatDist *= 1.0f
                 / Camera_GetLensFovScale(
-                    RC_spGetRenderCtxCamera(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])));
+                        RC_spGetRenderCtxCamera(
+                                ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])));
     } else {
-        fFlatDist = 10000.0f;
+        flatDist = 10000.0f;
     }
-    if (!bHit && pCam[1] < gpCamTuning->fGroundClearance + Ter_GetTGD()->fFloor) {
-        pCam[1] = gpCamTuning->fGroundClearance + Ter_GetTGD()->fFloor;
+    if (!validTerrain && pCameraOrigin[1] < gpCamTuning->fGroundClearance + Ter_GetTGD()->fFloor) {
+        pCameraOrigin[1] = gpCamTuning->fGroundClearance + Ter_GetTGD()->fFloor;
     }
-    f = gpCamTuning->fZoomToAimLag + fDist / fTotal
+    aimLag = gpCamTuning->fZoomToAimLag + curDist / totalDist
             * (gpCamTuning->fZoomToAimStartLag - gpCamTuning->fZoomToAimLag);
-    if (pView->script.fModeProgress >= 0.0f) {
-        bKeepFlat = bMirror != 0;
-        CameraScript_LagAimMarker(nPlayer, pSub, pCam, &pView->customShot, 1, bKeepFlat, f, fFlatDist,
-                                  gpCamTuning->fAimMarkerHeightShare);
+    if (pCameraController->script.fModeProgress >= 0.0f) {
+        if (outsideBounds) {
+            keepFlat = 1;
+        } else {
+            keepFlat = 0;
+        }
+        CameraScript_LagAimMarker(ePlayerID, pCameraLookPoint, pCameraOrigin, &pCameraController->customShot,
+                                  1, keepFlat, aimLag, flatDist, gpCamTuning->fAimMarkerHeightShare);
     }
 }
 
-// The zoom-to-aim camera on the green: as GolfCamera_InitZoomToAimCamera, but the height is the
-// tuning's fGroundClearance over the pin or the ground under the camera, whichever is higher (0.5 more
-// over anything but green, fringe or cup, at most 1 under the camera when it is more than 5 over), and
-// the view's vSide is set from the lens.
-void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pView, int nPlayer) {
-    f32 vAim[4];
-    f32 vDir[4];
-    f32 v[4];
-    f32 vNormalHigh[4];
-    f32 vNormalLow[4];
-    const TGD_MaterialInfo* pSurfaceLow;
-    const TGD_MaterialInfo* pSurfaceHigh;
-    f32 fLow;
-    f32 fHigh;
-    CameraChainLink* pShot;
-    f32 fGround;
-    f32 fTop;
-    TGD_TerrainInfo* pCourse;
-    f32* pCam;
-    f32* pSub;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    pCourse = Ter_GetTGD();
-    if (pCourse != NULL) {
-        LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vAim);
-        Ter_GetEnclosingGroundData(Ter_GetTGD(), pCam, &fLow, &pSurfaceLow, vNormalLow, &fHigh,
-                                   &pSurfaceHigh, vNormalHigh);
-        if (fLow < TER_MIN_GROUND_HEIGHT) {
-            if (!(fHigh < TER_MIN_GROUND_HEIGHT)) {
-                fGround = fHigh;
-                if (pSurfaceHigh != NULL && pSurfaceHigh->lieID != SURFCLASS_GREEN_e
-                    && pSurfaceHigh->lieID != SURFCLASS_FRINGE_e
-                    && pSurfaceHigh->lieID != SURFCLASS_CUP_e
-                    && pSurfaceHigh->lieID != SURFCLASS_CUP_GREEN_e) {
-                    fGround += 0.5f;
+// The zoom-to-aim camera on the green: as GolfCamera_InitZoomToAimCamera, but customShot.fMinHeight is a
+// height in the course, the tuning's fGroundClearance over the pin or over the ground under the camera,
+// whichever is higher. The ground counts 0.5 higher where it is not green, fringe or cup, and as 1 below
+// the camera when the camera is more than 5 above it. vSide starts as the lens's own side vector.
+void GolfCamera_InitGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32 targetPos[4];
+    f32 originToLook[4];
+    f32 originToTarget[4];
+    f32 coveringNormal[4];
+    f32 supportingNormal[4];
+    const TGD_MaterialInfo* pSupportingSurfaceInfo;
+    const TGD_MaterialInfo* pCoveringSurfaceInfo;
+    f32 fSupportingGroundHeight;
+    f32 fCoveringGroundHeight;
+    CameraChainLink* finalLink;
+    f32 fStartGroundHeight;
+    f32 originToTargetDist;
+    f32 fBaseHeight;
+    TGD_TerrainInfo* pTerrainGameData;
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    pTerrainGameData = Ter_GetTGD();
+    if (pTerrainGameData != NULL) {
+        LLMath_CopyVec(gPlayers[ePlayerID].bouncePos, targetPos);
+        Ter_GetEnclosingGroundData(Ter_GetTGD(), pCameraOrigin, &fSupportingGroundHeight,
+                                   &pSupportingSurfaceInfo, supportingNormal, &fCoveringGroundHeight,
+                                   &pCoveringSurfaceInfo, coveringNormal);
+        if (fSupportingGroundHeight < TER_MIN_GROUND_HEIGHT) {
+            if (!(fCoveringGroundHeight < TER_MIN_GROUND_HEIGHT)) {
+                fStartGroundHeight = fCoveringGroundHeight;
+                if (pCoveringSurfaceInfo != NULL && pCoveringSurfaceInfo->lieID != SURFCLASS_GREEN_e
+                    && pCoveringSurfaceInfo->lieID != SURFCLASS_FRINGE_e
+                    && pCoveringSurfaceInfo->lieID != SURFCLASS_CUP_e
+                    && pCoveringSurfaceInfo->lieID != SURFCLASS_CUP_GREEN_e) {
+                    fStartGroundHeight += 0.5f;
                 }
             } else {
-                fGround = 0.0f;
+                fStartGroundHeight = 0.0f;
             }
         } else {
-            fGround = fLow;
-            if (pSurfaceLow != NULL && pSurfaceLow->lieID != SURFCLASS_GREEN_e
-                && pSurfaceLow->lieID != SURFCLASS_FRINGE_e
-                && pSurfaceLow->lieID != SURFCLASS_CUP_e && pSurfaceLow->lieID != SURFCLASS_CUP_GREEN_e) {
-                fGround += 0.5f;
+            fStartGroundHeight = fSupportingGroundHeight;
+            if (pSupportingSurfaceInfo != NULL && pSupportingSurfaceInfo->lieID != SURFCLASS_GREEN_e
+                && pSupportingSurfaceInfo->lieID != SURFCLASS_FRINGE_e
+                && pSupportingSurfaceInfo->lieID != SURFCLASS_CUP_e
+                && pSupportingSurfaceInfo->lieID != SURFCLASS_CUP_GREEN_e) {
+                fStartGroundHeight += 0.5f;
             }
         }
-        if (pCam[1] - fGround > 5.0f) {
-            fGround = pCam[1] - 1.0f;
+        if (pCameraOrigin[1] - fStartGroundHeight > 5.0f) {
+            fStartGroundHeight = pCameraOrigin[1] - 1.0f;
         }
-        if (pView->script.pShot != NULL) {
-            for (pShot = pView->script.pShot; pShot->pNext != NULL; pShot = pShot->pNext) {
-                if (pShot->pNext->nInterpType == CAMINTERP_LERP_IN_FLIGHT
-                    || pShot->pNext->nInterpType == CAMINTERP_ARC_IN_FLIGHT
-                    || pShot->pNext->nInterpType == CAMINTERP_LERP_ON_DOWNSWING
-                    || pShot->pNext->nInterpType == CAMINTERP_ARC_ON_DOWNSWING) {
+        if (pCameraController->script.pShot != NULL) {
+            for (finalLink = pCameraController->script.pShot; finalLink->pNext
+                     != NULL; finalLink = finalLink->pNext) {
+                if (finalLink->pNext->nInterpType == CAMINTERP_LERP_IN_FLIGHT
+                    || finalLink->pNext->nInterpType == CAMINTERP_ARC_IN_FLIGHT
+                    || finalLink->pNext->nInterpType == CAMINTERP_LERP_ON_DOWNSWING
+                    || finalLink->pNext->nInterpType == CAMINTERP_ARC_ON_DOWNSWING) {
                     break;
                 }
             }
-            pView->customShot.fLookUpOffset = pShot->fLookUpOffset;
-            pView->customShot.fLookSideOffset = 0.0f;
-            if (pShot->nFromPoint == CAMPOINT_GOLFER_AXIS_Z || pShot->nToPoint == CAMPOINT_GOLFER_AXIS_Z) {
-                pView->customShot.fSideOffset = pShot->fDist;
-                pView->customShot.fDist = -pShot->fSideOffset;
+            pCameraController->customShot.fLookUpOffset = finalLink->fLookUpOffset;
+            pCameraController->customShot.fLookSideOffset = 0.0f;
+            if (finalLink->nFromPoint == CAMPOINT_GOLFER_AXIS_Z
+                || finalLink->nToPoint == CAMPOINT_GOLFER_AXIS_Z) {
+                pCameraController->customShot.fSideOffset = finalLink->fDist;
+                pCameraController->customShot.fDist = -finalLink->fSideOffset;
             } else {
-                pView->customShot.fDist = pShot->fDist;
-                pView->customShot.fSideOffset = pShot->fSideOffset;
+                pCameraController->customShot.fDist = finalLink->fDist;
+                pCameraController->customShot.fSideOffset = finalLink->fSideOffset;
             }
         } else {
-            pView->customShot.fLookUpOffset = 0.0f;
-            pView->customShot.fLookSideOffset = 0.0f;
-            pView->customShot.fDist = 0.0f;
-            pView->customShot.fSideOffset = 0.0f;
+            pCameraController->customShot.fLookUpOffset = 0.0f;
+            pCameraController->customShot.fLookSideOffset = 0.0f;
+            pCameraController->customShot.fDist = 0.0f;
+            pCameraController->customShot.fSideOffset = 0.0f;
         }
-        fTop = pCourse->pin[Game_CurrentPinSet()].y;
-        if (fTop <= fGround) {
-            fTop = fGround;
+        fBaseHeight = pTerrainGameData->pin[Game_CurrentPinSet()].y;
+        if (fBaseHeight <= fStartGroundHeight) {
+            fBaseHeight = fStartGroundHeight;
         }
-        pView->customShot.fMinHeight = gpCamTuning->fGroundClearance + fTop;
-        vec4flt_Copy3(pCam, pView->customShot.vLook);
-        pView->script.pShot = NULL;
-        pView->script.fModeProgress = -1.0f;
-        pView->script.fModeMeasure = 100000000.0f;
-        if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) != GS_SHOT_SETUP) {
-            LLMath_Subtract3(pSub, pCam, vDir);
-            if (vDir[0] != 0.0f || vDir[1] != 0.0f || vDir[2] != 0.0f) {
-                LLMath_Normalize3(vDir, vDir);
+        pCameraController->customShot.fMinHeight = gpCamTuning->fGroundClearance + fBaseHeight;
+        vec4flt_Copy3(pCameraOrigin, pCameraController->customShot.vLook);
+        pCameraController->script.pShot = NULL;
+        pCameraController->script.fModeProgress = -1.0f;
+        pCameraController->script.fModeMeasure = 100000000.0f;
+        if (GOLFERSTATE_GetCurrentState(ePlayerID) != GS_SHOT_SETUP) {
+            LLMath_Subtract3(pCameraLookPoint, pCameraOrigin, originToLook);
+            if (originToLook[0] != 0.0f || originToLook[1] != 0.0f || originToLook[2] != 0.0f) {
+                LLMath_Normalize3(originToLook, originToLook);
             }
-            LLMath_Subtract3(vAim, pCam, v);
-            Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(v)), vDir, vDir);
-            LLMath_Add3(pCam, vDir, pSub);
+            LLMath_Subtract3(targetPos, pCameraOrigin, originToTarget);
+            originToTargetDist = Math_Sqrt(LLMath_LengthSquared3(originToTarget));
+            Vec3_Scale(originToTargetDist, originToLook, originToLook);
+            LLMath_Add3(pCameraOrigin, originToLook, pCameraLookPoint);
         }
-        EVENT_Trigger(nPlayer, kEventID_StartCameraZoom, NULL, -1);
+        EVENT_Trigger(ePlayerID, kEventID_StartCameraZoom, NULL, -1);
         vec4flt_Copy3(
                 RC_spGetRenderCtxCamera(
-                             ViewController_GetRenderContext(
-                                     gPlayers[nPlayer].viewControllerID[0]))->mViewToWorld[0],
-                      pView->vSide);
+                        ViewController_GetRenderContext(
+                                gPlayers[ePlayerID].viewControllerID[0]))->mViewToWorld[0],
+                      pCameraController->vSide);
     }
 }
 
-// The green zoom-to-aim camera's tick: fly the camera to the goal GolfCamera_ZoomCamGetStartAndEndVecs
-// works out, faster the further it has to go (ramping up over the tuning's fGreenZoomRampDist), rising
-// to a height that keeps the pin in the lens, with the screen effect PostFx_SetBlur stronger the
-// faster it moves. Arrived (script.fModeProgress 1), it creeps on towards the goal and settles its
-// height. The aim marker lags behind.
-void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pView, int nPlayer) {
-    f32 vMove[4];
-    f32 vGoal[4];
-    f32 vAimMove[4];
-    f32 vCreep[4];
-    f32 vTarget[4];
-    f32 vStart[4];
-    f32 vOld[4];
-    f32 vAim[4];
-    f32 vPin[4];
-    f32 vDiff[4];
-    f32 vSide[4];
-    u8 bHit;
-    f32* pCam;
-    f32* pSub;
-    TGD_TerrainInfo* pCourse;
-    CA_SCamera* pLens;
-    u8 bArrived;
-    int nPinSet;
-    f32 fDist;
-    f32 fTotal;
-    f32 fSpeed;
-    f32 fBase;
-    f32 fSlow;
-    f32 fHeight;
-    f32 f;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    bArrived = 0;
+// The green zoom-to-aim camera's frame: as GolfCamera_ProcessZoomToAimCamera, without the wait and with the
+// tuning's fGreenZoom values. It rises to fGreenZoomHeight over customShot.fMinHeight, or as high as it
+// takes for the lens to take in the pin (at most 20 from the aim). vSide trails the view's side, and once
+// there the side of the line from Player.Pos to the aim.
+void GolfCamera_ProcessGreenZoomToAimCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32 position[4];
+    f32 endPosition[4];
+    f32 playerToEndPos[4];
+    f32 posToCam[4];
+    f32 targetPos[4];
+    f32 origCamToEnd[4];
+    f32 oldCameraPos[4];
+    f32 startingPosition[4];
+    f32 cupToAim[4];
+    f32 playerToAim[4];
+    f32 desiredSide[4];
+    u8 raisedOffGround;
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    TGD_TerrainInfo* pTerrainGameData;
+    CA_SCamera* pCam;
+    u8 zoomDone;
+    int currentCup;
+    f32 curDist;
+    f32 totalDist;
+    f32 zoomSpeed;
+    f32 fBaseSpeed;
+    f32 zoomAmount;
+    f32 idealZoomSpeed;
+    f32 camToPosDist;
+    f32 easeOut;
+    f32 cupToAimDist;
+    f32 cupAndAimHeight;
+    f32 blurAmount;
+    f32 heightDiff;
+    f32 aimLag;
+    f32 fZoomHeight;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    zoomDone = 0;
     if (gSession.nPaused == 0) {
-        LLMath_CopyVec(gPlayers[nPlayer].bouncePos, vTarget);
-        vec4flt_Copy3(pCam, vOld);
-        GolfCamera_ZoomCamGetStartAndEndVecs(pView, nPlayer, pCam, vAim, vGoal);
-        pCourse = Ter_GetTGD();
-        fBase = gpCamTuning->fGreenZoomSpeed;
-        fSlow = gpCamTuning->fGreenZoomRampDist;
-        // flat distances to the goal: from the camera, from the aim and from where it started
-        LLMath_Subtract3(vGoal, pCam, vMove);
-        vMove[1] = 0.0f;
-        fDist = Math_Sqrt(LLMath_LengthSquared3(vMove));
-        LLMath_Subtract3(vGoal, vAim, vAimMove);
-        vAimMove[1] = 0.0f;
-        fTotal = Math_Sqrt(LLMath_LengthSquared3(vAimMove));
-        LLMath_Subtract3(vGoal, pView->customShot.vLook, vStart);
-        vStart[1] = 0.0f;
-        f = Math_Sqrt(LLMath_LengthSquared3(vStart));
-        if (fTotal < f) {
-            fTotal = f;
+        LLMath_CopyVec(gPlayers[ePlayerID].bouncePos, targetPos);
+        vec4flt_Copy3(pCameraOrigin, oldCameraPos);
+        GolfCamera_ZoomCamGetStartAndEndVecs(pCameraController, ePlayerID, pCameraOrigin, startingPosition,
+                                             endPosition);
+        pTerrainGameData = Ter_GetTGD();
+        fBaseSpeed = gpCamTuning->fGreenZoomSpeed;
+        easeOut = gpCamTuning->fGreenZoomRampDist;
+        // level distances to the goal: from the camera, the start position and where the camera set off
+        LLMath_Subtract3(endPosition, pCameraOrigin, position);
+        position[1] = 0.0f;
+        curDist = Math_Sqrt(LLMath_LengthSquared3(position));
+        LLMath_Subtract3(endPosition, startingPosition, playerToEndPos);
+        playerToEndPos[1] = 0.0f;
+        totalDist = Math_Sqrt(LLMath_LengthSquared3(playerToEndPos));
+        LLMath_Subtract3(endPosition, pCameraController->customShot.vLook, origCamToEnd);
+        origCamToEnd[1] = 0.0f;
+        camToPosDist = Math_Sqrt(LLMath_LengthSquared3(origCamToEnd));
+        if (totalDist < camToPosDist) {
+            totalDist = camToPosDist;
         }
-        fHeight = gpCamTuning->fGreenZoomHeight;
-        pLens = RC_spGetRenderCtxCamera(
-                ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]));
-        fHeight *= 1.0f / Camera_GetLensFovScale(pLens);
+        fZoomHeight = gpCamTuning->fGreenZoomHeight;
+        pCam =
+                RC_spGetRenderCtxCamera(
+                        ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0]));
+        fZoomHeight *= 1.0f / Camera_GetLensFovScale(pCam);
         // high enough to see the pin (up to 20 from the target) through the lens
-        nPinSet = Game_CurrentPinSet();
-        LLMath_Subtract3(&pCourse->pin[nPinSet].x, vTarget, vPin);
-        vPin[1] = 0.0f;
-        f = Math_Sqrt(LLMath_LengthSquared3(vPin));
-        f += 1.5f;
-        fSpeed = (f < 0.0f) ? 0.0f : ((f > 20.0f) ? 20.0f : f);
-        f = fSpeed / Math_Tan(CA_fGetCameraFieldOfView(pLens) / 2.0f);
-        if (f > fHeight) {
-            fHeight = f;
+        currentCup = Game_CurrentPinSet();
+        LLMath_Subtract3(&pTerrainGameData->pin[currentCup].x, targetPos, cupToAim);
+        cupToAim[1] = 0.0f;
+        cupToAimDist = Math_Sqrt(LLMath_LengthSquared3(cupToAim));
+        cupToAimDist += 1.5f;
+        cupToAimDist = (cupToAimDist < 0.0f) ? 0.0f : ((cupToAimDist > 20.0f) ? 20.0f : cupToAimDist);
+        cupAndAimHeight = cupToAimDist / Math_Tan(CA_fGetCameraFieldOfView(pCam) / 2.0f);
+        if (cupAndAimHeight > fZoomHeight) {
+            fZoomHeight = cupAndAimHeight;
         }
-        if (pView->script.fModeProgress >= 1.0f) {
-            LLMath_Subtract3(vGoal, pCam, vCreep);
-            vCreep[1] = 0.0f;
-            fSlow = Math_Sqrt(LLMath_LengthSquared3(vCreep));
-            if (vCreep[0] != 0.0f || vCreep[1] != 0.0f || vCreep[2] != 0.0f) {
-                LLMath_Normalize3(vCreep, vCreep);
+        if (pCameraController->script.fModeProgress >= 1.0f) {
+            LLMath_Subtract3(endPosition, pCameraOrigin, posToCam);
+            posToCam[1] = 0.0f;
+            camToPosDist = Math_Sqrt(LLMath_LengthSquared3(posToCam));
+            if (posToCam[0] != 0.0f || posToCam[1] != 0.0f || posToCam[2] != 0.0f) {
+                LLMath_Normalize3(posToCam, posToCam);
             }
-            fSlow /= gpCamTuning->fGreenZoomLag;
-            Vec3_Scale(fSlow, vCreep, vCreep);
-            LLMath_Add3(pCam, vCreep, pCam);
-            if (pCam[1] < pView->customShot.fMinHeight + fHeight) {
-                pCam[1] += gpCamTuning->fGreenZoomHeightStep;
-                if (pCam[1] > pView->customShot.fMinHeight + fHeight) {
-                    pCam[1] = pView->customShot.fMinHeight + fHeight;
+            camToPosDist /= gpCamTuning->fGreenZoomLag;
+            Vec3_Scale(camToPosDist, posToCam, posToCam);
+            LLMath_Add3(pCameraOrigin, posToCam, pCameraOrigin);
+            if (pCameraOrigin[1] < pCameraController->customShot.fMinHeight + fZoomHeight) {
+                pCameraOrigin[1] += gpCamTuning->fGreenZoomHeightStep;
+                if (pCameraOrigin[1] > pCameraController->customShot.fMinHeight + fZoomHeight) {
+                    pCameraOrigin[1] = pCameraController->customShot.fMinHeight + fZoomHeight;
                 }
-            } else if (pCam[1] > pView->customShot.fMinHeight + fHeight) {
-                pCam[1] -= gpCamTuning->fGreenZoomHeightStep;
-                if (pCam[1] < pView->customShot.fMinHeight + fHeight) {
-                    pCam[1] = pView->customShot.fMinHeight + fHeight;
+            } else if (pCameraOrigin[1] > pCameraController->customShot.fMinHeight + fZoomHeight) {
+                pCameraOrigin[1] -= gpCamTuning->fGreenZoomHeightStep;
+                if (pCameraOrigin[1] < pCameraController->customShot.fMinHeight + fZoomHeight) {
+                    pCameraOrigin[1] = pCameraController->customShot.fMinHeight + fZoomHeight;
                 }
             }
-        } else if (fDist > gpCamTuning->fZoomArriveDist && LLMath_DotProduct3(vMove, vAimMove) > 0.0f) {
+        } else if (curDist > gpCamTuning->fZoomArriveDist
+                   && LLMath_DotProduct3(position, playerToEndPos) > 0.0f) {
             // still short of the goal: faster the further it is
-            if (fDist < 1.0f) {
-                f = fBase;
+            if (curDist < 1.0f) {
+                idealZoomSpeed = fBaseSpeed;
             } else {
-                f = fBase * (f32)Math_Sqrt(fDist);
+                idealZoomSpeed = fBaseSpeed * (f32)Math_Sqrt(curDist);
             }
-            fSpeed = f;
-            if (fDist > pView->script.fModeMeasure) {
-                fSpeed = f + (fDist - pView->script.fModeMeasure);
-                pView->script.fModeMeasure = pView->script.fModeMeasure - 0.3f;
+            zoomSpeed = idealZoomSpeed;
+            if (curDist > pCameraController->script.fModeMeasure) {
+                zoomSpeed = idealZoomSpeed + (curDist - pCameraController->script.fModeMeasure);
+                pCameraController->script.fModeMeasure = pCameraController->script.fModeMeasure - 0.3f;
             } else {
-                pView->script.fModeMeasure = fDist;
+                pCameraController->script.fModeMeasure = curDist;
             }
-            if (fTotal - fDist < fSlow) {
-                fSpeed *= (fTotal - fDist) / fSlow;
-                if (fSpeed < fBase) {
-                    fSpeed = fBase - (fBase - fSpeed);
+            if (totalDist - curDist < easeOut) {
+                zoomSpeed *= (totalDist - curDist) / easeOut;
+                if (zoomSpeed < fBaseSpeed) {
+                    zoomSpeed = fBaseSpeed - (fBaseSpeed - zoomSpeed);
                 }
-                if (fSpeed < 0.5f) {
-                    fSpeed = 0.5f;
+                if (zoomSpeed < 0.5f) {
+                    zoomSpeed = 0.5f;
                 }
             }
-            fSlow = fSpeed * gSession.fFrameTime;
-            if (fDist - fSlow < 0.0f) {
-                fSlow = fDist;
-                bArrived = 1;
-            } else if (fDist - fSlow < gpCamTuning->fZoomArriveDist) {
-                bArrived = 1;
+            zoomAmount = zoomSpeed * gSession.fFrameTime;
+            if (curDist - zoomAmount < 0.0f) {
+                zoomAmount = curDist;
+                zoomDone = 1;
+            } else if (curDist - zoomAmount < gpCamTuning->fZoomArriveDist) {
+                zoomDone = 1;
             }
-            if (vMove[0] != 0.0f || vMove[1] != 0.0f || vMove[2] != 0.0f) {
-                LLMath_Normalize3(vMove, vMove);
+            if (position[0] != 0.0f || position[1] != 0.0f || position[2] != 0.0f) {
+                LLMath_Normalize3(position, position);
             }
-            Vec3_Scale(fSlow, vMove, vMove);
-            LLMath_Add3(vMove, pCam, pCam);
-            fSlow = gpCamTuning->fZoomBlur * (1.0f - fBase / fSpeed);
-            if (fSlow < 0.0f) {
-                fSlow = 0.0f;
+            Vec3_Scale(zoomAmount, position, position);
+            LLMath_Add3(position, pCameraOrigin, pCameraOrigin);
+            blurAmount = gpCamTuning->fZoomBlur * (1.0f - fBaseSpeed / zoomSpeed);
+            if (blurAmount < 0.0f) {
+                blurAmount = 0.0f;
             }
             if (gSession.nPaused == 0) {
-                PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, fSlow);
+                PostFx_SetBlur(1, ViewController_GetCurrentViewControllerID(), 0.0f, blurAmount);
             }
-            if (bArrived) {
-                EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
-                pView->script.fModeProgress = 1.0f;
+            if (zoomDone) {
+                EVENT_Trigger(ePlayerID, kEventID_EndCameraZoom, NULL, -1);
+                pCameraController->script.fModeProgress = 1.0f;
             } else {
-                pView->script.fModeProgress = 1.0f - fDist / fTotal;
+                pCameraController->script.fModeProgress = 1.0f - curDist / totalDist;
             }
-            f = fHeight + (pView->customShot.fMinHeight - pView->customShot.vLook[1]);
-            f *= 1.0f - fDist / fTotal;
-            pCam[1] = pView->customShot.vLook[1] + f;
+            heightDiff = fZoomHeight
+                    + (pCameraController->customShot.fMinHeight - pCameraController->customShot.vLook[1]);
+            heightDiff *= 1.0f - curDist / totalDist;
+            pCameraOrigin[1] = pCameraController->customShot.vLook[1] + heightDiff;
         } else {
-            EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, NULL, -1);
-            pView->script.fModeProgress = 1.0f;
+            EVENT_Trigger(ePlayerID, kEventID_EndCameraZoom, NULL, -1);
+            pCameraController->script.fModeProgress = 1.0f;
         }
-        bHit = 0;
-        if ((CamScript_KeepAboveGround(nPlayer, pCam, vOld, 1, NULL, NULL, &bHit,
-                                       gpCamTuning->fGroundClearance) || bHit)
-            && pView->script.fModeProgress < 0.0f) {
-            pView->script.fModeProgress = 0.0f;
+        raisedOffGround = 0;
+        if ((CamScript_KeepAboveGround(ePlayerID, pCameraOrigin, oldCameraPos, 1, NULL, NULL,
+                                       &raisedOffGround, gpCamTuning->fGroundClearance) || raisedOffGround)
+            && pCameraController->script.fModeProgress < 0.0f) {
+            pCameraController->script.fModeProgress = 0.0f;
         }
-        f = gpCamTuning->fGreenZoomLag;
-        if (pView->customShot.fLookUpOffset >= 0.0f) {
-            pView->customShot.fLookUpOffset -= gpCamTuning->fGreenZoomLookDrop;
+        aimLag = gpCamTuning->fGreenZoomLag;
+        if (pCameraController->customShot.fLookUpOffset >= 0.0f) {
+            pCameraController->customShot.fLookUpOffset -= gpCamTuning->fGreenZoomLookDrop;
         }
-        CameraScript_LagAimMarker(nPlayer, pSub, pCam, &pView->customShot, 0, 0, f, 0.0f,
-                                  gpCamTuning->fAimMarkerHeightShare);
-        if (pView->script.fModeProgress < 1.0f) {
-            LLMath_Subtract3(pSub, pCam, vDiff);
-            vSide[0] = vDiff[2];
-            vSide[1] = 0.0f;
-            vSide[2] = -vDiff[0];
+        CameraScript_LagAimMarker(ePlayerID, pCameraLookPoint, pCameraOrigin, &pCameraController->customShot,
+                                  0, 0, aimLag, 0.0f, gpCamTuning->fAimMarkerHeightShare);
+        if (pCameraController->script.fModeProgress < 1.0f) {
+            LLMath_Subtract3(pCameraLookPoint, pCameraOrigin, playerToAim);
+            desiredSide[0] = playerToAim[2];
+            desiredSide[1] = 0.0f;
+            desiredSide[2] = -playerToAim[0];
         } else {
-            LLMath_Subtract3(vTarget, gPlayers[nPlayer].Pos, vDiff);
-            vSide[0] = vDiff[2];
-            vSide[1] = 0.0f;
-            vSide[2] = -vDiff[0];
+            LLMath_Subtract3(targetPos, gPlayers[ePlayerID].Pos, playerToAim);
+            desiredSide[0] = playerToAim[2];
+            desiredSide[1] = 0.0f;
+            desiredSide[2] = -playerToAim[0];
         }
-        CameraController_LagSideVector(pView->vSide, vSide, pView->vSide);
+        CameraController_LagSideVector(pCameraController->vSide, desiredSide, pCameraController->vSide);
     }
 }
 
-// The steep-slope camera (the view moved clear of a slope that hides the target): only
-// while a shot is running, the position is worked out (GolfCamera_ComputeSteepSlopeCamVectors) and
-// held as the hand-made shot "STEEPSLOPE CAM".
-void GolfCamera_InitSteepSlopeCamera(CameraController_t* pView, int nPlayer) {
-    if (pView->script.pShot != NULL) {
-        GolfCamera_ComputeSteepSlopeCamVectors(pView, nPlayer);
-        pView->script.pShot = NULL;
-        CameraScript_RecordCurrentCam(&pView->customShot, pView->vOrigin, pView->vLookPoint, nPlayer,
-                                      &pView->script, 0);
-        strcpy(pView->customShot.szName, "STEEPSLOPE CAM");
+// The steep slope camera (moved to where the slope does not hide the aim): with a shot running, it is
+// placed (GolfCamera_ComputeSteepSlopeCamVectors) and kept in customShot as "STEEPSLOPE CAM", with no shot
+// running.
+void GolfCamera_InitSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID) {
+    if (pCameraController->script.pShot != NULL) {
+        GolfCamera_ComputeSteepSlopeCamVectors(pCameraController, ePlayerID);
+        pCameraController->script.pShot = NULL;
+        CameraScript_RecordCurrentCam(&pCameraController->customShot, pCameraController->vOrigin,
+                                      pCameraController->vLookPoint, ePlayerID, &pCameraController->script,
+                                      0);
+        strcpy(pCameraController->customShot.szName, "STEEPSLOPE CAM");
     }
 }
 
-// The steep-slope camera's tick: its position worked out again
-// (GolfCamera_ComputeSteepSlopeCamVectors), then the script's update.
-void GolfCamera_ProcessSteepSlopeCamera(CameraController_t* pView, int nPlayer) {
-    void* pCam;
-    void* pSub;
-    GolfCamera_ComputeSteepSlopeCamVectors(pView, nPlayer);
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    CamScript_RunScript(nPlayer, pCam, pSub, &pView->script, &pView->customShot, 0, gSession.fFrameTime);
+// The steep slope camera's frame: places it again and runs the script.
+void GolfCamera_ProcessSteepSlopeCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    GolfCamera_ComputeSteepSlopeCamVectors(pCameraController, ePlayerID);
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    CamScript_RunScript(ePlayerID, pCameraOrigin, pCameraLookPoint, &pCameraController->script,
+                        &pCameraController->customShot, 0, gSession.fFrameTime);
 }
 
-// The elevator camera: while a shot is running, the current camera is recorded as the
-// hand-made shot "ELEVATOR CAM", raised by the course's elevator height (fElevatorHeight) and
-// blended to (CAMINTERP_LERP_FIXED_TARGET) over the tuning's fElevatorBlendTime.
-void GolfCamera_InitElevatorCamera(CameraController_t* pView, int nPlayer) {
-    void* pCam;
-    void* pSub;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    if (pView->script.pShot != NULL) {
-        CameraScript_RecordCurrentCam(&pView->customShot, pCam, pSub, nPlayer, &pView->script, 0);
-        strcpy(pView->customShot.szName, "ELEVATOR CAM");
-        pView->customShot.vPos[1] += gpGolfCamManager->fElevatorHeight[Game_GetCourse()];
-        pView->customShot.nLookAtKind = CAMPOINT_AIM;
-        CameraScript_InterpToNewScript(&pView->script, &pView->customShot, nPlayer, pCam, pSub,
-                                       CAMINTERP_LERP_FIXED_TARGET, gpCamTuning->fElevatorBlendTime,
-                                       100.0f, CAMEVENT_NONE, 0.0f);
+// The elevator camera: with a shot running, the camera blends up by the course's fElevatorHeight to a shot
+// of the aim, kept in customShot as "ELEVATOR CAM".
+void GolfCamera_InitElevatorCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    if (pCameraController->script.pShot != NULL) {
+        CameraScript_RecordCurrentCam(&pCameraController->customShot, pCameraOrigin, pCameraLookPoint,
+                                      ePlayerID, &pCameraController->script, 0);
+        strcpy(pCameraController->customShot.szName, "ELEVATOR CAM");
+        pCameraController->customShot.vPos[1] += gpGolfCamManager->fElevatorHeight[Game_GetCourse()];
+        pCameraController->customShot.nLookAtKind = CAMPOINT_AIM;
+        CameraScript_InterpToNewScript(&pCameraController->script, &pCameraController->customShot, ePlayerID,
+                                       pCameraOrigin, pCameraLookPoint, CAMINTERP_LERP_FIXED_TARGET,
+                                       gpCamTuning->fElevatorBlendTime, 100.0f, CAMEVENT_NONE, 0.0f);
     }
 }
 
-// The elevator camera's tick: the script's per-frame update.
-void GolfCamera_ProcessElevatorCamera(CameraController_t* pView, int nPlayer) {
-    void* pCam;
-    void* pSub;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    CamScript_RunScript(nPlayer, pCam, pSub, &pView->script, &pView->customShot, 0, gSession.fFrameTime);
+// The elevator camera's frame: runs the script.
+void GolfCamera_ProcessElevatorCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    CamScript_RunScript(ePlayerID, pCameraOrigin, pCameraLookPoint, &pCameraController->script,
+                        &pCameraController->customShot, 0, gSession.fFrameTime);
 }
 
-// The ball-placement camera (STATEFUNC_PlaceBallInit): a 60-degree lens and no shot or
-// sequence; script.nModeStep 0 makes the first tick place the camera outright.
-void GolfCamera_InitPlaceBallCamera(CameraController_t* pView, int nPlayer) {
-    CameraController_GetCameraOrigin(pView);
-    CameraController_GetCameraLookPoint(pView);
+// The ball-placement camera: a 60-degree lens, with no shot or sequence. script.nModeStep 0 has the first
+// frame put the camera in place at once.
+void GolfCamera_InitPlaceBallCamera(CameraController_t* pCameraController, int ePlayerID) {
+    CameraController_GetCameraOrigin(pCameraController);
+    CameraController_GetCameraLookPoint(pCameraController);
     CA_vSetCameraFieldOfView(
-            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0])),
+            RC_spGetRenderCtxCamera(ViewController_GetRenderContext(gPlayers[ePlayerID].viewControllerID[0])),
                              DEG(60.0f));
-    pView->script.nModeStep = 0;
-    pView->pSequence = NULL;
-    pView->script.pShot = NULL;
+    pCameraController->script.nModeStep = 0;
+    pCameraController->pSequence = NULL;
+    pCameraController->script.pShot = NULL;
 }
 
-// The ball-placement camera's tick: 10 back and up at 20 degrees from the ball's placement spot along
-// its heading (BProtation), over the ground there, which it follows smoothly; it looks at the placement
-// spot.
-void GolfCamera_ProcessPlaceBallCamera(CameraController_t* pView, int nPlayer) {
-    f32 vOld[4];
-    f32 v[4];
-    f32 vHit[4];
-    f32 vNormal[4];
-    const TGD_MaterialInfo* pSurfaceAt;
-    f32 fAbove;
+// The ball-placement camera's frame: 10 from the placement spot, 20 degrees up, behind it along BProtation,
+// and looking at it. Where the ball can be placed the camera's height is over the higher of the ground
+// under it and the spot; elsewhere that base steps 0.1 a frame towards the spot's height, or to the ground
+// under the camera when that is higher, and stops once past both the tee's and the pin's height. The camera
+// eases to its height, except that it jumps up when the ground is in the way. The look point's height eases
+// too, at most 5 below the camera.
+void GolfCamera_ProcessPlaceBallCamera(CameraController_t* pCameraController, int ePlayerID) {
+    f32 origCamPos[4];
+    f32 camPos1[4];
+    f32 collisionPoint[4];
+    f32 surfaceNormal[4];
     const TGD_MaterialInfo* pSurface;
-    TGD_ObjectInstanceInfo* pObj;
-    f32* pCam;
-    f32* pSub;
-    TGD_TerrainInfo* pCourse;
-    int nPinSet;
-    f32 fGround;
-    f32 fDiff;
-    f32 fUp;
-    f32 fBack;
-    f32 fSin;
-    f32 fCos;
-    f32 fX;
-    f32 fZ;
-    pCam = CameraController_GetCameraOrigin(pView);
-    pSub = CameraController_GetCameraLookPoint(pView);
-    pCourse = Ter_GetTGD();
-    if (pCourse != NULL) {
-        vec4flt_Copy3(pCam, vOld);
-        nPinSet = Game_CurrentPinSet();
+    f32 actualTerrainHeight;
+    const TGD_MaterialInfo* pSurfaceInfo;
+    TGD_ObjectInstanceInfo* pSurfaceObject;
+    f32* pCameraOrigin;
+    f32* pCameraLookPoint;
+    TGD_TerrainInfo* pTerrainGameData;
+    int currentCup;
+    f32 newHeight;
+    f32 heightDiff;
+    f32 hgt;
+    f32 dis;
+    f32 sinp;
+    f32 cosp;
+    f32 fBackX;
+    f32 fBackZ;
+    pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
+    pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
+    pTerrainGameData = Ter_GetTGD();
+    if (pTerrainGameData != NULL) {
+        vec4flt_Copy3(pCameraOrigin, origCamPos);
+        currentCup = Game_CurrentPinSet();
         if (gSession.nPaused == 0) {
-            CamScript_Fade(&pView->script, gSession.fFrameTime);
-            pView->script.fFadeTime += gSession.fFrameTime;
+            CamScript_Fade(&pCameraController->script, gSession.fFrameTime);
+            pCameraController->script.fFadeTime += gSession.fFrameTime;
         }
         if (gSession.fFrameTime != 0.0f) {
-            fSin = sinf(20.0f * PI / 180.0f);        // not DEG(20.0f): see the speed-golf run's tick
-            fCos = cosf(20.0f * PI / 180.0f);
-            fUp = 10.0f * fSin;
-            fBack = 10.0f * fCos;
-            fSin = sinf(gPlayers[nPlayer].BProtation);
-            fCos = cosf(gPlayers[nPlayer].BProtation);
-            fX = fBack * -fSin;
-            fZ = fBack * fCos;
-            pCam[0] = fX + gPlayers[nPlayer].BPtargetPos[0];
-            pCam[2] = fZ + gPlayers[nPlayer].BPtargetPos[2];
-            fGround = CamScript_GuessBestPlayableHeight(pCam, &pSurfaceAt);
-            if (fGround < TER_MIN_GROUND_HEIGHT) {
-                fGround = gPlayers[nPlayer].BPtargetPos[1];
+            sinp = sinf(20.0f * PI / 180.0f);   // 20 degrees up
+            cosp = cosf(20.0f * PI / 180.0f);
+            hgt = 10.0f * sinp;
+            dis = 10.0f * cosp;
+            sinp = sinf(gPlayers[ePlayerID].BProtation);
+            cosp = cosf(gPlayers[ePlayerID].BProtation);
+            fBackX = dis * -sinp;
+            fBackZ = dis * cosp;
+            pCameraOrigin[0] = fBackX + gPlayers[ePlayerID].BPtargetPos[0];
+            pCameraOrigin[2] = fBackZ + gPlayers[ePlayerID].BPtargetPos[2];
+            newHeight = CamScript_GuessBestPlayableHeight(pCameraOrigin, &pSurface);
+            if (newHeight < TER_MIN_GROUND_HEIGHT) {
+                newHeight = gPlayers[ePlayerID].BPtargetPos[1];
             }
-            if (pView->script.nModeStep == 0) {
-                pView->script.fGroundHeight = fGround;
-            } else if (gPlayers[nPlayer].BPtargetFlags & BPTARGET_CAN_PLACE) {
-                if (pView->script.fGroundHeight > gPlayers[nPlayer].BPtargetPos[1]) {
-                    if (gPlayers[nPlayer].BPtargetPos[1] > fGround) {
-                        pView->script.fGroundHeight = gPlayers[nPlayer].BPtargetPos[1];
+            if (pCameraController->script.nModeStep == 0) {
+                pCameraController->script.fGroundHeight = newHeight;
+            } else if (gPlayers[ePlayerID].BPtargetFlags & BPTARGET_CAN_PLACE) {
+                if (pCameraController->script.fGroundHeight > gPlayers[ePlayerID].BPtargetPos[1]) {
+                    if (gPlayers[ePlayerID].BPtargetPos[1] > newHeight) {
+                        pCameraController->script.fGroundHeight = gPlayers[ePlayerID].BPtargetPos[1];
                     } else {
-                        pView->script.fGroundHeight = fGround;
+                        pCameraController->script.fGroundHeight = newHeight;
                     }
-                } else if (pView->script.fGroundHeight < gPlayers[nPlayer].BPtargetPos[1]) {
-                    if (gPlayers[nPlayer].BPtargetPos[1] > fGround) {
-                        pView->script.fGroundHeight = gPlayers[nPlayer].BPtargetPos[1];
+                } else if (pCameraController->script.fGroundHeight < gPlayers[ePlayerID].BPtargetPos[1]) {
+                    if (gPlayers[ePlayerID].BPtargetPos[1] > newHeight) {
+                        pCameraController->script.fGroundHeight = gPlayers[ePlayerID].BPtargetPos[1];
                     } else {
-                        pView->script.fGroundHeight = fGround;
+                        pCameraController->script.fGroundHeight = newHeight;
                     }
                 }
-                fGround = pView->script.fGroundHeight;
+                newHeight = pCameraController->script.fGroundHeight;
             } else {
-                if (pView->script.fGroundHeight < gPlayers[nPlayer].BPtargetPos[1]) {
-                    if (pView->script.fGroundHeight < pCourse->tee[gSession.nTeeSet[nPlayer]].y + 0.1f
-                        || pView->script.fGroundHeight < pCourse->pin[nPinSet].y + 0.1f) {
-                        if (pView->script.fGroundHeight > fGround) {
-                            fGround = 0.1f + pView->script.fGroundHeight;
+                if (pCameraController->script.fGroundHeight < gPlayers[ePlayerID].BPtargetPos[1]) {
+                    if (pCameraController->script.fGroundHeight
+                            < pTerrainGameData->tee[gSession.nTeeSet[ePlayerID]].y + 0.1f
+                        || pCameraController->script.fGroundHeight < pTerrainGameData->pin[currentCup].y
+                        + 0.1f) {
+                        if (pCameraController->script.fGroundHeight > newHeight) {
+                            newHeight = 0.1f + pCameraController->script.fGroundHeight;
                         }
-                        pView->script.fGroundHeight = fGround;
+                        pCameraController->script.fGroundHeight = newHeight;
                     }
                 } else {
-                    if (pView->script.fGroundHeight > pCourse->tee[gSession.nTeeSet[nPlayer]].y - 0.1f
-                        || pView->script.fGroundHeight > pCourse->pin[nPinSet].y - 0.1f) {
-                        if (pView->script.fGroundHeight > fGround) {
-                            fGround = pView->script.fGroundHeight - 0.1f;
+                    if (pCameraController->script.fGroundHeight
+                            > pTerrainGameData->tee[gSession.nTeeSet[ePlayerID]].y - 0.1f
+                        || pCameraController->script.fGroundHeight > pTerrainGameData->pin[currentCup].y
+                        - 0.1f) {
+                        if (pCameraController->script.fGroundHeight > newHeight) {
+                            newHeight = pCameraController->script.fGroundHeight - 0.1f;
                         }
-                        pView->script.fGroundHeight = fGround;
+                        pCameraController->script.fGroundHeight = newHeight;
                     }
                 }
-                fGround = pView->script.fGroundHeight;
+                newHeight = pCameraController->script.fGroundHeight;
             }
-            if (fGround < TER_MIN_GROUND_HEIGHT) {
-                fGround = 0.0f;
+            if (newHeight < TER_MIN_GROUND_HEIGHT) {
+                newHeight = 0.0f;
             }
-            if (pView->script.nModeStep != 0) {
-                fUp += fGround;
-                v[0] = pCam[0];
-                v[2] = pCam[2];
-                v[1] = fUp;
-                if (fUp > pCam[1]) {
-                    if (Ter_CheckForGroundCollision(pCourse, v, pCam, vHit, vNormal, &pSurface, &pObj)) {
-                        pCam[1] = fUp;
-                        pView->script.fGroundHeight = fGround;
+            if (pCameraController->script.nModeStep != 0) {
+                hgt += newHeight;
+                camPos1[0] = pCameraOrigin[0];
+                camPos1[2] = pCameraOrigin[2];
+                camPos1[1] = hgt;
+                if (hgt > pCameraOrigin[1]) {
+                    if (Ter_CheckForGroundCollision(pTerrainGameData, camPos1, pCameraOrigin, collisionPoint,
+                                                    surfaceNormal, &pSurfaceInfo, &pSurfaceObject)) {
+                        pCameraOrigin[1] = hgt;
+                        pCameraController->script.fGroundHeight = newHeight;
                     } else {
-                        fDiff = fUp;
-                        fDiff -= pCam[1];
-                        pCam[1] += (1.0f - gpCamTuning->fHeightKeepShare) * fDiff;
+                        heightDiff = hgt;
+                        heightDiff -= pCameraOrigin[1];
+                        pCameraOrigin[1] += (1.0f - gpCamTuning->fHeightKeepShare) * heightDiff;
                     }
                 } else {
-                    pCam[1] += (1.0f - gpCamTuning->fHeightKeepShare) * (fUp - pCam[1]);
+                    pCameraOrigin[1] += (1.0f - gpCamTuning->fHeightKeepShare) * (hgt - pCameraOrigin[1]);
                 }
             } else {
-                pCam[1] = fUp + fGround;
+                pCameraOrigin[1] = hgt + newHeight;
             }
-            if (pView->script.nModeStep != 0) {
-                CamScript_KeepAboveGround(nPlayer, pCam, vOld, 1, NULL, &fAbove, NULL,
-                                          0.2f + gpCamTuning->fGroundClearance);
+            if (pCameraController->script.nModeStep != 0) {
+                CamScript_KeepAboveGround(ePlayerID, pCameraOrigin, origCamPos, 1, NULL, &actualTerrainHeight,
+                                          NULL, 0.2f + gpCamTuning->fGroundClearance);
             }
-            pSub[0] = gPlayers[nPlayer].BPtargetPos[0];
-            pSub[2] = gPlayers[nPlayer].BPtargetPos[2];
-            fGround = gPlayers[nPlayer].BPtargetPos[1];
-            if (fGround < TER_MIN_GROUND_HEIGHT) {
-                fGround = 0.0f;
+            pCameraLookPoint[0] = gPlayers[ePlayerID].BPtargetPos[0];
+            pCameraLookPoint[2] = gPlayers[ePlayerID].BPtargetPos[2];
+            newHeight = gPlayers[ePlayerID].BPtargetPos[1];
+            if (newHeight < TER_MIN_GROUND_HEIGHT) {
+                newHeight = 0.0f;
             }
-            if (pView->script.nModeStep != 0) {
-                fDiff = fGround;
-                fDiff -= pSub[1];
-                pSub[1] += (1.0f - gpCamTuning->fHeightKeepShare) * fDiff;
-                if (pCam[1] - pSub[1] > 5.0f) {
-                    pSub[1] = pCam[1] - 5.0f;
+            if (pCameraController->script.nModeStep != 0) {
+                heightDiff = newHeight;
+                heightDiff -= pCameraLookPoint[1];
+                pCameraLookPoint[1] += (1.0f - gpCamTuning->fHeightKeepShare) * heightDiff;
+                if (pCameraOrigin[1] - pCameraLookPoint[1] > 5.0f) {
+                    pCameraLookPoint[1] = pCameraOrigin[1] - 5.0f;
                 }
             } else {
-                pSub[1] = fGround;
+                pCameraLookPoint[1] = newHeight;
             }
-            if (pView->script.nModeStep == 0) {
-                pView->script.nModeStep = 1;
+            if (pCameraController->script.nModeStep == 0) {
+                pCameraController->script.nModeStep = 1;
             }
         }
     }
@@ -2420,7 +2465,7 @@ void GolfCamera_InitInHoleCamera(CameraController_t* pView, int nPlayer) {
             pView->script.nModeStep = 0;
         }
     } else {
-        if (GolfCamera_ShowPostShotAnimations(pView) || (s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL) {
+        if (GolfCamera_ShowPostShotAnimations(pView) || GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL) {
             GolfCamera_ChooseReactionCam(pView, nPlayer, 1);
         }
         pView->script.nModeState = 0;
