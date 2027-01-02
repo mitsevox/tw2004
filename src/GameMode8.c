@@ -135,7 +135,7 @@ static void  SpeedGolf_StartComment(s32 nLine, s32 a);
 // SpeedGolf_EndHole) and the game's end (SpeedGolf_GameFinished). No stroke limit, gimmes or
 // mulligans, the mode flags bBallHitToggleUI..bAllowEnvironmentSounds and the pre- and post-shot
 // animations off; nMinGolfers and nMaxGolfers 1, nScoringType GM_SCORING_HOLES_WON (not mode 7's
-// points, in SpeedGolf_EndHole and SpeedGolf_EndGame), nCurrentRound 0; split screen from gSplitScreen;
+// points, in SpeedGolf_EndHole and SpeedGolf_EndGame), nCurrentRound 0; split screen from gbSplitScreen;
 // one player.
 void SpeedGolf_Init(void) {
     gpGame->pfnInit = SpeedGolf_Init;
@@ -173,7 +173,7 @@ void SpeedGolf_Init(void) {
     gpGame->nMaxGolfers = 1;
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_HOLES_WON;
-    gSession.nSplitScreen = gSplitScreen;
+    gSession.nSplitScreen = gbSplitScreen;
     Session_SetNumberOfPlayers(1);
 }
 

@@ -1428,7 +1428,7 @@ static void GM_vDisableCaddieTips(MsgArg* pArgs, MsgArg* pResult) {
 // card is looked at, the replay file type's card operations are picked (MC_SetCurrentFileType)
 // and their memory-required one asked (MC_CallActionFnMemoryRequired).
 static void GM_vIG_MCMemforReplay(MsgArg* pArgs, MsgArg* pResult) {
-    CardPos pos;
+    MC_ArgsMemoryRequiredT pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
@@ -1453,26 +1453,26 @@ static void GM_vIG_Multitap(MsgArg* pArgs, MsgArg* pResult) {
 
 // Whether a card is in port pArgs[0], slot pArgs[1], by its noted state (MC_GetMC; command 80).
 static void GM_vIG_MCExists(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    GolfMemCard_t card;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
+    card = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (card.uFlags & MC_CARD_PRESENT) != 0;
 }
 
 // Whether the card in port pArgs[0], slot pArgs[1] is formatted (flag 0x08, MC_CARD_FORMATTED;
 // command 81).
 static void GM_vIG_MCFormatted(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    GolfMemCard_t card;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
+    card = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = (card.uFlags & MC_CARD_FORMATTED) != 0;
 }
 
 // The free space on the card in port pArgs[0], slot pArgs[1], in whole sectors (command 82).
 static void GM_vIG_MCfreeMem(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    GolfMemCard_t card;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
+    card = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = card.nFreeBlocks;
 }
 
@@ -1496,10 +1496,10 @@ static void GM_vIG_MCFormat(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Saves the replay in memory (gReplayData) to the card in port pArgs[0], slot pArgs[1] as replay
-// pArgs[2] (-1: the first free one) (command 86); MC_SaveReplay's result. The spin input of the
-// player up is switched off first (swing.bCanSpin).
+// pArgs[2] (MC_FIRST_FREE_REPLAY: the first free one) (command 86); MC_SaveReplay's result. The spin
+// input of the player up is switched off first (swing.bCanSpin).
 static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardPos pos;
+    MC_ArgsSaveT pos;
     s32 nPlayer;
 
     pos.nPort = pArgs[0].i;
@@ -1513,13 +1513,13 @@ static void GM_vIG_SaveReplay(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Saves the replay in memory over replay pArgs[2] of the save on the card in port pArgs[0], slot
-// pArgs[1] (command 87; fn_800A0610's result). The spin input of the player up is switched off
+// pArgs[1] (command 87; MC_ReplaceReplay's result). The spin input of the player up is switched off
 // first (swing.bCanSpin).
 static void GM_vIG_ReplaceReplay(MsgArg* pArgs, MsgArg* pResult) {
     if (gCurrentPlayer < NUM_PLAYER_SLOTS) {
         gPlayers[gCurrentPlayer].swing.bCanSpin = 0;
     }
-    pResult->i = fn_800A0610(pArgs[0].i, pArgs[1].i, pArgs[2].i);
+    pResult->i = MC_ReplaceReplay(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
 // Whether the replay in memory (gReplayData, with bShotSaved set) is of the current hole of the current
@@ -1719,7 +1719,7 @@ static void GM_vIG_MCLookAtCard(MsgArg* pArgs, MsgArg* pResult) {
 // The same as GM_vIG_MCMemforReplay (command 76), under command 112: the space a replay save still
 // needs on the card in port pArgs[0], slot pArgs[1].
 static void GM_vIG_ReplaySpaceNeeded(MsgArg* pArgs, MsgArg* pResult) {
-    CardPos pos;
+    MC_ArgsMemoryRequiredT pos;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
@@ -2219,9 +2219,9 @@ static void GM_vGetLetter(MsgArg* pArgs, MsgArg* pResult) {
 // The card in port pArgs[0], slot pArgs[1]: into pArgs[2..6] whether its sectors are not 8 KB, and
 // its encoding, wrong-device, I/O-error and broken flags.
 static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    GolfMemCard_t card;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
+    card = MC_GetMC(pArgs[0].i, pArgs[1].i);
     if (card.nSectorSize != 0x2000) {
         *(s32*)pArgs[2].p = 1;
     } else {
@@ -2320,9 +2320,9 @@ static void GM_vSetMessageQueHeld(MsgArg* pArgs, MsgArg* pResult) {
 // Command 146: the free directory entries (files) left on the memory card in port pArgs[0], slot
 // pArgs[1].
 static void GM_vIG_MCFreeFiles(MsgArg* pArgs, MsgArg* pResult) {
-    MCCardState card;
+    GolfMemCard_t card;
 
-    MC_GetMC(&card, pArgs[0].i, pArgs[1].i);
+    card = MC_GetMC(pArgs[0].i, pArgs[1].i);
     pResult->i = card.nFreeFiles;
 }
 

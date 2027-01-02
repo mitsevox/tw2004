@@ -66,10 +66,12 @@ typedef enum EASBSlotKind {
 #define EASB_NEED_NO_FILE 1     // no file may be open
 #define EASB_NEED_ANY 2         // either
 
+#define EASB_IMAGE_NUM_COLORS 256
+
 // A game's picture in the Bio: a Windows BMP.
 typedef struct EASBImage_t {
     u8 aBitMapFileHeader[0x36];     // 0x0000
-    u8 aColorTable[0x400];          // 0x0036: 256 BGRA entries
+    u8 aColorTable[EASB_IMAGE_NUM_COLORS * 4];  // 0x0036: blue, green, red and an unused byte for each
     u8 aData[0x4000];               // 0x0436: 128x128 pixels, 8 bits each
 } EASBImage_t;
 
@@ -86,7 +88,7 @@ typedef struct EASBImage_t {
 typedef struct EASBAccomplishment {
     u16 szName[EASB_ACCOMPLISHMENT_NAME_SIZE];  // 0x00: wide text
     u32 nTime;                      // 0x80: when it was set, within 2003-2023
-    u16 uLanguage;                  // 0x84: the language of szName (fn_801298FC)
+    u16 uLanguage;                  // 0x84: the language of szName
     u8 nImportance;                 // 0x86: 1 to EASB_MAX_IMPORTANCE
     u8 bValid;                      // 0x87
 } EASBAccomplishment;               // size 0x88
@@ -103,15 +105,18 @@ typedef enum EASBSortAccomplishmentE {
     EASB_SORT_BY_TIME = 1           // the latest first
 } EASBSortAccomplishmentE;
 
-// The Bio's totals over every product record (EASBState.totals; fn_80128580 adds a record in).
+// The Bio's totals over every product record (EASBState.totals; EASB_AddProductToTotals adds a record in).
 typedef struct EASBTotals {
     u32 nGamePlaySeconds;           // 0x00: EASBProduct.nGamePlaySeconds
     u32 nOtherSeconds;              // 0x04: EASBProduct.nOtherSeconds
     u32 nGamesPlayed;               // 0x08: EASBProduct.nGamesPlayed, never below nGamesWon
     u32 nGamesWon;                  // 0x0C: EASBProduct.nGamesWon
-    u8 nProducts;                   // 0x10: the records added in
+    u8 nProducts;                   // 0x10: times a game has joined the Bio; one that lost its slot
+                                    //       since stays counted
 } EASBTotals;                       // size 0x14
 LAYOUT_ASSERT(EASBTotals, 0x14);
+
+#define EASB_MAX_TOTAL_PRODUCTS 250 // where EASBTotals.nProducts stops counting
 
 // This game's product record, as stored in the Bio file. Times are seconds since 1970
 // (TibExt.c's clock).
@@ -134,6 +139,7 @@ typedef struct EASBProduct {
 LAYOUT_ASSERT(EASBProduct, 0x1168);
 
 #define EASB_MAX_LEVEL 1250         // one more as a next unlock level: nothing left to unlock
+#define EASB_MAX_JOIN_LEVEL 5       // the highest level a Bio counts as in a game that joins it
 
 // Which product record a call means (the u8 the per-game calls take): the Bio file holds
 // EASB_MAX_PRODUCTS games' records, loaded into EASBState.pProductBuffer.
@@ -143,7 +149,7 @@ LAYOUT_ASSERT(EASBProduct, 0x1168);
 
 // A game's picture as the Bio file keeps it (EASBState.pImageBuffer; EASBProduct.nImageSlot picks one).
 typedef struct EASBImageSlot {
-    u8 aColorTable[0x400];          // 0x0000: EASBImage_t.aColorTable
+    u8 aColorTable[EASB_IMAGE_NUM_COLORS * 4];  // 0x0000: EASBImage_t.aColorTable
     u8 aData[0x4000];               // 0x0400: EASBImage_t.aData
     u8 bLoaded;                     // 0x4400
 } EASBImageSlot;                    // size 0x4401
@@ -216,14 +222,16 @@ SFIOCallbacksT* SFIO_spGetCallbacks(void);  // fills in and returns the callback
 
 // A storage operation's arguments, kept in EASBStorage.args while its steps run (EASB_StartOperation).
 typedef struct EASBStorageArgs {
-    char* szName;                   // 0x00: the product name the game's record must have (fn_8012AA7C)
+    char* szName;                   // 0x00: the name this game's record has
     EASBTotals* pTotals;            // 0x04
     EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
-    EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (fn_8012AE40)
+    EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (EASB_RunReadImagesStep)
     EASBImage_t* pImage;            // 0x10
     void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
     int eDevice;                    // 0x18: where to create the file (TagFileCreateStart)
 } EASBStorageArgs;                  // size 0x1C
+
+#define EASB_MAX_STEPS 8            // the most steps an operation can list, its EASB_STEP_END included
 
 // One of the storage operations (gEASBStorageOps, by operation number): whether it starts the
 // tag-file library first and shuts it down after, and its steps in order.
@@ -232,7 +240,7 @@ typedef struct EASBStorageOp {
     u8 bStartTagFile;               // 0x04: EASB_StartOperation starts the library (fn_8012CAA8)
     u8 bStopTagFile;                // 0x05: fn_8012C03C shuts it down (fn_8012CC48)
     u8 unk6[2];
-    s32 anSteps[8];                 // 0x08: EASB_STEP_END ends the list
+    s32 aSteps[EASB_MAX_STEPS];     // 0x08: EASB_STEP_*; EASB_STEP_END ends the list
 } EASBStorageOp;                    // size 0x28
 
 enum {
@@ -249,7 +257,39 @@ enum {
     EASB_OPERATION_ERROR = 10,      // clean-up after a failed operation (fn_8012C1AC)
     EASB_OPERATION_NONE = 11        // EASBStorage.nOperation when nothing runs
 };
-#define EASB_STEP_END 0x14
+
+// The steps the storage operations are made of (EASBStorageOp.aSteps), on the Bio file unless they say
+// otherwise.
+enum {
+    EASB_STEP_OPEN = 0,
+    EASB_STEP_REOPEN = 1,
+    EASB_STEP_CLOSE = 2,
+    EASB_STEP_FIND_SLOT = 3,            // picks this game's place among the PROD records
+    EASB_STEP_READ_TOTALS = 4,
+    EASB_STEP_MERGE_PRODUCT = 5,        // adds the file's totals, and the game's record there, to the game's
+    EASB_STEP_READ_PRODUCTS = 6,        // all of them
+    EASB_STEP_READ_IMAGES = 7,          // only EASB_OPERATION_LOAD_IMAGES lists it, which never starts
+    EASB_STEP_WRITE_TOTALS = 8,
+    EASB_STEP_WRITE_PRODUCT = 9,        // this game's
+    EASB_STEP_WRITE_IMAGE = 10,         // in no operation
+    EASB_STEP_CREATE = 11,
+    EASB_STEP_INIT_TOTALS = 12,         // no file access: the totals become this game's alone
+    EASB_STEP_WRITE_NEW_PRODUCTS = 13,  // a new file's: this game's, and the rest empty
+    EASB_STEP_WRITE_NEW_IMAGES = 14,    // in no operation
+    EASB_STEP_DELETE = 15,
+    EASB_STEP_CHECK_RECORDS = 16,       // that the file holds the right number of each, of the right size
+    EASB_STEP_RECOUNT_TOTALS = 17,      // adds up the totals from the PROD records
+    EASB_STEP_REPAIR_TOTALS_AND_PRODUCTS = 18,  // rewrites a corrupt HEAD, and empties corrupt PRODs
+    EASB_STEP_REPAIR_PRODUCTS = 19,     // rewrites this game's PROD if corrupt, empties other corrupt ones
+    EASB_STEP_END = 20
+};
+
+// What a read or a write has told of a record in the Bio file (EASBStorage.nHeadState, aProductStates).
+enum {
+    EASB_RECORD_UNKNOWN = 0,            // not read or written yet
+    EASB_RECORD_GOOD = 1,
+    EASB_RECORD_CORRUPT = 2
+};
 
 extern EASBStorageOp gEASBStorageOps[EASB_OPERATION_NONE + 1];
 
@@ -264,55 +304,56 @@ typedef struct EASBStorage {
     u8 bCanReopen;                  // 0x092: set as the file is opened or created, cleared by a delete; while
                                     //        it is 0 opening it again fails (EASB_ERROR_CANNOT_REOPEN)
     u8 unk93;
-    s32 nSlotKind;                  // 0x094: an EASBSlotKind, how nSlot was picked (fn_8012A4C4)
+    s32 nSlotKind;                  // 0x094: an EASBSlotKind, how nSlot was picked (EASB_RunFindSlotStep)
     u8 nSlot;                       // 0x098: this game's record, or EASB_PRODUCT_NONE
     u8 unk99[3];
     u8* pBuffer;                    // 0x09C: one record's packed bytes (fn_8012CAA8)
-    u32 uBufferSize;                // 0x0A0: the biggest record: an image (0x4301)
-    s32 nHeadState;                 // 0x0A4: 1 when the HEAD record is read or written, 2 when missing
-    s32 anProductState[EASB_MAX_PRODUCTS];  // 0x0A8: the same for each PROD record
+    u32 nBufferSize;                // 0x0A0: the size of the biggest record, an image
+    s32 nHeadState;                 // 0x0A4: the HEAD record, EASB_RECORD_*
+    s32 aProductStates[EASB_MAX_PRODUCTS];  // 0x0A8: the same for each PROD record
     EASBTotals totals;              // 0x10C: the totals in the file's HEAD record
     TagFileDescriptorT session;     // 0x120: the file the running operation works on
     u8 nRecord;                     // 0x168: the record a step is on (EASB_PRODUCT_NONE: HEAD)
-    u8 nFoundSlot;                  // 0x169: the slot fn_8012A4C4 picks for the game
+    u8 nFoundSlot;                  // 0x169: the slot EASB_RunFindSlotStep picks for the game
     u8 unk16A[2];
-    u32 uOldestTime;                // 0x16C: the oldest record seen by fn_8012A4C4
+    u32 nOldestTime;                // 0x16C: the oldest record seen by EASB_RunFindSlotStep
     s32 nFoundKind;                 // 0x170: how nFoundSlot was picked (becomes nSlotKind)
     s32 nLastError;                 // 0x174: the tag-file library's last error (EASB_ErrorFromTagError)
     s32 nResult;                    // 0x178: the error that stopped nLastOperation (fn_8012C1AC)
     s32 nLastOperation;             // 0x17C: the operation that failed
     EASBStorageArgs args;           // 0x180: the running operation's arguments
     s32 nOperation;                 // 0x19C: EASB_OPERATION_NONE when idle
-    s32* pnSteps;                   // 0x1A0: the running operation's steps (EASBStorageOp.anSteps)
+    s32* pnSteps;                   // 0x1A0: the running operation's steps (EASBStorageOp.aSteps)
     EASBProcessE eStepProcess;      // 0x1A4: where the running step has got to (EASB_StorageUpdate)
 } EASBStorage;
 LAYOUT_ASSERT(EASBStorage, 0x1A8);
 
 extern EASBStorage* gpEASBStorage;
 
-// EASBStorage.c: the code before EASB.c.
-EASBErrorE EASB_CheckProduct(EASBProduct* pProduct); // EASB_ERROR_INVALID_PRODUCT if the record is bad
+// EASBStorage.c
+EASBErrorE EASB_CheckProduct(EASBProduct* pProduct);
 EASBErrorE EASB_CheckAccomplishment(const EASBAccomplishment* pAccomplishment);
 u8 EASB_IsLanguageKnown(u16 uLanguage);
 u8 EASB_IsLanguageInList(u16 uLanguage, u16* aLanguages, u8 nLanguages);
-EASBErrorE EASB_CheckWideString(const u16* sz, u32 uSize, u32* puLength);
+EASBErrorE EASB_CheckWideString(const u16* szText, u32 nSize, u32* pnLength);
 EASBErrorE EASB_CheckInitParams(EASBInitParams_t* pParams);
 void EASB_InitProduct(EASBProduct* pProduct, u8 bValid, char* szName, u16* szGamesPlayedType, u16 uLanguage);
-u32 EASB_AddSaturated(u32 uA, u32 uB);    // uA + uB, saturating at 0xFFFFFFFF
+u32 EASB_AddSaturated(u32 nValue, u32 nAdd);
 void EASB_InitTotals(EASBTotals* pTotals, EASBProduct* pProduct);
-void EASB_SortProducts(EASBProduct* aProducts, u32 nCount);    // a shell sort of the records
+void EASB_SortProducts(EASBProduct* aProducts, u32 nCount);
 void EASB_SortAccomplishments(EASBAccomplishment** apList, u32 nCount, EASBSortAccomplishmentE eSort);
-s32 EASB_CompareStrings(char* szA, char* szB, u8 bCase);        // compares two texts (0: same)
-char* EASB_CopyString(char* szDest, char* szSrc, u32 uSize);    // bounded string copy
-u16* EASB_CopyWideString(u16* szDest, const u16* szSrc, u32 uLength); // the same for wide text
-void EASB_SanitizeString(char* sz);
-void EASB_SanitizeWideString(u16* sz, u16 uLanguage);
-EASBErrorE EASB_CalcBioLevel(const EASBTotals* pTotals, u16* puLevel, f32* pfProgress);
-EASBErrorE EASB_BioLevelToGameLevel(u16 uLevel, u16 u1160, u16* puLevel);
-EASBErrorE EASB_GameLevelToBioLevel(u16 uLevel, u16 u1160, u16* puLevel);
-u32 EASB_ClampTime(u32 uTime);      // clamps a time to 2003-01-01..2023-01-01
-EASBErrorE EASB_SecondsToDuration(u32 uTime, u16* pnDays, u8* pnHours, u8* pnMinutes, u8* pnSeconds);
-EASBErrorE EASB_SecondsToDate(u32 uTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHours, u8* pnMinutes,
+s32 EASB_CompareStrings(char* szA, char* szB, u8 bMatchCase);
+char* EASB_CopyString(char* szDest, char* szSrc, u32 nSize);
+u16* EASB_CopyWideString(u16* szDest, const u16* szSrc, u32 nSize);
+void EASB_SanitizeString(char* szText);
+void EASB_SanitizeWideString(u16* szText, u16 uLanguage);
+EASBErrorE EASB_CalcBioLevel(const EASBTotals* pTotals, u16* pnLevel, f32* pfProgress);
+EASBErrorE EASB_BioLevelToGameLevel(u16 nBioLevel, u16 nStartLevel, u16* pnGameLevel);
+EASBErrorE EASB_GameLevelToBioLevel(u16 nGameLevel, u16 nStartLevel, u16* pnBioLevel);
+u32 EASB_ClampTime(u32 nTime);
+EASBErrorE EASB_SecondsToDuration(u32 nTotalSeconds, u16* pnDays, u8* pnHours, u8* pnMinutes,
+                                  u8* pnSeconds);
+EASBErrorE EASB_SecondsToDate(u32 nTime, u16* pnYear, u8* pnMonth, u8* pnDay, u8* pnHours, u8* pnMinutes,
                               u8* pnSeconds);
 EASBErrorE EASB_StartOpen(EASBTotals* pTotals, EASBProduct* pProduct, char* szName);
 EASBErrorE EASB_StartClose(void);
@@ -428,11 +469,14 @@ void EASBio_SetAccomplishment(const char* szName, s32 nImportance);
 // uses the port and slot of the card the menus picked. EASBio_MCCheckFile, MCSaveFile,
 // MCDeleteFile, MCCreateFile, MCOpenFile, MCCloseFile, MCLoadProducts, UnloadImages and UnloadProducts
 // answer 0 or an MCError.
-struct MCOpCard;                // core/memcard.h: a card's port and slot
+struct MC_ArgsSaveT;            // core/memcard.h: each starts with the card's port and slot
+struct MC_ArgsNumFilesOnCardT;
+struct MC_ArgsDataCorruptT;
+struct MC_ArgsMemoryRequiredT;
 f32  EASBio_GetLevelProgress(void);
 s32  EASBio_MCCheckFile(s32 nPort, s32 nSlot);
-int  EASBio_MCFileExists(struct MCOpCard* pArgs);
-s32  EASBio_MCSaveFile(struct MCOpCard* pArgs);
+s32  EASBio_MCFileExists(struct MC_ArgsNumFilesOnCardT* pArgs);
+s32  EASBio_MCSaveFile(struct MC_ArgsSaveT* pArgs);
 s32  EASBio_MCDeleteFile(s32 nPort, s32 nSlot);
 s32  EASBio_MCCreateFile(s32 nPort, s32 nSlot);
 s32  EASBio_MCOpenFile(s32 nPort, s32 nSlot);
@@ -450,8 +494,8 @@ void EASBio_InitOnce(void);
 void EASBio_InitFE(void);
 void EASBio_UpdateFE(void);
 void EASBio_ShutdownFE(void);
-s32  EASBio_MCIsDataCorrupt(struct MCOpCard* pArgs);
-s32  EASBio_MCMemoryRequired(struct MCOpCard* pArgs);
+s32  EASBio_MCIsDataCorrupt(struct MC_ArgsDataCorruptT* pArgs);
+s32  EASBio_MCMemoryRequired(struct MC_ArgsMemoryRequiredT* pArgs);
 s32  EASBio_GetNumBlocks(void);
 s32  EASBio_GetGameLevel(void);
 

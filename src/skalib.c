@@ -1314,7 +1314,7 @@ static inline u8* Skalib_LentMemory(int n, u32 uSize) {
     return (u8*)gClipBanks[n];
 }
 
-// Lends clip bank memory to the memory card code as save file image n (0 or 1; MC_Gc fn_8009F02C in
+// Lends clip bank memory to the memory card code as save file image n (0 or 1; MC_Gc MC_UnparkSaveImages in
 // game type 6): fn_8009EF90 bytes (the image size) at n times that size into the one bank when only
 // one of slots 0 and 1 has one, otherwise slot n's bank. Its clip data is first copied to ARAM
 // (allocated the first time) and comes back with Skalib_ReclaimBankMemory. Returns the memory.

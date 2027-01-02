@@ -38,6 +38,9 @@ enum {
 
 #define NUM_GOLFERS          34   // records in gGolferTable
 #define FIRST_CREATED_GOLFER 30   // table slots 30..33 are the created golfers
+// A created golfer's two models (GolferData_t.modelID, Character.nGolferId).
+#define CREATED_GOLFER_MODEL_MALE   7
+#define CREATED_GOLFER_MODEL_FEMALE 29
 
 // Who controls a player (Player.Controller, GAME_GLOBALS_t.nController).
 typedef enum PlayerCtrl_t {
@@ -325,6 +328,9 @@ typedef struct CourseMoneyTracking {
 #define ROUNDEVENT_HIT_WATER   0x2
 
 #define PLAYER_NUM_ROUND_SCORES 4       // Player.roundscore
+
+#define GM_STROKE_LIMIT   10            // the strokes after which a player picks the ball up
+#define HOLE_NOT_FINISHED 999           // the strokes or putts of a hole conceded or not played to the end
 
 // A player in the current round (human or CPU). 0xEF8 bytes.
 typedef struct Player {
@@ -676,10 +682,18 @@ typedef enum HighScoreRecord {
     RECORD_LONG_DRIVE = 9       // a long-drive contest's score
 } HighScoreRecord;
 
+// The sizes of the record tables (GAME_RECORDS_t in game/save.h and the session's).
+#define RECORD_NUM_COURSE_KINDS     8   // the kinds kept per course and for all time
+#define RECORD_NUM_PLACES           5   // the places kept of each record, the best first
+#define RECORD_NUM_SKILLZONE_HOLES  3
+#define RECORD_NUM_SKILLZONE_TYPES  3   // one per target game (HighScoreRecords_GetSkillZoneRecordType)
+#define RECORD_NUM_LONG_DRIVE_HOLES 5
+#define RECORD_NUM_LONG_DRIVE_TYPES 2   // one per LONGDRIVE_VARIANT_*
+
 // A course's records (the 'rcrd' stream block, RECORDS_LoadFromStream): the top 5 of each kind, as in the
 // all-time records (aAllTimeRecords).
 typedef struct CourseRecord {
-    GLOBAL_RECORD_t aRecord[8][5];  // 0x000
+    GLOBAL_RECORD_t aRecord[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];  // 0x000
 } CourseRecord;
 LAYOUT_ASSERT(CourseRecord, 0x320);
 
@@ -768,11 +782,13 @@ typedef struct GAME_GLOBALS_t {
     TCharacterStyle aCharacterStyles[NUM_PLAYER_SLOTS];  // 0x0D38
     GAME_OPTIONS_t options;     // 0x0E78
     CourseRecord aCourseRecord[NUM_COURSE_RECORDS];    // 0x0F00  per course
-    GLOBAL_RECORD_t aAllTimeRecords[8][5];      // 0x50A0  8 kinds, top 5 each
-    GLOBAL_RECORD_t aSkillZoneRecords[3][3][5]; // 0x53C0  the target games' (modes 16, 17 and 13),
-                                            //         per hole, top 5 each
-    GLOBAL_RECORD_t aLongDriveRecords[5][2][5]; // 0x5744  the long-drive contests', per hole and
-                                            //         variant, top 5 each
+    GLOBAL_RECORD_t aAllTimeRecords[RECORD_NUM_COURSE_KINDS][RECORD_NUM_PLACES];    // 0x50A0
+    // 0x53C0: the target games' (modes 16, 17 and 13), per hole
+    GLOBAL_RECORD_t aSkillZoneRecords[RECORD_NUM_SKILLZONE_HOLES][RECORD_NUM_SKILLZONE_TYPES]
+                                     [RECORD_NUM_PLACES];
+    // 0x5744: the long-drive contests', per hole (GameMode22_GetHoleRecordIndex) and variant
+    GLOBAL_RECORD_t aLongDriveRecords[RECORD_NUM_LONG_DRIVE_HOLES][RECORD_NUM_LONG_DRIVE_TYPES]
+                                     [RECORD_NUM_PLACES];
     u32  nSeed;                 // 0x5B2C
     char* szHoleFileOverride;   // 0x5B30  while bHoleFileOverride is set: the file
                                 //         StreamManagerHole_StreamFiles streams for every hole instead
@@ -986,7 +1002,7 @@ typedef struct GameState {
                                 //        picks the models it is drawn with (GoDynObj.c)
     u8   bShowYardage;          // 0x270  show how far each shot went
     u8   bBallHitToggleUI;      // 0x271  the HUD is hidden when the ball is hit
-    u8   bStrokeLimit;          // 0x272  a hole ends at 10 strokes
+    u8   bStrokeLimit;          // 0x272  a hole ends at GM_STROKE_LIMIT strokes
     u8   bPayRoundGoals;        // 0x273  the end of the game pays the round goals (GM_Earnings_PayRoundGoals)
     u8   bDefaultScorecard;     // 0x274  scorecards are the standard ones, not the mode's own (GameMode.c)
     u8   bDisplayScorecard;     // 0x275  the mode shows scorecards, between holes and at the end (GameMode.c)

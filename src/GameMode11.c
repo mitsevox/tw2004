@@ -111,8 +111,9 @@ static Lesson gLessons[LESSON_ALL_DONE - 1] = {
     {{-407.0f, 0.0f, 340.0f, 1.0f}, SHOT_TYPES_MAX_e, CLUB_MAX_e, AI_SHOT_SHAPE_MAX},
 };
 
-// The coach's lines, commentary line numbers (-1: none), a row per lesson in LESSONLINES_* groups. The rows
-// are in an order of their own (Lessons_NextLesson); the last one is the closing line's.
+// The coach's lines, commentary line numbers (-1: none), a row per lesson in LESSONLINES_* groups. No group
+// reaches a row's last entry, so the lines there never play. The rows are in an order of their own
+// (Lessons_NextLesson); the last one is the closing line's.
 static s16 gLessonLines[LESSON_ALL_DONE * LESSONLINES_ROW_SIZE] = {
     3, 4, 5, -1, -1, -1, -1, -1, 6, 7, 8, 9, 10, 11, 12, -1,
     -1, 13, 14, 15, 16, 17, -1, -1, 6, 7, 8, 18, 19, 20, 21, 12,
@@ -143,7 +144,8 @@ static u8  gbLessonSavedPuttingGrid;
 static u8  gbLessonSavedBoost;
 static u8  gbLessonSavedSpin;
 static s32 gLessonController;               // player 0's controller, kept while the CPU demonstrates
-static f32 gLessonHookSlice;                // the try's SW_vGetHookSlice
+static f32 gLessonHookSlice;                // sideways angle of the stick at the top of the try's backswing,
+                                            // in quarter turns: above 0 for a hook, below 0 for a slice
 s32 gCurrentLesson;                         // a LessonNumber
 static u8  gbLessonPauseMenuClosed;         // the next update tells the front end that the pause menu closed
 static s32 gLessonText;                     // the text shown with the hints
@@ -1180,7 +1182,7 @@ void Lessons_PauseMenuClosed(void) {
 
 // The front end starts the lessons (GM_vStartEventCheckDisc): the round's setup
 // (Lessons_StartGamePreData, which also puts GOLFER_SUPERTIGER_e in place of the golfer just chosen) with
-// player 0 on the first controller.
+// player 0 on the first controller. The round's start puts player 0 back on the CPU's controller.
 void Lessons_StartFromMenu(void) {
     Lessons_StartGamePreData();
     gPlayers[0].Controller = PLR_CONTROLLER_1a_e;

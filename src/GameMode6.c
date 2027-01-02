@@ -43,7 +43,7 @@ void SpeedGolfMatch_Init(void) {
     gpGame->nMaxGolfers = 2;
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_HOLES_WON;
-    gSession.nSplitScreen = gSplitScreen;
+    gSession.nSplitScreen = gbSplitScreen;
     Session_SetNumberOfPlayers(2);
     gSpeedGolfUnused = 0;
     gSpeedGolfEventLogCount = 0;
