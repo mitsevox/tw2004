@@ -1113,7 +1113,7 @@ typedef struct AnimStream {
     s32   nState;               // 0x1CC0  AnimStreamState
     s32   nReadBytes;           // 0x1CC4  the bytes the last read got
     s32   nReadPlayer;          // 0x1CC8  the player the current read is for
-    u8    bReadDone;            // 0x1CCC  set when a waited-for read finishes (AnimStream_OnReadNowDone)
+    u8    bReadDone;            // 0x1CCC  a waited-for read is done (AnimStream_ReadNowDoneCallback)
     u8    bOn;                  // 0x1CCD  streaming is on: never
     u8    unk1CCE[2];
 } AnimStream;
