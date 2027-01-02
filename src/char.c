@@ -131,7 +131,7 @@ CharModelDefs gCharModelDefsSplit = { gIKChainDefsSplit, 2 };   // the same in s
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 CharSkinSet* gClubSkinSets[2] = { NULL, NULL };  // the clubs: one set, or one per view in split screen
 
-u64 gClubBoneIds[6];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+u64 gClubBoneIds[NUM_CLUB_BONES];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
 Character* gCharacters[5];      // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
@@ -1035,7 +1035,7 @@ static Character* Character_Create(void) {
     pChar->nTargetState = CHARANIM_NONE;
     pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
-    pChar->uCharFlags = 0x4000;
+    pChar->uCharFlags = CHARACTER_CLUB_ON_ROOT;
     pChar->fUnread1 = 1.0f;
     pChar->fUnread2 = 0.5f;
     pChar->fUnread3 = 0.2f;
@@ -2135,7 +2135,7 @@ void Character_UpdateAll(f32 fTime) {
 
 // Hangs the club from the hand or from the root, as the clip says. With SKA_CLUB_IN_HAND the club
 // bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
-// otherwise it is parented to the root (bit 0x4000 of uCharFlags) and its rotation and offset from
+// otherwise it is parented to the root (CHARACTER_CLUB_ON_ROOT) and its rotation and offset from
 // the root are kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and
 // mirrored in z). Returns 1 when the attachment changed, 0 when it already was that way.
 int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) {
@@ -2146,14 +2146,14 @@ int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) 
     f32 qTurn[4];
 
     if (pClip->uFlags & SKA_CLUB_IN_HAND) {
-        if (pChar->uCharFlags & 0x4000) {
-            pChar->uCharFlags &= ~0x4000;
+        if (pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
+            pChar->uCharFlags &= ~CHARACTER_CLUB_ON_ROOT;
             pChar->pModel->pBones[pChar->nGripBone].nParent = pChar->nWristBone;
             return 1;
         }
-    } else if (!(pChar->uCharFlags & 0x4000)) {
+    } else if (!(pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT)) {
         pModel = pChar->pModel;
-        pChar->uCharFlags |= 0x4000;
+        pChar->uCharFlags |= CHARACTER_CLUB_ON_ROOT;
         pChar->pModel->pBones[pChar->nGripBone].nParent = 0;
         Quat_Invert(pModel->pPoses[0].qRot, qRoot);
         Quat_Multiply(pModel->pPoses[pChar->nGripBone].qRot, qRoot, pChar->qGripFromRoot);
@@ -2776,7 +2776,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
     Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
-    pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
+    pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, FESKA_DISPLAY, SKAEMOTION_NEUTRAL, NULL);
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;

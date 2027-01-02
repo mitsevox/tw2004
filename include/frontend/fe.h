@@ -178,8 +178,6 @@ typedef enum UIPolyMessage {
 } UIPolyMessage;
 #define UIPOLY_ALL_CORNERS (-1)
 
-void FE_InitGolferTextures(void);  // FEgolferanim.c (FE_Manager.c, uiProcessInterface.c call it)
-
 // uiProcessPolygon.c: the polygons' message handler (UI_PLUGIN_POLYGON).
 void UIPoly_ProcessMessage(void* pObjData, s32 ProcessID, u32 nParam, void* pParam, void* pReturn);
 
@@ -317,6 +315,7 @@ typedef struct FEStreamStateMgr {
 LAYOUT_ASSERT(FEStreamStateMgr, 0xC);
 
 void FE_lite_vRegisterStreamClients(void);
+void FE_InitGolferTextures(void);
 
 // ---- the Create-A-Player database (FE_CrAPDB.c) ----------------------------------------------
 
@@ -590,12 +589,12 @@ u8   FE_PauseFECharStreaming(u8 pause);     // pause the golfer loader; the old 
 FE_eCharStreamState FE_StreamGetCurrentState(void);
 void FE_vClearGolferCache(void);
 void FE_ResetCrAPZoom(void);
-void FE_SetCrapRotation(u8 bTarget, f32 fAngle);
-void FE_SetCrAPCameraIdleState(int nState);
-int  FE_HasGolferCharacter(void);
-int  FE_IsGolferReady(void);
+void FE_SetCrapRotation(f32 rotAmount, u8 blend);
+void FE_SetCrAPCameraIdleState(FE_eCrAPCameraState state);
+u8   FE_HasGolferCharacter(void);
+u8   FE_IsGolferReady(void);
 // 1: the animation was started
-u8   FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend);
+u8   FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend);
 char* FE_GetCurrentAnimName(void);
 void FE_SetCrapClub(int nClub);
 void FE_SetTempCrapClub(int nClub);
@@ -630,7 +629,7 @@ void FE_vInitFECharModule(void);
 void FE_vExecuteClearGolferCache(void);
 void FE_vFreeUnusedCharacters(void);
 void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded);
-void FE_OnGolferHiddenChanged(void);
+void FE_OnGolferHiddenChanged_Empty(void);
 void FE_SetOffscreenBufferRender(u8 bOn);
 void FE_SetTextureSwapState(int nState);
 u8   FE_IsTextureSwapDone(void);

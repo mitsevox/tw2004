@@ -1310,14 +1310,14 @@ static void GM_vFEMessage25_Return1(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 26: hides the menu golfer (pArgs[0] nonzero) or shows him again
 // (gpCrAPState->bHidden). A change while the CrAP screen shows him (CRAP_SCREEN_EDIT) calls
-// FE_OnGolferHiddenChanged.
+// FE_OnGolferHiddenChanged_Empty.
 static void GM_vHideCharacter(MsgArg* pArgs, MsgArg* pResult) {
     u8 bOld;
 
     bOld = gpCrAPState->bHidden;
     gpCrAPState->bHidden = pArgs[0].i;
     if (bOld != gpCrAPState->bHidden && gpCrAPState->nScreenKind == CRAP_SCREEN_EDIT) {
-        FE_OnGolferHiddenChanged();
+        FE_OnGolferHiddenChanged_Empty();
     }
 }
 

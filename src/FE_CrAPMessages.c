@@ -895,12 +895,12 @@ void GM_vSetCrAPCameraIdleState(MsgArg* pArgs, MsgArg* pResult) {
 // Menu message 538: 1 when the menu golfer's character has been made (FE_HasGolferCharacter), else
 // 0.
 void GM_vHasMenuGolfer(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (u8)FE_HasGolferCharacter();
+    pResult->i = FE_HasGolferCharacter();
 }
 
 // Menu message 562: 1 when the menu golfer is loaded and ready to show (FE_IsGolferReady), else 0.
 void GM_vIsMenuGolferReady(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = (u8)FE_IsGolferReady();
+    pResult->i = FE_IsGolferReady();
 }
 
 // Menu message 687: 1 when the menu golfer loader is idle (FESTREAM_IDLE), else 0.

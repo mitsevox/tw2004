@@ -1029,9 +1029,9 @@ typedef enum FE_CrapTextureSwap_e {
 // CrAPState.nQueuedState: how far the create-a-player screen's queued animation has got.
 enum {
     CRAP_QUEUE_WAITING = 0,     // for the current animation to come near its end
-    CRAP_QUEUE_FADE_OUT = 1,    // the golfer fades out, then the animation starts
+    CRAP_QUEUE_FADE_OUT = 1,    // for half a second, then the animation starts
     CRAP_QUEUE_PLAYING = 2,
-    CRAP_QUEUE_FADE_IN = 3,     // the idle animation is back and the golfer fades in
+    CRAP_QUEUE_FADE_IN = 3,     // the idle animation is back
     CRAP_QUEUE_NONE = 4
 };
 
@@ -1083,10 +1083,10 @@ typedef struct CrAPState {
     u8   bDimmed;               // 0x083  the golfer is dimmed (GM_vSetGolferDimmed): alpha at most
                                 //        gFEDimAlphaMax, no light on CRAP_SCREEN_DIMMABLE
     u8   bUnread1;              // 0x084
-    u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite holds the golfer at a set spot
+    u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite keeps the golfer on his spot
     u8   bHidden;               // 0x086  the golfer is not updated or drawn (a menu message sets
                                 //        it; a change on CRAP_SCREEN_EDIT calls
-                                //        FE_OnGolferHiddenChanged)
+                                //        FE_OnGolferHiddenChanged_Empty)
     u8   bRefreshGolfer;        // 0x087  the golfer's ball logo and textures are to be put on again
                                 //        (FE_setupStreaming sets it)
     u8   bDrawDisabled;         // 0x088  the golfer is not drawn; nothing sets it
@@ -1113,7 +1113,8 @@ typedef struct CrAPState {
     f32  fUnreadRed;            // 0x140  } gFEDimBrightness while bDimmed is set, else 0.5
     f32  fUnreadGreen;          // 0x144  }
     f32  fUnreadBlue;           // 0x148  }
-    f32  fAlpha;                // 0x14C  the golfer display's fade, 0..0.5 (FE_vUpdateGolferAll)
+    f32  fAlpha;                // 0x14C  the golfer's fade, 0..0.5 (FE_vUpdateGolferAll); only
+                                //        seen on CRAP_SCREEN_CYCLE (FE_DrawGolferTexture)
     u8   unk150[0x18C - 0x150];
     u8   bUnreadDrawnOffscreen; // 0x18C
     u8   unk18D[3];
@@ -1125,8 +1126,8 @@ typedef struct CrAPState {
     u8   unk1A4[0x1B0 - 0x1A4];
     u8   bUnread3;              // 0x1B0
     u8   unk1B1[3];
-    s32  nIdleCount;            // 0x1B4  idle clips played in a row (FE_vLoadNextCrAPAnim: after
-                                //        the fifth he turns to the front; -1 then)
+    s32  nIdleCount;            // 0x1B4  idle clips played in a row; -1 while the special one
+                                //        that follows them plays (FE_vLoadNextCrAPAnim)
     s32  nClub;                 // 0x1B8  the club he holds, a gClubPartNames class (FE_SetCrapClub)
     s32  nTempClub;             // 0x1BC  the club for the queued animation only (-1: his own)
     s32  nQueuedState;          // 0x1C0  CRAP_QUEUE_* (FE_QueueCrAPAnim, FE_vUpdateGolferAll)
