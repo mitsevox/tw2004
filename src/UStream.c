@@ -7,7 +7,7 @@
 #include "ustream.h"
 #include "endian.h"
 #include "llvideo.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 #include "core/audtrack.h"
 
 // ---- state -------------------------------------------------------------------------------

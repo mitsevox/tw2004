@@ -2,7 +2,7 @@
 // in ARAM, which the movie's sound chunks fill as they are read from the disc.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 MovieSound gMovieSound;                 // the movie's two voices and their rings
 
@@ -30,7 +30,7 @@ u8 Mov_InitModule(void) {
 void Mov_Init(void) {
     TVocAlloc request;
 
-    request.vols.nVolume = 0x3FFF;
+    request.vols.nVolume = VOLUME_MAX;
     request.flags.n = 0;
     request.nStealLevel = VOC_STEAL_NEVER;
     request.flags.b.bNoReverb = 1;

@@ -63,9 +63,10 @@ order	area	file	task	scope	state
 60	Audio	HLAudMaster.c	pass	the whole file	done
 61	Audio	UAudContainers.c	pass	the whole file	done
 62	Audio	UAudMem.c	pass	the whole file	done
-63	Audio	startUp.c	chunk 1/2	HwVoice_MixerCallback .. AudAram_Free	open
-64	Audio	startUp.c	chunk 2/2	AudAram_AllocStreamBuffer .. Startup_LoadOptionsFromCard	open
-65	Audio	startUp.c	whole-file review	the whole file	open
+63	Audio	AudHwVoice.c	pass	the whole file	done
+63	Audio	AudAram.c	pass	the whole file	done
+63	Audio	AudBootSound.c	pass	the whole file	done
+64	Audio	startUp.c	pass	the whole file	done
 66	Audio	hlaudmic.c	pass	the whole file	done
 67	Audio	AudReverb.c	pass	the whole file	done
 68	Audio	hlaudmovie.c	pass	the whole file	done

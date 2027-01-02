@@ -114,7 +114,7 @@ LAYOUT_ASSERT(ARAMState, 0x28);
 
 extern ARAMState* gpARAMState;
 
-// A heap of ARAM (startUp.c keeps a second heap inside one block of GoARAM.c's own).
+// A heap of ARAM (AudAram.c keeps a second heap inside one block of GoARAM.c's own).
 ARAMHeap*     GoARAM_HeapInit(u32 uSize, u32 uBase, u32 nBlocks, ARAMHeap* pHeap);
 u32           GoARAM_HeapAlloc(ARAMHeap* pHeap, u32 uSize, u32 uAlign);     // returns the ARAM address
 void          GoARAM_HeapFree(ARAMHeap* pHeap, u32 uAram);

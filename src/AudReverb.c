@@ -5,7 +5,7 @@
 #include "platform.h"
 #include "golfer.h"
 #include "game/save.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 #include "core/audcontainers.h"
 #include "core/audtrack.h"
 

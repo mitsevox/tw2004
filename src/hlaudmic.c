@@ -2,7 +2,7 @@
 // (which the emitters' 3D sound reads) and each listener's reverb preset.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 AudMicBlock* gMicData;                  // the listeners' block (nothing reads it)
 u8 gMicCount;                           // listeners in the session, one per view

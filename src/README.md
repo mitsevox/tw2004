@@ -460,7 +460,7 @@ Also: `hlaudmovie.c` (a movie's sound), `uiProcessPolygon.c`.
 EA's sound engine: a table of playing sounds, emitters placed in the world, tracks that are
 either sequenced or streamed from disc, voices on the GameCube's hardware, and the game's side
 that drives it all. The block sits at 0x800A3E3C-0x800AF324 (uiObject.c among it), with the
-boot-time voice code in `startUp.c` right after and AudLock.c, UAudMemStack.c and UAudMem.c a little later. Headers: `include/core/gameaudio.h`, `audtrack.h`, `audcontainers.h`, `startup.h`.
+GameCube's side of it (AudHwVoice.c, AudAram.c, AudBootSound.c) right after and AudLock.c, UAudMemStack.c and UAudMem.c a little later. Headers: `include/core/gameaudio.h`, `audtrack.h`, `audcontainers.h`, `audhardware.h`.
 
 | File | Name | What it is |
 |---|---|---|
@@ -473,11 +473,14 @@ boot-time voice code in `startUp.c` right after and AudLock.c, UAudMemStack.c an
 | hlaudtrack.c | T6 | 32 tracks, priority list for stealing |
 | hlaudtrackseq.c | T6 | the sequencer (event-played tracks) |
 | hlaudtrackstm.c | T6 | streamed tracks (music, long sounds) through ARAM |
-| hlaudvoice.c | T6 | voices over startUp.c's hardware voices |
+| hlaudvoice.c | T6 | voices over AudHwVoice.c's hardware voices |
 | hlaudemitterpool.c | T6 | 256 emitter instances |
 | UAudContainers.c | T6 | list, queue and pool containers |
 | AudReverb.c | ours | the aux A effect: reverb or delay |
-| startUp.c | EA | boot-time systems: 50 hardware voice wrappers, the mixer callback, ARAM heap, built-in sounds, boot memory-card checks, the `'LEGL'` pictures |
+| AudHwVoice.c | ours | the 50 hardware voices, and the mixer callback that hands their settings to the GameCube's sound library |
+| AudAram.c | ours | DMA into the audio RAM (ARAM), and the sound engine's ARAM heap. Its start (the AudDma_ functions) is unverified |
+| AudBootSound.c | ours | the two sounds built into the program. Its start (BootSound_InitModule) is unverified |
+| startUp.c | EA | the boot memory-card checks and the `'LEGL'` pictures |
 | UAudVector.c | T7 | the sound engine's vector length estimate without a square root (hlaudemitter.c's distances) |
 | AudLock.c | ours | the sound engine's mutex and semaphore |
 | UAudMemStack.c | EA | the sound engine's stack allocator |

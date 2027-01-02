@@ -3,7 +3,7 @@
 // fitted to. It opens with two small helpers: a bank sound by number, and the fraction product.
 
 #include "core/audtrack.h"
-#include "core/startup.h"
+#include "core/audhardware.h"
 
 f32 gMasUpdateRateScale = 1.0f;         // the update rate given at start-up over 60 (1.0 at 60)
 
