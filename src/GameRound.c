@@ -1331,7 +1331,7 @@ u8 GM_IsSpeedGolfMode(void) {
 
 // The default mode callbacks GM_SetModeType installs.
 static s32 GM_DefaultTargetState(int nPlayer, int nTarget) {
-    return 0;
+    return TARGETTYPE_OPEN;
 }
 
 static void GM_DefaultBonusCollected(int nPlayer, int nId) {

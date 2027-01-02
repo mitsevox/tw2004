@@ -497,10 +497,10 @@ s32 GameModeSkillZoneHorse_GetLastShotExceeded(void) {
     return gbHorseLastShotExceeded != 0;
 }
 
-// Which marker model a target shows: 1 when there is a leader and it isn't the leader's target.
+// A target's TargetType: closed when there is a leader and it isn't the leader's target.
 static s32 GameModeSkillZoneHorse_GreenType(int PlayerID, int iGreenIndex) {
     if (gHorseLeader == PLAYER_NONE || iGreenIndex == gHorseLeaderTarget) {
-        return 0;
+        return TARGETTYPE_OPEN;
     }
-    return 1;
+    return TARGETTYPE_CLOSED;
 }

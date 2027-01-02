@@ -1,7 +1,6 @@
-// GoDynObj.c: the course's own dynamic objects (dynobj.h): the 'TEO ' models and the players' ball
-// logos as they stream in, each player's ball with its logo, shadow and marker and when they are
-// drawn, the pitch marks, divots and divot holes, the tee that flies when struck, and the target
-// games' targets. Its state is gpDynObjState.
+// GoDynObj.c: the objects play puts on the course: the players' balls with their logos, shadows and
+// markers, the tees, divots, divot holes and pitch marks, and the target games' targets. Their models
+// stream in as 'TEO ' objects (TEO_*); the state is gpDynObjState.
 
 #include "dynobj.h"
 #include "shadow.h"
@@ -12,8 +11,8 @@
 #include "game.h"
 #include "unsorted/cull.h"
 
-// The 27 ball logos' texture names, by the profile's logo index (DynObj_GetGolfBallLogoIndex).
-char gGolfBallLogoTextureNames[27][13] = {
+// The ball logos' texture names, by logo number (TCharacterStyle.nBallLogo).
+char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13] = {
     "LogoBENHapex",
     "LogoCALLhxb",
     "LogoCALLhxr",
@@ -42,23 +41,22 @@ char gGolfBallLogoTextureNames[27][13] = {
     "LogoNIKEoneT",
     "LogoCYBM",
 };
-// Each player's ball logo texture, which DynObj_LoadBallLogos overwrites with the chosen logo.
-char gGolfBallLogoSlotNames[4][13] = {"logoea", "logonike", "logotitl", "logostrt"};
+// The texture on each player's ball logo models, which DynObj_LoadBallLogos fills with the chosen logo.
+char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][13] = {"logoea", "logonike", "logotitl", "logostrt"};
 
-// The ball models' scale (DynObj_DrawGolfBalls) and its radius's (DynObj_GetBallPixels); 1.0.
+// The scale the ball and its logo models are drawn at.
 f32 gGolfBallScale = 1.0f;
 
-// The file's state: allocated by DynObj_InitModule, freed by DynObj_CloseModule.
 DynObj_sDynObjMgr* gpDynObjState;
 
-static void DynObj_LoadTeoModel(TStreamData* pStream);
-static void DynObj_LoadBallLogos(TStreamData* pObject);
-static void DynObj_FreeTeoModel(TStreamData* pStream);
+static void DynObj_LoadPropModelfromStream(TStreamData* pStream);
+static void DynObj_LoadBallLogos(TStreamData* pStream);
+static void DynObj_FreePropModel(TStreamData* pStream);
 static void DynObj_DrawTargetModels(s32 nView);
 static void DynObj_DrawTargetOverlays(s32 nView);
-static void DynObj_DrawBallShadows(u8* bShadow);
+static void DynObj_DrawBallShadows(u8* boBallShadowDraw);
 static void DynObj_DrawBallMarkers(void);
-static void DynObj_DrawGolfBalls(u8* bShadow);
+static void DynObj_DrawGolfBalls(u8* boBallShadowDraw);
 static f32  DynObj_GetBallPixels(int nPlayer);
 static void DynObj_UpdateDivot(int nPlayer);
 static void DynObj_UpdateTee(int nPlayer);
@@ -70,17 +68,17 @@ static void LLMath_Add3(const f32* src1, const f32* src2, f32* dest);
 
 // The 'TEO ' stream handler: builds the object's model and lists the object, so that
 // Resources_Get finds it, unless it is listed already.
-static void DynObj_LoadTeoModel(TStreamData* pStream) {
+static void DynObj_LoadPropModelfromStream(TStreamData* pStream) {
     if (!Resources_IsAlreadyThere(pStream)) {
         pStream->uHandlerData = (u32)Object_CreateModel(pStream->pData);
-        pStream->pfnFree = DynObj_FreeTeoModel;
+        pStream->pfnFree = DynObj_FreePropModel;
         Resources_Add(pStream);
     }
 }
 
-// The 'BALL' stream handler: a bank of ball logos. The pixels of each player's chosen logo are
-// copied over those of the texture that player's ball is drawn with, then the bank is freed.
-static void DynObj_LoadBallLogos(TStreamData* pObject) {
+// The 'BALL' stream handler: a bank of ball logos. The pixels of a player's chosen logo are copied over
+// those of the texture on that player's ball logo models, then the bank is freed.
+static void DynObj_LoadBallLogos(TStreamData* pStream) {
     u64 uLogo;
     u64 uSlot;
     TX_STextureGroup* pSlotBank;
@@ -90,7 +88,7 @@ static void DynObj_LoadBallLogos(TStreamData* pObject) {
     int i;
     int nLogo;
 
-    pBank = TX_spDownloadData(pObject, NULL, TX_VRAMOFFSET_IN_PLACE);
+    pBank = TX_spDownloadData(pStream, NULL, TX_VRAMOFFSET_IN_PLACE);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
             SKA_PackName(&uLogo, gGolfBallLogoTextureNames[(s8)gSession.aCharacterStyles[i].nBallLogo]);
@@ -99,19 +97,18 @@ static void DynObj_LoadBallLogos(TStreamData* pObject) {
             nLogo = TX_uiFindTextureIndexFromID(pBank, uLogo);
             pLogo = &pBank->pTextures[nLogo];
             while (i < pLogo->nMips) {
-                Mem_cpy(pSlotBank->pPixels + pSlot->aMips[0].uPixels, pBank->pPixels
-                        + pLogo->aMips[0].uPixels,
-                        pLogo->aMips[0].nQuadWords * 16);
+                Mem_cpy(pSlotBank->pPixels + pSlot->aMips[0].uPixels,
+                        pBank->pPixels + pLogo->aMips[0].uPixels, pLogo->aMips[0].nQuadWords * 16);
                 i++;
             }
         }
     }
     Circular_MemFreeFunc(pBank);
-    Circular_MemFreeFunc(pObject);
+    Circular_MemFreeFunc(pStream);
 }
 
 // Frees a 'TEO ' object's model, when the object leaves the resource list.
-static void DynObj_FreeTeoModel(TStreamData* pStream) {
+static void DynObj_FreePropModel(TStreamData* pStream) {
     UObjModel* pModel = (UObjModel*)pStream->uHandlerData;
 
     LLObj_DestroyModel(pModel->pRoot);
@@ -119,7 +116,7 @@ static void DynObj_FreeTeoModel(TStreamData* pStream) {
 }
 
 void DynObj_RegisterStreamClients(void) {
-    Stream_RegisterLoadChunkCallback('TEO ', DynObj_LoadTeoModel);
+    Stream_RegisterLoadChunkCallback('TEO ', DynObj_LoadPropModelfromStream);
     Stream_RegisterLoadChunkCallback('BALL', DynObj_LoadBallLogos);
 }
 
@@ -128,7 +125,7 @@ void DynObj_UnRegisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('BALL');
 }
 
-// Allocates the file's state (gpDynObjState); no 'TEO ' models yet. Called once at start-up.
+// Allocates gpDynObjState, with none of the models made yet (DynObj_InitForHole makes them).
 void DynObj_InitModule(void) {
     gpDynObjState = Circular_MemAllocFunc(sizeof(DynObj_sDynObjMgr), MEMTYPE_LOW, 16, "GoDynObj.c", 283);
     gpDynObjState->pBallModel = NULL;
@@ -150,17 +147,19 @@ void DynObj_InitModule(void) {
 }
 
 // Each player's partner in alternate shot, for DynObj_bAltShotDrawBall.
-s32 gAltShotPartner[4] = {1, 0, 3, 2};
+s32 gAltShotPartner[DYNOBJ_NUM_BALLS] = {1, 0, 3, 2};
 
 void DynObj_CloseModule(void) {
     Circular_MemFreeFunc(gpDynObjState);
 }
 
-// Makes the models of the 'TEO ' objects that are loaded, puts the flag (character 100) at the
-// pin, and resets the tuning values and the per-player objects.
+// Sets up a hole once it has loaded: makes the ball's model, the logos' and in the target games the
+// targets' from the 'TEO ' objects that are loaded, and puts the flag in the cup. The view that has the
+// flag out does not draw it, except in speed golf; the target games never do. No player has a divot,
+// divot hole or tee yet, and there are no pitch marks.
 void DynObj_InitForHole(void) {
     int i;
-    int nId;
+    int id;
     Character* pFlag;
 
     if (gpDynObjState->pBallModel == NULL) {
@@ -168,40 +167,40 @@ void DynObj_InitForHole(void) {
         gpDynObjState->pBallModel->uFlags |= TOBJECT_UNREAD_1;
         gpDynObjState->pBallModel->uFlags |= TOBJECT_UNREAD_10;
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < DYNOBJ_NUM_BALLS; i++) {
         if (gpDynObjState->apBallLogoModel[i] == NULL) {
-            nId = i + TEO_BALL_LOGO;
-            if (Resources_IsIDRefAlreadyThere('TEO ', nId)) {
+            id = i + TEO_BALL_LOGO;
+            if (Resources_IsIDRefAlreadyThere('TEO ', id)) {
                 gpDynObjState->apBallLogoModel[i] =
-                    Object_Create(((DynObjModelRef*)Resources_Get('TEO ', nId))->pModel);
+                    Object_Create(((DynObjModelRef*)Resources_Get('TEO ', id))->pModel);
             }
         }
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < DYNOBJ_NUM_BALLS; i++) {
         if (gpDynObjState->apBallLogoSideModel[i] == NULL) {
-            nId = i + TEO_BALL_LOGO_SIDE;
-            if (Resources_IsIDRefAlreadyThere('TEO ', nId)) {
+            id = i + TEO_BALL_LOGO_SIDE;
+            if (Resources_IsIDRefAlreadyThere('TEO ', id)) {
                 gpDynObjState->apBallLogoSideModel[i] =
-                    Object_Create(((DynObjModelRef*)Resources_Get('TEO ', nId))->pModel);
+                    Object_Create(((DynObjModelRef*)Resources_Get('TEO ', id))->pModel);
             }
         }
     }
     if (GM_Currently_SkillZoneMode()) {
-        for (i = 0; i < 4; i++) {
+        for (i = 0; i < DYNOBJ_NUM_TARGET_MODELS; i++) {
             if (gpDynObjState->apTargetModel[i] == NULL) {
-                nId = i + TEO_TARGET;
-                if (Resources_IsIDRefAlreadyThere('TEO ', nId)) {
+                id = i + TEO_TARGET;
+                if (Resources_IsIDRefAlreadyThere('TEO ', id)) {
                     gpDynObjState->apTargetModel[i] =
-                        Object_Create(((DynObjModelRef*)Resources_Get('TEO ', nId))->pModel);
+                        Object_Create(((DynObjModelRef*)Resources_Get('TEO ', id))->pModel);
                 }
             }
         }
-        for (i = 0; i < 3; i++) {
+        for (i = 0; i < DYNOBJ_NUM_TARGET_OVERLAYS; i++) {
             if (gpDynObjState->apTargetOverlayModel[i] == NULL) {
-                nId = i + TEO_TARGET_OVERLAY;
-                if (Resources_IsIDRefAlreadyThere('TEO ', nId)) {
+                id = i + TEO_TARGET_OVERLAY;
+                if (Resources_IsIDRefAlreadyThere('TEO ', id)) {
                     gpDynObjState->apTargetOverlayModel[i] =
-                        Object_Create(((DynObjModelRef*)Resources_Get('TEO ', nId))->pModel);
+                        Object_Create(((DynObjModelRef*)Resources_Get('TEO ', id))->pModel);
                 }
             }
         }
@@ -211,10 +210,10 @@ void DynObj_InitForHole(void) {
         Character_SetPosition(pFlag, &Ter_GetTGD()->pin[Game_CurrentPinSet()].x, 1);
         if (GM_GetModeType() != GM_SpeedGolfMatch_mode && GM_GetModeType() != GM_SpeedGolfPoints_mode
             && GM_GetModeType() != GM_SpeedGolf_mode) {
-            pFlag->uCharFlags |= 2;
+            pFlag->uCharFlags |= CHARACTER_HIDE_WITH_FLAG_OUT;
         }
         if (GM_Currently_SkillZoneMode()) {
-            pFlag->uCharFlags |= 0x40;
+            pFlag->uCharFlags |= CHARACTER_NOT_DRAWN;
         }
     }
     gpDynObjState->fTeeSpeed = 7.0f;
@@ -242,7 +241,7 @@ void DynObj_InitForHole(void) {
     gpDynObjState->nNextPitchMark = 0;
 }
 
-// Frees the 'TEO ' models DynObj_InitForHole made.
+// Frees the models DynObj_InitForHole made.
 void DynObj_DeInitForHole(void) {
     int i;
 
@@ -250,25 +249,25 @@ void DynObj_DeInitForHole(void) {
         Object_Free(gpDynObjState->pBallModel);
     }
     gpDynObjState->pBallModel = NULL;
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < DYNOBJ_NUM_BALLS; i++) {
         if (gpDynObjState->apBallLogoModel[i] != NULL) {
             Object_Free(gpDynObjState->apBallLogoModel[i]);
         }
         gpDynObjState->apBallLogoModel[i] = NULL;
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < DYNOBJ_NUM_BALLS; i++) {
         if (gpDynObjState->apBallLogoSideModel[i] != NULL) {
             Object_Free(gpDynObjState->apBallLogoSideModel[i]);
         }
         gpDynObjState->apBallLogoSideModel[i] = NULL;
     }
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < DYNOBJ_NUM_TARGET_OVERLAYS; i++) {
         if (gpDynObjState->apTargetOverlayModel[i] != NULL) {
             Object_Free(gpDynObjState->apTargetOverlayModel[i]);
         }
         gpDynObjState->apTargetOverlayModel[i] = NULL;
     }
-    for (i = 0; i < 4; i++) {
+    for (i = 0; i < DYNOBJ_NUM_TARGET_MODELS; i++) {
         if (gpDynObjState->apTargetModel[i] != NULL) {
             Object_Free(gpDynObjState->apTargetModel[i]);
         }
@@ -276,8 +275,8 @@ void DynObj_DeInitForHole(void) {
     }
 }
 
-// The per-frame update: DYNOBJ_MSG_UPDATE to every object, with the frame time, then each player's
-// flying divot (DynObj_UpdateDivot) and tee (DynObj_UpdateTee).
+// The per-frame update: every dynamic object's (DYNOBJ_MSG_UPDATE, with the frame time), then each
+// player's divot and tee.
 void DynObj_UpdateDynamicObjects(void) {
     int i;
 
@@ -288,9 +287,9 @@ void DynObj_UpdateDynamicObjects(void) {
     }
 }
 
-// Draws every object (DYNOBJ_MSG_DRAW) for view nView, and in the target games
-// (GM_Currently_SkillZoneMode) the targets' 'TEO ' models.
-void DynObj_RenderDynamicObjects(int nView) {
+// Draws every dynamic object (DYNOBJ_MSG_DRAW) and, in the target games, the targets, as they stand
+// for the view's player.
+void DynObj_RenderDynamicObjects(int iViewportID) {
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
@@ -300,22 +299,22 @@ void DynObj_RenderDynamicObjects(int nView) {
     RenderState_Flush();
     Kernel_BroadcastMessage(DYNOBJ_MSG_DRAW, NULL, NULL);
     if (GM_Currently_SkillZoneMode()) {
-        DynObj_DrawTargetModels(nView);
-        DynObj_DrawTargetOverlays(nView);
+        DynObj_DrawTargetModels(iViewportID);
+        DynObj_DrawTargetOverlays(iViewportID);
     }
 }
 
-// In alternate shot one ball is shared: not drawn for a player who waits while the partner plays.
-static u8 DynObj_bAltShotDrawBall(int nPlayer) {
-    if (GM_GetModeType() == GM_AlternateShot_mode && GOLFERSTATE_GetCurrentState(nPlayer) == GS_WAIT &&
-        GOLFERSTATE_GetCurrentState(gAltShotPartner[nPlayer]) != GS_WAIT) {
+// Whether the player's ball may be drawn in alternate shot, where partners share one: not the waiting
+// player's while the partner plays.
+static u8 DynObj_bAltShotDrawBall(int PlayerID) {
+    if (GM_GetModeType() == GM_AlternateShot_mode && GOLFERSTATE_GetCurrentState(PlayerID) == GS_WAIT &&
+        GOLFERSTATE_GetCurrentState(gAltShotPartner[PlayerID]) != GS_WAIT) {
         return 0;
     }
     return 1;
 }
 
-// fake match: stands in for a function the original linker stripped, whose constants are still in
-// the file; its body is unknown.
+// fake match: never called, orders the float constants
 static f32 GoDynObj_StrippedFn(f32 x) {
     x += 10.0f;
     x += 0.5f;
@@ -326,71 +325,72 @@ static f32 GoDynObj_StrippedFn(f32 x) {
     return x;
 }
 
-// Whether nPlayer's ball is drawn. Not when it is out of bounds in water, on a surface that hides it
-// or on none, or is still more than 0.5 above the ground; not when the waiting player's ball is on
-// the tee, on the green (its marker is drawn) or in the cup; and not while the golfer who picks it
-// up is hidden from the camera.
-static u8 DynObj_bDrawBall(int nPlayer) {
-    int nLie = gPlayers[nPlayer].ball.nLie;
-    u32 nClass;
+// Whether the player's ball is drawn. Out of bounds it is not in water, on SURFCLASS_HIDES_BALL_e, off
+// every surface or more than 0.5 above the ground. A waiting player's is not on the tee, on the green
+// (where DynObj_DrawBallMarkers marks it) or in the cup. Nor is the ball of a golfer who takes it out of
+// the cup while the current view hides that golfer.
+static u8 DynObj_bDrawBall(int PlayerID) {
+    int nLie = gPlayers[PlayerID].ball.nLie;
+    u32 lieID;
 
     if (nLie == LIE_OUT_OF_BOUNDS_e) {
-        if (gPlayers[nPlayer].ball.nSurface < 0 || gPlayers[nPlayer].ball.nSurface >= NUM_SURFACE_TYPES) {
+        if (gPlayers[PlayerID].ball.nSurface < 0 || gPlayers[PlayerID].ball.nSurface >= NUM_SURFACE_TYPES) {
             return 0;
         }
-        nClass = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].lieID;
-        if (nClass == SURFCLASS_WATER_e || nClass == SURFCLASS_HIDES_BALL_e
-            || nClass == SURFCLASS_WATER_OOB_e) {
+        lieID = gSurfaceTypes[gPlayers[PlayerID].ball.nSurface].lieID;
+        if (lieID == SURFCLASS_WATER_e || lieID == SURFCLASS_HIDES_BALL_e
+            || lieID == SURFCLASS_WATER_OOB_e) {
             return 0;
         }
-        if (gPlayers[nPlayer].ball.fHeight > 0.5f) {
+        if (gPlayers[PlayerID].ball.fHeight > 0.5f) {
             return 0;
         }
     }
     if ((nLie == LIE_TEE_e || nLie == LIE_INCUP_e || nLie == LIE_GREEN_e)
-        && GOLFERSTATE_GetCurrentState(nPlayer) == GS_WAIT) {
+        && GOLFERSTATE_GetCurrentState(PlayerID) == GS_WAIT) {
         return 0;
     }
-    if (!DynObj_bAltShotDrawBall(nPlayer)) {
+    if (!DynObj_bAltShotDrawBall(PlayerID)) {
         return 0;
     }
-    if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL
-        && nPlayer == CameraController_GetClippedGolfer()) {
-        return 0;
-    }
-    return 1;
-}
-
-// Whether nPlayer's ball shadow is drawn: not while the golfer's hand holds the ball, before the shot
-// (animation tag 3) or when picking it up (tag 4).
-static u8 DynObj_bDrawShadow(int nPlayer) {
-    if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_PRE_SHOT
-        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 3)) {
-        return 0;
-    }
-    if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL
-        && Character_IsTagValid(gPlayers[nPlayer].pCharacterAnim, 4)) {
-        return 0;
-    }
-    if (!DynObj_bAltShotDrawBall(nPlayer)) {
+    if (GOLFERSTATE_GetCurrentState(PlayerID) == GS_REMOVE_BALL
+        && PlayerID == CameraController_GetClippedGolfer()) {
         return 0;
     }
     return 1;
 }
 
-// Whether nPlayer's ball marker is drawn: on the green, while the player waits.
-static u8 DynObj_bDrawMarker(int nPlayer) {
-    if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e && GOLFERSTATE_GetCurrentState(nPlayer) == GS_WAIT &&
-        DynObj_bAltShotDrawBall(nPlayer)) {
+// Whether the player's ball has a shadow: not before the shot while the golfer's clip has yet to let go of
+// the ball, nor at the cup while the clip still has its SKATAG_BALL_PICKED_UP, which
+// STATEFUNC_RemoveBallUpdate resets when the ball is thrown.
+static u8 DynObj_bDrawShadow(int PlayerID) {
+    if (GOLFERSTATE_GetCurrentState(PlayerID) == GS_PRE_SHOT
+        && Character_IsTagValid(gPlayers[PlayerID].pCharacterAnim, SKATAG_BALL_RELEASED)) {
+        return 0;
+    }
+    if (GOLFERSTATE_GetCurrentState(PlayerID) == GS_REMOVE_BALL
+        && Character_IsTagValid(gPlayers[PlayerID].pCharacterAnim, SKATAG_BALL_PICKED_UP)) {
+        return 0;
+    }
+    if (!DynObj_bAltShotDrawBall(PlayerID)) {
+        return 0;
+    }
+    return 1;
+}
+
+// Whether the player's ball is shown by its marker: on the green, while the player waits.
+static u8 DynObj_bDrawMarker(int PlayerID) {
+    if (gPlayers[PlayerID].ball.nLie == LIE_GREEN_e && GOLFERSTATE_GetCurrentState(PlayerID) == GS_WAIT &&
+        DynObj_bAltShotDrawBall(PlayerID)) {
         return 1;
     }
     return 0;
 }
 
-// Draws the players' balls for view nView; outside split screen also the ball markers and, unless
-// the view's player is in GS_GREEN_MORPH, the shadows of the balls DynObj_DrawGolfBalls drew.
-void DynObj_RenderBalls(int nView) {
-    u8 bShadow[8];
+// Draws the players' balls and, outside split screen, the ball markers and the balls' shadows. The
+// GS_GREEN_MORPH test always passes: gomainloop.c doesn't call this while the view's player is in it.
+void DynObj_RenderBalls(int iViewportID) {
+    u8 boBallShadowDraw[DYNOBJ_NUM_BALLS];
 
     RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
@@ -399,18 +399,19 @@ void DynObj_RenderBalls(int nView) {
     LF_UseCurrentFogSettings();
     LF_UpdateFog();
     RenderState_Flush();
-    DynObj_DrawGolfBalls(bShadow);
+    DynObj_DrawGolfBalls(boBallShadowDraw);
     RC_vSetCurrentRenderCtxTransformationMatrix(NULL);
     if (gSession.nSplitScreen == 0) {
         DynObj_DrawBallMarkers();
-        if (GOLFERSTATE_GetCurrentState(ViewController_GetActivePlayerNumber(nView)) != GS_GREEN_MORPH) {
-            DynObj_DrawBallShadows(bShadow);
+        if (GOLFERSTATE_GetCurrentState(ViewController_GetActivePlayerNumber(iViewportID))
+            != GS_GREEN_MORPH) {
+            DynObj_DrawBallShadows(boBallShadowDraw);
         }
     }
 }
 
-// A ball landing on the green at a speed of 10 or more leaves a pitch mark at pPos: ten are used in
-// turn.
+// The player's ball has hit something at pPos: over the green, and moving at 10 or more, it leaves a pitch
+// mark there. Once all the marks are used the oldest one moves.
 void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
     DynObjDef def;
     DynObjSetup setup;
@@ -452,12 +453,12 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
             Object_UpdateO2WComposed33(&gpDynObjState->apPitchMark[gpDynObjState->nNextPitchMark]->obj);
         }
         gpDynObjState->nNextPitchMark = gpDynObjState->nNextPitchMark + 1;
-        gpDynObjState->nNextPitchMark = gpDynObjState->nNextPitchMark % 10;
+        gpDynObjState->nNextPitchMark = gpDynObjState->nNextPitchMark % DYNOBJ_NUM_PITCH_MARKS;
     }
 }
 
-// Puts the player's divot hole on the ground at pPos, turned to the player's aim. When the player
-// has none yet it is made here, just above the ground.
+// Puts the player's divot hole at pPos, turned to the player's aim. A player who has none gets one, just
+// above the ground there.
 void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
     f32 mTurn[4][4];
     f32 mObj[4][4];
@@ -504,26 +505,25 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
     Object_UpdateO2WComposed33(&gpDynObjState->apDivotHole[nPlayer]->obj);
 }
 
-// Draws each target of the target games with the model of its kind.
+// Draws each target of the target games with the model of its type (TargetType).
 static void DynObj_DrawTargetModels(s32 nView) {
     f32 vPos[4];
     int i;
-    int nKind;
+    int nType;
 
     for (i = 0; i < GameModeSkillZoneBase_GetCupCount(); i++) {
         GameModeSkillZoneBase_GetCupPosition(i, vPos);
-        nKind = gpGame->pfnGreenType(ViewController_GetActivePlayerNumber(nView), i);
-        if (gpDynObjState->apTargetModel[nKind] != NULL) {
-            Object_SetLod(gpDynObjState->apTargetModel[nKind], 0);
-            LLMath_IdentifyMat(gpDynObjState->apTargetModel[nKind]->mObjToWorld);
-            LLMath_CopyVec(vPos, gpDynObjState->apTargetModel[nKind]->mObjToWorld[3]);
-            Object_Draw(gpDynObjState->apTargetModel[nKind]);
+        nType = gpGame->pfnGreenType(ViewController_GetActivePlayerNumber(nView), i);
+        if (gpDynObjState->apTargetModel[nType] != NULL) {
+            Object_SetLod(gpDynObjState->apTargetModel[nType], 0);
+            LLMath_IdentifyMat(gpDynObjState->apTargetModel[nType]->mObjToWorld);
+            LLMath_CopyVec(vPos, gpDynObjState->apTargetModel[nType]->mObjToWorld[3]);
+            Object_Draw(gpDynObjState->apTargetModel[nType]);
         }
     }
 }
 
-// Draws the overlays of the targets of kinds 0, 2 and 3 (kind 1 has none), without alpha test or
-// z-buffer writes.
+// Draws the overlay of each target that is not closed, without the alpha test or z-buffer writes.
 static void DynObj_DrawTargetOverlays(s32 nView) {
     f32 vPos[4];
     int i;
@@ -535,13 +535,13 @@ static void DynObj_DrawTargetOverlays(s32 nView) {
     for (i = 0; i < GameModeSkillZoneBase_GetCupCount(); i++) {
         GameModeSkillZoneBase_GetCupPosition(i, vPos);
         switch (gpGame->pfnGreenType(ViewController_GetActivePlayerNumber(nView), i)) {
-        case 0:
+        case TARGETTYPE_OPEN:
             nModel = 0;
             break;
-        case 2:
+        case TARGETTYPE_PLAYER_0:
             nModel = 1;
             break;
-        case 3:
+        case TARGETTYPE_PLAYER_1:
             nModel = 2;
             break;
         default:
@@ -560,19 +560,17 @@ static void DynObj_DrawTargetOverlays(s32 nView) {
     RenderState_Flush();
 }
 
-// Draws the ball shadow of each player whose flag in bShadow is set (DynObj_DrawGolfBalls sets
-// them).
-static void DynObj_DrawBallShadows(u8* bShadow) {
+// Draws the shadow of each ball DynObj_DrawGolfBalls set boBallShadowDraw for.
+static void DynObj_DrawBallShadows(u8* boBallShadowDraw) {
     int i;
 
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        if (bShadow[i]) {
+        if (boBallShadowDraw[i]) {
             BS_vRender(&gPlayers[i].ball, i);
         }
     }
 }
 
-// Draws the marker of each ball lifted from the green.
 static void DynObj_DrawBallMarkers(void) {
     int i;
 
@@ -583,182 +581,182 @@ static void DynObj_DrawBallMarkers(void) {
     }
 }
 
-// Places and draws each shown player's ball, plus its two logo models when the player has a logo. A
-// flying or rolling ball turns by its spin; the level of detail follows the camera's distance (over
-// 50: 2, over 10: 1); the ball is flattened to the view's aspect and sunk into the ground by the
-// surface's lie, and grown when it looks small on screen (DynObj_GetBallPixels). bShadow[i] is set
-// when player i's ball has a shadow.
-static void DynObj_DrawGolfBalls(u8* bShadow) {
-    f32 vSpin[4];
-    f32 qTurn[4];
-    f32 qOrient[4];
+// Draws the players' balls, each with its two logo models when the player has a logo. A moving ball is
+// turned by its spin. The level of detail drops past 10 and past 50 from the camera. A view stretched
+// upwards (View.vViewScale, the green camera's) has the ball flattened by as much. A ball that is not
+// flying sinks into the ground: the more speed its lie takes off a shot, the deeper. One that would be
+// under 1.5 pixels high is drawn larger. boBallShadowDraw is set for each ball drawn that has a shadow.
+static void DynObj_DrawGolfBalls(u8* boBallShadowDraw) {
+    f32 rotationAxis[4];
+    f32 rotQuat[4];
+    f32 endRot[4];
     s32 i;
-    TObject* pBall;
-    TObject* pLogoA;
-    TObject* pLogoB;
-    f32 fDist;
-    f32 fSink;
-    f32 fSize;
-    f32 fGrow;
+    TObject* pBallBaseModel;
+    TObject* pBallLogoModel;
+    TObject* pBallLogoModelSide;
+    f32 fDistanceSquared;
+    f32 offsetPct;
+    f32 pixelSize;
+    f32 scaleFactor;
     f32 fTurn;
-    f32 fT;
+    f32 deltaTime;
 
-    pBall = gpDynObjState->pBallModel;
+    pBallBaseModel = gpDynObjState->pBallModel;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        bShadow[i] = 0;
+        boBallShadowDraw[i] = 0;
         if (!DynObj_bDrawBall(i)) {
             continue;
         }
         if ((s8)gSession.aCharacterStyles[i].nBallLogo >= 0) {
-            pLogoA = gpDynObjState->apBallLogoModel[i];
-            pLogoB = gpDynObjState->apBallLogoSideModel[i];
+            pBallLogoModel = gpDynObjState->apBallLogoModel[i];
+            pBallLogoModelSide = gpDynObjState->apBallLogoSideModel[i];
         } else {
-            pLogoA = NULL;
-            pLogoB = NULL;
+            pBallLogoModel = NULL;
+            pBallLogoModelSide = NULL;
         }
         if (gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallDead_e
             && gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallWaiting_e) {
-            // the frame's spin turn, scaled by the ball's radius squared
-            fT = 59.94f / 60.0f;
-            fT *= 59.94f * gSession.fFrameTime;
-            fT *= gRealBallRadiusInchesSquared;
+            deltaTime = FRAME_RATE / 60.0f;
+            deltaTime *= FRAME_RATE * gSession.fFrameTime;
+            deltaTime *= gRealBallRadiusInchesSquared;
             fTurn = 60.0f;
-            fTurn *= fT / 36.0f;
-            Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, vSpin);
-            Quat_BuildFromVector(vSpin, qTurn);
-            Quat_Multiply(gPlayers[i].ballRot, qTurn, qOrient);
-            Quat_Copy(qOrient, gPlayers[i].ballRot);
-            Quat_QuatToMatrix(qOrient, pBall->mRotation);
-            if (pLogoA != NULL) {
-                Quat_QuatToMatrix(qOrient, pLogoA->mRotation);
+            fTurn *= deltaTime / 36.0f;
+            Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, rotationAxis);
+            Quat_BuildFromVector(rotationAxis, rotQuat);
+            Quat_Multiply(gPlayers[i].ballRot, rotQuat, endRot);
+            Quat_Copy(endRot, gPlayers[i].ballRot);
+            Quat_QuatToMatrix(endRot, pBallBaseModel->mRotation);
+            if (pBallLogoModel != NULL) {
+                Quat_QuatToMatrix(endRot, pBallLogoModel->mRotation);
             }
-            if (pLogoB != NULL) {
-                Quat_QuatToMatrix(qOrient, pLogoB->mRotation);
+            if (pBallLogoModelSide != NULL) {
+                Quat_QuatToMatrix(endRot, pBallLogoModelSide->mRotation);
             }
         } else {
-            Quat_QuatToMatrix(gPlayers[i].ballRot, pBall->mRotation);
-            if (pLogoA != NULL) {
-                Quat_QuatToMatrix(gPlayers[i].ballRot, pLogoA->mRotation);
+            Quat_QuatToMatrix(gPlayers[i].ballRot, pBallBaseModel->mRotation);
+            if (pBallLogoModel != NULL) {
+                Quat_QuatToMatrix(gPlayers[i].ballRot, pBallLogoModel->mRotation);
             }
-            if (pLogoB != NULL) {
-                Quat_QuatToMatrix(gPlayers[i].ballRot, pLogoB->mRotation);
+            if (pBallLogoModelSide != NULL) {
+                Quat_QuatToMatrix(gPlayers[i].ballRot, pBallLogoModelSide->mRotation);
             }
         }
-        fDist = LLMath_SquareDistanceBetween3(Camera_GetCurrentLens()->mViewToWorld[3],
+        fDistanceSquared = LLMath_SquareDistanceBetween3(Camera_GetCurrentLens()->mViewToWorld[3],
                                               gPlayers[i].ball.vPos);
-        if (fDist > 2500.0f) {
-            Object_SetLod(pBall, 2);
-            if (pLogoA != NULL) {
-                Object_SetLod(pLogoA, 2);
+        if (fDistanceSquared > 2500.0f) {
+            Object_SetLod(pBallBaseModel, 2);
+            if (pBallLogoModel != NULL) {
+                Object_SetLod(pBallLogoModel, 2);
             }
-            if (pLogoB != NULL) {
-                Object_SetLod(pLogoB, 2);
+            if (pBallLogoModelSide != NULL) {
+                Object_SetLod(pBallLogoModelSide, 2);
             }
-        } else if (fDist > 100.0f) {
-            Object_SetLod(pBall, 1);
-            if (pLogoA != NULL) {
-                Object_SetLod(pLogoA, 1);
+        } else if (fDistanceSquared > 100.0f) {
+            Object_SetLod(pBallBaseModel, 1);
+            if (pBallLogoModel != NULL) {
+                Object_SetLod(pBallLogoModel, 1);
             }
-            if (pLogoB != NULL) {
-                Object_SetLod(pLogoB, 1);
+            if (pBallLogoModelSide != NULL) {
+                Object_SetLod(pBallLogoModelSide, 1);
             }
         } else {
-            Object_SetLod(pBall, 0);
-            if (pLogoA != NULL) {
-                Object_SetLod(pLogoA, 0);
+            Object_SetLod(pBallBaseModel, 0);
+            if (pBallLogoModel != NULL) {
+                Object_SetLod(pBallLogoModel, 0);
             }
-            if (pLogoB != NULL) {
-                Object_SetLod(pLogoB, 0);
+            if (pBallLogoModelSide != NULL) {
+                Object_SetLod(pBallLogoModelSide, 0);
             }
         }
-        LLMath_IdentifyMat(pBall->mScale);
-        if (pLogoA != NULL) {
-            LLMath_IdentifyMat(pLogoA->mScale);
+        LLMath_IdentifyMat(pBallBaseModel->mScale);
+        if (pBallLogoModel != NULL) {
+            LLMath_IdentifyMat(pBallLogoModel->mScale);
         }
-        if (pLogoB != NULL) {
-            LLMath_IdentifyMat(pLogoB->mScale);
+        if (pBallLogoModelSide != NULL) {
+            LLMath_IdentifyMat(pBallLogoModelSide->mScale);
         }
-        pBall->mScale[0][0] = gGolfBallScale;
-        pBall->mScale[1][1] = gGolfBallScale
+        pBallBaseModel->mScale[0][0] = gGolfBallScale;
+        pBallBaseModel->mScale[1][1] = gGolfBallScale
                 / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
-        pBall->mScale[2][2] = gGolfBallScale;
-        if (pLogoA != NULL) {
-            pLogoA->mScale[0][0] = gGolfBallScale;
-            pLogoA->mScale[1][1] = gGolfBallScale
+        pBallBaseModel->mScale[2][2] = gGolfBallScale;
+        if (pBallLogoModel != NULL) {
+            pBallLogoModel->mScale[0][0] = gGolfBallScale;
+            pBallLogoModel->mScale[1][1] = gGolfBallScale
                     / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
-            pLogoA->mScale[2][2] = gGolfBallScale;
+            pBallLogoModel->mScale[2][2] = gGolfBallScale;
         }
-        if (pLogoB != NULL) {
-            pLogoB->mScale[0][0] = gGolfBallScale;
-            pLogoB->mScale[1][1] = gGolfBallScale
+        if (pBallLogoModelSide != NULL) {
+            pBallLogoModelSide->mScale[0][0] = gGolfBallScale;
+            pBallLogoModelSide->mScale[1][1] = gGolfBallScale
                     / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
-            pLogoB->mScale[2][2] = gGolfBallScale;
+            pBallLogoModelSide->mScale[2][2] = gGolfBallScale;
         }
-        LLMath_CopyVec(gPlayers[i].ball.vPos, pBall->mObjToWorld[3]);
-        pBall->mObjToWorld[3][3] = 1.0f;
-        if (pLogoA != NULL) {
-            LLMath_CopyVec(gPlayers[i].ball.vPos, pLogoA->mObjToWorld[3]);
-            pLogoA->mObjToWorld[3][3] = 1.0f;
+        LLMath_CopyVec(gPlayers[i].ball.vPos, pBallBaseModel->mObjToWorld[3]);
+        pBallBaseModel->mObjToWorld[3][3] = 1.0f;
+        if (pBallLogoModel != NULL) {
+            LLMath_CopyVec(gPlayers[i].ball.vPos, pBallLogoModel->mObjToWorld[3]);
+            pBallLogoModel->mObjToWorld[3][3] = 1.0f;
         }
-        if (pLogoB != NULL) {
-            LLMath_CopyVec(gPlayers[i].ball.vPos, pLogoB->mObjToWorld[3]);
-            pLogoB->mObjToWorld[3][3] = 1.0f;
+        if (pBallLogoModelSide != NULL) {
+            LLMath_CopyVec(gPlayers[i].ball.vPos, pBallLogoModelSide->mObjToWorld[3]);
+            pBallLogoModelSide->mObjToWorld[3][3] = 1.0f;
         }
         if (gPlayers[i].ball.nState != PHYSICS_BALLSTATE_BallFlying_e && gPlayers[i].ball.nSurface >= 0) {
-            fSink = 1.0f - (gPlayers[i].ball.fLieModifier + gSurfaceTypes[gPlayers[i].ball.nSurface].impactV);
-            pBall->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusInches / 36.0f);
-            if (pLogoA != NULL) {
-                pLogoA->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusInches / 36.0f);
+            offsetPct = 1.0f
+                    - (gPlayers[i].ball.fLieModifier + gSurfaceTypes[gPlayers[i].ball.nSurface].impactV);
+            pBallBaseModel->mObjToWorld[3][1] -= 2.0f * (offsetPct * gRealBallRadiusInches / 36.0f);
+            if (pBallLogoModel != NULL) {
+                pBallLogoModel->mObjToWorld[3][1] -= 2.0f * (offsetPct * gRealBallRadiusInches / 36.0f);
             }
-            if (pLogoB != NULL) {
-                pLogoB->mObjToWorld[3][1] -= 2.0f * (fSink * gRealBallRadiusInches / 36.0f);
-            }
-        }
-        fSize = DynObj_GetBallPixels(i);
-        if (fSize < 0.01f) {
-            fSize = 0.01f;
-        }
-        if (fSize < 1.5f) {
-            fGrow = 1.0f / (fSize / 1.5f);
-            fGrow = 0.7f * (fGrow - 1.0f) + 1.0f;
-            LLMath_Scale(fGrow, pBall->mScale[0], pBall->mScale[0]);
-            LLMath_Scale(fGrow, pBall->mScale[1], pBall->mScale[1]);
-            LLMath_Scale(fGrow, pBall->mScale[2], pBall->mScale[2]);
-            if (pLogoA != NULL) {
-                LLMath_Scale(fGrow, pLogoA->mScale[0], pLogoA->mScale[0]);
-            }
-            if (pLogoA != NULL) {
-                LLMath_Scale(fGrow, pLogoA->mScale[1], pLogoA->mScale[1]);
-            }
-            if (pLogoA != NULL) {
-                LLMath_Scale(fGrow, pLogoA->mScale[2], pLogoA->mScale[2]);
-            }
-            if (pLogoB != NULL) {
-                LLMath_Scale(fGrow, pLogoB->mScale[0], pLogoB->mScale[0]);
-            }
-            if (pLogoB != NULL) {
-                LLMath_Scale(fGrow, pLogoB->mScale[1], pLogoB->mScale[1]);
-            }
-            if (pLogoB != NULL) {
-                LLMath_Scale(fGrow, pLogoB->mScale[2], pLogoB->mScale[2]);
+            if (pBallLogoModelSide != NULL) {
+                pBallLogoModelSide->mObjToWorld[3][1] -= 2.0f * (offsetPct * gRealBallRadiusInches / 36.0f);
             }
         }
-        Object_UpdateO2WComposed33(pBall);
-        if (pLogoA != NULL) {
-            Object_UpdateO2WComposed33(pLogoA);
+        pixelSize = DynObj_GetBallPixels(i);
+        if (pixelSize < 0.01f) {
+            pixelSize = 0.01f;
         }
-        if (pLogoB != NULL) {
-            Object_UpdateO2WComposed33(pLogoB);
+        if (pixelSize < 1.5f) {
+            scaleFactor = 1.0f / (pixelSize / 1.5f);
+            scaleFactor = 0.7f * (scaleFactor - 1.0f) + 1.0f;
+            LLMath_Scale(scaleFactor, pBallBaseModel->mScale[0], pBallBaseModel->mScale[0]);
+            LLMath_Scale(scaleFactor, pBallBaseModel->mScale[1], pBallBaseModel->mScale[1]);
+            LLMath_Scale(scaleFactor, pBallBaseModel->mScale[2], pBallBaseModel->mScale[2]);
+            if (pBallLogoModel != NULL) {
+                LLMath_Scale(scaleFactor, pBallLogoModel->mScale[0], pBallLogoModel->mScale[0]);
+            }
+            if (pBallLogoModel != NULL) {
+                LLMath_Scale(scaleFactor, pBallLogoModel->mScale[1], pBallLogoModel->mScale[1]);
+            }
+            if (pBallLogoModel != NULL) {
+                LLMath_Scale(scaleFactor, pBallLogoModel->mScale[2], pBallLogoModel->mScale[2]);
+            }
+            if (pBallLogoModelSide != NULL) {
+                LLMath_Scale(scaleFactor, pBallLogoModelSide->mScale[0], pBallLogoModelSide->mScale[0]);
+            }
+            if (pBallLogoModelSide != NULL) {
+                LLMath_Scale(scaleFactor, pBallLogoModelSide->mScale[1], pBallLogoModelSide->mScale[1]);
+            }
+            if (pBallLogoModelSide != NULL) {
+                LLMath_Scale(scaleFactor, pBallLogoModelSide->mScale[2], pBallLogoModelSide->mScale[2]);
+            }
+        }
+        Object_UpdateO2WComposed33(pBallBaseModel);
+        if (pBallLogoModel != NULL) {
+            Object_UpdateO2WComposed33(pBallLogoModel);
+        }
+        if (pBallLogoModelSide != NULL) {
+            Object_UpdateO2WComposed33(pBallLogoModelSide);
         }
         if (DynObj_bDrawShadow(i)) {
-            bShadow[i] = 1;
+            boBallShadowDraw[i] = 1;
         }
-        Object_Draw(pBall);
-        if (pLogoA != NULL) {
-            Object_Draw(pLogoA);
+        Object_Draw(pBallBaseModel);
+        if (pBallLogoModel != NULL) {
+            Object_Draw(pBallLogoModel);
         }
-        if (pLogoB != NULL) {
-            Object_Draw(pLogoB);
+        if (pBallLogoModelSide != NULL) {
+            Object_Draw(pBallLogoModelSide);
         }
     }
 }
@@ -1089,7 +1087,7 @@ int DynObj_GetGolfBallLogoIndex(const char* szName) {
     if (szName == NULL) {
         return -1;
     }
-    for (i = 0; i < 27; i++) {
+    for (i = 0; i < DYNOBJ_NUM_BALL_LOGOS; i++) {
         if (stricmp(szName, gGolfBallLogoTextureNames[i]) == 0) {
             return i;
         }

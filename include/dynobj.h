@@ -469,8 +469,8 @@ enum {
     TEO_SPIN_BALL = 10003,          // the spin display's ball (uiObject.c)
     TEO_TEE = 10004,
     TEO_PITCH_MARK = 10005,
-    TEO_TARGET = 10006,             // the target games' targets, one per kind (4)
-    TEO_TARGET_OVERLAY = 10020,     // what is drawn over the targets of kinds 0, 2 and 3 (3)
+    TEO_TARGET = 10006,             // the target games' targets, one per TargetType (4)
+    TEO_TARGET_OVERLAY = 10020,     // what is drawn over those not closed (3)
     TEO_BALL_LOGO = 10030,          // } each player's ball logo, drawn with two models (4 each)
     TEO_BALL_LOGO_SIDE = 10040      // }
 };
@@ -519,6 +519,12 @@ typedef struct DynObj_sDivotMgr {
 } DynObj_sDivotMgr;
 LAYOUT_ASSERT(DynObj_sDivotMgr, 0x100);
 
+#define DYNOBJ_NUM_BALLS           4    // the players' balls
+#define DYNOBJ_NUM_BALL_LOGOS      27   // the logos a ball can have
+#define DYNOBJ_NUM_PITCH_MARKS     10
+#define DYNOBJ_NUM_TARGET_MODELS   4    // one per TargetType (game.h)
+#define DYNOBJ_NUM_TARGET_OVERLAYS 3    // one per TargetType but TARGETTYPE_CLOSED
+
 // GoDynObj.c's state (gpDynObjState, allocated by DynObj_InitModule): each player's tee, divot and
 // divot hole, the pitch marks, and the models drawn without an object of their own, which
 // DynObj_InitForHole makes from the 'TEO ' objects.
@@ -526,13 +532,14 @@ typedef struct DynObj_sDynObjMgr {
     DynObj_sTeeMgr aTeeMgr[NUM_PLAYER_SLOTS]; // 0x000
     DynObj_sDivotMgr aDivotMgr[NUM_PLAYER_SLOTS]; // 0x514
     DynObj* apDivotHole[NUM_PLAYER_SLOTS]; // 0xA14  each player's divot hole, NULL when there is none
-    DynObj* apPitchMark[10];            // 0xA28  the pitch marks, used in turn ...
+    DynObj* apPitchMark[DYNOBJ_NUM_PITCH_MARKS];    // 0xA28  the pitch marks, used in turn ...
     s32  nNextPitchMark;                // 0xA50  ... the next one
     TObject* pBallModel;                // 0xA54  the ball, drawn for every player
-    TObject* apBallLogoModel[4];        // 0xA58  } each player's ball logo
-    TObject* apBallLogoSideModel[4];    // 0xA68  }
-    TObject* apTargetOverlayModel[3];   // 0xA78  } the target games' targets, by kind
-    TObject* apTargetModel[4];          // 0xA84  }
+    TObject* apBallLogoModel[DYNOBJ_NUM_BALLS];        // 0xA58  } each player's ball logo
+    TObject* apBallLogoSideModel[DYNOBJ_NUM_BALLS];    // 0xA68  }
+    TObject* apTargetOverlayModel[DYNOBJ_NUM_TARGET_OVERLAYS];  // 0xA78  what is drawn over the target
+                                        //        games' targets
+    TObject* apTargetModel[DYNOBJ_NUM_TARGET_MODELS];  // 0xA84  the targets, by TargetType
     f32  fTeeSpeed;             // 0xA94  the tee's top launch speed
     f32  fDivotSpeed;           // 0xA98  the divot's top launch speed (at least half of it)
     f32  fTeeTilt;              // 0xA9C  how far from straight up the tee is launched (radians)
@@ -544,9 +551,9 @@ typedef struct DynObj_sDynObjMgr {
 LAYOUT_ASSERT(DynObj_sDynObjMgr, 0xAB0);
 
 extern DynObj_sDynObjMgr* gpDynObjState;
-extern s32  gAltShotPartner[4];                     // each player's partner in alternate shot
-extern char gGolfBallLogoTextureNames[27][13];      // the ball logos' textures
-extern char gGolfBallLogoSlotNames[4][13];          // the texture each player's ball logo is drawn with
+extern s32  gAltShotPartner[DYNOBJ_NUM_BALLS];      // each player's partner in alternate shot
+extern char gGolfBallLogoTextureNames[DYNOBJ_NUM_BALL_LOGOS][13];  // the ball logos' textures
+extern char gGolfBallLogoSlotNames[DYNOBJ_NUM_BALLS][13];  // the texture on each player's logo models
 extern f32  gGolfBallScale;                         // the drawn ball's size (1: its model's own)
 
 // UKernel.c's two node pools the objects are made in: an object smaller than a pool's nodes fits it.
@@ -573,9 +580,10 @@ void DynObj_CloseModule(void);
 void DynObj_InitForHole(void);
 void DynObj_DeInitForHole(void);
 void DynObj_UpdateDynamicObjects(void);
-void DynObj_RenderDynamicObjects(int nView);
-void DynObj_RenderBalls(int nView);
-void DynObj_PitchMarkAdd(f32* pPos, int nPlayer);       // a fast ball landing on the green marks it
+void DynObj_RenderDynamicObjects(int iViewportID);
+void DynObj_RenderBalls(int iViewportID);
+void DynObj_PitchMarkAdd(f32* pPos, int nPlayer);       // a fast ball that hits something over the
+                                                        // green leaves a mark
 void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer);   // put the player's divot hole at pPos
 void DynObj_ShotDivotHoleHide(f32* pPos, int nPlayer);  // and take it away (pPos unused)
 void DynObj_DivotAdd(f32* pPos, int nPlayer);           // throw the player's divot from pPos
