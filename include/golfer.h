@@ -365,8 +365,8 @@ typedef struct Player {
     u8   gir[18];               // 0x2F6  per hole: a green in regulation (on it in par - 2 strokes
                                 //        or fewer)
     s32  roundEventFlag;        // 0x308  ROUNDEVENT_*, this round (GM_RecordBonusShotStats)
-    u8   hitObstacle;           // 0x30C  the shot hit a course object (event 36, Collision)
-    u8   hitFlag;               // 0x30D  the shot hit the flagstick (event 38, Collision)
+    u8   hitObstacle;           // 0x30C  the shot hit a course object (kEventID_CollisionObject)
+    u8   hitFlag;               // 0x30D  the shot hit the flagstick (kEventID_CollisionPin)
     u8   hitWaterThisShot;      // 0x30E  the ball touched water on this shot (PsBallFx.c)
     u8   hitSandThisShot;       // 0x30F  the ball touched a bunker (SURFCLASS_SAND_e, PsBallFx.c)
     u8   hitSandThisHole;       // 0x310  set from hitSandThisShot after a shot
@@ -379,7 +379,8 @@ typedef struct Player {
     CourseMoneyTracking money;  // 0x314  the round's money by kind (GM_Earnings_AwardMoney)
     // The shot being set up.
     s32  club;                  // 0x354
-    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club AIBrain_SetupShot would pick for each shot kind
+    s32  preferredClub[SHOT_TYPES_MAX_e]; // 0x358  the club for each shot kind: AIBrain_SetupShot's pick,
+                                //        then the player's (EVENT_NextClub, EVENT_PrevClub)
     f32  direction;             // 0x378  aim angle, radians
     f32  strength;              // 0x37C  0..1 (up to 1.5)
     s32  type;                  // 0x380  SHOT_TYPE_ (physics.h): 0 putt, 1 drive, 2 chip, 3 pitch,
@@ -991,8 +992,8 @@ typedef struct GameState {
                                 //        checked for this frame (GM_CheckControllerPulled)
     u8   (*pfnOKToShoot)(int nPlayer);  // 0x238  nonzero (the default): the pre-shot state may
                                 //        go on to the shot setup (STATEFUNC_PreShotUpdate)
-    void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball hit something (event.c, ball events
-                                //        35..38)
+    void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball in play hit something (event.c,
+                                //        kEventID_Collision to kEventID_CollisionPin)
     s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns an
                                 //        effect to play too (CollisionEffect_t)
     void (*pfnCheckShotAwards)(int nPlayer);    // 0x244  a shot is over, in bounds

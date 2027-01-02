@@ -1071,12 +1071,12 @@ void Gaud_SwingBallHit(u8 nPlayer) {
     pView->tLast = TI_sReadCounter(TI_COUNTER_GAME);
 }
 
-// The ball lands or bounces (event.c's events 35 to 38): the impact sound of the surface it hit
-// (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared,
-// at most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one.
-// On hole 3 of Skillz a surface with a swing sound plays that instead, under alias 4, at
-// up to twice the volume. In the long-drive modes (22, 26) the bonus fairway has a sound of its own
-// too (GameMode26_PlayBonusFairwaySound). Always ends the top-of-arc build-up.
+// The ball lands or bounces (kEventID_Collision to kEventID_CollisionPin): the impact sound of the surface
+// it hit (its soundID, a step of the ball emitter), louder the faster the ball ((0.03 x speed) squared, at
+// most 1; water always 1), none when too soft (0.1) or within 0.2 s of the last one. On hole 3 of Skillz a
+// surface with a swing sound plays that instead, under alias 4, at up to twice the volume. In the
+// long-drive modes (22, 26) the bonus fairway has a sound of its own too
+// (GameMode26_PlayBonusFairwaySound). Always ends the top-of-arc build-up.
 void Gaud_BallBounce(u8 nPlayer) {
     Player* pPlayer;
     GameAudioView* pView;
@@ -1138,7 +1138,7 @@ void Gaud_BallStopped(u8 nPlayer) {
     Gaud_ExitTopOfArcBuildup();
 }
 
-// The ball drops in the cup (event 33): one of two cup sounds at random (steps 0x1A and 0x1C of the
+// The ball drops in the cup (kEventID_InHole): one of two cup sounds at random (steps 0x1A and 0x1C of the
 // ball emitter), at twice the volume, at the ball.
 void Gaud_BallInCup(u8 nPlayer) {
     Player* pPlayer;
@@ -1153,7 +1153,7 @@ void Gaud_BallInCup(u8 nPlayer) {
     Aud_EmiSetTrackStep(nId, 0, nRand == 0 ? 0x1A : 0x1C, AUD_STEP_ALWAYS);
 }
 
-// The ball hits the flagstick (event 38): step 0x17 of the ball emitter at full volume, at the
+// The ball hits the flagstick (kEventID_CollisionPin): step 0x17 of the ball emitter at full volume, at the
 // ball.
 void Gaud_BallHitPole(u8 nPlayer) {
     Player* pPlayer;
@@ -1166,7 +1166,7 @@ void Gaud_BallHitPole(u8 nPlayer) {
     Aud_EmiSetTrackStep(nId, 0, 0x17, AUD_STEP_ALWAYS);
 }
 
-// The ball hits a world object, a target game's target (event 39): the same sound as
+// The ball hits a world object, a target game's target (kEventID_CollisionActor): the same sound as
 // Gaud_BallHitPole (step 0x17 of the ball emitter, full volume).
 void Gaud_BallHitMetalTarget(u8 nPlayer) {
     Player* pPlayer;
@@ -1297,8 +1297,8 @@ void Gaud_Tappa(u8 nPlayer) {
 void Gaud_Spina(u8 nPlayer) {
 }
 
-// The power boost's feedback (event 47, when the swing has a power boost and a club 0 to 5): track
-// 2 of the player's swing emitter.
+// The power boost's feedback (kEventID_BeganDownSwing, when the swing has a power boost and a club 0 to 5):
+// track 2 of the player's swing emitter.
 void Gaud_PlayTappaFeedback(u8 nPlayer) {
     u8 nId;
 

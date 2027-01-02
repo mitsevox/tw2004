@@ -605,7 +605,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
         GolfCamera_ChooseSpecialSwing(pV, nPlayer);
         Gaud_SwingBallHit((u8)nPlayer);
         if (GolfCamera_GetSpecialSwingType(pV) == SPECIALSWING_NONE) {
-            EVENT_Trigger(nPlayer, 0x3B, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 0);
         }
         if (gpGame->bAllow3ShotCam != 0 &&
             (GolfCamera_Choose3ShotCam(pV, nPlayer) || GolfCamera_Choose3ScreenCam(pV, nPlayer) ||
@@ -638,7 +638,7 @@ static void STATEFUNC_SwingUpdate(int nPlayer) {
             TARGET_SetupTarget(nPlayer);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+                GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
             }
             TARGET_ResetMomentums(nPlayer);
             CameraController_ResetAimMarkerInSwingCamera(
@@ -790,9 +790,9 @@ static void STATEFUNC_ReplaySwingExit(int nPlayer) {
     GameEffects_SetSuperSlowMo(0, 0.0f, nPlayer);
     GolfCamera_DisableSlowMoSingCam();
     if (gSession.bReplay != 0) {
-        EVENT_Trigger(nPlayer, 0x3B, 0, 0);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 0);
     } else {
-        EVENT_Trigger(nPlayer, 0x3B, 0, 1);
+        EVENT_Trigger(nPlayer, kEventID_SpecialSwingEnded, 0, 1);
     }
 }
 
@@ -856,7 +856,7 @@ static void STATEFUNC_ZoomUpdate(int nPlayer) {
 
 static void STATEFUNC_ZoomExit(int nPlayer) {
     int nView;
-    EVENT_Trigger(nPlayer, 0x31, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_EndCameraZoom, 0, -1);
     if (GOLFERSTATE_GetPreviousState(nPlayer) == GS_SWING) {
         nView = gPlayers[nPlayer].viewControllerID[0];
         CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SWING, nPlayer, nView);
@@ -1192,7 +1192,7 @@ static void STATEFUNC_GreenMorphUpdate(int nPlayer) {
             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
             GUI_UpdateShotUIData();
             if (gSession.nSplitScreen != 0) {
-                fn_80062CB0(gPlayers[nPlayer].nUISlot, 1);
+                GUI_SendMessage20(gPlayers[nPlayer].nUISlot, 1);
             }
         }
         gpGame->pfnResetShot(nPlayer);
@@ -1831,14 +1831,14 @@ static void STATEFUNC_WaitUpdate(int nPlayer) {
     CameraController_IsFadeOn(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]));
 }
 
-// State 20: the hole flyover. Event 0x4A, CAMMODE_FLY_BY full screen with a fade in on this player's
-// view, every other player's views detached, this player attached to both of its views, moved to
+// State 20: the hole flyover. kEventID_FlyByEvent, CAMMODE_FLY_BY full screen with a fade in on this
+// player's view, every other player's views detached, this player attached to both of its views, moved to
 // the ball, AIBrain_InitialSetup with the character updated, animation 1.
 static void STATEFUNC_InitialFlyByInit(int nPlayer) {
     Vec4  vOffset = {0.0f, 0.0f, 0.0f, 0.5f};
     int   i, k;
 
-    EVENT_Trigger(nPlayer, 0x4A, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_FlyByEvent, 0, -1);
     ViewController_TurnOnViewController(gPlayers[nPlayer].viewControllerID[0], 1);
     CameraController_SetCameraMode(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
                                    CAMMODE_FLY_BY,
@@ -1927,7 +1927,7 @@ static void STATEFUNC_MidHoleFlyByInit(int nPlayer) {
     int   nView;
     int   k, j;
     u8    bShared;
-    EVENT_Trigger(nPlayer, 0x4A, 0, -1);
+    EVENT_Trigger(nPlayer, kEventID_FlyByEvent, 0, -1);
     for (k = 0; k < 2; k++) {
         pV      = ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[k]);
         bShared = 0;
@@ -2059,8 +2059,9 @@ static void STATEFUNC_PlaceBallInit(int nPlayer) {
 
 // State 22 every frame. INPUT_DROP_BALL with the "ball can be placed" flag: the ball is dropped at the
 // placement point (the tee box gets Physics_InitBall too), Pos follows it, and it is state
-// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire events 0x16..0x19, and
-// INPUT_MULLIGAN off the tee takes a mulligan (if allowed).
+// 1 (pre-shot). Otherwise the cursor moves, the INPUT_PLACE_BALL_ buttons fire
+// kEventID_PlaceBallRotateLeft to kEventID_PlaceBallMoveTargetBack, and INPUT_MULLIGAN off the tee takes a
+// mulligan (if allowed).
 static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_DROP_BALL, 0)) {
         Ball*   pBall;
@@ -2078,17 +2079,17 @@ static void STATEFUNC_PlaceBallUpdate(int nPlayer) {
     } else {
         GameModePractice_ReadPlaceBallSticks(nPlayer);
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_LEFT, 1)) {
-            EVENT_Trigger(nPlayer, 0x16, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateLeft, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_RIGHT, 1)) {
-                EVENT_Trigger(nPlayer, 0x17, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PlaceBallRotateRight, 0, -1);
             }
         }
         if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_FORWARD, 1)) {
-            EVENT_Trigger(nPlayer, 0x18, 0, -1);
+            EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetForward, 0, -1);
         } else {
             if (Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_PLACE_BALL_BACK, 1)) {
-                EVENT_Trigger(nPlayer, 0x19, 0, -1);
+                EVENT_Trigger(nPlayer, kEventID_PlaceBallMoveTargetBack, 0, -1);
             }
         }
         if ((Input_ReadControlPad(gPlayers[nPlayer].Controller) & Input_uiMap(INPUT_MULLIGAN, 0)) &&
@@ -2196,8 +2197,10 @@ void GUI_ToggleTargetInfo(int screen, u8 show) {
     GameMsg_Send2Ints(GAMEMSG_TOGGLE_TARGET_INFO, screen, show);
 }
 
-void fn_80062CB0(int a, u8 b) {
-    GameMsg_Send2Ints(0x14, a, b);
+// Game message 20 with a HUD slot (Player.nUISlot) and a byte. Every caller sends 1: in split screen when
+// the club, the kind of shot or the target changes, and as the countdown to speed golf starts.
+void GUI_SendMessage20(int nUISlot, u8 nValue) {
+    GameMsg_Send2Ints(20, nUISlot, nValue);
 }
 
 void GUI_ShowReplayLogo(u8 show) {

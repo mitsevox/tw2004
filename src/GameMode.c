@@ -1043,7 +1043,7 @@ int GM_ChooseRemoveBallState(int nPlayer) {
 // Each frame of a shot: the ball's physics steps for this frame (GameEffects_BallUpdatesThisFrame;
 // none when the mode has post-shot animations and the ball is behind the camera), then on one
 // screen the look-ahead copy (estimatedBall) runs on within a budget of 0.83 ms minus what the real
-// ball took, until it comes to rest (event 0x3C and its outcome recorded). Then, when
+// ball took, until it comes to rest (kEventID_BallPredictionDone and its outcome recorded). Then, when
 // SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a replay of a shot
 // the golfer reacted to early (REPLAYFLAG_EARLY_REACTION) starts animation 9 once the ball is nearer the
 // pin than it was then (timedReactionDist); otherwise, for the two early reactions, once per shot when
@@ -1097,7 +1097,7 @@ void GM_SimulateBallMovement(int nPlayer) {
             if (gPlayers[nPlayer].estimatedBall.nState == 1 || gPlayers[nPlayer].estimatedBall.nState == 5 ||
                 gPlayers[nPlayer].estimatedBall.nState == 0) {
                 if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
-                    EVENT_Trigger(nPlayer, 0x3C, 0, -1);
+                    EVENT_Trigger(nPlayer, kEventID_BallPredictionDone, 0, -1);
                     Emotion_PostShotUpdate(nPlayer, 1);
                 }
                 break;

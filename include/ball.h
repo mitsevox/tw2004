@@ -188,7 +188,7 @@ typedef struct Ball {
     u8   bHitTopArc;            // 0x9A  set when the ball starts coming down (a putt starts with it
                                 //       set)
     u8   bSpinApplied;          // 0x9B  the spin-stick input went into the spin at that bounce
-                                //       (event 0x1F); 1 from the start for a putt
+                                //       (kEventID_LastBounceForSpinna); 1 from the start for a putt
     u8   bGotFirstSandPos;      // 0x9C  landed in sand (SURFCLASS_SAND_e) this shot
     u8   unk9D[0xA0 - 0x9D];
     f32  vFirstSandPos[3];      // 0xA0  where it first landed in sand

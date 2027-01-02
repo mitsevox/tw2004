@@ -222,7 +222,7 @@ char_skin.c	done	57a8c291	claude-review
 char_state.c	done	0503bd7f	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
 emotion.c	done	fa8a22df	claude-review
-event.c	open		
+event.c	done	442d116b	claude-review
 fe_craputils.c	done	9b39ea5d	claude-review
 fe_hints.c	done	cd68114e	claude-review
 fe_stats.c	done	1d600d1f	claude-review

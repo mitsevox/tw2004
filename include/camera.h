@@ -89,7 +89,7 @@ typedef enum CameraEvent_e {
     CAMEVENT_BALL_LOW = 2,      // the ball comes down below the tuning's fBallLowEventHeight before it
                                 // has hit anything (CameraController_CheckForEvents); the shot set-up
                                 // camera asks its own sequence for this number too
-    CAMEVENT_FIRST_BOUNCE = 3,  // the ball's first bounce
+    CAMEVENT_FIRST_BOUNCE = 3,  // the ball's first bounce; CAMEVENT_LAST_SPIN_BOUNCE follows at once
     CAMEVENT_POST_SHOT = 5,     // the post-shot camera starts (GolfCamera_InitPostShotCamera)
     CAMEVENT_OUT_OF_BOUNDS = 6, // out of bounds or a drop; CameraController_PostEvent never takes it
     CAMEVENT_COLLISION = 7,     // the ball hits the ground, an object, a tree or the flagstick
@@ -108,8 +108,8 @@ typedef enum CameraEvent_e {
     CAMEVENT_FLIGHT_SHARE = 24, // a choice the ball-flight camera takes by how far the ball has flown
                                 // (CameraEventTrigger_t.fFlightShare)
     CAMEVENT_NONE = 25,         // none: no time trigger (CameraScript_InterpToNewScript)
-    CAMEVENT_LATER_BOUNCE = 30,     // } posted for a bounce after the first (nothing fires that event)
-    CAMEVENT_LAST_SPIN_BOUNCE = 31  // } and for the last bounce spin can act on; no code tests for them
+    CAMEVENT_LATER_BOUNCE = 30,     // } for a bounce after the first (nothing fires that event), and for the
+    CAMEVENT_LAST_SPIN_BOUNCE = 31  // } last one spin can act on, which is the first; no code tests for them
 } CameraEvent_e;
 
 // A point a shot places its camera by (CamShot.nFromPoint, nToPoint; DynamicCam_GetLocation) or looks
