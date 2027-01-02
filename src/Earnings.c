@@ -1736,7 +1736,7 @@ static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
 
 // Mark pAward won with today's date (CalDate_GetToday). Returns 1 when it was not won before; 0,
 // with nothing changed, for a CPU player, a player without an active profile or with mulligans on.
-u8 GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward) {
+u8 GM_Earnings_GiveAwardToUser(PlayerNumber_t nPlayer, Award* pAward) {
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
@@ -2591,8 +2591,8 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
     u8 bFullSeason;
     int i;
     int nLeads;
-    PgaStatCounts* pStats;
-    TourSeason* pTour;
+    GM_Pga_StatCounts* pStats;
+    SeasonInfo* pTour;
 
     if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
     pProfile = &gpSaveData[nPlayer];
@@ -2615,9 +2615,9 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Top 25 in every tournament played.
         if (bSeasonEnd && bFullSeason) {
             for (i = 0; i < GM_PgaTourMode_GetNEvents(); i++) {
-                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
-                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
-                    pProfile->tour.aEvent[i].nUserRank <= 25) continue;
+                if (pProfile->tour.aEvents[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
+                if (pProfile->tour.aEvents[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
+                    pProfile->tour.aEvents[i].nUserRank <= 25) continue;
                 return 0;
             }
             return 1;
@@ -2627,7 +2627,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Leads the tour in 15 statistics.
         if (bSeasonEnd && bFullSeason) {
             nLeads = 0;
-            for (i = 0; i < 28; i++) {
+            for (i = 0; i < GM_PGA_STAT_SIMPLE_COUNT; i++) {
                 if (GM_PgaTourSim_IsLeaderForStat(nPlayer, PGA_USER_GOLFER, i)) {
                     nLeads++;
                 }
@@ -2658,9 +2658,9 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         // Under par in every tournament played.
         if (bSeasonEnd && bFullSeason) {
             for (i = 0; i < GM_PgaTourMode_GetNEvents(); i++) {
-                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
-                if (pProfile->tour.aEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
-                    pProfile->tour.aEvent[i].nUserScore < pProfile->tour.aEvent[i].nEventPar) continue;
+                if (pProfile->tour.aEvents[i].nUserRankType == GM_PGA_RANKTYPE_DID_NOT_PLAY) continue;
+                if (pProfile->tour.aEvents[i].nUserRankType == GM_PGA_RANKTYPE_PLACED &&
+                    pProfile->tour.aEvents[i].nUserScore < pProfile->tour.aEvents[i].nEventPar) continue;
                 return 0;
             }
             return 1;
@@ -2689,7 +2689,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
         return pStats->nSeasonWins > 9;
     case 38:
         // Tiger Woods's season record, $9,188,321 in 2000.
-        return pStats->nSeasonWinnings > 9188321;
+        return pStats->seasonWinnings > 9188321;
     }
     return 0;
 }

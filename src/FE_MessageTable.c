@@ -2977,7 +2977,7 @@ static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
 // (tour.aStats[PGA_USER_GOLFER]).
 static void GM_vGetProfileMoney(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = gpSaveData[pArgs[0].i].nTotalCash;
-    *(u32*)pArgs[2].p = gpSaveData[pArgs[0].i].tour.aStats[PGA_USER_GOLFER].nCareerWinnings;
+    *(u32*)pArgs[2].p = gpSaveData[pArgs[0].i].tour.aStats[PGA_USER_GOLFER].careerWinnings;
 }
 
 // Front-end message 169: empty.

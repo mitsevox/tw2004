@@ -56,7 +56,7 @@ static void PGALeaderboard_FormatRow(char* szPlace, char* szName, char* szScore,
     strcpy(szMoney, "");
 }
 
-// FE message 458: leaderboard row pArgs[0] (-1: entrant 0, the player's slot) into the texts
+// FE message 458: leaderboard row pArgs[0] (-1: the player's entrant) into the texts
 // pArgs[1..5]: place, name, score, round scores and money; all empty for a row the field does not have.
 void PGALeaderboard_GetRow(MsgArg* pArgs, MsgArg* pResult) {
     int nRow = pArgs[0].i;
@@ -200,11 +200,11 @@ void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult) {
     int nLine = pArgs[0].i;
     char* szLine = ((MsgString*)pArgs[1].p)->pStr;
     int nPlayer = FE_GetCurrUserID();
-    PgaStatCounts* pStats = &gpSaveData[nPlayer].tour.aStats[PGA_USER_GOLFER];
+    GM_Pga_StatCounts* pStats = &gpSaveData[nPlayer].tour.aStats[PGA_USER_GOLFER];
     s32 nGolfer;
     int i;
     s32 nCount;
-    SeasonEvent* pEvent;
+    PGATourSeason_EventData* pEvent;
 
     sprintf(szLine, "", nLine);
     switch (nLine) {
@@ -243,7 +243,7 @@ void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult) {
         return;
     case 5:
         nCount = 0;
-        pEvent = gpSaveData[nPlayer].tour.aEvent;
+        pEvent = gpSaveData[nPlayer].tour.aEvents;
         for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED && pEvent[i].nUserRank == 1
                 && GameModeDriverPGATour_GetEventInfo(i)->bIsAMajor != 0) {
@@ -254,7 +254,7 @@ void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult) {
         return;
     case 6:
         nCount = 0;
-        pEvent = gpSaveData[nPlayer].tour.aEvent;
+        pEvent = gpSaveData[nPlayer].tour.aEvents;
         for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED && pEvent[i].nUserRank <= 10) {
                 nCount++;
@@ -263,7 +263,7 @@ void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult) {
         sprintf(szLine, "%d", nCount);
         return;
     case 7:
-        sprintf(szLine, "$%d", pStats->nSeasonWinnings);
+        sprintf(szLine, "$%d", pStats->seasonWinnings);
         return;
     case 8:
         sprintf(szLine, "%d",

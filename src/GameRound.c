@@ -500,7 +500,7 @@ int GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent) {
 // count (nNumRoundsToPlay), and 0 after the last round.
 int GM_GetGolferRelativeCumulativeScore(int nPlayer, u8 bCurrent) {
     if (GM_Currently_PgaTourMode()) {
-        return GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, 0, bCurrent);
+        return GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, PGA_USER_ENTRANT, bCurrent);
     }
     if (gpGame->bInPlayoff) {
         return gPlayers[nPlayer].playoffrelscore;
