@@ -132,28 +132,30 @@ static void BreakLine_Render(int viewport) {
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
-        cupDist = LLMath_DistanceBetween3(gpBreakLine->ball[viewport].vPos, gpBreakLine->vPin);
+        cupDist = LLMath_DistanceBetween3(gpBreakLine->ball[viewport].location, gpBreakLine->vPin);
         if (gpBreakLine->bGrowing[viewport]) {
-            if ((gpBreakLine->ball[viewport].nState == PHYSICS_BALLSTATE_BallFlying_e ||
-                 gpBreakLine->ball[viewport].nState == PHYSICS_BALLSTATE_BallRollingAndSlipping_e ||
-                 gpBreakLine->ball[viewport].nState == PHYSICS_BALLSTATE_BallPureRolling_e) &&
+            if ((gpBreakLine->ball[viewport].state == PHYSICS_BALLSTATE_BallFlying_e ||
+                 gpBreakLine->ball[viewport].state == PHYSICS_BALLSTATE_BallRollingAndSlipping_e ||
+                 gpBreakLine->ball[viewport].state == PHYSICS_BALLSTATE_BallPureRolling_e) &&
                 cupDist > 0.001f) {
                 Physics_SetSimulating(1);
                 Physics_TimedSimulation(&gpBreakLine->ball[viewport], gpBreakLine->fSimSeconds,
                                         gpBreakLine->fSimTick);
                 Physics_SetSimulating(0);
-                cupDist = LLMath_SquareDistanceBetween3(gpBreakLine->ball[viewport].vPos,
-                                    &gpBreakLine->ball[viewport].pCourse->pin[Game_CurrentPinSet()].x);
+                cupDist = LLMath_SquareDistanceBetween3(gpBreakLine->ball[viewport].location,
+                                    &gpBreakLine->ball[viewport].pTerrainData->pin[Game_CurrentPinSet()].x);
                 if (cupDist < gpBreakLine->fClosestDistanceSquared[viewport]) {
                     gpBreakLine->fClosestDistanceSquared[viewport] = cupDist;
-                    LLMath_CopyVec(gpBreakLine->ball[viewport].vPos, gpBreakLine->vClosestPoint[viewport]);
+                    LLMath_CopyVec(gpBreakLine->ball[viewport].location,
+                                   gpBreakLine->vClosestPoint[viewport]);
                 } else if (!gpBreakLine->bPassedCup[viewport]) {
-                    EVENT_Trigger(PlayerID, kEventID_BreaklinePassedCup, gpBreakLine->ball[viewport].vPrev,
-                                  0);
+                    EVENT_Trigger(PlayerID, kEventID_BreaklinePassedCup,
+                                  gpBreakLine->ball[viewport].lastLocation, 0);
                     gpBreakLine->bPassedCup[viewport] = 1;
                 }
                 // The ball's direction on the ground, as an angle about y from the z axis.
-                LLMath_Subtract(gpBreakLine->ball[viewport].vPos, gpBreakLine->ball[viewport].vPrev, ballVec);
+                LLMath_Subtract(gpBreakLine->ball[viewport].location,
+                                gpBreakLine->ball[viewport].lastLocation, ballVec);
                 ballVec[1] = 0.0f;
                 if (ballVec[0] != 0.0f || ballVec[1] != 0.0f) {
                     LLMath_Normalize3(ballVec, ballVec);
@@ -172,10 +174,10 @@ static void BreakLine_Render(int viewport) {
                     gpBreakLine->aVerts[viewport][i][2] = zVal;
                 }
                 LLMath_Add3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]],
-                            gpBreakLine->ball[viewport].vPos,
+                            gpBreakLine->ball[viewport].location,
                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport]]);
                 LLMath_Add3(gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1],
-                            gpBreakLine->ball[viewport].vPos,
+                            gpBreakLine->ball[viewport].location,
                             gpBreakLine->aVerts[viewport][gpBreakLine->nVerts[viewport] + 1]);
                 fAlpha = gpBreakLine->fStartAlpha;
                 if (fAlpha < 0.0f) {
@@ -206,10 +208,11 @@ static void BreakLine_Render(int viewport) {
                     gpBreakLine->bGrowing[viewport] = 0;
                 }
             } else {
-                EVENT_Trigger(PlayerID, kEventID_BreaklineDone, gpBreakLine->ball[viewport].vPos, 0);
+                EVENT_Trigger(PlayerID, kEventID_BreaklineDone, gpBreakLine->ball[viewport].location, 0);
                 gpBreakLine->bGrowing[viewport] = 0;
                 if (!gpBreakLine->bPassedCup[viewport]) {
-                    EVENT_Trigger(PlayerID, kEventID_BreaklinePassedCup, gpBreakLine->ball[viewport].vPos, 0);
+                    EVENT_Trigger(PlayerID, kEventID_BreaklinePassedCup, gpBreakLine->ball[viewport].location,
+                                  0);
                     gpBreakLine->bPassedCup[viewport] = 1;
                 }
             }
@@ -265,8 +268,8 @@ void BreakLine_Reset(int viewport) {
         gpBreakLine->bSkip[viewport] = 1;
         gpBreakLine->nVerts[viewport] = 0;
         gbBreakLineOn = 1;
-        Mem_cpy(&gpBreakLine->ball[viewport], &pPlayer->ball, sizeof(Ball));
-        LLMath_CopyVec(gpBreakLine->ball[viewport].vPos, gpBreakLine->vClosestPoint[viewport]);
+        Mem_cpy(&gpBreakLine->ball[viewport], &pPlayer->ball, sizeof(PhysicsBall_t));
+        LLMath_CopyVec(gpBreakLine->ball[viewport].location, gpBreakLine->vClosestPoint[viewport]);
         gpBreakLine->fClosestDistanceSquared[viewport] = 1000000.0f;
         gpBreakLine->bPassedCup[viewport] = 0;
         fPower = Physics_EstimatePuttPower(pPlayer->targetDistance);
@@ -296,7 +299,7 @@ void BreakLine_Reset(int viewport) {
             }
         }
         Physics_SetSimulating(1);
-        gpBreakLine->ball[viewport].nState = PHYSICS_BALLSTATE_BallDead_e;
+        gpBreakLine->ball[viewport].state = PHYSICS_BALLSTATE_BallDead_e;
         Physics_ShotImpact(&gpBreakLine->ball[viewport], pPlayer->club, pPlayer->type, STANCE_NORMAL,
                            fPower, pPlayer->direction, pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);

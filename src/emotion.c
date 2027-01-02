@@ -35,7 +35,7 @@ int Emotion_GetPredictedEmotionAnimationType(int ePlayerID) {
 // emotion, or its strength, as it was.
 void Emotion_SetAnimationType(int ePlayerID, int type) {
     gPlayers[ePlayerID].strokes[gpGame->nCurHole]--;
-    if (gpGame->pfnIsPuttForWin(ePlayerID) && gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e) {
+    if (gpGame->pfnIsPuttForWin(ePlayerID) && gPlayers[ePlayerID].ball.lie == LIE_INCUP_e) {
         type = POSTSHOTANIM_BEST;
     }
     gPlayers[ePlayerID].strokes[gpGame->nCurHole]++;
@@ -75,7 +75,7 @@ void Emotion_SetAnimationType(int ePlayerID, int type) {
     gPlayerEmotions[ePlayerID].nPredictedStrength = gPlayerEmotions[ePlayerID].nEmotionStrength;
 
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)
-            && gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e) {
+            && gPlayers[ePlayerID].ball.lie == LIE_INCUP_e) {
         gPlayerEmotions[ePlayerID].nAnimationType = POSTSHOTANIM_BEST;
         gPlayerEmotions[ePlayerID].nPredictedAnimationType = POSTSHOTANIM_BEST;
         gPlayerEmotions[ePlayerID].nPredictedType = EMOTION_GOOD;
@@ -164,7 +164,7 @@ void Emotion_UpdatePlayerEmotion(int ePlayerID) {
 // Before the shot: stronger from the rough or sand than from a good lie; on the green, strongest when
 // the putt would win and next when it would take the lead.
 static void Emotion_PreShotEmotionUpdate(int ePlayerID) {
-    switch (gPlayers[ePlayerID].ball.nLie) {
+    switch (gPlayers[ePlayerID].ball.lie) {
     case LIE_TEE_e:
         gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_PRE_SHOT;
         gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOW;
@@ -298,7 +298,7 @@ static void Emotion_SimulateUpdate(int ePlayerID) {
 // neutral, and so is every shot of the lessons. Outside the lessons predicted judges the look-ahead
 // ball and sets only the predicted emotion; both callers ask for that, so the other half never runs.
 void Emotion_PostShotUpdate(int ePlayerID, u8 predicted) {
-    Ball* ball;
+    PhysicsBall_t* ball;
 
     if (GM_GetModeType() == GM_Lessons_mode) {
         gPlayerEmotions[ePlayerID].nEmotionStrength = EMOTIONSTRENGTH_LOWEST;
@@ -412,7 +412,7 @@ static void Emotion_BallCollisionUpdate(int ePlayerID) {
 // anywhere else.
 static void Emotion_BallBounceUpdate(int ePlayerID) {
     const TGD_MaterialInfo* lie =
-        Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[ePlayerID].ball.vPos);
+        Ter_GetSupportingGroundMaterial(Ter_GetTGD(), gPlayers[ePlayerID].ball.location);
 
     if (lie == NULL) {
         gPlayerEmotions[ePlayerID].nEmotionType = EMOTION_NEUTRAL;
@@ -452,7 +452,7 @@ static void Emotion_BallTopOfArcUpdate(int ePlayerID) {
     int curStrength;
 
     LLMath_Subtract3(gPlayers[ePlayerID].targetPos, gPlayers[ePlayerID].Pos, playerToAim);
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, gPlayers[ePlayerID].Pos, playerToBall);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, gPlayers[ePlayerID].Pos, playerToBall);
     playerToAim[1] = 0.0f;
     playerToBall[1] = 0.0f;
     if (0.0f != playerToAim[0] && 0.0f != playerToAim[2]) {
@@ -558,7 +558,7 @@ u8 Emotion_GetSuspenseMeter(int ePlayerID, s32* pLevel) {
 // come, which only falls during a shot, so the branch that stops the build-up never runs.
 void Emotion_UpdateSuspenseMeter(int ePlayerID) {
     EmotionStruct_t* pem = &gPlayerEmotions[ePlayerID];
-    Ball* pball = &gPlayers[ePlayerID].ball;
+    PhysicsBall_t* pball = &gPlayers[ePlayerID].ball;
     TGD_TerrainInfo* pTerrainGameData = Ter_GetTGD();
     f32 vecBallToCup[4];
     f32 circleRadii[SUSPENSE_NUM_CIRCLES] = {0.5f, 2.0f, 4.5f, 9.3f};   // yards
@@ -569,19 +569,19 @@ void Emotion_UpdateSuspenseMeter(int ePlayerID) {
 
     if (pTerrainGameData == NULL || pem->bBallOffLine) return;
 
-    LLMath_Subtract3(&pTerrainGameData->pin[Game_CurrentPinSet()].x, pball->vPos, vecBallToCup);
+    LLMath_Subtract3(&pTerrainGameData->pin[Game_CurrentPinSet()].x, pball->location, vecBallToCup);
     pem->bSuspenseActive = 0;
-    dist = pball->fClosest;
-    switch (pball->nState) {
+    dist = pball->closestToCupThisShot;
+    switch (pball->state) {
     case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
     case PHYSICS_BALLSTATE_BallPureRolling_e:
-        if (dist < 9.3f && dist > 3.5f / 36.0f && pball->fSpeed > 0.0f) {
+        if (dist < 9.3f && dist > 3.5f / 36.0f && pball->speed > 0.0f) {
             estimateGood = pem->nPredictedType == EMOTION_GOOD
                            && pem->nPredictedStrength >= EMOTIONSTRENGTH_LOW;
             pem->bSuspenseActive = 1;
             Vec3_Scale(1.0f / dist, vecBallToCup, vecBallToCup);
-            // fSpeed is in yards a second and vVel in inches a 60th of one
-            Vec3_Scale(1.0f / ((12.0f * (3.0f * pball->fSpeed)) / 60.0f), pball->vVel, vecBallVel);
+            // speed is in yards a second and linearVelocity in inches a 60th of one
+            Vec3_Scale(1.0f / ((12.0f * (3.0f * pball->speed)) / 60.0f), pball->linearVelocity, vecBallVel);
             if (vecBallToCup[0] * vecBallVel[0] + vecBallToCup[2] * vecBallVel[2] < 0.866f
                     && !estimateGood) {
                 pem->bBallOffLine = 1;
@@ -625,7 +625,7 @@ void Emotion_UpdateSuspenseMeter(int ePlayerID) {
 // look-ahead ball is in the cup; otherwise, whether the ball has been picked up.
 static u8 Emotion_DoesShotExceedLimit(int ePlayerID, u8 predicted) {
     if (predicted) {
-        if (gPlayers[ePlayerID].estimatedBall.nLie != LIE_INCUP_e) {
+        if (gPlayers[ePlayerID].estimatedBall.lie != LIE_INCUP_e) {
             return GM_IsShotOverLimit(ePlayerID,
                                       gPlayers[ePlayerID].strokes[GM_GetCurrentHoleIndex()] + 1) != 0;
         }

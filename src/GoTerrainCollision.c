@@ -534,17 +534,18 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     pPlayer = &gPlayers[PlayerID];
     pTerrainData = Ter_GetTGD();
     fPinDistSq = LLMath_SquareDistanceBetween3(&pTerrainData->pin[Game_CurrentPinSet()].x,
-                                               pPlayer->ball.vStart);
-    if (LLMath_SquareDistanceBetween3(pPlayer->ball.vPos, pPlayer->ball.vStart) > fPinDistSq) {
+                                               pPlayer->ball.initialShotPosition);
+    if (LLMath_SquareDistanceBetween3(pPlayer->ball.location, pPlayer->ball.initialShotPosition)
+        > fPinDistSq) {
         bUsePreferredLies = 0;
     }
     if (bUsePreferredLies) {
         fPreferredDropDistance =
-            LLMath_DistanceBetween3(gBallPreferredLieSpot[PlayerID], pPlayer->ball.vPos);
-        fAcceptableDropDistance = LLMath_DistanceBetween3(gBallDropSpot[PlayerID], pPlayer->ball.vPos);
-        if ((pPlayer->ball.vStart[0] != gBallPreferredLieSpot[PlayerID][0]
-             || pPlayer->ball.vStart[1] != gBallPreferredLieSpot[PlayerID][1]
-             || pPlayer->ball.vStart[2] != gBallPreferredLieSpot[PlayerID][2])
+            LLMath_DistanceBetween3(gBallPreferredLieSpot[PlayerID], pPlayer->ball.location);
+        fAcceptableDropDistance = LLMath_DistanceBetween3(gBallDropSpot[PlayerID], pPlayer->ball.location);
+        if ((pPlayer->ball.initialShotPosition[0] != gBallPreferredLieSpot[PlayerID][0]
+             || pPlayer->ball.initialShotPosition[1] != gBallPreferredLieSpot[PlayerID][1]
+             || pPlayer->ball.initialShotPosition[2] != gBallPreferredLieSpot[PlayerID][2])
             && fPreferredDropDistance - fAcceptableDropDistance < 10.0f) {
             LLMath_CopyVec(gBallPreferredLieSpot[PlayerID], dropPosition);
         } else {
@@ -558,11 +559,11 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
     testPosition[2] = dropPosition[2];
     testPosition[3] = 1.0f;
     pNormalDropLocationMaterial = Ter_GetSupportingGroundMaterial(pTerrainData, testPosition);
-    dropPositionDistance = LLMath_SquareDistanceBetween3(dropPosition, pPlayer->ball.vPos);
+    dropPositionDistance = LLMath_SquareDistanceBetween3(dropPosition, pPlayer->ball.location);
     if (dropPositionDistance > 9.0f
         || (!bUsePreferredLies
-            && pNormalDropLocationMaterial->lieID != gSurfaceTypes[pPlayer->ball.nSurface].lieID)) {
-        LLMath_Subtract3(&pTerrainData->pin[Game_CurrentPinSet()].x, pPlayer->ball.vPos, delta);
+            && pNormalDropLocationMaterial->lieID != gSurfaceTypes[pPlayer->ball.surfaceID].lieID)) {
+        LLMath_Subtract3(&pTerrainData->pin[Game_CurrentPinSet()].x, pPlayer->ball.location, delta);
         LLMath_Normalize3(delta, delta);
         angleToCup = atan2f(delta[0], delta[2]);
         distanceFromBall = 1.0f;
@@ -571,15 +572,15 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
                 angle = angleToCup + fTurn;
                 tempSin = sinf(angle);
                 tempCos = cosf(angle);
-                testPosition[0] = tempCos * distanceFromBall + pPlayer->ball.vPos[0];
-                testPosition[2] = tempSin * distanceFromBall + pPlayer->ball.vPos[2];
-                if (gSurfaceTypes[pPlayer->ball.nSurface].lieID == SURFCLASS_WATER_e
+                testPosition[0] = tempCos * distanceFromBall + pPlayer->ball.location[0];
+                testPosition[2] = tempSin * distanceFromBall + pPlayer->ball.location[2];
+                if (gSurfaceTypes[pPlayer->ball.surfaceID].lieID == SURFCLASS_WATER_e
                     && fTurn > 0.0f) continue;
-                testPosition[1] = pPlayer->ball.vPos[1] + 2.0f * distanceFromBall;
+                testPosition[1] = pPlayer->ball.location[1] + 2.0f * distanceFromBall;
                 testPosition[1] = Ter_CheckForDropLocation(pTerrainData, testPosition, 0, &bIsAcceptable,
                                                            &bIsPreferred, &pDropMaterial);
                 if ((bUsePreferredLies && bIsPreferred) || (!bUsePreferredLies && bIsAcceptable)) {
-                    if (pDropMaterial->lieID == gSurfaceTypes[pPlayer->ball.nSurface].lieID) {
+                    if (pDropMaterial->lieID == gSurfaceTypes[pPlayer->ball.surfaceID].lieID) {
                         LLMath_CopyVec(testPosition, dropPosition);
                         goto done;
                     }
@@ -593,7 +594,8 @@ u8 Ter_SearchForDropLocation(int PlayerID, u8 bUsePreferredLies, u8 bRevertToTee
         }
     }
 done:
-    if (pPlayer->ball.vStart[0] == dropPosition[0] && pPlayer->ball.vStart[2] == dropPosition[2]) return 0;
+    if (pPlayer->ball.initialShotPosition[0] == dropPosition[0]
+        && pPlayer->ball.initialShotPosition[2] == dropPosition[2]) return 0;
     if (bRevertToTee && pPlayer->TeePosn[0] == pPlayer->Pos[0] && pPlayer->TeePosn[2] == pPlayer->Pos[2]
         && LLMath_SquareDistanceBetween3(dropPosition, pPlayer->TeePosn) < 2500.0f) {
         return 0;

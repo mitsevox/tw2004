@@ -228,14 +228,14 @@ static u8 GM_CheckForAIConcede(int PlayerID) {
     u8  concede = 0;
     PlayerNumber_t i;
     if (PLR_IsAIPlayer(PlayerID)) {
-        if (gPlayers[PlayerID].ball.nLie != LIE_INCUP_e) {
+        if (gPlayers[PlayerID].ball.lie != LIE_INCUP_e) {
             if (gPlayers[PlayerID].OBCount > 2) {
                 concede = 1;
             } else {
                 for (i = 0; i < gSession.nNumPlayers; i++) {
                     if (i == PlayerID) break;
-                    if (gPlayers[i].ball.nLie == LIE_GREEN_e &&
-                        gPlayers[PlayerID].ball.nLie != LIE_GREEN_e &&
+                    if (gPlayers[i].ball.lie == LIE_GREEN_e &&
+                        gPlayers[PlayerID].ball.lie != LIE_GREEN_e &&
                         gPlayers[PlayerID].strokes[gpGame->nCurHole] >
                             gPlayers[i].strokes[gpGame->nCurHole] + 3) {
                         concede = 1;
@@ -272,23 +272,24 @@ void GM_PlayerAddStroke(int PlayerID) {
 // 0 and says nothing, and GM_PlayerTookShot picks the ball up. Speed golf for points or against the clock
 // gets its 1 without a message.
 u8 GM_CheckForBallOOB(int PlayerID) {
-    Ball*        pBall = &gPlayers[PlayerID].ball;
+    PhysicsBall_t*        pBall = &gPlayers[PlayerID].ball;
     u8           outOfBounds = GM_IsBallOOB(PlayerID, pBall);
     const TGD_MaterialInfo* pSurfaceInfo =
-        Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pCourse, pBall->vPos);
+        Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pTerrainData, pBall->location);
     u8           unplayableLie;
 
     if (pSurfaceInfo == NULL) {
         outOfBounds = 1;
         unplayableLie = 0;
-    } else if ((pSurfaceInfo->flags & MATERIAL_BALL_CAN_LIE) && !Ter_PointInFreeDropNetwork(pBall->vPos)) {
+    } else if ((pSurfaceInfo->flags & MATERIAL_BALL_CAN_LIE)
+               && !Ter_PointInFreeDropNetwork(pBall->location)) {
         unplayableLie = 0;
     } else {
         unplayableLie = 1;
     }
     gPlayers[PlayerID].lastShotOB = 0;
     if (outOfBounds || unplayableLie) {
-        gPlayers[PlayerID].ball.nState = 0;
+        gPlayers[PlayerID].ball.state = 0;
         if (outOfBounds || (unplayableLie && (pSurfaceInfo->flags & MATERIAL_PENALTY))) {
             gPlayers[PlayerID].lastShotOB = 1;
             gPlayers[PlayerID].OBCount++;
@@ -357,8 +358,8 @@ static void GM_ShowYardage(int PlayerID) {
         Player* p = &gPlayers[PlayerID];
         f32     x;
         f32     y;
-        x = p->ball.vPos[0] - p->Pos[0];
-        y = p->ball.vPos[2] - p->Pos[2];
+        x = p->ball.location[0] - p->Pos[0];
+        y = p->ball.location[2] - p->Pos[2];
         GUI_StartPostShotUI(GUI_POST_SHOT_YARDAGE, Math_Sqrt(x * x + y * y), PlayerID);
     }
 }
@@ -369,8 +370,8 @@ static void GM_ShowYardage(int PlayerID) {
 void GM_BumpBallForObstructions(int PlayerID) {
     f32 dropPosition[4];
     if (gpGame->bBumpObstructions) {
-        if (gPlayers[PlayerID].ball.nLie != LIE_TEE_e) {
-            if (Ter_CheckObjectAndHazardObstruction(gPlayers[PlayerID].ball.vPos, 1.5f, 0, 1, 2.0f, 1,
+        if (gPlayers[PlayerID].ball.lie != LIE_TEE_e) {
+            if (Ter_CheckObjectAndHazardObstruction(gPlayers[PlayerID].ball.location, 1.5f, 0, 1, 2.0f, 1,
                                                     0.577f)) {
                 if (Ter_SearchForDropLocation(PlayerID, 0, 0, dropPosition)) {
                     Physics_DropBall(&gPlayers[PlayerID].ball, dropPosition);
@@ -422,7 +423,7 @@ void GM_PlayerTookShot(int PlayerID) {
             gpGame->pfnHoledOut(PlayerID);
         } else {
             if (GM_IsShotOverLimit(PlayerID, gPlayers[PlayerID].strokes[gpGame->nCurHole])) {
-                gPlayers[PlayerID].ball.nLie = LIE_INCUP_e;
+                gPlayers[PlayerID].ball.lie = LIE_INCUP_e;
                 gPlayers[PlayerID].shotLimitExceeded = 1;
                 if (GM_Currently_PgaTourMode()) {
                     gPlayers[PlayerID].strokes[gpGame->nCurHole] = GM_STROKE_LIMIT;
@@ -500,8 +501,8 @@ u8 GM_PlayerTakeMulligan(int PlayerID) {
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (gPlayers[i].playercut == 0 &&
             gPlayers[i].viewControllerID[0] == gPlayers[PlayerID].viewControllerID[0] &&
-            gPlayers[i].ball.nLie != LIE_FRINGE_e && gPlayers[i].ball.nLie != LIE_GREEN_e &&
-            gPlayers[i].ball.nLie != LIE_INCUP_e) {
+            gPlayers[i].ball.lie != LIE_FRINGE_e && gPlayers[i].ball.lie != LIE_GREEN_e &&
+            gPlayers[i].ball.lie != LIE_INCUP_e) {
             ViewController_GetIndexedViewController(gPlayers[PlayerID].viewControllerID[0])->bFlagOut = 0;
         }
     }
@@ -514,7 +515,7 @@ u8 GM_PlayerTakeMulligan(int PlayerID) {
 int GM_DoPreshotAnimation(int index) {
     f32 vFromTee[4];
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
-        return gPlayers[index].ball.nLie == LIE_TEE_e;
+        return gPlayers[index].ball.lie == LIE_TEE_e;
     }
     if (gpGame->nPreShotAnimationsMode == GM_ANIMS_OFF) {
         return 0;
@@ -529,13 +530,13 @@ int GM_DoPreshotAnimation(int index) {
     if (gpGame->nPreShotAnimationsMode == GM_ANIMS_ON) {
         return 1;
     }
-    if (gPlayers[index].ball.nLie == LIE_TEE_e) {
+    if (gPlayers[index].ball.lie == LIE_TEE_e) {
         return 1;
     }
-    if (gPlayers[index].ball.nLie != LIE_TEE_e && gPlayers[index].club < CLUB_1IRON_e) {
+    if (gPlayers[index].ball.lie != LIE_TEE_e && gPlayers[index].club < CLUB_1IRON_e) {
         return 0;
     }
-    if (Ter_CheckObjectAndHazardObstruction(gPlayers[index].ball.vPos, gpCamTuning->fBallObstructionDist,
+    if (Ter_CheckObjectAndHazardObstruction(gPlayers[index].ball.location, gpCamTuning->fBallObstructionDist,
                                             0, 1, 4.0f, 1, 0.577f)) {
         return 0;
     }
@@ -578,7 +579,7 @@ int GM_ShowPostShotAnimation(int index) {
         }
     }
     if (gPlayers[index].pCharacterAnim->nGroup == IGSKA_WATCH_BALL &&
-        gPlayers[index].ball.nStartSurface == SURFACE_TEE) {
+        gPlayers[index].ball.initialSurfaceID == SURFACE_TEE) {
         return 0;
     }
     pTerrainData = Ter_GetTGD();
@@ -623,8 +624,8 @@ int GM_ShowPostShotAnimation(int index) {
         }
     }
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && (gSession.uFlags & SESSION_DEMO_STAGED)) {
-        if (gPlayers[index].ball.nLie == LIE_INCUP_e
-            || gPlayers[index].ball.nStartSurface == SURFACE_GREEN || type == POSTSHOTANIM_BEST
+        if (gPlayers[index].ball.lie == LIE_INCUP_e
+            || gPlayers[index].ball.initialSurfaceID == SURFACE_GREEN || type == POSTSHOTANIM_BEST
             || type == POSTSHOTANIM_VERY_GOOD) {
             return 1;
         }
@@ -738,9 +739,9 @@ f32 GM_GetGolferDistanceToPin(int nPlayer) {
 void GM_ReplaceOOBBall(int nPlayer) {
     f32   v[4];
     f32*  pPre;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     if ((gPlayers[nPlayer].hitWaterThisShot ||
-         (Ter_PointInOOBNetwork(gPlayers[nPlayer].ball.vPos) && !gPlayers[nPlayer].lastShotOB)) &&
+         (Ter_PointInOOBNetwork(gPlayers[nPlayer].ball.location) && !gPlayers[nPlayer].lastShotOB)) &&
         Ter_SearchForDropLocation(nPlayer, 1, 1, v)) {
         Physics_DropBall(&gPlayers[nPlayer].ball, v);
         return;
@@ -761,7 +762,7 @@ void GM_ReplaceOOBBall(int nPlayer) {
 void GM_ReplaceLateralHazardBall(int nPlayer) {
     f32   v[4];
     f32*  pPre;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     if (Ter_SearchForDropLocation(nPlayer, 1, 1, v)) {
         Physics_DropBall(&gPlayers[nPlayer].ball, v);
         return;
@@ -786,23 +787,23 @@ void GM_GolferConcede_Hole(int nPlayer) {
     int     n;
     GUI_ToggleUI(nPlayer, 0);
     p = &gPlayers[nPlayer];
-    gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
+    gPlayers[nPlayer].ball.lie = LIE_INCUP_e;
     gPlayers[nPlayer].strokes[gpGame->nCurHole] = HOLE_NOT_FINISHED;
     p->putts[gpGame->nCurHole] = HOLE_NOT_FINISHED;
-    gPlayers[nPlayer].ball.nState = 0;
+    gPlayers[nPlayer].ball.state = 0;
     if (GM_GetModeType() != GM_Stableford_mode) {
         nPlayers = gNumPlayersSetUp;
         n = 0;
         for (i = 0; i < nPlayers; i++) {
-            if (PLAYER(i)->ball.nLie != LIE_INCUP_e) {
+            if (PLAYER(i)->ball.lie != LIE_INCUP_e) {
                 n++;
             }
         }
         if (n == 1) {
             for (i = 0; i < nPlayers; i++) {
                 if (i != nPlayer) {
-                    PLAYER(i)->ball.nLie = LIE_INCUP_e;
-                    PLAYER(i)->ball.nState = PHYSICS_BALLSTATE_BallDead_e;
+                    PLAYER(i)->ball.lie = LIE_INCUP_e;
+                    PLAYER(i)->ball.state = PHYSICS_BALLSTATE_BallDead_e;
                 }
             }
         }
@@ -822,8 +823,8 @@ void GM_MovePlayerToBall(int nPlayer) {
     f32         fHigh;
     TGD_TerrainInfo* pCourse;
     f32         f;
-    vec4flt_Copy3(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].Pos);
-    LLMath_CopyVec(gPlayers[nPlayer].ball.vPos, gPlayers[nPlayer].PreShotBallPos);
+    vec4flt_Copy3(gPlayers[nPlayer].ball.location, gPlayers[nPlayer].Pos);
+    LLMath_CopyVec(gPlayers[nPlayer].ball.location, gPlayers[nPlayer].PreShotBallPos);
     pCourse = Ter_GetTGD();
     if (pCourse) {
         Ter_GetEnclosingGroundHeight(pCourse, gPlayers[nPlayer].Pos, &fLow, &fHigh);
@@ -1022,9 +1023,9 @@ int GM_ChooseRemoveBallState(int nPlayer) {
     if (gPlayers[nPlayer].distanceToPin > 5.0f) {
         return 0;
     }
-    if (gPlayers[nPlayer].ball.nStartSurface < 0 ||
-        gPlayers[nPlayer].ball.nStartSurface >= NUM_SURFACE_TYPES ||
-        gSurfaceTypes[gPlayers[nPlayer].ball.nStartSurface].lieID != SURFCLASS_GREEN_e) {
+    if (gPlayers[nPlayer].ball.initialSurfaceID < 0 ||
+        gPlayers[nPlayer].ball.initialSurfaceID >= NUM_SURFACE_TYPES ||
+        gSurfaceTypes[gPlayers[nPlayer].ball.initialSurfaceID].lieID != SURFCLASS_GREEN_e) {
         return 0;
     }
     if (gPlayers[nPlayer].replayFlags & REPLAYFLAG_REPLAYING) {
@@ -1080,9 +1081,9 @@ void GM_SimulateBallMovement(int nPlayer) {
     if (gSession.nSplitScreen == 0 && gSession.fFrameTime > 0.0f) {
         Physics_SetSimulating(1);
         Physics_SetSimFullCup(1);
-        while (gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallWaiting_e
-            && gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallOutOfBounds_e
-            && gPlayers[nPlayer].estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e && fBudget > 0.1f) {
+        while (gPlayers[nPlayer].estimatedBall.state != PHYSICS_BALLSTATE_BallWaiting_e
+            && gPlayers[nPlayer].estimatedBall.state != PHYSICS_BALLSTATE_BallOutOfBounds_e
+            && gPlayers[nPlayer].estimatedBall.state != PHYSICS_BALLSTATE_BallDead_e && fBudget > 0.1f) {
             t0 = TI_sReadCounter(TI_COUNTER_REALTIME);
             Physics_Simulate(&gPlayers[nPlayer].estimatedBall, BALL_STEP_SIMU_TICKS);
             fMs = 1000.0f * TI_fConvertTimeDifToSeconds(TI_sReadCounter(TI_COUNTER_REALTIME), t0);
@@ -1095,9 +1096,9 @@ void GM_SimulateBallMovement(int nPlayer) {
                     fBudget = 0.0f;
                 }
             }
-            if (gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
-                || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e
-                || gPlayers[nPlayer].estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e) {
+            if (gPlayers[nPlayer].estimatedBall.state == PHYSICS_BALLSTATE_BallWaiting_e
+                || gPlayers[nPlayer].estimatedBall.state == PHYSICS_BALLSTATE_BallOutOfBounds_e
+                || gPlayers[nPlayer].estimatedBall.state == PHYSICS_BALLSTATE_BallDead_e) {
                 if (!(gPlayers[nPlayer].replayFlags & REPLAYFLAG_TAP_IN)) {
                     EVENT_Trigger(nPlayer, kEventID_BallPredictionDone, 0, -1);
                     Emotion_PostShotUpdate(nPlayer, 1);
@@ -1120,8 +1121,8 @@ void GM_SimulateBallMovement(int nPlayer) {
                     }
                 } else if (bReact) {
                     if (!gPlayers[nPlayer].tapInFound && fDist < 5.5f && fDist > 2.0f &&
-                        fDist - gPlayers[nPlayer].ball.fClosest < 0.3f) {
-                        if (gPlayers[nPlayer].estimatedBall.nLie == LIE_INCUP_e &&
+                        fDist - gPlayers[nPlayer].ball.closestToCupThisShot < 0.3f) {
+                        if (gPlayers[nPlayer].estimatedBall.lie == LIE_INCUP_e &&
                             GameAnalysis_IsPuttFor(nPlayer) <= 0) {
                             if (Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 50) {
                                 gPlayers[nPlayer].replayFlags |= REPLAYFLAG_EARLY_REACTION;
@@ -1129,8 +1130,8 @@ void GM_SimulateBallMovement(int nPlayer) {
                                 CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim,
                                                            CHARANIM_REACTION);
                             }
-                        } else if (gPlayers[nPlayer].estimatedBall.nLie != LIE_INCUP_e &&
-                                   gPlayers[nPlayer].estimatedBall.fClosest < 0.2f) {
+                        } else if (gPlayers[nPlayer].estimatedBall.lie != LIE_INCUP_e &&
+                                   gPlayers[nPlayer].estimatedBall.closestToCupThisShot < 0.2f) {
                             gPlayers[nPlayer].replayFlags |= REPLAYFLAG_EARLY_REACTION;
                             gPlayers[nPlayer].timedReactionDist = fDist;
                             CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_REACTION);

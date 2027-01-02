@@ -913,7 +913,7 @@ static void DynamicCam_TrackBallVelocityLag(CameraChainLink* link, int ePlayerID
 
     origHeight = position[1];
     DynamicCam_GetLocation(CAMPOINT_BALL, ePlayerID, ballLocation, settings, link, lookAt, origCamPos);
-    vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, ballVelocity);
+    vec4flt_Copy3(gPlayers[ePlayerID].ball.linearVelocity, ballVelocity);
     if (link->nTrackMode == CAMTRACK_BALL_LAG_FLAT) {
         ballVelocity[1] = 0.0f;
     }
@@ -929,7 +929,7 @@ static void DynamicCam_TrackBallVelocityLag(CameraChainLink* link, int ePlayerID
         maxHeight = link->fMaxHeight;
         minHeight = link->fMinHeight;
     }
-    smoothedBallAltitude = gPlayers[ePlayerID].ball.vPos[1] - settings->fGroundHeight;
+    smoothedBallAltitude = gPlayers[ePlayerID].ball.location[1] - settings->fGroundHeight;
     if (smoothedBallAltitude > maxHeight) {
         offset = gpCamTuning->fAboveMaxDistShare * (maxHeight - smoothedBallAltitude) + link->fDist;
     } else if (smoothedBallAltitude < minHeight) {
@@ -957,8 +957,8 @@ static void DynamicCam_TrackBallVelocityLag(CameraChainLink* link, int ePlayerID
         translationScaleAmount *= settings->fInterpTime;
         rotationScaleAmount *= settings->fInterpTime;
     }
-    if (gPlayers[ePlayerID].ball.fSpeed < gpCamTuning->fTrackMinBallSpeed) {
-        ballSpeedFactor = gPlayers[ePlayerID].ball.fSpeed / gpCamTuning->fTrackMinBallSpeed;
+    if (gPlayers[ePlayerID].ball.speed < gpCamTuning->fTrackMinBallSpeed) {
+        ballSpeedFactor = gPlayers[ePlayerID].ball.speed / gpCamTuning->fTrackMinBallSpeed;
         ballSpeedFactor = ballSpeedFactor * ballSpeedFactor;
         ballSpeedFactor = ballSpeedFactor * ballSpeedFactor;
         translationScaleAmount *= ballSpeedFactor;
@@ -1031,11 +1031,11 @@ static void DynamicCam_TrackBallVelocityTight(CameraChainLink* link, int ePlayer
     f32 offset;
 
     DynamicCam_GetLocation(CAMPOINT_BALL, ePlayerID, ballLocation, settings, link, lookAt, origCamPos);
-    vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, ballVelocity);
+    vec4flt_Copy3(gPlayers[ePlayerID].ball.linearVelocity, ballVelocity);
     if (0.0f != ballVelocity[0] || 0.0f != ballVelocity[1] || 0.0f != ballVelocity[2]) {
         LLMath_Normalize3(ballVelocity, ballVelocity);
     }
-    if (gPlayers[ePlayerID].ball.fSpeed < gpCamTuning->fTrackMinBallSpeed) return;
+    if (gPlayers[ePlayerID].ball.speed < gpCamTuning->fTrackMinBallSpeed) return;
     if (settings->pNextShot != NULL && settings->pShot->nTrackMode == settings->pNextShot->nTrackMode) {
         maxHeight = settings->pShot->fMaxHeight;
         minHeight = settings->pShot->fMinHeight;
@@ -1043,7 +1043,7 @@ static void DynamicCam_TrackBallVelocityTight(CameraChainLink* link, int ePlayer
         maxHeight = link->fMaxHeight;
         minHeight = link->fMinHeight;
     }
-    smoothedBallAltitude = gPlayers[ePlayerID].ball.vPos[1] - settings->fGroundHeight;
+    smoothedBallAltitude = gPlayers[ePlayerID].ball.location[1] - settings->fGroundHeight;
     if (smoothedBallAltitude > maxHeight) {
         offset = gpCamTuning->fAboveMaxDistShare * (maxHeight - smoothedBallAltitude) + link->fDist;
     } else if (smoothedBallAltitude < minHeight) {
@@ -1371,7 +1371,7 @@ CameraSequence_t* DynamicCam_ChoosePreFlightSequence(int ePlayerID, int startLie
     }
     heightDiff = pCourse->pin[nPinSet].y - gPlayers[ePlayerID].Pos[1];
     if (state == CAMSTATE_SWING
-        && Ter_CheckObjectAndHazardObstruction(gPlayers[ePlayerID].ball.vPos,
+        && Ter_CheckObjectAndHazardObstruction(gPlayers[ePlayerID].ball.location,
                                                gpCamTuning->fBallObstructionDist, 1, 0, 0.0f, 1,
                                                gpCamTuning->fObstructionMaxSlope)) {
         state = CAMSTATE_SWING_OBSTRUCTED;
@@ -1531,7 +1531,7 @@ static CameraLie_e DynamicCam_MaterialToCameraLie(u32 lieID, int playerID) {
     if (lieID > SURFCLASS_NOT_PLAYABLE_e) return CAMLIE_NONE;
     if (lieID == SURFCLASS_TEE_e) {
         nRet = CAMLIE_FAIRWAY;
-        if (gPlayers[playerID].ball.nLie == LIE_TEE_e) {
+        if (gPlayers[playerID].ball.lie == LIE_TEE_e) {
             nRet = CAMLIE_TEE;
         }
         return nRet;
@@ -1614,7 +1614,7 @@ static u8 DynamicCam_MatchSeqShot(CameraSequence_t* seq, int ePlayerID, u8 allow
     case CAMSHOT_GENERIC:
         return allowGenericShotTypes != 0;
     case CAMSHOT_GENERIC_TEE:
-        if (gPlayers[ePlayerID].ball.nLie == LIE_TEE_e) {
+        if (gPlayers[ePlayerID].ball.lie == LIE_TEE_e) {
             return allowGenericShotTypes != 0;
         }
         return 0;
@@ -1640,7 +1640,7 @@ static u8 DynamicCam_MatchSeqShot(CameraSequence_t* seq, int ePlayerID, u8 allow
         if (type != SHOT_TYPE_DRIVE_e && type != SHOT_TYPE_PUTT_e) return 1;
         return 0;
     case CAMSHOT_GENERIC_OFF_TEE:
-        if (gPlayers[ePlayerID].ball.nLie == LIE_TEE_e) return 0;
+        if (gPlayers[ePlayerID].ball.lie == LIE_TEE_e) return 0;
         return allowGenericShotTypes != 0;
     default:
         return 0;
@@ -1963,22 +1963,22 @@ void DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CameraCh
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
     int nPin = Game_CurrentPinSet();
 
-    if ((gPlayers[ePlayerID].ball.nSurface == SURFACE_CUP
-         || gPlayers[ePlayerID].ball.nSurface == SURFACE_CUP_BEVEL
-         || gPlayers[ePlayerID].ball.nLie == LIE_INCUP_e)
+    if ((gPlayers[ePlayerID].ball.surfaceID == SURFACE_CUP
+         || gPlayers[ePlayerID].ball.surfaceID == SURFACE_CUP_BEVEL
+         || gPlayers[ePlayerID].ball.lie == LIE_INCUP_e)
         && pCourse != NULL) {
-        if (pCourse->pin[nPin].y - gPlayers[ePlayerID].ball.vPos[1] > 0.005f
-            && LLMath_DistanceBetween3(settings->vLastBallPos, gPlayers[ePlayerID].ball.vPos) < 2.0f) {
+        if (pCourse->pin[nPin].y - gPlayers[ePlayerID].ball.location[1] > 0.005f
+            && LLMath_DistanceBetween3(settings->vLastBallPos, gPlayers[ePlayerID].ball.location) < 2.0f) {
             ballInCup = 1;
         }
     }
     if (ballInCup) {
         vec4flt_Copy3(settings->vLastBallPos, position);
     } else {
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, position);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.location, position);
     }
     if (set && !ballInCup) {
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vLastBallPos);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.location, settings->vLastBallPos);
     }
 }
 

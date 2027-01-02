@@ -116,10 +116,10 @@ static s32 GameModeSkins_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && !PLR_HoledOut(i) && PLAYER(i)->ball.nLie != LIE_GREEN_e &&
+        if (i != ignore && !PLR_HoledOut(i) && PLAYER(i)->ball.lie != LIE_GREEN_e &&
             PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
-            x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-            y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+            x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+            y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
             dist = Math_Sqrt(x * x + y * y);
             if (dist > farthestDist) {
                 farthestDist = dist;
@@ -133,8 +133,8 @@ static s32 GameModeSkins_GetHonors(int ignore) {
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i != ignore && !PLR_HoledOut(i) &&
                 PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] < bestScoreInHole) {
-                x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-                y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+                x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+                y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
                 if (dist > farthestDist) {
                     farthestDist = dist;

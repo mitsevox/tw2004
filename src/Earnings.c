@@ -675,10 +675,10 @@ static s32 Earnings_GetLieBit(int n) {
 // Earnings_CheckShotAwards) the shot is not counted yet (one stroke fewer), the PGA TOUR awards
 // (23..38) are left out and no EA Sports Bio accomplishment is posted; with bPreview and no ball
 // the tests on the ball are skipped too.
-void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
+void GM_Earnings_CheckShotGoals(int nPlayer, PhysicsBall_t* pBall, u8 bPreview) {
     s32 aPrizeIds[10];
     s32 aAwardIds[10];
-    Ball saved;
+    PhysicsBall_t saved;
     int i;
     u8 bReplace;
     u8 bLost;
@@ -698,8 +698,8 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     if (pBall != NULL) {
-        Mem_cpy(&saved, &gPlayers[nPlayer].ball, sizeof(Ball));
-        Mem_cpy(&gPlayers[nPlayer].ball, pBall, sizeof(Ball));
+        Mem_cpy(&saved, &gPlayers[nPlayer].ball, sizeof(PhysicsBall_t));
+        Mem_cpy(&gPlayers[nPlayer].ball, pBall, sizeof(PhysicsBall_t));
     }
     nAdj = bPreview ? -1 : 0;
     if (bPreview) {
@@ -726,7 +726,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
         if (gEarningsTable.aShotGoal[i].fMinInitialPinDistance
             > GameAnalysis_GetInitialDistanceToPin(nPlayer)) continue;
         if (!bNoBall && !Earnings_TestBit(gEarningsTable.aShotGoal[i].uBallLies,
-                                     Earnings_GetLieBit(gPlayers[nPlayer].ball.nLie))) continue;
+                                     Earnings_GetLieBit(gPlayers[nPlayer].ball.lie))) continue;
         if (!bNoBall && gEarningsTable.aShotGoal[i].fMinShotDistance
             > GameAnalysis_GetCurrentBallFlightDistance(nPlayer)) continue;
         if (!bNoBall && gEarningsTable.aShotGoal[i].fMaxFinalPinDistance &&
@@ -835,7 +835,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
     }
 
     if (pBall != NULL) {
-        Mem_cpy(&gPlayers[nPlayer].ball, &saved, sizeof(Ball));
+        Mem_cpy(&gPlayers[nPlayer].ball, &saved, sizeof(PhysicsBall_t));
     }
 }
 
@@ -1715,14 +1715,14 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
 // Run the shot goal check (GM_Earnings_CheckShotGoals) on pBall, bPreview passed on, and return how
 // many awards it listed (Earnings_GetNumAwards). AnalysisUtilities and GameEffects ask it whether a shot
 // earns a trophy ball.
-s32 Earnings_CheckShotAwards(int nPlayer, Ball* pBall, u8 b) {
+s32 Earnings_CheckShotAwards(int nPlayer, PhysicsBall_t* pBall, u8 b) {
     GM_Earnings_CheckShotGoals(nPlayer, pBall, b);
     return Earnings_GetNumAwards();
 }
 
 // The same for the putt goals (GM_Earnings_CheckPuttGoals), which read the player's own ball: pBall
 // is not used.
-s32 Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b) {
+s32 Earnings_CheckPuttAwards(int nPlayer, PhysicsBall_t* pBall, u8 b) {
     GM_Earnings_CheckPuttGoals(nPlayer, b);
     return Earnings_GetNumAwards();
 }
@@ -1761,8 +1761,8 @@ u8 GM_Earnings_GiveAwardToUser(PlayerNumber_t nPlayer, Award* pAward) {
 // bCountStroke counts the shot on the hole while it checks. Returns how many were
 // listed (gNumRecordHits): 0 in game modes 12, 22 and 26 and the skill-zone modes, in "Random 18",
 // with mulligans on, in the demo set-up (SESSION_DEMO_SETUP), for a CPU player or one without a
-// profile, or for a ball off the course (no pCourse).
-int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll) {
+// profile, or for a ball off the course (no pTerrainData).
+int HighScoreRecords_GetEndOfShotRecord(int nPlayer, PhysicsBall_t* pBall, int a, u8 bCountStroke, u8 bAll) {
     char szName[32];
     int nProfile;
     f32 fDist;
@@ -1790,17 +1790,17 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (bCountStroke) {
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
     }
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
+    fDx = pBall->location[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->location[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
-    if (pBall->pCourse == NULL) {
+    if (pBall->pTerrainData == NULL) {
         if (bCountStroke) {
             gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]--;
         }
         return 0;
     }
     nPar = GM_GetCurrentHolePar();
-    nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
+    nClass = gSurfaceTypes[pBall->initialSurfaceID].lieID;
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_DRIVE) && (nPar == 4 || nPar == 5)
         && nClass == SURFCLASS_TEE_e && !GM_IsBallOOB(nPlayer, pBall)) {
         nResult = HighScoreRecords_CheckRecord(RECORD_LONGEST_DRIVE, (s32)fDist, a, szName, nPlayer);
@@ -1821,7 +1821,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
 // HighScoreRecords_CheckRecordGameSetting(2) allows it. Parameters, exclusions and result as
 // HighScoreRecords_GetEndOfShotRecord (without its par, ground and bounds tests); a hit goes into
 // gPuttRecordResults and gPuttRecordKinds (kind 2).
-int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll) {
+int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, PhysicsBall_t* pBall, int a, u8 bCountStroke, u8 bAll) {
     char szName[32];
     int nProfile;
     f32 fDist;
@@ -1847,8 +1847,8 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
     if (bCountStroke) {
         gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()]++;
     }
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
+    fDx = pBall->location[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->location[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
     if (HighScoreRecords_CheckRecordGameSetting(RECORD_LONGEST_PUTT) && gPlayers[nPlayer].club == 25) {
         nResult = HighScoreRecords_CheckRecord(RECORD_LONGEST_PUTT, (s32)(3.0f * fDist), a, szName, nPlayer);
@@ -2334,7 +2334,7 @@ u8 HighScoreRecords_CheckRecordGameSetting(int nKind) {
 // round's and the profile's longest (both nLongestPutt): 3 x Player.distanceToPin, in feet.
 void GM_RecordIndividualShotStats(int nPlayer) {
     u32 nClass;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     int nPar;
     f32 fDist;
     f32 fDx;
@@ -2349,13 +2349,13 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     pBall = &gPlayers[nPlayer].ball;
     nPar = GM_GetCurrentHolePar();
-    nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
-    fDx = pBall->vPos[0] - gPlayers[nPlayer].Pos[0];
-    fDz = pBall->vPos[2] - gPlayers[nPlayer].Pos[2];
+    nClass = gSurfaceTypes[pBall->initialSurfaceID].lieID;
+    fDx = pBall->location[0] - gPlayers[nPlayer].Pos[0];
+    fDz = pBall->location[2] - gPlayers[nPlayer].Pos[2];
     fDist = Math_Sqrt(fDx * fDx + fDz * fDz);
-    nLie = pBall->nLie;
+    nLie = pBall->lie;
     nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
-    pSurface = Ter_GetSupportingWorldMaterial(pBall->pCourse, gPlayers[nPlayer].Pos);
+    pSurface = Ter_GetSupportingWorldMaterial(pBall->pTerrainData, gPlayers[nPlayer].Pos);
     nProfile = gPlayers[nPlayer].PlayerID;
     if ((nPar == 4 || nPar == 5) && nStrokes == 1 && nClass == SURFCLASS_TEE_e) {
         if (fDist > gPlayers[nPlayer].longestdrive) {
@@ -2405,7 +2405,7 @@ void GM_RecordBonusShotStats(int nPlayer) {
     int nPar;
 
     if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
-        nLie = gPlayers[nPlayer].ball.nLie;
+        nLie = gPlayers[nPlayer].ball.lie;
         if (gPlayers[nPlayer].hitSandThisShot) {
             gPlayers[nPlayer].hitSandThisHole = 1;
         }
@@ -2457,7 +2457,7 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
             return;
         }
         if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
-            f32* pPos = gPlayers[nPlayer].ball.vPos;
+            f32* pPos = gPlayers[nPlayer].ball.location;
 
             // How far the ball ended from Pos; the result is not used.
             dx = pPos[0] - gPlayers[nPlayer].Pos[0];

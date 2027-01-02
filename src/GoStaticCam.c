@@ -568,7 +568,7 @@ static void StaticCam_SetupFlybyCameraPointers(CameraChainLink* pCurCamera, Came
 }
 
 // The static camera's area (x between u.aArea[0] and [2], z between [1] and [3], bounds excluded)
-// holds the player's Pos (tested first) or ball.vPos.
+// holds the player's Pos (tested first) or ball.location.
 static u8 StaticCam_CheckHotZone(CameraChainLink* script, int ePlayerID) {
     f32* pBallPos;
     f32* pVBall;
@@ -576,7 +576,7 @@ static u8 StaticCam_CheckHotZone(CameraChainLink* script, int ePlayerID) {
     f32 trackingPos[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 
     i = 0;
-    pBallPos = gPlayers[ePlayerID].ball.vPos;
+    pBallPos = gPlayers[ePlayerID].ball.location;
     pVBall = gPlayers[ePlayerID].Pos;
     do {
         switch (i) {

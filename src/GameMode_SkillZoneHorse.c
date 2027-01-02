@@ -136,10 +136,10 @@ static s32 GameModeSkillZoneHorse_GetHonors(int ignore) {
 // The shot is over: the ball goes back to where it was hit from.
 static void GameModeSkillZoneHorse_EndGolferTurn(int PlayerID) {
     if (gReplayData.bShotSaved) {
-        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(PhysicsBall_t));
     } else {
         Physics_InitBall(&gPlayers[PlayerID].ball,
-                    &gPlayers[PlayerID].ball.pCourse->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
+                    &gPlayers[PlayerID].ball.pTerrainData->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
     }
     gPlayers[PlayerID].ballsHit++;
 }
@@ -155,7 +155,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int PlayerID) {
     int commentID;
     f32 distance;
     s32 nMultiplier;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     f32 xpos;
     f32 ypos;
     commentID = -1;
@@ -163,7 +163,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int PlayerID) {
         GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, SKILLZONE_TEXT_SHOT_CLOCK_OUT, 1);
         commentID = 0x14;
     } else {
-        collisionSurfaceID = gPlayers[PlayerID].ball.nSurface;
+        collisionSurfaceID = gPlayers[PlayerID].ball.surfaceID;
         distance = GameAnalysis_GetCurrentBallFlightDistance(PlayerID);
         GameModeSkillZoneHorse_GetIDScore(collisionSurfaceID, &gHorseShotPoints);
         if (collisionSurfaceID >= SURFACE_TARGET_FIRST && collisionSurfaceID <= SURFACE_TARGET_LAST
@@ -186,7 +186,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int PlayerID) {
                 if (!gSession.bReplay) {
                     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
                         ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0]),
-                        gPlayers[PlayerID].ball.vPrev, &xpos, &ypos, NULL);
+                        gPlayers[PlayerID].ball.lastLocation, &xpos, &ypos, NULL);
                     RC_vCoordPrimitiveToFrame(
                         ViewController_GetRenderContext(gPlayers[PlayerID].viewControllerID[0]),
                         &xpos, &ypos);

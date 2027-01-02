@@ -267,7 +267,7 @@ void GameEffects_ScriptedGameBreakerBallHitTrigger(int playerID) {
             gGameEffects.bBallHit = 1;
             return;
         }
-        startLie = gPlayers[playerID].ball.nLie;
+        startLie = gPlayers[playerID].ball.lie;
         shotDist = EXPERT_PlrClubDistance(playerID, gPlayers[playerID].type, gPlayers[playerID].club);
         shotDist *= Physics_GetLiePowerPercentage(&gPlayers[playerID].ball);
         shotDist *= SW_vGetShotPower(playerID);
@@ -306,21 +306,21 @@ u8 GameEffects_IsScriptedGameBreaker(int playerID) {
     if (!aimLie) {
         return 0;
     }
-    if (gPlayers[playerID].ball.nLie == LIE_GREEN_e && par - strokes >= 2) {
+    if (gPlayers[playerID].ball.lie == LIE_GREEN_e && par - strokes >= 2) {
         isGameBreaker = 1;
-    } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e
+    } else if (gPlayers[playerID].ball.lie == LIE_GREEN_e
                && HighScoreRecords_CheckRecord(RECORD_LONGEST_PUTT, distanceToPin, 0,
                                                gpSaveData[playerID].szName, playerID)) {
         isGameBreaker = 1;
-    } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e && GM_IsPuttForLead(playerID)) {
+    } else if (gPlayers[playerID].ball.lie == LIE_GREEN_e && GM_IsPuttForLead(playerID)) {
         isGameBreaker = 1;
-    } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e && GM_IsPuttForWin(playerID)) {
+    } else if (gPlayers[playerID].ball.lie == LIE_GREEN_e && GM_IsPuttForWin(playerID)) {
         isGameBreaker = 1;
-    } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e
+    } else if (gPlayers[playerID].ball.lie == LIE_GREEN_e
                && GameAnalysis_NumBirdiesSoFarThisRound(playerID, 0, 0) == 11
                && GameAnalysis_IsPuttFor(playerID) < 0) {
         isGameBreaker = 1;
-    } else if (gPlayers[playerID].ball.nLie == LIE_GREEN_e
+    } else if (gPlayers[playerID].ball.lie == LIE_GREEN_e
                && GameAnalysis_CurrentEagleStreak(playerID, 0) == 1
                && GameAnalysis_IsPuttFor(playerID) < -1) {
         isGameBreaker = 1;
@@ -351,7 +351,7 @@ void GameEffects_InFlightGameBreakerTrigger(int playerID) {
     }
     if (!(gPlayers[playerID].replayFlags & REPLAYFLAG_TAP_IN) && !PLR_IsAIPlayer(playerID)
         && gGameEffects.bGameBreaker != 1) {
-        LLMath_Subtract3(gPlayers[playerID].ball.vPos, gPlayers[playerID].estimatedBall.vPos,
+        LLMath_Subtract3(gPlayers[playerID].ball.location, gPlayers[playerID].estimatedBall.location,
                          actualBallToEnd);
         actualBallToEnd[1] = 0.0f;
         actualDistanceLeft = Math_Sqrt(LLMath_LengthSquared3(actualBallToEnd));
@@ -367,13 +367,13 @@ void GameEffects_InFlightGameBreakerTrigger(int playerID) {
             return;
         }
         if (!gPlayers[playerID].hitFlag && Ter_GetTGD()) {
-            LLMath_Subtract3(gPlayers[playerID].ball.vStart, gPlayers[playerID].estimatedBall.vPos,
-                             startToEnd);
+            LLMath_Subtract3(gPlayers[playerID].ball.initialShotPosition,
+                             gPlayers[playerID].estimatedBall.location, startToEnd);
             startToEnd[1] = 0.0f;
             shotDistance = Math_Sqrt(LLMath_LengthSquared3(startToEnd));
-            startLie = gPlayers[playerID].ball.nLie;
-            if (gPlayers[playerID].estimatedBall.nSurface >= 0) {
-                endLie = gSurfaceTypes[gPlayers[playerID].estimatedBall.nSurface].lieID;
+            startLie = gPlayers[playerID].ball.lie;
+            if (gPlayers[playerID].estimatedBall.surfaceID >= 0) {
+                endLie = gSurfaceTypes[gPlayers[playerID].estimatedBall.surfaceID].lieID;
             } else {
                 endLie = SURFCLASS_OTHER_e;
             }
@@ -478,7 +478,7 @@ static void GameEffects_RenderPredictedGB(void) {
         letterBoxHeight = GB_LETTERBOX_HEIGHT;
     }
     pGE = &gGameEffects;       // fake match: makes the compiler read nPlayer again
-    LLMath_Subtract3(gPlayers[pGE->nPlayer].ball.vPos, gPlayers[pGE->nPlayer].estimatedBall.vPos,
+    LLMath_Subtract3(gPlayers[pGE->nPlayer].ball.location, gPlayers[pGE->nPlayer].estimatedBall.location,
                      distToBallVec);
     distToBallVec[1] = 0.0f;
     distToBall = Math_Sqrt(LLMath_LengthSquared3(distToBallVec));
@@ -605,9 +605,9 @@ u8 GameEffects_SimulateBall(int playerID) {
 // The player can no longer put spin on the ball, so the predicted ball starts over from the real one.
 void GameEffects_SpinWindowDone(int playerID) {
     Player* pPlayer = &gPlayers[playerID];
-    if (!gSession.bReplay || pPlayer->estimatedBall.nState != PHYSICS_BALLSTATE_BallDead_e) {
-        Mem_cpy(&pPlayer->estimatedBall, &pPlayer->ball, sizeof(Ball));
-        pPlayer->estimatedBall.nPlayer = -1;
+    if (!gSession.bReplay || pPlayer->estimatedBall.state != PHYSICS_BALLSTATE_BallDead_e) {
+        Mem_cpy(&pPlayer->estimatedBall, &pPlayer->ball, sizeof(PhysicsBall_t));
+        pPlayer->estimatedBall.playerID = -1;
     }
     gGameEffects.bSpinWindowDone = 1;
 }
@@ -688,12 +688,12 @@ u8 GameEffects_SkipOtherCommentary(void) {
 
 // Whether the shot earned its scripted GameBreaker: in the cup, on the green of a par 5 in two, a trophy ball
 // or a record. With predicted, ball is where the shot is expected to end.
-u8 GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted) {
+u8 GameEffects_ScriptedGBDidIt(PhysicsBall_t* ball, int ePlayerID, u8 predicted) {
     u8 par5in2;
     int trophyBall;
     int recordBall;
     int numStrokes;
-    if (ball->nLie != LIE_GREEN_e || !(gGameEffects.uTriggers & (1 << GB_TRIGGER_PAR5_IN_TWO))) {
+    if (ball->lie != LIE_GREEN_e || !(gGameEffects.uTriggers & (1 << GB_TRIGGER_PAR5_IN_TWO))) {
         par5in2 = 0;
     } else if (GM_GetCurrentHolePar() != 5) {
         par5in2 = 0;
@@ -714,7 +714,7 @@ u8 GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted) {
     } else {
         numStrokes = gPlayers[ePlayerID].strokes[GM_GetCurrentHoleIndex()] + 1;
     }
-    if ((ball->nLie == LIE_INCUP_e && !GM_IsShotOverLimit(ePlayerID, numStrokes - 1)) || par5in2
+    if ((ball->lie == LIE_INCUP_e && !GM_IsShotOverLimit(ePlayerID, numStrokes - 1)) || par5in2
         || recordBall || trophyBall) {
         return 1;
     }

@@ -375,11 +375,13 @@ int  GM_Earnings_RateGolfer(int nPlayer);          // the player's earnings rati
 s32  GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 bTee, u8 bHole,
                                        CourseMoneyTracking* pMoney);
 int  GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTracking* pMoney);
-s32  Earnings_CheckShotAwards(int nPlayer, Ball* pBall, u8 b);   // one of GameEffects' GameBreaker checks
-s32  Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b);   // the same through
+// One of GameEffects' GameBreaker checks.
+s32  Earnings_CheckShotAwards(int nPlayer, PhysicsBall_t* pBall, u8 b);
+s32  Earnings_CheckPuttAwards(int nPlayer, PhysicsBall_t* pBall, u8 b);   // the same through
                                                                  // GM_Earnings_CheckPuttGoals (pBall unused)
 u8   HighScoreRecords_CheckRecordGameSetting(int nKind);    // Earnings.c: whether records of a kind count now
-void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview);   // Earnings.c: the shot's check
+// Earnings.c: the shot's check.
+void GM_Earnings_CheckShotGoals(int nPlayer, PhysicsBall_t* pBall, u8 bPreview);
 void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview);                // the putt's
 void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver); // the hole's
 void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver);               // the round's payout
@@ -387,9 +389,9 @@ s32  Earnings_GetNumAwards(void);                 // gNumAwards: the entries in 
 s32  Earnings_GetShotAwardId(s32 i);                // gShotAwards[i]
 s32  Earnings_GetPuttAwardId(s32 i);                // gPuttAwards[i]
 s32  Earnings_GetHoleAwardId(s32 i);                // gHoleAwards[i]
-int  HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll);
+int  HighScoreRecords_GetEndOfShotRecord(int nPlayer, PhysicsBall_t* pBall, int a, u8 bCountStroke, u8 bAll);
 // The putt record check.
-int  HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCountStroke, u8 bAll);
+int  HighScoreRecords_GetEndOfHoleRecord(int nPlayer, PhysicsBall_t* pBall, int a, u8 bCountStroke, u8 bAll);
 s32  GM_GetScoringType(void);                 // GameUICommands.c
 s32  GM_GetNumHolesRemainingInRound(void);                 // GameUICommands.c: the round's holes left, the
                                                            // current one included
@@ -506,7 +508,7 @@ void GameEffects_SetSuperSlowMo(u8 on, f32 amount, int ePlayerID);
 void GameEffects_UpdateGameEffects(int PlayerID);
 void GameEffects_VibrateControllerForHeartbeat(int PlayerID);
 u8   GameEffects_SkipOtherCommentary(void);
-u8   GameEffects_ScriptedGBDidIt(Ball* ball, int ePlayerID, u8 predicted);
+u8   GameEffects_ScriptedGBDidIt(PhysicsBall_t* ball, int ePlayerID, u8 predicted);
 void GameEffects_Pause(u8 pauseOn);
 f32  GameEffects_GetLetterboxHeight(void);
 u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c
@@ -586,7 +588,7 @@ s32  GM_GetHonors(void);                                    // the player to pla
 s32  GM_GetSecondHonors(void);                              // the player after that one
 void GM_InitBallsToTee(void);
 void GM_SetupGolfer_IfAllWaiting(void);
-u8   GM_IsBallOOB(int PlayerID, Ball* ball);
+u8   GM_IsBallOOB(int PlayerID, PhysicsBall_t* ball);
 void GM_Pick_PlayOffHole(void);
 u8   GM_CheckForBallInHole(int PlayerID);
 u8   GM_RenderBallTarget(int PlayerID);

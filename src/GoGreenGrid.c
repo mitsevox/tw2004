@@ -113,14 +113,14 @@ void GR_ResetGreenGrid(s32 viewport) {
                    gpGreenGrid->vTarget[viewport]);
     gpGreenGrid->nPointsDone[viewport] = 0;
     LLMath_Subtract(PLAYER(ViewController_GetActivePlayerNumber(viewport))->targetPos,
-                    PLAYER(ViewController_GetActivePlayerNumber(viewport))->ball.vPos,
+                    PLAYER(ViewController_GetActivePlayerNumber(viewport))->ball.location,
                     gpGreenGrid->vDirection[viewport]);
     gpGreenGrid->vDirection[viewport][1] = 0.0f;
     fTargetDistance = (f32)Math_Sqrt(LLMath_LengthSquared3(gpGreenGrid->vDirection[viewport]));
     LLMath_Normalize3(gpGreenGrid->vDirection[viewport], gpGreenGrid->vDirection[viewport]);
     if (PLAYER(ViewController_GetActivePlayerNumber(viewport))->club == CLUB_PUTTER_e) {
         LLMath_Subtract(&Ter_GetTGD()->pin[Game_CurrentPinSet()].x,
-                        PLAYER(ViewController_GetActivePlayerNumber(viewport))->ball.vPos, vToPin);
+                        PLAYER(ViewController_GetActivePlayerNumber(viewport))->ball.location, vToPin);
         vToPin[1] = 0.0f;
         fLength = 2.0f + (f32)Math_Sqrt(LLMath_LengthSquared3(vToPin));
         gpGreenGrid->nRows[viewport] = 2.0f * fLength;

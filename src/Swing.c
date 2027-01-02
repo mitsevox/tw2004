@@ -1121,7 +1121,7 @@ static void SW_vUIAdjustClub(Character* pCharacter, SW_sSwingData* pSwingInfo, i
 // swing and random seed, and a human's live shot is saved for its replay unless it is a tap-in.
 void SW_vImpact(int PlayerID) {
     Player* pPlayer;
-    Ball*   theBall;
+    PhysicsBall_t*   theBall;
     int     clubID, stanceID, shotTypeID;
     f32     shotAngle;
 
@@ -1278,11 +1278,11 @@ static f32 SW_vCalculateShotPower(int PlayerID) {
             iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
             break;
         default:
-            if (gPlayers[PlayerID].ball.nLie == LIE_SAND_HIGH_e ||
-                gPlayers[PlayerID].ball.nLie == LIE_SAND_MEDIUM_e ||
-                gPlayers[PlayerID].ball.nLie == LIE_SAND_DEEP_e ||
-                gPlayers[PlayerID].ball.nLie == LIE_ROUGH_HIGH_e ||
-                gPlayers[PlayerID].ball.nLie == LIE_ROUGH_e) {
+            if (gPlayers[PlayerID].ball.lie == LIE_SAND_HIGH_e ||
+                gPlayers[PlayerID].ball.lie == LIE_SAND_MEDIUM_e ||
+                gPlayers[PlayerID].ball.lie == LIE_SAND_DEEP_e ||
+                gPlayers[PlayerID].ball.lie == LIE_ROUGH_HIGH_e ||
+                gPlayers[PlayerID].ball.lie == LIE_ROUGH_e) {
                 eScaleAttribute  = SW_ATTRIB_RECOVERY_POWER_SCALE;
                 eWindowAttribute = SW_ATTRIB_RECOVERY_POWER_WINDOW;
                 iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);
@@ -1482,7 +1482,7 @@ static f32 SW_fPowerAdjustForDraw(int PlayerID, f32 power) {
     Player* pPlayer = &gPlayers[PlayerID];
     f32     fNormalizedAngle, fPerfectAngle;
 
-    if (pPlayer->ball.nLie == LIE_TEE_e && pPlayer->club == CLUB_DRIVER1_e &&
+    if (pPlayer->ball.lie == LIE_TEE_e && pPlayer->club == CLUB_DRIVER1_e &&
         pPlayer->swing.fControllerSliceAngle < 0.0f) {
         fNormalizedAngle = -pPlayer->swing.fControllerSliceAngle / (PI / 2);
         if (fNormalizedAngle > gpSwing->fKnot1X && fNormalizedAngle < gpSwing->fKnot2X) {
@@ -1657,11 +1657,11 @@ static void SW_vAdjustMishitFromAttribute(int PlayerID) {
     if (PLR_IsAIPlayer(PlayerID)) return;
     if (gPlayers[PlayerID].perfect) return;
     fMishitAngle = gPlayers[PlayerID].swing.fMishitAngle;
-    if (gPlayers[PlayerID].ball.nLie == LIE_SAND_HIGH_e ||
-        gPlayers[PlayerID].ball.nLie == LIE_SAND_MEDIUM_e ||
-        gPlayers[PlayerID].ball.nLie == LIE_SAND_DEEP_e ||
-        gPlayers[PlayerID].ball.nLie == LIE_ROUGH_HIGH_e ||
-        gPlayers[PlayerID].ball.nLie == LIE_ROUGH_e) {
+    if (gPlayers[PlayerID].ball.lie == LIE_SAND_HIGH_e ||
+        gPlayers[PlayerID].ball.lie == LIE_SAND_MEDIUM_e ||
+        gPlayers[PlayerID].ball.lie == LIE_SAND_DEEP_e ||
+        gPlayers[PlayerID].ball.lie == LIE_ROUGH_HIGH_e ||
+        gPlayers[PlayerID].ball.lie == LIE_ROUGH_e) {
         eScaleAttribute  = SW_ATTRIB_RECOVERY_SCALE;
         eWindowAttribute = SW_ATTRIB_RECOVERY_WINDOW;
         iStat            = PLR_GetStat(&gPlayers[PlayerID], ATTR_RECOVERY, ATTR_TOTAL);

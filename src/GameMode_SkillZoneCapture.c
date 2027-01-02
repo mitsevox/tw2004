@@ -140,10 +140,10 @@ static s32 GameModeSkillZoneCapture_GetHonors(int ignore) {
 // The turn is over: the ball goes back to where the last saved shot was hit from, or to the player's tee.
 static void GameModeSkillZoneCapture_EndGolferTurn(int PlayerID) {
     if (gReplayData.bShotSaved) {
-        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(PhysicsBall_t));
     } else {
         Physics_InitBall(&gPlayers[PlayerID].ball,
-                    &gPlayers[PlayerID].ball.pCourse->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
+                    &gPlayers[PlayerID].ball.pTerrainData->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
     }
     gPlayers[PlayerID].ballsHit++;
 }
@@ -163,7 +163,7 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int PlayerID) {
         GameMsg_Send5Ints(GAMEMSG_SKILLZONE_POINTS, 0, 0, 0, SKILLZONE_TEXT_SHOT_CLOCK_OUT, 1);
         commentID = 0x14;
     } else {
-        collisionSurfaceID = gPlayers[PlayerID].ball.nSurface;
+        collisionSurfaceID = gPlayers[PlayerID].ball.surfaceID;
         distance = GameAnalysis_GetCurrentBallFlightDistance(PlayerID);
         if (collisionSurfaceID >= SURFACE_TARGET_FIRST && collisionSurfaceID <= SURFACE_TARGET_LAST
             && !GameModeSkillZoneBase_IsLongDrive(PlayerID, distance)) {
@@ -238,7 +238,7 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int PlayerID) {
                                           SKILLZONE_TEXT_CLAIMED, 1);
                     }
                     if (ring == SKILLZONE_RING_BULLSEYE) {
-                        Ball* pBall;
+                        PhysicsBall_t* pBall;
                         Gaud_BullsEye();
                         pBall = &gPlayers[PlayerID].ball;
                         PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, PlayerID, 0, 0.0f);

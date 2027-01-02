@@ -389,7 +389,7 @@ static void Lessons_PlaceBall(void) {
         LLMath_CopyVec(gLessons[nLesson].vPos, gPlayers[0].Pos);
     }
     LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].PreShotBallPos);
-    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.vPos);
+    LLMath_CopyVec(gPlayers[0].Pos, gPlayers[0].ball.location);
     Physics_InitBall(&gPlayers[0].ball, gPlayers[0].Pos, 0);
     if (gCurrentLesson != LESSON_TEE_SHOT || gCurrentLesson != LESSON_HOOK ||
         gCurrentLesson != LESSON_SLICE || gCurrentLesson != LESSON_SPIN) {
@@ -948,7 +948,7 @@ static void Lessons_JudgeShot(void) {
     }
     fLength = GameAnalysis_GetCurrentBallFlightDistance(0);
     nLesson = gCurrentLesson;
-    nLie = gPlayers[0].ball.nLie;
+    nLie = gPlayers[0].ball.lie;
     switch (nLesson) {
     case LESSON_TEE_SHOT:
         if (fLength < 260.0f) {

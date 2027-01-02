@@ -657,7 +657,7 @@ u8 PlaceBall_UpdateMomentums(int PlayerID, f32 tappaScale) {
     u8           changed;
 
     if (GM_GetModeType() != GM_Practice_mode) {
-        playerSurface = Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pCourse,
+        playerSurface = Ter_GetSupportingWorldMaterial(gPlayers[PlayerID].ball.pTerrainData,
                                                        gPlayers[PlayerID].BPtargetPos);
         switch (playerSurface != NULL ? playerSurface->lieID : SURFCLASS_NONE_e) {
         case SURFCLASS_TEE_e:
@@ -973,7 +973,7 @@ static void PlaceBall_RenderBallTarget(int PlayerID) {
 
     LLMath_CopyVec(gPlayers[PlayerID].BPtargetPos, targetPos);
     if (renderBall) {
-        LLMath_Subtract(targetPos, gPlayers[PlayerID].ball.vPos, ballPos);
+        LLMath_Subtract(targetPos, gPlayers[PlayerID].ball.location, ballPos);
         ballDistance = Math_Sqrt(ballPos[0] * ballPos[0] + ballPos[2] * ballPos[2]);
     } else {
         LLMath_Subtract(targetPos, gPlayers[PlayerID].TeePosn, teePos);

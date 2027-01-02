@@ -546,7 +546,7 @@ static void CamScript_SmoothTerrainHeight(CameraScriptSettings_t* settings, f32*
             }
         }
         fSmoothAmount = gpCamTuning->fGroundHeightShare;
-        if (!upOnly || gPlayers[playerID].ball.nCollideCount > 0
+        if (!upOnly || gPlayers[playerID].ball.collideCount > 0
             || (s8)GOLFERSTATE_GetCurrentState(playerID) != GS_SIMULATE) {
             fHeightDiff = fGroundHeight - settings->fGroundHeight;
             fHeightDiff *= fSmoothAmount;
@@ -1002,7 +1002,7 @@ static void CamScript_LerpSwingToBallFlightCameras(int ePlayerID, f32* cameraOri
     if (0.0f != camToLook1[0] || 0.0f != camToLook1[1] || 0.0f != camToLook1[2]) {
         LLMath_Normalize3(camToLook1, camToLook1);
     }
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, settings->vCamPos, vCamToBall);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, settings->vCamPos, vCamToBall);
     vCamToBall[1] = 0.0f;
     Vec3_Scale(Math_Sqrt(LLMath_LengthSquared3(vCamToBall)), camToLook1, camToLook1);
     LLMath_Add3(camToLook1, settings->vCamPos, camToLook1);
@@ -1360,31 +1360,31 @@ static void CamScript_GetLookAtPoint(CameraChainLink* link, int ePlayerID, f32* 
         }
         break;
     case CAMPOINT_BALL_AHEAD:
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, xzVelocity);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.linearVelocity, xzVelocity);
         xzVelocity[1] = 0.0f;
         Vec3_Scale(link->fLookSideOffset, xzVelocity, xzVelocity);
-        xzVelocity[1] = link->fLookUpOffset * gPlayers[ePlayerID].ball.vVel[1];
-        LLMath_Add3(gPlayers[ePlayerID].ball.vPos, xzVelocity, targetPos);
+        xzVelocity[1] = link->fLookUpOffset * gPlayers[ePlayerID].ball.linearVelocity[1];
+        LLMath_Add3(gPlayers[ePlayerID].ball.location, xzVelocity, targetPos);
         if (CameraScript_SnapToScript(settings, link)) {
             vec4flt_Copy3(targetPos, lookAt);
         } else {
             CameraScript_LagTargetPoint(ePlayerID, lookAt, position, targetPos, link, settings, timeStep,
                                         gpCamTuning->fBallLagAngle);
         }
-        CameraScript_KeepPointInView(ePlayerID, position, lookAt, gPlayers[ePlayerID].ball.vPos, settings,
+        CameraScript_KeepPointInView(ePlayerID, position, lookAt, gPlayers[ePlayerID].ball.location, settings,
                                      gpCamTuning->fBallLagAngle);
         break;
     case CAMPOINT_BALL_EXACT:
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, lookAt);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.location, lookAt);
         break;
     case CAMPOINT_BALL_GROUND:
         if (CameraScript_SnapToScript(settings, link)) {
-            vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, lookAt);
-            lookAt[1] -= gPlayers[ePlayerID].ball.fHeight;
+            vec4flt_Copy3(gPlayers[ePlayerID].ball.location, lookAt);
+            lookAt[1] -= gPlayers[ePlayerID].ball.altitude;
             CameraScript_OffsetLookVector(lookAt, position, link->fLookUpOffset, link->fLookSideOffset);
         } else if (GameEffects_BallUpdatesThisFrame(ePlayerID) != 0) {
-            vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, ballPosition);
-            ballPosition[1] -= gPlayers[ePlayerID].ball.fHeight;
+            vec4flt_Copy3(gPlayers[ePlayerID].ball.location, ballPosition);
+            ballPosition[1] -= gPlayers[ePlayerID].ball.altitude;
             CameraScript_OffsetLookVector(ballPosition, position, link->fLookUpOffset, link->fLookSideOffset);
             heightDiff = ballPosition[1] - lookAt[1];
             heightDiff *= gpCamTuning->fGroundLookHeightShare;
@@ -1731,11 +1731,11 @@ static void CameraScript_LagBallFlight(int ePlayerID, f32* lookAt, f32* position
             lookDiff[1] = easeScale * lookDiff[1];
         }
         if (gPlayers[ePlayerID].ball.bHitTopArc) {
-            if (gPlayers[ePlayerID].ball.fHeight <= 0.15f) {
+            if (gPlayers[ePlayerID].ball.altitude <= 0.15f) {
                 lookDiff[1] *= gpCamTuning->fBallLagLowShare;
-            } else if (!(gPlayers[ePlayerID].ball.fHeight > 10.0f)) {
+            } else if (!(gPlayers[ePlayerID].ball.altitude > 10.0f)) {
                 lookDiff[1] *= (1.0f - gpCamTuning->fBallLagLowShare)
-                        * ((gPlayers[ePlayerID].ball.fHeight - 0.15f) / 10.0f)
+                        * ((gPlayers[ePlayerID].ball.altitude - 0.15f) / 10.0f)
                             + gpCamTuning->fBallLagLowShare;
             }
         }
@@ -1747,7 +1747,7 @@ static void CameraScript_LagBallFlight(int ePlayerID, f32* lookAt, f32* position
         CameraScript_KeepPointInView(ePlayerID, position, lookAt, ballPosition, settings,
                                      gpCamTuning->fBallLagAngle);
     } else {
-        CameraScript_KeepPointInView(ePlayerID, position, lookAt, gPlayers[ePlayerID].ball.vPos, settings,
+        CameraScript_KeepPointInView(ePlayerID, position, lookAt, gPlayers[ePlayerID].ball.location, settings,
                                      gpCamTuning->fBallLagAngle);
     }
 }
@@ -1902,7 +1902,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int eP
     f32 targetPos[4];
     const TGD_MaterialInfo* pSurfaceInfo;
     TGD_ObjectInstanceInfo* pSurfaceObject;
-    Ball* bestBall;
+    PhysicsBall_t* bestBall;
     TGD_TerrainInfo* pTerrainGameData;
     f32 fGoUpAmount;
     f32 startToEndDist;
@@ -1912,10 +1912,10 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int eP
 
     vec4flt_Copy3(gPlayers[ePlayerID].bouncePos, targetPos);
     if (gSession.nSplitScreen == 0
-        && (gPlayers[ePlayerID].estimatedBall.nState == PHYSICS_BALLSTATE_BallDead_e
-            || gPlayers[ePlayerID].estimatedBall.nState == PHYSICS_BALLSTATE_BallWaiting_e
-            || gPlayers[ePlayerID].estimatedBall.nState == PHYSICS_BALLSTATE_BallOutOfBounds_e)) {
-        vec4flt_Copy3(gPlayers[ePlayerID].estimatedBall.vPos, settings->vLandingEstimate);
+        && (gPlayers[ePlayerID].estimatedBall.state == PHYSICS_BALLSTATE_BallDead_e
+            || gPlayers[ePlayerID].estimatedBall.state == PHYSICS_BALLSTATE_BallWaiting_e
+            || gPlayers[ePlayerID].estimatedBall.state == PHYSICS_BALLSTATE_BallOutOfBounds_e)) {
+        vec4flt_Copy3(gPlayers[ePlayerID].estimatedBall.location, settings->vLandingEstimate);
         return;
     }
     if (gPlayers[ePlayerID].club == CLUB_PUTTER_e) {
@@ -1929,25 +1929,25 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int eP
     } else {
         bestBall = &gPlayers[ePlayerID].ball;
     }
-    vec4flt_Copy3(bestBall->vPos, ballEstimate);
-    if (bestBall->nState == PHYSICS_BALLSTATE_BallFlying_e) {
-        vec4flt_Copy3(bestBall->vVel, ballVel);
+    vec4flt_Copy3(bestBall->location, ballEstimate);
+    if (bestBall->state == PHYSICS_BALLSTATE_BallFlying_e) {
+        vec4flt_Copy3(bestBall->linearVelocity, ballVel);
         if (0.0f != ballVel[0] || 0.0f != ballVel[1] || 0.0f != ballVel[2]) {
             if (ballVel[1] >= 0.0f) {
-                fGoUpAmount = bestBall->vVel[1] / BALL_GRAVITY;
+                fGoUpAmount = bestBall->linearVelocity[1] / BALL_GRAVITY;
                 LLMath_Normalize3(ballVel, estimatedLand);
                 Vec3_Scale(fGoUpAmount, estimatedLand, ballUp);
                 LLMath_Add3(ballEstimate, ballUp, ballEstimate);
                 ballVel[1] = 0.0f;
             }
-            ballVel[1] -= powf(bestBall->fHeight, 0.7f) / 1.4f;
+            ballVel[1] -= powf(bestBall->altitude, 0.7f) / 1.4f;
             LLMath_Normalize3(ballVel, ballVel);
             Vec3_Scale(200.0f, ballVel, ballVel);
             LLMath_Add3(ballEstimate, ballVel, estimatedLand);
             pTerrainGameData = Ter_GetTGD();
             if (Ter_CheckForGroundCollision(pTerrainGameData, ballEstimate, estimatedLand, estimatedCollision,
                                             surfaceNormal, &pSurfaceInfo, &pSurfaceObject)) {
-                LLMath_Subtract3(estimatedCollision, bestBall->vStart, startToEnd);
+                LLMath_Subtract3(estimatedCollision, bestBall->initialShotPosition, startToEnd);
                 startToEndDist = Math_Sqrt(LLMath_LengthSquared3(startToEnd));
                 estimatedShotDist = EXPERT_PlrClubDistance(ePlayerID, gPlayers[ePlayerID].type,
                                                            gPlayers[ePlayerID].club);
@@ -1956,7 +1956,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int eP
                 if (estimatedShotDist < startToEndDist - 50.0f) {
                     LLMath_Normalize3(startToEnd, startToEnd);
                     Vec3_Scale(estimatedShotDist, startToEnd, startToEnd);
-                    LLMath_Add3(bestBall->vStart, startToEnd, startToEnd);
+                    LLMath_Add3(bestBall->initialShotPosition, startToEnd, startToEnd);
                     endHeight = CamScript_GuessBestPlayableHeight(startToEnd, NULL);
                     if (!(endHeight < TER_MIN_GROUND_HEIGHT)) {
                         startToEnd[1] = endHeight;
@@ -1970,7 +1970,7 @@ void CameraScript_UpdateLandingEstimate(CameraScriptSettings_t* settings, int eP
             }
         }
     } else {
-        vec4flt_Copy3(bestBall->vVel, estimatedLand);
+        vec4flt_Copy3(bestBall->linearVelocity, estimatedLand);
         frictionAmount = 5.0f * Physics_GetLiePowerPercentage(&gPlayers[ePlayerID].ball);
         Vec3_Scale(frictionAmount, estimatedLand, estimatedLand);
         LLMath_Add3(ballEstimate, estimatedLand, estimatedLand);
@@ -2029,10 +2029,10 @@ static void CameraScript_GoToNewScript(CameraScriptSettings_t* settings, CameraC
     vec4flt_Copy3(settings->vNextCamPos, settings->vCamPos);
     vec4flt_Copy3(settings->vNextLookAt, settings->vLookAt);
     if (settings->pShot->nFromPoint == CAMPOINT_FAIRWAY_CAM && settings->bBlendPending == 0) {
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vCamPos);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.location, settings->vCamPos);
     }
     if (settings->pNextShot != NULL && settings->pShot->nToPoint == CAMPOINT_FAIRWAY_CAM) {
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vNextCamPos);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.location, settings->vNextCamPos);
     }
     if (settings->bBlendPending == 0) {
         CameraScript_UpdateLandingEstimate(settings, ePlayerID);
@@ -2154,7 +2154,7 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* settings, CameraChai
                 vec4flt_Copy3(cameraOrigin, settings->vNextCamPos);
             }
         } else if (newLink->nFromPoint == CAMPOINT_FAIRWAY_CAM) {
-            vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vNextCamPos);
+            vec4flt_Copy3(gPlayers[ePlayerID].ball.location, settings->vNextCamPos);
         } else {
             vec4flt_Copy3(cameraOrigin, settings->vNextCamPos);
         }
@@ -2179,10 +2179,10 @@ void CameraScript_InterpToNewScript(CameraScriptSettings_t* settings, CameraChai
             interpTime = newLink->pNext->fInterpTime;
         }
         if (newLink->nFromPoint == CAMPOINT_FAIRWAY_CAM) {
-            vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vCamPos);
+            vec4flt_Copy3(gPlayers[ePlayerID].ball.location, settings->vCamPos);
         }
         if (settings->pNextShot != NULL && settings->pShot->nToPoint == CAMPOINT_FAIRWAY_CAM) {
-            vec4flt_Copy3(gPlayers[ePlayerID].ball.vPos, settings->vNextCamPos);
+            vec4flt_Copy3(gPlayers[ePlayerID].ball.location, settings->vNextCamPos);
         }
         settings->fCamTime = 0.0f;
         settings->nInterpType = interpType;
@@ -2444,8 +2444,8 @@ static void CamScript_CheckOutOfBounds(CameraScriptSettings_t* settings, f32* ca
     if (!quickCut && (snapToScript || settings->fScriptTime > 0.5f)) {
         network = PlaceBall_GetPlaceBallNetwork();
         if (network != NULL && wn_PnPoly(cameraOrigin, network, network->nNumNodes) == 0) {
-            LLMath_Add3(gPlayers[ePlayerID].ball.vVel, gPlayers[ePlayerID].ball.vPos, endPoint);
-            if (!Network_RayNetworkDoesIntersect(gPlayers[ePlayerID].ball.vPos, endPoint, network,
+            LLMath_Add3(gPlayers[ePlayerID].ball.linearVelocity, gPlayers[ePlayerID].ball.location, endPoint);
+            if (!Network_RayNetworkDoesIntersect(gPlayers[ePlayerID].ball.location, endPoint, network,
                                                  network->nNumNodes)) {
                 CamScript_PutBackOnFairway(settings, cameraOrigin, lookAt, ePlayerID, linkStorage, origPos);
             }
@@ -2488,12 +2488,12 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* came
 
     if (pTerrainGameData == NULL) return;
     currentCup = Game_CurrentPinSet();
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, origCamPos, camLookDir);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, origCamPos, camLookDir);
     camLookDir[1] = 0.0f;
     if (0.0f != camLookDir[0] || 0.0f != camLookDir[1] || 0.0f != camLookDir[2]) {
         LLMath_Normalize3(camLookDir, camLookDir);
     }
-    CamScript_GetNearestAIPoint(gPlayers[ePlayerID].ball.vPos, ballCamLocation);
+    CamScript_GetNearestAIPoint(gPlayers[ePlayerID].ball.location, ballCamLocation);
     CamScript_GetNearestAIPoint(gPlayers[ePlayerID].targetPos, targetCamLocation);
     pPin = &pTerrainGameData->pin[currentCup].x;
     LLMath_Subtract3(pPin, gPlayers[ePlayerID].Pos, pinCamLocation);
@@ -2504,13 +2504,13 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* came
     Vec3_Scale(3.0f, pinCamLocation, pinCamLocation);
     LLMath_Add3(pPin, pinCamLocation, pinCamLocation);
 
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, ballCamLocation, camToBall);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, ballCamLocation, camToBall);
     camToBall[1] = 0.0f;
     ballCamDist = Math_Sqrt(LLMath_LengthSquared3(camToBall));
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, targetCamLocation, camToBall);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, targetCamLocation, camToBall);
     camToBall[1] = 0.0f;
     targetCamDist = Math_Sqrt(LLMath_LengthSquared3(camToBall));
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, pinCamLocation, camToBall);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, pinCamLocation, camToBall);
     camToBall[1] = 0.0f;
     pinCamDist = Math_Sqrt(LLMath_LengthSquared3(camToBall));
     // the three spots in order of their distance from the ball
@@ -2544,7 +2544,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* came
     }
 
     vec4flt_Copy3(firstChoiceCamPos, newCamLocation);
-    LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, newCamLocation, newCamLookDir);
+    LLMath_Subtract3(gPlayers[ePlayerID].ball.location, newCamLocation, newCamLookDir);
     newCamLookDir[1] = 0.0f;
     if (0.0f != newCamLookDir[0] || 0.0f != newCamLookDir[1] || 0.0f != newCamLookDir[2]) {
         LLMath_Normalize3(newCamLookDir, newCamLookDir);
@@ -2554,7 +2554,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* came
     }
     if (!goodSpotFound) {
         vec4flt_Copy3(secondChoiceCamPos, newCamLocation);
-        LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, newCamLocation, newCamLookDir);
+        LLMath_Subtract3(gPlayers[ePlayerID].ball.location, newCamLocation, newCamLookDir);
         newCamLookDir[1] = 0.0f;
         if (0.0f != newCamLookDir[0] || 0.0f != newCamLookDir[1] || 0.0f != newCamLookDir[2]) {
             LLMath_Normalize3(newCamLookDir, newCamLookDir);
@@ -2565,7 +2565,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* came
     }
     if (!goodSpotFound) {
         vec4flt_Copy3(thirdChoiceCamPos, newCamLocation);
-        LLMath_Subtract3(gPlayers[ePlayerID].ball.vPos, newCamLocation, newCamLookDir);
+        LLMath_Subtract3(gPlayers[ePlayerID].ball.location, newCamLocation, newCamLookDir);
         newCamLookDir[1] = 0.0f;
         if (0.0f != newCamLookDir[0] || 0.0f != newCamLookDir[1] || 0.0f != newCamLookDir[2]) {
             LLMath_Normalize3(newCamLookDir, newCamLookDir);
@@ -2583,7 +2583,7 @@ void CamScript_GetCameraOnFairwayPos(CameraScriptSettings_t* settings, f32* came
     LLMath_Subtract3(pPin, newCamLocation, pinCamLocation);
     pinCamLocation[1] = 0.0f;
     if ((f32)Math_Sqrt(LLMath_LengthSquared3(pinCamLocation)) < 2.0f) {
-        LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.vPos, ballCamLocation);
+        LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.location, ballCamLocation);
         ballCamLocation[1] = 0.0f;
         if (0.0f != ballCamLocation[0] || 0.0f != ballCamLocation[1] || 0.0f != ballCamLocation[2]) {
             LLMath_Normalize3(ballCamLocation, ballCamLocation);
@@ -2694,11 +2694,11 @@ static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* settings, f32* ca
     }
     if (settings->fCamTime > gpCamTuning->fFairwayCamMinTime) {
         oldFOV = settings->pShot->fFovStart;
-        CamScript_GetNearestAIPoint(gPlayers[ePlayerID].ball.vPos, newCamLocation);
+        CamScript_GetNearestAIPoint(gPlayers[ePlayerID].ball.location, newCamLocation);
         LLMath_Subtract3(cameraOrigin, newCamLocation, origToNew);
         origToNew[1] = 0.0f;
         camDist = Math_Sqrt(LLMath_LengthSquared3(origToNew));
-        LLMath_Subtract3(cameraOrigin, gPlayers[ePlayerID].ball.vPos, ballToCam);
+        LLMath_Subtract3(cameraOrigin, gPlayers[ePlayerID].ball.location, ballToCam);
         ballToCam[1] = 0.0f;
         if (0.0f != ballToCam[0] || 0.0f != ballToCam[1] || 0.0f != ballToCam[2]) {
             LLMath_Normalize3(ballToCam, ballToCamNormalized);
@@ -2707,7 +2707,7 @@ static void CamScript_UpdateFairwayCam(CameraScriptSettings_t* settings, f32* ca
             ballToCamNormalized[1] = 0.0f;
             ballToCamNormalized[2] = 0.0f;
         }
-        vec4flt_Copy3(gPlayers[ePlayerID].ball.vVel, ballVelocityNormalized);
+        vec4flt_Copy3(gPlayers[ePlayerID].ball.linearVelocity, ballVelocityNormalized);
         ballVelocityNormalized[1] = 0.0f;
         if (0.0f != ballVelocityNormalized[0] || 0.0f != ballVelocityNormalized[1]
             || 0.0f != ballVelocityNormalized[2]) {
@@ -3007,8 +3007,9 @@ f32 CamScript_EstimateBallFlightPercent(int ePlayerID, CameraScriptSettings_t* s
     f32 estimatedTotalDist;
     f32 estimatedDistanceLeft;
 
-    LLMath_Subtract3(settings->vLandingEstimate, gPlayers[ePlayerID].ball.vStart, ballStartToEstimatedLand);
-    LLMath_Subtract3(settings->vLandingEstimate, gPlayers[ePlayerID].ball.vPos, ballToEstimatedLand);
+    LLMath_Subtract3(settings->vLandingEstimate, gPlayers[ePlayerID].ball.initialShotPosition,
+                     ballStartToEstimatedLand);
+    LLMath_Subtract3(settings->vLandingEstimate, gPlayers[ePlayerID].ball.location, ballToEstimatedLand);
     estimatedTotalDist = Math_Sqrt(LLMath_LengthSquared3(ballStartToEstimatedLand));
     estimatedDistanceLeft = Math_Sqrt(LLMath_LengthSquared3(ballToEstimatedLand));
     if (estimatedTotalDist > 0.0f) {
@@ -3030,8 +3031,8 @@ f32 CamScript_GetBallToPinPercent(int ePlayerID, CameraScriptSettings_t* setting
 
     if (pTerrainGameData == NULL) return 0.0f;
     pPin = &pTerrainGameData->pin[Game_CurrentPinSet()].x;
-    LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.vStart, ballStartToPin);
-    LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.vPos, ballToPin);
+    LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.initialShotPosition, ballStartToPin);
+    LLMath_Subtract3(pPin, gPlayers[ePlayerID].ball.location, ballToPin);
     ballStartToPin[1] = 0.0f;
     ballToPin[1] = 0.0f;
     totalDist = Math_Sqrt(LLMath_LengthSquared3(ballStartToPin));
@@ -3083,11 +3084,12 @@ u8 CamScript_SkipLookBackCam(CameraScriptSettings_t* pSettings, CameraChainLink*
     if (PLR_IsAIPlayer(ePlayerID)) return 1;
     if (pSettings->pShot != NULL && !CamScript_DoesScriptTrackBall(pSettings->pShot)) return 1;
     if (GameEffects_IsDoubleTimeOn()) return 1;
-    if (gPlayers[ePlayerID].ball.fHeight < 5.0f && gPlayers[ePlayerID].ball.vVel[1] < 0.0f) return 1;
+    if (gPlayers[ePlayerID].ball.altitude < 5.0f
+        && gPlayers[ePlayerID].ball.linearVelocity[1] < 0.0f) return 1;
     if (gPlayers[ePlayerID].ball.bLanded) return 1;
-    if (gPlayers[ePlayerID].ball.nCollideCount > 0) return 1;
+    if (gPlayers[ePlayerID].ball.collideCount > 0) return 1;
     if (GameAnalysis_GetCurrentDistanceToPin(ePlayerID) < 40.0f) return 1;
-    if (gPlayers[ePlayerID].ball.nLie == LIE_TEE_e) {
+    if (gPlayers[ePlayerID].ball.lie == LIE_TEE_e) {
         if (GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 4
             && GM_GetHoleIndexPar(Game_GetCurHoleNum()) != 5) {
             return 1;

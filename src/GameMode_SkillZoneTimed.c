@@ -138,10 +138,10 @@ static s32 GameModeSkillZoneTimed_GetHonors(int ignore) {
 static void GameModeSkillZoneTimed_EndGolferTurn(int PlayerID) {
     PlayNow_SendMessage18(PlayerID);
     if (gReplayData.bShotSaved) {
-        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[PlayerID].ball, &gReplayData.player.ball, sizeof(PhysicsBall_t));
     } else {
         Physics_InitBall(&gPlayers[PlayerID].ball,
-                    &gPlayers[PlayerID].ball.pCourse->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
+                    &gPlayers[PlayerID].ball.pTerrainData->tee[gSession.nTeeSet[PlayerID]].x, PlayerID);
     }
     gPlayers[PlayerID].ballsHit++;
     if (gPlayers[PlayerID].shotmultiplier > 1) {
@@ -162,11 +162,11 @@ static void GameModeSkillZoneTimed_CheckShotAwards(int PlayerID) {
     f32 distance;
     f32 alreadyHitBonus;
     s32 nShotMultiplier;
-    Ball* pBall;
+    PhysicsBall_t* pBall;
     long i;
     s32 nEarlierHits;
     commentID = -1;
-    collisionSurfaceID = gPlayers[PlayerID].ball.nSurface;
+    collisionSurfaceID = gPlayers[PlayerID].ball.surfaceID;
     GameModeSkillZoneTimed_GetIDScore(collisionSurfaceID, &gTimedShotPoints, &gTimedShotSeconds, &multiplier);
     alreadyHitBonus = 1.0f;
     timeAwarded = 0;
@@ -526,7 +526,7 @@ void GameModeSkillZoneTimed_TimerOut(void) {
         (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_ZOOM ||
         (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_ELEVATOR ||
         (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_SWING) {
-        gPlayers[gCurrentPlayer].ball.nLie = LIE_INCUP_e;
+        gPlayers[gCurrentPlayer].ball.lie = LIE_INCUP_e;
         gPlayers[gCurrentPlayer].nSGFlags |= PLAYER_SG_TIME_OUT;
         GameModeSkillZoneTimed_SetHudClock(0);
         PlayNow_SendMessage18(gCurrentPlayer);

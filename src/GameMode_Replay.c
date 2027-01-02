@@ -81,7 +81,7 @@ static void GameModeReplay_StartGamePreData(void) {
 // The next turn (pfnSetupNextGolfer): player 0 is put back as they were before the saved shot and
 // goes to the pre-shot state, with the saved random seed.
 static void GameModeReplay_SetupNextGolfer(void) {
-    Ball tempBall;
+    PhysicsBall_t tempBall;
     f32 saveForwardSPin;
     f32 saveSideSpin;
     u32 saveRandomSeed;
@@ -110,11 +110,11 @@ static void GameModeReplay_SetupNextGolfer(void) {
     gPlayers[0].strokes[GM_GetCurrentHoleIndex()] = gReplayData.nStrokes;
     gPlayers[0].targetDistance = gReplayData.player.targetDistance;
     gPlayers[0].bounceDistance = gReplayData.player.bounceDistance;
-    Mem_cpy(&gPlayers[0].ball, &gReplayData.player.ball, sizeof(Ball));
-    Physics_InitBall(&tempBall, gReplayData.player.ball.vPos, 0);
-    gPlayers[0].ball.pCourse = tempBall.pCourse;
-    gPlayers[0].ball.nPlayer = 0;
-    Physics_DropBall(&tempBall, gReplayData.player.ball.vPos);
+    Mem_cpy(&gPlayers[0].ball, &gReplayData.player.ball, sizeof(PhysicsBall_t));
+    Physics_InitBall(&tempBall, gReplayData.player.ball.location, 0);
+    gPlayers[0].ball.pTerrainData = tempBall.pTerrainData;
+    gPlayers[0].ball.playerID = 0;
+    Physics_DropBall(&tempBall, gReplayData.player.ball.location);
     Character_SelectGameClub(gPlayers[0].pCharacterAnim, gPlayers[0].club);
     Character_SelectGameShotType(gPlayers[0].pCharacterAnim, gPlayers[0].type);
     gPlayers[0].swing.bUIInit = 0;

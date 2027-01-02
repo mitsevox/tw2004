@@ -280,7 +280,7 @@ void GUI_PauseMenuClosed(void) {
             }
             gbEndOfHolePending = 0;
             for (j = 0; j < gNumPlayersSetUp; j++) {
-                gPlayers[j].ball.nLie = LIE_TEE_e;
+                gPlayers[j].ball.lie = LIE_TEE_e;
             }
             Gaud_StopComment();
         }

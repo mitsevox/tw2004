@@ -135,9 +135,9 @@ static s32 GameModeStableford_GetHonors(int ignore) {
     farthestDist = 0.0f;
     furthest = PLAYER_NONE;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (i != ignore && PLAYER(i)->ball.nLie != LIE_GREEN_e && !GameModeStableford_PlayerDoneHole(i)) {
-            x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-            y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+        if (i != ignore && PLAYER(i)->ball.lie != LIE_GREEN_e && !GameModeStableford_PlayerDoneHole(i)) {
+            x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+            y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
             dist = Math_Sqrt(x * x + y * y);
             if (dist > farthestDist) {
                 farthestDist = dist;
@@ -150,8 +150,8 @@ static s32 GameModeStableford_GetHonors(int ignore) {
         furthest = PLAYER_NONE;
         for (i = 0; i < gNumPlayersSetUp; i++) {
             if (i != ignore && !GameModeStableford_PlayerDoneHole(i)) {
-                x = PLAYER(i)->ball.vPos[0] - pTerrainGameData->pin[nPinSet].x;
-                y = PLAYER(i)->ball.vPos[2] - pTerrainGameData->pin[nPinSet].z;
+                x = PLAYER(i)->ball.location[0] - pTerrainGameData->pin[nPinSet].x;
+                y = PLAYER(i)->ball.location[2] - pTerrainGameData->pin[nPinSet].z;
                 dist = Math_Sqrt(x * x + y * y);
                 if (dist > farthestDist) {
                     farthestDist = dist;

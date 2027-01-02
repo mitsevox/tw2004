@@ -190,11 +190,11 @@ void HoleContest_PlayerTookShot(int nPlayer) {
     }
     if (HoleContest_IsClosestToPinHole()) {
         if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 &&
-            gPlayers[nPlayer].ball.nLie == LIE_GREEN_e && !gPlayers[nPlayer].usedMulliganThisHole) {
+            gPlayers[nPlayer].ball.lie == LIE_GREEN_e && !gPlayers[nPlayer].usedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = 3.0f * GameAnalysis_GetCurrentDistanceToPin(nPlayer);
         }
         if (gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()] == 1 &&
-            gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && !gPlayers[nPlayer].usedMulliganThisHole) {
+            gPlayers[nPlayer].ball.lie == LIE_INCUP_e && !gPlayers[nPlayer].usedMulliganThisHole) {
             gHoleContestPlayerResult[nPlayer] = 0.0f;
         }
         HoleContest_RankResults();
@@ -395,7 +395,7 @@ void HoleContest_PayWinner(void) {
 // Goes by where the winner's ball is now. A ball in the hole by a gimme counts as near the pin.
 s32 HoleContest_GetWinnerShotKind(void) {
     if (gbHoleContestWon) {
-        if (gPlayers[gHoleContestWinner].ball.nLie == LIE_INCUP_e
+        if (gPlayers[gHoleContestWinner].ball.lie == LIE_INCUP_e
             && !gPlayers[gHoleContestWinner].tapInCheat) {
             return HOLECONTEST_SHOT_HOLED;
         }

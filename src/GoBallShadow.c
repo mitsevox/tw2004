@@ -37,14 +37,14 @@ f32 gBallShadowOffset = 0.01f;          // how far the shadow is moved away from
 // Draws a player's ball shadow: a quad 0.14 across, 0.005 above the ground under the ball, moved
 // 0.01 along the ground away from the light (gSession.vSunPos); nothing where
 // there is no ground.
-void BS_vRender(Ball* pBall, int iPlayer_p) {
+void BS_vRender(PhysicsBall_t* pBall, int iPlayer_p) {
     u16 aIndices[4] = {0, 1, 2, 3};
     f32 vAwayFromLight[4];
     DynRenderFill fill;
     f32 fGround;
     int i;
 
-    fGround = Ter_GetSupportingWorldHeight(Ter_GetTGD(), pBall->vPos);
+    fGround = Ter_GetSupportingWorldHeight(Ter_GetTGD(), pBall->location);
     if (TER_NO_GROUND != fGround) {
         RenderState_SetBankTexture(gpBallShadowBank, gpBallShadowTex);
         DS_vEnableZBufferUpdate(0);
@@ -55,24 +55,24 @@ void BS_vRender(Ball* pBall, int iPlayer_p) {
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();
-        vAwayFromLight[0] = pBall->vPos[0] - gSession.vSunPos[0];
+        vAwayFromLight[0] = pBall->location[0] - gSession.vSunPos[0];
         vAwayFromLight[1] = 0.0f;
-        vAwayFromLight[2] = pBall->vPos[2] - gSession.vSunPos[2];
+        vAwayFromLight[2] = pBall->location[2] - gSession.vSunPos[2];
         vAwayFromLight[3] = 1.0f;
         LLMath_Normalize3(vAwayFromLight, vAwayFromLight);
         Vec3_Scale(gBallShadowOffset, vAwayFromLight, vAwayFromLight);
-        gBallShadowVerts[0] = vAwayFromLight[0] + (pBall->vPos[0] - gBallShadowHalfSize);
+        gBallShadowVerts[0] = vAwayFromLight[0] + (pBall->location[0] - gBallShadowHalfSize);
         gBallShadowVerts[1] = 0.005f + fGround;
-        gBallShadowVerts[2] = vAwayFromLight[2] + (pBall->vPos[2] - gBallShadowHalfSize);
-        gBallShadowVerts[3] = vAwayFromLight[0] + (pBall->vPos[0] - gBallShadowHalfSize);
+        gBallShadowVerts[2] = vAwayFromLight[2] + (pBall->location[2] - gBallShadowHalfSize);
+        gBallShadowVerts[3] = vAwayFromLight[0] + (pBall->location[0] - gBallShadowHalfSize);
         gBallShadowVerts[4] = 0.005f + fGround;
-        gBallShadowVerts[5] = vAwayFromLight[2] + (pBall->vPos[2] + gBallShadowHalfSize);
-        gBallShadowVerts[6] = vAwayFromLight[0] + (pBall->vPos[0] + gBallShadowHalfSize);
+        gBallShadowVerts[5] = vAwayFromLight[2] + (pBall->location[2] + gBallShadowHalfSize);
+        gBallShadowVerts[6] = vAwayFromLight[0] + (pBall->location[0] + gBallShadowHalfSize);
         gBallShadowVerts[7] = 0.005f + fGround;
-        gBallShadowVerts[8] = vAwayFromLight[2] + (pBall->vPos[2] - gBallShadowHalfSize);
-        gBallShadowVerts[9] = vAwayFromLight[0] + (pBall->vPos[0] + gBallShadowHalfSize);
+        gBallShadowVerts[8] = vAwayFromLight[2] + (pBall->location[2] - gBallShadowHalfSize);
+        gBallShadowVerts[9] = vAwayFromLight[0] + (pBall->location[0] + gBallShadowHalfSize);
         gBallShadowVerts[10] = 0.005f + fGround;
-        gBallShadowVerts[11] = vAwayFromLight[2] + (pBall->vPos[2] + gBallShadowHalfSize);
+        gBallShadowVerts[11] = vAwayFromLight[2] + (pBall->location[2] + gBallShadowHalfSize);
         for (i = 0; gBallShadowNumVerts > i; i++) {
             gBallShadowVertColors[i][0] = 0x80;
             gBallShadowVertColors[i][1] = 0x80;

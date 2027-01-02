@@ -2555,7 +2555,7 @@ void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK) {
 
 // The position of a player's ball.
 static inline f32* Player_GetBallPos(int nPlayer) {
-    return gPlayers[nPlayer].ball.vPos;
+    return gPlayers[nPlayer].ball.location;
 }
 
 // Puts the golfer at its player's ball, facing the target (level), and resets its root bone's pose
@@ -2647,7 +2647,7 @@ static void Character_SetupForShot(Character* pChar) {
         fY = pChar->pModel->pBones[0].vLocalPos[1] - fY;
         SKEL_TranslateIKChainY(pChar->pModel, &pChar->pModel->pIKSkeleton->pChains[0], fY);
         SKEL_TranslateIKChainY(pChar->pModel, &pChar->pModel->pIKSkeleton->pChains[1], fY);
-        Char_Vec4Add(gPlayers[pChar->nPlayer].ball.vPos, vOffsetX, vPos);
+        Char_Vec4Add(gPlayers[pChar->nPlayer].ball.location, vOffsetX, vPos);
         Char_Vec4Add(vPos, vOffsetZ, vPos);
         vPos[1] += gClubStanceOffsets[pChar->nClubClass][1];
         SKEL_InitIKSkeleton(pChar, vPos, bResetPos);

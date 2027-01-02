@@ -491,11 +491,11 @@ void CharacterState_UpdateSKAState(Character* pCharacter) {
     switch (pCharacter->nTargetState) {
     case CHARANIM_PRESHOT:
         stateID = IGSKA_PRESHOT;
-        if (gPlayers[pCharacter->nPlayer].ball.nLie == LIE_TEE_e &&
+        if (gPlayers[pCharacter->nPlayer].ball.lie == LIE_TEE_e &&
             gSession.options.aOptionFlags[OPTION_NO_WINDY_TEE_PRESHOT] == 0 &&
             gSession.options.nWind >= WIND_LIGHT && pCharacter->nSlot == ANIM_SLOT_MALE) {
             stateID = IGSKA_TEE_PRESHOT;
-        } else if (gPlayers[pCharacter->nPlayer].ball.nLie == LIE_TEE_e &&
+        } else if (gPlayers[pCharacter->nPlayer].ball.lie == LIE_TEE_e &&
                    gPlayers[pCharacter->nPlayer].club >= CLUB_DRIVER1_e &&
                    gPlayers[pCharacter->nPlayer].club <= CLUB_DRIVER6_e &&
                    Misc_RandFunc(RANDOM_PRESENTATION) % 100 < 10 && pCharacter->nSlot == ANIM_SLOT_MALE) {
@@ -641,7 +641,7 @@ void CharacterState_UpdateSKAState(Character* pCharacter) {
     case CHARANIM_WATCH_BALL:
         // its clips are kept by where the ball lies, not by the shot: key 6 on the tee, 0 elsewhere
         oldShotType = pCharacter->nClipKey;
-        if (gPlayers[pCharacter->nPlayer].ball.nLie == LIE_TEE_e) {
+        if (gPlayers[pCharacter->nPlayer].ball.lie == LIE_TEE_e) {
             pCharacter->nClipKey = 6;
         } else {
             pCharacter->nClipKey = 0;

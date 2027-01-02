@@ -160,7 +160,7 @@ static void EVENT_NextClub(int PlayerID, EVENTID_e eventID, void* position_p, in
         gPlayers[PlayerID].club = CLUB_PUTTER_e;
     }
     if (gPlayers[PlayerID].club == CLUB_PUTTER_e) {
-        if (gPlayers[PlayerID].ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
+        if (gPlayers[PlayerID].ball.lie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
             gPlayers[PlayerID].type = SHOT_TYPE_PUTT_e;
         } else {
             gPlayers[PlayerID].club = saveClub;
@@ -205,7 +205,7 @@ static void EVENT_PrevClub(int PlayerID, EVENTID_e eventID, void* position_p, in
         gPlayers[PlayerID].club = CLUB_PUTTER_e;
     }
     if (gPlayers[PlayerID].club == CLUB_PUTTER_e) {
-        if (gPlayers[PlayerID].ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
+        if (gPlayers[PlayerID].ball.lie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
             gPlayers[PlayerID].type = SHOT_TYPE_PUTT_e;
         } else {
             gPlayers[PlayerID].club = saveClub;
@@ -444,8 +444,8 @@ static void EVENT_EstimatedBallFirstBounce(int PlayerID, EVENTID_e eventID, void
 // The ball hits a dynamic object, such as a bonus object of the target games. value is not tested, so a
 // simulated ball's hit counts too, as another one on the object the player's own ball last hit.
 static void EVENT_CollisionActor(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
-    if (gPlayers[PlayerID].ball.pHitActor != NULL) {
-        gpGame->pfnCollisionActor(PlayerID, gPlayers[PlayerID].ball.pHitActor->nActorId);
+    if (gPlayers[PlayerID].ball.pLastCollisionActor != NULL) {
+        gpGame->pfnCollisionActor(PlayerID, gPlayers[PlayerID].ball.pLastCollisionActor->nActorId);
         Gaud_BallHitMetalTarget(PlayerID);
     }
 }
@@ -586,7 +586,7 @@ static void EVENT_SpecialSwingEnded(int PlayerID, EVENTID_e eventID, void* posit
 // is in the cup.
 static void EVENT_BallPredictionDone(int PlayerID, EVENTID_e eventID, void* position_p, int value) {
     SitDev_QueueEvent(PlayerID, 2, SITDEV_EVENT_BALL_PREDICTION_DONE);
-    if (gPlayers[PlayerID].estimatedBall.nLie == LIE_INCUP_e) {
+    if (gPlayers[PlayerID].estimatedBall.lie == LIE_INCUP_e) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[PlayerID].viewControllerID[0]),
                                    CAMEVENT_PREDICTED_IN_HOLE, PlayerID);
     }
@@ -769,9 +769,9 @@ static void Collision(int PlayerID, EVENTID_e eventID, void* position_p, int val
         Gaud_BallBounce(PlayerID);
         PsBallFx_BallCollision(position_p, PlayerID);
         Emotion_PostBallEvent(PlayerID, BALLEMOTIONEVENT_COLLISION);
-        if (eventID == kEventID_CollisionObject && gPlayers[PlayerID].ball.pHitObject != NULL) {
-            Ter_UpdateObjectRenderStateForCollision(gPlayers[PlayerID].ball.pHitObject->nPatch,
-                        gPlayers[PlayerID].ball.pHitObject->nObjList);
+        if (eventID == kEventID_CollisionObject && gPlayers[PlayerID].ball.pLastCollisionObject != NULL) {
+            Ter_UpdateObjectRenderStateForCollision(gPlayers[PlayerID].ball.pLastCollisionObject->nPatch,
+                        gPlayers[PlayerID].ball.pLastCollisionObject->nObjList);
         }
         if (eventID == kEventID_CollisionPin) {
             gPlayers[PlayerID].hitFlag = 1;
@@ -821,7 +821,7 @@ static void NextShotType(int PlayerID) {
         pPlayer->savedShotType = pPlayer->type;
         break;
     case SHOT_TYPE_PITCH_e:
-        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
+        if (pPlayer->ball.lie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
             EXPERT_ResetTargetToTargetLocation(PlayerID);
             pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_CHIP_e;
@@ -834,7 +834,7 @@ static void NextShotType(int PlayerID) {
         }
         break;
     case SHOT_TYPE_FLOP_e:
-        if (pPlayer->ball.nLie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
+        if (pPlayer->ball.lie == LIE_GREEN_e || EXPERT_IsPointOnGreen(PlayerID, 1.5f)) {
             EXPERT_ResetTargetToTargetLocation(PlayerID);
             pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_PUTT_e;
@@ -854,7 +854,7 @@ static void NextShotType(int PlayerID) {
         }
         break;
     case SHOT_TYPE_CHIP_e:
-        if (pPlayer->ball.nLie == LIE_GREEN_e) {
+        if (pPlayer->ball.lie == LIE_GREEN_e) {
             EXPERT_ResetTargetToTargetLocation(PlayerID);
             pPlayer->direction = EXPERT_Aim(PlayerID);
             pPlayer->type = SHOT_TYPE_PUTT_e;

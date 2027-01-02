@@ -428,10 +428,10 @@ typedef struct Player {
     f32  BProtation;            // 0xA88  radians (speed golf: the run's heading)
     f32  BProtationX;           // 0xA8C  speed golf: the C stick's y, -1..1, which tilts the run's camera
                                 //        (SpeedGolf_ReadSticks)
-    Ball ball;                  // 0xA90  the player's ball
+    PhysicsBall_t ball;         // 0xA90  the player's ball
     f32  ballRot[4];            // 0xB4C  a quaternion, identity at setup
-    Ball estimatedBall;         // 0xB5C  a copy of the ball: as it lay before the shot, then the look-ahead
-                                //        copy launched with it (STATEFUNC_SimulateInit)
+    PhysicsBall_t estimatedBall; // 0xB5C  a copy of the ball: as it lay before the shot, then the
+                                //        look-ahead copy launched with it (STATEFUNC_SimulateInit)
     Character* pCharacterAnim;  // 0xC18  the golfer on screen
     f32  timer;                 // 0xC1C  seconds a CPU has spent in state 2
     f32  delayTime;             // 0xC20  seconds in the swing state without a button or a swing; starts again

@@ -9,7 +9,7 @@
 #include "game/modes/pgatoursim.h"
 
 static u8    gbSitDevBallOverCupBevel;  // the cup's bevel has been under the watched ball this shot
-static Ball* gpSitDevBallThatWasHit;    // the watched ball, NULL for none
+static PhysicsBall_t* gpSitDevBallThatWasHit;    // the watched ball, NULL for none
 static u32   gSitDevBallHitTime;        // gSession.nFrameCount when it was struck
 
 s32 gbSitDevPredictedEmotionSet[NUM_PLAYER_SLOTS];  // per player: the scripts set the predicted
@@ -41,23 +41,23 @@ void SitDev_ClearCupBevelFlag(void) {
 // bevel is under the ball, even while it flies.
 void SitDev_ThrowBallHitDelayedEvent(void) {
     if (gpSitDevBallThatWasHit == NULL) return;
-    switch (gpSitDevBallThatWasHit->nState) {
+    switch (gpSitDevBallThatWasHit->state) {
     case PHYSICS_BALLSTATE_BallFlying_e:
     case PHYSICS_BALLSTATE_BallRollingAndSlipping_e:
     case PHYSICS_BALLSTATE_BallPureRolling_e:
         if (48.0f == (f32)(gSession.nFrameCount - gSitDevBallHitTime)) {
-            EVENT_Trigger(gpSitDevBallThatWasHit->nPlayer, kEventID_BallHitDelayed, NULL, -1);
+            EVENT_Trigger(gpSitDevBallThatWasHit->playerID, kEventID_BallHitDelayed, NULL, -1);
         }
         break;
     }
-    if (gpSitDevBallThatWasHit->nSurface == SURFACE_CUP_BEVEL && !gbSitDevBallOverCupBevel) {
-        SitDev_QueueEvent(gpSitDevBallThatWasHit->nPlayer, 0, SITDEV_EVENT_CUP_BEVEL);
+    if (gpSitDevBallThatWasHit->surfaceID == SURFACE_CUP_BEVEL && !gbSitDevBallOverCupBevel) {
+        SitDev_QueueEvent(gpSitDevBallThatWasHit->playerID, 0, SITDEV_EVENT_CUP_BEVEL);
         gbSitDevBallOverCupBevel = 1;
     }
 }
 
 // Starts watching a ball as it is struck.
-void SitDev_SetBallHitTime(Ball* pBall) {
+void SitDev_SetBallHitTime(PhysicsBall_t* pBall) {
     gpSitDevBallThatWasHit = pBall;
     gSitDevBallHitTime = gSession.nFrameCount;
 }

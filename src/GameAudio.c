@@ -31,7 +31,8 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { COURSE_WALLABY_CREEK, 18, 2 },
 };
 
-// The sound of the club hitting the ball: its variation set by Player.club, its variation by Ball.nLie.
+// The sound of the club hitting the ball: its variation set by Player.club, its variation by
+// PhysicsBall_t.lie.
 const u8 gClubHitSoundSets[CLUB_MAX_e] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
 };
@@ -137,7 +138,7 @@ static void FirstFrameInit(void) {
             Gaud_InitRainSound(Weather_GetRainStrength());
         }
         gFlagEmitter = Aud_EmiAdd(9, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_WORLD, NULL);
-        Aud_EmiSet3DPos(gFlagEmitter, &gPlayers[0].ball.pCourse->pin[Game_CurrentPinSet()].x, NULL, 0);
+        Aud_EmiSet3DPos(gFlagEmitter, &gPlayers[0].ball.pTerrainData->pin[Game_CurrentPinSet()].x, NULL, 0);
         Aud_EmiSetTrackVarRangeTmpl(9, 0, windlevel);
     }
     gbMonitorRunning = 1;
@@ -651,7 +652,7 @@ void Gaud_InitHole(void) {
         ps->nSwingEmitter = Aud_EmiAdd(1, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
         Aud_EmiSet3DPos(ps->nSwingEmitter, plr->Pos, NULL, 0);
         ps->nBallEmitter = Aud_EmiAdd(2, EMI_ALIAS_NONE, AUD_POSTYPE_ON_SET, AUD_POSMODE_WORLD, NULL);
-        Aud_EmiSet3DPos(ps->nBallEmitter, plr->ball.vPos, NULL, 0);
+        Aud_EmiSet3DPos(ps->nBallEmitter, plr->ball.location, NULL, 0);
         Aud_EmiSetTrackStatus(ps->nBallEmitter, 0, 1);
         ps->nEffectsEmitterLeft = Aud_EmiAdd(4, EMI_ALIAS_NONE, AUD_POSTYPE_EVERY_FRAME, AUD_POSMODE_VIEW,
                                              HeartBeatLoopCallback);
@@ -960,13 +961,13 @@ void Gaud_SwingBallHit(u8 playerID) {
     } else {
         Aud_EmiSetTrackAttenuation(emidswing, 1, 1.0f);
     }
-    Aud_EmiSet3DPos(emidswing, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emidswing, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackVarRange(emidswing, 1, gClubHitSoundSets[plr->club]);
     if ((gameMode == GM_LongDrive_mode || gameMode == GM_LongDriveRace_mode)
         && SW_vGetNonPowerAttributeAffectedShotPower(playerID) > 1.0f) {
         Aud_EmiSetTrackVariation(emidswing, 1, 5);
     } else {
-        Aud_EmiSetTrackVariation(emidswing, 1, gLieHitSoundVariations[plr->ball.nLie]);
+        Aud_EmiSetTrackVariation(emidswing, 1, gLieHitSoundVariations[plr->ball.lie]);
     }
     Aud_EmiSetTrackStatus(emidswing, 1, 1);
     if (playcrowdonhit && gHeldCrowdReaction != CROWD_REACTION_NONE) {
@@ -995,15 +996,15 @@ void Gaud_BallBounce(u8 playerID) {
     u8 emid;
 
     plr = &gPlayers[playerID];
-    psurf = plr->ball.pHitSurface;
+    psurf = plr->ball.pLastCollisionSurface;
     ps = &gPlayerSounds[plr->viewControllerID[0]];
     thistime = TI_sReadCounter(TI_COUNTER_GAME);
     elapsedTime = TI_fConvertTimeDifToSeconds(thistime, ps->tLast);
     ps->tLast = thistime;
-    if ((plr->ball.nCollideCount == 0
-         || (plr->ball.nCollideCount > 0 && elapsedTime >= 0.2f))
+    if ((plr->ball.collideCount == 0
+         || (plr->ball.collideCount > 0 && elapsedTime >= 0.2f))
         && psurf != NULL) {
-        fSpeed = plr->ball.fSpeed;
+        fSpeed = plr->ball.speed;
         if (fSpeed < 0.0f) {
             fSpeed = -fSpeed;
         }
@@ -1016,7 +1017,7 @@ void Gaud_BallBounce(u8 playerID) {
                 if (attn > 2.0f) {
                     attn = 2.0f;
                 }
-                Aud_EmiAliasSet3DPos(EMI_ALIAS_SKILLZ_HOLE3, plr->ball.vPos, NULL, 0);
+                Aud_EmiAliasSet3DPos(EMI_ALIAS_SKILLZ_HOLE3, plr->ball.location, NULL, 0);
                 Aud_EmiAliasSetTrackStep(EMI_ALIAS_SKILLZ_HOLE3, 0, psurf->uiSwingSoundID - 1,
                                          AUD_STEP_ALWAYS);
                 Aud_EmiAliasSetTrackAttenuation(EMI_ALIAS_SKILLZ_HOLE3, 0, attn);
@@ -1028,7 +1029,7 @@ void Gaud_BallBounce(u8 playerID) {
                 if (attn > 1.0f) {
                     attn = 1.0f;
                 }
-                Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+                Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
                 Aud_EmiSetTrackStep(emid, 0, psurf->soundID, AUD_STEP_ALWAYS);
                 Aud_EmiSetTrackAttenuation(emid, 0, attn);
             }
@@ -1056,7 +1057,7 @@ void Gaud_BallInCup(u8 playerID) {
 
     plr = &gPlayers[playerID];
     emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackAttenuation(emid, 0, 2.0f);
     which = Misc_RandFunc(RANDOM_AUDIO) & 1;
     Aud_EmiSetTrackStep(emid, 0, which == 0 ? 26 : 28, AUD_STEP_ALWAYS);
@@ -1070,7 +1071,7 @@ void Gaud_BallHitPole(u8 playerID) {
 
     plr = &gPlayers[playerID];
     emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackAttenuation(emid, 0, 1.0f);
     Aud_EmiSetTrackStep(emid, 0, 23, AUD_STEP_ALWAYS);
 }
@@ -1082,7 +1083,7 @@ void Gaud_BallHitMetalTarget(u8 playerID) {
 
     plr = &gPlayers[playerID];
     emid = gPlayerSounds[plr->viewControllerID[0]].nBallEmitter;
-    Aud_EmiSet3DPos(emid, plr->ball.vPos, NULL, 0);
+    Aud_EmiSet3DPos(emid, plr->ball.location, NULL, 0);
     Aud_EmiSetTrackAttenuation(emid, 0, 1.0f);
     Aud_EmiSetTrackStep(emid, 0, 23, AUD_STEP_ALWAYS);
 }

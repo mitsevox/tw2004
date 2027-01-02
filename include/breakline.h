@@ -24,7 +24,8 @@ typedef struct BreakLine {
     u8   unkA923[0xA928 - 0xA923];
     s32  nVerts[BREAKLINE_NUM_VIEWS];       // 0xA928  the vertices laid so far
     u8   unkA930[0xA93C - 0xA930];
-    Ball ball[BREAKLINE_NUM_VIEWS];         // 0xA93C  the copy of the player's ball that lays the line
+    PhysicsBall_t ball[BREAKLINE_NUM_VIEWS];        // 0xA93C  the copy of the player's ball that lays the
+                                                    //         line
     f32  vClosestPoint[BREAKLINE_NUM_VIEWS][4];     // 0xAAB4  where that ball came nearest the pin
     f32  fClosestDistanceSquared[BREAKLINE_NUM_VIEWS];  // 0xAAD4  and how near, squared
     u8   bPassedCup[BREAKLINE_NUM_VIEWS];   // 0xAADC  it has stopped getting nearer the pin, or stopped
