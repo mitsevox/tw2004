@@ -100,9 +100,6 @@ f32 gSpeedGolfPaceIdleTime = 0.25f;
 
 // The last 100 events given (SpeedGolf_TradeEventPoints), for the UI's event list.
 SGLog gSpeedGolfEventLog[100];
-// fake match: a one-entry array, so the compiler loads it where SpeedGolf_RunUpdate compares with it
-// instead of folding in its own 1.0f (the original has this constant first in the file's .sdata2)
-const f32 lbl_80284708[1] = {1.0f};
 
 static void  SpeedGolf_ShowEvent(s32 nSlot, s32 nEvent, s32 nPoints);
 static void  SpeedGolf_ResetRunDelay(int nPlayer);
@@ -1229,7 +1226,7 @@ static void SpeedGolf_RunUpdate(int nPlayer) {
                 if (gPlayers[nPlayer].ball.nLie == LIE_GREEN_e) {
                     if (GM_GetModeType() == GM_SpeedGolfPoints_mode) {
                         fDist = SpeedGolf_GroundDistance(p->PreShotBallPos, pBall->vPos);
-                        if (SpeedGolf_GroundDistance(pBall->vPos, gpGame->pPinPos) <= lbl_80284708[0] && fDist
+                        if (SpeedGolf_GroundDistance(pBall->vPos, gpGame->pPinPos) <= 1.0f && fDist
                             >= 20.0f) {
                             SpeedGolf_TradeEventPoints(nPlayer, 0x14);
                         }

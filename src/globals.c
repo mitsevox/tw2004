@@ -17,12 +17,6 @@ char gDriverModelNames[7][13] = {
 
 GAME_GLOBALS_t gSession;
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 0.0f Session_OpenONCE uses first; its body is unknown.
-static f32 globals_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // The 'rcrd' handler: the courses' records into the session.
 static void RECORDS_LoadFromStream(TStreamData* pObject) {
     Mem_cpy(gSession.aCourseRecord, pObject->pData, pObject->uSize);

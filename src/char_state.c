@@ -21,10 +21,6 @@ static f32 CharacterState_GetLastSKAStateID(Character* pCharacter);
 // SKALIB_InitModule clears its first byte; nothing else uses it.
 u8 gAnimLibClearedBuffer[0xC8];
 
-static f32 char_state_StrippedFn(f32 x) {   // fake match: never called, orders the float constants
-    return x + 1.0f;
-}
-
 // Asks for a body state: CharacterState_UpdateSKAState changes to it on the next update. The animation
 // player runs again if it was held or paused.
 void CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState) {
