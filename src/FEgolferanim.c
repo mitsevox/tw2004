@@ -107,7 +107,7 @@ static void FE_ZoomCrAPModel(u8 zoom);
 static void FE_CRAPSetHandednessForScreen(u8 bLefty);
 static void FE_OpenGolferStream(void);
 static void FE_CloseGolferStream(void);
-static void FE_Vec4Sub(f32* pA, f32* pB, f32* pOut);
+static void LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
 static void FE_CharMgrInit(void);
 
 // Sets up the menu golfer: each slot gets a golfer of gFEGolferCycle to load, from a random row on,
@@ -601,7 +601,7 @@ void FE_vUpdateGolferAll(void) {
                            || gpCrAPState->bDelayTexSwap == 0) {
                     if (gpCrAPState->fTexSwapDelay <= 0.0f) {
                         Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
-                        gpCrAPState->bNewTextures = 0;
+                        gpCrAPState->bUnreadNewTextures = 0;
                     }
                     FE_SetCrapRotation(0.0f, 0);
                     FE_ResetCrAPZoom();
@@ -625,7 +625,7 @@ void FE_vUpdateGolferAll(void) {
                 && (gpCrAPState->bDelayTexSwap == 0 || currTime > gpCrAPState->fTexSwapDelay)) {
                 gpCrAPState->fTexSwapDelay = 0.0f;
                 Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
-                gpCrAPState->bNewTextures = 0;
+                gpCrAPState->bUnreadNewTextures = 0;
             }
             if (currTime >= endTime - 0.5f) {
                 fLeft = endTime - currTime;
@@ -655,7 +655,7 @@ void FE_vUpdateGolferAll(void) {
         } else if (gpCrAPState->nQueuedState == CRAP_QUEUE_FADE_IN) {
             if (gpCrAPState->nTexSwapState == CRAP_TEXSWAP_LOADED) {
                 Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
-                gpCrAPState->bNewTextures = 0;
+                gpCrAPState->bUnreadNewTextures = 0;
             }
             gpCrAPState->fAlpha = 0.5f * currTime / 0.5f;
             if (gpCrAPState->fAlpha >= 0.5f) {
@@ -668,7 +668,7 @@ void FE_vUpdateGolferAll(void) {
         } else {
             if (gpCrAPState->nTexSwapState == CRAP_TEXSWAP_LOADED) {
                 Character_ExecuteTextureSwapFE(gpCrAPState->pShown->pChar);
-                gpCrAPState->bNewTextures = 0;
+                gpCrAPState->bUnreadNewTextures = 0;
             }
             gpCrAPState->fAlpha = 0.5f;
         }
@@ -1026,7 +1026,7 @@ static void FE_SetupCharState(void) {
     gpCrAPState->bTempRenderState = 0;
     gpCrAPState->nTexSwapState = CRAP_TEXSWAP_DONE;
     gpCrAPState->bDelayTexSwap = 0;
-    gpCrAPState->bNewTextures = 0;
+    gpCrAPState->bUnreadNewTextures = 0;
     gpCrAPState->bClubStatesAllowed = 1;
     switch (gpCrAPState->nScreenKind) {
     case CRAP_SCREEN_CYCLE:
@@ -1151,10 +1151,10 @@ static void FE_CharPositionOverwrite(void) {
         ballBone = &pSkeleton->pBones[CharModel_GetBoneIndex(pSkeleton, SKEL_BONE_GBALL1)];
     }
     if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
-        FE_Vec4Sub(clubBone->vLocalPos, waistBone->vLocalPos, clubPos);
+        LLMath_Subtract(clubBone->vLocalPos, waistBone->vLocalPos, clubPos);
     }
     if (ballExists) {
-        FE_Vec4Sub(ballBone->vLocalPos, waistBone->vLocalPos, ballPos);
+        LLMath_Subtract(ballBone->vLocalPos, waistBone->vLocalPos, ballPos);
     }
     if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         clubBone->vLocalPos[0] -= clubBone->vLocalPos[0];
@@ -1696,9 +1696,9 @@ void FE_RestartClubIdleAnim(void) {
     Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
 }
 
-// Notes that the golfer has new textures, or that they are switched in. Nothing reads it.
+// Notes that the golfer has new textures. Nothing reads it.
 void FE_SetNewTexturesFlag(u8 bNew) {
-    gpCrAPState->bNewTextures = bNew;
+    gpCrAPState->bUnreadNewTextures = bNew;
 }
 
 // Makes the golfer shown left- or right-handed, if he is a created one.
@@ -1784,16 +1784,16 @@ static void FE_CloseGolferStream(void) {
     Stream_CloseStreamFile(gpStreamManagerLists->nStream);
 }
 
-// Subtracts the four-float vector pB from pA into pOut.
-static asm void FE_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
+// dest becomes src1 - src2 (x, y, z and w).
+static asm void LLMath_Subtract(register const f32* src1, register const f32* src2, register f32* dest) {
     nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
     ps_sub f2, f0, f2
     ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
     blr
 }
