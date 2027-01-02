@@ -209,8 +209,9 @@ LAYOUT_ASSERT(MC_SAVEFILE_t, MC_BUFFER_SIZE);
 #define MC_SAVE_LAST_PROFILE 0x1000         // nLastSavedProfile
 
 extern GolfMemCard_t gMCCards[MC_NUM_PORTS][MC_NUM_SLOTS];
-extern u8    gbMCCardIOError[8];            // the card in this port had an I/O error: its
-                                            // operations fail with MC_ERR_IOERROR until MC_Connect clears it
+extern u8    gbMCCardIOError[8];            // the card in this port had an I/O error: its operations fail
+                                            // with MC_ERR_IOERROR until MC_Connect clears it, or an
+                                            // MC_WriteFile with no I/O error does (port 0)
 extern s32   gMCUnreadSlotsPerPort[MC_NUM_PORTS]; // slots per port (1)
 extern u8    gbMCMultitapPluggedIn[MC_NUM_PORTS]; // the port has a multitap (0)
 
@@ -226,7 +227,8 @@ extern MC_SAVEFILE_t* gpMCReplayReadImage; // }
 extern s32   gMCLastSavedProfile; // MC_SAVEFILE_t.nLastSavedProfile as MC_LoadOptions read it, which never
                                   // gets a save to read: always 0
 
-// A game code in the list of EA's games. The code of a file on the card is compared with its start.
+// A game code in the list of EA's games. A file on the card is that game's when the file's own code
+// starts with it.
 typedef struct MC_SLUSSTRING_t {
     char szCode[16];
 } MC_SLUSSTRING_t;

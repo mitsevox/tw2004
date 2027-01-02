@@ -996,11 +996,12 @@ static char* MC_SkipToNextLine(char* dataPtr) {
 }
 
 // How many lines follow the one at inputData before the next title, a line that starts with a quote.
-static s32 MC_CountSlusNumbers(char* dataPtr) {
+static s32 MC_CountSlusNumbers(char* inputData) {
+    char* dataPtr;
     s32 count = 0;
     u8 foundTitle;
 
-    dataPtr = MC_SkipToNextLine(dataPtr);
+    dataPtr = MC_SkipToNextLine(inputData);
     foundTitle = 0;
     while (!foundTitle && dataPtr != NULL) {
         if (*dataPtr != '"') {
@@ -1014,7 +1015,8 @@ static s32 MC_CountSlusNumbers(char* dataPtr) {
 }
 
 // How many titles, lines that start with a quote, there are from inputData on.
-static s32 MC_CountTitles(char* dataPtr) {
+static s32 MC_CountTitles(char* inputData) {
+    char* dataPtr = inputData;
     s32 count = 0;
     while (dataPtr != NULL) {
         if (*dataPtr == '"') {
