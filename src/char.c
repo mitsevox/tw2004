@@ -131,7 +131,7 @@ CharModelDefs gCharModelDefsSplit = { gIKChainDefsSplit, 2 };   // the same in s
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 CharSkinSet* gClubSkinSets[2] = { NULL, NULL };  // the clubs: one set, or one per view in split screen
 
-u64 gClubBoneIds[NUM_CLUB_BONES];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+u64 gClubBoneIds[NUM_CLUB_BONES];   // the club bones' packed names ("IGdriver", -, "IGputter", ...)
 Character* gCharacters[5];      // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
@@ -2747,7 +2747,8 @@ void Character_RegisterGolferStreamClientIG(void) {
 // object (header and data), and the object is freed; the character is made from the copy (the static
 // heap counting what it takes) and its textures loaded, then the UI file is brought back. The
 // character is placed at gFEGolferPos facing fFacing, given the profile's created-golfer look for
-// golfers 7 and 29 (Character_ApplyCrAPSettings), set to club class 5 (the wedges) and its first clip.
+// GOLFERMODEL_CREATED_MALE and _FEMALE (Character_ApplyCrAPSettings), set to club class 5 (the
+// wedges) and its first clip.
 // When it is still the golfer the menu wants (pLoadingGolfer->nGolferId is nStreamingGolferId), its
 // body and six club skins are listed on it (created golfers with one texture pool entry get two) and
 // it takes its pool entries.
@@ -2861,10 +2862,11 @@ void SkeletalObject_UnregisterStreamClient(void) {
     Stream_UnregisterLoadChunkCallback('SKLO');
 }
 
-// Dresses the character of player slot nSlot: its club skins (in game type 3 golfers 7 and 29 get
-// the profile's created golfer's look; otherwise its own look when Character_IsCrAPGolfer says
-// so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and the "glove" set, as
-// "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0 or less).
+// Dresses the character of player slot nSlot: its club skins (in game type 3 GOLFERMODEL_CREATED_MALE
+// and _FEMALE get the profile's created golfer's look; otherwise its own look when
+// Character_IsCrAPGolfer says so), then the "shirt" set (only when Character_IsCrAPGolfer says no) and
+// the "glove" set, as "shirt<n>" / "glove<n>" with n from the slot's profile (no number when it is 0
+// or less).
 void Character_SetClubsAndClothes(Character* pChar, int nSlot) {
     char szName[32];
 
@@ -3170,8 +3172,9 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
 
 // Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
 // gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
-// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 in the demo
-// set-up, SESSION_DEMO_SETUP), each class's part variant and its head, shaft and grip sets; then
+// golfer's gGolferTable row found by its id nGolferId (row 7 itself for
+// GOLFERMODEL_CREATED_MALE in the demo set-up, SESSION_DEMO_SETUP), each class's part variant and its
+// head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
 // menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
 // not used; nothing without a character or its club set.

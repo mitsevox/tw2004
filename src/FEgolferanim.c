@@ -1156,7 +1156,6 @@ static void FE_CharPositionOverwrite(void) {
     if (ballExists) {
         FE_Vec4Sub(ballBone->vLocalPos, waistBone->vLocalPos, ballPos);
     }
-    // Each value minus itself: zero.
     if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         clubBone->vLocalPos[0] -= clubBone->vLocalPos[0];
         clubBone->vLocalPos[2] -= clubBone->vLocalPos[2];
@@ -1564,8 +1563,8 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* anim, char* camera, u8 blend) {
     return 0;
 }
 
-// The name of the animation FE_vTriggerCrAPAnimAndCamera last started (szCurAnim), or NULL once the
-// idle animation has taken over (FE_vLoadNextCrAPAnim).
+// The name of the animation last started for an asset or from the queue, or NULL once
+// FE_vLoadNextCrAPAnim has started another.
 char* FE_GetCurrentAnimName(void) {
     if (gpCrAPState->szCurAnim[0] == '\0') {
         return NULL;
@@ -1573,35 +1572,29 @@ char* FE_GetCurrentAnimName(void) {
     return gpCrAPState->szCurAnim;
 }
 
-// Give the golfer shown club nClub to hold (nClub, a gClubPartNames class: 0 driver, 1 fairway
-// wood, 2 putter, 3 3-iron, 4 7-iron, 5 wedge) and drop any temporary club (FE_SetTempCrapClub).
-void FE_SetCrapClub(int nClub) {
-    gpCrAPState->nClub = nClub;
+// Has the golfer hold club class club from now on, and drops a temporary one.
+void FE_SetCrapClub(int club) {
+    gpCrAPState->nClub = club;
     gpCrAPState->nTempClub = -1;
     Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
 }
 
-// The club (a gClubPartNames class) the golfer holds while the queued animation plays (nTempClub;
-// -1: his own, FE_SetCrapClub's); he gets his own back when it ends. FE_CrAP_TurnOnAsset sets it
-// for fairway woods, irons, wedges and putters.
-void FE_SetTempCrapClub(int nClub) {
-    gpCrAPState->nTempClub = nClub;
+// Has the golfer hold club class club while the queued animation plays.
+void FE_SetTempCrapClub(int club) {
+    gpCrAPState->nTempClub = club;
 }
 
-// Queue animation szAnim with camera shot szShot (NULL: the idle state's) for the golfer on the
-// CrAP screen (screen kind 3), run by FE_vUpdateGolferAll. With bWaitForEnd it waits
-// until the current animation is within 0.6 s of its end, else it starts now: the golfer fades out
-// over 0.5 s, the animation plays (FE_vTriggerCrAPAnimAndCamera), and with bFade he fades out at
-// its end and back in (0: he stays in full view). The pad cannot turn him until it has played.
-// szAnim NULL drops the queued animation.
-void FE_QueueCrAPAnim(char* szAnim, char* szShot, s8 bFade, u8 bWaitForEnd) {
-    if (szAnim == NULL) {
+// Queues anim (NULL: drops the one queued) with camera shot camera, or else the one for what the screen
+// shows. It starts in half a second, or with waitForFinish near the current one's end; the pad is
+// locked until it has played. bFade: fAlpha goes down at its end and back up.
+void FE_QueueCrAPAnim(char* anim, char* camera, s8 bFade, u8 waitForFinish) {
+    if (anim == NULL) {
         gpCrAPState->szQueuedAnim[0] = '\0';
         gpCrAPState->nQueuedState = CRAP_QUEUE_NONE;
     } else {
-        strncpy(gpCrAPState->szQueuedAnim, szAnim, sizeof(gpCrAPState->szQueuedAnim));
+        strncpy(gpCrAPState->szQueuedAnim, anim, sizeof(gpCrAPState->szQueuedAnim));
         gpCrAPState->fFadeOutTime = 0.5f;
-        if (bWaitForEnd) {
+        if (waitForFinish) {
             gpCrAPState->nQueuedState = CRAP_QUEUE_WAITING;
         } else {
             gpCrAPState->nQueuedState = CRAP_QUEUE_FADE_OUT;
@@ -1609,104 +1602,89 @@ void FE_QueueCrAPAnim(char* szAnim, char* szShot, s8 bFade, u8 bWaitForEnd) {
         gpCrAPState->bPadLocked = 1;
         gpCrAPState->nUnlockState = CRAP_QUEUE_FADE_IN;
     }
-    if (szShot == NULL) {
+    if (camera == NULL) {
         gpCrAPState->szQueuedShot[0] = '\0';
     } else {
-        strncpy(gpCrAPState->szQueuedShot, szShot, sizeof(gpCrAPState->szQueuedShot));
+        strncpy(gpCrAPState->szQueuedShot, camera, sizeof(gpCrAPState->szQueuedShot));
     }
     gpCrAPState->bFadeAtEnd = bFade;
 }
 
-// How many more times the golfer's current animation plays before the idle one comes back
-// (nAnimRepeats; FE_vLoadNextCrAPAnim counts it down).
+// How many more times the current animation plays before an idle one.
 void FE_SetAnimRepeatCount(int nCount) {
     gpCrAPState->nAnimRepeats = nCount;
 }
 
-// Start the golfer's next animation at once, cut in (FE_vLoadNextCrAPAnim: the idle one, or the
-// current one again while repeats are left), then drop the repeats left (FE_SetAnimRepeatCount) and
-// the queued animation.
+// Cuts to the golfer's next animation now and drops the repeats left and the queued animation.
 void FE_RestartCrAPAnim(void) {
     FE_vLoadNextCrAPAnim(0);
     gpCrAPState->nAnimRepeats = 0;
     gpCrAPState->nQueuedState = CRAP_QUEUE_NONE;
 }
 
-// Set what the CrAP screen shows (nRenderState: 0 the golfer, 1 his clubs, 2 the ball) and drop a
-// temporary state (FE_SetTempCrapRenderState). On a change the zoom is reset (FE_ResetCrAPZoom) and
-// the next animation starts with its camera (FE_vLoadNextCrAPAnim). Nothing while asset animations
-// are off (FE_CrAP_GetTriggerAnims).
-void FE_SetCrapRenderState(int nState) {
-    int nOld;
+// Has the create-a-player screen show the golfer, his club or the ball, and on a change cuts to the
+// animation and camera shot for it. Nothing while asset animations are off.
+void FE_SetCrapRenderState(FE_eCrapRenderState eState) {
+    int nOldState;
 
     if (FE_CrAP_GetTriggerAnims()) {
-        nOld = gpCrAPState->nRenderState;
-        gpCrAPState->nRenderState = nState;
+        nOldState = gpCrAPState->nRenderState;
+        gpCrAPState->nRenderState = eState;
         gpCrAPState->nTempRenderState = CRAP_RENDER_GOLFER;
         gpCrAPState->bTempRenderState = 0;
-        if (nOld != gpCrAPState->nRenderState) {
+        if (nOldState != gpCrAPState->nRenderState) {
             FE_ResetCrAPZoom();
             FE_vLoadNextCrAPAnim(0);
         }
     }
 }
 
-// Show render state nState (as FE_SetCrapRenderState) for the queued animation only: it takes over
-// when that animation starts, and the screen goes back to the golfer (0) when it ends. Nothing
-// while asset animations are off (FE_CrAP_GetTriggerAnims).
-void FE_SetTempCrapRenderState(int nState) {
+// Has the screen show eState while the queued animation plays; the golfer comes back after it. Nothing
+// while asset animations are off.
+void FE_SetTempCrapRenderState(FE_eCrapRenderState eState) {
     if (FE_CrAP_GetTriggerAnims()) {
-        gpCrAPState->nTempRenderState = nState;
+        gpCrAPState->nTempRenderState = eState;
         gpCrAPState->bTempRenderState = 1;
     }
 }
 
-// How far the golfer's texture swap has got (nTexSwapState): 1 the new textures are loading, 2 they
-// are loaded and wait to be switched in, 0 done (char.c's front-end swap callbacks set it).
-void FE_SetTextureSwapState(int nState) {
-    gpCrAPState->nTexSwapState = nState;
+void FE_SetTextureSwapState(FE_CrapTextureSwap_e swapState) {
+    gpCrAPState->nTexSwapState = swapState;
 }
 
 u8 FE_IsTextureSwapDone(void) {
     return gpCrAPState->nTexSwapState == CRAP_TEXSWAP_DONE;
 }
 
-// Whether a texture swap waits for the queued animation instead of being switched in at once
-// (FE_SetDelayTextureSwap).
 u8 FE_GetDelayTextureSwap(void) {
     return gpCrAPState->bDelayTexSwap;
 }
 
-// bDelay: a texture swap that has loaded is not switched in at once
-// (Character_EndSwapTexturesCallbackFE) but by the queued animation, fTime seconds into it (0: as
-// it starts). Returns the old setting. FE_CrAP_TurnOnAsset delays the swap for the parts that fade
-// out (FE_CrAP_IsFadeOutCategory).
-u8 FE_SetDelayTextureSwap(u8 bDelay, f32 fTime) {
-    u8 bOld = gpCrAPState->bDelayTexSwap;
+// delay: new textures wait for the queued animation and are switched in time seconds into it, so that
+// it shows the change; otherwise they are switched in as soon as they have loaded. Returns the old
+// setting.
+u8 FE_SetDelayTextureSwap(u8 delay, f32 time) {
+    u8 old = gpCrAPState->bDelayTexSwap;
 
-    gpCrAPState->bDelayTexSwap = bDelay;
-    gpCrAPState->fTexSwapDelay = fTime;
-    return bOld;
+    gpCrAPState->bDelayTexSwap = delay;
+    gpCrAPState->fTexSwapDelay = time;
+    return old;
 }
 
-// Queue ball texture szTex (NULL: none) for the ball screen: it goes on the ball
-// (FEObj_UploadBallLogoTexture, or none when the ball list lacks it) when the queued animation
-// starts with the ball shown.
-void FE_QueueBallChange(char* szTex) {
-    if (szTex == NULL) {
+// Has logo texName put on the ball when the next queued animation that shows the ball starts.
+void FE_QueueBallChange(char* texName) {
+    if (texName == NULL) {
         gpCrAPState->szQueuedBall[0] = '\0';
         return;
     }
-    strncpy(gpCrAPState->szQueuedBall, szTex, sizeof(gpCrAPState->szQueuedBall));
+    strncpy(gpCrAPState->szQueuedBall, texName, sizeof(gpCrAPState->szQueuedBall));
 }
 
-int FE_GetCrapRenderState(void) {
+FE_eCrapRenderState FE_GetCrapRenderState(void) {
     return gpCrAPState->nRenderState;
 }
 
-// Blend the club screen's idle clip (clip state 8, looked up with the wedge in hand) in again from
-// its start; the golfer keeps his club (nClub, FE_SetCrapClub). FE_CrAP_TurnOnAsset uses it when a
-// club asset goes on while the clubs are shown.
+// Plays the close-up idle clip kept under the wedge, when a new club goes on in the club close-up.
 void FE_RestartClubIdleAnim(void) {
     TSkeletonAnimation* pClip;
 
@@ -1718,18 +1696,16 @@ void FE_RestartClubIdleAnim(void) {
     Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
 }
 
-// Set bNewTextures, the flag for new textures on the golfer: a texture load's end and a new asset
-// or logo set it, switching a swap in clears it. Nothing reads it.
+// Notes that the golfer has new textures, or that they are switched in. Nothing reads it.
 void FE_SetNewTexturesFlag(u8 bNew) {
     gpCrAPState->bNewTextures = bNew;
 }
 
-// Make the golfer shown left-handed (bLefty) or right-handed and rebuild his skeleton to match;
-// only the created golfers (7 and 29) change hands.
+// Makes the golfer shown left- or right-handed, if he is a created one.
 static void FE_CRAPSetHandednessForScreen(u8 bLefty) {
     if (gpCrAPState->pShown != NULL && gpCrAPState->pShown->pChar != NULL) {
         if (gpCrAPState->pShown->pChar->nGolferId != GOLFERMODEL_CREATED_MALE) {
-            // fake match: a one-case switch keeps the original's branch over a branch
+            // fake match: a one-case switch, for a branch over a branch
             switch (gpCrAPState->pShown->pChar->nGolferId) {
             case GOLFERMODEL_CREATED_FEMALE:
                 break;
@@ -1746,16 +1722,13 @@ u8 FE_GetClubStatesAllowed(void) {
     return gpCrAPState->bClubStatesAllowed;
 }
 
-// 0: the next Character_SetClubStatesForCharacter in the front end leaves the golfer's clubs as
-// they are and sets it back to 1; FE_CrAP_TurnOnAsset clears it when a club asset goes on, so the
-// new club skin is kept.
+// bAllowed 0: the next time the golfer is dressed his clubs are left as they are, which keeps a club
+// the player has just put on. Character_SetClubStatesForCharacter sets it back to 1.
 void FE_SetClubStatesAllowed(u8 bAllowed) {
     gpCrAPState->bClubStatesAllowed = bAllowed;
 }
 
-// 1 once a texture swap has loaded and waits to be switched in
-// (Character_EndSwapTexturesCallbackFE); Character_ExecuteTextureSwapFE switches only then, and
-// clears it.
+// Notes that new textures have loaded and wait to be switched in, or that they no longer do.
 void FE_SetTextureSwapDue(u8 bDue) {
     gpCrAPState->bTexSwapDue = bDue;
 }
@@ -1764,50 +1737,44 @@ u8 FE_IsTextureSwapDue(void) {
     return gpCrAPState->bTexSwapDue;
 }
 
-// The slider asset last shown (its ID; -1: none): sApplySlider turns the golfer to the front when
-// another comes.
-void FE_SetLastCrAPAsset(int nAsset) {
-    gpCrAPState->nLastAsset = nAsset;
+// The slider the player last moved (its asset ID): the golfer turns to the front for another one.
+void FE_SetLastCrAPAsset(int lastCrapAssetUsed) {
+    gpCrAPState->nLastAsset = lastCrapAssetUsed;
 }
 
 int FE_GetLastCrAPAsset(void) {
     return gpCrAPState->nLastAsset;
 }
 
-// The part of the asset last put on (-1: none): FE_CrAP_TurnOnAsset turns the
-// golfer to the front when the part changes.
-void FE_SetLastCrAPCategory(int nPart) {
-    gpCrAPState->nLastCategory = nPart;
+// The part of the last asset shown without queuing its animation: the golfer turns to the front for
+// another one.
+void FE_SetLastCrAPCategory(int lastCrapCategoryUsed) {
+    gpCrAPState->nLastCategory = lastCrapCategoryUsed;
 }
 
 int FE_GetLastCrAPCategory(void) {
     return gpCrAPState->nLastCategory;
 }
 
-// Whether the menu golfer is updated and drawn this frame (gomainloop): the golfer shown is ready
-// (bLoaded) and bHidden, bDrawDisabled, gbUICloseRequested, gUIState.bFadeToBlack and .bHideMenuGolfer
-// are all 0.
+// Whether the menu golfer is updated and drawn this frame: he is loaded, and neither the menus nor a
+// fade that closes them hide him.
 u8 FE_IsGolferRenderAllowed(void) {
-    u8 bResult = 0;
+    u8 result = 0;
 
     if (gpCrAPState->pShown->bLoaded && gpCrAPState->bHidden == 0 && gpCrAPState->bDrawDisabled == 0
         && gbUICloseRequested == 0 && gUIState.bFadeToBlack == 0 && gUIState.bHideMenuGolfer == 0) {
-        bResult = 1;
+        result = 1;
     }
-    return bResult;
+    return result;
 }
 
-// After an asset preview is undone (FE_CrAP_RestoreLastRemovedAsset): drop the queued animation,
-// start the golfer's next animation at once, cut in (FE_vLoadNextCrAPAnim), and stop delaying
-// texture swaps.
+// After the last asset put on is undone: cuts to his next animation, with nothing queued or delayed.
 void FE_ResetCrAPGolferFromPreview(void) {
     FE_QueueCrAPAnim(NULL, NULL, 0, 0);
     FE_vLoadNextCrAPAnim(0);
     FE_SetDelayTextureSwap(0, 0.0f);
 }
 
-// Open the stream of the FE character list, the front-end golfer file
-// StreamManagerFEChar_SetupFileStream puts there, and keep it in gpStreamManagerLists->nStream.
 static void FE_OpenGolferStream(void) {
     gpStreamManagerLists->nStream =
         Stream_OpenStreamFiles(&STREAM_LIST(STREAM_FILE_FECHAR));
@@ -1817,7 +1784,7 @@ static void FE_CloseGolferStream(void) {
     Stream_CloseStreamFile(gpStreamManagerLists->nStream);
 }
 
-// Four floats: pOut gets pA minus pB.
+// Subtracts the four-float vector pB from pA into pOut.
 static asm void FE_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
     nofralloc
     psq_l  f0, 0(pA), 0, 0
