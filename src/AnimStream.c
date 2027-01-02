@@ -249,8 +249,8 @@ static u8 AnimStream_StartRead(int nSlot, int nPlayer, int nGroupIndex, int nEmo
 
     uFlags = 0;
     pLib = gPlayers[nPlayer].pCharacterAnim->pLib;
-    AnimLib_Find(pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub, 0, &nCount, &uFlags, NULL,
-                 &nRecord);
+    SKALIB_FindClips(pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub, CLIPKEY_DRIVE, &nCount,
+                     &uFlags, NULL, &nRecord);
     if (nCount < 2) return 0;
     gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent++;
     if (gpAnimStream->players[nPlayer].clips[nGroupIndex][nEmotion][nClub].nCurrent >= nCount) {
@@ -575,8 +575,8 @@ void AnimStream_SizeSlotClips(int nAnimSlot) {
     if (gpAnimStream->bOn == 0) return;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (nAnimSlot == -1 || nAnimSlot == gPlayers[i].pCharacterAnim->nSlot) {
-            AnimStream_SizePlayerClips(i, AnimLib_GetCharOverlay(gPlayers[i].pCharacterAnim),
-                                       AnimLib_GetCharSlotLib(gPlayers[i].pCharacterAnim));
+            AnimStream_SizePlayerClips(i, SKALIB_GetCharacterOverlay(gPlayers[i].pCharacterAnim),
+                                       SKALIB_GetCharacterSlotLibrary(gPlayers[i].pCharacterAnim));
         }
     }
 }
@@ -633,8 +633,8 @@ void AnimStream_RandomizeClips(void) {
                 for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
                     for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                         if (gpAnimStream->players[i].clips[nGroupIndex][nEmotion][nClub].nMaxSize > 0) {
-                            AnimLib_Find(pChar->pLib, AnimStream_GetGroup(nGroupIndex), nEmotion, nClub, 0,
-                                         &nCount, &uFlags, NULL, NULL);
+                            SKALIB_FindClips(pChar->pLib, AnimStream_GetGroup(nGroupIndex), nEmotion,
+                                             nClub, CLIPKEY_DRIVE, &nCount, &uFlags, NULL, NULL);
                             if (nCount > 0) {
                                 gpAnimStream->players[i].clips[nGroupIndex][nEmotion][nClub].nCurrent =
                                     Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
@@ -679,8 +679,8 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0 &&
                     gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext != 0) {
-                    AnimLib_Find(pLib, AnimStream_GetGroup(i), nEmotion, nClub, 0, &nCount, &uFlags, NULL,
-                                 &nRecord);
+                    SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nEmotion, nClub, CLIPKEY_DRIVE,
+                                     &nCount, &uFlags, NULL, &nRecord);
                     if (nCount > 0) {
                         nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
                         if (!(pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY)) {
@@ -709,8 +709,8 @@ static void AnimStream_ReadPlayerClips(int nPlayer) {
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 if (gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nMaxSize > 0 &&
                     gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].bReadNext != 0) {
-                    AnimLib_Find(pLib, AnimStream_GetGroup(i), nEmotion, nClub, 0, &nCount, &uFlags, NULL,
-                                 &nRecord);
+                    SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nEmotion, nClub, CLIPKEY_DRIVE,
+                                     &nCount, &uFlags, NULL, &nRecord);
                     if (nCount > 0) {
                         nRecord += gpAnimStream->players[nPlayer].clips[i][nEmotion][nClub].nCurrent;
                         if (pRecords[nRecord].uFlags & CLIPRECORD_FROM_LIBRARY) {
@@ -763,8 +763,8 @@ void AnimStream_ReadFirstClips(void) {
             for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                     if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize > 0) {
-                        AnimLib_Find(pLib, AnimStream_GetGroup(i), nStyle, nClub, 0, &nCount, &uFlags, NULL,
-                                     &nFirst);
+                        SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nStyle, nClub, CLIPKEY_DRIVE,
+                                         &nCount, &uFlags, NULL, &nFirst);
                         if (nCount > 0) {
                             nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nCurrent;
                             if (!(pRecords[nFirst].uFlags & CLIPRECORD_FROM_LIBRARY)) {
@@ -820,8 +820,8 @@ static void AnimStream_ReadSharedClips(int nSlot) {
             for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
                 for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                     if (gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nMaxSize > 0) {
-                        AnimLib_Find(pLib, AnimStream_GetGroup(i), nStyle, nClub, 0, &nCount, &uFlags, NULL,
-                                     &nFirst);
+                        SKALIB_FindClips(pLib, AnimStream_GetGroup(i), nStyle, nClub, CLIPKEY_DRIVE,
+                                         &nCount, &uFlags, NULL, &nFirst);
                         if (nCount > 0) {
                             nFirst += gpAnimStream->players[nPlayer].clips[i][nStyle][nClub].nCurrent;
                             pRec = &pRecords[nFirst];

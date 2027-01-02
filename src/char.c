@@ -191,7 +191,7 @@ MtaLib* Character_GetRandomMtaLib(TCharacter* pCharacter, int nGroup, int nUnuse
 
 // Picks the character's clip for group nGroup and emotion nStyle from its animation library, by its club
 // class and clip key as well (a fairway wood has the driver's clips), and keeps it in pCurClip. pName asks
-// for a clip by name (AnimLib_Pick).
+// for a clip by name (SKALIB_PickClip).
 TSkeletonAnimation* Character_PickClip(TCharacter* pCharacter, int nGroup, int nStyle, const char* pName) {
     u32 uFlags = 0;
     int nClub = pCharacter->nClubClass;
@@ -200,14 +200,14 @@ TSkeletonAnimation* Character_PickClip(TCharacter* pCharacter, int nGroup, int n
     if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
         nClub = CLUBCLASS_DRIVER;
     }
-    pClip = AnimLib_Pick(pCharacter->nPlayer, pCharacter->pLib, nGroup, nStyle, nClub, pCharacter->nClipKey,
-                         &uFlags, pName);
-    if (uFlags & ANIMLIB_NO_CLIPS) {
+    pClip = SKALIB_PickClip(pCharacter->nPlayer, pCharacter->pLib, nGroup, nStyle, nClub,
+                            pCharacter->nClipKey, &uFlags, pName);
+    if (uFlags & SKALIB_NO_CLIPS) {
         pCharacter->anim.uFlags |= SKATIME_UNREAD_200;
     } else {
         pCharacter->anim.uFlags &= ~SKATIME_UNREAD_200;
     }
-    if (uFlags & ANIMLIB_NO_KEY_CLIPS) {
+    if (uFlags & SKALIB_NO_KEY_CLIPS) {
         pCharacter->anim.uFlags |= SKATIME_UNREAD_400;
     } else {
         pCharacter->anim.uFlags &= ~SKATIME_UNREAD_400;
@@ -1627,19 +1627,19 @@ static void Character_LoadSacFiles(void) {
 }
 
 // Before each hole after the first, with more than one player: the animation slot's libraries are
-// rebuilt from their copies (AnimLib_ReloadSlot), its sac files are streamed in and merged
+// rebuilt from their copies (SKALIB_ReloadSlot), its sac files are streamed in and merged
 // (StreamManagerIngame_SetupCurSlotSacFiles, Character_LoadSacFromStream), and the current slot's
 // work copies freed (gSacReloading set). Then AnimStream_AssignSlots gives the first two players to
 // play an animation stream slot each.
 void Character_ReloadSacFiles(void) {
     if (gSession.nNumPlayers > 1) {
         gSacReloading = 1;
-        AnimLib_ReloadSlot();
+        SKALIB_ReloadSlot();
         Character_RegisterSacStreamClient();
         StreamManagerIngame_SetupCurSlotSacFiles();
         StreamManagerIngame_StreamSacFiles();
         Character_UnregisterSacStreamClient();
-        AnimLib_FreeWorkCopies();
+        SKALIB_FreeWorkCopies();
     }
     AnimStream_AssignSlots();
 }
@@ -1683,13 +1683,13 @@ void Character_PostInit(void) {
             }
         }
     }
-    AnimLib_ApplySlotCustomAnims(0);
-    AnimLib_ApplySlotCustomAnims(1);
+    SKALIB_ApplySlotCustomAnims(ANIM_SLOT_MALE);
+    SKALIB_ApplySlotCustomAnims(ANIM_SLOT_FEMALE);
     AnimStream_SizeSlotClips(-1);
     AnimStream_AllocBuffers();
-    Skalib_PlanBanks();
+    SKALIB_PlanBanks();
     Character_LoadSacFiles();
-    AnimLib_FreeWorkCopies();
+    SKALIB_FreeWorkCopies();
     AnimStream_RandomizeClips();
     AnimStream_ReadFirstClips();
 }
@@ -1743,7 +1743,7 @@ static TCharacter* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int
     BYTESWAP_SWAPDATA(&pData, (u8*)&f12C, 4, 4);
     BYTESWAP_SWAPDATA(&pData, (u8*)&f130, 4, 4);
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        ClipBank_Restore(pChar->nSlot);
+        SKALIB_RestoreBank(pChar->nSlot);
     }
     pData += 0xC;
     if (nFlag400 == 1) {
@@ -1827,7 +1827,7 @@ static TCharacter* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int
             pCopy = Circular_MemAllocFunc(nSize, MEMTYPE_HIGH, 0x40, "char.c", 0xE57);
         }
         Mem_cpy(pCopy, pData, nSize);
-        pLib = AnimLib_Load(pCopy, SKALIB_GetBank(pChar->nSlot));
+        pLib = SKALIB_LoadLibrary(pCopy, SKALIB_GetBank(pChar->nSlot));
         if (pLib->pBank != NULL || (pLib->uFlags & SKALIB_OWN_CLIPS)) {
             pChar->pLib = pLib;
         } else {
@@ -2293,7 +2293,7 @@ void Character_Free(TCharacter* pChar) {
         }
         Circular_MemFreeFunc(pChar);
         if (gSession.nGameType == GAMESTATE_FE_RUN) {
-            ClipBank_Release(nSlot);
+            SKALIB_ReleaseBank(nSlot);
         }
     }
 }

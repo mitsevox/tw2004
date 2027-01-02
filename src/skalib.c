@@ -9,15 +9,7 @@
 #include "core/goaram.h"
 #include "game/save.h"
 #include "core/memcard.h"
-
-static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n);
-static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle,
-                                       int nKey, char* pNames, int nNames);
-static u32  SKALIB_SelectNextSlot(void);
-static void SKALIB_SetBudgets(void);
-static u32  SKALIB_PlanBank(u32 nSlot);
-static void AnimLib_FreeCopies(void);
-static void ClipBank_FreeAram(void);
+#include "ustream.h"
 
 TStreamData* gClipBankFiles[ANIM_SLOT_NUM];
 u32          gClipBankAramSizes[ANIM_SLOT_NUM];
@@ -36,8 +28,8 @@ s32 gClipsPerLeaf = 6;
 u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
 f32          gMaleBankShare;
-u32          gAnimLibClearedInMenus;
-char       (*gLastReactionClips)[2][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
+u32          gUnreadAnimLibInMenus;
+char       (*gLastPlayedClips)[LASTPLAYED_NUM_KINDS][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
 u32          gLentBankAramSizes[2];
 u32          gLentBankAram[2];
 TSKALIBClub*        gBuildClubNode;
@@ -52,6 +44,18 @@ TStreamData* gClipBankRestoreFile;
 u32          gClipBankBudget;
 u8           gSlotsDoubleBuffered;
 
+static void  SKALIB_FreeBank(TSKABank* pBank);
+static u32   SKALIB_SelectNextSlot(void);
+static void  SKALIB_SetBudgets(void);
+static f32   SKALIB_GetRandomFraction(void);
+static void* SKALIB_CopyRecord(TSKALibrary* pLib, int nRecord, ClipRecord* pOut, u8 bStreamed);
+static u32   SKALIB_PlanBank(u32 nSlot);
+static void  SKALIB_FreeFileCopies(void);
+static int   SKALIB_GetRandomIndex(u32 uUsed, int nCount);
+static void  SKALIB_ParkBank(int nSlot);
+static void  SKALIB_FreeBankAram(void);
+static void  SKALIB_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 nPlayer);
+
 // The clip with this name, or NULL.
 void* SKALIB_FindClipByName(TSKALibrary* pLib, const char* szName) {
     int i;
@@ -64,8 +68,8 @@ void* SKALIB_FindClipByName(TSKALibrary* pLib, const char* szName) {
     return NULL;
 }
 
-// Starts the animation library: no library, bank or overlay in any slot, no reaction played yet, and the
-// buffers clips pass through to and from ARAM at 32-byte boundaries in the space kept for them here.
+// Starts the animation library: no library, bank or overlay in any slot, no clip remembered as played last,
+// and the buffers clips pass through to and from ARAM at 32-byte boundaries in the space kept for them here.
 void SKALIB_InitModule(void) {
     int i;
     s32 j;
@@ -76,7 +80,7 @@ void SKALIB_InitModule(void) {
     gClipBanks[1] = NULL;
     gBankLibs[2] = NULL;
     gClipBanks[2] = NULL;
-    gAnimLibClearedBuffer[0] = 0;
+    gUnreadAnimLibBuffer[0] = 0;
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         gLibSlots[i].nCopied   = 0;
         gLibSlots[i].nOverlays = 0;
@@ -91,11 +95,11 @@ void SKALIB_InitModule(void) {
         }
     }
     if (gSession.nGameType == GAMESTATE_FE_RUN || gSession.nGameType == GAMESTATE_FE_SETUP) {
-        gAnimLibClearedInMenus = 0;
+        gUnreadAnimLibInMenus = 0;
     }
-    gLastReactionClips = Circular_MemAllocFunc(LASTREACTION_NUM_PLAYERS * sizeof(*gLastReactionClips),
+    gLastPlayedClips = Circular_MemAllocFunc(LASTPLAYED_NUM_PLAYERS * sizeof(*gLastPlayedClips),
                                                MEMTYPE_LOW, 0, "skalib.c", 508);
-    Mem_set(gLastReactionClips, 0, LASTREACTION_NUM_PLAYERS * sizeof(*gLastReactionClips));
+    Mem_set(gLastPlayedClips, 0, LASTPLAYED_NUM_PLAYERS * sizeof(*gLastPlayedClips));
     gpSKAAram8BitFrame = gSKAAram8BitFrameSpace;
     gpSKAAram8BitFrame = (u8*)((((uptr)gpSKAAram8BitFrame >> 5) + 1) << 5);
     gpSKAAram16BitFrame = gSKAAram16BitFrameSpace;
@@ -106,16 +110,14 @@ void SKALIB_InitModule(void) {
     gpSKAAramKeys = (u8*)((((uptr)gpSKAAramKeys >> 5) + 1) << 5);
 }
 
-static void SKALIB_FreeBank(TSKABank* pBank);
-
-// Shuts the animation library down and frees what it still holds: the slots' library copies, the last
-// reactions, and the banks with their libraries, their ARAM and the buffer they are restored into.
+// Shuts the animation library down and frees what it still holds: the slots' library copies, the names of
+// the clips played last, and the banks with their libraries, their ARAM and the buffer they come back to.
 void SKALIB_CloseModule(void) {
     int i;
 
-    AnimLib_FreeCopies();
-    Circular_MemFreeFunc(gLastReactionClips);
-    gLastReactionClips = NULL;
+    SKALIB_FreeFileCopies();
+    Circular_MemFreeFunc(gLastPlayedClips);
+    gLastPlayedClips = NULL;
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         if (gBankLibs[i] != NULL) {
             SKALIB_FreeLibrary(gBankLibs[i]);
@@ -130,7 +132,7 @@ void SKALIB_CloseModule(void) {
             gClipBanks[i] = NULL;
         }
     }
-    ClipBank_FreeAram();
+    SKALIB_FreeBankAram();
 }
 
 // Frees a library: its file and the clip table allocated for its own clips, or each of its parts when it
@@ -449,8 +451,6 @@ static void SKALIB_SetBudgets(void) {
                                                     : ((gMaleBankShare > 0.56f) ? 0.56f : gMaleBankShare);
     }
 }
-
-static f32 SKALIB_GetRandomFraction(void);
 
 // Cuts each leaf down to gClipsPerLeaf clips, a run of them from a random start; an unused leaf of pLibA
 // keeps none. A clip with no users left comes off the context's clip count and bytes, when there is a
@@ -771,8 +771,6 @@ static int SKALIB_DropMarkedClipsCallback(TSKALibrary* pLibA, TSKALibrary* pLibB
     }
     return 0;
 }
-
-static void* SKALIB_CopyRecord(TSKALibrary* pLib, int nRecord, ClipRecord* pOut, u8 bStreamed);
 
 // Takes space for a node or leaf at the end of the tree being built.
 #define SKALIB_ALLOC_NODE(pLib, pNode, nSize) \
@@ -1560,14 +1558,12 @@ s32 SKALIB_LoadSacClips(u8* pData, int nStreamId) {
     return nRet;
 }
 
-// Frees the working (swapped) copies of each slot's library and overlays once the sac files are
-// merged (Character_PostInit, Character_ReloadSacFiles), marking the overlays merged (stream id -1)
-// and restarting the slot's bank clip count; while gSacReloading is set (a reload between holes)
-// only the current slot's.
-void AnimLib_FreeWorkCopies(void) {
-    LibSlot*    pSlot;
-    int         k;
-    u32         i;
+// Frees each slot's library and overlays once their clips are in the banks, and lets the next sac files fill
+// the bank from its start. During a reload between holes only the current slot's.
+void SKALIB_FreeWorkCopies(void) {
+    LibSlot* pSlot;
+    int k;
+    u32 i;
     LibOverlay* pOv;
 
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
@@ -1580,7 +1576,7 @@ void AnimLib_FreeWorkCopies(void) {
                 pOv = &pSlot->aOverlays[k];
                 SKALIB_FreeLibrary(pOv->pWork);
                 pOv->pWork = NULL;
-                pOv->nStreamId   = -1;
+                pOv->nStreamId = -1;
             }
             pSlot->nCopied = 0;
         }
@@ -1591,13 +1587,13 @@ void AnimLib_FreeWorkCopies(void) {
     }
 }
 
-// Frees the pristine (as-loaded, unswapped) copies of each slot's library and overlays that
-// AnimLib_ReloadSlot rebuilds from, and empties every slot's overlay list.
-static void AnimLib_FreeCopies(void) {
-    LibSlot*    pSlot;
+// Frees the copies of each slot's library and overlays as they came off the disc, and empties its list of
+// overlays.
+static void SKALIB_FreeFileCopies(void) {
+    LibSlot* pSlot;
     LibOverlay* pOv;
-    u32         i;
-    int         j;
+    u32 i;
+    int j;
 
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         pSlot = &gLibSlots[i];
@@ -1616,52 +1612,46 @@ static void AnimLib_FreeCopies(void) {
     }
 }
 
-// Applies each active overlay's golfer's custom animations (AnimLib_ApplyCustomAnims, from the
-// player's save profile) to the overlay in slot nSlot: Character_PostInit for slots 0 and 1,
-// AnimLib_ReloadSlot for the slot it reloads.
-void AnimLib_ApplySlotCustomAnims(int nSlot) {
-    LibSlot*    pSlot = &gLibSlots[nSlot];
+// Puts the custom animations of a slot's created golfers into their overlays.
+void SKALIB_ApplySlotCustomAnims(int nSlot) {
+    LibSlot* pSlot = &gLibSlots[nSlot];
     LibOverlay* pOv;
-    int         n     = pSlot->nOverlays;
-    int         i;
+    int nOverlays = pSlot->nOverlays;
+    int i;
 
-    if (n != 0) {
+    if (nOverlays != 0) {
         pOv = pSlot->aOverlays;
-        for (i = 0; i < n; pOv++, i++) {
+        for (i = 0; i < nOverlays; pOv++, i++) {
             if (pOv->bCustomAnims) {
-                AnimLib_ApplyCustomAnims(pOv, nSlot, pOv->pChar->nPlayer);
+                SKALIB_ApplyCustomAnims(pOv, nSlot, pOv->pChar->nPlayer);
             }
         }
     }
 }
 
-// Sets the round's clip bank budgets (SKALIB_SetBudgets) and plans the bank of each of the three
-// slots (SKALIB_PlanBank), before Character_PostInit loads the sac files into them. The sizes it
-// adds up are not used.
-void Skalib_PlanBanks(void) {
+// Sets the round's limits and plans each slot's clip bank, before the sac files are loaded. The sizes are
+// added up, and the sum not used.
+void SKALIB_PlanBanks(void) {
     u32 i;
     int nTotal = 0;
+
     SKALIB_SetBudgets();
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         nTotal += SKALIB_PlanBank(i);
     }
 }
 
-// Before a hole (Character_ReloadSacFiles): rebuilds the libraries of the next slot
-// (SKALIB_SelectNextSlot) so its sac files can be merged again. The ARAM of the slot's bank clips is
-// freed; when the slot has overlays its library and overlays are copied again from their pristine
-// copies (they were swapped in place, so a reload starts from the file) and set up (AnimLib_Load),
-// each overlay waiting for its sac file again (stream id golfer id + 3). Then the golfers' custom
-// animations are applied, the animation stream set up for the slot's players
-// (AnimStream_SizeSlotClips) and the bank planned (SKALIB_PlanBank).
-void AnimLib_ReloadSlot(void) {
-    u32         nSlot = SKALIB_SelectNextSlot();
-    u32         i;
-    LibSlot*    pSlot;
-    int         j;
+// Between holes: makes the next slot ready for its sac files again, so the hole gets a new choice of clips.
+// The library and overlays are set up afresh from the copies kept as they came off the disc, and the slot's
+// bank is planned again.
+void SKALIB_ReloadSlot(void) {
+    u32 nSlot = SKALIB_SelectNextSlot();
+    u32 i;
+    LibSlot* pSlot;
+    int j;
     LibOverlay* pOv;
     TSkeletonAnimation* pClip;
-    TSKALibrary*    pLib;
+    TSKALibrary* pLib;
 
     for (i = 0; i < gClipBanks[nSlot]->nClips; i++) {
         pClip = gClipBanks[nSlot]->ppClips[i];
@@ -1673,167 +1663,156 @@ void AnimLib_ReloadSlot(void) {
     if (pSlot->nOverlays != 0) {
         pSlot->pLib = Circular_MemAllocFunc(pSlot->nSize, MEMTYPE_HIGH, 0x40, "skalib.c", 3193);
         Mem_cpy(pSlot->pLib, pSlot->pCopy, pSlot->nSize);
-        pLib = AnimLib_Load((u8*)pSlot->pLib, SKALIB_GetBank(nSlot));
+        pLib = SKALIB_LoadLibrary((u8*)pSlot->pLib, SKALIB_GetBank(nSlot));
         pLib->pFile = pSlot->pLib;
         for (j = 0; j < pSlot->nOverlays; j++) {
-            pOv        = &pSlot->aOverlays[j];
+            pOv = &pSlot->aOverlays[j];
             pOv->pWork = Circular_MemAllocFunc(pOv->nSize, MEMTYPE_HIGH, 0x40, "skalib.c", 3207);
             Mem_cpy(pOv->pWork, pOv->pCopy, pOv->nSize);
-            AnimLib_Load((u8*)pOv->pWork, SKALIB_GetBank(nSlot));
+            SKALIB_LoadLibrary((u8*)pOv->pWork, SKALIB_GetBank(nSlot));
             pOv->nStreamId = pOv->nGolferId + ANIM_SLOT_NUM;
         }
     }
-    AnimLib_ApplySlotCustomAnims(nSlot);
+    SKALIB_ApplySlotCustomAnims(nSlot);
     AnimStream_SizeSlotClips(nSlot);
     SKALIB_PlanBank(nSlot);
 }
 
-// The clips of a library for an animation group (0..20), style (eSkaEmotionState), club class (0..5) and key
-// (0..10): returns the leaf's first entry in ppClips, with its clip count in *pCount, its played
-// mask in *ppUsed and its first index in *pFirst (each when given). A missing style tries style 0;
-// a missing group, style or club falls back to the group's default leaf, then the library's, and
-// sets ANIMLIB_NO_CLIPS in *pFlags; a missing key falls back to the club's default leaf, then the group's,
-// then the library's, and sets ANIMLIB_NO_KEY_CLIPS. NULL for arguments out of range or when no
-// default is left.
-void** AnimLib_Find(TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
-                    u32* pFlags, u32** ppUsed, s32* pFirst) {
-    s16* pNode;
-    s16* pClub;
-    s32  nOff;
-    s16* pLeaf;
+// The clips a library has for an animation group, emotion, club class and key: *pCount of them, with their
+// played mask in *ppUsed and the first one's index in *pFirst (each if asked for). What it lacks is taken
+// from the nearest default (SKALIB_NO_ flags in *pFlags); NULL when that is missing or a number is invalid.
+void** SKALIB_FindClips(TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey, s32* pCount,
+                        u32* pFlags, u32** ppUsed, s32* pFirst) {
+    TSKALIBStateHeader* pGroupNode;
+    TSKALIBClub* pClubNode;
+    s32 nOffset;
+    AnimLeaf* pLeaf;
 
     if (ppUsed != NULL) {
         *ppUsed = NULL;
     }
-    if (nGroup >= 0 && nGroup < IGSKA_NUM && nStyle >= 0 && nStyle < SKAEMOTION_NUM &&
+    if (nGroup >= 0 && nGroup < IGSKA_NUM && nEmotion >= 0 && nEmotion < SKAEMOTION_NUM &&
         nClub >= 0 && nClub < CLUBCLASS_NUM && nKey >= 0 && nKey < SKALIB_NUM_KEYS) {
         *pCount = 1;
-        nOff = pLib->aGroups[nGroup];
-        if (nOff < 0) {
-            *pFlags |= ANIMLIB_NO_CLIPS;
-            nOff = pLib->nDefault;
+        nOffset = pLib->aGroups[nGroup];
+        if (nOffset < 0) {
+            *pFlags |= SKALIB_NO_CLIPS;
+            nOffset = pLib->nDefault;
         } else {
-            pNode = (s16*)(pLib->pTree + nOff);
-            nOff  = pNode[1 + nStyle];
-            if (nOff < 0 && nStyle != SKAEMOTION_NEUTRAL) {
-                nOff = pNode[1];
+            pGroupNode = (TSKALIBStateHeader*)(pLib->pTree + nOffset);
+            nOffset = pGroupNode->aEmotions[nEmotion];
+            if (nOffset < 0 && nEmotion != SKAEMOTION_NEUTRAL) {
+                nOffset = pGroupNode->aEmotions[SKAEMOTION_NEUTRAL];
             }
-            if (nOff < 0) {
-                *pFlags |= ANIMLIB_NO_CLIPS;
-                nOff = pNode[0];
-                if (nOff < 0) {
-                    nOff = pLib->nDefault;
-                    if (nOff < 0) return NULL;
+            if (nOffset < 0) {
+                *pFlags |= SKALIB_NO_CLIPS;
+                nOffset = pGroupNode->nDefault;
+                if (nOffset < 0) {
+                    nOffset = pLib->nDefault;
+                    if (nOffset < 0) return NULL;
                 }
             } else {
-                nOff = *(s16*)(pLib->pTree + nOff + nClub * 2);
-                if (nOff < 0) {
-                    *pFlags |= ANIMLIB_NO_CLIPS;
-                    nOff = pNode[0];
-                    if (nOff < 0) {
-                        nOff = pLib->nDefault;
-                        if (nOff < 0) return NULL;
+                nOffset = ((TSKALIBEmotion*)(pLib->pTree + nOffset))->aClubs[nClub];
+                if (nOffset < 0) {
+                    *pFlags |= SKALIB_NO_CLIPS;
+                    nOffset = pGroupNode->nDefault;
+                    if (nOffset < 0) {
+                        nOffset = pLib->nDefault;
+                        if (nOffset < 0) return NULL;
                     }
                 } else {
-                    pClub = (s16*)(pLib->pTree + nOff);
-                    nOff  = pClub[2 + nKey];
-                    if (nOff < 0) {
-                        *pFlags |= ANIMLIB_NO_KEY_CLIPS;
-                        nOff = pClub[1];
-                        if (nOff < 0) {
-                            nOff = pNode[0];
-                            if (nOff < 0) {
-                                nOff = pLib->nDefault;
-                                if (nOff < 0) return NULL;
+                    pClubNode = (TSKALIBClub*)(pLib->pTree + nOffset);
+                    nOffset = pClubNode->aKeys[nKey];
+                    if (nOffset < 0) {
+                        *pFlags |= SKALIB_NO_KEY_CLIPS;
+                        nOffset = pClubNode->nDefault;
+                        if (nOffset < 0) {
+                            nOffset = pGroupNode->nDefault;
+                            if (nOffset < 0) {
+                                nOffset = pLib->nDefault;
+                                if (nOffset < 0) return NULL;
                             }
                         }
                     }
                 }
             }
         }
-        pLeaf   = (s16*)(pLib->pTree + nOff);
-        *pCount = pLeaf[0];
+        pLeaf = (AnimLeaf*)(pLib->pTree + nOffset);
+        *pCount = pLeaf->nCount;
         if (ppUsed != NULL) {
-            *ppUsed = (u32*)(pLeaf + 2);
+            *ppUsed = &pLeaf->uMask;
         }
         if (pFirst != NULL) {
-            *pFirst = pLeaf[1];
+            *pFirst = pLeaf->nFirst;
         }
-        return pLib->ppClips + pLeaf[1];
+        return pLib->ppClips + pLeaf->nFirst;
     }
     return NULL;
 }
 
-// For reactions (groups 1 and 5): whether this clip is the one the player last played for this
-// group, style and club class; *ppSlot gets that slot so the caller can record the new one.
-static u8 AnimLib_WasLastPlayed(int nPlayer, const char* pName, char** ppSlot, int nGroup, int nStyle,
-                                int nClub) {
+// Whether the clip named pName is the reaction or pre-shot routine the player did last with this emotion and
+// club class. *ppLastName gets where that name is kept, NULL for the other groups.
+static u8 SKALIB_WasLastPlayed(int nPlayer, const char* pName, char** ppLastName, int nGroup, int nEmotion,
+                               int nClub) {
     int nKind;
-    int nOff;
-    *ppSlot = NULL;
+    int nOffset;
+
+    *ppLastName = NULL;
     switch (nGroup) {
-    case 5:
-        nKind = 0;
+    case IGSKA_REACTION:
+        nKind = LASTPLAYED_REACTION;
         break;
-    case 1:
-        nKind = 1;
+    case IGSKA_PRESHOT:
+        nKind = LASTPLAYED_PRESHOT;
         break;
     default:
         return 0;
     }
-    if (nPlayer < 0 || nPlayer >= LASTREACTION_NUM_PLAYERS) return 0;
-    // fake match: the slot's byte offset summed in one local, player and kind first, and added to
-    // the table's base: the same element as gLastReactionClips[nPlayer][nKind][nStyle][nClub], whose
-    // index form colours the sum and the base differently
-    nOff = nPlayer * sizeof(gLastReactionClips[0]) + nKind * sizeof(gLastReactionClips[0][0]);
-    nOff += nStyle * sizeof(gLastReactionClips[0][0][0]);
-    nOff += nClub * sizeof(gLastReactionClips[0][0][0][0]);
-    *ppSlot = (char*)gLastReactionClips + nOff;
-    return strcmp(pName, (char*)gLastReactionClips + nOff) == 0;
+    if (nPlayer < 0 || nPlayer >= LASTPLAYED_NUM_PLAYERS) return 0;
+    // fake match: the name's place is added up as a byte offset
+    nOffset = nPlayer * sizeof(gLastPlayedClips[0]) + nKind * sizeof(gLastPlayedClips[0][0]);
+    nOffset += nEmotion * sizeof(gLastPlayedClips[0][0][0]);
+    nOffset += nClub * sizeof(gLastPlayedClips[0][0][0][0]);
+    *ppLastName = (char*)gLastPlayedClips + nOffset;
+    return strcmp(pName, (char*)gLastPlayedClips + nOffset) == 0;
 }
 
-static int   AnimLib_RandomIndex(u32 uUsed, int nCount);
-
-// The clip a player plays for an animation group, style, club class and key (NULL when the group is
-// out of range or the leaf is empty). At a streamed position (AnimStream_IsStreamed, the key taken as the
-// default when the leaf came from a key default) it is the animation stream's clip (AnimStream_GetClip)
-// when there is one; with pName the library's clip of that name; otherwise one of the leaf's clips
-// at random, never the reaction the player played last (the next one instead), and, through the
-// leaf's played mask, none again until all of them have been played. A reaction's pick is recorded
-// as the player's last.
-void* AnimLib_Pick(int nPlayer, TSKALibrary* pLib, int nGroup, int nStyle, int nClub, int nKey, u32* pFlags,
-                   const char* pName) {
-    s32    nCount;
-    u32*   pUsed;
-    char*  pSlot;
+// Picks the clip a player's golfer plays for an animation group, emotion, club class and key: the one named
+// pName, or one at random, if possible not played yet and not the last reaction or pre-shot routine again.
+// NULL when there is none.
+void* SKALIB_PickClip(int nPlayer, TSKALibrary* pLib, int nGroup, int nEmotion, int nClub, int nKey,
+                      u32* pFlags, const char* pName) {
+    s32 nCount;
+    u32* pUsed;
+    char* pLastName;
     void** ppClips;
-    int    nPick;
-    u32    uUsed;
-    u32    uBit;
-    u32    uAll;
-    void*  pClip;
+    int nPick;
+    u32 uUsed;
+    u32 uBit;
+    u32 uAll;
+    void* pClip;
 
-    AnimLib_Find(pLib, nGroup, nStyle, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
-    if (AnimStream_IsStreamed(nGroup, nStyle, nClub, (*pFlags & ANIMLIB_NO_KEY_CLIPS) ? -1 : nKey)) {
-        pClip = AnimStream_GetClip(nPlayer, nGroup, nStyle, nClub);
+    SKALIB_FindClips(pLib, nGroup, nEmotion, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
+    if (AnimStream_IsStreamed(nGroup, nEmotion, nClub, (*pFlags & SKALIB_NO_KEY_CLIPS) ? -1 : nKey)) {
+        pClip = AnimStream_GetClip(nPlayer, nGroup, nEmotion, nClub);
         if (pClip != NULL) return pClip;
     }
     if (nGroup >= 0 && nGroup < IGSKA_NUM) {
-        ppClips = AnimLib_Find(pLib, nGroup, nStyle, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
+        ppClips = SKALIB_FindClips(pLib, nGroup, nEmotion, nClub, nKey, &nCount, pFlags, &pUsed, NULL);
         if (ppClips != NULL && nCount > 0) {
             if (pName == NULL) {
-                pSlot = NULL;
-                nPick = AnimLib_RandomIndex(*pUsed, nCount);
+                pLastName = NULL;
+                nPick = SKALIB_GetRandomIndex(*pUsed, nCount);
                 if (nCount > 1
-                    && AnimLib_WasLastPlayed(nPlayer, ((TSkeletonAnimation*)ppClips[nPick])->szName, &pSlot,
-                                                        nGroup, nStyle, nClub)) {
+                    && SKALIB_WasLastPlayed(nPlayer, ((TSkeletonAnimation*)ppClips[nPick])->szName,
+                                            &pLastName, nGroup, nEmotion, nClub)) {
                     if (++nPick >= nCount) {
                         nPick = 0;
                     }
                 }
                 if (nPick < 32 && pUsed != NULL) {
                     uUsed = *pUsed;
-                    uAll  = (1 << nCount) - 1;
+                    uAll = (1 << nCount) - 1;
                     if ((uAll & uUsed) == uAll) {
                         uUsed = 1 << nPick;
                     } else {
@@ -1849,8 +1828,8 @@ void* AnimLib_Pick(int nPlayer, TSKALibrary* pLib, int nGroup, int nStyle, int n
                             uUsed = 1 << nPick;
                         }
                     }
-                    if (pSlot != NULL) {
-                        strcpy(pSlot, ((TSkeletonAnimation*)ppClips[nPick])->szName);
+                    if (pLastName != NULL) {
+                        strcpy(pLastName, ((TSkeletonAnimation*)ppClips[nPick])->szName);
                     }
                     *pUsed |= uUsed;
                 }
@@ -1862,93 +1841,94 @@ void* AnimLib_Pick(int nPlayer, TSKALibrary* pLib, int nGroup, int nStyle, int n
     return NULL;
 }
 
-// A random clip index under nCount, re-rolled up to twice when it has been played already.
-static int AnimLib_RandomIndex(u32 uUsed, int nCount) {
+// A random index below nCount: the first of up to three tries that is not in the played mask uUsed, or the
+// third.
+static int SKALIB_GetRandomIndex(u32 uUsed, int nCount) {
     int nTries = 0;
-    u32 nPick;
+    u32 uPick;
+
     do {
-        nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
-        if (!((1 << nPick) & uUsed)) break;
+        uPick = Misc_RandFunc(RANDOM_PRESENTATION) % nCount;
+        if (!((1 << uPick) & uUsed)) break;
     } while (++nTries < 3);
-    return nPick;
+    return uPick;
 }
 
-// Byte-swaps a clip bank file's header in place: its 64-bit id, then the next four words (clip
-// count onwards).
-static void ClipBank_SwapHeader(void* p) {
-    SwapField fmt[5] = {{8, -8}, {4, 4}, {4, 4}, {4, 4}, {4, 4}};
-    void*     pSrc = p;
-    void*     pDst = p;
-    ByteSwap_Records(&pSrc, &pDst, fmt, 5, 1);
+// Byte-swaps a clip bank file's header in place, up to pFile. The id stays as it is on disc, as a
+// library's does.
+static void SKALIB_SwapBankHeader(void* pHeader) {
+    SwapField aFields[5] = {{8, -8}, {4, 4}, {4, 4}, {4, 4}, {4, 4}};
+    void* pSrc = pHeader;
+    void* pDst = pHeader;
+
+    ByteSwap_Records(&pSrc, &pDst, aFields, 5, 1);
 }
 
-// Byte-swaps a group node of a library's clip tree from pSrc into pDst: its default leaf and eight
-// style node offsets (halfwords), then two bytes left as they are.
-static void AnimLib_SwapGroupNode(void* pSrc, void* pDst) {
-    SwapField fmt[3] = {{2, 2}, {0x10, 2}, {2, 1}};
-    ByteSwap_Records(&pSrc, &pDst, fmt, 3, 1);
+// These four byte-swap one node or leaf of a library's clip tree: a TSKALIBStateHeader, a TSKALIBEmotion, a
+// TSKALIBClub and an AnimLeaf.
+static void SKALIB_SwapGroupNode(void* pSrc, void* pDst) {
+    SwapField aFields[3] = {{2, 2}, {0x10, 2}, {2, 1}};
+
+    ByteSwap_Records(&pSrc, &pDst, aFields, 3, 1);
 }
 
-// Byte-swaps a style node of a library's clip tree from pSrc into pDst: its six club node offsets
-// (halfwords), then two bytes left as they are.
-static void AnimLib_SwapStyleNode(void* pSrc, void* pDst) {
-    SwapField fmt[2] = {{12, 2}, {2, 1}};
-    ByteSwap_Records(&pSrc, &pDst, fmt, 2, 1);
+static void SKALIB_SwapEmotionNode(void* pSrc, void* pDst) {
+    SwapField aFields[2] = {{12, 2}, {2, 1}};
+
+    ByteSwap_Records(&pSrc, &pDst, aFields, 2, 1);
 }
 
-// Byte-swaps a club node of a library's clip tree (TSKALIBClub, 0x20 bytes) from pSrc into pDst:
-// its halfwords (the default leaf and the eleven keys' leaves among them), then its flags word.
-static void AnimLib_SwapClubNode(void* pSrc, void* pDst) {
-    SwapField fmt[5] = {{2, 2}, {2, 2}, {0x16, 2}, {2, 2}, {4, 4}};
-    ByteSwap_Records(&pSrc, &pDst, fmt, 5, 1);
+static void SKALIB_SwapClubNode(void* pSrc, void* pDst) {
+    SwapField aFields[5] = {{2, 2}, {2, 2}, {0x16, 2}, {2, 2}, {4, 4}};
+
+    ByteSwap_Records(&pSrc, &pDst, aFields, 5, 1);
 }
 
-// Byte-swaps a leaf of a library's clip tree (AnimLeaf) from pSrc into pDst: clip count, first
-// entry, played mask.
-static void AnimLib_SwapLeaf(void* pSrc, void* pDst) {
-    SwapField fmt[3] = {{2, 2}, {2, 2}, {4, 4}};
-    ByteSwap_Records(&pSrc, &pDst, fmt, 3, 1);
+static void SKALIB_SwapLeaf(void* pSrc, void* pDst) {
+    SwapField aFields[3] = {{2, 2}, {2, 2}, {4, 4}};
+
+    ByteSwap_Records(&pSrc, &pDst, aFields, 3, 1);
 }
 
-// Swaps the whole clip tree, walking it the way AnimLib_Find does.
-static void AnimLib_SwapTree(TSKALibrary* pLib, u8* pSrc, u8* pDst) {
-    int  nGroup;
-    int  nStyle;
-    int  nClub;
-    int  nKey;
-    s32  nOff;
-    s16* pNode;
-    s16* pStyle;
-    s16* pClub;
+// Byte-swaps a library's clip tree, each node before what it leads to.
+static void SKALIB_SwapTree(TSKALibrary* pLib, u8* pSrc, u8* pDst) {
+    int nGroup;
+    int nEmotion;
+    int nClub;
+    int nKey;
+    s32 nOffset;
+    TSKALIBStateHeader* pGroupNode;
+    TSKALIBEmotion* pEmotionNode;
+    TSKALIBClub* pClubNode;
 
     if (pLib->nDefault >= 0) {
-        AnimLib_SwapLeaf(pSrc + pLib->nDefault, pDst + pLib->nDefault);
+        SKALIB_SwapLeaf(pSrc + pLib->nDefault, pDst + pLib->nDefault);
     }
     for (nGroup = 0; nGroup < IGSKA_NUM; nGroup++) {
-        nOff = pLib->aGroups[nGroup];
-        if (nOff < 0) continue;
-        pNode = (s16*)(pDst + nOff);
-        AnimLib_SwapGroupNode(pSrc + nOff, pNode);
-        if (pNode[0] >= 0) {
-            AnimLib_SwapLeaf(pSrc + pNode[0], pDst + pNode[0]);
+        nOffset = pLib->aGroups[nGroup];
+        if (nOffset < 0) continue;
+        pGroupNode = (TSKALIBStateHeader*)(pDst + nOffset);
+        SKALIB_SwapGroupNode(pSrc + nOffset, pGroupNode);
+        if (pGroupNode->nDefault >= 0) {
+            SKALIB_SwapLeaf(pSrc + pGroupNode->nDefault, pDst + pGroupNode->nDefault);
         }
-        for (nStyle = 0; nStyle < SKAEMOTION_NUM; nStyle++) {
-            nOff = pNode[1 + nStyle];
-            if (nOff <= 0) continue;
-            pStyle = (s16*)(pDst + nOff);
-            AnimLib_SwapStyleNode(pSrc + nOff, pStyle);
+        for (nEmotion = 0; nEmotion < SKAEMOTION_NUM; nEmotion++) {
+            nOffset = pGroupNode->aEmotions[nEmotion];
+            if (nOffset <= 0) continue;
+            pEmotionNode = (TSKALIBEmotion*)(pDst + nOffset);
+            SKALIB_SwapEmotionNode(pSrc + nOffset, pEmotionNode);
             for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
-                nOff = pStyle[nClub];
-                if (nOff <= 0) continue;
-                pClub = (s16*)(pDst + nOff);
-                AnimLib_SwapClubNode(pSrc + nOff, pClub);
-                if (pClub[1] >= 0) {
-                    AnimLib_SwapLeaf(pSrc + pClub[1], pDst + pClub[1]);
+                nOffset = pEmotionNode->aClubs[nClub];
+                if (nOffset <= 0) continue;
+                pClubNode = (TSKALIBClub*)(pDst + nOffset);
+                SKALIB_SwapClubNode(pSrc + nOffset, pClubNode);
+                if (pClubNode->nDefault >= 0) {
+                    SKALIB_SwapLeaf(pSrc + pClubNode->nDefault, pDst + pClubNode->nDefault);
                 }
                 for (nKey = 0; nKey < SKALIB_NUM_KEYS; nKey++) {
-                    nOff = pClub[2 + nKey];
-                    if (nOff > 0) {
-                        AnimLib_SwapLeaf(pSrc + nOff, pDst + nOff);
+                    nOffset = pClubNode->aKeys[nKey];
+                    if (nOffset > 0) {
+                        SKALIB_SwapLeaf(pSrc + nOffset, pDst + nOffset);
                     }
                 }
             }
@@ -1956,48 +1936,42 @@ static void AnimLib_SwapTree(TSKALibrary* pLib, u8* pSrc, u8* pDst) {
     }
 }
 
-// Sets up an animation library file at pData in place and returns it: the header, at the first
-// 16-byte boundary in pData, is byte-swapped (its pFile then points at pData), the parts after it
-// are swapped and its offsets turned into pointers. A library whose header names a bank takes its
-// clips from pBank by number (all of them the bank's first clip when the ids differ; NULL when
-// there is no bank). Otherwise it has a clip index and records: with flag 1 its clips follow them
-// in the file (SKA_LoadFromMem, into a clip table allocated here); without, it is an overlay
-// library whose clips a sac file brings into a bank later (no clip table).
-TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank) {
+// Makes an animation library file ready to use, in place. A library whose clips are in a bank takes them from
+// pBank (NULL if there is none), and one with SKALIB_OWN_CLIPS loads its own. Any other gets no clip table:
+// its clips come in a sac file.
+TSKALibrary* SKALIB_LoadLibrary(u8* pData, TSKABank* pBank) {
+    SwapField aLibFields[19] = {{0x100, 4}, {8, -8}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4},
+                                {4, 4},     {4, 4},  {4, 4}, {4, -4}, {4, 4}, {4, 4}, {4, 4},
+                                {4, 4},     {4, 4},  {4, 4}, {2, 2}, {2, 2}};
+    SwapField aRecordFields[7] = {{0x10, -1}, {2, 2}, {2, 2}, {4, 4}, {4, 4}, {4, 4}, {4, 4}};
+    void* pDst;
+    void* pSrc;
+    u32 nPad;
+    TSKALibrary* pLib;
+    int i;
 
-    SwapField hdrFmt[19] = {{0x100, 4}, {8, -8}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4},
-                            {4, 4},     {4, -4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {4, 4}, {2, 2},
-                            {2, 2}};
-    SwapField recFmt[7]  = {{0x10, -1}, {2, 2}, {2, 2}, {4, 4}, {4, 4}, {4, 4}, {4, 4}};
-    void*     pDst;
-    void*     pSrc;
-    u32       uPad;
-    TSKALibrary*  pLib;
-    int       i;
-
-    uPad = 16 - ((uptr)pData & 15);
-    if (uPad == 16) {
-        uPad = 0;
+    nPad = 16 - ((uptr)pData & 15);
+    if (nPad == 16) {
+        nPad = 0;
     }
-    pLib        = (TSKALibrary*)(pData + uPad);
+    pLib = (TSKALibrary*)(pData + nPad);
     pLib->pFile = pData;
-    pData       = (u8*)pLib;
-    pData       = pData + sizeof(TSKALibrary);   // from here on, where the next part of the file is
+    pData = (u8*)pLib;
+    pData = pData + sizeof(TSKALibrary);
     pDst = pSrc = pLib;
-    // the file ('SAL ', or 'SAC ' for an overlay) is little-endian on disc; it is used in place, its
-    // offsets becoming pointers
-    ByteSwap_Records(&pSrc, &pDst, hdrFmt, 19, 1);
+    ByteSwap_Records(&pSrc, &pDst, aLibFields, 19, 1);
     if (pLib->pBank != NULL) {
         if (pBank == NULL) return NULL;
+        // the clip table holds the clips' numbers in the bank
         pLib->pClipData = NULL;
-        pLib->ppClips   = (void**)pData;
+        pLib->ppClips = (void**)pData;
         pData += pLib->nClips * 4;
-        pLib->nIndexEntries   = pLib->nClips;
+        pLib->nIndexEntries = pLib->nClips;
         pLib->pTree = pData;
         pDst = pSrc = pLib->ppClips;
-        // the library's clip numbers into its bank
         BYTESWAP_SWAPDATA((u8**)&pSrc, pDst, pLib->nClips * 4, 4);
         if (pLib->uId != pBank->uId) {
+            // the wrong bank: every clip is its first
             for (i = 0; i < pLib->nClips; i++) {
                 pLib->ppClips[i] = pBank->ppClips[0];
             }
@@ -2008,7 +1982,8 @@ TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank) {
         }
         pLib->pBank = pBank;
     } else {
-        pLib->pIndex  = (s16*)pData;
+        // the index, the records, the tree and then the library's own clips
+        pLib->pIndex = (s16*)pData;
         pData += pLib->nClips * 2;
         pLib->nIndexEntries = pLib->nClips;
         if ((uptr)pData & 15) {
@@ -2019,17 +1994,15 @@ TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank) {
         pLib->pTree = pData;
         pData += pLib->nTreeSize;
         pDst = pSrc = pLib->pIndex;
-        // the library's clip index
         BYTESWAP_SWAPDATA((u8**)&pSrc, pDst, pLib->nClips * 2, 2);
         pDst = pSrc = pLib->pRecords;
-        // the library's clip records
-        ByteSwap_Records(&pSrc, &pDst, recFmt, 7, pLib->nRecords);
+        ByteSwap_Records(&pSrc, &pDst, aRecordFields, 7, pLib->nRecords);
         if (pLib->uFlags & SKALIB_OWN_CLIPS) {
             if ((uptr)pData & 15) {
                 pData = (u8*)((((uptr)pData >> 4) + 1) << 4);
             }
             pLib->pClipData = pData;
-            pLib->ppClips   = Circular_MemAllocFunc(pLib->nClips * 4, MEMTYPE_LOW, 0x40, "skalib.c", 4164);
+            pLib->ppClips = Circular_MemAllocFunc(pLib->nClips * 4, MEMTYPE_LOW, 0x40, "skalib.c", 4164);
             for (i = 0; i < pLib->nRecords; i++) {
                 pLib->pRecords[i].pClip =
                     SKA_LoadFromMem(pLib->pClipData + (uptr)pLib->pRecords[i].pClip, NULL, 16);
@@ -2039,69 +2012,62 @@ TSKALibrary* AnimLib_Load(u8* pData, TSKABank* pBank) {
             }
         } else {
             pLib->pClipData = NULL;
-            pLib->ppClips   = NULL;
+            pLib->ppClips = NULL;
         }
         pLib->pBank = NULL;
     }
     pDst = pSrc = pLib->pTree;
-    AnimLib_SwapTree(pLib, pSrc, pDst);
+    SKALIB_SwapTree(pLib, pSrc, pDst);
     return pLib;
 }
 
-// Sets up a clip bank file at pFile in place and returns it: the header at the first uAlign
-// boundary is byte-swapped, and each clip offset of the table after it turned into its clip
-// (SKA_LoadFromMem, from the 16-aligned data after the table).
-static TSKABank* ClipBank_Load(u8* pFile, u32 uAlign) {
-    u32       uUnused;
-    u8*       pSrc;
-    u32       uPad;
+// Makes a clip bank file ready to use, in place: its header, its table of clips and the clips themselves.
+static TSKABank* SKALIB_LoadBank(u8* pFile, u32 uAlign) {
+    u32 uUnused;
+    u8* pSrc;
+    u32 nPad;
     TSKABank* pBank;
-    int       i;
-    u8*       pData;
+    int i;
+    u8* pData;
 
     pData = pFile;
-    uPad = uAlign - ((uptr)pData & (uAlign - 1));
-    if (uPad == uAlign) {
-        uPad = 0;
+    nPad = uAlign - ((uptr)pData & (uAlign - 1));
+    if (nPad == uAlign) {
+        nPad = 0;
     }
-    pBank = (TSKABank*)(pData + uPad);
-    // the file ('BNK ') is little-endian on disc; it is used in place, its clip offsets becoming pointers
-    ClipBank_SwapHeader(pData + uPad);
-    pBank->pFile   = NULL;
-    // The clip offsets are found from the file's start, not the aligned bank: this is only right for a
-    // file that is already aligned (ClipBank_Restore's buffer is).
-    pData += 0x20;
+    pBank = (TSKABank*)(pData + nPad);
+    SKALIB_SwapBankHeader(pData + nPad);
+    pBank->pFile = NULL;
+    pData += sizeof(TSKABank);
     pBank->ppClips = (void**)pData;
     pSrc = (u8*)pBank->ppClips;
-    // the bank's clip offsets
     BYTESWAP_SWAPDATA(&pSrc, (u8*)pBank->ppClips, pBank->nClips * 4, 4);
     pData += pBank->nClips * 4;
-    uPad = 16 - ((uptr)pData & 15);
-    if (uPad == 16) {
-        uPad = 0;
+    nPad = 16 - ((uptr)pData & 15);
+    if (nPad == 16) {
+        nPad = 0;
     }
-    pData += uPad;
+    pData += nPad;
     for (i = 0; i < pBank->nClips; i++) {
         pBank->ppClips[i] = SKA_LoadFromMem(pData + (uptr)pBank->ppClips[i], &uUnused, 16);
     }
     return pBank;
 }
 
-// The 'SAL ' stream chunk handler (Skalib_Register). For slot uId (0..2) without a bank library
-// yet: keeps a pristine copy of the file (for AnimLib_ReloadSlot), sets it up (AnimLib_Load against
-// the slot's bank) and files it as the slot's bank library when its clips are in the bank, else as
-// the slot's own library that overlays are merged over. Any other object is freed.
-static void AnimLib_OnLoaded(TStreamData* pFile) {
-    u8       bFree = 1;
-    u32      nSlot = pFile->uId;
+// The 'SAL ' handler: a slot's animation library, the object's id being the slot. It becomes the library of
+// the slot's bank if its clips are there, otherwise the one the golfers' overlays are merged with. An object
+// for no slot, or for one with a library of its bank, is freed.
+static void SKALIB_LibraryStreamCallback(TStreamData* pObject) {
+    u8 bFree = 1;
+    u32 nSlot = pObject->uId;
     TSKALibrary* pLib;
 
     if (nSlot < ANIM_SLOT_NUM && gBankLibs[nSlot] == NULL) {
-        gLibSlots[nSlot].pCopy = Circular_MemAllocFunc(pFile->uSize, MEMTYPE_LOW, 0x40, "skalib.c", 4520);
-        Mem_cpy(gLibSlots[nSlot].pCopy, pFile->pData, pFile->uSize);
-        gLibSlots[nSlot].nSize = pFile->uSize;
-        pLib = AnimLib_Load(pFile->pData, SKALIB_GetBank(nSlot));
-        pLib->pFile = pFile;
+        gLibSlots[nSlot].pCopy = Circular_MemAllocFunc(pObject->uSize, MEMTYPE_LOW, 0x40, "skalib.c", 4520);
+        Mem_cpy(gLibSlots[nSlot].pCopy, pObject->pData, pObject->uSize);
+        gLibSlots[nSlot].nSize = pObject->uSize;
+        pLib = SKALIB_LoadLibrary(pObject->pData, SKALIB_GetBank(nSlot));
+        pLib->pFile = pObject;
         if (pLib->pBank != NULL) {
             gBankLibs[nSlot] = pLib;
         } else {
@@ -2110,45 +2076,42 @@ static void AnimLib_OnLoaded(TStreamData* pFile) {
         bFree = 0;
     }
     if (bFree) {
-        Circular_MemFreeFunc(pFile);
+        Circular_MemFreeFunc(pObject);
     }
 }
 
-static void ClipBank_Stash(int nSlot);
+// The 'BNK ' handler: a slot's clip bank, the object's id being the slot. It waits in ARAM until
+// SKALIB_RestoreBank.
+static void SKALIB_BankStreamCallback(TStreamData* pObject) {
+    u32 nSlot = pObject->uId;
 
-// The 'BNK ' stream chunk handler (Skalib_Register): the clip bank file of slot uId goes to ARAM
-// (ClipBank_Stash) until a character needs it (ClipBank_Restore).
-static void ClipBank_OnLoaded(TStreamData* pFile) {
-    u32 nSlot = pFile->uId;
-    gClipBankFiles[nSlot] = pFile;
-    ClipBank_Stash(nSlot);
+    gClipBankFiles[nSlot] = pObject;
+    SKALIB_ParkBank(nSlot);
 }
 
-// Makes a clip bank file the bank of slot uId (ClipBank_Load), the bank owning the file; when the
-// slot is out of range or already has a bank the file is freed instead.
-static void ClipBank_Install(TStreamData* pFile) {
-    u8  bFree = 1;
-    u32 nSlot = pFile->uId;
+// Makes a clip bank file the bank of its slot, or frees it when the slot has one.
+static void SKALIB_InstallBank(TStreamData* pObject) {
+    u8 bFree = 1;
+    u32 nSlot = pObject->uId;
 
     if (nSlot < ANIM_SLOT_NUM && gClipBanks[nSlot] == NULL) {
-        gClipBanks[nSlot]        = ClipBank_Load(pFile->pData, 16);
-        bFree                      = 0;
-        gClipBanks[nSlot]->pFile = pFile;
+        gClipBanks[nSlot] = SKALIB_LoadBank(pObject->pData, 16);
+        bFree = 0;
+        gClipBanks[nSlot]->pFile = pObject;
     }
     if (bFree) {
-        Circular_MemFreeFunc(pFile);
+        Circular_MemFreeFunc(pObject);
     }
 }
 
-// Forgets slot nSlot's clip bank and bank file without freeing them: in the front end (game type 3)
-// the bank lives in the restore buffer, and Character_Free lets it go so the next character brings
-// it back from ARAM (ClipBank_Restore).
-void ClipBank_Release(int nSlot) {
+// Lets go of a slot's clip bank without freeing anything: in the menus, when a golfer is freed, its bank sits
+// in the restore buffer, which the next golfer's then goes into.
+void SKALIB_ReleaseBank(int nSlot) {
     if (gClipBanks[nSlot] != NULL) {
         if (gClipBanks[nSlot]->pFile != NULL) {
             gClipBanks[nSlot]->pFile = NULL;
-            gClipBanks[nSlot]        = NULL;
-            gClipBankFiles[nSlot]        = NULL;
+            gClipBanks[nSlot] = NULL;
+            gClipBankFiles[nSlot] = NULL;
         } else {
             gClipBanks[nSlot] = NULL;
         }
@@ -2158,12 +2121,11 @@ void ClipBank_Release(int nSlot) {
     }
 }
 
-// Copies slot nSlot's clip bank file (the stream object with its 0x80-byte header) to ARAM,
-// allocated the first time, and frees it unless it is the restore buffer; for slot 0, when there is
-// no restore buffer yet, allocates it at the file's size. Nothing without a file.
-static void ClipBank_Stash(int nSlot) {
+// Moves a slot's clip bank file to ARAM, out of main memory. The male slot's also sets the size of the buffer
+// the banks are restored into.
+static void SKALIB_ParkBank(int nSlot) {
     if (gClipBankFiles[nSlot] != NULL) {
-        gClipBankAramSizes[nSlot] = ((gClipBankFiles[nSlot]->uSize + 0x80) / 32 + 1) * 32;
+        gClipBankAramSizes[nSlot] = ((gClipBankFiles[nSlot]->uSize + USTREAM_DATA_ALIGN) / 32 + 1) * 32;
         if (gClipBankAram[nSlot] == 0) {
             gClipBankAram[nSlot] = GoARAM_Alloc(gClipBankAramSizes[nSlot]);
         }
@@ -2180,22 +2142,21 @@ static void ClipBank_Stash(int nSlot) {
     }
 }
 
-// Brings slot nSlot's clip bank file back from ARAM into the restore buffer and installs it
-// (ClipBank_Install), unless the file is already in memory. Character_CreateFromMem calls it in the
-// front end (game type 3).
-void ClipBank_Restore(int nSlot) {
+// Brings a slot's clip bank back from ARAM for a golfer in the menus, unless it is in main memory already.
+void SKALIB_RestoreBank(int nSlot) {
     if (gClipBankFiles[nSlot] == NULL) {
         gClipBankFiles[nSlot] = gClipBankRestoreFile;
         GoARAM_WaitTransfer(GoARAM_CopyFromAram(gClipBankFiles[nSlot], gClipBankAram[nSlot],
                                                 gClipBankAramSizes[nSlot]));
-        gClipBankFiles[nSlot]->pData = (u8*)gClipBankFiles[nSlot] + 0x80;
-        ClipBank_Install(gClipBankFiles[nSlot]);
+        gClipBankFiles[nSlot]->pData = (u8*)gClipBankFiles[nSlot] + USTREAM_DATA_ALIGN;
+        SKALIB_InstallBank(gClipBankFiles[nSlot]);
     }
 }
 
-// Frees the banks' ARAM and the restore buffer.
-static void ClipBank_FreeAram(void) {
+// Frees the ARAM the clip bank files wait in, and the buffer they are restored into.
+static void SKALIB_FreeBankAram(void) {
     int i;
+
     for (i = 0; i < ANIM_SLOT_NUM; i++) {
         if (gClipBankAram[i] != 0) {
             GoARAM_Free(gClipBankAram[i]);
@@ -2208,78 +2169,75 @@ static void ClipBank_FreeAram(void) {
     }
 }
 
-// Hooks the loaders up to the file streamer: 'SAL ' animation libraries and 'BNK ' clip banks.
-// A stream object's uId says which of the three animation slots it is for.
-void Skalib_Register(void) {
-    Stream_RegisterLoadChunkCallback('SAL ', AnimLib_OnLoaded);
-    Stream_RegisterLoadChunkCallback('BNK ', ClipBank_OnLoaded);
+// Takes the animation libraries and clip banks out of the files being streamed.
+void SKALIB_RegisterStreamClients(void) {
+    Stream_RegisterLoadChunkCallback('SAL ', SKALIB_LibraryStreamCallback);
+    Stream_RegisterLoadChunkCallback('BNK ', SKALIB_BankStreamCallback);
 }
 
-// Unhooks the 'SAL ' and 'BNK ' loaders from the file streamer (Skalib_Register's undo).
-void Skalib_Unregister(void) {
+void SKALIB_UnregisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('SAL ');
     Stream_UnregisterLoadChunkCallback('BNK ');
 }
 
-// Makes one leaf of an overlay's clip tree play chosen clips: each of its entries in turn is
-// pointed at the clip named pNames[i % nNames] (16 characters each) among the clips of group 20's
-// pool (style 0, club 0, the default leaf), which gains a user; an entry whose name is not in the
-// pool is left. The leaf is group nGroup, style nStyle, club class nClub and key nKey (the club's
-// default leaf when nKey < 0). Nothing when there are no names or a node on either path is missing;
-// nSlot is not used.
-static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nStyle,
-                                       int nKey, char* pNames, int nNames) {
+// Replaces the clips of an overlay's leaf with the ones named in apNames, over and over until the leaf is
+// full. They come from the overlay's pool of custom animations (IGSKA_CUSTOM_ANIMS); a name that is not there
+// leaves the clip it would replace. nKey below 0 is the club class's default leaf; nSlot is not used.
+static void SKALIB_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, int nClub, int nEmotion,
+                                      int nKey, char (*apNames)[16], int nNames) {
     int i;
     int j;
-    s16* pToIdx;
-    s16* pFromIdx;
+    s16* pToIndex;
+    s16* pPoolIndex;
     AnimLeaf* pTo;
-    AnimLeaf* pFrom;
+    AnimLeaf* pPool;
     ClipRecord* pRec;
-    TSKALIBClub* pNode;
-    s16 nOff;
-    int nGroupOff;
+    TSKALIBClub* pClubNode;
+    s16 nOffset;
+    int nGroupOffset;
     u8* pTree;
-    u8* pGroup;
+    u8* pPoolNode;
+    s16* pEmotions;
 
     if (nNames == 0) return;
-    nGroupOff = pOv->pWork->aGroups[IGSKA_CUSTOM_ANIMS];
-    if (nGroupOff < 0) return;
+    nGroupOffset = pOv->pWork->aGroups[IGSKA_CUSTOM_ANIMS];
+    if (nGroupOffset < 0) return;
     pTree = pOv->pWork->pTree;
-    pGroup = pTree;
-    pGroup += nGroupOff;
-    nOff = *(s16*)(pGroup + 2);
-    if (nOff < 0) return;
-    nOff = *(s16*)(pTree + nOff);
-    if (nOff < 0) return;
-    nOff = *(s16*)(pTree + nOff + 2);
-    if (nOff < 0) return;
-    pFrom = (AnimLeaf*)(pTree + nOff);
+    pPoolNode = pTree;
+    pPoolNode += nGroupOffset;
+    nOffset = ((TSKALIBStateHeader*)pPoolNode)->aEmotions[SKAEMOTION_NEUTRAL];
+    if (nOffset < 0) return;
+    nOffset = ((TSKALIBEmotion*)(pTree + nOffset))->aClubs[CLUBCLASS_DRIVER];
+    if (nOffset < 0) return;
+    nOffset = ((TSKALIBClub*)(pTree + nOffset))->nDefault;
+    if (nOffset < 0) return;
+    pPool = (AnimLeaf*)(pTree + nOffset);
 
-    nGroupOff = pOv->pWork->aGroups[nGroup];
-    if (nGroupOff < 0) return;
-    nOff = ((s16*)(pTree + nGroupOff + 2))[nStyle];
-    if (nOff < 0) return;
-    nOff = *(s16*)(pTree + nOff + nClub * 2);
-    if (nOff < 0) return;
-    pNode = (TSKALIBClub*)(pTree + nOff);
+    nGroupOffset = pOv->pWork->aGroups[nGroup];
+    if (nGroupOffset < 0) return;
+    pEmotions = ((TSKALIBStateHeader*)(pTree + nGroupOffset))->aEmotions;
+    nOffset = pEmotions[nEmotion];
+    if (nOffset < 0) return;
+    nOffset = ((TSKALIBEmotion*)(pTree + nOffset))->aClubs[nClub];
+    if (nOffset < 0) return;
+    pClubNode = (TSKALIBClub*)(pTree + nOffset);
     if (nKey < 0) {
-        nOff = pNode->nDefault;
-        if (nOff < 0) return;
-        pTo = (AnimLeaf*)(pTree + nOff);
+        nOffset = pClubNode->nDefault;
+        if (nOffset < 0) return;
+        pTo = (AnimLeaf*)(pTree + nOffset);
     } else {
-        nOff = pNode->aKeys[nKey];
-        if (nOff < 0) return;
-        pTo = (AnimLeaf*)(pTree + nOff);
+        nOffset = pClubNode->aKeys[nKey];
+        if (nOffset < 0) return;
+        pTo = (AnimLeaf*)(pTree + nOffset);
     }
 
     for (i = 0; i < pTo->nCount; i++) {
-        pToIdx = pOv->pWork->pIndex + pTo->nFirst;
-        pFromIdx = pOv->pWork->pIndex + pFrom->nFirst;
-        for (j = 0; j < pFrom->nCount; j++) {
-            pRec = &pOv->pWork->pRecords[pFromIdx[j]];
-            if (strcmp(pRec->szName, &pNames[(i % nNames) * 16]) == 0) {
-                pToIdx[i] = pFromIdx[j];
+        pToIndex = pOv->pWork->pIndex + pTo->nFirst;
+        pPoolIndex = pOv->pWork->pIndex + pPool->nFirst;
+        for (j = 0; j < pPool->nCount; j++) {
+            pRec = &pOv->pWork->pRecords[pPoolIndex[j]];
+            if (strcmp(pRec->szName, apNames[i % nNames]) == 0) {
+                pToIndex[i] = pPoolIndex[j];
                 pRec->nUsers++;
                 break;
             }
@@ -2287,26 +2245,28 @@ static void AnimLib_SetLeafClipsByName(LibOverlay* pOv, int nSlot, int nGroup, i
     }
 }
 
-// Puts player n's custom animations (SaveProfile.choices, chosen in Create-A-Player) in place of the
-// overlay's own: two of the reactions to a putt, and the swing with the driver and the fairway woods.
-static void AnimLib_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 n) {
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_BEST, -1,
-                               gpSaveData[n].choices.aGoodPuttAnims[0], gpSaveData[n].choices.nGoodPuttAnims);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_VERY_BAD, -1,
-                               gpSaveData[n].choices.aBadPuttAnims[0], gpSaveData[n].choices.nBadPuttAnims);
-    AnimLib_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, SKAEMOTION_NEUTRAL, 0,
-                               gpSaveData[n].choices.szSwingAnim, gpSaveData[n].choices.nSwingAnims);
+// Puts the custom animations a player chose for the created golfer in place of the overlay's own: two of the
+// reactions to a putt, and the swing with the driver and the fairway woods.
+static void SKALIB_ApplyCustomAnims(LibOverlay* pOv, int nSlot, s32 nPlayer) {
+    SKALIB_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_BEST, -1,
+                              gpSaveData[nPlayer].choices.aGoodPuttAnims,
+                              gpSaveData[nPlayer].choices.nGoodPuttAnims);
+    SKALIB_SetLeafClipsByName(pOv, nSlot, IGSKA_REACTION, CLUBCLASS_PUTTER, SKAEMOTION_VERY_BAD, -1,
+                              gpSaveData[nPlayer].choices.aBadPuttAnims,
+                              gpSaveData[nPlayer].choices.nBadPuttAnims);
+    SKALIB_SetLeafClipsByName(pOv, nSlot, IGSKA_SWING, CLUBCLASS_DRIVER, SKAEMOTION_NEUTRAL, CLIPKEY_DRIVE,
+                              &gpSaveData[nPlayer].choices.szSwingAnim,
+                              gpSaveData[nPlayer].choices.nSwingAnims);
 }
 
-// The working overlay library loaded for the character in slot 0 or 1, or NULL (AnimStream sets up
-// a player's streamed clips from it).
-TSKALibrary* AnimLib_GetCharOverlay(TCharacter* pChar) {
+// The library of a golfer's overlay, or NULL when it has none or once it is merged.
+TSKALibrary* SKALIB_GetCharacterOverlay(TCharacter* pCharacter) {
     int i;
     int nSlot;
 
-    for (nSlot = 0; nSlot <= 1; nSlot++) {
+    for (nSlot = ANIM_SLOT_MALE; nSlot <= ANIM_SLOT_FEMALE; nSlot++) {
         for (i = 0; i < gLibSlots[nSlot].nOverlays; i++) {
-            if (gLibSlots[nSlot].aOverlays[i].pChar == pChar) {
+            if (gLibSlots[nSlot].aOverlays[i].pChar == pCharacter) {
                 return gLibSlots[nSlot].aOverlays[i].pWork;
             }
         }
@@ -2314,8 +2274,7 @@ TSKALibrary* AnimLib_GetCharOverlay(TCharacter* pChar) {
     return NULL;
 }
 
-// The own library (LibSlot.pLib, the one overlays merge over) of the character's animation slot;
-// NULL once the work copies are freed.
-TSKALibrary* AnimLib_GetCharSlotLib(TCharacter* pChar) {
-    return gLibSlots[pChar->nSlot].pLib;
+// The library of a character's slot that overlays are merged with; NULL once they are merged.
+TSKALibrary* SKALIB_GetCharacterSlotLibrary(TCharacter* pCharacter) {
+    return gLibSlots[pCharacter->nSlot].pLib;
 }

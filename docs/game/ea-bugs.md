@@ -11,6 +11,7 @@ The code does this, and the effect can happen in play.
 | Where | What |
 |---|---|
 | GameMode_Stableford.c GameModeStableford_EndGame | stroke play's fewer-is-better prize test on Stableford points pays the losing side |
+| skalib.c SKALIB_PickClip | the clips played are remembered so that none comes back before all have been played, but the last step adds to the mask (`*pUsed |= uUsed`) where it means to start it again: once all have been played the mask stays full, and from then on a clip can come back at any time |
 | GameMode_BestBall.c GameModeBestBall_EndGame | adds up the round scores of both partners, but in this mode GM_GetPlayerRoundScore already gives the team's: the prize counts every stroke of the margin twice (up to its limit of 5) |
 | GameMode_BestBall.c GameModeBestBall_EndHole | the ball that does not count is given 9 strokes even when the one that counts took more (a ball at the stroke limit has 11): GM_BestBallMode_GetTeamHoleScore then gives the team 9 |
 | GameModeDriverPGATour.c GameModeDriverPGATour_SetTournament | the player's green speed option (options.nGreenSpeed) is saved but never put back after a tour round |
@@ -449,6 +450,10 @@ The code allows it, but whether it ever happens depends on the game's data or on
 | skalib.c SKALIB_PlanBank | ctxOverlay.nBytes is never set before SKALIB_ReleaseUnusedLeavesCallback takes clip sizes off it | nothing: harmless, as the result is not read |
 | skalib.c SKALIB_LoadSacClips | with no overlay waiting for the stream id, pOv is the last overlay looked at, or not set when no slot has any, and its pWork is read | whether a golfer's library on the disc has its own clips or a bank: Character_CreateFromMem (char.c) then adds no overlay, but StreamManagerIngame_SetupSacFiles still loads the golfer's CharSac file |
 | skalib.c SKALIB_LoadSacClips | a golfer's merged library is built in 0x2800 bytes; its size is worked out and compared with nothing | the largest merged library the disc's golfers give |
+| skalib.c SKALIB_ReloadSlot | reads the slot's bank without a test, but SKALIB_PlanBank makes none for a slot without overlays, and SKALIB_SelectNextSlot gives the female slot when neither has any | whether a golfer's library on the disc has its own clips or a bank, so that a round can have no overlay at all |
+| skalib.c SKALIB_ParkBank, SKALIB_RestoreBank | the buffer all three slots' clip banks are restored into is as big as the male slot's file: a bigger one would run past its end. A 'BNK ' object's id is also used as the slot without a test | the sizes and ids of the 'BNK ' objects in the menus' files |
+| skalib.c SKALIB_LoadBank | finds the clip table from the start of the file, not from the aligned bank | nothing in play: the one caller's file is at a 32-byte boundary already |
+| skalib.c SKALIB_SetLeafClipsByName | a clip that is replaced keeps its user: it still takes room in the bank, though nothing plays it there | nothing: it costs memory only |
 | AnimStream.c AnimStream_GetClip | when no player has slot i, AnimStream_FindSlotPlayer gives -1 and `players[nOther].nSlot = -1` writes before players[0] | nothing in play: AnimStream_Init turns streaming off in every case |
 | AnimStream.c SKA_PackName | char is signed, so `c < 128` is always true and a character above 127 indexes gSKANameCodes below 0 | whether any texture, set or variant name in the game's data has a character above 127 |
 | Ball.c Physics_EstimateShotPower | the loop runs to fDist[11], one past a row's 11 entries: the next row's first distance (after the last row, the next table's) | nothing in play: both callers ask for chips (kind 2), and for the clubs that chip (13 to 24) the distance read is below the row's last, so it is never picked |
