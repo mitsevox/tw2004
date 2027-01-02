@@ -1067,7 +1067,7 @@ s32 GameModeDriverPGATour_GetSponsorshipBonusCash(s32 i) {
 }
 
 // The tour's message after the player's hole into pDst; returns 1 when there is one, else 0. After
-// the 18th hole of the second round: whether the player made the cut (the top 70). In a playoff
+// the 18th hole of the second round: whether the player made the cut (PGA_CUT_PLACE). In a playoff
 // (gpGame->bInPlayoff) that the player is in with at least one other: the opponent's best score on
 // the playoff hole, which the player must beat.
 s32 GameModeDriverPGATour_DisplayEndOfHoleMessage(char* pDst) {

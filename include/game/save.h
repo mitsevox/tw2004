@@ -104,6 +104,8 @@ typedef struct PGATourSeason_EventData {
 #define PGA_USER_ENTRANT    0       // the player's entrant number, when in a tournament's field
 #define PGA_MAX_ENTRANTS    128     // the table of a tournament's field
 #define PGA_MIN_ENTRANTS    100     // the smallest field
+#define PGA_CUT_PLACE       70      // the last place that makes the cut, ties included
+#define PGA_NUM_PAID_PLACES 70      // the places with a share of the purse
 
 // One golfer's season counts, from which each tour statistic is worked out (0x58 bytes). The
 // profile keeps one per tour golfer (PGATourSimulation.c simulates the pros'); the player's round
@@ -142,8 +144,8 @@ typedef struct GM_Pga_StatCounts {
     u16  nPar5Strokes;          // 0x3C
     u8   unk3E[2];
     u32  seasonWinnings;        // 0x40
-    u32  monthlyWinnings;       // 0x44  the leader at a month's end gets that month's award, then
-                                //       every golfer's is cleared
+    u32  monthlyWinnings;       // 0x44  at a month's end the player gets that month's award if no pro
+                                //       has more, then every golfer's is cleared
                                 //       (GM_PgaTourSim_CheckEndOfTournamentAward)
     u16  nSeasonWins;           // 0x48
     u8   playerOfYearPoints;    // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
