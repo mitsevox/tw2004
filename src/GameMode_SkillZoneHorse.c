@@ -1,7 +1,7 @@
 // GameMode_SkillZoneHorse.c: game mode 15, HORSE on the targets, one hole, set up for two players.
 // A shot landing in a target's ring (0 the bullseye .. 4) with no leader makes its player the
 // leader. The next player must land on the leader's target in the same ring (a match: the lead
-// stands) or a closer one (they take the lead); anything else takes a letter (nHorseLetters) and
+// stands) or a closer one (they take the lead); anything else takes a letter (horseLetters) and
 // ends the lead, so the next shot sets a new one. The lead also ends when play comes back round to
 // the leader. Five letters and you are out; the last player in wins. Each shot on a target also
 // pays its surface's points, which the players still in are paid at the end. Each turn has a shot
@@ -122,13 +122,13 @@ static u8 GameModeSkillZoneHorse_GoToPlayoff(u8 bCheck) {
 
 // Who plays next (pfnGetHonors): player 0 while nobody has a stroke on the hole; after that the
 // next player in turn after the current golfer (gCurrentPlayer) who is not nPlayer and is still in
-// (fewer than 5 letters, nHorseLetters); PLAYER_NONE when there is none.
+// (fewer than 5 letters, horseLetters); PLAYER_NONE when there is none.
 static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
     int i;
     int n;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] != 0) {
             bFirst = 0;
         }
     }
@@ -141,7 +141,7 @@ static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
         if (n >= gNumPlayersSetUp) {
             n = 0;
         }
-        if (n != nPlayer && gPlayers[n].nHorseLetters < 5) {
+        if (n != nPlayer && gPlayers[n].horseLetters < 5) {
             return n;
         }
     }
@@ -149,7 +149,7 @@ static s32 GameModeSkillZoneHorse_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
-// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and the shots taken (nBalls)
+// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and the shots taken (ballsHit)
 // are counted.
 static void GameModeSkillZoneHorse_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
@@ -158,19 +158,19 @@ static void GameModeSkillZoneHorse_EndGolferTurn(int nPlayer) {
         Physics_InitBall(&gPlayers[nPlayer].ball,
                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
     }
-    gPlayers[nPlayer].nBalls++;
+    gPlayers[nPlayer].ballsHit++;
 }
 
 // Scores a shot once the ball stops (pfnCheckShotAwards from GM_Earnings_PayShotGoals; BallOOB
 // too). After a shot-clock timeout (gHorseShotClockOut) it only shows text 0xD1 and comment 0x14. A
 // landing on a target short of the drive line (GameModeSkillZoneBase_IsLongDrive) is in one of its
-// rings (0 the bullseye .. 4) and counts as a hit (nTargetHits per target, aSkillZoneStats[3]); its
+// rings (0 the bullseye .. 4) and counts as a hit (greensHit per target, totalTargetsHit); its
 // surface's points (GetIDScore, gHorseShotPoints; positive ones with the earnings modifiers) go to
-// the winnings (nSkillZonePoints, never below 0) and, outside replays, float up at the ball's
+// the winnings (totalMoney, never below 0) and, outside replays, float up at the ball's
 // screen position (message 0x33). With a leader (gHorseLeader): the leader's target in the leader's
 // ring matches (comment 0x32 for a bullseye, else 0x11); the leader's target in a closer ring takes
 // the lead (text 0xCF, gHorseLastShotExceeded set, comment 0x31 or 0x33); anything else takes a
-// letter (nHorseLetters, message 0x38 with the count, Gaud_LetterGained; text 0xCE on the leader's
+// letter (horseLetters, message 0x38 with the count, Gaud_LetterGained; text 0xCE on the leader's
 // target, else 0xD0) and ends the lead. Without a leader the shot sets the lead: its target and
 // ring (a comment per ring). A shot off the targets takes a letter and ends the lead when there is
 // one (text 0xCE, a comment per letter count 1..5); without one it does nothing. Rings, bullseyes
@@ -197,24 +197,25 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
             && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
             nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
             nRing = GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
-            gPlayers[nPlayer].nTargetHits[nTarget]++;
-            gPlayers[nPlayer].aSkillZoneStats[3]++;
+            gPlayers[nPlayer].greensHit[nTarget]++;
+            gPlayers[nPlayer].totalTargetsHit++;
             if (gHorseShotPoints != 0) {
                 if (gHorseShotPoints > 0) {
                     gHorseShotPoints = GM_Earnings_ComputeBonusModifiers(gHorseShotPoints,
                                                                          nPlayer, 1, 1, 1, 0);
                     gHorseShotPoints = GM_Earnings_ComputeTOURCardModifiers(gHorseShotPoints, nPlayer, 0);
                 }
-                gPlayers[nPlayer].nSkillZonePoints += gHorseShotPoints;
-                if (gPlayers[nPlayer].nSkillZonePoints < 0) {
-                    gPlayers[nPlayer].nSkillZonePoints = 0;
+                gPlayers[nPlayer].totalMoney += gHorseShotPoints;
+                if (gPlayers[nPlayer].totalMoney < 0) {
+                    gPlayers[nPlayer].totalMoney = 0;
                 }
                 if (!gSession.bReplay) {
                     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(
-                            ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                                 gPlayers[nPlayer].ball.vPrev, &x, &y,
                                 0);
-                    RC_vCoordPrimitiveToFrame(ViewController_GetRenderContext(gPlayers[nPlayer].nView[0]),
+                    RC_vCoordPrimitiveToFrame(
+                            ViewController_GetRenderContext(gPlayers[nPlayer].viewControllerID[0]),
                                               &x, &y);
                     GameMsg_Send5Ints(0x33, gHorseShotPoints, SCREEN_WIDTH * x, SCREEN_HEIGHT * y, nSurface,
                                       1);
@@ -223,21 +224,22 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
             if (gHorseLeader != PLAYER_NONE) {
                 if (nTarget == gHorseLeaderTarget && nRing == gHorseLeaderRing) {
                     GameMsg_Send5Ints(0x33, 0, 0, 0, nSurface, 1);
-                    if (nRing == 0) {
+                    if (nRing == SKILLZONE_RING_BULLSEYE) {
                         Gaud_BullsEye();
                         nMsg = 0x32;
                         pBall = &gPlayers[nPlayer].ball;
-                        fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
+                        PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, nPlayer, 0, 0.0f);
                         nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
-                            fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
+                            PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), pBall, nPlayer, 0, 0.0f);
                         }
                     } else {
                         Gaud_ScoreInRing();
                         nMsg = 0x11;
                         nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
-                            fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+                            PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), &gPlayers[nPlayer].ball,
+                                                nPlayer, 0, 0.0f);
                         }
                     }
                 } else if (nTarget == gHorseLeaderTarget && nRing < gHorseLeaderRing) {
@@ -246,27 +248,28 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                     gHorseLeaderTarget = nTarget;
                     GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCF, 1);
                     gHorseLastShotExceeded = 1;
-                    if (nRing == 0) {
+                    if (nRing == SKILLZONE_RING_BULLSEYE) {
                         Gaud_BullsEye();
                         nMsg = 0x31;
                         pBall = &gPlayers[nPlayer].ball;
-                        fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
+                        PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, nPlayer, 0, 0.0f);
                         nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
-                            fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
+                            PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), pBall, nPlayer, 0, 0.0f);
                         }
                     } else {
                         Gaud_ScoreInRing();
                         nMsg = 0x33;
                         nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
-                            fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+                            PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), &gPlayers[nPlayer].ball,
+                                                nPlayer, 0, 0.0f);
                         }
                     }
                 } else {
                     gHorseLeader = PLAYER_NONE;
-                    gPlayers[nPlayer].nHorseLetters++;
-                    GameMsg_SendInt(0x38, gPlayers[nPlayer].nHorseLetters);
+                    gPlayers[nPlayer].horseLetters++;
+                    GameMsg_SendInt(0x38, gPlayers[nPlayer].horseLetters);
                     Gaud_LetterGained();
                     if (nTarget == gHorseLeaderTarget) {
                         GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCE, 1);
@@ -289,46 +292,47 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
                 gHorseLeaderRing = nRing;
                 gHorseLeaderTarget = nTarget;
                 GameMsg_Send5Ints(0x33, 0, 0, 0, nSurface, 1);
-                if (nRing == 0) {
+                if (nRing == SKILLZONE_RING_BULLSEYE) {
                     Gaud_BullsEye();
                     pBall = &gPlayers[nPlayer].ball;
-                    fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
+                    PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, nPlayer, 0, 0.0f);
                     nMult = gPlayers[nPlayer].shotmultiplier;
                     if (nMult > 1) {
-                        fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
+                        PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), pBall, nPlayer, 0, 0.0f);
                     }
                 } else {
                     Gaud_ScoreInRing();
                     nMult = gPlayers[nPlayer].shotmultiplier;
                     if (nMult > 1) {
-                        fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+                        PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), &gPlayers[nPlayer].ball, nPlayer, 0,
+                                            0.0f);
                     }
                 }
                 switch (GameModeSkillZoneBase_GetBullsEyeColor(nSurface)) {
-                case 0:
+                case SKILLZONE_RING_BULLSEYE:
                     nMsg = 0x1D;
                     break;
-                case 1:
+                case SKILLZONE_RING_1:
                     nMsg = 0x1E;
                     break;
-                case 2:
+                case SKILLZONE_RING_2:
                     nMsg = 0x1F;
                     break;
-                case 3:
+                case SKILLZONE_RING_3:
                     nMsg = 0x21;
                     break;
-                case 4:
+                case SKILLZONE_RING_4:
                     nMsg = 0x20;
                     break;
                 }
             }
         } else if (gHorseLeader != PLAYER_NONE) {
             gHorseLeader = PLAYER_NONE;
-            gPlayers[nPlayer].nHorseLetters++;
+            gPlayers[nPlayer].horseLetters++;
             GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCE, 1);
-            GameMsg_SendInt(0x38, gPlayers[nPlayer].nHorseLetters);
+            GameMsg_SendInt(0x38, gPlayers[nPlayer].horseLetters);
             Gaud_LetterGained();
-            switch (gPlayers[nPlayer].nHorseLetters) {
+            switch (gPlayers[nPlayer].horseLetters) {
             case 1:
                 if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                     nMsg = 3;
@@ -367,7 +371,7 @@ static void GameModeSkillZoneHorse_CheckShotAwards(int nPlayer) {
 // (GameModeStroke_SetupNextGolfer). The golfer about to play (GS_PRE_SHOT) gets a 900 shot clock
 // (GameModeSkillZoneCapture_SetShotClock); if they are the leader, play has come round to them
 // unmatched and the lead ends (comment 0x23 or 0x24). While there is a leader the golfer is aimed
-// at the leader's target (Player.nTarget, SetCup_AlignGolfer); with none, only before their first
+// at the leader's target (Player.currentCup, SetCup_AlignGolfer); with none, only before their first
 // shot, at their own target.
 static void GameModeSkillZoneHorse_SetupNextGolfer(void) {
     int i;
@@ -385,11 +389,11 @@ static void GameModeSkillZoneHorse_SetupNextGolfer(void) {
                     GameModeSkillZoneBase_PlayComment(0x24, COMMENT_PLAY_NEXT);
                 }
             }
-            if (gHorseLeader != PLAYER_NONE || PLAYER(i)->nBalls == 0) {
+            if (gHorseLeader != PLAYER_NONE || PLAYER(i)->ballsHit == 0) {
                 if (gHorseLeader != PLAYER_NONE) {
-                    PLAYER(i)->nTarget = gHorseLeaderTarget;
+                    PLAYER(i)->currentCup = gHorseLeaderTarget;
                 }
-                GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->nTarget);
+                GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->currentCup);
             }
         }
     }
@@ -414,7 +418,7 @@ static void GameModeSkillZoneHorse_RestartHole(void) {
 static void GameModeSkillZoneHorse_ClearPerHoleData(void) {
     GameModeSkillZoneBase_ClearPerHoleData();
     gHorseLeader = PLAYER_NONE;
-    gHorseLeaderRing = 5;
+    gHorseLeaderRing = SKILLZONE_RING_NONE;
     gHorseLeaderTarget = 0;
     gHorseLastShotExceeded = 0;
 }
@@ -438,12 +442,12 @@ static void GameModeSkillZoneHorse_BallOOB(int nPlayer) {
 }
 
 // The hole (and so the game) is over once at most one player is still in (fewer than 5 letters,
-// nHorseLetters): 1, else 0. nPlayer and bCheck are not used.
+// horseLetters): 1, else 0. nPlayer and bCheck are not used.
 static s32 GameModeSkillZoneHorse_HoleFinished(int nPlayer, u8 bCheck) {
     int i;
     s32 n = 0;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nHorseLetters < 5) {
+        if (PLAYER(i)->horseLetters < 5) {
             n++;
         }
     }
@@ -457,7 +461,7 @@ static u8 GameModeSkillZoneHorse_PickPrevTarget(int nPlayer) {
     if (gHorseLeader == PLAYER_NONE) {
         GameModeSkillZoneBase_PickPrevTarget(nPlayer);
     } else {
-        GameModeSkillZoneBase_SetCup(nPlayer, (s8)gPlayers[nPlayer].nTarget);
+        GameModeSkillZoneBase_SetCup(nPlayer, (s8)gPlayers[nPlayer].currentCup);
     }
     return 1;
 }
@@ -469,7 +473,7 @@ static u8 GameModeSkillZoneHorse_PickTarget(int nPlayer) {
     if (gHorseLeader == PLAYER_NONE) {
         GameModeSkillZoneBase_PickTarget(nPlayer);
     } else {
-        GameModeSkillZoneBase_SetCup(nPlayer, (s8)gPlayers[nPlayer].nTarget);
+        GameModeSkillZoneBase_SetCup(nPlayer, (s8)gPlayers[nPlayer].currentCup);
     }
     return 1;
 }
@@ -503,27 +507,27 @@ void GameModeSkillZoneHorse_ShotClockOut(void) {
     gHorseShotClockOut = 1;
     if (gHorseLeader != PLAYER_NONE) {
         if (gHorseLeader == 0) {
-            gPlayers[1].nHorseLetters++;
-            GameMsg_SendInt(0x38, gPlayers[1].nHorseLetters);
+            gPlayers[1].horseLetters++;
+            GameMsg_SendInt(0x38, gPlayers[1].horseLetters);
         } else {
-            gPlayers[0].nHorseLetters++;
-            GameMsg_SendInt(0x38, gPlayers[0].nHorseLetters);
+            gPlayers[0].horseLetters++;
+            GameMsg_SendInt(0x38, gPlayers[0].horseLetters);
         }
         Gaud_LetterForfeit();
     }
 }
 
 // End of the game (pfnEndGame): the game counts as won in the bio (EASBio_SetCurrentGameWon); each
-// player still in (fewer than 5 letters) is paid their winnings (nSkillZonePoints,
-// GM_Earnings_AwardMoney), the others lose theirs (nSkillZonePoints 0).
+// player still in (fewer than 5 letters) is paid their winnings (totalMoney,
+// GM_Earnings_AwardMoney), the others lose theirs (totalMoney 0).
 static void GameModeSkillZoneHorse_EndGame(void) {
     int i;
     EASBio_SetCurrentGameWon(1);
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nHorseLetters < 5) {
-            GM_Earnings_AwardMoney(i, PLAYER(i)->nSkillZonePoints, 0);
+        if (PLAYER(i)->horseLetters < 5) {
+            GM_Earnings_AwardMoney(i, PLAYER(i)->totalMoney, 0);
         } else {
-            PLAYER(i)->nSkillZonePoints = 0;
+            PLAYER(i)->totalMoney = 0;
         }
     }
 }

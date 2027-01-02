@@ -53,15 +53,15 @@ static f32 fe_movies_StrippedFn(f32 x) {
 static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {
     memcpy(pDst, pSrc, sizeof(FEVertex));
     if (bTint) {
-        pDst->auColour[0] = gpUIPolyColourMul[0] * (pSrc->auColour[0] + gpUIPolyColourAdd[0]);
-        pDst->auColour[1] = gpUIPolyColourMul[1] * (pSrc->auColour[1] + gpUIPolyColourAdd[1]);
-        pDst->auColour[2] = gpUIPolyColourMul[2] * (pSrc->auColour[2] + gpUIPolyColourAdd[2]);
-        pDst->auColour[3] = gpUIPolyColourMul[3] * (pSrc->auColour[3] + gpUIPolyColourAdd[3]);
+        pDst->vColor[0] = gpUIPolyColourMul[0] * (pSrc->vColor[0] + gpUIPolyColourAdd[0]);
+        pDst->vColor[1] = gpUIPolyColourMul[1] * (pSrc->vColor[1] + gpUIPolyColourAdd[1]);
+        pDst->vColor[2] = gpUIPolyColourMul[2] * (pSrc->vColor[2] + gpUIPolyColourAdd[2]);
+        pDst->vColor[3] = gpUIPolyColourMul[3] * (pSrc->vColor[3] + gpUIPolyColourAdd[3]);
     } else {
-        pDst->auColour[0] = 0xFF;
-        pDst->auColour[1] = 0xFF;
-        pDst->auColour[2] = 0xFF;
-        pDst->auColour[3] = gpUIPolyColourMul[3] * (pSrc->auColour[3] + gpUIPolyColourAdd[3]);
+        pDst->vColor[0] = 0xFF;
+        pDst->vColor[1] = 0xFF;
+        pDst->vColor[2] = 0xFF;
+        pDst->vColor[3] = gpUIPolyColourMul[3] * (pSrc->vColor[3] + gpUIPolyColourAdd[3]);
     }
 }
 
@@ -145,22 +145,22 @@ static void UIPoly_Draw(FEQuad* pQuad, int nUnused, int nUnused2) {
     nColour = pQuad->nColour;
     if (gpFrontEnd->pColorTable != NULL && nColour < (s16)gpFrontEnd->pColorTable->nCount && nColour != -1) {
         // the table's colours are alpha, blue, green, red
-        pQuad->aVtx[0].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[1].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[2].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[3].auColour[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
-        pQuad->aVtx[0].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[1].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[2].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[3].auColour[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
-        pQuad->aVtx[0].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[1].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[2].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[3].auColour[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
-        pQuad->aVtx[0].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[1].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[2].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
-        pQuad->aVtx[3].auColour[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[0].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[1].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[2].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[3].vColor[3] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[0];
+        pQuad->aVtx[0].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[1].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[2].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[3].vColor[2] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[1];
+        pQuad->aVtx[0].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[1].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[2].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[3].vColor[1] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[2];
+        pQuad->aVtx[0].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[1].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[2].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
+        pQuad->aVtx[3].vColor[0] = gpFrontEnd->pColorTable->apEntries[nColour]->pColorOrPict[3];
     }
     UIPoly_TintVertex(&pQuad->aVtx[0], &aVtx[0], bTint);
     UIPoly_TintVertex(&pQuad->aVtx[1], &aVtx[1], bTint);
@@ -213,15 +213,15 @@ void UIPoly_UnpackVertex(FEVertex* pVtx, f32* pPos, f32* pUV, f32* pColour, f32*
     pUV[1] = pVtx->fV;
     pUV[2] = 0.0f;
     pUV[3] = 1.0f;
-    pColour[0] = pVtx->auColour[0];
-    pColour[1] = pVtx->auColour[1];
-    pColour[2] = pVtx->auColour[2];
-    pColour[3] = pVtx->auColour[3];
+    pColour[0] = pVtx->vColor[0];
+    pColour[1] = pVtx->vColor[1];
+    pColour[2] = pVtx->vColor[2];
+    pColour[3] = pVtx->vColor[3];
     LLMath_MultiplyVec(pColour, pScale, pColour);
     LLMath_Add(pColour, pAdd, pColour);
 }
 
-// When a screen loads (message -1 of the polygon and arc elements): if UI file entry (nTable,
+// When a screen loads (UISPLUGIN_INITIALIZE, to the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry and not a texture, decode its picture (UI_DecodeEntryPicture:
 // entry nEntry of the picture table). nTable -1: no entry, nothing to do. The last three arguments
 // are not read.
@@ -241,7 +241,7 @@ void UI_ClearFirstMenuDraw(void) {
     gbUIFirstMenuDraw = 0;
 }
 
-// When a screen unloads (message -3 of the polygon and arc elements): if UI file entry (nTable,
+// When a screen unloads (UISPLUGIN_SHUTDOWN, to the polygon and arc elements): if UI file entry (nTable,
 // nEntry) is a picture entry and not a texture, wait for the GPU (DL_vWaitForEndOfDrawing) and mark
 // its picture to be freed (UI_MarkEntryPictureForFree; UI_FreeMarkedEntryPictures frees it at the
 // end of the frame). The last three arguments are not read.
@@ -256,8 +256,8 @@ void UI_ReleaseEntryPicture(s16 nTable, s16 nEntry, s16 nA, int nUnused0, int nU
     }
 }
 
-// The polygon element's messages (the UI studio's plugin 0): -1 (its screen loads) decodes its
-// picture, -2 draws it, -3 (its screen unloads) marks the picture to be freed; 0 sets corner
+// The polygon element's messages (the UI studio's plugin 0): UISPLUGIN_INITIALIZE decodes its
+// picture, UISPLUGIN_DRAW draws it, UISPLUGIN_SHUTDOWN marks the picture to be freed; 0 sets corner
 // pArgs[0]'s position (pArgs[1..3]), 1 its texture coordinates (pArgs[1..2]); 2 sets the colour
 // (pArgs[1..3], red, green, blue) and 3 the alpha (pArgs[1]) of corner pArgs[0], or of all four for
 // -1; 5 sets the UI file entry, unless pArgs[0] is -1: with bSplit 1 from one number (low 16 bits
@@ -266,13 +266,13 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
     s16 nOld;
 
     switch (nMsg) {
-    case -1:
+    case UISPLUGIN_INITIALIZE:
         UI_LoadEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
-    case -2:
+    case UISPLUGIN_DRAW:
         UIPoly_Draw(pQuad, 0, 0);
         break;
-    case -3:
+    case UISPLUGIN_SHUTDOWN:
         UI_ReleaseEntryPicture(pQuad->nTable, pQuad->nEntry, pQuad->nBankOffset, 0, 0);
         break;
     case 0:
@@ -286,32 +286,32 @@ void UIPoly_ProcessMessage(FEQuad* pQuad, int nMsg, u32 bSplit, FEMsgArg* pArgs)
         break;
     case 3:
         if (pArgs[0].n == -1) {
-            pQuad->aVtx[0].auColour[3] = pArgs[1].n;
-            pQuad->aVtx[1].auColour[3] = pArgs[1].n;
-            pQuad->aVtx[2].auColour[3] = pArgs[1].n;
-            pQuad->aVtx[3].auColour[3] = pArgs[1].n;
+            pQuad->aVtx[0].vColor[3] = pArgs[1].n;
+            pQuad->aVtx[1].vColor[3] = pArgs[1].n;
+            pQuad->aVtx[2].vColor[3] = pArgs[1].n;
+            pQuad->aVtx[3].vColor[3] = pArgs[1].n;
         } else {
-            pQuad->aVtx[pArgs[0].n].auColour[3] = pArgs[1].n;
+            pQuad->aVtx[pArgs[0].n].vColor[3] = pArgs[1].n;
         }
         break;
     case 2:
         if (pArgs[0].n == -1) {
-            pQuad->aVtx[0].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[0].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[0].auColour[2] = pArgs[3].n;
-            pQuad->aVtx[1].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[1].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[1].auColour[2] = pArgs[3].n;
-            pQuad->aVtx[2].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[2].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[2].auColour[2] = pArgs[3].n;
-            pQuad->aVtx[3].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[3].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[3].auColour[2] = pArgs[3].n;
+            pQuad->aVtx[0].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[0].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[0].vColor[2] = pArgs[3].n;
+            pQuad->aVtx[1].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[1].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[1].vColor[2] = pArgs[3].n;
+            pQuad->aVtx[2].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[2].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[2].vColor[2] = pArgs[3].n;
+            pQuad->aVtx[3].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[3].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[3].vColor[2] = pArgs[3].n;
         } else {
-            pQuad->aVtx[pArgs[0].n].auColour[0] = pArgs[1].n;
-            pQuad->aVtx[pArgs[0].n].auColour[1] = pArgs[2].n;
-            pQuad->aVtx[pArgs[0].n].auColour[2] = pArgs[3].n;
+            pQuad->aVtx[pArgs[0].n].vColor[0] = pArgs[1].n;
+            pQuad->aVtx[pArgs[0].n].vColor[1] = pArgs[2].n;
+            pQuad->aVtx[pArgs[0].n].vColor[2] = pArgs[3].n;
         }
         break;
     case 5:

@@ -133,7 +133,7 @@ void GO_vLoadGlobals(void) {
 // Once, as the game boots.
 void GO_vOpenONCE(void) {
     Circular_InitBuffer();
-    Players_OpenOnce_Empty();
+    PLR_OpenONCE_Empty();
     FE_vOpenONCE();
     CA_vInitOnce();
     Physics_InitOnce();
@@ -154,7 +154,7 @@ void GO_vCloseONCE(void) {
     GOLFERSTATE_CloseONCE();
     CA_vCloseOnce();
     UserManager_CloseOnce();
-    Players_CloseOnce_Empty();
+    PLR_CloseONCE_Empty();
     FE_LogoDesign_CloseOnce();
 }
 
@@ -188,7 +188,7 @@ static void GO_vInitModules(void) {
     Wind_vInitModule();
     Object_InitStateList();
     DynObj_InitModule_Empty();
-    Kernel_InitOnStartup();
+    Kernel_InitModules_Empty();
     LI_vInitModule();
     LI_InitModules_Empty();
     LF_vInitModule();
@@ -200,13 +200,13 @@ static void GO_vInitModules(void) {
 
 // Shuts down what GO_vInitModules started.
 static void GO_vCloseModules(void) {
-    Aud_ExitSession(0);
+    Aud_ExitSession(AUD_SUBSESSION_ALL);
     Network_CloseModule();
     DynObj_CloseModule();
     LF_vCloseModule();
     LI_CloseModules_Empty();
     LI_vCloseModule();
-    Kernel_CloseOnShutdown();
+    Kernel_CloseModules_Empty();
     Object_ShutdownStateList();
     DynObj_CloseModule_Empty();
     Wind_vCloseModule();
@@ -285,7 +285,7 @@ void GO_vInitFE(void) {
     RC_vSetCurrentRenderCtx(gpGORenderCtx);
     TI_vResetCounter(TI_COUNTER_FRONTEND);
     TI_vStartCounter(TI_COUNTER_FRONTEND);
-    Aud_InitSession(0, 0, 1, 0);
+    Aud_InitSession(AUD_SESSION_FRONT_END, AUD_SUBSESSION_ALL, 1, 0);
     FEtm_InitFETextureMgr();
     EASBio_InitFE();
     FE_vInitModule();
@@ -294,8 +294,8 @@ void GO_vInitFE(void) {
     FEObj_InitModule();
     StreamManagerFrontend_StreamFiles();
     StreamManagerFrontend_UnregisterStreamClients();
-    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
-    nView = gPlayers[0].nView[0];
+    PLR_CreatePlayer(PLR_1_e, GOLFER_WOODS_e, PLR_CONTROLLER_1a_e, 0, VIEW_PLACEMENT_LEFT);
+    nView = gPlayers[0].viewControllerID[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_FRONT_END, 0, nView);
     STATEMAIN_Set(MAINSTATE_FRONTEND);
     GOLFERSTATE_Set(GS_NONE, 0);
@@ -321,7 +321,7 @@ void GO_vCloseFE(void) {
     CameraTuning_Close();
     Character_CloseFE();
     Character_FreeFEGolfers();
-    Players_Reset();
+    PLR_DeleteAll();
     TI_sStopCounter(TI_COUNTER_FRONTEND);
     FE_CrAP_CloseModule();
     DynTex_CloseModule();
@@ -332,8 +332,8 @@ void GO_vCloseFE(void) {
     MC_DeInit();
     PostFx_DeInit();
     FEObj_CloseModule();
-    GameMode4_CloseFE();
-    Aud_ExitSession(1);
+    GameMode4_CloseFE_Empty();
+    Aud_ExitSession(AUD_SUBSESSION_PART);
     GxUtil_ShutdownAlphaMask_Empty();
     GO_DestroyScreenCopy();
     GO_vCloseModules();
@@ -357,7 +357,7 @@ void GO_vInitIG(void) {
     RC_vSetCurrentRenderCtx(gpGORenderCtx);
     Ter_vInitModule();
     Ter_Init();
-    Aud_InitSession(1, 0, (gSession.nSplitScreen != 0) + 1, 0);
+    Aud_InitSession(AUD_SESSION_ROUND, AUD_SUBSESSION_ALL, (gSession.nSplitScreen != 0) + 1, 0);
     Weather_Init();
     StreamManagerIngame_RegisterStreamClients();
     IG_InitGameMessages();
@@ -380,7 +380,7 @@ void GO_vInitIG(void) {
     AI_TargetsInit();
     UI_Obj_InitModule();
     ViewController_ResetAll();
-    Players_SetupAll();
+    PLR_CreateAll();
     GM_InitModule_PostDataStream();
     Character_PostInit();
     if (!gSession.nSplitScreen) {
@@ -434,7 +434,7 @@ void GO_vCloseIG(void) {
     }
     SitDev_vCloseModule();
     GO_CloseGameType_Empty(0);
-    Players_Reset();
+    PLR_DeleteAll();
     GR_vClose();
     BS_vClose();
     MC_DeInit();
@@ -491,10 +491,10 @@ void GO_vInitStartup(void) {
     StreamManagerStartup_RegisterStreamClients();
     StreamManagerStartup_StreamFiles();
     StreamManagerStartup_UnregisterStreamClients();
-    Player_SetGolfer(0, GOLFER_WOODS_e, 0, 0, 0);
+    PLR_CreatePlayer(PLR_1_e, GOLFER_WOODS_e, PLR_CONTROLLER_1a_e, 0, VIEW_PLACEMENT_LEFT);
     GO_CreateScreenCopy(0, 0, 0, RENDERSURFACE_FORMAT_16BIT);
     PostFx_Init();
-    nView = gPlayers[0].nView[0];
+    nView = gPlayers[0].viewControllerID[0];
     CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_STILL, 0, nView);
     FE_LogoDesign_InitModule();
     DiscCheck_LoadFileLists();
@@ -637,10 +637,10 @@ static void GO_vRenderInGame(void) {
         }
         // hide this view's golfer while the view is drawn
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pChar->uCharFlags |= 1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags |= 1;
         }
         for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
-            Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
+            Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
         }
         SkeletalObject_ClipTestAll();
         if (viewport < 2) {
@@ -652,12 +652,12 @@ static void GO_vRenderInGame(void) {
         // the shadow of each golfer whose shadow is in view and who is neither asleep (0x40) nor hidden (1)
         if (!gSession.bLowDetail && viewport < 2) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
-                Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
-                if (Character_GetShadowClipResult(gPlayers[playerNum].pChar) != CLIP_OUT_OF_VIEW
+                Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
+                if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 1)) {
-                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pChar, 0, 0);
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    Shadow_DrawGolferIntoTexture(gPlayers[playerNum].pCharacterAnim, 0, 0);
                 }
             }
         }
@@ -668,12 +668,12 @@ static void GO_vRenderInGame(void) {
         }
         if (!gSession.bLowDetail && viewport < 2) {
             for (playerNum = 0; playerNum < gSession.nNumPlayers; playerNum++) {
-                Character_ClipTest(gPlayers[playerNum].pChar, playerNum);
-                if (Character_GetShadowClipResult(gPlayers[playerNum].pChar) != CLIP_OUT_OF_VIEW
+                Character_ClipTest(gPlayers[playerNum].pCharacterAnim, playerNum);
+                if (Character_GetShadowClipResult(gPlayers[playerNum].pCharacterAnim) != CLIP_OUT_OF_VIEW
                     && playerNum != CameraController_GetClippedShadow()
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 0x40)
-                    && !(gPlayers[playerNum].pChar->uCharFlags & 1)) {
-                    Shadow_DrawOnGround(gPlayers[playerNum].pChar, 0, 0);
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 0x40)
+                    && !(gPlayers[playerNum].pCharacterAnim->uCharFlags & 1)) {
+                    Shadow_DrawOnGround(gPlayers[playerNum].pCharacterAnim, 0, 0);
                 }
             }
             if (!gSession.nSplitScreen) {
@@ -688,7 +688,7 @@ static void GO_vRenderInGame(void) {
             SW_vUIRender3D(ViewController_GetActivePlayerNumber(viewport));
         }
         if (!GO_drawCharacterInViewPortTest(viewport) || currentState == GS_GREEN_MORPH) {
-            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pChar->uCharFlags &= ~1;
+            gPlayers[ViewController_GetActivePlayerNumber(viewport)].pCharacterAnim->uCharFlags &= ~1;
         }
         if (!gSession.nSplitScreen && !gSession.bLowDetail && viewport < 2) {
             Grass_Render();

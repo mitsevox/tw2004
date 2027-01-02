@@ -102,7 +102,7 @@ void TrophyRoom_CountEventsInMonth(MsgArg* pArgs, MsgArg* pResult) {
     nCount = 0;
     nMonth = pArgs[0].i + 1;
     pProfile = FE_GetCurrentProfile();
-    for (i = 0; i < 118; i++) {
+    for (i = 0; i < RTE_NUM_EVENTS; i++) {
         nDate = GM_RealtimeMode_GetStartDate(i);
         CalDate_GetMDY(&nDate, &nEventMonth, &nDay, &nDay);
         if (nEventMonth == nMonth && pProfile->aRTETrophyFlags[i]) {
@@ -139,7 +139,7 @@ void TrophyRoom_GetMedalDate(MsgArg* pArgs, MsgArg* pResult) {
         szOut[0] = '\0';
         return;
     }
-    if (pProfile->aMedal[nGroup - 1] != 3) {
+    if (pProfile->aMedal[nGroup - 1] != CHALLENGE_MEDAL_NONE) {
         CalDate_ToString(pProfile->aMedalDate[nGroup - 1], szOut);
         return;
     }
@@ -508,7 +508,7 @@ static s32 GameMode22_GetLieGroup(int nLie) {
 
 // A drive is over (pfnCheckShotAwards; GameMode22_BallOutOfBounds for one out of bounds). It counts
 // as a drive (nDrivesTaken) and scores by where the ball ended: SURFACE_FAIRWAY_BONUS kind 1, the
-// length plus 20%; SURFACE_WATER_2 or SURFACE_WATER_OOB kind 4, -100 (with a sound); bPenaltyShot
+// length plus 20%; SURFACE_WATER_2 or SURFACE_WATER_OOB kind 4, -100 (with a sound); lastShotOB
 // set kind 5, -100; else by GameMode22_GetLieGroup: the tee or the rough kind 2, 0 points; the
 // fairway, green or cup kind 0, the length; sand kind 3, -50. Kinds 0 and 1 are fair drives:
 // counted (nFairDrives), their total (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or
@@ -542,7 +542,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         nKind = 4;
         break;
     default:
-        if (pPlayer->bPenaltyShot) {
+        if (pPlayer->lastShotOB) {
             nKind = 5;
             break;
         }

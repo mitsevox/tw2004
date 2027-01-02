@@ -7,7 +7,7 @@ order	area	file	task	scope	state
 6	Cameras	GoDynamicCam.c	chunk 2/3	DynamicCam_TrackOffset .. DynamicCam_MatchSeqClub	done
 7	Cameras	GoDynamicCam.c	chunk 3/3	DynamicCam_MatchHeightDiff .. GameEffects_IsLetterboxOn	done
 8	Cameras	GoDynamicCam.c	whole-file review	the whole file	done
-9	Cameras	GoComicCam.c	pass	the whole file	open
+9	Cameras	GoComicCam.c	pass	the whole file	done
 10	Cameras	GoCamCont.c	pass	the whole file	open
 11	Cameras	gocamscripts.c	chunk 1/4	gocamscripts_StrippedFn .. CamScript_LerpCameras	open
 12	Cameras	gocamscripts.c	chunk 2/4	CameraScript_GetSmoothTimeParam .. CamScript_GetLookAtPoint	open
@@ -52,8 +52,8 @@ order	area	file	task	scope	state
 49	The course	GoTerrainCollision.c	chunk 3/3	Ter_CheckForWorldCollisionOneGrid .. MaterialTypes_getMaterialID	done
 50	The course	GoTerrainCollision.c	whole-file review	the whole file	done
 51	The course	GoDynObjBase.c	pass	the whole file	done
-52	The course	UKernel.c	pass	the whole file	open
-53	The course	GoAnimalActors.c	pass	the whole file	open
+52	The course	UKernel.c	pass	the whole file	done
+53	The course	GoAnimalActors.c	pass	the whole file	done
 54	The course	GoDynObj.c	chunk 1/2	DynObj_LoadTeoModel .. DynObj_DrawGolfBalls	open
 55	The course	GoDynObj.c	chunk 2/2	DynObj_GetBallPixels .. DynObj_CloseModule_Empty	open
 56	The course	GoDynObj.c	whole-file review	the whole file	open
@@ -69,12 +69,12 @@ order	area	file	task	scope	state
 66	Audio	hlaudmic.c	pass	the whole file	done
 67	Audio	AudReverb.c	pass	the whole file	done
 68	Audio	hlaudmovie.c	pass	the whole file	done
-69	Audio	hlaudvoice.c	pass	the whole file	open
-70	Audio	hlaudemitterpool.c	pass	the whole file	open
+69	Audio	hlaudvoice.c	pass	the whole file	done
+70	Audio	hlaudemitterpool.c	pass	the whole file	done
 71	Audio	hlaudemitter.c	pass	the whole file	done
 72	Audio	hlaudtrackseq.c	pass	the whole file	open
-73	Audio	hlaudtrack.c	pass	the whole file	open
-74	Audio	hlaudsession.c	pass	the whole file	open
+73	Audio	hlaudtrack.c	pass	the whole file	done
+74	Audio	hlaudsession.c	pass	the whole file	done
 75	Audio	hlaudtrackstm.c	pass	the whole file	open
 76	Audio	GameAudio.c	chunk 1/3	GameAudio_StrippedFn .. Gaud_ExitFE	open
 77	Audio	GameAudio.c	chunk 2/3	Gaud_InitHole .. Gaud_InitSpecialShot	open
@@ -95,12 +95,12 @@ order	area	file	task	scope	state
 93	Golfers	Replay.c	pass	the whole file	done
 94	Golfers	Swing.c	chunk 1/3	Swing_StrippedFn .. SW_UpdateVibration	open
 95	Golfers	Swing.c	chunk 2/3	SW_vStateThroughSwing .. SW_vCalculateMishitAngle	open
-96	Golfers	Swing.c	chunk 3/3	SW_fPowerAdjustForDraw .. SW_vImpactForController8	open
+96	Golfers	Swing.c	chunk 3/3	SW_fPowerAdjustForDraw .. SW_vImpactForOnline	open
 97	Golfers	Swing.c	whole-file review	the whole file	open
 98	Golfers	CaddieTips.c	pass	the whole file	done
-99	Golfers	Code8002DB80.c	pass	the whole file	open
-100	Golfers	ai_brain.c	pass	the whole file	open
-101	Golfers	emotion.c	pass	the whole file	open
+99	Golfers	GamePlayer.c	pass	the whole file	done
+100	Golfers	ai_brain.c	pass	the whole file	done
+101	Golfers	emotion.c	pass	the whole file	done
 102	Golfers	target.c	chunk 1/2	target_StrippedFn .. PlaceBall_UpdateMomentums	open
 103	Golfers	target.c	chunk 2/2	PlaceBall_MoveForward .. FO_spGetCurrentFont	open
 104	Golfers	target.c	whole-file review	the whole file	open
@@ -113,9 +113,9 @@ order	area	file	task	scope	state
 111	Characters	char_tex_manager.c	pass	the whole file	done
 112	Characters	mtalib.c	pass	the whole file	done
 113	Characters	char_skin.c	pass	the whole file	done
-114	Characters	ska_shared.c	pass	the whole file	open
+114	Characters	ska_shared.c	pass	the whole file	done
 115	Characters	DynChain.c	pass	the whole file	open
-116	Characters	hwsRender_Gc.c	pass	the whole file	open
+116	Characters	hwsRender_Gc.c	pass	the whole file	done
 117	Characters	Skeleton.c	chunk 1/2	SKEL_SetIKChainRotations .. SKEL_FreeIKSkeleton	open
 118	Characters	Skeleton.c	chunk 2/2	SKEL_LoadFromMem .. BitArray_CopyArray	open
 119	Characters	Skeleton.c	whole-file review	the whole file	open
@@ -125,18 +125,18 @@ order	area	file	task	scope	state
 123	Characters	skalib.c	whole-file review	the whole file	open
 124	Characters	SkinMorph.c	pass	the whole file	done
 125	Characters	CharSliders.c	pass	the whole file	done
-126	Characters	hwsBurn.c	pass	the whole file	open
+126	Characters	hwsBurn.c	pass	the whole file	done
 127	Characters	AnimStream.c	chunk 1/2	AnimStream_Init .. AnimStream_ReadPlayerClips	open
 128	Characters	AnimStream.c	chunk 2/2	AnimStream_ReadFirstClips .. SKA_UnpackSwappedName	open
 129	Characters	AnimStream.c	whole-file review	the whole file	open
 130	Characters	SkinUtil.c	pass	the whole file	done
 131	Characters	SkinBurn.c	pass	the whole file	done
 131	Boot and game flow	GoSignature.c	pass	the whole file	done
-132	Characters	animblender.c	pass	the whole file	open
+132	Characters	AnimBlender.c	pass	the whole file	done
 133	Characters	SkinPart.c	chunk 1/2	SkinPart_ApplyBodyChoices .. SkinPart_UpdateMarks	open
 134	Characters	SkinPart.c	chunk 2/2	SkinPart_FindPart .. SkinPart_FindDescPart	open
 135	Characters	SkinPart.c	whole-file review	the whole file	open
-136	Characters	CharAnim.c	pass	the whole file	open
+136	Characters	char_state.c	pass	the whole file	done
 137	Characters	Skin.c	chunk 1/2	SKN_DrawShadowParts .. SKN_SwapDescHeader	open
 138	Characters	Skin.c	chunk 2/2	SkinDesc_GetMesh .. SKN_Create	open
 139	Characters	Skin.c	whole-file review	the whole file	open
@@ -150,7 +150,7 @@ order	area	file	task	scope	state
 147	The round	HoleScore.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	open
 148	The round	HoleScore.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_Vec3Sub	open
 149	The round	HoleScore.c	whole-file review	the whole file	open
-150	The round	GameHoleContests.c	pass	the whole file	open
+150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	open
 152	The round	GameRound.c	chunk 1/2	GM_Vec4Sub .. GM_UserHasEagledHole	open
 153	The round	GameRound.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendMessage31	open
@@ -175,15 +175,15 @@ order	area	file	task	scope	state
 172	Game modes	GameMode_Stableford.c	pass	the whole file	done
 173	Game modes	GameMode_Match.c	pass	the whole file	done
 174	Game modes	GameMode_BestBall.c	pass	the whole file	done
-175	Game modes	LadderedMode.c	pass	the whole file	open
-176	Game modes	GameModeAlternateShot.c	pass	the whole file	open
-177	Game modes	GameModeFourBall.c	pass	the whole file	open
-178	Game modes	GameModeDriverRTE.c	pass	the whole file	open
+175	Game modes	LadderedMode.c	pass	the whole file	done
+176	Game modes	GameMode_AlternateShot.c	pass	the whole file	done
+177	Game modes	GameMode_FourBall.c	pass	the whole file	done
+178	Game modes	GameModeDriver_RealTimeEvents.c	pass	the whole file	done
 179	Game modes	GameMode_Battle.c	pass	the whole file	done
 180	Game modes	GameMode12.c	pass	the whole file	done
-181	Game modes	GameMode_Skins.c	pass	the whole file	open
+181	Game modes	GameMode_Skins.c	pass	the whole file	done
 182	Game modes	GameMode_SkillZoneCapture.c	pass	the whole file	open
-183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	open
+183	Game modes	GameMode_SkillZoneTarget.c	pass	the whole file	done
 184	Game modes	GameMode_SkillZoneTargetToTarget.c	pass	the whole file	open
 185	Game modes	GameMode_SkillZoneHorse.c	pass	the whole file	open
 186	Game modes	PlayNowMode.c	chunk 1/2	PlayNow_Init .. PlayNow_GetMedal	open
@@ -195,7 +195,7 @@ order	area	file	task	scope	state
 192	Game modes	GameMode8.c	whole-file review	the whole file	open
 193	Game modes	GameMode_SkillZoneTimed.c	pass	the whole file	open
 194	Game modes	GameMode22.c	pass	the whole file	open
-195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	open
+195	Game modes	GameMode_SkillZoneBase.c	pass	the whole file	done
 196	Career	Calendar.c	pass	the whole file	done
 197	Career	LadderMap.c	pass	the whole file	done
 198	Career	GameMode4Menu.c	pass	the whole file	done
@@ -221,14 +221,15 @@ order	area	file	task	scope	state
 218	Situation scripts and commentary	event.c	chunk 2/2	EVENT_Trigger .. GameEffects_GetCurrentTriggerType	open
 219	Situation scripts and commentary	event.c	whole-file review	the whole file	open
 220	Situation scripts and commentary	SitDev.c	pass	the whole file	done
-221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	open
+221	Situation scripts and commentary	SitDevStateVector.c	pass	the whole file	done
 222	Save data	user.c	pass	the whole file	done
 223	Save data	Common/Crypt/CryptXOR.c	pass	the whole file	done
 224	Save data	gbacable.c	chunk 1/2	Gba_CalcCheckByte .. Gba_StepPorts	open
 225	Save data	gbacable.c	chunk 2/2	fn_80123E34_Read .. Gba_UpdateLinkState	open
 226	Save data	gbacable.c	whole-file review	the whole file	open
 227	Save data	Common/Checksum/ChecksumCRC32.c	pass	the whole file	done
-228	Save data	TibExt.c	pass	the whole file	open
+228	Save data	TibExt.c	pass	the whole file	done
+228	Save data	SharedFileIOCallbacks.c	pass	the whole file	done
 229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	open
 230	Save data	EASB.c	pass	the whole file	open
 231	Save data	Common/TagFile/TagFile.c	pass	the whole file	open
@@ -338,9 +339,9 @@ order	area	file	task	scope	state
 331	Rendering	unsorted/sweep_800136F4.c	fold	prove its file and fold it in	done
 332	Rendering	unsorted/code_800082F8.c	fold	prove its file and fold it in	done
 333	Rendering	unsorted/sweep_8009A844.c	fold	prove its file and fold it in	done
-334	EA UI Studio library	UISError.c	pass	the whole file	open
-335	EA UI Studio library	UISActionProcess.c	pass	the whole file	open
-336	EA UI Studio library	UISEvent.c	pass	the whole file	open
+334	EA UI Studio library	UISError.c	pass	the whole file	done
+335	EA UI Studio library	UISActionProcess.c	pass	the whole file	done
+336	EA UI Studio library	UISEvent.c	pass	the whole file	done
 337	EA UI Studio library	UISUtils.c	pass	the whole file	open
 338	EA UI Studio library	UIStudio.c	chunk 1/1	_ParseInitialize .. UISUpdateVisibility	open
 339	EA UI Studio library	UIStudio.c	whole-file review	the whole file	open
@@ -353,16 +354,16 @@ order	area	file	task	scope	state
 346	Front end and UI	StartupMessages.c	pass	the whole file	done
 347	Front end and UI	uiEATrax.c	pass	the whole file	done
 348	Front end and UI	FE_LogoDesign.c	pass	the whole file	done
-349	Front end and UI	uiText.c	pass	the whole file	open
+349	Front end and UI	uiText.c	pass	the whole file	done
 350	Front end and UI	PasswordManager.c	pass	the whole file	open
-351	Front end and UI	uiLoadFile.c	pass	the whole file	open
-352	Front end and UI	fe_craputils.c	pass	the whole file	open
+351	Front end and UI	uiLoadFile.c	pass	the whole file	done
+352	Front end and UI	fe_craputils.c	pass	the whole file	done
 353	Front end and UI	GameUICommands.c	chunk 1/4	IG_RunGameMessage .. GM_vClosePauseMenu	open
 354	Front end and UI	GameUICommands.c	chunk 2/4	GM_vPauseGame .. GM_vConcede_Hole	open
 355	Front end and UI	GameUICommands.c	chunk 3/4	GM_vReportCaddieTipWindow .. GM_vGetHoleContestWon	open
 356	Front end and UI	GameUICommands.c	chunk 4/4	GM_vIsLadderEvent .. Gaud_StartPlaylist18Comment	open
 357	Front end and UI	GameUICommands.c	whole-file review	the whole file	open
-358	Front end and UI	uiArc.c	pass	the whole file	open
+358	Front end and UI	uiArc.c	pass	the whole file	done
 359	Front end and UI	FE_CrAPDB.c	chunk 1/3	FE_CrAP_InitModule .. FE_CrAP_GetSubCategoryIndexForCategoryAndSubcategoryID	open
 360	Front end and UI	FE_CrAPDB.c	chunk 2/3	FE_CrAP_GetSubCategoryNameForCategoryAndSubcategoryIndex .. FE_CrAP_GetUnlockMessageFrom	open
 361	Front end and UI	FE_CrAPDB.c	chunk 3/3	FE_CrAP_TryClubSwappingAsset .. FE_SendHint10Args	open

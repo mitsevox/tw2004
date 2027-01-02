@@ -35,8 +35,8 @@ void CharacterSkin_FreeAll(void) {
 
     if (gSession.nSplitScreen == 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            SKN_FreeRenderData(gPlayers[i].pChar->pSkin);
-            SKEL_SetSkinningMatrices(gPlayers[i].pChar->pModel, NULL, 0);
+            SKN_FreeRenderData(gPlayers[i].pCharacterAnim->pSkin);
+            SKEL_SetSkinningMatrices(gPlayers[i].pCharacterAnim->pModel, NULL, 0);
         }
     }
 }
@@ -50,26 +50,26 @@ void CharacterSkin_LoadOnlyPlayer(int nPlayer) {
 
     if (gSession.nSplitScreen == 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            if (i == nPlayer && !(gPlayers[i].pChar->pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
+            if (i == nPlayer && !(gPlayers[i].pCharacterAnim->pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
                 break;
             }
-            if (i != nPlayer && (gPlayers[i].pChar->pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
+            if (i != nPlayer && (gPlayers[i].pCharacterAnim->pSkin->uFlags & SKIN_HAS_RENDER_DATA)) {
                 break;
             }
         }
         if (i != gSession.nNumPlayers) {
             for (i = 0; i < gSession.nNumPlayers; i++) {
                 if (i != nPlayer) {
-                    SKN_FreeRenderData(gPlayers[i].pChar->pSkin);
-                    SKEL_SetSkinningMatrices(gPlayers[nPlayer].pChar->pModel, NULL, 0);
+                    SKN_FreeRenderData(gPlayers[i].pCharacterAnim->pSkin);
+                    SKEL_SetSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pModel, NULL, 0);
                 }
             }
-            SKN_AllocRenderData(gPlayers[nPlayer].pChar->pSkin, 1);
-            gPlayers[nPlayer].pChar->uCharFlags &= ~CHARACTER_CLEARED_ON_SKIN_LOAD;
-            SKEL_SetSkinningMatrices(gPlayers[nPlayer].pChar->pModel,
-                                     gPlayers[nPlayer].pChar->pSkin->pSkinMatrices,
-                                     gPlayers[nPlayer].pChar->pSkin->pModel->nBones);
-            SKEL_UpdateAllSkinningMatrices(gPlayers[nPlayer].pChar->pModel);
+            SKN_AllocRenderData(gPlayers[nPlayer].pCharacterAnim->pSkin, 1);
+            gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~CHARACTER_CLEARED_ON_SKIN_LOAD;
+            SKEL_SetSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pModel,
+                                     gPlayers[nPlayer].pCharacterAnim->pSkin->pSkinMatrices,
+                                     gPlayers[nPlayer].pCharacterAnim->pSkin->pModel->nBones);
+            SKEL_UpdateAllSkinningMatrices(gPlayers[nPlayer].pCharacterAnim->pModel);
         }
     }
 }

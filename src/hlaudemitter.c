@@ -4,14 +4,14 @@
 
 #include "core/audtrack.h"
 
-AudSource* gEmiSources;
+TEmitInst* gEmiSources;
 
-static void FreeAllPerfs(AudSource* pSource);
+static void FreeAllPerfs(TEmitInst* pSource);
 static f32  Attenuation3D(f32 fDist, f32 fDistScale);
-static void Doppler3D(AudSource* pSource);
-static void Panning3D(AudSource* pSource);
-static f32  Distance3D(AudSource* pSource, f32 (*aPos)[3]);
-static void PreprocessControllers(AudSource* pSource, u32* auParams, u16 uChanged);
+static void Doppler3D(TEmitInst* pSource);
+static void Panning3D(TEmitInst* pSource);
+static f32  Distance3D(TEmitInst* pSource, f32 (*aPos)[3]);
+static void PreprocessControllers(TEmitInst* pSource, u32* auParams, u16 uChanged);
 
 // Allocates the sources from the audio memory stack, cleared, each at pitch 1. Nonzero when it
 // worked.
@@ -20,10 +20,10 @@ u8 Emi_InitModule(void) {
     s32 i;
 
     bOk = 0;
-    gEmiSources = AudMem_Alloc(EMI_NUM_SOURCES * sizeof(AudSource));
+    gEmiSources = AudMem_Alloc(EMI_NUM_INSTANCES * sizeof(TEmitInst));
     if (gEmiSources != NULL) {
-        Mem_set(gEmiSources, 0, EMI_NUM_SOURCES * sizeof(AudSource));
-        for (i = 0; i < EMI_NUM_SOURCES; i++) {
+        Mem_set(gEmiSources, 0, EMI_NUM_INSTANCES * sizeof(TEmitInst));
+        for (i = 0; i < EMI_NUM_INSTANCES; i++) {
             gEmiSources[i].fPitch = 1.0f;
         }
         bOk = 1;
@@ -43,14 +43,14 @@ void Emi_ExitSession(void) {
 // Aud_EmiAdd's half: clears source nEntry (the instance's own number) and binds it to bank sound
 // nSound. Returns the source, in which the instance then queues its commands. The commands passed
 // with it (uTracksOn to uChanged) are not read; Aud_EmiAdd passes zeros.
-AudSource* Emi_AddInstance(u8 nEntry, s16 nSound, u8 uTracksOn, u8 uTracksOff, u32* auParams,
+TEmitInst* Emi_AddInstance(u8 nEntry, s16 nSound, u8 uTracksOn, u8 uTracksOff, u32* auParams,
                            f32 (*aPos)[3], u16 uChanged) {
     TEmitter* pSound;
-    AudSource* pSource;
+    TEmitInst* pSource;
 
     pSound = Ses_GetEmitterTemplateFromID(nSound);
     pSource = &gEmiSources[nEntry];
-    Mem_set(pSource, 0, sizeof(AudSource));
+    Mem_set(pSource, 0, sizeof(TEmitInst));
     pSource->nSound = nSound;
     pSource->pSound = pSound;
     return pSource;
@@ -58,27 +58,27 @@ AudSource* Emi_AddInstance(u8 nEntry, s16 nSound, u8 uTracksOn, u8 uTracksOff, u
 
 // Applies source nEntry's commands of this frame (Aud_EmiCycle): uTracksOn / uTracksOff are the
 // tracks switched on / off (a bit each), auParams each track's controller value and uChanged which
-// of them were queued (a bit per track's controller, and the AUDSOURCE_CHANGED_ bits). A placed
+// of them were queued (a bit per track's controller, and the EMITINST_CHANGED_ bits). A placed
 // sound (EMITTER_3D) gets its distance, pan and doppler pitch, and each track a volume by distance
 // (Attenuation3D); one farther away than its sound's fMaxDist is out of earshot and all its tracks
 // are freed. Every track then starts, stops or carries on (Trk_UpdatePerf).
 void Emi_UpdInstance(u8 nEntry, u8 uTracksOn, u8 uTracksOff, u32* auParams, f32 (*aPos)[3],
                      u16 uChanged) {
-    AudSource* pSource;
+    TEmitInst* pSource;
     f32 fDist;
     u8 bHeard;
-    AudTrack** ppTrack;
-    AudTrackTmpl* pTmpl;
+    TPerf** ppTrack;
+    TTrack* pTmpl;
     f32 fDistAttn;
     u8 nTracks;
     u8 i;
     u8 uBit;
-    AudTrack* pTrack;
+    TPerf* pTrack;
     u8 bOn;
     u8 bOff;
 
     pSource = &gEmiSources[nEntry];
-    if (uChanged & AUDSOURCE_CHANGED_PARAMS_0_2) {
+    if (uChanged & EMITINST_CHANGED_PARAMS_0_2) {
         PreprocessControllers(pSource, auParams, uChanged);
     }
     if (pSource->pSound->uFlags & EMITTER_3D) {
@@ -112,7 +112,7 @@ void Emi_UpdInstance(u8 nEntry, u8 uTracksOn, u8 uTracksOff, u32* auParams, f32 
 }
 
 // Frees every track of a source (Trk_FreePerf; a track it does not have is skipped).
-static void FreeAllPerfs(AudSource* pSource) {
+static void FreeAllPerfs(TEmitInst* pSource) {
     u8 i;
 
     for (i = 0; i < pSource->pSound->nTracks; i++) {
@@ -145,7 +145,7 @@ static f32 Attenuation3D(f32 fDist, f32 fDistScale) {
 // never passes, as only placed sounds get here): 345 / (345 - fSpeed), 345 being the speed of
 // sound and fSpeed 32 times how much nearer than fDist the nearest listener now is (at most 1).
 // Then keeps that nearest distance in fDist.
-static void Doppler3D(AudSource* pSource) {
+static void Doppler3D(TEmitInst* pSource) {
     f32 fDist;
     u8 uFlags;
     f32 fSpeed;
@@ -173,7 +173,7 @@ static void Doppler3D(AudSource* pSource) {
 // its x, fPanDepth -1 to 1 from its z, each over its distance. With two listeners (split screen)
 // it is centred (0, 1); its test for a sound not placed never passes, as only placed sounds get
 // here.
-static void Panning3D(AudSource* pSource) {
+static void Panning3D(TEmitInst* pSource) {
     f32 fInv;
     f32 fPan;
     f32 fDepth;
@@ -195,7 +195,7 @@ static void Panning3D(AudSource* pSource) {
 // Measures the sound's distance from each listener into afDist; returns the nearest (32768 with
 // no listener). aPos is not read: the distances come from pSource->aPos, the array Aud_EmiCycle
 // passes in it.
-static f32 Distance3D(AudSource* pSource, f32 (*aPos)[3]) {
+static f32 Distance3D(TEmitInst* pSource, f32 (*aPos)[3]) {
     f32 fNearest;
     u8 i;
     f32 fDist;
@@ -215,20 +215,20 @@ static f32 Distance3D(AudSource* pSource, f32 (*aPos)[3]) {
 // (and stops there if the pool has none to give), and for a streamed track sets the play list and
 // stream its controller value auParams[i] holds: the stream in the low 16 bits, the play list
 // above it and the play mode in the top byte.
-static void PreprocessControllers(AudSource* pSource, u32* auParams, u16 uChanged) {
-    AudTrack* pTrack;
+static void PreprocessControllers(TEmitInst* pSource, u32* auParams, u16 uChanged) {
+    TPerf* pTrack;
     u32 uParam;
     u8 i;
     u16 uBit;
 
-    for (uBit = 1, i = 0; i < AUDSOURCE_NUM_TRACKS; i++, uBit <<= 1) {
+    for (uBit = 1, i = 0; i < EMITINST_NUM_TRACKS; i++, uBit <<= 1) {
         if (uChanged & uBit) {
             pTrack = pSource->apTracks[i];
             if (pTrack == NULL) {
-                pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[i], i, 1.0f);
+                pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[i], 1.0f, i);
                 if (pTrack == NULL) return;
             }
-            if (pTrack->pTmpl->uFlags & AUDTRACKTMPL_STREAMED) {
+            if (pTrack->pTmpl->uFlags & TRACK_STREAMED) {
                 uParam = auParams[i];
                 Stm_SetPlayList(pTrack, uParam >> 16);
                 Stm_SetStream(pTrack, uParam & 0xFFFF, (s32)uParam >> 24);
@@ -239,7 +239,7 @@ static void PreprocessControllers(AudSource* pSource, u32* auParams, u16 uChange
 
 // Frees source nEntry's tracks and unbinds it from its sound.
 void Emi_DelInstance(u8 nEntry) {
-    AudSource* pSource;
+    TEmitInst* pSource;
 
     pSource = &gEmiSources[nEntry];
     FreeAllPerfs(pSource);
@@ -250,15 +250,15 @@ void Emi_DelInstance(u8 nEntry) {
 // Sets the variation of source nEntry's track nTrack, taking a track from the pool for it if it
 // has none.
 void Emi_SetTrackVariation(u8 nEntry, u8 nTrack, u8 nVariation) {
-    AudSource* pSource;
-    AudTrackTmpl* pTmpl;
-    AudTrack* pTrack;
+    TEmitInst* pSource;
+    TTrack* pTmpl;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTmpl = &pSource->pSound->aTracks[nTrack];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, pTmpl, nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, pTmpl, 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     Trk_SelectVariation(pTrack, nVariation);
@@ -267,13 +267,13 @@ void Emi_SetTrackVariation(u8 nEntry, u8 nTrack, u8 nVariation) {
 // Switches source nEntry's track nTrack to set nVarSet of its variations, taking a track from the
 // pool for it if it has none.
 void Emi_SetTrackVarRange(u8 nEntry, u8 nTrack, u8 nVarSet) {
-    AudSource* pSource;
-    AudTrack* pTrack;
+    TEmitInst* pSource;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     Trk_SetVariationRange(pTrack, nVarSet);
@@ -285,31 +285,31 @@ void Emi_SetTrackVarRangeTmpl(s16 nSound, u8 nTrack, u8 nVarSet) {
     Ses_GetEmitterTemplateFromID(nSound)->aTracks[nTrack].nVarSet = nVarSet;
 }
 
-// Asks source nEntry's track nTrack to run event nEvent of its variation next (with bCheck, not
-// when that is already its next event), taking a track from the pool for it if it has none.
-void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, int bCheck) {
-    AudSource* pSource;
-    AudTrack* pTrack;
+// Asks source nEntry's track nTrack to run event nEvent of its variation next (with AUD_STEP_IF_NEW,
+// not when it is on that one already), taking a track from the pool for it if it has none.
+void Emi_SetTrackStep(u8 nEntry, u8 nTrack, u8 nEvent, EAudStepMode mode) {
+    TEmitInst* pSource;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
-    Trk_Step(pTrack, nEvent, bCheck);
+    Trk_Step(pTrack, nEvent, mode);
 }
 
 // Sets the volume of source nEntry's track nTrack, taking a track from the pool
 // for it if it has none.
 void Emi_SetTrackAttenuation(u8 nEntry, u8 nTrack, f32 fVolume) {
-    AudSource* pSource;
-    AudTrack* pTrack;
+    TEmitInst* pSource;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     pTrack->fVolume = fVolume;
@@ -318,13 +318,13 @@ void Emi_SetTrackAttenuation(u8 nEntry, u8 nTrack, f32 fVolume) {
 // Sets the pitch factor of source nEntry's track nTrack, taking a track from the
 // pool for it if it has none.
 void Emi_SetTrackPitchFactor(u8 nEntry, u8 nTrack, f32 fPitch) {
-    AudSource* pSource;
-    AudTrack* pTrack;
+    TEmitInst* pSource;
+    TPerf* pTrack;
 
     pSource = &gEmiSources[nEntry];
     pTrack = pSource->apTracks[nTrack];
     if (pTrack == NULL) {
-        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], nTrack, 1.0f);
+        pTrack = Trk_AllocPerf(pSource, &pSource->pSound->aTracks[nTrack], 1.0f, nTrack);
         if (pTrack == NULL) return;
     }
     pTrack->fPitch = fPitch;
@@ -341,7 +341,7 @@ void Emi_CheckTemplate(TEmitter* pSound, u16 nSound) {
 }
 
 // Passes a track's report on to the emitter instance of this source (the same number) through
-// Aud_EmiTrkCB: nReason AUD_TRKCB_FREED or AUD_TRKCB_LOOPED.
-void Emi_TrackCallback(AudSource* pSource, u8 nTrack, s32 nReason) {
-    Aud_EmiTrkCB((u8)(pSource - gEmiSources), nTrack, nReason);
+// Aud_EmiTrkCB.
+void Emi_TrackCallback(TEmitInst* pSource, u8 nTrack, EAudTrkCBReason reason) {
+    Aud_EmiTrkCB((u8)(pSource - gEmiSources), nTrack, reason);
 }

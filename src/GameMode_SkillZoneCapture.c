@@ -20,7 +20,7 @@ typedef struct Claim {
 } Claim;
 
 // Mode 14's state; only this file uses it.
-Claim gCaptureClaims[40];       // per target of the target list (gSkillZoneCups)
+Claim gCaptureClaims[SKILLZONE_MAX_TARGETS];       // per target of the target list (gSkillZoneCups)
 // options.nWeather before the game (StartGamePreData; Shutdown restores it)
 s32 gCaptureSavedWeather = WEATHER_OPTION_MODE_CLEAR;
 s32 gCaptureShotPoints;         // the points of the last claim (GetShotEarned)
@@ -131,7 +131,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
     int n;
     u8 bFirst = 1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        if (PLAYER(i)->nStrokes[Game_CurHoleIndex()] != 0) {
+        if (PLAYER(i)->strokes[GM_GetCurrentHoleIndex()] != 0) {
             bFirst = 0;
         }
     }
@@ -152,7 +152,7 @@ static s32 GameModeSkillZoneCapture_GetHonors(int nPlayer) {
 }
 
 // End of a golfer's turn (pfnEndGolferTurn): the ball goes back to how it was before the
-// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and the shots taken (nBalls)
+// shot when that is saved (gReplayData.bShotSaved), else on the player's tee, and the shots taken (ballsHit)
 // are counted.
 static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
     if (gReplayData.bShotSaved) {
@@ -161,7 +161,7 @@ static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
         Physics_InitBall(&gPlayers[nPlayer].ball,
                     &gPlayers[nPlayer].ball.pCourse->tee[gSession.nTeeSet[nPlayer]].x, nPlayer);
     }
-    gPlayers[nPlayer].nBalls++;
+    gPlayers[nPlayer].ballsHit++;
 }
 
 // Scores a shot once the ball stops (pfnCheckShotAwards from GM_Earnings_PayShotGoals; BallOOB
@@ -170,8 +170,8 @@ static void GameModeSkillZoneCapture_EndGolferTurn(int nPlayer) {
 // its rings (0 the bullseye .. 4). A target claimed with a bullseye is locked (text 0xCD,
 // Gaud_TargetClosedOut); a ring no closer than the target's claim, whoever holds it, claims nothing
 // (text 0xCC). A closer ring claims the target for nPlayer: taking it from the other player counts
-// a steal (nSteals, text 0xD4), a bullseye counts in nBullseyes (text 0xD2, or 0xD5 when stolen).
-// The claim's surface is logged (aShotSurfaces[nShotSurfaceCount++], nHoleHits per hole); its
+// a steal (targetsStolen, text 0xD4), a bullseye counts in bullsEyes (text 0xD2, or 0xD5 when stolen).
+// The claim's surface is logged (collision[collisionCount++], holeCollisions per hole); its
 // points (GetMadeMoneyFromIndex, the hole's target factor, the earnings modifiers) go to
 // gCaptureShotPoints and everyone's totals are recomputed (ComputePlayerScore). Outside replays the
 // points float up at the surface (message 0x33; text 0xD3 for a plain claim) and the ring or
@@ -196,7 +196,7 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
             && !GameModeSkillZoneBase_IsLongDrive(nPlayer, fLength)) {
             nTarget = GameModeSkillZoneBase_GetGreenIndexHit(nPlayer);
             nRing = GameModeSkillZoneBase_GetBullsEyeColor(nSurface);
-            if (gCaptureClaims[nTarget].nRing == 0) {
+            if (gCaptureClaims[nTarget].nRing == SKILLZONE_RING_BULLSEYE) {
                 GameMsg_Send5Ints(0x33, 0, 0, 0, 0xCD, 1);
                 Gaud_TargetClosedOut();
                 nMsg = 2;
@@ -205,7 +205,7 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                 nMsg = 0x10;
             } else {
                 nText = 0;
-                if (gCaptureClaims[nTarget].nRing == 5) {
+                if (gCaptureClaims[nTarget].nRing == SKILLZONE_RING_NONE) {
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         nMsg = 0x1A;
                     } else {
@@ -216,15 +216,15 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                 } else {
                     nText = 0xD4;
                     nStolenLocked = 1;
-                    gPlayers[nPlayer].nSteals++;
+                    gPlayers[nPlayer].targetsStolen++;
                     if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
                         nMsg = 0xF;
                     } else {
                         nMsg = 0x1B;
                     }
                 }
-                if (nRing == 0) {
-                    gPlayers[nPlayer].nBullseyes++;
+                if (nRing == SKILLZONE_RING_BULLSEYE) {
+                    gPlayers[nPlayer].bullsEyes++;
                     if (nStolenLocked == 0) {
                         nText = 0xD2;
                         if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
@@ -244,9 +244,9 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                 }
                 gCaptureClaims[nTarget].nRing = nRing;
                 gCaptureClaims[nTarget].nOwner = nPlayer;
-                gPlayers[nPlayer].aShotSurfaces[gPlayers[nPlayer].nShotSurfaceCount] = nSurface;
-                gPlayers[nPlayer].nShotSurfaceCount++;
-                gPlayers[nPlayer].nHoleHits[Game_CurHoleIndex()]++;
+                gPlayers[nPlayer].collision[gPlayers[nPlayer].collisionCount] = nSurface;
+                gPlayers[nPlayer].collisionCount++;
+                gPlayers[nPlayer].holeCollisions[GM_GetCurrentHoleIndex()]++;
                 gCaptureShotPoints = GameModeSkillZoneCapture_GetMadeMoneyFromIndex(nTarget);
                 gCaptureShotPoints = GameModeSkillZoneBase_ScaleTargetPoints(gCaptureShotPoints, nTarget);
                 gCaptureShotPoints = GM_Earnings_ComputeBonusModifiers(gCaptureShotPoints,
@@ -261,20 +261,21 @@ static void GameModeSkillZoneCapture_CheckShotAwards(int nPlayer) {
                     if (nStolenLocked == 0) {
                         GameMsg_Send5Ints(0x33, gCaptureShotPoints, 0, 0, 0xD3, 1);
                     }
-                    if (nRing == 0) {
+                    if (nRing == SKILLZONE_RING_BULLSEYE) {
                         Ball* pBall;
                         Gaud_BullsEye();
                         pBall = &gPlayers[nPlayer].ball;
-                        fn_800A30E4(8, pBall, nPlayer, 0, 0.0f);
+                        PsBallFx_PlayEffect(PSBALLFX_BULLSEYE, pBall, nPlayer, 0, 0.0f);
                         nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
-                            fn_800A30E4(nMult + 7, pBall, nPlayer, 0, 0.0f);
+                            PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), pBall, nPlayer, 0, 0.0f);
                         }
                     } else {
                         Gaud_ScoreInRing();
                         nMult = gPlayers[nPlayer].shotmultiplier;
                         if (nMult > 1) {
-                            fn_800A30E4(nMult + 7, &gPlayers[nPlayer].ball, nPlayer, 0, 0.0f);
+                            PsBallFx_PlayEffect(PSBALLFX_MULTIPLIER(nMult), &gPlayers[nPlayer].ball,
+                                                nPlayer, 0, 0.0f);
                         }
                     }
                 }
@@ -305,8 +306,8 @@ static void GameModeSkillZoneCapture_SetupNextGolfer(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) == GS_PRE_SHOT) {
             GameModeSkillZoneCapture_SetShotClock(900);
-            if (PLAYER(i)->nBalls == 0) {
-                GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->nTarget);
+            if (PLAYER(i)->ballsHit == 0) {
+                GameModeSkillZoneBase_SetCup_AlignGolfer(i, (s8)PLAYER(i)->currentCup);
             }
             if (i == 0 && n1 >= n0 + 3) {
                 if (!(Misc_RandFunc(RANDOM_GAME) & 1)) {
@@ -347,8 +348,8 @@ static void GameModeSkillZoneCapture_RestartHole(void) {
 static void GameModeSkillZoneCapture_ClearPerHoleData(void) {
     int i;
     GameModeSkillZoneBase_ClearPerHoleData();
-    for (i = 0; i < 40; i++) {
-        gCaptureClaims[i].nRing = 5;
+    for (i = 0; i < SKILLZONE_MAX_TARGETS; i++) {
+        gCaptureClaims[i].nRing = SKILLZONE_RING_NONE;
         gCaptureClaims[i].nOwner = PLAYER_NONE;
     }
 }
@@ -415,7 +416,7 @@ s32 GameModeSkillZoneCapture_GetTargettedCapturedRing(int nPlayer) {
 int GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer) {
     s32 n = 0;
     int i;
-    for (i = 0; i < 40; i++) {
+    for (i = 0; i < SKILLZONE_MAX_TARGETS; i++) {
         if (nPlayer == gCaptureClaims[i].nOwner) {
             n++;
         }
@@ -444,22 +445,22 @@ s32 GameModeSkillZoneCapture_GetMadeMoneyFromIndex(int nTarget) {
     return 0;
 }
 
-// Every player's winnings (nSkillZonePoints) recomputed: the sum over the targets they hold of the
+// Every player's winnings (totalMoney) recomputed: the sum over the targets they hold of the
 // claim's points (GetMadeMoneyFromIndex), times the hole's target factor (ScaleTargetPoints), with
 // the earnings bonus and TOUR card modifiers.
 static void GameModeSkillZoneCapture_ComputePlayerScore(void) {
     int i;
     s32 n;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        PLAYER(i)->nSkillZonePoints = 0;
+        PLAYER(i)->totalMoney = 0;
     }
-    for (i = 0; i < 40; i++) {
+    for (i = 0; i < SKILLZONE_MAX_TARGETS; i++) {
         if (gCaptureClaims[i].nOwner != PLAYER_NONE) {
             n = GameModeSkillZoneCapture_GetMadeMoneyFromIndex(i);
             n = GameModeSkillZoneBase_ScaleTargetPoints(n, i);
             n = GM_Earnings_ComputeBonusModifiers(n, gCaptureClaims[i].nOwner, 1, 1, 1, 0);
             n = GM_Earnings_ComputeTOURCardModifiers(n, gCaptureClaims[i].nOwner, 0);
-            gPlayers[gCaptureClaims[i].nOwner].nSkillZonePoints += n;
+            gPlayers[gCaptureClaims[i].nOwner].totalMoney += n;
         }
     }
 }
@@ -486,20 +487,20 @@ void GameModeSkillZoneCapture_ShotClockOut(void) {
 }
 
 // End of the game (pfnEndGame): the player holding 5 targets wins (EASBio_SetCurrentGameWon) and is
-// paid their winnings (nSkillZonePoints, GM_Earnings_AwardMoney); a player with fewer loses theirs
-// (nSkillZonePoints 0), and comment 0x48 plays if one ends with none.
+// paid their winnings (totalMoney, GM_Earnings_AwardMoney); a player with fewer loses theirs
+// (totalMoney 0), and comment 0x48 plays if one ends with none.
 static void GameModeSkillZoneCapture_EndGame(void) {
     int i;
     s32 nMsg = -1;
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (GameModeSkillZoneCapture_GetTotalTargetsHit(i) < 5) {
-            PLAYER(i)->nSkillZonePoints = 0;
+            PLAYER(i)->totalMoney = 0;
             if (GameModeSkillZoneCapture_GetTotalTargetsHit(i) == 0) {
                 nMsg = 0x48;
             }
         } else {
             EASBio_SetCurrentGameWon(1);
-            GM_Earnings_AwardMoney(i, PLAYER(i)->nSkillZonePoints, 0);
+            GM_Earnings_AwardMoney(i, PLAYER(i)->totalMoney, 0);
         }
     }
     if (nMsg != -1) {
@@ -510,7 +511,7 @@ static void GameModeSkillZoneCapture_EndGame(void) {
 // Which marker model target nTarget shows (pfnGreenType, GoDynObj.c): 1 once claimed with a
 // bullseye (locked), 2 player 0's, 3 player 1's, 0 free; nPlayer is not used.
 static s32 GameModeSkillZoneCapture_GreenType(int nPlayer, int nTarget) {
-    if (gCaptureClaims[nTarget].nRing == 0) {
+    if (gCaptureClaims[nTarget].nRing == SKILLZONE_RING_BULLSEYE) {
         return 1;
     }
     if (gCaptureClaims[nTarget].nOwner == 0) {

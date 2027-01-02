@@ -93,7 +93,9 @@ The fixes that come up most often. Each points to its full entry below.
   differs, but the programmers' style carried over three years, and it decides register
   allocation. **[verified]** on 16 functions, in five patterns:
   - **EA's types:** a player index typed as EA's enum `PlayerNumber_t`, not `int`/`s32`, made four
-    Earnings functions exact; one `s32` -> `int` parameter fixed a PGA Tour loop.
+    Earnings functions exact; one `s32` -> `int` parameter fixed a PGA Tour loop. An array of players
+    and the local that swaps them, both `PlayerNumber_t`, replaced a pointer trick in the GetHonors of
+    GameModeBestBall and GameModeFourBall.
   - **EA's local order:** `i` before `bMoved` (DynTex compaction), the quaternion maths, a music
     track update, a terrain line test.
   - **EA's temporaries, and only EA's:** a named helper local (`numSeconds`, `roundParScore`)
@@ -155,8 +157,8 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] Two tests on players n and n + 1 can be a two-pass loop.** When the second
   address is `off + 0xEF8` added to the first, the source was `for (i = 0; i < 2; i++)` with an
-  `s32 i` (unrolled); `int i` recomputes `(n + 1) * 0xEF8` (91.5%). Golfer `Team_IsAllCPU`,
-  `Team_IsAllHuman`: 78.95% -> 100.
+  `s32 i` (unrolled); `int i` recomputes `(n + 1) * 0xEF8` (91.5%). Golfer `PLR_IsAITeam`,
+  `PLR_IsHumanTeam`: 78.95% -> 100.
 - **[verified] CodeWarrior -O4,p loop shapes.** A byte/halfword copy loop written as
   `while (n > 7) { eight explicit copies through temporaries; p += 8; n -= 8; }` followed by
   `while (n--) *d++ = *s++;` comes out as: count = n >> 3 into `mtctr`, the block unrolled 2x with
@@ -173,18 +175,20 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Runs of identical stores are unrolled loops.** CW at -O4 fully unrolls small
   constant-count loops (10 link checks, 12 attribute stores, 19 flag bytes - the last as 18
   stores plus a one-iteration remainder loop) and unrolls a 34-iteration loop by two. Writing
-  the loop, not the stores, is what matches (`AI_TargetsLoad`, `Golfer_TableSetup` exact).
+  the loop, not the stores, is what matches (`AI_TargetsLoad`, `GolferStats_PostLoad` exact).
 - **[verified] `while (i < N) a[i++] = v;` and `for` unroll differently.** Clearing an 18-entry
   array (GameMode2 `fn_800F8B08`), the `while (h < 18)` form unrolls by 9 and the `for` form by
   6; count the stores per iteration to tell which one EA wrote. Likewise a five-player reset in GameMode16
-  `GameModeSkillZoneTarget_ClearPerHoleData` matched only as `i = 0; while (i < 5) gPlayers[i++].nDC0 = 20;`, not as a `for`
+  `GameModeSkillZoneTarget_ClearPerHoleData` matched only as `i = 0; while (i < NUM_PLAYER_SLOTS) gPlayers[i++].ballsHit = 20;`, not as a `for`
   or a pointer walk.
 - **[verified] `x = f(); if (x == NULL) { while (x == NULL) {...} }` gives CodeWarrior's "test the result,
   then jump to the loop test" shape** (`cmplwi r3,0; bne end; b test`). UCirc.c's Circular_CreateBuffer 96.15 ->
   100.
 - **[verified] A count-down fill `n = count; i = 0; while (n-- > 0) a[i++] = v;` gives
   `cmpwi n,0; ble; srwi. n,3; mtctr ... andi. 7`.** A `for (i = 0; i < n; i++)` gives `cmpwi n,8; subi`
-  (49%); plain `while (n--)` gives `beq`. GameHoleContests HoleContest_InitForHole.
+  (49%); plain `while (n--)` gives `beq`. Over players, try a plain
+  `for (i = 0; i < gNumPlayersSetUp; i++)` with `PlayerNumber_t i` first: it gives the count-down's code too
+  (GameHoleContests HoleContest_InitForHole).
 - **[verified] A loop over a global table with a dead `li r7,0; cmpwi r7,13; bge` before the unrolled body
   wants an `s32` counter.** Glows fn_80098740: `int i` 77.4, `s32 i` 100.
 - **[verified] `if (n > 0) do {...} while (--n > 0);`** gives `mr. rN; ble ... subic. rN; bgt` (char
@@ -203,7 +207,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] The order of a for-loop's increments sets the order of the `addi`s** (hlaudmovie
   Ses_ProcessSampleData, hlaudemitter Emi_UpdInstance).
 - **[verified] Set every loop cursor and end pointer as plain statements at the head of the loop**, in the
-  original's order; an end pointer can double as the backward cursor (hlaudvoice Voc_ResetModule 78 -> 100).
+  original's order; an end pointer can double as the backward cursor (hlaudvoice ResetModule 78 -> 100).
 - **[verified] A counted skip loop written counting down** gives CW's ctr loop with no index register
   (Grass_Gc Static_Render 92.5 -> 96.5).
 - **[verified] Constants and a string address loaded into saved registers at entry, before any call:**
@@ -298,7 +302,7 @@ The fixes that come up most often. Each points to its full entry below.
   inside an iterator loop.** It sets the `mulli`/`add` order (GoDynObj DynObj_LoadBallLogos, also for `Rand % n`
   in GoStaticCam fn_80064F7C) and the `cmplw` operand order (char Character_GolferStreamCallbackIG; swapping the operands does
   not help), and it matches inside iterator loops (hwsBurn HwsBurn_MarkOption). A `u8` flag argument computed
-  before intervening float tests also goes in a local first (animblender SKABlender_BlendLinear 65.6 -> 98.2).
+  before intervening float tests also goes in a local first (AnimBlender SKABlender_BlendLinear 65.6 -> 98.2).
 - **[verified] A parameter reused as the running pointer** is the parameter itself, not a new local (char
   Character_SwapTexEntries 95.3 -> 100).
 - **[verified] Keep call results in named locals** before passing them on (uiProcessInterface
@@ -366,7 +370,7 @@ The fixes that come up most often. Each points to its full entry below.
   style: the same seven stores in `fn_800F8B08` and GameModeMatch `fn_800EA548` match only as
   separate statements.
 - **[verified] Nested call arguments are evaluated last argument first.** In
-  `f(g(), Game_CurHoleIndex())` the hole index is fetched before `g()`. Writing it into a local
+  `f(g(), GM_GetCurrentHoleIndex())` the hole index is fetched before `g()`. Writing it into a local
   first keeps the same call order but a different saved register (GameMode2 `fn_800F8EDC`,
   99.93% -> 100 with the call inline).
 - **[verified] A call result used once stays inline.** `n = f(); x = 0; y = 0; p->a += n;` and
@@ -399,10 +403,11 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] Two calls multiplied: the right-hand one runs first** (`f(a) * f(b)`; Skeleton SKEL_ItterateIKChain,
   GoRenderCtx RenderState_SetViewport). `f = call(); f *= c;` puts the call result first in `fmuls`; `call() * c` puts
   the constant first (GoCamCont CameraController_LagSideVector, TexAnimManager TexAnim_Update).
-- **[verified] A global read twice with no store in between** (once for a test, again for a call): write
-  the second read as `*(volatile T*)&gGlobal` at that one use (GameHoleContests HoleContest_GetWinnerShotKind 95.3 -> 100).
+- **[verified] A global read twice with no store in between** (once as a player index, again for a call):
+  the global and the callee's parameter are both EA's enum `PlayerNumber_t`; either one as `int` or `s32`
+  gives one read (GameHoleContests HoleContest_GetWinnerShotKind, exact with no `*(volatile T*)&gGlobal`).
 - **[verified] `a[i] = a[i] + base` with value and offset in each other's registers:** three statements
-  through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_StreamLoadFonts).
+  through a local, `x = a[i]; x += base; a[i] = x;` (uiLoadFile UI_RelocatePictureList 97.67 -> 100, UI_LoadFontsCallback).
 
 ### Structs, arrays and pointers
 
@@ -478,7 +483,7 @@ The fixes that come up most often. Each points to its full entry below.
   for (...; p++)` gives `addi r0, r3, gTable@l; mr r31, r0` for the pointer; `gTable[i].x` in the
   loop body (CW strength-reduces it to the same walking pointer) gives the original's direct
   `addi r31, r3, gTable@l`. Two functions went 93/95 -> 100 (`AI_TargetsClear`,
-  `Golfer_TableByteSwap`). A local set at the top of each iteration, `pSlot = &gTable[i];`, is
+  `GolferStats_ByteSwapClubNames`). A local set at the top of each iteration, `pSlot = &gTable[i];`, is
   as good as indexing and gives the same direct `addi` (skalib `AnimLib_FreeCopies`, 96.0 -> 100;
   fully indexed was worse there).
 - **[verified] A loop over the players with a separate base and offset register** (`addi rB,
@@ -493,14 +498,14 @@ The fixes that come up most often. Each points to its full entry below.
   `*(u32*)((u8*)arr + i * sizeof(u32))` is not needed (GameMode_Battle.c, the two club-setup loops).
 - **[verified] `addi r0, rOff, 0x1E4; lwzx r0, rBase, r0`** (the field offset added to the player
   offset, then an indexed load from a base that already holds `gPlayers + h*4`) comes from an
-  unsigned player index: `gPlayers[(u32)i].nModePoints[h]` (GameModeMatch `fn_800E9F90`, found by
+  unsigned player index: `gPlayers[(u32)i].modepoints[h]` (GameModeMatch `fn_800E9F90`, found by
   the permuter as `i & 0xFFFFFFFFu`).
 - **[verified] GetHonors shape (all four match modes):** one variable for "best" and "other",
   the pin read as `pCourse->pin[nHole].x` (not through a pointer), and the ball through the
   Player (`*(f32*)(PLAYER(i)->ball + 8)`), not a Ball* cast. GameModeMatch GetHonors 85 -> 100%.
 - **[verified] Take a pointer to the array element before the first store when a loop both reads fields
   and calls with the element.** UIStudio fn_80168B80: `pScreen = &p->pScreens[i]; bOut = 0; ...`,
-  41.5 -> 100. UISScreen fn_8016C5C4 (77 -> 100). The opposite also happens (emotion fn_8006BAA8 wants
+  41.5 -> 100. UISScreen fn_8016C5C4 (77 -> 100). The opposite also happens (Emotion_ResetSuspenseMeter wants
   `gX[n].field` written out), so try both.
 - **[verified] Chained stores `p->a->pPrev = p->a->pNext = p->a;`** give load, store to itself, reload,
   store (GoARAM fn_800B5C40 99.6 -> 100). Popping a list head re-reads through the head field:
@@ -524,7 +529,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A list walked with a signed index gets folded into one walking pointer; EA's code keeps the
   list start and a byte offset apart.** The cast in the index, `list[(u32)i]`, brings EA's form back;
   declaring the variable `u32` does not (GoTerrain Ter_DrawPatchPass 96.27 -> 100, Ter_DrawFarClipPatches 89.62 -> 100;
-  also GameHoleContests).
+  a `PlayerNumber_t` index does it with no cast in GameHoleContests HoleContest_RankResults).
 - **[verified] Write index loops, not pointer walks**: EA's pointer registers come from CodeWarrior
   strength-reducing `p[i]`. LLFont FO_WordWrapString 7 -> 0 (`pLine[n]` instead of a `pCut` walk),
   LLDynTex DynTex_RecolorTexture 123 -> 105 (`pIndices[i]`).
@@ -717,7 +722,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A constant left in r5..r8 at a call is not always an argument**: it can be left over from a
   store just before (fe_craputils UserInfo_UnlockGolfer, fn_8012B4C0, BallGlow BallGlow_Draw). Check before
   adding parameters.
-- **[verified] A caller's `extsb` on a result means the callee returns `s8`** (Caddie_GetTip); a `u16`
+- **[verified] A caller's `extsb` on a result means the callee returns `s8`** (AICore_PhantomPuttMe); a `u16`
   parameter fed `(s16)(s8)f()` gives `extsb; clrlwi 16`.
 - **[verified] `static const` locals for constant struct arguments** load just before each call where
   initialised locals load at entry; pass a global struct field by value directly, not through a local
@@ -783,7 +788,7 @@ The fixes that come up most often. Each points to its full entry below.
   exact); when the original has a
   second test of the same variable right after the first, write the redundant form out.
 - **[verified] `bResult = a && b;` shares the `li rX,0` of an earlier zero store and narrows later;
-  `bResult = 0; if (a && b) bResult = 1;` doesn't.** emotion fn_8006BB5C 98.2 -> 100.
+  `bResult = 0; if (a && b) bResult = 1;` doesn't.** Emotion_UpdateSuspenseMeter 98.2 -> 100.
 - **[verified] A range test on a state written as an unsigned byte: `(u8)(n - 2) <= 2`** gives
   `subi; clrlwi 24; cmplwi 2`. target TARGET_RenderMarker 92.8 -> 98.0.
 - **[verified] Comparing a call's result with a field: the inline form puts the field first (`cmplw r0,r3`);
@@ -812,9 +817,9 @@ The fixes that come up most often. Each points to its full entry below.
   with the extra value when the case is there.
 
 - **[verified] A byte test compiled `cmplwi; beq body; b end` is the last term of an or-chain of
-  early exits**, not a switch: `if (a && b || Player_IsCPU(n) || gSession.nSplitScreen) return;`.
+  early exits**, not a switch: `if (a && b || PLR_IsAIPlayer(n) || gSession.nSplitScreen) return;`.
   A `(u32)` switch gives the branch shape with `cmpwi`; the or-chain gives the original's
-  `cmplwi` (Golfer `Caddie_Update` 99.03% -> 100, `Caddie_Start` 97.86% -> 100).
+  `cmplwi` (Golfer `AICore_PhantomThink` 99.03% -> 100, `AICore_CreatePhantom` 97.86% -> 100).
 - **[verified] An explicit `case 1: break;` leaves a second unconditional branch after the
   dispatch** (`b end; b end`); `default:` in any position does not (GameMode8 `SpeedGolf_RunUpdate`).
 - **[verified] Loop early exits: `for (...) { if (a[h] != 1) break; n++; }`** gives the
@@ -863,13 +868,13 @@ The fixes that come up most often. Each points to its full entry below.
   `if (gPlayers[nPlayer].nC38 <= 0) return gPlayers[nPlayer].nC38; return 1;`. Leaving the return
   out is undefined behaviour; `lint.py` reports it (`ub-missing-return`), and no unit has one.
 - **[verified] A lone `cmpwi` with no branch at the end of a void function is `if (nErr != 0) return;`.**
-  An empty `if (...) {}` is removed entirely. TibExt fn_80122834 68.8 -> 100.
+  An empty `if (...) {}` is removed entirely. SharedFileIOCallbacks SFIO_vFlushCallback 68.8 -> 100.
 - **[verified] A string copy that walks a copy of its destination returns the destination** (r3 untouched
   on every path): `char* f(dst, ...) { ...; return szDest; }` (EASBStorage fn_80128BF8 94.3 -> 100).
 - **[verified] A lone flag test before a non-void return is `if (flag) return X; return X;`** (the void
   rule above, for value returns; FE_CrAPDB FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum 88.7 -> 94.0).
 - **[verified] Two null tests that each go straight to the exit are two `return`s, not `||`** (`beq end;
-  lwz; cmplwi; beq end`; animblender SKABlendData_Shutdown 98.8 -> 100).
+  lwz; cmplwi; beq end`; AnimBlender SKABlendData_Shutdown 98.8 -> 100).
 - **[verified] A `switch` inside a loop lays out its case bodies in source order**, not case-value order
   (GoStaticCam StaticCam_CheckHotZone).
 - **[verified] A `u8` function returning an `int` local** gives the `li; li; clrlwi` join; a `u8` local lets
@@ -882,7 +887,7 @@ The fixes that come up most often. Each points to its full entry below.
   written twice (`if (n < 30) { if (x) return 1; return t; } return t;`, fe_craputils UserInfo_IsGolferAvailable).
 - **[verified] A switch's compare tree shows its empty cases**: add `case 0: case 3: break;` to get it
   (GoAnimalActors ActAnimal_Update, GoLighting fn_8006E7A4); a one-case switch with default gives `beq A; b B`
-  where if/else gives `bne` (CharAnim UpdateSKAState).
+  where if/else gives `bne` (char_state UpdateSKAState).
 - **[verified] Block-scoped locals per switch case** allocate differently from one function-level local
   (EventInfo PGATourPopup_GetRow_EventInProgress); case labels merged into `default` (`case 3: default:`) reshape the compare
   tree or jump table (event EVENT_PlayerEmotionUpdated, NextShotType), and extra empty cases make the tree test a value
@@ -894,10 +899,11 @@ The fixes that come up most often. Each points to its full entry below.
 
 ### Inlining and inline helpers
 
-- **[verified] A `const` on an inline helper's return type moves the caller's first loads.**
-  FourBall `fn_800E8FC8`: `static inline int FourBall_TeamSecond(int)` -> `static inline const int`,
-  94.39 -> 100 (`volatile` works the same; `s32`/`u32`/`long`/`short` go far worse). Getting repeated "pick the team's player" code through small helpers fixed the register
-  numbers there (10 -> 4 differing) but made two neighbouring functions worse: decide per function.
+- **[verified] A type change inside an inline helper moves the caller's first loads.**
+  GameModeFourBall_TeamBestPossibleScore matches when the helpers that pick the team's players return an
+  EA enum constant as `int` (`return teamNum == 0 ? PLR_1_e : PLR_3_e;`); with plain
+  `int` values it does not match. (`const int` as the return type does the same, but is a trick.) The neighbouring functions
+  only match with the same choice written out: decide per function.
 
 - **[verified] An inline helper that reads a global itself, rather than being passed it,
   changes register choice** (GameMode11 `Lessons_Update`'s hint helper).
@@ -1073,7 +1079,7 @@ The fixes that come up most often. Each points to its full entry below.
   CodeWarrior keeps one copy of each constant per file. GameMode10's code emits one int-to-float
   conversion double; the original has two (`lbl_80284688`, `lbl_802846A0`), each with the
   constants of one half of the unit, so the unit is two original files.
-- **[verified] Constants shared with undecompiled neighbours mean the unit is a slice.** CharAnim
+- **[verified] Constants shared with undecompiled neighbours mean the unit is a slice.** char_state
   uses three constants from a pool at 0x80283CD8 that neighbouring code also uses; it can link
   only once the unit is widened to own the whole pool.
 - **[verified] An exact unit can still break the linked build.** objdiff compares functions; the
@@ -1119,7 +1125,7 @@ The fixes that come up most often. Each points to its full entry below.
     function EA's linker stripped. Put an unused `static <Unit>_StrippedFn` that uses the out-of-order
     constants, in EA's order, just before their first user; check with `objdump -s -j .sdata2`. `x * 1.0f`
     is folded away and emits nothing; `x + 1.0f` works. Linked this way: SFXGlow, ScreenClear,
-    GoCamCont, GoCamera, GoLighting, CharAnim. Inlining the callee is not the cause.
+    GoCamCont, GoCamera, GoLighting, char_state. Inlining the callee is not the cause.
   - A string literal lands in `.sdata` where its function is compiled: data defined before that function
     comes first (GoBallShadow). `.sbss` definitions go in reverse address order.
   - A redundant `(T*)a - (T*)b` size in a `memset` is not folded to a constant and breaks the link; use a
@@ -1143,7 +1149,8 @@ The fixes that come up most often. Each points to its full entry below.
   on the two u8s links LLTex (labelled fake; likely several EA files there, boundaries at the gaps).
 - **[verified] Pool order**: a function static (even block-scope) is emitted when its function
   starts, and an int -> float conversion's constant is pooled after the function's literal
-  constants; `<Unit>_StrippedFn` stand-ins fix both (CamUtils, uiArc).
+  constants; a function that is never called and uses the constants in EA's order fixes both
+  (uiArc's UIArc_OrderConstants).
 - **[verified] A string pool in `.rodata`** needs `-str reuse,readonly` on the unit (UISEvent: its
   strings sat 0x28 off, behind the switch tables in `.data`).
 
@@ -1195,7 +1202,7 @@ Which lever first, by symptom (each has its entry below):
   neighbours, ties to the last in vreg order) and coalesced (phantom) neighbours.
 - **[verified] After a spill, a copy blocked from coalescing in pass 1 can coalesce in pass 2 and
   become a permanent extra neighbour**: Golfer AI_ChooseTarget, a separate local for the governing
-  attribute (`nA = EXPERT_AccuracyType(..); nSkill = Golfer_GetAttribute(p, nA, ..)`), 18 wrong
+  attribute (`nA = EXPERT_AccuracyType(..); nSkill = PLR_GetStat(p, nA, ..)`), 18 wrong
   registers -> 9, 98.66 -> 99.56.
 - **[verified] Locals declared after a crowded variable leave the graph first and lower its
   remaining-neighbour count**: CameraScript_LagAimMarker's fMin had 33 (limit 31 for FPRs); the
@@ -1265,8 +1272,8 @@ Which lever first, by symptom (each has its entry below):
   folds every constant condition and no backend pass removes a compare.
 - **[verified, fake-match class] Volatile loads keep their order in both scheduling passes**, a
   way to pin independent loads the last pass reorders: Stm_Tick 99.10 -> 100 with
-  `((volatile AudTrack*)pTrack)->u.stm.pStream` / `.uReadPos` and
-  `((volatile AudStream*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
+  `((volatile TPerf*)pTrack)->u.stm.pStream` / `.uReadPos` and
+  `((volatile TStmPlayListEntry*)pStream)->uOffset` (same values), the cap computed first. Needs the exact
   subset: any two of them, or one more (uLength), do not match.
 - **[verified, fake-match class] The "load deletion" pass removes an unused `li` only when
   constant propagation changed something in the function.** An OR against a zero word triggers it:
@@ -1379,7 +1386,9 @@ Which lever first, by symptom (each has its entry below):
   fake version of goballfx BFX_vRender did).
 - **[verified] A one-element local array (`f32 fR[1]`) is scalarized into a frontend temp numbered
   in order of first use**; a dead store (`fR[0] = 0`, removed) counts as a first use. That puts
-  locals among the temps: uiArc UIArc_Draw, every saved FPR EA's (98.08 -> 98.26, labelled).
+  locals among the temps (uiArc UIArc_Draw, 98.08 -> 98.26). A real array used only with constant
+  indices does the same, so try `vColor[4]` before `fR[1]`, `fG[1]`...: uiArc now has vColor[4],
+  aSinCos[2], aCornersU[4] and aCornersV[4], and an inline that clears its output array first.
 - **[verified] Inlined variables are numbered above the caller's hoisted temps**: an inlined
   function's locals get vregs above them (first declared = lowest), its parameters between the
   temps and those locals (UISApi fn_8016A030

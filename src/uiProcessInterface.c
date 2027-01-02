@@ -40,7 +40,7 @@ static void UI_CloseInterface(FrontEnd* pFE);
 static void UI_ResolveFileEntries(FrontEnd* pFE);
 static TexEntry* UI_FindTexture(TexBank* pBank, u64 uHash);
 static void UI_SetTextLineSpacing(f32 fSpacing);
-static void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg);
+static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError);
 static void UI_ScreenDrawDebug(u16 uGroup, u16 uScreen, s32 n);
 static void UI_BlankProcess1(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
 static void UI_BlankProcess2(void* pVar, s32 nMsg, s32 nParams, s32* pParams, s32 nReturnAddr);
@@ -230,7 +230,7 @@ static void UI_ReadControllers(void) {
     if (gSession.nGameType >= GAMESTATE_IG_SETUP && gSession.nGameType <= GAMESTATE_IG_SHUTDOWN
         && gSession.nPaused == 0) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            pView = ViewController_GetCameraControl(gPlayers[i].nView[0]);
+            pView = ViewController_GetCameraControl(gPlayers[i].viewControllerID[0]);
             if ((CameraController_IsFadeOn(pView) || pView->script.nFade == CAMFADE_HOLD)
                 && pView->nCurCamera != 0x15) {
                 return;
@@ -426,8 +426,8 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
             } else if (pEntry->uFlags == UIFILEENTRY_PICTURE && pFE->pPictureList != NULL) {
                 gUIState.nPictureTable = i;
                 for (k = 0; k < pFE->pPictureList->nCount; k++) {
-                    if (strcmp(pEntry->szName, pFE->pPictureList->apNames[k]) == 0) {
-                        pEntry->pResource = pFE->pPictureList->apNames[k];
+                    if (strcmp(pEntry->szName, pFE->pPictureList->apPictures[k]->szName) == 0) {
+                        pEntry->pResource = pFE->pPictureList->apPictures[k];
                         pEntry->pColorOrPict = NULL;
                         break;
                     }
@@ -676,7 +676,7 @@ void UI_GetMoneyString(int nValue, char* szOut) {
 
 // The studio's runtime-error callback (UISRuntimeErrorFncT, UI_OpenInterface): the retail game
 // prints nothing.
-static void UI_ReportUISError(s32 nLevel, const char* szFile, s32 nLine, const char* szMsg) {
+static void UI_ReportUISError(u8 bAssert, const char* szFile, s32 iLine, const char* szError) {
 }
 
 // The studio's screen debug-draw callback (UISScreenDrawDebugFncT, UI_OpenInterface): nothing to

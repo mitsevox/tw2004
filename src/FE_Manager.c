@@ -269,7 +269,7 @@ void FE_PlayIntroMovies(void) {
 void FE_PlayTrophyBallHighlight(REPLAY_MOMENT_t* pReplay) {
     Mem_cpy(&gReplayData, pReplay, sizeof(REPLAY_MOMENT_t));
     GM_SetModeType(GM_Replay_mode);
-    Session_SetGolfer(gReplayData.player.golfer.nIndex, 0);
+    Session_SetGolfer(gReplayData.player.data.ID, 0);
     GM_SetCurrentCourse(gReplayData.nCourse);
 }
 
@@ -332,14 +332,14 @@ static void FE_CloseManager(void) {
         if (nGolfer >= FIRST_CREATED_GOLFER) {
             gSession.nGolfer[i] = nGolfer;      // stored back unchanged
             for (j = 0; j < NUM_ATTRS; j++) {
-                aAttr[j] = gGolferTable[nGolfer].attr[j];
-                aAttrAlt[j] = gGolferTable[nGolfer].attrAlt[j];
+                aAttr[j] = gGolferTable[nGolfer].baseStats[j];
+                aAttrAlt[j] = gGolferTable[nGolfer].crapStats[j];
             }
-            Mem_cpy(&gGolferTable[gSession.nGolfer[i]], &gpSaveData[i].createdGolfer, sizeof(GolferRecord));
+            Mem_cpy(&gGolferTable[gSession.nGolfer[i]], &gpSaveData[i].createdGolfer, sizeof(GolferData_t));
             for (j = 0; j < NUM_ATTRS; j++) {
                 if (FE_IsHiddenAttribute(j)) {
-                    gGolferTable[gSession.nGolfer[i]].attr[j] = aAttr[j];
-                    gGolferTable[gSession.nGolfer[i]].attrAlt[j] = aAttrAlt[j];
+                    gGolferTable[gSession.nGolfer[i]].baseStats[j] = aAttr[j];
+                    gGolferTable[gSession.nGolfer[i]].crapStats[j] = aAttrAlt[j];
                 }
             }
         }
@@ -408,7 +408,7 @@ void FE_SwapBackupRows(int a, int b) {
 
 // Golfer nGolfer's record: its golfer-table entry, or for a created golfer (FIRST_CREATED_GOLFER
 // and up) the created golfer of the profile the menus work on (FE_GetCurrentProfile).
-GolferRecord* FE_spGetGolfer(int nGolfer) {
+GolferData_t* FE_spGetGolfer(int nGolfer) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     if (nGolfer < FIRST_CREATED_GOLFER) {
         return &gGolferTable[nGolfer];
@@ -608,7 +608,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         bLocked = BitArray_TestBit(pProfile->aAssetOwned, n) == 0;
         break;
     case 2:
-        bLocked = !UserInfo_GetUserFlag(pProfile, 1);
+        bLocked = !UserInfo_GetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS);
         break;
     case 3:
         bLocked = 1;
@@ -673,7 +673,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
         break;
     case 15:
         bLocked = 1;
-        for (i = 0; i < 25; i++) {
+        for (i = 0; i < LADDER_NUM_EVENTS; i++) {
             if (pProfile->aLadderAward[i].bWon) {
                 nCount++;
             }
@@ -831,20 +831,20 @@ void FE_CrAP_UpdateUserAttributeMods(SaveProfile* pProfile) {
     int nTierB;
     if (FE_CrAP_IsCrAPDBLoaded()) {
         for (i = 0; i < NUM_ATTRS; i++) {
-            pProfile->createdGolfer.tier[i] = 0;
+            pProfile->createdGolfer.modLevel[i] = 0;
         }
-        for (nSlot = 0; nSlot < 53; nSlot++) {
+        for (nSlot = 0; nSlot < CRAP_NUM_ITEM_SLOTS; nSlot++) {
             nAsset = FE_CrAP_GetEquippedAsset(nSlot);
             if (nAsset >= 0) {
                 nAttrA = FE_CrAP_GetPartAttributeUpgrade1ByAssetID(nAsset);
                 nAttrB = FE_CrAP_GetPartAttributeUpgrade2ByAssetID(nAsset);
                 nTierA = FE_CrAP_GetPartAttributeModifier1ByAssetID(nAsset);
                 nTierB = FE_CrAP_GetPartAttributeModifier2ByAssetID(nAsset);
-                if (nAttrA >= 0 && pProfile->createdGolfer.tier[nAttrA] < nTierA) {
-                    pProfile->createdGolfer.tier[nAttrA] = nTierA;
+                if (nAttrA >= 0 && pProfile->createdGolfer.modLevel[nAttrA] < nTierA) {
+                    pProfile->createdGolfer.modLevel[nAttrA] = nTierA;
                 }
-                if (nAttrB >= 0 && pProfile->createdGolfer.tier[nAttrB] < nTierB) {
-                    pProfile->createdGolfer.tier[nAttrB] = nTierB;
+                if (nAttrB >= 0 && pProfile->createdGolfer.modLevel[nAttrB] < nTierB) {
+                    pProfile->createdGolfer.modLevel[nAttrB] = nTierB;
                 }
             }
         }
@@ -1278,11 +1278,11 @@ void FE_CrAP_EquipDefaults(void) {
         FE_CrAP_TurnOnPart(0xC, 6, 0);
         FE_CrAP_TurnOnPart(0xC, 7, 0);
         FE_CrAP_TurnOnPart(0xC, 4, 0);
-        for (i = 0; i < 8; i++) {
-            FE_CrAP_TurnOnPart(0xD, 0, i);
-            FE_CrAP_TurnOnPart(0xD, 1, i);
+        for (i = 0; i < CRAP_MAX_CUSTOM_ANIMS; i++) {
+            FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_GOOD_PUTT, i);
+            FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_BAD_PUTT, i);
         }
-        FE_CrAP_TurnOnPart(0xD, 2, 0);
+        FE_CrAP_TurnOnPart(0xD, CUSTOMANIM_SWING, 0);
         FE_CrAP_SetTriggerAnims(1);
     }
 }
@@ -1295,7 +1295,7 @@ void FE_CrAP_EquipDefaults(void) {
 // have no profile. Then the menus' return mode (gFEState.nMode): the game mode, or 4 (a ladder event),
 // 23 (PGA TOUR), 27 (mode 10 with gpFEProfile->bAwardReplay set) or 28 (lessons with a TOUR card).
 // Last: bDemoStarting cleared, the fade to black started, the demo off, and the front end's audio and
-// ladder closed (Gaud_ExitFE, GameMode4_ExitFE).
+// ladder closed (Gaud_ExitFE, GameMode4_ExitFE_Empty).
 void FE_vExitUI(void) {
     int i;
     if (GM_GetModeType() == GM_PlayNow_mode || GM_GetModeType() == GM_Lessons_mode) {
@@ -1310,19 +1310,19 @@ void FE_vExitUI(void) {
     }
     for (i = 0; i < SAVE_NUM_SLOTS; i++) {
         if (gFEState.aCPU[i]) {
-            gSession.nController[i] = CONTROLLER_CPU;
+            gSession.nController[i] = PLR_CONTROLLER_AI_e;
             gSession.uBag[i] = 0;
             gpSaveData[i].bActive = 0;
         } else if (gFEState.aLoaded[i]) {
             gpSaveData[i].bActive = 1;
             if (gSession.nGolfer[i] >= FIRST_CREATED_GOLFER) {
-                gSession.uBag[i] = gpSaveData[i].createdGolfer.uBagMask;
+                gSession.uBag[i] = gpSaveData[i].createdGolfer.clubAvailable;
             }
-        } else if (gSession.nController[i] == CONTROLLER_CPU) {
+        } else if (gSession.nController[i] == PLR_CONTROLLER_AI_e) {
             gpSaveData[i].bActive = 0;
         } else if (!gFEState.aLoaded[i]) {
             gpSaveData[i].bActive = 1;
-            gSession.uBag[i] = gGolferTable[gSession.nGolfer[i]].uBagMask;
+            gSession.uBag[i] = gGolferTable[gSession.nGolfer[i]].clubAvailable;
         }
         if (i > gSession.nNumPlayers - 1) {
             gpSaveData[i].bActive = 0;
@@ -1345,7 +1345,7 @@ void FE_vExitUI(void) {
     gUIState.bFadeToBlack = 1;
     gSession.bDemo = 0;
     Gaud_ExitFE();
-    GameMode4_ExitFE();
+    GameMode4_ExitFE_Empty();
 }
 
 // ---- the profile backups in ARAM ---------------------------------------------------------------

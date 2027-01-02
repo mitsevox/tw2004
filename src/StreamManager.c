@@ -286,7 +286,7 @@ void StreamManagerStartup_StreamFiles(void) {
 // table, Play Now's challenges, the prize table, the ladder's events, the PGA Tour season's and
 // the real-time events' data.
 void StreamManagerGlobals_RegisterStreamClients(void) {
-    Golfer_RegisterStatsHandler();
+    GolferStats_RegisterStreamClients();
     Session_RegisterStreamClients();
     UI_vEATraxRegisterStreamClients();
     GM_CourseInfo_RegisterStreamClients();
@@ -299,7 +299,7 @@ void StreamManagerGlobals_RegisterStreamClients(void) {
 }
 
 void StreamManagerGlobals_UnregisterStreamClients(void) {
-    Golfer_UnregisterStatsHandler();
+    GolferStats_UnRegisterStreamClients();
     Session_UnRegisterStreamClients();
     UI_vEATraxUnRegisterStreamClients();
     GM_CourseInfo_UnRegisterStreamClients();
@@ -652,7 +652,7 @@ static void StreamManagerFEChar_ClearStreamFileNames(void) {
     STREAM_LIST(STREAM_FILE_FECHAR).nNumFiles = 0;
 }
 
-// The current hole's number on its course, 0..17 (Game_CurHoleIndex is its place in the round).
+// The current hole's number on its course, 0..17 (GM_GetCurrentHoleIndex is its place in the round).
 int Game_GetCurHoleNum(void) {
     return gpGame->nCurHoleNum;
 }

@@ -1,6 +1,5 @@
-// ai_brain.c: planning a shot: a CPU golfer's attribute modifiers, the target, club, shot kind and
-// power (Shot_Plan, Shot_Prepare), the rehearsal that corrects a CPU's aim (AI_RehearseShot) and
-// the error its skill puts on the target (AI_ApplyError).
+// ai_brain.c: planning a shot. For a CPU also how its attributes change with its fortunes, the
+// rehearsal that corrects its aim (AIBrain_Think), and the error its skill then puts on the shot.
 
 #include "golfer.h"
 #include "endian.h"
@@ -10,220 +9,239 @@
 #include "game/save.h"
 #include "frontend/fe.h"
 
-static void Golfer_ClampModifiers(Player* pPlayer);
-static void fn_8002B020_OnTargetChosen(int nPlayer);
+// What AIBrain_CheckStats keeps a CPU's attributes within.
+#define STAT_MIN      10
+#define STAT_MAX      100
+#define STAT_MAX_HIGH 110       // for power, IQ and aggression
 
-// ---- per-shot modifiers (CPU only) ------------------------------------------------------------
+static s32  gSimClub[NUM_PLAYER_SLOTS];        // the club each player's rehearsal started with
+static Ball gSimBall;                          // the rehearsal's own ball
+static f32  gSimBestAim[3];                    // the target that gave the smallest miss
+static f32  gSimBestDist = 1e9f;               // that miss, squared
+static u8   gSimClubTries[NUM_PLAYER_SLOTS];   // how many other clubs each player's rehearsal has tried
+static u8   gbSimHaveResult;                   // a rehearsed ball has stopped in play
+static u8   gbSimAborted;                      // the rehearsed ball hit an object
 
-// Set a CPU golfer's attribute modifiers for the shot it is about to play; game mode 11 zeroes
-// them. A per-player level gives +25 a level; otherwise the worse its hole is going the better it
-// gets (+10 at one over, +20 per stroke beyond); in game mode 4, while player 1 leads player 0 in
-// holes won, every modifier but power (random) drops 5 per hole of the lead; otherwise every
-// modifier is a random -5..+4. Aggression moves the other way in the level and over-par cases.
-static void AI_SetShotModifiers(int nPlayer) {
-    Player* p = &gPlayers[nPlayer];
-    int     nPar, nHole, nStrokes;
-    s8      nLevel;
+static void AIBrain_CheckStats(Player* pPlayer);
+static void AIBrain_TargetChosen_Empty(int nPlayer);
+
+// ---- a CPU's attributes for the shot ------------------------------------------------------------
+
+// Sets a CPU's attribute modifiers for its next shot; in a lesson they are 0. The worse its hole goes
+// the more points it gets: 25 for each penalty stroke in a row, else 10 once it is one stroke over
+// par, or 20 for each stroke after that one. In the ladder player 1 eases off by 5 points for each
+// hole it leads by, except in power. Otherwise each is random, -5 to 4. Aggression goes down where a
+// bad hole makes the rest go up.
+static void AIBrain_TweekStats(int nPlayer) {
+    Player* Plr_p = &gPlayers[nPlayer];
+    int     par;
+    int     nHole;
+    int     strokes;
+    s8      nPenalties;
+
     if (GM_GetModeType() == GM_Lessons_mode) {
-        p->modStats[ATTR_POWER]         = 0;
-        p->modStats[ATTR_IQ]            = 0;
-        p->modStats[ATTR_AGGRESSION]    = 0;
-        p->modStats[ATTR_BALL_STRIKING] = 0;
-        p->modStats[ATTR_APPROACH]      = 0;
-        p->modStats[ATTR_PUTTING]       = 0;
-        p->modStats[ATTR_RECOVERY]      = 0;
-        p->modStats[ATTR_LUCK]          = 0;
+        Plr_p->modStats[ATTR_POWER] = 0;
+        Plr_p->modStats[ATTR_IQ] = 0;
+        Plr_p->modStats[ATTR_AGGRESSION] = 0;
+        Plr_p->modStats[ATTR_BALL_STRIKING] = 0;
+        Plr_p->modStats[ATTR_APPROACH] = 0;
+        Plr_p->modStats[ATTR_PUTTING] = 0;
+        Plr_p->modStats[ATTR_RECOVERY] = 0;
+        Plr_p->modStats[ATTR_LUCK] = 0;
         return;
     }
-    nPar     = GM_GetCurrentHolePar();
-    nHole    = Game_CurHoleIndex();
-    nLevel   = p->nOBCount;
-    nStrokes = p->nStrokes[nHole];
-    if (nLevel != 0) {
-        p->modStats[ATTR_POWER]         = nLevel * 25;
-        p->modStats[ATTR_IQ]            = p->nOBCount * 25;
-        p->modStats[ATTR_AGGRESSION]    = p->nOBCount * -25;
-        p->modStats[ATTR_BALL_STRIKING] = p->nOBCount * 25;
-        p->modStats[ATTR_APPROACH]      = p->nOBCount * 25;
-        p->modStats[ATTR_PUTTING]       = p->nOBCount * 25;
-        p->modStats[ATTR_RECOVERY]      = p->nOBCount * 25;
-        p->modStats[ATTR_LUCK]          = p->nOBCount * 25;
-    } else if (nStrokes >= nPar + 2) {
-        int n = nStrokes - (nPar + 1);
-        p->modStats[ATTR_POWER]         = n * 20;
-        p->modStats[ATTR_IQ]            = n * 20;
-        p->modStats[ATTR_AGGRESSION]    = n * -20;
-        p->modStats[ATTR_BALL_STRIKING] = n * 20;
-        p->modStats[ATTR_APPROACH]      = n * 20;
-        p->modStats[ATTR_PUTTING]       = n * 20;
-        p->modStats[ATTR_RECOVERY]      = n * 20;
-        p->modStats[ATTR_LUCK]          = n * 20;
-    } else if (nStrokes >= nPar + 1) {
-        p->modStats[ATTR_POWER]         = 10;
-        p->modStats[ATTR_IQ]            = 10;
-        p->modStats[ATTR_AGGRESSION]    = -10;
-        p->modStats[ATTR_BALL_STRIKING] = 10;
-        p->modStats[ATTR_APPROACH]      = 10;
-        p->modStats[ATTR_PUTTING]       = 10;
-        p->modStats[ATTR_RECOVERY]      = 10;
-        p->modStats[ATTR_LUCK]          = 10;
+    par = GM_GetCurrentHolePar();
+    nHole = GM_GetCurrentHoleIndex();
+    nPenalties = Plr_p->OBCount;
+    strokes = Plr_p->strokes[nHole];
+    if (nPenalties != 0) {
+        Plr_p->modStats[ATTR_POWER] = nPenalties * 25;
+        Plr_p->modStats[ATTR_IQ] = Plr_p->OBCount * 25;
+        Plr_p->modStats[ATTR_AGGRESSION] = Plr_p->OBCount * -25;
+        Plr_p->modStats[ATTR_BALL_STRIKING] = Plr_p->OBCount * 25;
+        Plr_p->modStats[ATTR_APPROACH] = Plr_p->OBCount * 25;
+        Plr_p->modStats[ATTR_PUTTING] = Plr_p->OBCount * 25;
+        Plr_p->modStats[ATTR_RECOVERY] = Plr_p->OBCount * 25;
+        Plr_p->modStats[ATTR_LUCK] = Plr_p->OBCount * 25;
+    } else if (strokes >= par + 2) {
+        int nOver = strokes - (par + 1);
+
+        Plr_p->modStats[ATTR_POWER] = nOver * 20;
+        Plr_p->modStats[ATTR_IQ] = nOver * 20;
+        Plr_p->modStats[ATTR_AGGRESSION] = nOver * -20;
+        Plr_p->modStats[ATTR_BALL_STRIKING] = nOver * 20;
+        Plr_p->modStats[ATTR_APPROACH] = nOver * 20;
+        Plr_p->modStats[ATTR_PUTTING] = nOver * 20;
+        Plr_p->modStats[ATTR_RECOVERY] = nOver * 20;
+        Plr_p->modStats[ATTR_LUCK] = nOver * 20;
+    } else if (strokes >= par + 1) {
+        Plr_p->modStats[ATTR_POWER] = 10;
+        Plr_p->modStats[ATTR_IQ] = 10;
+        Plr_p->modStats[ATTR_AGGRESSION] = -10;
+        Plr_p->modStats[ATTR_BALL_STRIKING] = 10;
+        Plr_p->modStats[ATTR_APPROACH] = 10;
+        Plr_p->modStats[ATTR_PUTTING] = 10;
+        Plr_p->modStats[ATTR_RECOVERY] = 10;
+        Plr_p->modStats[ATTR_LUCK] = 10;
     } else if (GM_GetModeType() == GM_Laddered_mode) {
-        int nLead = gPlayers[1].nHolesWon - gPlayers[0].nHolesWon;
-        p->modStats[ATTR_POWER] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        int nLead = gPlayers[1].matchwins - gPlayers[0].matchwins;
+
+        Plr_p->modStats[ATTR_POWER] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
         if (nLead > 0) {
-            p->modStats[ATTR_IQ]            = nLead * -5;
-            p->modStats[ATTR_AGGRESSION]    = nLead * -5;
-            p->modStats[ATTR_BALL_STRIKING] = nLead * -5;
-            p->modStats[ATTR_APPROACH]      = nLead * -5;
-            p->modStats[ATTR_PUTTING]       = nLead * -5;
-            p->modStats[ATTR_RECOVERY]      = nLead * -5;
-            p->modStats[ATTR_LUCK]          = nLead * -5;
+            Plr_p->modStats[ATTR_IQ] = nLead * -5;
+            Plr_p->modStats[ATTR_AGGRESSION] = nLead * -5;
+            Plr_p->modStats[ATTR_BALL_STRIKING] = nLead * -5;
+            Plr_p->modStats[ATTR_APPROACH] = nLead * -5;
+            Plr_p->modStats[ATTR_PUTTING] = nLead * -5;
+            Plr_p->modStats[ATTR_RECOVERY] = nLead * -5;
+            Plr_p->modStats[ATTR_LUCK] = nLead * -5;
         } else {
-            p->modStats[ATTR_IQ]            = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->modStats[ATTR_AGGRESSION]    = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->modStats[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->modStats[ATTR_APPROACH]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->modStats[ATTR_PUTTING]       = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->modStats[ATTR_RECOVERY]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-            p->modStats[ATTR_LUCK]          = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_IQ] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_AGGRESSION] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_APPROACH] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_PUTTING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_RECOVERY] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+            Plr_p->modStats[ATTR_LUCK] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
         }
     } else {
-        p->modStats[ATTR_POWER]         = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_IQ]            = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_AGGRESSION]    = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_APPROACH]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_PUTTING]       = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_RECOVERY]      = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
-        p->modStats[ATTR_LUCK]          = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_POWER] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_IQ] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_AGGRESSION] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_BALL_STRIKING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_APPROACH] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_PUTTING] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_RECOVERY] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
+        Plr_p->modStats[ATTR_LUCK] = Misc_RandFunc(RANDOM_GAME) % 10 - 5;
     }
-    Golfer_ClampModifiers(p);
+    AIBrain_CheckStats(Plr_p);
 }
 
-// Keep base + modifiers inside [10, cap]: 110 for power, IQ and aggression, 100 for the rest.
-#define CLAMP_ATTR(pPlayer, nAttr, nCap)                                                       \
-    if (Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) > (nCap)) {                            \
-        (pPlayer)->modStats[nAttr] = (nCap) - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);   \
-    } else if (Golfer_GetAttribute(pPlayer, nAttr, ATTR_TOTAL) < 10) {                         \
-        (pPlayer)->modStats[nAttr] = 10 - Golfer_GetAttribute(pPlayer, nAttr, ATTR_BASE);       \
+// Keeps an attribute, modifier and all, between STAT_MIN and nMax by changing the modifier.
+#define CLAMP_STAT(pPlayer, stat, nMax)                                               \
+    if (PLR_GetStat(pPlayer, stat, ATTR_TOTAL) > (nMax)) {                            \
+        (pPlayer)->modStats[stat] = (nMax) - PLR_GetStat(pPlayer, stat, ATTR_BASE);   \
+    } else if (PLR_GetStat(pPlayer, stat, ATTR_TOTAL) < STAT_MIN) {                   \
+        (pPlayer)->modStats[stat] = STAT_MIN - PLR_GetStat(pPlayer, stat, ATTR_BASE); \
     }
 
-static void Golfer_ClampModifiers(Player* pPlayer) {
-    CLAMP_ATTR(pPlayer, ATTR_POWER, 110);
-    CLAMP_ATTR(pPlayer, ATTR_IQ, 110);
-    CLAMP_ATTR(pPlayer, ATTR_AGGRESSION, 110);
-    CLAMP_ATTR(pPlayer, ATTR_BALL_STRIKING, 100);
-    CLAMP_ATTR(pPlayer, ATTR_APPROACH, 100);
-    CLAMP_ATTR(pPlayer, ATTR_PUTTING, 100);
-    CLAMP_ATTR(pPlayer, ATTR_RECOVERY, 100);
+// Keeps a CPU's attributes in range once their modifiers have changed. Luck is left alone.
+static void AIBrain_CheckStats(Player* pPlayer) {
+    CLAMP_STAT(pPlayer, ATTR_POWER, STAT_MAX_HIGH);
+    CLAMP_STAT(pPlayer, ATTR_IQ, STAT_MAX_HIGH);
+    CLAMP_STAT(pPlayer, ATTR_AGGRESSION, STAT_MAX_HIGH);
+    CLAMP_STAT(pPlayer, ATTR_BALL_STRIKING, STAT_MAX);
+    CLAMP_STAT(pPlayer, ATTR_APPROACH, STAT_MAX);
+    CLAMP_STAT(pPlayer, ATTR_PUTTING, STAT_MAX);
+    CLAMP_STAT(pPlayer, ATTR_RECOVERY, STAT_MAX);
 }
 
-// ---- planning a shot ------------------------------------------------------------------------------
+// ---- planning the shot --------------------------------------------------------------------------
 
-// Plan the next shot: a CPU sets its modifiers, everyone picks a target, Shot_Prepare fills in
-// the rest, the rehearsal is reset, and the luck roll decides whether this shot is perfect.
-void Shot_Plan(int nPlayer, u8 bNotify) {
-    if (Player_IsCPU(nPlayer)) {
-        AI_SetShotModifiers(nPlayer);
+// Plans a player's next shot: a CPU's attributes, the target, the rest of the shot (AIBrain_SetupShot),
+// a fresh rehearsal, and the roll for a lucky shot. With updateAnimation the character takes up the
+// club and the kind of shot.
+void AIBrain_InitialSetup(int nPlayer, u8 updateAnimation) {
+    if (PLR_IsAIPlayer(nPlayer)) {
+        AIBrain_TweekStats(nPlayer);
     }
     AI_ChooseTarget(nPlayer);
-    if (Player_IsCPU(nPlayer)) {
-        fn_8002B020_OnTargetChosen(nPlayer);
+    if (PLR_IsAIPlayer(nPlayer)) {
+        AIBrain_TargetChosen_Empty(nPlayer);
     }
-    Shot_Prepare(nPlayer, bNotify);
-    gPlayers[nPlayer].nRehearseState = 2;
+    AIBrain_SetupShot(nPlayer, updateAnimation);
+    gPlayers[nPlayer].nRehearseState = REHEARSE_RESET;
     gPlayers[nPlayer].perfect = EXPERT_Perfect(nPlayer);
 }
 
-// Everything that follows from the target and the club choice: aim angle, the club for each shot
-// kind, the shot kind for the distance, the club (a CPU's by reach, one longer when the target is
-// within 30 of its own height), power, and the two launch parameter blocks.
-void Shot_Prepare(int nPlayer, u8 bNotify) {
-    Player* p = &gPlayers[nPlayer];
+// Works out the shot to the player's target: the aim, a club for each kind of shot, then the kind for
+// the distance, its club, the stance, the power, and the directions of the club face and the swing. A
+// CPU takes a club that reaches, and one longer when the target is less than 30 yards above or below
+// its ball.
+void AIBrain_SetupShot(int nPlayer, u8 updateAnimation) {
+    Player* pPlayer = &gPlayers[nPlayer];
     int     i;
-    f32     fRise, fDist;
+    f32     fRise;
+    f32     fDist;
 
-    p->direction = EXPERT_Aim(nPlayer);
+    pPlayer->direction = EXPERT_Aim(nPlayer);
     for (i = 0; i < SHOT_TYPES_MAX_e; i++) {
-        p->type = i;
-        p->preferredClub[(u32)i] = EXPERT_ChooseClub(nPlayer, p->type, p->targetDistance, 0);
+        pPlayer->type = i;
+        pPlayer->preferredClub[(u32)i] =
+            EXPERT_ChooseClub(nPlayer, pPlayer->type, pPlayer->targetDistance, 0);
     }
-    p->type = EXPERT_ChooseShotType(nPlayer, p->targetDistance);
-    p->savedShotType = p->type;
-    if (Player_IsCPU(nPlayer)) {
+    pPlayer->type = EXPERT_ChooseShotType(nPlayer, pPlayer->targetDistance);
+    pPlayer->savedShotType = pPlayer->type;
+    if (PLR_IsAIPlayer(nPlayer)) {
         fRise = gPlayers[nPlayer].targetPos[1] - gPlayers[nPlayer].Pos[1];
     } else {
         fRise = 0.0f;
     }
-    fDist = p->targetDistance;
-    if (Player_IsCPU(nPlayer)) {
-        p->club = EXPERT_ChooseClub(nPlayer, p->type, fDist, 1);
+    fDist = pPlayer->targetDistance;
+    if (PLR_IsAIPlayer(nPlayer)) {
+        pPlayer->club = EXPERT_ChooseClub(nPlayer, pPlayer->type, fDist, 1);
         if (fRise < -30.0f) {
+            // well downhill: no extra club
         } else if (fRise < 30.0f) {
-            EXPERT_ClubUp(nPlayer, &p->club, 1);
+            EXPERT_ClubUp(nPlayer, &pPlayer->club, 1);
         }
     } else {
-        p->club = EXPERT_ChooseClub(nPlayer, p->type, fDist, 0);
+        pPlayer->club = EXPERT_ChooseClub(nPlayer, pPlayer->type, fDist, 0);
     }
     EXPERT_AdjustTargetForClub(nPlayer);
-    if (!Player_IsCPU(nPlayer)) {
-        LLMath_CopyVec(p->targetPos, p->originalTargetPos);
-        AICore_SetTarget(nPlayer, p->targetPos);
+    if (!PLR_IsAIPlayer(nPlayer)) {
+        LLMath_CopyVec(pPlayer->targetPos, pPlayer->originalTargetPos);
+        AICore_SetTarget(nPlayer, pPlayer->targetPos);
     }
-    p->stance = EXPERT_ChooseStance(nPlayer);
-    p->strength = EXPERT_ChooseStrength(nPlayer);
-    EXPERT_SetClubDirection(nPlayer, p->clubDirection);
-    EXPERT_SetStrokeDirection(nPlayer, p->strokeDirection);
-    if (bNotify) {
-        Character_SelectGameClub(gPlayers[nPlayer].pChar, gPlayers[nPlayer].club);
-        Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
+    pPlayer->stance = EXPERT_ChooseStance(nPlayer);
+    pPlayer->strength = EXPERT_ChooseStrength(nPlayer);
+    EXPERT_SetClubDirection(nPlayer, pPlayer->clubDirection);
+    EXPERT_SetStrokeDirection(nPlayer, pPlayer->strokeDirection);
+    if (updateAnimation) {
+        Character_SelectGameClub(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].club);
+        Character_SelectGameShotType(gPlayers[nPlayer].pCharacterAnim, gPlayers[nPlayer].type);
     }
 }
 
-// Empty; Shot_Plan calls it for a CPU after its target choice.
-static void fn_8002B020_OnTargetChosen(int nPlayer) {
+// Empty. AIBrain_InitialSetup calls it once a CPU has its target.
+static void AIBrain_TargetChosen_Empty(int nPlayer) {
 }
 
-// ---- the CPU's shot rehearsal ---------------------------------------------------------------------
-// Before a CPU golfer swings (and for the caddie, on a copy of the human in slot 4) the planned shot
-// is rehearsed on a private ball with the real physics, randomness off, one coarse step per frame.
-// When the ball stops, the aim is moved by 45% of the miss and it goes again, until the miss is
-// under the tolerance. When the ball hits an object (AI_SimAbort), the best aim so far is taken
-// if a rehearsal has landed, else the golfer gets +5 on its modifiers and a nudge (the shot shape
-// says which way); when it ends in a hazard, +5 and, until one lands, a club swap: longer by one,
-// shorter by one, longer by two... from the club it started with. The caller can force state 3
-// to make it stop: the best aim found so far, or +25 and a fresh target.
+// ---- rehearsing the shot ------------------------------------------------------------------------
+// A CPU tries its shot out before it swings: a copy of the ball is hit and run through the real
+// physics, without luck, a fifth of a second of its flight a frame. The target moves against the miss
+// and the next ball goes, until one stops close enough to where the CPU wants it.
 
-s32  gSimClub[6];                   // per player: club the rehearsal started with
-Ball gSimBall;                      // the rehearsal's own ball
-f32  gSimBestAim[3];                // the aim that gave the best miss
-f32  gSimBestDist = 1e9f;           // best miss squared
-u8   gSimClubTries[8];              // per player: club swaps tried
-u8   gSimHaveResult;                // at least one rehearsal landed
-u8   gSimAborted;                   // raised by AI_SimAbort (the ball hit an object)
+// Gives a CPU n more points of each attribute its modifiers cover but luck; it loses n of aggression.
+#define BUMP_STATS(pPlayer, n)                      \
+    (pPlayer)->modStats[ATTR_POWER] += (n);         \
+    (pPlayer)->modStats[ATTR_IQ] += (n);            \
+    (pPlayer)->modStats[ATTR_AGGRESSION] -= (n);    \
+    (pPlayer)->modStats[ATTR_BALL_STRIKING] += (n); \
+    (pPlayer)->modStats[ATTR_APPROACH] += (n);      \
+    (pPlayer)->modStats[ATTR_PUTTING] += (n);       \
+    (pPlayer)->modStats[ATTR_RECOVERY] += (n);
 
-// +n on every modifier the rehearsal cares about (not LUCK), aggression the other way.
-#define BUMP_MODIFIERS(p, n)                                                                       \
-    (p)->modStats[ATTR_POWER]         += (n);                                                       \
-    (p)->modStats[ATTR_IQ]            += (n);                                                       \
-    (p)->modStats[ATTR_AGGRESSION]    -= (n);                                                       \
-    (p)->modStats[ATTR_BALL_STRIKING] += (n);                                                       \
-    (p)->modStats[ATTR_APPROACH]      += (n);                                                       \
-    (p)->modStats[ATTR_PUTTING]       += (n);                                                       \
-    (p)->modStats[ATTR_RECOVERY]      += (n);
-
-// event.c calls this when a simulated ball hits an object (event 36).
-void AI_SimAbort(void) {
-    gSimAborted = 1;
+// A simulated ball hit an object: the rehearsal gives the ball up.
+void AIBrain_HandleCollision(void) {
+    gbSimAborted = 1;
 }
 
-// One frame of the rehearsal. Returns 1 once the aim is settled. pOutDist2, when given, receives
-// the miss squared on a frame where a rehearsal lands, else 1e10.
-u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
-    Player* p     = &gPlayers[nPlayer];
+// One frame of a player's rehearsal. Returns whether it is finished: a ball stopped within the
+// tolerance (fToleranceSq, squared) of the target first chosen, or, told to finish (REHEARSE_FINISH),
+// it took the best target so far. With bHalfSpeed the ball goes a tenth of a second a frame.
+// pOutDist2, if given, gets the squared miss on the frame a ball stops in play, else 1e10.
+//
+// A ball that hits an object sends the CPU back to its best target. With none yet, it gains 5 points
+// and turns its aim, or moves its target, as its shot shape says. One that ends out of bounds also
+// gains it 5 points.
+u8 AIBrain_Think(int nPlayer, f32* pOutDist2, u8 bHalfSpeed, f32 fToleranceSq) {
+    Player* pPlayer = &gPlayers[nPlayer];
     u8      bDone = 0;
     f32     fPower;
-    f32     fDX, fDZ, fDist2;
+    f32     fDX;
+    f32     fDZ;
+    f32     fDist2;
     int     nState;
     s8      nTries;
 
@@ -231,277 +249,325 @@ u8 AI_RehearseShot(int nPlayer, f32* pOutDist2, u8 bFast, f32 fTolerance) {
         *pOutDist2 = 1e10f;
     }
 
-    switch (p->nRehearseState) {
-    case 2:     // reset
-        gSimHaveResult          = 0;
-        gSimBestDist            = 1e9f;
-        gSimAborted             = 0;
-        gSimClubTries[nPlayer]  = 0;
-        gSimClub[nPlayer]       = gPlayers[nPlayer].club;
-        p->nRehearseState       = 0;
+    switch (pPlayer->nRehearseState) {
+    case REHEARSE_RESET:
+        gbSimHaveResult = 0;
+        gSimBestDist = 1e9f;
+        gbSimAborted = 0;
+        gSimClubTries[nPlayer] = 0;
+        gSimClub[nPlayer] = gPlayers[nPlayer].club;
+        pPlayer->nRehearseState = REHEARSE_LAUNCH;
         break;
 
-    case 0:     // launch
-        Mem_cpy(&gSimBall, &p->ball, sizeof(gSimBall));
-        fPower = p->strength * EXPERT_StrengthMultiplier(nPlayer);
+    case REHEARSE_LAUNCH:
+        Mem_cpy(&gSimBall, &pPlayer->ball, sizeof(gSimBall));
+        fPower = pPlayer->strength * EXPERT_StrengthMultiplier(nPlayer);
         if (fPower > 1.5f) {
             fPower = 1.5f;
         }
         Physics_SetSimulating(1);
-        // Always the normal trajectory.
-        Physics_ShotImpact(&gSimBall, p->club, p->type, fPower, p->direction, STANCE_NORMAL,
-                           p->clubDirection, p->strokeDirection);
+        // Always with the normal stance, whatever the shot's is.
+        Physics_ShotImpact(&gSimBall, pPlayer->club, pPlayer->type, fPower, pPlayer->direction, STANCE_NORMAL,
+                           pPlayer->clubDirection, pPlayer->strokeDirection);
         Physics_SetSimulating(0);
-        p->nRehearseState = 1;
+        pPlayer->nRehearseState = REHEARSE_FLIGHT;
         break;
 
-    case 1:     // step
-        gSimAborted = 0;
+    case REHEARSE_FLIGHT:
+        gbSimAborted = 0;
         Physics_SetSimulating(1);
-        if (bFast) {
+        if (bHalfSpeed) {
             Physics_TimedSimulation(&gSimBall, 0.1f, 1.0f);
         } else {
             Physics_TimedSimulation(&gSimBall, 0.2f, 1.0f);
         }
         Physics_SetSimulating(0);
-        if (gSimAborted) {
-            if (gSimHaveResult) {
-                p->targetPos[0]     = gSimBestAim[0];
-                p->targetPos[2]     = gSimBestAim[2];
-                p->nRehearseState = 0;
+        if (gbSimAborted) {
+            if (gbSimHaveResult) {
+                pPlayer->targetPos[0] = gSimBestAim[0];
+                pPlayer->targetPos[2] = gSimBestAim[2];
+                pPlayer->nRehearseState = REHEARSE_LAUNCH;
                 break;
             }
-            BUMP_MODIFIERS(p, 5);
-            Golfer_ClampModifiers(p);
-            switch (p->shape) {
-            case AI_SHOT_SHAPE_NORMAL:   break;
-            case AI_SHOT_SHAPE_FADE:     AI_NudgeAim(nPlayer, DEG(-1.0f)); break;
-            case AI_SHOT_SHAPE_DRAW:     AI_NudgeAim(nPlayer, DEG(1.0f)); break;
-            case AI_SHOT_SHAPE_HI:     AI_NudgeDistance(nPlayer, -5.0f); break;
-            case AI_SHOT_SHAPE_LOW:      AI_NudgeDistance(nPlayer, 5.0f); break;
-            case AI_SHOT_SHAPE_SLICE:    AI_NudgeAim(nPlayer, DEG(-2.0f)); break;
-            case AI_SHOT_SHAPE_HOOK:     AI_NudgeAim(nPlayer, DEG(2.0f)); break;
+            BUMP_STATS(pPlayer, 5);
+            AIBrain_CheckStats(pPlayer);
+            switch (pPlayer->shape) {
+            case AI_SHOT_SHAPE_NORMAL:
+                break;
+            case AI_SHOT_SHAPE_FADE:
+                AI_NudgeAim(nPlayer, DEG(-1.0f));
+                break;
+            case AI_SHOT_SHAPE_DRAW:
+                AI_NudgeAim(nPlayer, DEG(1.0f));
+                break;
+            case AI_SHOT_SHAPE_HI:
+                AI_NudgeDistance(nPlayer, -5.0f);
+                break;
+            case AI_SHOT_SHAPE_LOW:
+                AI_NudgeDistance(nPlayer, 5.0f);
+                break;
+            case AI_SHOT_SHAPE_SLICE:
+                AI_NudgeAim(nPlayer, DEG(-2.0f));
+                break;
+            case AI_SHOT_SHAPE_HOOK:
+                AI_NudgeAim(nPlayer, DEG(2.0f));
+                break;
             }
-            Shot_Prepare(nPlayer, 0);
-            p->nRehearseState = 0;
+            AIBrain_SetupShot(nPlayer, 0);
+            pPlayer->nRehearseState = REHEARSE_LAUNCH;
             break;
         }
-        nState = gSimBall.nState;        // 2..4 in motion, 5 in a hazard, 1 stopped
-        if (nState == 2) break;
-        if (nState == 3 || nState == 4) break;
-        if (nState != 5) {
-            // Landed: measure the miss from where the CPU wanted the ball.
-            fDX    = gSimBall.vPos[0] - p->originalTargetPos[0];
-            fDZ    = gSimBall.vPos[2] - p->originalTargetPos[2];
+        nState = gSimBall.nState;
+        if (nState == PHYSICS_BALLSTATE_BallFlying_e) {
+            break;
+        }
+        if (nState == PHYSICS_BALLSTATE_BallRollingAndSlipping_e
+            || nState == PHYSICS_BALLSTATE_BallPureRolling_e) {
+            break;
+        }
+        if (nState != PHYSICS_BALLSTATE_BallOutOfBounds_e) {
+            fDX = gSimBall.vPos[0] - pPlayer->originalTargetPos[0];
+            fDZ = gSimBall.vPos[2] - pPlayer->originalTargetPos[2];
             fDist2 = fDX * fDX + fDZ * fDZ;
             if (pOutDist2 != NULL) {
                 *pOutDist2 = fDist2;
             }
-            gSimHaveResult = 1;
+            gbSimHaveResult = 1;
             if (fDist2 < gSimBestDist) {
-                gSimBestAim[0] = p->targetPos[0];
-                gSimBestDist   = fDist2;
-                gSimBestAim[2] = p->targetPos[2];
+                gSimBestAim[0] = pPlayer->targetPos[0];
+                gSimBestDist = fDist2;
+                gSimBestAim[2] = pPlayer->targetPos[2];
             }
-            if (fDist2 > fTolerance) {
-                p->targetPos[0] = p->targetPos[0] - 0.45f * fDX;
-                p->targetPos[2] = p->targetPos[2] - 0.45f * fDZ;
+            if (fDist2 > fToleranceSq) {
+                pPlayer->targetPos[0] = pPlayer->targetPos[0] - 0.45f * fDX;
+                pPlayer->targetPos[2] = pPlayer->targetPos[2] - 0.45f * fDZ;
             } else {
-                p->nRehearseState = 4;
+                pPlayer->nRehearseState = REHEARSE_DONE;
                 bDone = 1;
             }
-            AICore_SetTarget(nPlayer, p->targetPos);
-            Shot_Prepare(nPlayer, 0);
+            AICore_SetTarget(nPlayer, pPlayer->targetPos);
+            AIBrain_SetupShot(nPlayer, 0);
         } else {
-            // Stopped in a hazard: try another club, from the one it started with, alternating
-            // longer and shorter by a growing step.
-            if (!gSimHaveResult) {
+            // Until a ball has stopped in play: one club longer than the first, one shorter, two longer
+            // and so on. AIBrain_SetupShot below then picks the club again, so the swap never lasts.
+            if (!gbSimHaveResult) {
                 gSimClubTries[nPlayer]++;
                 nTries = gSimClubTries[nPlayer];
                 gPlayers[nPlayer].club = gSimClub[nPlayer];
                 if (nTries % 2 != 0) {
-                    EXPERT_ClubUp(nPlayer, &p->club, (nTries + 1) / 2);
+                    EXPERT_ClubUp(nPlayer, &pPlayer->club, (nTries + 1) / 2);
                 } else {
-                    EXPERT_ClubDown(nPlayer, &p->club, (nTries + 1) / 2);
+                    EXPERT_ClubDown(nPlayer, &pPlayer->club, (nTries + 1) / 2);
                 }
             }
-            BUMP_MODIFIERS(p, 5);
-            AICore_SetTarget(nPlayer, p->targetPos);
-            Shot_Prepare(nPlayer, 0);
+            BUMP_STATS(pPlayer, 5);
+            AICore_SetTarget(nPlayer, pPlayer->targetPos);
+            AIBrain_SetupShot(nPlayer, 0);
         }
         if (!bDone) {
-            p->nRehearseState = 0;
+            pPlayer->nRehearseState = REHEARSE_LAUNCH;
         }
         break;
 
-    case 3:     // told to stop: settle for the best, or start over with a fresh target
-        if (gSimHaveResult) {
-            p->targetPos[0] = gSimBestAim[0];
-            p->targetPos[2] = gSimBestAim[2];
-            AICore_SetTarget(nPlayer, p->targetPos);
-            p->nRehearseState = 4;
+    case REHEARSE_FINISH:
+        // With no ball stopped in play yet, 25 more points and a target chosen again.
+        if (gbSimHaveResult) {
+            pPlayer->targetPos[0] = gSimBestAim[0];
+            pPlayer->targetPos[2] = gSimBestAim[2];
+            AICore_SetTarget(nPlayer, pPlayer->targetPos);
+            pPlayer->nRehearseState = REHEARSE_DONE;
             bDone = 1;
         } else {
-            BUMP_MODIFIERS(p, 25);
-            Golfer_ClampModifiers(p);
+            BUMP_STATS(pPlayer, 25);
+            AIBrain_CheckStats(pPlayer);
             AI_ChooseTarget(nPlayer);
         }
-        Shot_Prepare(nPlayer, 0);
+        AIBrain_SetupShot(nPlayer, 0);
         break;
 
-    case 4:
+    case REHEARSE_DONE:
         return 1;
     }
     return bDone;
 }
 
-// Make the CPU miss: move its aim and distance by up to a shot-type limit scaled by
-// (100 - skill), then re-plan for the moved target. Putts under 1.5 are never missed.
-void AI_ApplyError(int nPlayer) {
-    Player* p = &gPlayers[nPlayer];
+// Spoils a CPU's planned shot as its skill deserves. The aim and the distance are off by up to a limit
+// for the attribute the shot depends on, times how far that attribute is from 100, and if the CPU may
+// spin the ball its spin follows the errors. A lucky shot, a shot of under a yard and a putt of under
+// 1.5 yards are left alone.
+void AIBrain_ScrewItUp(int nPlayer) {
+    Player* Plr_p = &gPlayers[nPlayer];
     f32 fCos;
-    f32 fMiss;
-    f32 fAimErr;
-    f32 fDistErr;
-    f32 fSkill;
-    f32 fMaxAngle;
-    f32 fDist1;
-    f32 fDist2;
+    f32 fMissing;               // the points the attribute is short of 100
+    f32 fAngleError;
+    f32 fDistError;             // in percent of the distance, as are its two limits
+    f32 accuracy;
+    f32 maxAngleError;
+    f32 maxDistError;           // } each limits an error of its own; the two are added
+    f32 fMaxDistError2;         // }
     f32 fSin;
     f32 fRand;
     s8 nSpin;
-    int nAttr;
+    int statType;
 
-    p->swing.fForwardSpin = 0.0f;
-    p->swing.fSideSpin = 0.0f;
-    if (p->targetDistance < 1.0f) return;
-    if (p->perfect) return;
+    Plr_p->swing.fForwardSpin = 0.0f;
+    Plr_p->swing.fSideSpin = 0.0f;
+    if (Plr_p->targetDistance < 1.0f) {
+        return;
+    }
+    if (Plr_p->perfect) {
+        return;
+    }
 
-    nAttr = EXPERT_AccuracyType(nPlayer, p->club, p->ball.nLie, p->type);
-    if (nAttr == ATTR_PUTTING) {
-        fSkill    = (f32)Golfer_GetAttribute(p, ATTR_PUTTING, ATTR_TOTAL);
-        nSpin     = 0;
-        fMaxAngle = DEG(8.0f);
-        fDist1    = 20.0f;
-        fDist2    = 10.0f;
-        if (p->targetDistance < 1.5f) return;
-        if (p->targetDistance < 5.0f) {
-            fMaxAngle *= 0.5f;
+    statType = EXPERT_AccuracyType(nPlayer, Plr_p->club, Plr_p->ball.nLie, Plr_p->type);
+    if (statType == ATTR_PUTTING) {
+        accuracy = (f32)PLR_GetStat(Plr_p, ATTR_PUTTING, ATTR_TOTAL);
+        nSpin = 0;
+        maxAngleError = DEG(8.0f);
+        maxDistError = 20.0f;
+        fMaxDistError2 = 10.0f;
+        if (Plr_p->targetDistance < 1.5f) {
+            return;
         }
-    } else if (nAttr == ATTR_RECOVERY) {
-        fSkill = (f32)Golfer_GetAttribute(p, ATTR_RECOVERY, ATTR_TOTAL);
-        nSpin  = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
-        if (p->targetDistance > 200.0f) {
-            fMaxAngle = DEG(2.5f); fDist1 = 6.25f; fDist2 = 2.5f;
-        } else if (p->targetDistance > 100.0f) {
-            fMaxAngle = DEG(5.0f);  fDist1 = 12.5f; fDist2 = 5.0f;
+        if (Plr_p->targetDistance < 5.0f) {
+            maxAngleError *= 0.5f;
+        }
+    } else if (statType == ATTR_RECOVERY) {
+        accuracy = (f32)PLR_GetStat(Plr_p, ATTR_RECOVERY, ATTR_TOTAL);
+        nSpin = PLR_GetStat(Plr_p, ATTR_SPIN, ATTR_TOTAL);
+        if (Plr_p->targetDistance > 200.0f) {
+            maxAngleError = DEG(2.5f);
+            maxDistError = 6.25f;
+            fMaxDistError2 = 2.5f;
+        } else if (Plr_p->targetDistance > 100.0f) {
+            maxAngleError = DEG(5.0f);
+            maxDistError = 12.5f;
+            fMaxDistError2 = 5.0f;
         } else {
-            fMaxAngle = DEG(10.0f); fDist1 = 25.0f; fDist2 = 10.0f;
+            maxAngleError = DEG(10.0f);
+            maxDistError = 25.0f;
+            fMaxDistError2 = 10.0f;
         }
-    } else if (nAttr == ATTR_BALL_STRIKING) {
-        fSkill    = (f32)Golfer_GetAttribute(p, ATTR_BALL_STRIKING, ATTR_TOTAL);
-        nSpin     = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
-        fMaxAngle = DEG(2.75f);
-        fDist1    = 4.5f;
-        fDist2    = 1.0f;
-        if (p->targetDistance < 150.0f) {
-            fMaxAngle *= 2.0f;
-            fDist2    *= 2.0f;
+    } else if (statType == ATTR_BALL_STRIKING) {
+        accuracy = (f32)PLR_GetStat(Plr_p, ATTR_BALL_STRIKING, ATTR_TOTAL);
+        nSpin = PLR_GetStat(Plr_p, ATTR_SPIN, ATTR_TOTAL);
+        maxAngleError = DEG(2.75f);
+        maxDistError = 4.5f;
+        fMaxDistError2 = 1.0f;
+        if (Plr_p->targetDistance < 150.0f) {
+            maxAngleError *= 2.0f;
+            fMaxDistError2 *= 2.0f;
         }
     } else {
-        fSkill = (f32)Golfer_GetAttribute(p, ATTR_APPROACH, ATTR_TOTAL);
-        nSpin  = Golfer_GetAttribute(p, ATTR_SPIN, ATTR_TOTAL);
-        if (p->targetDistance > 100.0f) {
-            fMaxAngle = DEG(3.75f); fDist1 = 7.5f; fDist2 = 5.25f;
-        } else if (p->targetDistance > 50.0f) {
-            fMaxAngle = DEG(4.25f); fDist1 = 8.5f; fDist2 = 7.0f * 0.85f;
+        accuracy = (f32)PLR_GetStat(Plr_p, ATTR_APPROACH, ATTR_TOTAL);
+        nSpin = PLR_GetStat(Plr_p, ATTR_SPIN, ATTR_TOTAL);
+        if (Plr_p->targetDistance > 100.0f) {
+            maxAngleError = DEG(3.75f);
+            maxDistError = 7.5f;
+            fMaxDistError2 = 5.25f;
+        } else if (Plr_p->targetDistance > 50.0f) {
+            maxAngleError = DEG(4.25f);
+            maxDistError = 8.5f;
+            fMaxDistError2 = 7.0f * 0.85f;
         } else {
-            fMaxAngle = DEG(5.0f);  fDist1 = 10.0f; fDist2 = 7.0f;
+            maxAngleError = DEG(5.0f);
+            maxDistError = 10.0f;
+            fMaxDistError2 = 7.0f;
         }
-        // Even a good golfer occasionally blows an approach.
-        if (fSkill > 80.0f) {
+        // Now and then a good golfer makes a bad approach.
+        if (accuracy > 80.0f) {
             if (Misc_RandFunc(RANDOM_GAME) % 20 == 0) {
-                fMaxAngle *= 4.0f; fDist1 *= 4.0f; fDist2 *= 4.0f; fSkill *= 0.25f;
+                maxAngleError *= 4.0f;
+                maxDistError *= 4.0f;
+                fMaxDistError2 *= 4.0f;
+                accuracy *= 0.25f;
             } else if (Misc_RandFunc(RANDOM_GAME) % 10 == 0) {
-                fMaxAngle *= 2.0f; fDist1 *= 2.0f; fDist2 *= 2.0f; fSkill *= 0.5f;
+                maxAngleError *= 2.0f;
+                maxDistError *= 2.0f;
+                fMaxDistError2 *= 2.0f;
+                accuracy *= 0.5f;
             }
-        } else if (fSkill > 60.0f) {
+        } else if (accuracy > 60.0f) {
             if (Misc_RandFunc(RANDOM_GAME) % 20 == 0) {
-                fMaxAngle *= 2.0f; fDist1 *= 2.0f; fDist2 *= 2.0f; fSkill *= 0.5f;
+                maxAngleError *= 2.0f;
+                maxDistError *= 2.0f;
+                fMaxDistError2 *= 2.0f;
+                accuracy *= 0.5f;
             }
         }
     }
 
-    if (fSkill > 98.0f) {
-        fSkill = 98.0f;
+    if (accuracy > 98.0f) {
+        accuracy = 98.0f;
     }
-    if (fSkill < 100.0f) {
-        f32 fDX, fDZ;
-        if (fSkill < 15.0f) {
-            fSkill = 15.0f;
+    if (accuracy < 100.0f) {
+        f32 fDX;
+        f32 fDZ;
+
+        if (accuracy < 15.0f) {
+            accuracy = 15.0f;
         }
 
-        // Aim: up to the angle limit, at least a quarter of a degree, either side.
-        fRand   = Misc_RandFuncf(RANDOM_GAME);
-        fMiss   = 100.0f - fSkill;
-        fAimErr = fMaxAngle * (fMiss * fRand) / 100.0f;
-        if (fAimErr < DEG(0.25f)) {
-            fAimErr += DEG(0.25f);
+        // The aim is off to either side, by a quarter of a degree at the least.
+        fRand = Misc_RandFuncf(RANDOM_GAME);
+        fMissing = 100.0f - accuracy;
+        fAngleError = maxAngleError * (fMissing * fRand) / 100.0f;
+        if (fAngleError < DEG(0.25f)) {
+            fAngleError += DEG(0.25f);
         }
         if (Misc_RandFunc(RANDOM_GAME) & 1) {
-            fAimErr *= -1.0f;
+            fAngleError *= -1.0f;
         }
-        p->direction += fAimErr;
-        if (p->direction < -PI) {
-            p->direction += TWOPI;
-        } else if (p->direction > PI) {
-            p->direction -= TWOPI;
+        Plr_p->direction += fAngleError;
+        if (Plr_p->direction < -PI) {
+            Plr_p->direction += TWOPI;
+        } else if (Plr_p->direction > PI) {
+            Plr_p->direction -= TWOPI;
         }
-        fSin = sinf(p->direction);
-        fCos = cosf(p->direction);
+        fSin = sinf(Plr_p->direction);
+        fCos = cosf(Plr_p->direction);
 
-        // Distance error: two percentage terms, either side; one shot kind always comes up
-        // short.
-        fRand   = Misc_RandFuncf(RANDOM_GAME);
-        fDistErr  = fDist1 * (fMiss * fRand) / 100.0f;
-        fRand     = Misc_RandFuncf(RANDOM_GAME);
-        fDistErr += fDist2 * (fMiss * fRand) / 100.0f;
-        // (A full swing on anything but a par 3 always comes up short; otherwise a coin flip.)
-        if ((p->type == SHOT_TYPE_DRIVE_e && GM_GetCurrentHolePar() != 3)
+        // A full swing on a par 4 or 5 comes up short; any other shot is as likely to go long.
+        fRand = Misc_RandFuncf(RANDOM_GAME);
+        fDistError = maxDistError * (fMissing * fRand) / 100.0f;
+        fRand = Misc_RandFuncf(RANDOM_GAME);
+        fDistError += fMaxDistError2 * (fMissing * fRand) / 100.0f;
+        if ((Plr_p->type == SHOT_TYPE_DRIVE_e && GM_GetCurrentHolePar() != 3)
             || (Misc_RandFunc(RANDOM_GAME) & 1)) {
-            fDistErr *= -1.0f;
+            fDistError *= -1.0f;
         }
-        p->targetDistance = p->targetDistance * ((100.0f + fDistErr) / 100.0f);
-        fDX = p->targetDistance * -fSin;
-        fDZ = p->targetDistance * fCos;
-        p->targetPos[0] = p->Pos[0] + fDX;
-        p->targetPos[2] = p->Pos[2] + fDZ;
-        AICore_SetTarget(nPlayer, p->targetPos);
-        p->strength = EXPERT_ChooseStrength(nPlayer);
+        Plr_p->targetDistance = Plr_p->targetDistance * ((100.0f + fDistError) / 100.0f);
+        fDX = Plr_p->targetDistance * -fSin;
+        fDZ = Plr_p->targetDistance * fCos;
+        Plr_p->targetPos[0] = Plr_p->Pos[0] + fDX;
+        Plr_p->targetPos[2] = Plr_p->Pos[2] + fDZ;
+        AICore_SetTarget(nPlayer, Plr_p->targetPos);
+        Plr_p->strength = EXPERT_ChooseStrength(nPlayer);
 
-        // Spin in proportion to the error, scaled by the SPIN attribute. (Both clamps store +1.)
+        // Backspin for a short ball, forward spin for a long one, and side spin against the aim's error.
         if (nSpin != 0 && Lessons_AllowCPUSpin()) {
             f32 fScale = SW_GetSpinScale(nSpin);
-            p->swing.fForwardSpin  = fDistErr / fDist1;
-            p->swing.fForwardSpin *= fScale;
-            p->swing.fSideSpin  = fAimErr / fMaxAngle;
-            p->swing.fSideSpin *= fScale;
-            p->swing.fSideSpin *= -1.0f;
-            if (p->swing.fForwardSpin > 1.0f) {
-                p->swing.fForwardSpin = 1.0f;
-            } else if (p->swing.fForwardSpin < -1.0f) {
-                p->swing.fForwardSpin = 1.0f;
+
+            Plr_p->swing.fForwardSpin = fDistError / maxDistError;
+            Plr_p->swing.fForwardSpin *= fScale;
+            Plr_p->swing.fSideSpin = fAngleError / maxAngleError;
+            Plr_p->swing.fSideSpin *= fScale;
+            Plr_p->swing.fSideSpin *= -1.0f;
+            if (Plr_p->swing.fForwardSpin > 1.0f) {
+                Plr_p->swing.fForwardSpin = 1.0f;
+            } else if (Plr_p->swing.fForwardSpin < -1.0f) {
+                Plr_p->swing.fForwardSpin = 1.0f;
             }
-            if (p->swing.fSideSpin > 1.0f) {
-                p->swing.fSideSpin = 1.0f;
-            } else if (p->swing.fSideSpin < -1.0f) {
-                p->swing.fSideSpin = 1.0f;
+            if (Plr_p->swing.fSideSpin > 1.0f) {
+                Plr_p->swing.fSideSpin = 1.0f;
+            } else if (Plr_p->swing.fSideSpin < -1.0f) {
+                Plr_p->swing.fSideSpin = 1.0f;
             }
         }
     }
 }
 
-// The hole of the round being played, 0..17.
-int Game_CurHoleIndex(void) {
+// The index of the hole being played in the round, 0 to 17.
+int GM_GetCurrentHoleIndex(void) {
     return gpGame->nCurHole;
 }

@@ -203,7 +203,7 @@ u8 GUI_UIVisible(int nPlayer) {
 static void GUI_UpdateAllUIData(void) {
     GUI_UpdateUIData4();
     GUI_UpdateUIData6();
-    fn_80062C38();
+    GUI_UpdateShotUIData();
     fn_80062C5C();
     GUI_UpdateWindUIData();
 }
@@ -284,7 +284,7 @@ void GUI_PauseMenuClosed(void) {
             gpGame->pfnScorecardClosed();
             if (GM_GetModeType() == GM_StrokePoints_mode) {
                 for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-                    GM_ClearPlayerHoleData(i, Game_CurHoleIndex());
+                    GM_ClearPlayerHoleData(i, GM_GetCurrentHoleIndex());
                 }
                 HoleLoader_QueueNextHole();
             } else if (gpGame->bInPlayoff || gpGame->bNextHoleSet) {
@@ -667,8 +667,10 @@ void GUI_EndOfGameScorecard(u8 bHuman) {
         if ((GM_GetModeType() == GM_LongDriveRace_mode || GM_GetModeType() == GM_LongDrive_mode)
             && gSession.nSplitScreen) {
             f32 v[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-            CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[0].nView[0]), 0.0f, v);
-            CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[1].nView[0]), 0.0f, v);
+            CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]), 0.0f,
+                                    v);
+            CameraController_FadeIn(ViewController_GetCameraControl(gPlayers[1].viewControllerID[0]), 0.0f,
+                                    v);
         }
         if (bHuman) {
             GameMsg_Send2Ints(0xE, 2, 1);

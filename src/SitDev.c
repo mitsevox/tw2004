@@ -122,13 +122,13 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
         SitDev_SetupStateVector(ePlayer, situation);
         if (situation == SITDEV_EVENT_BALL_PREDICTION_DONE ||
             situation == SITDEV_EVENT_ESTIMATED_BALL_FIRST_BOUNCE) {
-            LLMath_Subtract3(gPlayers[PlayerID].ballBefore.vPos, gPlayers[PlayerID].ball.vStart, delta);
+            LLMath_Subtract3(gPlayers[PlayerID].estimatedBall.vPos, gPlayers[PlayerID].ball.vStart, delta);
             delta[1] = 0.0f;
             nInches = 36.0f * (f32)Math_Sqrt(LLMath_LengthSquared3(delta));
             _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_1, nInches,
-                                     gpSitDevData->aSetBits);
+                                     gpSitDevData->aUnreadSetBits);
             _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_BALL_DISTANCE_2, nInches,
-                                     gpSitDevData->aSetBits);
+                                     gpSitDevData->aUnreadSetBits);
         }
     }
 }
@@ -136,8 +136,8 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
 // Each frame of play: runs the situations the queued events call for, then empties the queue. A
 // situation runs when an event it waits for is queued for the first event's player, its conditions
 // hold, and no situation of its group, if it has one, has run since the shot was set up. When the
-// search meets a shot's end and the scripts set no emotion for that player, it asks for no reaction
-// (animation type 5); a winning putt in the cup still gets the winning one.
+// search meets a shot's end and the scripts set no emotion for that player, it asks for the
+// neutral reaction; a winning putt in the cup still gets the winning one.
 void SitDev_ProcessEventQueue(void) {
     int i;
     int j;
@@ -169,8 +169,8 @@ void SitDev_ProcessEventQueue(void) {
         }
         if (bSituationMatches) {
             if (s->source.s.nFileIndex != 22) {
-                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE, Game_CurHoleIndex() + 1,
-                                         pData->aSetBits);
+                _SetStateVecAndCondition(gpSitDevData->aValues, SITDEV_VALUE_HOLE,
+                                         GM_GetCurrentHoleIndex() + 1, pData->aUnreadSetBits);
             }
             if (SitDev_ConditionsMatch(s, gpSitDevData, e->nPlayer) &&
                 (s->nGroup == 0 || !gpSitDevData->pGroupFlags[s->nGroup])) {
@@ -188,7 +188,7 @@ void SitDev_ProcessEventQueue(void) {
         }
     }
     if (PlrAnimEmotionUpdate != PLAYER_NONE && gbSitDevEmotionSet[PlrAnimEmotionUpdate] == 0) {
-        Emotion_SetAnimationType(PlrAnimEmotionUpdate, 5);
+        Emotion_SetAnimationType(PlrAnimEmotionUpdate, POSTSHOTANIM_NEUTRAL);
     }
     gpSitDevData->nEvents = 0;
 }

@@ -14,12 +14,12 @@ u32 gMasMuteMask;                       // bit n set: submix channel n is muted
 
 // A bank sound by its number: bank 0's from 0 up, bank 1's from -1 down.
 TEmitter* Ses_GetEmitterTemplateFromID(s16 tmplID) {
-    AudBank* pBank;
+    TSesHdr* pBank;
 
     if (tmplID >= 0) {
-        pBank = gSesBank0;
+        pBank = gpSesBank0;
     } else {
-        pBank = gSesBank1;
+        pBank = gpSesBank1;
         tmplID = -1 - tmplID;
     }
     return pBank->apSounds[tmplID];

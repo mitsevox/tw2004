@@ -1,9 +1,6 @@
-// GameMode_SkillZoneBase.c: the code the target games (modes 13..17) share. The target list sorted
-// by distance from the tee and aimed at (the pin and flag move to the player's target), the target
-// nearest the ball or the aim point, which ring of a target a landing surface is, each player's
-// per-hole and per-shot target-game state, the random shot multiplier, the all-targets prize, each
-// hole's per-target points factor, the drive line, the bonus objects' index, the commentary, and
-// dispatchers into each mode's own file.
+// GameMode_SkillZoneBase.c: what the target games (modes 13..17) share: the list of targets on the hole,
+// aiming at them, each player's counts for the hole and the shot, the random shot multiplier, the
+// drive line and the commentary.
 
 #include "golfer.h"
 #include "ball.h"
@@ -12,8 +9,7 @@
 #include "game/earnings.h"
 #include "core/gameaudio.h"
 
-// Each target's points factor on holes 0, 1 and 2 (Game_GetCurHoleNum), by its place in the list
-// sorted nearest the tee first (GameModeSkillZoneBase_ScaleTargetPoints).
+// What a target's points are scaled by on the course's first three holes, nearest target first.
 f32 gSkillZoneHole0TargetScale[13] = {
     1.0f, 1.0f, 1.3f, 1.1f, 1.0f, 1.1f, 1.2f, 1.3f, 1.3f, 1.4f, 1.4f, 1.3f, 1.0f,
 };
@@ -24,25 +20,20 @@ f32 gSkillZoneHole2TargetScale[15] = {
     1.1f, 1.1f, 1.0f, 1.0f, 1.0f, 1.1f, 1.2f, 1.3f, 1.0f, 1.3f, 1.4f, 1.4f, 1.3f, 1.0f, 1.0f,
 };
 
-f32 gSkillZoneCups[40][4];              // the target games' targets (x, y, z, w = 1)
-s8  gSkillZoneNumCups;                  // how many targets gSkillZoneCups holds
+f32 gSkillZoneCups[SKILLZONE_MAX_TARGETS][4];   // the targets' positions (w = 1)
+s8  gSkillZoneNumCups;
 
-static u8   GameModeSkillZoneBase_FirstShot(int nPlayer);
+static u8 GameModeSkillZoneBase_FirstShot(int PlayerID);
 
-// How many targets the target games' list holds (gSkillZoneNumCups).
 int GameModeSkillZoneBase_GetCupCount(void) {
     return gSkillZoneNumCups;
 }
 
-// Copies target i's position (x, y, z and w = 1, four floats) from the target games' list
-// (gSkillZoneCups) to pOut.
-void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut) {
-    LLMath_CopyVec(gSkillZoneCups[i], pOut);
+void GameModeSkillZoneBase_GetCupPosition(int iGreenIndex, f32* xPosition) {
+    LLMath_CopyVec(gSkillZoneCups[iGreenIndex], xPosition);
 }
 
-// Adds a target at (x, y, z) (w = 1) to the end of the target games' list and counts it. In a
-// target game (GM_Currently_SkillZoneMode) each pin position the course stream brings (Ter_PinLoadCallback,
-// GoTerrain.c) becomes a target. Nothing checks the list's 40 entries.
+// In a target game every pin position that loads with the hole is a target.
 void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z) {
     gSkillZoneCups[gSkillZoneNumCups][0] = x;
     gSkillZoneCups[gSkillZoneNumCups][1] = y;
@@ -51,117 +42,101 @@ void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z) {
     gSkillZoneNumCups++;
 }
 
-// Sorts the target list (gSkillZoneCups, gSkillZoneNumCups points) by distance from player 0's tee (the
-// tee of gSession.nTeeSet[0]), nearest first, by swapping pairs. Each target mode's hole start
-// calls it, so target 0 is the nearest.
+// Puts the targets in order, the one nearest player 0's tee first.
 void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void) {
-    f32 tmp[4];
+    f32 xTemp[4];
     int i;
     int j;
-    f32* pTee = &Ter_GetTGD()->tee[gSession.nTeeSet[0]].x;
+    f32* pTeePos = &Ter_GetTGD()->tee[gSession.nTeeSet[0]].x;
     for (i = 0; i < gSkillZoneNumCups - 1; i++) {
         for (j = i + 1; j < gSkillZoneNumCups; j++) {
-            if (LLMath_DistanceBetween3(gSkillZoneCups[i], pTee)
-                > LLMath_DistanceBetween3(gSkillZoneCups[j], pTee)) {
-                LLMath_CopyVec(gSkillZoneCups[i], tmp);
+            if (LLMath_DistanceBetween3(gSkillZoneCups[i], pTeePos)
+                > LLMath_DistanceBetween3(gSkillZoneCups[j], pTeePos)) {
+                LLMath_CopyVec(gSkillZoneCups[i], xTemp);
                 LLMath_CopyVec(gSkillZoneCups[j], gSkillZoneCups[i]);
-                LLMath_CopyVec(tmp, gSkillZoneCups[j]);
+                LLMath_CopyVec(xTemp, gSkillZoneCups[j]);
             }
         }
     }
 }
 
-// Aims player nPlayer at target n, taken modulo the target count (one past the last is target 0):
-// Player.nTarget is set, the hole's pin (Ter_GetTGD()->pin) moves to the target, and so does the
-// flag model (skeletal object 100) when there is one.
-void GameModeSkillZoneBase_SetCup(int nPlayer, s8 n) {
-    Character* pChar;
-    gPlayers[nPlayer].nTarget = n % gSkillZoneNumCups;
-    LLMath_CopyVec(gSkillZoneCups[gPlayers[nPlayer].nTarget], (f32*)Ter_GetTGD()->pin);
-    pChar = SkeletalObject_FindObject(100);
-    if (pChar != NULL) {
-        Character_SetPosition(pChar, gSkillZoneCups[gPlayers[nPlayer].nTarget], 1);
+// Picks the target a player aims at, one past the last being the first. The hole's pin and flag move
+// to it.
+void GameModeSkillZoneBase_SetCup(int PlayerID, s8 cupID) {
+    Character* pFlagModel;
+    gPlayers[PlayerID].currentCup = cupID % gSkillZoneNumCups;
+    LLMath_CopyVec(gSkillZoneCups[gPlayers[PlayerID].currentCup], &Ter_GetTGD()->pin[0].x);
+    pFlagModel = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
+    if (pFlagModel != NULL) {
+        Character_SetPosition(pFlagModel, gSkillZoneCups[gPlayers[PlayerID].currentCup], 1);
     }
 }
 
-// SetCup, then the golfer is set up for the new target: the default aim (AI_DefaultTarget), a fresh
-// shot (Shot_Prepare), the stance turned to the target, the golfer's animation 5 and UI message 7
-// (fn_80062C38). The target modes' SetupNextGolfer calls it before a player's first shot.
-void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n) {
-    GameModeSkillZoneBase_SetCup(nPlayer, n);
-    AI_DefaultTarget(nPlayer);
-    Shot_Prepare(nPlayer, 1);
-    Character_AlignShotWithTarget(nPlayer, 1, 1);
-    CharacterState_ResetSKAState(gPlayers[nPlayer].pChar);
-    CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_ADDRESS);
-    fn_80062C38();
+// Picks a target and turns the golfer to it, ready for a new shot.
+void GameModeSkillZoneBase_SetCup_AlignGolfer(int PlayerID, s8 cupID) {
+    GameModeSkillZoneBase_SetCup(PlayerID, cupID);
+    AI_DefaultTarget(PlayerID);
+    AIBrain_SetupShot(PlayerID, 1);
+    Character_AlignShotWithTarget(PlayerID, 1, 1);
+    CharacterState_ResetSKAState(gPlayers[PlayerID].pCharacterAnim);
+    CharacterState_SetSKAState(gPlayers[PlayerID].pCharacterAnim, CHARANIM_ADDRESS);
+    GUI_UpdateShotUIData();
 }
 
-// Aims the player at the previous target (the last one after target 0) with SetCup; always returns
-// 1. Modes 13, 14 and 16 install it as gpGame->pfnPickPrevTarget (button 6 while setting up a
-// shot); mode 15 calls it from its own.
-u8 GameModeSkillZoneBase_PickPrevTarget(int nPlayer) {
-    if (gPlayers[nPlayer].nTarget == 0) {
-        GameModeSkillZoneBase_SetCup(nPlayer, gSkillZoneNumCups - 1);
+u8 GameModeSkillZoneBase_PickPrevTarget(int PlayerID) {
+    if (gPlayers[PlayerID].currentCup == 0) {
+        GameModeSkillZoneBase_SetCup(PlayerID, gSkillZoneNumCups - 1);
     } else {
-        GameModeSkillZoneBase_SetCup(nPlayer, gPlayers[nPlayer].nTarget - 1);
+        GameModeSkillZoneBase_SetCup(PlayerID, gPlayers[PlayerID].currentCup - 1);
     }
     return 1;
 }
 
-// Aims the player at the next target (wrapping to 0 after the last) with SetCup; always returns 1.
-// Modes 13, 14 and 16 install it as gpGame->pfnPickTarget, so the re-plan button (47) picks the
-// next target; mode 15 calls it from its own.
-u8 GameModeSkillZoneBase_PickTarget(int nPlayer) {
-    GameModeSkillZoneBase_SetCup(nPlayer, gPlayers[nPlayer].nTarget + 1);
+u8 GameModeSkillZoneBase_PickTarget(int PlayerID) {
+    GameModeSkillZoneBase_SetCup(PlayerID, gPlayers[PlayerID].currentCup + 1);
     return 1;
 }
 
-// The target nearest the player's ball (its index in the sorted list): which target a shot landed
-// on. Every target mode's shot scoring calls it.
-s8 GameModeSkillZoneBase_GetGreenIndexHit(int nPlayer) {
-    f32* pBall = gPlayers[nPlayer].ball.vPos;
+// The target nearest the player's ball.
+s8 GameModeSkillZoneBase_GetGreenIndexHit(int PlayerID) {
+    f32* pBallPos = gPlayers[PlayerID].ball.vPos;
     s8 i;
-    s8 nBest = 0;
-    f32 fBest = LLMath_DistanceBetween3(gSkillZoneCups[0], pBall);
+    s8 bestCup = 0;
+    f32 bestDist = LLMath_DistanceBetween3(gSkillZoneCups[0], pBallPos);
     for (i = 1; i < gSkillZoneNumCups; i++) {
-        f32 f = LLMath_DistanceBetween3(gSkillZoneCups[i], pBall);
-        if (f < fBest) {
-            fBest = f;
-            nBest = i;
+        f32 cupDist = LLMath_DistanceBetween3(gSkillZoneCups[i], pBallPos);
+        if (cupDist < bestDist) {
+            bestDist = cupDist;
+            bestCup = i;
         }
     }
-    return nBest;
+    return bestCup;
 }
 
-// The target nearest the player's aim point (Player.targetPos), i.e. the one being played at. The
-// target HUD (GameEffects.c) and mode 14 use it.
-int GameModeSkillZoneBase_GetGreenTargetted(int nPlayer) {
-    f32* pTarget = gPlayers[nPlayer].targetPos;
+// The target nearest the point the player aims at.
+int GameModeSkillZoneBase_GetGreenTargetted(int PlayerID) {
+    f32* pTargetPos = gPlayers[PlayerID].targetPos;
     int i;
-    int nBest = 0;
-    f32 fBest = LLMath_DistanceBetween3(gSkillZoneCups[0], pTarget);
+    int bestCup = 0;
+    f32 bestDist = LLMath_DistanceBetween3(gSkillZoneCups[0], pTargetPos);
     for (i = 1; i < gSkillZoneNumCups; i++) {
-        f32 f = LLMath_DistanceBetween3(gSkillZoneCups[i], pTarget);
-        if (f < fBest) {
-            fBest = f;
-            nBest = i;
+        f32 cupDist = LLMath_DistanceBetween3(gSkillZoneCups[i], pTargetPos);
+        if (cupDist < bestDist) {
+            bestDist = cupDist;
+            bestCup = i;
         }
     }
-    return nBest;
+    return bestCup;
 }
 
-// The HUD clock ran out (UI command GM_vTimerOut, in a target mode): mode 13's
-// GameModeSkillZoneTimed_TimerOut; the other target modes have no timer.
+// The HUD's clock has run out. Of the target games only the timed one has it.
 void GameModeSkillZoneBase_TimerOut(void) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
         GameModeSkillZoneTimed_TimerOut();
     }
 }
 
-// The shot clock ran out (UI command GM_vShotClockOut, in a target mode): modes 14 and 15 forfeit the
-// shot (GameModeSkillZoneCapture_ShotClockOut, GameModeSkillZoneHorse_ShotClockOut); the other
-// target modes do nothing.
+// The HUD's shot clock has run out. Of the target games only modes 14 and 15 have one.
 void GameModeSkillZoneBase_ShotClockOut(void) {
     if (GM_GetModeType() == GM_SkillZoneCapture_mode) {
         GameModeSkillZoneCapture_ShotClockOut();
@@ -171,206 +146,195 @@ void GameModeSkillZoneBase_ShotClockOut(void) {
     }
 }
 
-// Which ring of a target a landing surface is, 0 being the bullseye: the targets have three, four
-// or five rings; any other surface gives 5. The target modes pick their ring comments by it.
-s32 GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface) {
-    switch (nSurface) {
-    case SURFACE_TARGET3_BULLSEYE: return 0;
-    case SURFACE_TARGET3_RING_1: return 1;
-    case SURFACE_TARGET3_RING_2: return 2;
-    case SURFACE_TARGET4_BULLSEYE: return 0;
-    case SURFACE_TARGET4_RING_1: return 1;
-    case SURFACE_TARGET4_RING_2: return 2;
-    case SURFACE_TARGET4_RING_3: return 3;
-    case SURFACE_TARGET5_BULLSEYE: return 0;
-    case SURFACE_TARGET5_RING_1: return 1;
-    case SURFACE_TARGET5_RING_2: return 2;
-    case SURFACE_TARGET5_RING_3: return 3;
-    case SURFACE_TARGET5_RING_4: return 4;
-    default: return 5;
+// Which ring of a target a surface is, counted out from the bullseye. Targets have three, four or five
+// parts.
+SZ_BullsEyeColors_t GameModeSkillZoneBase_GetBullsEyeColor(s32 surfaceID) {
+    switch (surfaceID) {
+    case SURFACE_TARGET3_BULLSEYE: return SKILLZONE_RING_BULLSEYE;
+    case SURFACE_TARGET3_RING_1: return SKILLZONE_RING_1;
+    case SURFACE_TARGET3_RING_2: return SKILLZONE_RING_2;
+    case SURFACE_TARGET4_BULLSEYE: return SKILLZONE_RING_BULLSEYE;
+    case SURFACE_TARGET4_RING_1: return SKILLZONE_RING_1;
+    case SURFACE_TARGET4_RING_2: return SKILLZONE_RING_2;
+    case SURFACE_TARGET4_RING_3: return SKILLZONE_RING_3;
+    case SURFACE_TARGET5_BULLSEYE: return SKILLZONE_RING_BULLSEYE;
+    case SURFACE_TARGET5_RING_1: return SKILLZONE_RING_1;
+    case SURFACE_TARGET5_RING_2: return SKILLZONE_RING_2;
+    case SURFACE_TARGET5_RING_3: return SKILLZONE_RING_3;
+    case SURFACE_TARGET5_RING_4: return SKILLZONE_RING_4;
+    default: return SKILLZONE_RING_NONE;
     }
 }
 
-// Clears all five players' target-game state for a new hole: shots taken (nBalls), the counters
-// aSkillZoneStats, the winnings (nSkillZonePoints), the longest drive (nSkillZoneLongestDrive),
-// bullseyes (nBullseyes), nHorseLetters..lastbonuscounter, the flags timerOut and bAllTargetsHit,
-// and each target's hit count (nTargetHits); each player is aimed at target 0 (SetCup). Then
-// ClearPerShotData.
+// Every player starts the hole with nothing scored, aimed at the nearest target.
 void GameModeSkillZoneBase_ClearPerHoleData(void) {
     int i;
     int j;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        Player* p = PLAYER(i);
-        p->nBalls = 0;
-        for (j = 0; j < 5; j++) {
-            p->aSkillZoneStats[j] = 0;
-        }
-        p->nSkillZonePoints = 0;
-        p->nSkillZoneLongestDrive = 0;
-        p->nBullseyes = 0;
-        p->nHorseLetters = 0;
-        p->nBestHitStreak = 0;
-        p->nHitStreak = 0;
-        p->nSteals = 0;
-        p->lastbonuscounter = 0;
-        p->timerOut = 0;
-        p->bAllTargetsHit = 0;
-        for (j = 0; j < 40; j++) {
-            p->nTargetHits[j] = 0;
+        Player* pPlayer = PLAYER(i);
+        pPlayer->ballsHit = 0;
+        pPlayer->bonusBallsHit = 0;
+        pPlayer->ballsEarned = 0;
+        pPlayer->targetsHit = 0;
+        pPlayer->totalTargetsHit = 0;
+        pPlayer->bonusTimeEarned = 0;
+        pPlayer->totalMoney = 0;
+        pPlayer->longestDrive = 0;
+        pPlayer->bullsEyes = 0;
+        pPlayer->horseLetters = 0;
+        pPlayer->bestStreak = 0;
+        pPlayer->currentStreak = 0;
+        pPlayer->targetsStolen = 0;
+        pPlayer->lastbonuscounter = 0;
+        pPlayer->timerOut = 0;
+        pPlayer->allTargetsHit = 0;
+        for (j = 0; j < SKILLZONE_MAX_TARGETS; j++) {
+            pPlayer->greensHit[j] = 0;
         }
         GameModeSkillZoneBase_SetCup(i, 0);
     }
     GameModeSkillZoneBase_ClearPerShotData();
 }
 
-// For each player in the game: the shot's multiplier back to 1 (shotmultiplier), the list of surfaces the
-// shot scored on emptied (nShotSurfaceCount and aShotSurfaces), and nShotPoints
-// cleared. Each target mode's SetupNextGolfer calls it before every shot.
 void GameModeSkillZoneBase_ClearPerShotData(void) {
     int i;
     int j;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        PLAYER(i)->nShotSurfaceCount = 0;
+        PLAYER(i)->collisionCount = 0;
         PLAYER(i)->shotmultiplier = 1;
-        PLAYER(i)->nShotPoints = 0;
+        PLAYER(i)->currentshotcash = 0;
         for (j = 0; j < MAX_SHOT_SURFACES; j++) {
-            PLAYER(i)->aShotSurfaces[j] = 0;
+            PLAYER(i)->collision[j] = 0;
         }
     }
 }
 
-// How many of the 40 target slots the player has hit at least once (Player.nTargetHits).
-s32 GameModeSkillZoneBase_CountGreensHit(int nPlayer) {
+// How many different targets the player has hit.
+s32 GameModeSkillZoneBase_CountGreensHit(int PlayerID) {
     int i;
-    s32 n = 0;
-    for (i = 0; i < 40; i++) {
-        if (gPlayers[nPlayer].nTargetHits[i] != 0) {
-            n++;
+    s32 greens = 0;
+    for (i = 0; i < SKILLZONE_MAX_TARGETS; i++) {
+        if (gPlayers[PlayerID].greensHit[i] != 0) {
+            greens++;
         }
     }
-    return n;
+    return greens;
 }
 
-// Before a shot (SetupNextGolfer of modes 13 and 16): unless FirstShot says to skip it, a random
-// multiplier for the shot (shotmultiplier, which ClearPerShotData set to 1): x5 on a roll of 0..5,
-// x3 on 6..10, x2 on 11..20, the roll taken from 0..99, or from 0..19 (so a multiplier is certain)
-// once 10 shots in a row had none (lastbonuscounter, the count this keeps). A multiplier plays
-// Gaud_MultiplierBonus and comment 0x3A, 0x3B or 0x3D.
-void GameModeSkillZoneBase_SetupBonusBall(int nPlayer) {
-    s32 nMsg = -1;
-    s32 r;
-    if (!GameModeSkillZoneBase_FirstShot(nPlayer)) {
-        if (gPlayers[nPlayer].lastbonuscounter >= 10) {
-            r = Misc_RandFunc(RANDOM_GAME) % 20;
+// Gives the coming shot a chance of a multiplier of 2, 3 or 5: about one shot in five gets one, but
+// never the player's first. After 10 shots in a row without one the next is certain to.
+void GameModeSkillZoneBase_SetupBonusBall(int PlayerID) {
+    s32 commentID = -1;
+    s32 bonusball;
+    if (!GameModeSkillZoneBase_FirstShot(PlayerID)) {
+        if (gPlayers[PlayerID].lastbonuscounter >= 10) {
+            bonusball = Misc_RandFunc(RANDOM_GAME) % 20;
         } else {
-            r = Misc_RandFunc(RANDOM_GAME) % 100;
+            bonusball = Misc_RandFunc(RANDOM_GAME) % 100;
         }
-        if (r <= 5) {
-            gPlayers[nPlayer].shotmultiplier = 5;
-        } else if (r <= 10) {
-            gPlayers[nPlayer].shotmultiplier = 3;
-        } else if (r <= 20) {
-            gPlayers[nPlayer].shotmultiplier = 2;
+        if (bonusball <= 5) {
+            gPlayers[PlayerID].shotmultiplier = 5;
+        } else if (bonusball <= 10) {
+            gPlayers[PlayerID].shotmultiplier = 3;
+        } else if (bonusball <= 20) {
+            gPlayers[PlayerID].shotmultiplier = 2;
         }
     }
-    if (gPlayers[nPlayer].shotmultiplier > 1) {
-        gPlayers[nPlayer].lastbonuscounter = 0;
+    if (gPlayers[PlayerID].shotmultiplier > 1) {
+        gPlayers[PlayerID].lastbonuscounter = 0;
     } else {
-        gPlayers[nPlayer].lastbonuscounter++;
+        gPlayers[PlayerID].lastbonuscounter++;
     }
-    if (gPlayers[nPlayer].shotmultiplier > 1) {
+    if (gPlayers[PlayerID].shotmultiplier > 1) {
         Gaud_MultiplierBonus();
-        switch (gPlayers[nPlayer].shotmultiplier) {
+        switch (gPlayers[PlayerID].shotmultiplier) {
         case 2:
-            nMsg = 0x3A;
+            commentID = 0x3A;
             break;
         case 3:
-            nMsg = 0x3B;
+            commentID = 0x3B;
             break;
         case 4:
             break;
         case 5:
-            nMsg = 0x3D;
+            commentID = 0x3D;
             break;
         }
     }
-    if (nMsg != -1) {
-        GameModeSkillZoneBase_PlayComment((u16)nMsg, COMMENT_PLAY_NEXT);
+    if (commentID != -1) {
+        GameModeSkillZoneBase_PlayComment((u16)commentID, COMMENT_PLAY_NEXT);
     }
 }
 
-// Whether SetupBonusBall skips the multiplier roll for this shot: in mode 16 when 20 shots have
-// been taken (Player.nBalls), in mode 17 at 5, in the other modes before the first shot.
-static u8 GameModeSkillZoneBase_FirstShot(int nPlayer) {
+// Whether the player has yet to take a shot. Only modes 13 and 16 ask: 13 counts the shots taken, 16 the
+// balls left.
+static u8 GameModeSkillZoneBase_FirstShot(int PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-        if (gPlayers[nPlayer].nBalls == 20) {
+        if (gPlayers[PlayerID].ballsHit == SKILLZONETARGET_NUM_BALLS) {
             return 1;
         }
     } else if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-        if (gPlayers[nPlayer].nBalls == 5) {
+        if (gPlayers[PlayerID].ballsHit == SKILLZONETARGETTOTARGET_NUM_BALLS) {
             return 1;
         }
-    } else if (gPlayers[nPlayer].nBalls == 0) {
+    } else if (gPlayers[PlayerID].ballsHit == 0) {
         return 1;
     }
     return 0;
 }
 
-// The points the last shot earned, for the HUD (UI command GM_vGetTargetShotInfo, case 4): the getter of mode
-// 13, 14, 16 or 17 (which ignore the player), else 0.
-s32 GameModeSkillZoneBase_GetShotEarned(s32 nPlayer) {
+// What the last shot earned, for the HUD. The all-targets prize and, in mode 13, a target's first hit are
+// back to 0 once paid. Mode 14 gives the last claim's points. Mode 15's shots earn points too, but this
+// gives 0 for them.
+s32 GameModeSkillZoneBase_GetShotEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-        return GameModeSkillZoneTimed_GetShotEarned(nPlayer);
+        return GameModeSkillZoneTimed_GetShotEarned(PlayerID);
     }
     if (GM_GetModeType() == GM_SkillZoneCapture_mode) {
-        return GameModeSkillZoneCapture_GetShotEarned(nPlayer);
+        return GameModeSkillZoneCapture_GetShotEarned(PlayerID);
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-        return GameModeSkillZoneTarget_GetShotEarned(nPlayer);
+        return GameModeSkillZoneTarget_GetShotEarned(PlayerID);
     }
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-        return GameModeSkillZoneTargetToTarget_GetShotEarned(nPlayer);
+        return GameModeSkillZoneTargetToTarget_GetShotEarned(PlayerID);
     }
     return 0;
 }
 
-// The seconds the last shot added, for the HUD (UI command GM_vGetTargetShotInfo, case 5): mode 13's only,
-// else 0.
-s32 GameModeSkillZoneBase_GetTimeEarned(s32 nPlayer) {
+// The seconds the last shot earned; a target's first hit is back to 0 once its time is added. 0 outside
+// mode 13.
+s32 GameModeSkillZoneBase_GetTimeEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-        return GameModeSkillZoneTimed_GetTimeEarned(nPlayer);
+        return GameModeSkillZoneTimed_GetTimeEarned(PlayerID);
     }
     return 0;
 }
 
-// The bonus multiplier for the HUD (UI command GM_vGetTargetShotInfo, case 7): mode 13's or mode 16's, else
-// 0.
-s32 GameModeSkillZoneBase_GetDriveMultiplier(s32 nPlayer) {
+// The multiplier from the bonus objects the ball has hit; 0 outside modes 13 and 16.
+s32 GameModeSkillZoneBase_GetDriveMultiplier(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
-        return GameModeSkillZoneTimed_GetDriveMultiplier(nPlayer);
+        return GameModeSkillZoneTimed_GetDriveMultiplier(PlayerID);
     }
     if (GM_GetModeType() == GM_SkillZoneTarget_mode) {
-        return GameModeSkillZoneTarget_GetDriveMultiplier(nPlayer);
+        return GameModeSkillZoneTarget_GetDriveMultiplier(PlayerID);
     }
     return 0;
 }
 
-// The balls the last shot earned, for the HUD (UI command GM_vGetTargetShotInfo, case 6): mode 17's only,
-// else 0.
-s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer) {
+// The extra balls the last shot earned; 0 outside mode 17.
+s32 GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID) {
     if (GM_GetModeType() == GM_SkillZoneTargetToTarget_mode) {
-        return GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(nPlayer);
+        return GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(PlayerID);
     }
     return 0;
 }
 
-// The prize for hitting every target: the gEarningsTable.aMini row with id 999, its mode 13 column
-// (nTimedPoints), mode 16's (nTargetPoints) or mode 17's (nTargetToTargetPoints); 0 in other modes or without
-// such a row.
+// The prize for hitting every target, from the prize table; only modes 13, 16 and 17 have one.
 s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     int i;
     for (i = 0; i < NUM_MINI_PRIZES; i++) {
-        if (gEarningsTable.aMini[i].nId == 999) {
+        if (gEarningsTable.aMini[i].nId == MINI_PRIZE_ALL_TARGETS) {
             if (GM_GetModeType() == GM_SkillZoneTimed_mode) {
                 return gEarningsTable.aMini[i].nTimedPoints;
             }
@@ -385,24 +349,19 @@ s32 GameModeSkillZoneBase_GetHitAllTargetsBonus(void) {
     return 0;
 }
 
-// Plays target-game commentary line nMsg, unless a line is already playing.
-void GameModeSkillZoneBase_StartComment(s32 nMsg) {
-    GameModeSkillZoneBase_PlayComment((nMsg & 0xFFFF), COMMENT_PLAY_IF_IDLE);
+// Plays a line of the target games' commentary, unless one is already playing.
+void GameModeSkillZoneBase_StartComment(s32 commentID) {
+    GameModeSkillZoneBase_PlayComment((commentID & 0xFFFF), COMMENT_PLAY_IF_IDLE);
 }
 
-// Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
-// before GameModeSkillZoneBase_PostShotAwards2.
-void GameModeSkillZoneBase_PostShotAwards1(int nPlayer) {
+// Modes 13, 16 and 17 call these two once a shot is scored.
+void GameModeSkillZoneBase_PostShotAwards1_Empty(int nPlayer) {
 }
 
-// Empty. The shot scoring of modes 13, 16 and 17 calls it last, with the player,
-// after GameModeSkillZoneBase_PostShotAwards1.
-void GameModeSkillZoneBase_PostShotAwards2(int nPlayer) {
+void GameModeSkillZoneBase_PostShotAwards2_Empty(int nPlayer) {
 }
 
-// Scales nPoints by target nTarget's factor on the current hole (Game_GetCurHoleNum 0, 1 or 2: 13,
-// 15 and 15 factors from 1.0 to 1.4, per target in the sorted list); the product is truncated to an
-// int. On any other hole nPoints comes back unchanged.
+// A target's points on the current hole: some targets are worth up to 1.4 times as much as others.
 s32 GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget) {
     if (Game_GetCurHoleNum() == 0) {
         return nPoints * gSkillZoneHole0TargetScale[nTarget];
@@ -416,10 +375,8 @@ s32 GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget) {
     return nPoints;
 }
 
-// Whether a shot of length fLength (GameAnalysis_GetCurrentBallFlightDistance) reaches the drive
-// line of the player's tee set: 313 from tee set 0, 300 from 1, 293 from 2 and 3; never from
-// another. The target modes count a target hit only short of it; modes 13, 16 and 17 score a target
-// surface reached that far as a drive.
+// Whether a shot of fLength yards reaches the drive line, which depends on the player's tees. A shot
+// that does never counts as hitting a target.
 u8 GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength) {
     switch (gSession.nTeeSet[nPlayer]) {
     case 0:
@@ -442,12 +399,10 @@ u8 GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength) {
     return 0;
 }
 
-// The index 0..4 of a bonus object the ball hit (the id the pfnCollisionActor hook gets, DynObj.nActorId)
-// on the current hole: hole 0's objects 0xD7, 0xD5, 0xD4, 0xD6, 0xD8, hole 1's 0x3B..0x3F, hole 2's
-// 24..28; 4 for anything else. Modes 13 and 16 raise their multiplier by the index plus 2.
-s32 GameModeSkillZoneBase_GetBonusIndex(s32 nId) {
+// Which of the hole's five bonus objects has this actor id; 4 for any other object too.
+s32 GameModeSkillZoneBase_GetBonusIndex(s32 nActorId) {
     if (Game_GetCurHoleNum() == 0) {
-        switch (nId) {
+        switch (nActorId) {
         case 0xD7: return 0;
         case 0xD5: return 1;
         case 0xD4: return 2;
@@ -455,7 +410,7 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nId) {
         case 0xD8: return 4;
         }
     } else if (Game_GetCurHoleNum() == 1) {
-        switch (nId) {
+        switch (nActorId) {
         case 0x3B: return 0;
         case 0x3C: return 1;
         case 0x3D: return 2;
@@ -463,7 +418,7 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nId) {
         case 0x3F: return 4;
         }
     } else if (Game_GetCurHoleNum() == 2) {
-        switch (nId) {
+        switch (nActorId) {
         case 24: return 0;
         case 25: return 1;
         case 26: return 2;
@@ -474,8 +429,6 @@ s32 GameModeSkillZoneBase_GetBonusIndex(s32 nId) {
     return 4;
 }
 
-// Plays commentary line nMsg from playlist 7, the target games' lines; a is its play mode
-// (TCommentPlayMode).
-void GameModeSkillZoneBase_PlayComment(s32 nMsg, s32 a) {
-    Gaud_StartComment(7, nMsg, a);
+void GameModeSkillZoneBase_PlayComment(s32 commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(7, commentID, mode);
 }

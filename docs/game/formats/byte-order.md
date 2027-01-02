@@ -46,9 +46,9 @@ Objects delivered by UStream
 | `CHR ` (2) | Character_GolferStreamCallbackIG, Character_GolferStreamCallbackFE | char.c (asm) | swapped: Character_LoadTextures > BYTESWAP_SWAPDATA | little-endian on disc |
 | `SKLO` | SkeletalObject_StreamCallback | char.c (sweep block) | swapped: Character_CreateFromMem > BYTESWAP_SWAPDATA | little-endian on disc |
 | `MAL ` | MtaLib_LoadBankCallback | sweep | swapped: MtaLib_LoadBank > ByteSwap_Records | little-endian on disc |
-| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `AnimLib`, `ClipRecord` and `Clip` are then read in place, their offsets turned into 32-bit pointers. |
+| `SAL ` | AnimLib_OnLoaded | skalib.c | swapped: AnimLib_Load > ByteSwap_Records | little-endian on disc; swapped by field tables (`SwapField`); yes: `AnimLib`, `ClipRecord` and `TSkeletonAnimation` are then read in place, their offsets turned into 32-bit pointers. |
 | `BNK ` | ClipBank_OnLoaded | skalib.c | swapped later | the handler only stashes the file; `ClipBank_Install` > `ClipBank_Load` swaps it (`ClipBank_SwapHeader`, SKA_SwapClip per clip); yes: `ClipBank` is used in place, its clip offsets turned into 32-bit pointers. |
-| `stat` | Golfer_OnStatsLoaded | Code8002DB80.c | swapped: Golfer_TableByteSwap > BYTESWAP_SWAPDATA | yes: copied over `gGolferTable[34]` (`GolferRecord`); only 0x98..0x140 of each record is swapped, in 8-byte units; the u32 at 0x90 is not. A |
+| `stat` | GolferStats_StreamCallback | GamePlayer.c | swapped: GolferStats_ByteSwapClubNames > BYTESWAP_SWAPDATA | yes: copied over `gGolferTable[34]` (`GolferData_t`); only 0x98..0x140 of each record is swapped, in 8-byte units; the u32 at 0x90 is not. A |
 | `rcrd` | RECORDS_LoadFromStream | globals.c | none seen | yes: copied straight over `gSession.aCourseRecord`, big-endian |
 | `ter ` | Ter_HoleDataLoadCallback | GoTerrain.c | none seen | asm |
 | `tgd ` | Ter_CourseLoadCallback | GoTerrain.c | none seen | yes: the course's collision data; `Ter_InitTGD` (Ter_InitTGD, GoTerrainCollision.c) lays `TGD_TerrainInfo` (ball.h) over it and turns its offsets into pointers in place (`TER_RELOCATE`, 32-bit); `TGD_Cell`, `TGD_PolygonReference`, `TGD_ObjectInstanceInfo` and the vertex list are read in place |
@@ -58,12 +58,12 @@ Objects delivered by UStream
 | `CAMA` | DynamicCam_LoadCAMAfromStream | GoDynamicCam.c | swapped: DynamicCam_CopyAnimPairData > ByteSwap_Records | little-endian on disc |
 | `TEO ` | DynObj_LoadTeoModel | sweep | none seen | asm |
 | `BALL` | DynObj_LoadBallLogos | asm | none seen | asm |
-| `Cact` | Kernel_DownloadActors | UKernel.c | none seen | asm; its type-10 objects go to PlayNow_LoadBallSpot (PlayNowMode.c), which reads a challenge's ball spot in place through `ChallengeSpotRecord` |
+| `Cact` | Kernel_DownloadActors | UKernel.c | none seen | asm; its DYNOBJ_TYPE_BALL_SPOT objects go to PlayNow_LoadBallSpot (PlayNowMode.c), which reads a challenge's ball spot in place through `ChallengeSpotRecord` |
 | `CAMC` | StaticCam_LoadCAMCfromStream | GoStaticCam.c | swapped: ByteSwap_Records | little-endian on disc |
 | `sscr` | SitDev_LoadScripts | SitDevFile.c | swapped: SitDev_SwapTables > ByteSwap_Records | little-endian on disc |
 | `BIO ` | FE_CharBios_LoadBIOfromStream | FE_Manager.c | none seen | asm |
 | `LITE` | FE_lite_vStreamCallback | FEgolferanim.c | swapped: ByteSwap_Records | little-endian on disc |
-| `DATS`, `TXFS`, `FONS`, `GRPS`, `MPCS` | UI_StreamLoadFile, UI_StreamLoadTextures, UI_StreamLoadFonts, UI_StreamLoadPictures (two tags) | uiLoadFile.c | none seen | asm |
+| `DATS`, `TXFS`, `FONS`, `GRPS`, `MPCS` | UI_LoadFileCallback, UI_LoadTexturesCallback, UI_LoadFontsCallback, UI_LoadPicturesCallback (two tags) | uiLoadFile.c | none seen | asm |
 | `MCI `, `MCB ` | fn_8009EB30, fn_8009EB38 | MC_Gc.c | none seen | the handlers only keep the object |
 | `eagm` | fn_800A1D4C | MC.c | none seen | asm |
 | `sfxd` | PsMgr_LoadTextureNamesCallback | PsMgr.c | none | plain text: the particle textures' names |
@@ -77,10 +77,10 @@ Objects delivered by UStream
 | `PLYs` | PlayNow_LoadPLYsFromStream | PlayNowMode.c | none seen | bytes: a string block, copied |
 | `PGAc`, `PGAt`, `PGAp` | fn_800EDF34, fn_800EDF60, fn_800EDF90 | GameModeDriverPGATour.c | none seen | yes: copied over `gPgaData.aTournament`, `.aTourEvent`, `.aTriple` (`Tournament`, `TourEvent`, `PgaTriple`, include/game/modes/pgatour.h) |
 | `PGAn` | fn_800EDFC0 | GameModeDriverPGATour.c | none seen | bytes: names, copied |
-| `RTEc`, `RTEs` | fn_800F05B0, fn_800F05DC | GameModeDriverRTE.c | none seen | yes: copied over `gRTEs.aEvent`, `.aChallenge` (`RTEvent`, `Challenge`, include/game/modes/rte.h) |
-| `RTEn` | fn_800F060C | GameModeDriverRTE.c | none seen | bytes: names, copied |
-| `TCM ` | fn_8010237C | LadderedMode.c | none seen | yes: copied over `lbl_802124B8` (`LadderEvent[25]`, LadderedMode.c) |
-| `TCMS` | fn_801023A8 | LadderedMode.c | none seen | bytes: text, copied |
+| `RTEc`, `RTEs` | GameModeDriverRTE_Locale_LoadRTEcFromStream, GameModeDriverRTE_LoadRTEsFromStream | GameModeDriver_RealTimeEvents.c | none seen | yes: copied over `gRTEs.aEvents`, `.aChallenges` (`CalendarEntry_t`, `Challenge`, include/game/modes/rte.h) |
+| `RTEn` | GameModeDriverRTE_Locale_LoadRTEnFromStream | GameModeDriver_RealTimeEvents.c | none seen | bytes: names, copied |
+| `TCM ` | Locale_LadderedMode_LoadTCMfromStream | LadderedMode.c | none seen | yes: copied over `gLadderEvents` (`LadderEvent[25]`, LadderedMode.c) |
+| `TCMS` | Locale_LadderedMode_LoadTCMStrfromStream | LadderedMode.c | none seen | bytes: text, copied |
 | `CR_A` | FE_CrAP_LoadAssetsFromStream | FE_CrAPDB.c | swapped: CrAPAssetsByteSwap > ByteSwap_Records | little-endian on disc |
 | `CR_S` | FE_CrAP_LoadStringsFromStream | FE_CrAPDB.c | none seen | asm |
 | `PGST` | PGATourSimulation_LoadPGSTFromStream | sweep | none seen | asm |

@@ -33,9 +33,9 @@ versus a "no candidate passed" exit. Either way the search granularity (step siz
 power) is what makes the tip miss.
 
 **Result:** **a search with a budget, exactly as refined.** The tip is the
-CPU's shot rehearsal (`AI_RehearseShot`) run on a copy of you in player slot 4: the real ball
+CPU's shot rehearsal (`AIBrain_Think`) run on a copy of you in player slot 4: the real ball
 physics, randomness off, 0.2 s of ball time per frame (twelve real ticks), aim moved 45% of the
-miss each round until the simulated ball *stops within 1.8 in of the pin*. `Caddie_GetTip` gives up after 600 frames -
+miss each round until the simulated ball *stops within 1.8 in of the pin*. `AICore_PhantomPuttMe` gives up after 600 frames -
 ten seconds - and that is "unavailable". Systematic, not random: it solves for stopping at the
 hole rather than dropping, assuming a perfect stroke.
 
@@ -59,9 +59,9 @@ from `CharSliders.c` / `EASportsBio.c` (`0x80124B5C`) for attribute reads.
 
 **Result:** **confirmed, with the mechanism.** The *target* comes from
 a table of authored aim points per hole (`AI_ChooseTarget`), filtered against POWER, AGGRESSION
-and the shot's skill. The *shot* to reach it is then solved by rehearsal (`AI_RehearseShot`):
+and the shot's skill. The *shot* to reach it is then solved by rehearsal (`AIBrain_Think`):
 the real physics simulated with randomness off, the aim corrected by 45% of the miss each
-round until it lands. Only then does `AI_ApplyError` worsen the aim and distance by
+round until it lands. Only then does `AIBrain_ScrewItUp` worsen the aim and distance by
 `(100 - skill)` per shot type, with a random blunder roll on approach shots. IQ inflates the
 CPU's idea of its own skill when choosing a target.
 
@@ -89,7 +89,7 @@ World Tour (the one-on-one match-play mode), which is also where CPU pros use th
 second attribute block. So: no rubber band on the swing or the AI, one small deliberate one on
 luck in match play. Wind generation is still unread.
 
-**Revised (later the same day):** **refuted for the CPU.** `AI_SetShotModifiers` (`0x8002A630`,
+**Revised (later the same day):** **refuted for the CPU.** `AIBrain_TweekStats` (`0x8002A630`,
 exact in C) sets every CPU shot's attribute modifiers from its standing: +10 when it is one over
 on the hole, +20 per stroke beyond, and in match play -5 per hole it leads. Plus +5 for every
 failed rehearsal of the shot. The human's swing has no such term; the human's only score-linked
@@ -129,14 +129,14 @@ POWER BOOST, DRIVING ACCURACY, BALL STRIKING, APPROACH, PUTTING, RECOVERY, SPIN,
 menu adds three hidden ones, **AGGRESSION, IQ, SPEED**, and the attribute screen's own reads
 confirm the column order. Every golfer record has all twelve, including the created golfers.
 
-All reads go through one accessor, `Golfer_GetAttribute(pPlayer, k, mode)`, and the 87 call
+All reads go through one accessor, `PLR_GetStat(pPlayer, k, mode)`, and the 87 call
 sites are mapped in [`formats/game-data.md`](formats/game-data.md). What that map says so far:
 
 - **AGGRESSION and IQ are read by exactly two functions** (`0x8002AA74`, `0x8002C2DC`), which
   also sample POWER / STRIKING / APPROACH / PUTTING / RECOVERY twice each. `Swing.c` never
   reads them. That is the AI's shot logic or nothing is; reading it settles hypothesis 2 too.
 - **The pros have a second attribute block**, used instead of the first when the player is
-  CPU-controlled (`Player_IsCPU`, `field_A08 == 9`, the same test the AI code gates on) and the
+  CPU-controlled (`PLR_IsAIPlayer`, the same test the AI code gates on) and the
   game mode is 4. It is flatter and mostly lower. So in that mode a CPU pro plays with different
   numbers than the same pro played by a human.
 - LUCK is read in three places outside the swing (two in the `UKernel.c` region), consistent
@@ -145,7 +145,7 @@ sites are mapped in [`formats/game-data.md`](formats/game-data.md). What that ma
 - **Human and CPU are different mechanisms, not different numbers.** A human's stick error is
   *reduced* by the governing attribute (`SW_vAdjustMishitFromAttribute`: a threshold and a scale from
   a table, e.g. at PUTTING 100 a miss under 0.436 shrinks to an eighth; at 0, no help). A CPU's
-  perfect aim is *worsened* by `(100 - skill)` (`AI_ApplyError`); nothing reads an attribute on
+  perfect aim is *worsened* by `(100 - skill)` (`AIBrain_ScrewItUp`); nothing reads an attribute on
   the CPU's swing. AGGRESSION and IQ are used only in target choice. LUCK, SPEED and POWER BOOST
   are read elsewhere (lies/bounces, animation, the human power boost).
 
@@ -168,7 +168,7 @@ path back and its path through, with a random +-15 (of +-128) added to both x sa
 up to ~1.7 degrees of wobble on a full shot, ~0.25 on a putt, before forgiveness. The one
 random term in the human swing; not attribute-scaled.
 
-**Update (the lucky event itself, `Luck_TakePerfectShot` in C):** the "lucky event" is not a
+**Update (the lucky event itself, `AICore_PhantomImpartKnowledge` in C):** the "lucky event" is not a
 bounce. When the roll succeeds the game runs the CPU's shot rehearsal on a copy of you, aimed
 at the pin, while you set up; at launch, if your club is within two of the rehearsed one, the
 shot kind matches and your aim is within 5 degrees, **your shot is replaced by the rehearsed
@@ -232,16 +232,16 @@ and how that error becomes a miss once the ball rolls over a sloped green. A tes
 then measure it: the same error on a flat 10-footer and on a flat 30-footer, then on breaking
 putts of the same length, run through the real rehearsal and ball code.
 
-**Leads already known:** `AI_ApplyError` (in C) does read the distance for putts: no error at all
+**Leads already known:** `AIBrain_ScrewItUp` (in C) does read the distance for putts: no error at all
 under 1.5 units, the angle error halved under 5, above that up to 8 degrees of aim and 20% / 10%
-of distance, scaled by `(100 - PUTTING)`. The shot itself comes from `AI_RehearseShot`, which
+of distance, scaled by `(100 - PUTTING)`. The shot itself comes from `AIBrain_Think`, which
 solves for the ball *stopping* within 1.8 in of the pin, and `Physics_ApplySuperSucka` pulls in any ball
 within 5.5 in of the pin that is heading within 30 degrees of the cup. So the question is how
 those combine on a real green: does the pull swallow the error on straight putts, and does an
 aim or pace error on a breaking putt move the ball's line more than the same error does on a
 straight one?
 
-**Where to look:** `AI_ApplyError` (`ai_brain.c`), `AI_RehearseShot`, `Physics_ApplySuperSucka`, the green slope
+**Where to look:** `AIBrain_ScrewItUp` (`ai_brain.c`), `AIBrain_Think`, `Physics_ApplySuperSucka`, the green slope
 code (`GoGreenGrid.c`, `0x8009B68C`) and the putt part of the ball physics.
 
 **Result:** **half right: distance is coded, but break causes misses by itself.**
@@ -385,7 +385,7 @@ made at launch, and a distance-to-pin threshold. The alternative is a check on t
 ball during flight or roll (its predicted landing point, or its distance each frame).
 
 **Leads already known:** the game already has a look-ahead sim, the CPU rehearsal
-(`AI_RehearseShot`, on `gSimBall` with sounds and effects off). Whether the heartbeat reuses it,
+(`AIBrain_Think`, on `gSimBall` with sounds and effects off). Whether the heartbeat reuses it,
 runs another, or just watches the real ball is the question.
 
 **Where to look:** the sound or effect trigger for the heartbeat (find the sample name in the audio
@@ -401,12 +401,13 @@ special case. When the copy comes to rest:
 
 - a HUD message is queued, and **if the copy ended in the hole, the camera cuts to camera 11** (presumably the cup camera)
   - so the game knows it is going in long before it does;
-- the predicted result is classified and stored (`fn_8006B2C4`);
+- the predicted result is classified and stored (`Emotion_PostShotUpdate`);
 - then, once the *real* ball is between 2 and 5.5 yd from the pin and still getting closer (within
   0.3 yd of its closest approach so far), if the prediction was **holed with par or better, a
   50% coin flip**, or **not holed but passing within 0.2 yd (7.2 in) of the pin**, the golfer's
   reaction animation 9 plays (the "come on, get in" moment). It is decided once per shot, and
-  only for two particular outcome classes of the prediction (not yet identified).
+  only for two reactions of the prediction (POSTSHOTANIM_EARLY_GOOD and
+  POSTSHOTANIM_EARLY_BAD), which only the situation scripts choose.
 
 Not done in split screen, and a gimme skips the in-hole camera. One detail differs from the
 prediction: the look-ahead does not finish instantly. It runs alongside the real ball, a burst

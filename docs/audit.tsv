@@ -1,5 +1,6 @@
 file	state	commit	reviewer
 AI_Core.c	done	3e22b808	claude-review
+AnimBlender.c	done	8f7eaf89	claude-review
 AnimStream.c	open		
 AudLock.c	done	4ed54ddb	claude-review
 AudReverb.c	done	3f00e6af	claude-review
@@ -9,9 +10,7 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
-CharAnim.c	open		
 CharSliders.c	done	53d31e1d	claude-review
-Code8002DB80.c	open		
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
@@ -42,7 +41,7 @@ FE_PGATourMessages.c	open
 FEgolferanim.c	open		
 GameAudio.c	open		
 GameEffects.c	open		
-GameHoleContests.c	open		
+GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	open		
 GameMode.c	open		
 GameMode11.c	open		
@@ -53,36 +52,37 @@ GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
-GameModeAlternateShot.c	open		
 GameModeDriverPGATour.c	open		
-GameModeDriverRTE.c	open		
-GameModeFourBall.c	open		
+GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
+GameMode_AlternateShot.c	done	984487ba	claude-review
 GameMode_Battle.c	done	396f100b	claude-review
 GameMode_BestBall.c	done	2b73d466	claude-review
+GameMode_FourBall.c	done	eef454d7	claude-review
 GameMode_Match.c	done	74c12877	claude-review
 GameMode_Practice.c	done	b675e0d1	claude-review
 GameMode_Replay.c	done	9642ed87	claude-review
-GameMode_SkillZoneBase.c	open		
+GameMode_SkillZoneBase.c	done	038c2e14	claude-review
 GameMode_SkillZoneCapture.c	open		
 GameMode_SkillZoneHorse.c	open		
-GameMode_SkillZoneTarget.c	open		
+GameMode_SkillZoneTarget.c	done	b7762153	claude-review
 GameMode_SkillZoneTargetToTarget.c	open		
 GameMode_SkillZoneTimed.c	open		
-GameMode_Skins.c	open		
+GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
+GamePlayer.c	done	0b1b9a1a	claude-review
 GameRound.c	open		
 GameUI.c	open		
 GameUICommands.c	open		
 GlowMgr.c	done	a9daa694	claude-review
 GoARAM.c	done	77c51d42	claude-review
-GoAnimalActors.c	open		
+GoAnimalActors.c	done	d9298a1c	claude-review
 GoBallShadow.c	done	69337c97	claude-review
 GoBreakLine.c	done	ed994340	claude-review
 GoCamCont.c	open		
 GoCamTuningVars.c	done	6923ea8d	claude-review
 GoCamera.c	done	af074ac7	claude-review
-GoComicCam.c	open		
+GoComicCam.c	done	1fcc7a5f	claude-review
 GoDynObj.c	open		
 GoDynObjBase.c	done	98d241d1	claude-review
 GoDynObjTypes.c	done	98a66a7c	claude-review
@@ -141,7 +141,7 @@ LLTexGrp.c	done	ed994340	claude-review
 LLTime.c	done	49974e64	claude-review
 LLVideo.c	open		
 LadderMap.c	done	8af28b75	claude-review
-LadderedMode.c	open		
+LadderedMode.c	done	1a69726c	claude-review
 MC.c	open		
 MC_Gc.c	open		
 Main.c	done	c80db2da	claude-review
@@ -158,12 +158,13 @@ Replay.c	done	2c53e424	claude-review
 SFXGlow.c	done	4d7ecb7e	claude-review
 SKA.c	done	f4451101	claude-review
 ScreenClear.c	done	dc4bce89	claude-review
+SharedFileIOCallbacks.c	done	6fc1ba70	claude-review
 SitDev.c	done	bcf5a5d3	claude-review
 SitDevCommentaryZones.c	done	503eba0e	claude-review
 SitDevFile.c	done	d659f164	claude-review
 SitDevMisc.c	done	b2feb9aa	claude-review
 SitDevSignedValues.c	done	78bf4509	claude-review
-SitDevStateVector.c	open		
+SitDevStateVector.c	done	4dbbda39	claude-review
 SitDevTrigger.c	done	71892f46	claude-review
 Skeleton.c	open		
 Skin.c	open		
@@ -180,7 +181,7 @@ SunFlr_Gc.c	done	2f287aa6	claude-review
 SwapDisc.c	done	a7aa7545	claude-review
 Swing.c	open		
 TerrainGround.c	done	ff3496ef	claude-review
-TibExt.c	open		
+TibExt.c	done	6fc1ba70	claude-review
 UAudContainers.c	done	b5058d88	claude-review
 UAudMem.c	done	c6fbaff8	claude-review
 UAudMemStack.c	done	6d2534bd	claude-review
@@ -189,13 +190,13 @@ UByteSwap.c	done	f6808074	claude-review
 UCirc.c	done	f961489e	claude-review
 UFont.c	done	ed994340	claude-review
 UFstPart.c	open		
-UISActionProcess.c	open		
-UISError.c	open		
-UISEvent.c	open		
+UISActionProcess.c	done	c322ce08	claude-review
+UISError.c	done	e67d408c	claude-review
+UISEvent.c	done	080ca7dc	claude-review
 UISStack.c	open		
 UISUtils.c	open		
 UIStudio.c	open		
-UKernel.c	open		
+UKernel.c	done	fea0c0d4	claude-review
 UMatFlt.c	done	db5f2ece	claude-review
 UMath.c	done	db5f2ece	claude-review
 UMemPool.c	done	db5f2ece	claude-review
@@ -205,14 +206,14 @@ UObject3D.c	done	2761612d	claude-review
 URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	done	95749b8e	claude-review
-ai_brain.c	open		
-animblender.c	open		
+ai_brain.c	done	221ee4d8	claude-review
 char.c	open		
 char_skin.c	done	57a8c291	claude-review
+char_state.c	done	a7ab4f58	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review
-emotion.c	open		
+emotion.c	done	fa8a22df	claude-review
 event.c	open		
-fe_craputils.c	open		
+fe_craputils.c	done	9b39ea5d	claude-review
 fe_stats.c	done	1d600d1f	claude-review
 gbacable.c	open		
 globals.c	done	f2c298ad	claude-review
@@ -220,38 +221,38 @@ goballfx.c	done	3b0c3b81	claude-review
 gocamscripts.c	open		
 gomainloop.c	open		
 hlaudemitter.c	done	6e08fca1b823	claude-review
-hlaudemitterpool.c	open		
+hlaudemitterpool.c	done	5747231d	claude-review
 hlaudmic.c	done	b1dd4c3b	claude-review
 hlaudmovie.c	done	04715458	claude-review
-hlaudsession.c	open		
-hlaudtrack.c	open		
+hlaudsession.c	done	aa736370	claude-review
+hlaudtrack.c	done	41931745	claude-review
 hlaudtrackseq.c	open		
 hlaudtrackstm.c	open		
-hlaudvoice.c	open		
-hwsBurn.c	open		
+hlaudvoice.c	done	603f76ea	claude-review
+hwsBurn.c	done	3d239c4e	claude-review
 hwsMaterial_Gc.c	done	0ce52f5f	claude-review
 hwsOverride_Gc.c	done	00674a04	claude-review
-hwsRender_Gc.c	open		
+hwsRender_Gc.c	done	9f0238a1	claude-review
 maddec.c	open		
 maddeca.c	done	b4f61878	claude-review
 madidct.c	done	f9d97c21	claude-review
 mtalib.c	done	53d31e1d	claude-review
 rcmp_mad_codec.c	done	03bfcc62	claude-review
 shadow.c	open		
-ska_shared.c	open		
+ska_shared.c	done	966dcf8e	claude-review
 skalib.c	open		
 startUp.c	open		
 stateFunc.c	open		
 statemain.c	done	eee7aafb	claude-review
 target.c	open		
-uiArc.c	open		
+uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
-uiLoadFile.c	open		
+uiLoadFile.c	done	61b9095c	claude-review
 uiObject.c	open		
 uiPicture.c	done	98a74091	claude-review
 uiProcessInterface.c	open		
 uiProcessPolygon.c	open		
-uiText.c	open		
+uiText.c	done	6d505545	claude-review
 uiTransform.c	done	04101452	claude-review
 urandom.c	done	9f000176	claude-review
 user.c	done	d1383be8	claude-review

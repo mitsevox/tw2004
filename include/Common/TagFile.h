@@ -39,7 +39,7 @@ LAYOUT_ASSERT(TagSession, 0x48);
 typedef struct {
     u32                      uMaxEntries;   // 0x00
     int*                     pDevices;      // 0x04
-    const SFIOFuncTable*     pFuncs;        // 0x08
+    const SFIOCallbacksT*    pFuncs;        // 0x08
     const u8*                pKey;          // 0x0C
     u32                      uKeyLen;       // 0x10
     const CryptTypeT*        pCipher;       // 0x14
@@ -62,7 +62,7 @@ int TagFile_Read(TagSession* pSession, u32 uTag, u32 uIndex, void* pBuffer, u32 
 int TagFile_Count(TagSession* pSession, u32 uTag, u32* pCount);
 int TagFile_GetSize(TagSession* pSession, u32 uTag, u32 uIndex, u32* pSize);
 int TagFile_GetSession(TagSession* pSession);
-int TagFile_Update(int* pProcess, int* pResult);
+int TagFile_Update(SFIOProcessE* pProcess, int* pResult);
 int TagFile_AllocBuffer(void** ppBuffer, void* pAllocator, u32 uSize, int eType);
 int TagFile_FreeBuffer(void* pBuffer, void* pAllocator, u32 uSize, int eType);
 int TagFile_GetBufferSizeForPayload(u32 uSize, u32* pSize);

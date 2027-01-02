@@ -16,8 +16,8 @@ typedef u32                uptr;
 typedef float              f32;
 typedef double             f64;
 
-#define NUM_PLAYER_SLOTS 5      // the four players and the caddie's copy of one
-#define CADDIE_SLOT      4
+#define NUM_PLAYER_SLOTS 5      // the four players and the phantom
+#define PHANTOM_SLOT     4      // the phantom's: a copy of one of them (AICore_CreatePhantom)
 
 #ifndef NULL
 #define NULL 0

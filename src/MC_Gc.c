@@ -1098,7 +1098,7 @@ s32 MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 
 }
 
 // Read nLen bytes of open file nFile into pBuf at the file position (gMCFilePosition) and move the
-// position on; CARDRead's result is ignored. arg3 is not used (TibExt's SFIO_vReadCallback passes 0).
+// position on; CARDRead's result is ignored. arg3 is not used (SFIO_vReadCallback passes 0).
 s32 MC_ReadFile(s32 nFile, void* pBuf, s32 nLen, s32 arg3) {
     CARDRead(&gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
     gMCFilePosition += nLen;
@@ -1141,12 +1141,12 @@ s32 MC_SeekFile(s32 nFile, s32 nOffset, u8 bFromStart) {
     return 0;
 }
 
-// Nothing to flush on the GameCube (TibExt's flush callback): always 0.
+// Nothing to flush on the GameCube (SFIO_vFlushCallback): always 0.
 s32 MC_FlushFile(void) {
     return 0;
 }
 
-// Does nothing on the GameCube (TibExt's set-attributes callback): always 0.
+// Does nothing on the GameCube (SFIO_vSetAttrCallback): always 0.
 s32 MC_SetAttributesOnFile(void) {
     return 0;
 }

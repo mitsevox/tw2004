@@ -66,9 +66,9 @@ typedef struct PsEmitter {
 } PsEmitter;
 LAYOUT_ASSERT(PsEmitter, 0x1A8);
 
-// A type 7 actor's stream record (UKernel.c's Kernel_DownloadActors hands it to fn_8009943C): a
-// particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last three fields. Each field
-// goes to the ParticleParams field of the same name.
+// A DYNOBJ_TYPE_EMITTER actor's stream record (UKernel.c's Kernel_DownloadActors hands it to
+// FstPart_StartActorEmitter): a particle emitter placed in the course. 0xF0 bytes, or 0xFC with the last
+// three fields. Each field goes to the ParticleParams field of the same name.
 typedef struct PsEmitterRecord {
     u8   unk0[8];
     s32  nActorId;              // 0x08  not read
@@ -107,7 +107,8 @@ typedef struct PsEmitterRecord {
     f32  fBurstDuration;        // 0xDC
     s32  nParticlesPerFrame;    // 0xE0
     s32  nUnread;               // 0xE4  not read
-    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen, fn_8009943C starts nothing
+    u32  uFlags;                // 0xE8  with 0x4000, or 0x40000 in split screen,
+                                //       FstPart_StartActorEmitter starts nothing
     f32  fBurstPhase;           // 0xEC
     f32  fAlphaIn0;             // 0xF0  0 for a 0xF0-byte record
     f32  fAlphaInRate;          // 0xF4  512 for a 0xF0-byte record
@@ -145,12 +146,12 @@ typedef struct PsBallFxState {
     f32  aLastPositions[1][4];  // 0x54  the ball position the trail last reached; cleared by
                                 //       PsBallFx_InitForHole
     f32  aLastDirections[1][4]; // 0x64  the direction it last went
-    PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.nView[0]); fn_800A2FFC
-    PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.nView[0])
+    PsEmitter* pBallTrailEmitter[2]; // 0x74  one per view (Player.viewControllerID[0]); fn_800A2FFC
+    PsEmitter* pGrassSprinkleEmitter[(0x88 - 0x7C) / 4];    // 0x7C  one per view (Player.viewControllerID[0])
 } PsBallFxState;
 LAYOUT_ASSERT(PsBallFxState, 0x88);
 
-// gPsBallFxEffectEmitters[14][5]: for each kind of ball effect, up to five emitters (fn_800A30E4).
+// gPsBallFxEffectEmitters[14][5]: for each kind of ball effect, up to five emitters (PsBallFx_PlayEffect).
 typedef struct PsBallFxEmit {
     s32  nDef;                  // 0x0  the emitter (gPsBallFxEmitterParams index); -1: none
     f32  fMin;                  // 0x4  started only when the caller's value is at least this
@@ -169,7 +170,8 @@ extern PsEmitter* gpPsEmitterList;          // UFstPart.c's list head (fn_80099E
 // UFstPart.c
 PsEmitter* fn_80099758(ParticleParams* pParams);  // make an emitter from pParams (may return NULL)
 void fn_80099EA4(PsEmitter* pEmitter);       // push pEmitter onto the list at gpPsEmitterList
-void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize);  // start the emitter a stream record places
+// Start the emitter a stream record places.
+void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize);
 void FstPart_Init(void);
 void FstPart_Shutdown(void);
 void fn_80098C70(void);

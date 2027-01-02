@@ -1,5 +1,5 @@
 // character.h: the golfer's character object, the animated golfer on screen, its skeleton and
-// animation state, and the functions that take one. Player.pChar points at the player's.
+// animation state, and the functions that take one. Player.pCharacterAnim points at the player's.
 
 #ifndef CHARACTER_H
 #define CHARACTER_H
@@ -11,6 +11,9 @@ typedef struct AnimLib AnimLib;         // skalib.c
 // skalib.c: the clips for an animation group, style, club class and key (AnimStream.c calls it too).
 void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, s32* pCount,
                     u32* pFlags, u32** ppUsed, s32* pFirst);
+// What it sets in *pFlags when the clips it finds are a fallback.
+#define ANIMLIB_NO_CLIPS      0x1       // none for the group, style or club class
+#define ANIMLIB_NO_KEY_CLIPS  0x2       // none for the key
 
 // A link of an IK chain: one bone.
 typedef struct IKLink {
@@ -71,40 +74,37 @@ typedef struct BonePose {
 } BonePose;
 LAYOUT_ASSERT(BonePose, 0x20);
 
-// A blend node's pose buffer (SKABlendNode.pPose): bit arrays over the 128 bones
-// (Character_InitBoneState clears the first two with BitArray_ClearArray and the next two with
-// BitArray_FillArray), then a pose per bone. Format 0 is exactly this (0x1040 bytes); format 1 has
-// 0x10C bytes more.
-typedef struct SkelPose {
+#define SKEL_MAX_BONES  128     // bones a model or a pose can have: its bit arrays have a bit for each
+
+// The pose of a skeleton: a pose per bone, and bit arrays that say which bones it is for.
+typedef struct TSkeletonState {
     u32      aRotBits[4];       // 0x000  bones the pose gives a rotation (BitArray_TestBit tests them)
     u32      aPosBits[4];       // 0x010  bones it gives a position
     u32      aPosBlendBits[4];  // 0x020  } SKEL_BlendPoses blends a bone's position and rotation only
     u32      aRotBlendBits[4];  // 0x030  }   where both poses have its bit here
-    BonePose aBones[128];       // 0x040
-} SkelPose;
-LAYOUT_ASSERT(SkelPose, 0x1040);
+    BonePose aBones[SKEL_MAX_BONES];    // 0x040
+} TSkeletonState;
+LAYOUT_ASSERT(TSkeletonState, 0x1040);
 
-// A format 1 pose buffer (0x114C bytes; animblender.c copies it whole): three blocks from 0x4, each
-// starting with a bit per morph (SKABlender_BlendLinear clears them all; CharSliders.c clears morph
-// m's in every block with SKABlender_ClearMorph).
-// SKABlendData_Init sets each block's bits and its weights, and clears the SkelPose's first bit arrays.
 #define SKELPOSE_NUM_MORPHS  20     // morphs in a block: its bits and weights
+#define SKELPOSE_NUM_BLOCKS  3
+
 typedef struct SkelPoseBlock {
-    u32  aBits[1];              // 0x00  a bit per morph: its weight was set
+    u32  aBits[1];              // 0x00  a bit per morph: the pose sets its weight
     u8   unk4[4];
-    f32  aMorphWeights[SKELPOSE_NUM_MORPHS];   // 0x08  0 when the buffer is taken (SKABlendData_Init)
+    f32  aMorphWeights[SKELPOSE_NUM_MORPHS];   // 0x08
 } SkelPoseBlock;
 LAYOUT_ASSERT(SkelPoseBlock, 0x58);
 
+// The pose of a face: how strongly each morph is applied, and a skeleton's pose.
 typedef struct SkelPose1 {
     u8   unk0[4];
-    SkelPoseBlock aBlocks[3];   // 0x004
-    SkelPose pose;              // 0x10C  as a format 0 buffer
+    SkelPoseBlock aBlocks[SKELPOSE_NUM_BLOCKS];   // 0x004
+    TSkeletonState pose;        // 0x10C
 } SkelPose1;
 LAYOUT_ASSERT(SkelPose1, 0x114C);
 
 void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c: blends two poses' channels
-void BitArray_MergeArrayWithOr(u32* aA, u32* aB, u32* aOut, u32 nBits);   // ska_shared.c: aOut = aA | aB, bit arrays
 
 // A character's skeleton data (CharModel.pSkel; the SKEL_ functions take it): its IK chains and how
 // strongly their solution is applied (the IK weight, 0..1).
@@ -119,9 +119,9 @@ typedef struct Skeleton {
     f32  (*pWeightedRots)[4];   // 0x0024  pIKRots scaled down by the IK weight (SKEL_WeightIKChain)
     f32  (*pUsedRots)[4];       // 0x0028  pIKRots at an IK weight of 0 or 1, otherwise
                                 //         pWeightedRots (SKEL_SetIKSolutionWeight)
-    struct Clip* pClip;         // 0x002C  its clip (Character_SetupForShot); cleared before and after
+    struct TSkeletonAnimation* pClip; // 0x002C  its clip (Character_SetupForShot); cleared before and after
                                 //         Character_AlignCharacterForShotImpact's animation update
-    SkelPose pose;              // 0x0030  (Character_SetupForShot passes it to SKEL_UpdateState)
+    TSkeletonState pose;        // 0x0030  (Character_SetupForShot passes it to SKEL_UpdateState)
     f32  fIKWeight;             // 0x1070  SKEL_SetIKSolutionWeight
     f32  fIKBlendLeft;          // 0x1074  } the IK weight's blend: time left (negative while
     f32  fIKBlendTime;          // 0x1078  }   blending in) and its length (SKEL_RelaxIK,
@@ -206,7 +206,7 @@ typedef struct CharModel {
     f32       fPantWindEffect;  // 0x134  }   the ponytail the most
     f32       fUnread;          // 0x138  }
     f32       fSleeveBend;      // 0x13C  }
-    f32       aBoneScales[128][3]; // 0x140  per bone, a factor for each axis: reset to 1 by
+    f32       aBoneScales[SKEL_MAX_BONES][3]; // 0x140  per bone, a factor for each axis: reset to 1 by
                                 //        SKEL_ResetBoneScales, multiplied by SKEL_ScaleBone
     f32       qRightShoulderRest[4]; // 0x740  } rotations (quaternions) SKEL_InitHalfJoints fills in
     f32       qLeftShoulderRest[4]; // 0x750  }
@@ -330,290 +330,322 @@ extern struct Character* gSkelIKCharacter;   // Skeleton.c: the character SKEL_A
 extern u8 gSkelPantBones[6];      // Skeleton.c: the bone ids of the model's trouser chains
 extern u8 gSkelSleeveBones[6];      // Skeleton.c: the bone ids of its sleeve chains
 
-// A clip's header. A clip's bone rotations come in two frame streams: the
-// 16-bit one (u16 angles, at uAram) and the 8-bit one (bytes added to base angles, at
-// p8BitFrames); SKAUtil_ExpandSingleFrameToDest decodes a frame of each. In a file, pTracks marks the
-// end of the header and uAram points at the end of the key data; once a clip's frames are streamed
-// out, uAram is their ARAM address and flag 4 is set.
-typedef struct Clip {
-    u32    uFlags;              // 0x00  2: a BlendClip follows its events (SKA_SwapClip,
-                                //       SKA_PatchMemory); 4: its frame data is in ARAM
-    s32    n8BitBytes;          // 0x04  bytes of the 8-bit frame stream (p8BitFrames)
+// A clip: a skeletal animation, kept as this header and its data, whose blocks follow it in the order
+// SKA_LoadFromMem goes through them. Its rotations are Euler angles in two frame streams, one with 16
+// bits per angle and one with 8 bits per angle off a base angle; a bone that does not turn during the
+// clip has one fixed rotation instead.
+typedef struct TSkeletonAnimation {
+    u32    uFlags;              // 0x00  SKA_*
+    s32    n8BitBytes;          // 0x04  bytes at p8BitFrames
     u8     unk08[2];
-    s16    b16BitFrames;        // 0x0A  non-zero: it has the 16-bit frame stream
+    s16    b16BitFrames;        // 0x0A  it has the 16-bit frame stream
     s16    nFrames;             // 0x0C
-    s16    nLastFrame;          // 0x0E  the last key SKA_Update reads
-    f32    fFrameTime;          // 0x10  the time from one key to the next (SKA_Update)
+    s16    nLastFrame;          // 0x0E
+    f32    fFrameTime;          // 0x10  the time from one frame to the next
     u8     unk14[4];
-    f32    fDuration;           // 0x18  its end time: Character_PlayClip blends up to it
-    s32    nTracks;             // 0x1C
+    f32    fDuration;           // 0x18
+    s32    nTracks;             // 0x1C  one per bone
     u8     unk20[8];
-    s16    nExtraBytes;         // 0x28  what SKAUtil_ExpandSingleFrameToDest copies out of a 16-bit frame,
-                                //       from nExtraOffset; the copy is not read
-    s16    nExtraOffset;        // 0x2A
-    s32    nTrackBytes;         // 0x2C  the size of pTracks
-    u32    nBytes;              // 0x30  SKA_LoadFromMem hands it back
+    s16    nExtraBytes;         // 0x28  } bytes of each 16-bit frame copied out when it is decoded from
+    s16    nExtraOffset;        // 0x2A  }   ARAM, and where they start; the copy is not read
+    s32    nTrackBytes;         // 0x2C  bytes at pTracks
+    u32    nBytes;              // 0x30  the clip's size
     u8     unk34[2];
-    s16    b8BitFrames;         // 0x36  non-zero: it has the 8-bit frame stream
-    s32    n16BitBytes;         // 0x38  bytes of the 16-bit frame stream
+    s16    b8BitFrames;         // 0x36  it has the 8-bit frame stream
+    s32    n16BitBytes;         // 0x38  bytes at p16BitFrames
     s32    nBaseAngleBytes;     // 0x3C  bytes at pBaseAngles
     s32    nFixedRotBytes;      // 0x40  bytes at pFixedRots
     u8     unk44[4];
-    s16    nEvents;             // 0x48  how many pEvents holds
+    s16    nTags;               // 0x48  entries in pTags
     u8     unk4A[2];
-    s32    nKeyBytes;           // 0x4C  the size of pKeys
-    s32    nRangeBytes;         // 0x50  the size of pRanges
-    s32    nFrameDataBytes;     // 0x54  bytes from pTracksEnd to the pMtaLib library (SKA_LoadFromMem)
-    s32    n8BitBones;          // 0x58  bones an 8-bit frame rotates
-    s32    n16BitBones;         // 0x5C  bones a 16-bit frame rotates
-    s32    nFixedBones;         // 0x60  bones pFixedRots rotates (SKA_Update)
+    s32    nKeyBytes;           // 0x4C  bytes at pKeys
+    s32    nRangeBytes;         // 0x50  bytes at pRanges
+    s32    nFrameDataBytes;     // 0x54  bytes from pFrameData to the morph library
+    s32    n8BitBones;          // 0x58  bones an 8-bit frame turns
+    s32    n16BitBones;         // 0x5C  bones a 16-bit frame turns
+    s32    nFixedBones;         // 0x60  bones pFixedRots turns
     s32    nMtaLibBytes;        // 0x64  the size of its own morph library, 0 none
     u8     unk68[0x80 - 0x68];
     f32    vEndOffset[3];       // 0x80  where the golfer ends up, in bone 0's space
                                 //       (Character_GetEndOfAnimationPosition)
     s16    n16BitStride;        // 0x8C  halfwords per 16-bit frame
     s16    n8BitStride;         // 0x8E  bytes per 8-bit frame
-    u64    uClubBoneId;         // 0x90  looked up in gClubBoneIds (FEgolferanim.c FE_SetupCharState)
+    u64    uClubBoneId;         // 0x90  the club the clip is for, one of gClubBoneIds
     u8     unk98[8];
-    char   name[0x20];          // 0xA0  (SKA_SwapHeader swaps 0xA0 and 0xB0 as 16 bytes each, then words)
-    void*  pMemory;             // 0xC0  what SKA_Free frees: the clip itself (SKA_PatchMemory), or the buffer
-                                //       it was aligned up in (SKA_LoadFromMem)
+    char   szName[0x20];        // 0xA0
+    void*  pMemory;             // 0xC0  what SKA_Free frees: the clip, or the buffer it is aligned in
     u8*    pTracksEnd;          // 0xC4  just past the last track
-    u8*    pFrameData;          // 0xC8  the same; SKA_DistributePointers lays out the streams from here
-    f32    fBlendClipFraction;  // 0xCC  how far along the swing is, 0..1 (SKA_GetBlendClipFraction;
-                                //       Character.fBackswing copies it)
-    u8*    pTracks;             // 0xD0  nTracks of them
-    struct ClipEvent* pEvents;  // 0xD4  its timed events (SKA_GetTagTime finds one by its id)
-    struct BlendClip* pBlendClip; // 0xD8  set: FEgolferanim.c turns the golfer round for the clip
-                                  //       (SKA_SampleBlendClip samples it)
-    u32    uAram;               // 0xDC  the 16-bit frame stream: its ARAM address with flag 4, else
-                                //       its address in memory (SKA_DistributePointers)
-    u8*    pBaseAngles;         // 0xE0  the 8-bit stream's base angles, a u16 per axis of each bone
-                                //       (SKAUtil_EulerAnglesToQTs8's aBase)
-    u8*    p8BitFrames;         // 0xE4  the 8-bit frame stream (n8BitBytes bytes)
-    u8*    pFixedRots;          // 0xE8  the fixed rotations: nFixedBones bones of u16 angles
-                                //       (SKA_Update decodes them once per key-frame buffer)
-    u8*    pRanges;             // 0xEC  the tracks' ranges, 0x18 bytes each (ClipTrack.aRange)
-    u8*    pKeys;               // 0xF0  the tracks' packed keys, nFrames * 6 bytes each
-                                //       (ClipTrack.pKeys)
-    struct MtaLib* pMtaLib;     // 0xF4  the clip's own morph library, played with the clip; NULL when
-                                //       nMtaLibBytes is 0
-    u8*    p8BitAxes;           // 0xF8  } the axis masks (two bits a bone) of the 8-bit and the
-    u8*    p16BitAxes;          // 0xFC  }   16-bit stream (SKAUtil_EulerAnglesToQTs8 / 16's pBits)
-} Clip;
+    u8*    pFrameData;          // 0xC8  the same: the fixed rotations and base angles start at the next
+                                //       16-byte boundary
+    f32    fSwingArcFraction;   // 0xCC  how far along its swing profile's arc the last SKA_Update was,
+                                //       0..1 (a clip with a profile only)
+    struct ClipTrack* pTracks;  // 0xD0
+    struct TSKATag* pTags;      // 0xD4  its tags
+    struct TSwingProfile* pSwingProfile; // 0xD8  a swing's, NULL in other clips
+    u8*    p16BitFrames;        // 0xDC  } the frame streams (ARAM addresses with SKA_IN_ARAM, as are
+    u16*   pBaseAngles;         // 0xE0  }   pRanges and pKeys); pBaseAngles: what the 8-bit angles are
+    u8*    p8BitFrames;         // 0xE4  }   taken from, three angles a bone
+    u16*   pFixedRots;          // 0xE8  the fixed rotations, three angles a bone
+    f32*   pRanges;             // 0xEC  ClipTrack.aRange of each track with CLIPTRACK_HAS_KEYS, in order
+    u16*   pKeys;               // 0xF0  and ClipTrack.pKeys
+    struct MtaLib* pMtaLib;     // 0xF4  its own morph library, NULL none
+    u32*   p8BitAxes;           // 0xF8  } two bits a bone: which angles the 8-bit and the 16-bit frames
+    u32*   p16BitAxes;          // 0xFC  }   hold for it (SKAAXIS_*)
+} TSkeletonAnimation;
+LAYOUT_ASSERT(TSkeletonAnimation, 0x100);
 
-LAYOUT_ASSERT(Clip, 0x100);
+// TSkeletonAnimation.uFlags bits.
+#define SKA_HAS_SWING_PROFILE  2        // a swing profile follows its tags
+#define SKA_IN_ARAM            4        // its frames, ranges and keys are in ARAM
+#define SKA_CLUB_IN_HAND       0x10     // the club hangs from the hand, not from the root
+                                        // (Character_UpdateClubAttachment)
 
-// SKA.c
-void SKA_Free(Clip* pSKA);
+// Which angles a bone's frames hold, for the two bits a bone has in p8BitAxes and p16BitAxes.
+#define SKAAXIS_ALL    0        // yaw, pitch and roll
+#define SKAAXIS_YAW    1
+#define SKAAXIS_ROLL   2
+#define SKAAXIS_PITCH  3
 
-// One of a clip's tracks (Clip.pTracks; SKA_SwapTracks swaps them as four words). A track with flag
-// 0x10 has its own keys: nFrames points packed as three u16s (SKA_Expand16BitPoint expands one with
-// aRange).
+// One of a clip's tracks: what it does with one bone.
 typedef struct ClipTrack {
-    u32  uFlags;                // 0x0  0x10: it has keys
+    u32  uFlags;                // 0x0  CLIPTRACK_*
     u32  unk4;                  // 0x4
-    f32* aRange;                // 0x8  min, max per axis (in Clip.pRanges)
-    u16* pKeys;                 // 0xC  (in Clip.pKeys)
+    f32* aRange;                // 0x8  min and max of x, y and z, which the keys are scaled between
+    u16* pKeys;                 // 0xC  the bone's position in each frame, three u16s, NULL none
 } ClipTrack;
+LAYOUT_ASSERT(ClipTrack, 0x10);
 
-// ska_shared.c: run on a clip just read from disc (skalib.c, AnimStream.c): moves nothing, but
-// takes the clip at pData rounded up to nAlign, byte-swaps it and lays it out in memory.
-Clip* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align);
+// ClipTrack.uFlags bits. A track with neither of the first two is skipped.
+#define CLIPTRACK_FIXED_ROT    4        // the bone's rotation is a fixed one
+#define CLIPTRACK_FRAME_ROT    8        // its rotation comes from the frames:
+#define CLIPTRACK_8BIT         0x20     // from the 8-bit ones (clear: from the 16-bit ones)
+#define CLIPTRACK_HAS_KEYS     0x10     // it has keys for the bone's position
 
-typedef struct SKABlendNode SKABlendNode;
+void SKA_Free(TSkeletonAnimation* pSKA);        // SKA.c
+
+// ska_shared.c
+struct TSwingProfileFrame;
+TSkeletonAnimation* SKA_LoadFromMem(u8* pData, u32* iSize, u32 align);   // makes a clip read from disc ready
+void SKA_SwapClip(u8* pData);                   // } the same in two steps, for a clip that is copied between
+TSkeletonAnimation* SKA_PatchMemory(TSkeletonAnimation* pSKA, u32 uAram);    // } them, its frames to uAram
+void SKA_Update(struct Character* pChar, TSkeletonAnimation* pSKA, TSkeletonState* pPose, u32* aBits,
+                f32 fTime);                     // poses pPose from a clip at fTime
+int  SKA_SampleSwingProfile(TSkeletonAnimation* pSKA, struct TSwingProfileFrame* pOut, f32 fTime);
+void SKA_SetLeftHanded(u8 bLeftHanded);         // whether the clips posed from now on are mirrored
+void SKA_BlendQuat(f32* qFrom, f32* qTo, f32* qOut, f32 fBlend);
+void SKA_BlendVec3(f32* vFrom, f32* vTo, f32* vOut, f32 fBlend);
+void BitArray_MergeArrayWithOr(u32* sourceArray1, u32* sourceArray2, u32* destArray, u32 numBits);
+
+typedef struct TSKABlendData TSKABlendData;
 
 void SKALIB_InitModule(void);                 // skalib.c
 void SKALIB_CloseModule(void);             // skalib.c
 void MtaLib_InitModule(void);                 // mtalib.c
-void AnimBlender_InitModule(void);                 // animblender.c
+void AnimBlender_InitModule(void);            // AnimBlender.c
 void AnimLib_Free(AnimLib* pLib);       // skalib.c
 void ClipBank_Release(int nSlot);       // skalib.c
 void MtaLib_CloseModule(void);                 // mtalib.c
-void AnimBlender_CloseModule(void);                 // animblender.c
+void AnimBlender_CloseModule(void);           // AnimBlender.c
 void Skalib_Register(void);                   // skalib.c
 void Skalib_Unregister(void);                 // skalib.c
 void MtaLib_Register(void);                   // mtalib.c
 void MtaLib_Unregister(void);                 // mtalib.c
 
-// animblender.c's pools (AnimBlender_InitModule creates them, AnimBlender_CloseModule destroys
-// them): blend tree nodes by type (0x34, 0x2C and 0x20 bytes), then pose buffers of format 0
-// (0x1040) and format 1 (0x114C).
-extern MemPoolPtr gSKAChannelPool;
-extern MemPoolPtr gSKABlenderPool;
-extern MemPoolPtr gSKABlendDataPool;
-extern MemPoolPtr gSkelPosePool;
-extern MemPoolPtr gMorphPosePool;
-// animblender.c: unmark morph nMorph in the three blocks of pNode's format 1 pose buffer, and its
-// sources'.
-void SKABlender_ClearMorph(SKABlendNode* pNode, s32 nMorph);
-void SKABlendData_Shutdown(struct SKABlendNode** ppNode, u8 bFreeSources);   // animblender.c: gives a blend
-                                        // tree back (bFreeSources: the sources' clips too)
-
-// animblender.c: whether a source under pNode plays pSrc (format 0, format 1).
-u8 SKABlender_HasClip(SKABlendNode* pNode, void* pSrc);
-u8 SKABlender_HasMtaLib(SKABlendNode* pNode, void* pSrc);
-
-// The blend callback CharacterState_AddSKABlendData attaches (SKABlender_BlendLinear is one);
-// SKABlender_Update passes it the character's model.
-typedef void (*SKABlendFn)(SKABlendNode* pNode, CharModel* pModel, f32 fTime);
-
-// animblender.c: set up *ppNode (taken from nType's pool when NULL) as a node of nType with pose
-// format nFormat, given back as soon as it has ended when bFreeASAP.
-void SKABlendData_Init(SKABlendNode** ppNode, int nType, int nFormat, SKABlendFn pfnBlend,
-                       int bFreeASAP);
-// animblender.c: cut the tree at pNode off at fTime, or start it over (pPlayer plays it).
-void SKABlender_ClampT1(SKABlendNode* pNode, struct TSKATime* pPlayer, f32 fTime);
-// animblender.c: pose the tree at pNode at fTime into its buffers (each blend node's pfnBlend).
-void SKABlender_Update(struct Character* pChar, SKABlendNode* pNode, CharModel* pModel, f32 fTime);
-// ska_shared.c: pose pPose from pClip at fTime (aBits, if not NULL, gets the bones it sets).
-void SKA_Update(struct Character* pChar, Clip* pClip, SkelPose* pPose, u32* aBits, f32 fTime);
-void  SKA_BlendQuat(f32* pA, f32* pB, f32* pOut, f32 fT);
-void  SKA_BlendVec3(f32* pA, f32* pB, f32* pOut, f32 fT);
-int   SKA_SampleBlendClip(Clip* pClip, f32* pOut, f32 fTime);
-void  SKA_SwapClip(u8* p);
-Clip* SKA_PatchMemory(Clip* pClip, u32 uAram);
-void  SKA_SetLeftHanded(u8 v);
 int  MtaLib_ApplyToPose(struct Character* pChar, struct MtaLib* pLib, SkelPose1* pPose, f32 fTime);
-// animblender.c: make pNode a blend node that mixes its children with pfnBlend at fWeight.
-void SKABlender_SetBlender(SKABlendNode* pNode, SKABlendFn pfnBlend, f32 fWeight);
-f32  SKABlender_GetEndTime(SKABlendNode* pNode);  // animblender.c: the latest end time under pNode
-// animblender.c: pNew plays pClip (a Clip, or an MtaLib from a MAL bank for a format 1 node).
-void SKAChannel_SetChannel(SKABlendNode* pNode, SKABlendNode* pNew, void* pClip, f32 fWeight);
-// animblender.c: blend pNew into *ppNode over the window pInfo (six floats,
-// SKABlend_CalculateBlendInfo); a new blender it makes gets bFreeASAP.
-void SKABlender_AddBlenderData(struct Character* pChar, SKABlendNode* pNew, SKABlendNode** ppNode,
-                               f32* pInfo, SKABlendFn pfnBlend, int bFreeASAP);
+// TSKABlendData.nType.
+#define SKABLENDTYPE_CHANNEL     0      // a channel: plays one animation
+#define SKABLENDTYPE_BLENDER     1      // a blender: blends its two children
 
-// A node of a character's SKA blend tree (animblender.c; the root is at Character + 0x40C). A node
-// of type 1 blends its two children into its pose with pfnBlend; a node of type 0 plays one source
-// from fFrom to fTo. SKABlendData_Init takes nodes from three pools by type: sources 0x34 bytes
-// (SKASourceNode), blend nodes 0x2C (this struct, as Character embeds two), others 0x20.
-struct SKABlendNode {
-    s32  bPooled;               // 0x00  taken from a pool, so SKABlendData_Shutdown gives it back
-    s32  nType;                 // 0x04  0: plays a source, 1: blends apChild
-    s32  nFormat;               // 0x08  its pose buffer's format, 0 (0x1040 bytes) or 1 (0x114C bytes)
+// TSKABlendData.nFormat: what its pose holds.
+#define SKABLENDFORMAT_SKELETON  0      // a TSkeletonState, posed from skeletal clips
+#define SKABLENDFORMAT_MORPHS    1      // a SkelPose1, posed from morph libraries
+
+#define SKABLENDER_NUM_CHILDREN  2
+
+// The function a blender blends its children's poses into its own with (SKABlender_BlendLinear).
+typedef void (*SKABlendFn)(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+
+// A node of a blend tree: what a character's skeleton, or its face, is playing and how the animations are
+// blended. The root is always a blender (Character.blend and morphBlend). Its pool gives a node only the
+// fields its type has: a channel a whole TSKAChannel, a node of neither type none of the union.
+struct TSKABlendData {
+    s32  bPooled;               // 0x00  it came from a pool, and goes back there
+    s32  nType;                 // 0x04  SKABLENDTYPE_*
+    s32  nFormat;               // 0x08  SKABLENDFORMAT_*
     u8   bFreeASAP;             // 0x0C  give it back as soon as it has ended
     u8   unkD[3];
-    f32  fStart;                // 0x10  a blend's is its children's earliest (SKABlender_GetStartTime)
-    f32  fEnd;                  // 0x14  a blend's is its children's latest (SKABlender_GetEndTime)
-    f32  fWeight;               // 0x18  its share of its parent's blend (SKABlender_BlendLinear)
-    struct SkelPose* pPose;     // 0x1C  its pose buffer, taken from the pool for nFormat
+    f32  fStart;                // 0x10  } when it plays, on the player's clock; a blender's are its
+    f32  fEnd;                  // 0x14  }   children's earliest start and latest end
+    f32  fWeight;               // 0x18  its share of its parent's pose, 0..1
+    struct TSkeletonState* pPose; // 0x1C
     union {
         struct {
-            SKABlendFn pfnBlend;            // 0x20
-            SKABlendNode* apChild[2];       // 0x24
-        } blend;                            // nType 1
+            SKABlendFn pfnBlend;                                // 0x20
+            TSKABlendData* apChild[SKABLENDER_NUM_CHILDREN];    // 0x24  NULL none
+        } blender;
         struct {
-            void* pSrc;                     // 0x20  a Clip for nFormat 0 (SKA_GetTagTime)
-            f32   fFrom;                    // 0x24
-            f32   fTo;                      // 0x28
-        } src;                              // nType 0
+            void* pAnim;        // 0x20  a TSkeletonAnimation or an MtaLib, by nFormat
+            f32   fFrom;        // 0x24  } the part of it that plays, stretched over fStart to fEnd
+            f32   fTo;          // 0x28  }
+        } channel;
     } u;
 };
-LAYOUT_ASSERT(SKABlendNode, 0x2C);
+LAYOUT_ASSERT(TSKABlendData, 0x2C);
 
-// A source node (nType 0) as its pool makes it: the node and two more fields.
-typedef struct SKASourceNode {
-    SKABlendNode node;          // 0x00
-    f32  fUnreadClipTime;       // 0x2C  the clip time it was last posed at, 0 when it starts playing; not
-                                //       read
-    s32  nUnread;               // 0x30  set to 0 by SKABlendData_Init; not read
-} SKASourceNode;
-LAYOUT_ASSERT(SKASourceNode, 0x34);
+// A channel node.
+typedef struct TSKAChannel {
+    TSKABlendData node;         // 0x00
+    f32  fUnreadLocalTime;      // 0x2C  the time in the animation it was last posed at; not read
+    s32  nUnread;               // 0x30  only ever set to 0
+} TSKAChannel;
+LAYOUT_ASSERT(TSKAChannel, 0x34);
 
-// One of a BlendClip's keys: six values SKA_SampleBlendClip blends between neighbouring keys.
-typedef struct BlendKey {
-    f32  aValues[6];            // 0x00  [1], [3] and [5] are what Character.afSwingTop says
-} BlendKey;
+// How an animation is added to a blend tree.
+typedef struct TSKABlendInfo {
+    f32  fFrom;                 // 0x00  } the part of it that plays
+    f32  fTo;                   // 0x04  }
+    f32  fTagTime;              // 0x08  a moment in it to match up with the last one's
+    f32  fStart;                // 0x0C  } when it plays, on the player's clock
+    f32  fEnd;                  // 0x10  }
+    f32  fOffset;               // 0x14  what its start was moved by
+} TSKABlendInfo;
+LAYOUT_ASSERT(TSKABlendInfo, 0x18);
 
-// What Clip.pBlendClip points at: 20 keys evenly spaced fKeyTime apart from time fStartTime to
-// fEndTime (SKA_SampleBlendClip, SKA_SampleBlendClipProgress). A clip file holds it right after the
-// clip's events (SKA_PatchMemory).
-typedef struct BlendClip {
+// AnimBlender.c: the blend trees.
+extern MemPoolPtr gpSKAChannelPool;     // } the nodes, by type
+extern MemPoolPtr gpSKABlenderPool;     // }
+extern MemPoolPtr gpSKABlendDataPool;   // }   (neither channel nor blender)
+extern MemPoolPtr gpSkelPosePool;       // } the poses, by format
+extern MemPoolPtr gpMorphPosePool;      // }
+void SKABlendData_Init(TSKABlendData** ppNode, int nType, int nFormat, SKABlendFn pfnBlend,
+                       int bFreeASAP);  // sets up an empty node, from a pool when *ppNode is NULL
+void SKABlendData_Shutdown(TSKABlendData** ppNode, u8 bFreeAnims);  // gives back a tree, and with
+                                        // bFreeAnims the animations it plays
+void SKABlender_AddBlenderData(struct Character* pChar, TSKABlendData* pNew, TSKABlendData** ppNode,
+                               TSKABlendInfo* pInfo, SKABlendFn pfnBlend, int bFreeASAP);
+void SKAChannel_SetChannel(TSKABlendData* pNode, TSKABlendData* pNew, void* pAnim, f32 fWeight);
+void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeight);
+void SKABlender_Update(struct Character* pChar, TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+f32  SKABlender_GetEndTime(TSKABlendData* pNode);
+void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
+f32  SKABlender_GetTagTime(TSKABlendData* pNode, u64 tag);         // a tag's time in its clip, 0 none
+void SKABlender_ClampT1(TSKABlendData* pNode, struct TSKATime* pTime, f32 fTime);   // ends a tree early
+u8   SKABlender_IsNotSingleSKA(TSKABlendData* pNode);               // it does not play exactly one animation
+u8   SKABlender_HasClip(TSKABlendData* pNode, void* pClip);         // it plays this clip
+u8   SKABlender_HasMtaLib(TSKABlendData* pNode, void* pLib);        // it plays this morph library
+void SKABlender_ClearMorph(TSKABlendData* pNode, s32 nMorph);       // its poses leave this morph alone
+
+#define SWINGPROFILE_NUM_FRAMES  20
+
+// Where a swing is at one moment of its backswing, and how the downswing would start from there.
+typedef struct TSwingProfileFrame {
+    f32  fUnread1;              // 0x00
+    f32  fDownswingTime;        // 0x04  the time in the clip its downswing starts at
+    f32  fUnread2;              // 0x08
+    f32  fDownswingLag;         // 0x0C  how much later than the change to the downswing that is
+    f32  fUnread3;              // 0x10
+    f32  fArcLen;               // 0x14  how far the swing has come, out of the last frame's
+} TSwingProfileFrame;
+LAYOUT_ASSERT(TSwingProfileFrame, 0x18);
+
+// A swing clip's profile: its backswing from fStartTime to fEndTime in the clip, in evenly spaced frames.
+typedef struct TSwingProfile {
     u8   unk0[4];
-    f32  fKeyTime;              // 0x04
-    f32  fStartTime;            // 0x08  the first key's; added to the time SKA_SampleBlendClip samples the
-                                //       clip at
-    f32  fEndTime;              // 0x0C  the last key's
-    BlendKey aKeys[20];         // 0x10
-} BlendClip;
-LAYOUT_ASSERT(BlendClip, 0x1F0);
+    f32  fFrameTime;            // 0x04  the time from one frame to the next
+    f32  fStartTime;            // 0x08
+    f32  fEndTime;              // 0x0C
+    TSwingProfileFrame aFrames[SWINGPROFILE_NUM_FRAMES];    // 0x10
+} TSwingProfile;
+LAYOUT_ASSERT(TSwingProfile, 0x1F0);
 
-// One of a clip's timed events (Clip.pEvents; SKA_GetTagTime finds one by its id). Event 2's time is
-// the ball-hit time the swing measures (Character_SetupForShot starts the skeleton's clip at it).
-typedef struct ClipEvent {
-    u32  uId;                   // 0x0
+// What happens at a tag (TSKATag.uId, and its place in Character.aTags). A swing clip lists these three
+// first and in this order, so SKATAG_BALL_HIT also finds its tag in TSkeletonAnimation.pTags.
+typedef enum SKATagT {
+    SKATAG_SWING_START = 0,     // the backswing starts
+    SKATAG_SWING_TOP = 1,       // the top of the backswing
+    SKATAG_BALL_HIT = 2         // the club meets the ball
+} SKATagT;
+
+// One of a clip's tags: a moment something happens at.
+typedef struct TSKATag {
+    u32  uId;                   // 0x0  SKATagT
     f32  fTime;                 // 0x4
     u8   unk8[8];
-} ClipEvent;
-LAYOUT_ASSERT(ClipEvent, 0x10);
+} TSKATag;
+LAYOUT_ASSERT(TSKATag, 0x10);
 
-// One of a character's four key-frame buffers (Character.buffers): SKA_Update decodes a key of pClip
-// into it, as three runs of quaternions (16 bytes each) in pBuf: the clip's nFixedBones fixed
-// rotations, then an 8-bit frame (n8BitBones) and a 16-bit frame (n16BitBones).
-// Character_ClearKeyFrameBuffers empties them, Character_Free frees pBuf.
-typedef struct CharBuffer {
-    s32   nFrame;               // 0x00  the key it holds, -1 when empty
-    void* pClip;                // 0x04  the clip the key is of
-    u8*   pBuf;                 // 0x08
-    u8*   pFixedRots;           // 0x0C  } the three runs' starts in pBuf
-    u8*   p8BitRots;            // 0x10  }
-    u8*   p16BitRots;           // 0x14  }
-    u8*   pExtra;               // 0x18  after them, Clip.nExtraBytes of the 16-bit frame; not read
-} CharBuffer;
-LAYOUT_ASSERT(CharBuffer, 0x1C);
+#define CHARACTER_NUM_EXPANDED_FRAMES  4
 
-// One of an animation player's ten entries (0x18 bytes).
+// A frame of a clip, decoded into a rotation (quaternion) for each bone the clip turns. Each character
+// keeps the last few it was posed from (Character.aExpandedFrames).
+typedef struct TExpandedFrame {
+    s32   nFrame;               // 0x00  -1 none
+    TSkeletonAnimation* pClip;  // 0x04
+    f32 (*pRots)[4];            // 0x08  the buffer
+    f32 (*pFixedRots)[4];       // 0x0C  } the rotations in it: the clip's fixed ones, then the 8-bit
+    f32 (*p8BitRots)[4];        // 0x10  }   frame's and the 16-bit frame's
+    f32 (*p16BitRots)[4];       // 0x14  }
+    u8*   pExtra;               // 0x18  after them, the clip's nExtraBytes; not read
+} TExpandedFrame;
+LAYOUT_ASSERT(TExpandedFrame, 0x1C);
+
+#define SKATIME_NUM_ENTRIES  10
+
+// An entry of an animation player's list, which nothing uses.
 typedef struct AnimPlayerEntry {
-    struct AnimPlayerEntry* pNext;  // 0x00  } SKATime_Init chains the ten in order
-    struct AnimPlayerEntry* pPrev;  // 0x04  }
+    struct AnimPlayerEntry* pNext;  // 0x00
+    struct AnimPlayerEntry* pPrev;  // 0x04
     u8    unk8[0x18 - 0x8];
 } AnimPlayerEntry;
 LAYOUT_ASSERT(AnimPlayerEntry, 0x18);
 
-// TSKATime.uFlags (also Character.uFlags) bits.
+// TSKATime.uFlags bits. Nothing sets those marked "unused".
 #define SKATIME_HELD      0x1       // the time does not move
 #define SKATIME_PAUSED    0x2       // held once the frame is posed (SKATime_Pause)
+#define SKATIME_AT_END    0x4       // the last update reached an end
+#define SKATIME_EASE_IN   0x8       // unused: speeding up from a stop, over fEaseTime
+#define SKATIME_EASE_OUT  0x10      // unused: slowing down, to fEaseFloor or a stop
+#define SKATIME_PINGPONG  0x20      // unused: at an end, turn round instead of starting over
 #define SKATIME_BACKWARD  0x40      // the time runs backward
+#define SKATIME_HELD_FOR  0x80      // unused: held until fHoldTime runs out
+#define SKATIME_REWIND    0x100     // unused: after the last play, go back to time 0
+#define SKATIME_UNREAD_200  0x200   // the clip picked is a fallback for the group, style or club; not read
+#define SKATIME_UNREAD_400  0x400   // or for the key; not read (both set by Char_SetClip)
+#define SKATIME_UNUSED_800  0x800   // unused: nothing tests it, but it is kept when a clip starts
+#define SKATIME_WRAPPED   0x1000    // the last update started over from the other end
 
-// An animation player (0x138 bytes; animblender.c's SKATime_ functions). Character has two: the one
-// at 0x164, whose fields are named in Character directly, and morphAnim.
+// An animation player: the clock a blend tree plays by, which runs from the tree's start to its end.
 typedef struct TSKATime {
     s32   nUnread1;             // 0x00  only ever set to 0
-    s32   uFlags;               // 0x04  0x1 held (not moved), 0x2 paused (SKATime_Pause; the
-                                //       update turns it into the hold; SKATime_UnPause
-                                //       clears both), 0x4 stopped at an end, 0x8 / 0x10
-                                //       easing in / out, 0x20 turn round at the ends, 0x40
-                                //       runs backward, 0x80 hold for fHoldTime, 0x100 rewind
-                                //       to 0 once done, 0x1000 wrapped round this frame
-    s32   nPlays;               // 0x08  plays left: SKATime_Update counts it down at each end and
-                                //       stops there at 0; negative plays on
-    s32   nTransitionState;     // 0x0C  } the state queued for when fTime reaches
-    f32   fTransitionTime;      // 0x10  }   fTransitionTime (0: none;
-                                //       CharacterState_SetTransition sets both)
-    f32   fTimeScale;           // 0x14  1 after SKATime_Init; SKATime_CalcStep scales its time step
-                                //       by it (SKATime_SetTimeScale)
+    s32   uFlags;               // 0x04  SKATIME_*
+    s32   nPlays;               // 0x08  plays left; it stops when none is, and negative plays on forever
+    s32   nTransitionState;     // 0x0C  } the animation state to change to when fTime reaches
+    f32   fTransitionTime;      // 0x10  }   fTransitionTime (CharacterState_SetTransition), 0 none
+    f32   fTimeScale;           // 0x14  how fast it runs, 1 normally
     f32   fTime;                // 0x18
-    f32   fStart;               // 0x1C  } SKATime_SetTime's -30000 and -10000 stand for these
+    f32   fStart;               // 0x1C  } the tree's
     f32   fEnd;                 // 0x20  }
-    f32   fEaseTime;            // 0x24  } SKATime_CalcStep: easing in (0x8), fEase climbs to
-    f32   fEase;                // 0x28  }   fEaseTime; easing out (0x10) it falls to fEaseFloor (at
-    f32   fEaseFloor;           // 0x2C  }   0 the hold takes over); the step is scaled by
-                                //       fEase / fEaseTime on the way
-    f32   fHoldTime;            // 0x30  with uFlags 0x80, SKATime_Update counts it down to 0, then
-                                //       clears 0x1 and 0x80
-    f32   fIdleClock;           // 0x34  SKATime_Idle: a clock that drives a sway of three cosines
-    f32   fIdleCentre;          // 0x38  SKATime_Idle: the time the sway is centred on
-    s32   nUnread2;             // 0x3C  } set to 0 by SKATime_Init; not read
+    f32   fEaseTime;            // 0x24  } easing in or out (SKATIME_EASE_IN, SKATIME_EASE_OUT): it runs at
+    f32   fEase;                // 0x28  }   fEase / fEaseTime of its speed
+    f32   fEaseFloor;           // 0x2C  the lowest fEase easing out
+    f32   fHoldTime;            // 0x30  the time left with SKATIME_HELD_FOR
+    f32   fIdleClock;           // 0x34  } SKATime_Idle: how long the golfer has stood still, and the time
+    f32   fIdleCenter;          // 0x38  }   the sway starts from
+    s32   nUnread2;             // 0x3C  } only ever set to 0
     s32   nUnread3;             // 0x40  }
-    struct AnimPlayerEntry* pUnreadFirstEntry; // 0x44  aEntries[0] after SKATime_Init; not read
-    AnimPlayerEntry aEntries[10]; // 0x48  chained both ways by SKATime_Init
+    struct AnimPlayerEntry* pUnreadFirstEntry;      // 0x44  } the list
+    AnimPlayerEntry aEntries[SKATIME_NUM_ENTRIES];  // 0x48  }
 } TSKATime;
 LAYOUT_ASSERT(TSKATime, 0x138);
 
-void SKATime_Init(TSKATime* pPlayer);    // animblender.c: reset a player
-
+// AnimBlender.c
+void SKATime_Init(TSKATime* pTime);
+void SKATime_Update(TSKATime* pTime, TSKABlendData* pBlender, f32 dt);      // moves its time on by dt
+void SKATime_Idle(struct Character* pChar, int nPlayer, TSKATime* pTime, TSKABlendData* pBlender, f32 dt);
+void SKATime_Pause(TSKATime* pTime);
+void SKATime_UnPause(TSKATime* pTime);
+void SKATime_SetTime(TSKATime* pTime, f32 fTime);               // fTime may be an ANIMTIME_*
+void SKATime_SetTimeScale(TSKATime* pTime, f32 fTimeScale);     // char.c
 
 // What Character_CreateFromMem hands the skeleton loader (SKEL_LoadFromMem) for a golfer's model:
 // gCharModelDefs, or gCharModelDefsSplit in split screen; a table of 0x10-byte entries and their
@@ -674,12 +706,26 @@ typedef enum eIGSkaStates {
     IGSKA_ADDRESS_TO_STAND = 7,
     IGSKA_STAND_TO_ADDRESS = 8,
     IGSKA_TAP_IN = 9,
-    IGSKA_REACTION_2 = 10,          // a putt's reaction to results 8 and 9
+    IGSKA_REACTION_2 = 10,          // a putt's POSTSHOTANIM_EARLY_GOOD and _BAD reactions
     IGSKA_WATCH_BALL = 11,
     IGSKA_DROP_BALL = 14,
     IGSKA_TEE_PRESHOT = 16,         // a second pre-shot routine, on the tee only
     IGSKA_SUPER_SWING = 18          // the replay's special swing (GolfCamera_ChooseSuperSwing)
 } eIGSkaStates;
+
+// A golfer's emotion (Character.nEmotion): the animation library keeps clips for each, its styles.
+typedef enum eSkaEmotionState {
+    SKAEMOTION_NONE = -1,           // no clip starts; nothing sets it
+    SKAEMOTION_NEUTRAL = 0,         // used where a style has no clips of its own
+    SKAEMOTION_VERY_BAD = 1,
+    SKAEMOTION_BAD = 2,
+    SKAEMOTION_BAD_2 = 3,
+    SKAEMOTION_BAD_3 = 4,
+    SKAEMOTION_GOOD = 5,
+    SKAEMOTION_VERY_GOOD = 6,
+    SKAEMOTION_BEST = 7,
+    SKAEMOTION_NUM = 8
+} eSkaEmotionState;
 
 // The morph states (Character.nMorphTargetState, nMorphCurState): what the morph player plays.
 typedef enum CharMorphState {
@@ -687,7 +733,7 @@ typedef enum CharMorphState {
     CHARMORPH_RANDOM_0 = 1,         // } a random library of the 'MAL ' bank's group 0, 1 or 2, over
     CHARMORPH_RANDOM_1 = 2,         // }   and over, while the golfer swings
     CHARMORPH_RANDOM_2 = 3,         // }   (no code asks for 1 or 2)
-    CHARMORPH_CLIP = 4,             // the body clip's own library (Clip.pMtaLib)
+    CHARMORPH_CLIP = 4,             // the body clip's own library (TSkeletonAnimation.pMtaLib)
     CHARMORPH_ENDED = 5             // that library has reached its end
 } CharMorphState;
 
@@ -698,17 +744,15 @@ typedef enum CharMorphState {
 #define ANIMTIME_END             (-10000.0f)  // the end
 #define ANIMTIME_NOW             (-20000.0f)  // the player's time now
 #define ANIMTIME_START           (-30000.0f)  // the start
-#define ANIMTIME_LAST_KEY        (-40000.0f)  // } the last and first key of the clip's BlendClip
-#define ANIMTIME_FIRST_KEY       (-50000.0f)  // }
-#define ANIMTIME_SWING_TOP       (-70000.0f)  // where the top of the backswing falls (afSwingTop[1])
-#define ANIMTIME_HALFWAY_TO_HIT  (-90000.0f)  // halfway from the last key to the ball hit
+#define ANIMTIME_BACKSWING_END   (-40000.0f)  // } the end and start of the backswing (TSwingProfile)
+#define ANIMTIME_BACKSWING_START (-50000.0f)  // }
+#define ANIMTIME_SWING_TOP       (-70000.0f)  // where its downswing starts (swingTop.fDownswingTime)
+#define ANIMTIME_HALFWAY_TO_HIT  (-90000.0f)  // halfway from the backswing's end to the ball hit
 
-// The golfer's character object (0x1798 bytes or more). SKATime_SetTimeScale, SKATime_SetTime and
-// SKATime_UnPause take the address of its animation player at 0x164, whose fields from 0x168 on are
-// named here directly.
+// The golfer's character object (0x1798 bytes or more).
 typedef struct Character {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
-    s32   nPlayer;              // 0x004  the player it belongs to (Player_SetGolfer); 1000 for the
+    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer); 1000 for the
                                 //        characters SkeletalObject_FindObject finds by id
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from (SkeletalObject_StreamCallback);
                                 //        SkeletalObject_FindObject finds it by this
@@ -733,20 +777,17 @@ typedef struct Character {
                                 //        Character_UpdateAnimation; for a character that is not a
                                 //        golfer it is tested against
                                 //        Character_ComputeMaxVisableDistance first
-    s32   uSKAFlags;            // 0x018  bit 0: a body state change is waiting
-                                //        (CharacterState_UpdateSKAState)
-    s32   nTargetState;         // 0x01C  the body state wanted (6 backswing, 7 downswing)
-    s32   nCurState;            // 0x020  the body state playing (nTargetState once changed)
+    s32   uSKAFlags;            // 0x018  CHARSTATE_CHANGE_WAITING, for the body's state
+    s32   nTargetState;         // 0x01C  } the body state wanted and the one playing
+    s32   nCurState;            // 0x020  }   (CharacterAnimStateE)
     s8    nAmbientFidgets;      // 0x024  } counters the idle update
     s8    nIdleFidgets;         // 0x025  }   (CharacterState_UpdateFidgetState) runs down: the
                                 //        ambient idle's, then the idle's
-    s8    bFidgeting;           // 0x026  1 while a fidget (group 4) plays
+    s8    bFidgeting;           // 0x026  1 while a fidget (IGSKA_FIDGET) plays
     u8    unk27;
-    s32   uMorphFlags;          // 0x028  bit 0: a morph state change is waiting
-                                //        (CharacterState_UpdateMorphState)
-    s32   nMorphTargetState;    // 0x02C  the morph player's (morphAnim's) state wanted; tested
-                                //        for 0 (PreShotInit) and for 4 or 5 (ShotSetupInit)
-    s32   nMorphCurState;       // 0x030  and its state playing
+    s32   uMorphFlags;          // 0x028  CHARSTATE_CHANGE_WAITING, for the face's state
+    s32   nMorphTargetState;    // 0x02C  } the face's state wanted and the one playing
+    s32   nMorphCurState;       // 0x030  }   (CharMorphState)
     s32   nSlot;                // 0x034  the animation slot it uses (skalib); the CrAP camera's shot names
                                 //        get an 'f' in front when it is 1
     CharModel* pModel;          // 0x038
@@ -783,55 +824,30 @@ typedef struct Character {
                                 //        cleared by CharacterTex_ReleasePoolEntries
     char  szTexFile[0x164 - 0xE1];  // 0x0E1  its texture file's name, opened into hFile
                                 //        (Character_LoadTextures)
-    u8    anim[4];              // 0x164  the animation player (+0x14 is its playback rate)
-    s32   uFlags;               // 0x168  TSKATime.uFlags; bit 0x40: runs backward (the backswing
-                                //        being backed down); 0x200 / 0x400: the clip lookup fell
-                                //        back (Char_SetClip)
-    s32   nPlays;               // 0x16C  TSKATime.nPlays: 1 (CharacterState_AddSKABlendData), -1
-                                //        (plays on) from Character_PlayClip and
-                                //        Character_GolferStreamCallbackFE
-    s32   nTransitionState;     // 0x170  } the state queued for when fAnimTime reaches
-    f32   fTransitionTime;      // 0x174  }   fTransitionTime (CharacterState_UpdateSKAState;
-                                //        CharacterState_SetTransition sets both)
-    u8    unk178[0x17C - 0x178];
-    f32   fAnimTime;            // 0x17C
-    f32   fAnimStart;           // 0x180  TSKATime.fStart: the tree's start
-                                //        (CharacterState_AddSKABlendData);
-                                //        Character_AlignCharacterForShotImpact sets fAnimTime to it
-                                //        plus the blend's event 2 time less afSwingTop[1]
-    f32   fAnimEnd;             // 0x184  the animation's end time
-    u8    unk188[0x198 - 0x188];
-    f32   fIdleClock;           // 0x198  } TSKATime.fIdleClock and fIdleCentre: 0 and the
-    f32   fIdleCentre;          // 0x19C  }   animation time when state 8 starts
-                                //        (CharacterState_UpdateSKAState; SKATime_Idle then sways)
-    u8    unk1A0[0x29C - 0x1A0];
-    TSKATime morphAnim;         // 0x29C  the second animation player: morph libraries (MtaLib)
+    TSKATime anim;              // 0x164  plays its skeleton's blend tree (blend)
+    TSKATime morphAnim;         // 0x29C  plays its face's (morphBlend)
     s32   nUnreadLibOffset;     // 0x3D4  the bytes of its CHR object before the animation library; not read
     AnimLib* pLib;              // 0x3D8  its animation library
     struct ClipRecord* pRecords;    // 0x3DC  records for its merged library (skalib)
-    SKABlendNode morphBlend;    // 0x3E0  the root of morphAnim's blend tree
-    SKABlendNode blend;         // 0x40C  the root of its blend tree
+    TSKABlendData morphBlend;   // 0x3E0  the root of morphAnim's blend tree
+    TSKABlendData blend;        // 0x40C  the root of its blend tree
     s32   nGroup;               // 0x438  the clip group CharacterState_AddSKABlendData last added
-    CharBuffer buffers[4];      // 0x43C
-    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's timed events, by id
-                                //         (whether set, and the time it comes)
-    s32   nClampEvent;          // 0x5CC  SKA_Update holds the clip at this event's time once
-                                //        (the swing sets 2, the ball hit), then sets it to -1
+    TExpandedFrame aExpandedFrames[CHARACTER_NUM_EXPANDED_FRAMES];  // 0x43C
+    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's tags, by id (SKATagT;
+                                //         whether set, and the time it comes)
+    s32   nClampTag;            // 0x5CC  SKA_Update holds the clip at this tag's time once (the
+                                //        swing sets SKATAG_BALL_HIT), then sets it to -1
     u8    unk5D0[0x1614 - 0x5D0];
     char  szLastClip[16];       // 0x1614  the name of the clip CharacterState_AddSKABlendData played
                                 //         last; the situation scripts test it (SitDev_ConditionsMatch)
-    Clip* pBlend;               // 0x1624
-    f32   fBackswing;           // 0x1628  how far along the backswing is, 0..1 (pBlend's fBlendClipFraction,
+    TSkeletonAnimation* pBlend; // 0x1624
+    f32   fBackswing;           // 0x1628  how far along the backswing is, 0..1 (pBlend's fSwingArcFraction,
                                 //         copied every frame of the backswing; the swing's power is its
                                 //         square root)
     f32   fUnread1;             // 0x162C  } 1, 0.5 and 0.2 from Character_Create; 1.4 times fBackswing,
     f32   fUnread2;             // 0x1630  }   0 and 0 at the top of the backswing (Swing.c); not read
     f32   fUnread3;             // 0x1634  }
-    f32   afSwingTop[6];        // 0x1638  the backswing clip's BlendClip sampled at the top of
-                                //         the swing (SKA_SampleBlendClip, Swing.c): [1] where the
-                                //         downswing clip starts (CharacterState_AddSKABlendData's
-                                //         -70000), [3] a lag added to the ball-hit time; the rest
-                                //         unread
+    TSwingProfileFrame swingTop; // 0x1638  the swing clip's profile at the top of the backswing
     s32   nUnread;              // 0x1650  set to 0 by Character_Create; not read
     s32   nClipResult;          // 0x1654  Character_ClipTest's answer for its bounding sphere,
                                 //         2 = out of view (Character_GetClipResult)
@@ -863,9 +879,9 @@ typedef struct Character {
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
     struct CharSkinSet* pClubSet; // 0x16D8  its clubs: six club skins, one per club class (SkinPart.c)
     s32   nUnreadPlayerOrder;   // 0x16DC  twice the players set up so far, in split screen 2
-                                //         (Player_SetGolfer); not read
-    s32   nStyle;               // 0x16E0  the animation style (Character_SetEmotion); at -1
-                                //         CharacterState_AddSKABlendData does nothing
+                                //         (PLR_CreatePlayer); not read
+    s32   nEmotion;             // 0x16E0  eSkaEmotionState (Character_SetEmotion): the style its clips
+                                //         are picked with
     f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
                                 //         toe, 1 the left toe, 2 the right ankle, 3 the left ankle
                                 //         (bones 0x3A, 0x48, 0x39, 0x47, swapped for a
@@ -877,16 +893,16 @@ typedef struct Character {
     s32   nFootPointStart;      // 0x1784  the first foot point Character_UpdateFeetTerrainInfo
                                 //         updates (it sets -1 first, so all four each time); -1
                                 //         from Character_SetPosition
-    Clip* pCurClip;             // 0x1788  the clip Char_SetClip picked
+    TSkeletonAnimation* pCurClip; // 0x1788  the clip Char_SetClip picked
     struct MtaLib* pMorphLib;   // 0x178C  the morph library the morph player plays
                                 //         (CharacterState_AddMorphBlendData); cleared by
                                 //         Character_PlayClip
-    Clip* pReactionClip;        // 0x1790  the clip kept for clip groups 5, 6 and 10 (the reaction):
+    TSkeletonAnimation* pReactionClip; // 0x1790  the clip kept for the reactions and IGSKA_REMOVE_BALL:
                                 //         CharacterState_AddSKABlendData picks it once and plays it
                                 //         again; cleared by STATEFUNC_ClearReactionClip
-    void* pTapInClip;           // 0x1794  the same for group 9, the tap-in; cleared by
+    TSkeletonAnimation* pTapInClip; // 0x1794  the same for IGSKA_TAP_IN; cleared by
                                 //         STATEFUNC_ClearTapInClip
-    Clip* pNeverSet;            // 0x1798  always NULL, so the tests on it never pass: with nTrackBytes 6,
+    TSkeletonAnimation* pNeverSet; // 0x1798  always NULL, so the tests on it never pass: with nTrackBytes 6,
                                 //         Character_SelectShotType and Character_SetupForShot would make
                                 //         nClipKey 0 into 4
     f32   vAvgGroundNormal[4];  // 0x179C  the average ground normal under the four foot points
@@ -911,7 +927,7 @@ typedef struct Character {
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
 
-// The players' characters (gViewSlots): Player_SetGolfer takes the player's from here.
+// The players' characters (gViewSlots): PLR_CreatePlayer takes the player's from here.
 typedef struct ViewSlot {
     void*      unk0;            // 0x0
     Character* pChar;           // 0x4
@@ -970,7 +986,7 @@ LAYOUT_ASSERT(AnimStreamClips, 0xC);
 typedef struct AnimStreamPlayer {
     s32  nSlot;                 // 0x000  the stream slot (0 or 1) the player's clips use, -1 none
                                 //        (AnimStream_FindSlotPlayer)
-    AnimStreamClips clips[2][8][6];     // 0x004  [group index][style][club class]
+    AnimStreamClips clips[2][SKAEMOTION_NUM][6];    // 0x004  [group index][style][club class]
 } AnimStreamPlayer;
 LAYOUT_ASSERT(AnimStreamPlayer, 0x484);
 
@@ -979,7 +995,8 @@ typedef struct AnimStream {
     AnimStreamBuf*   pReadBuf;  // 0x0000  the buffer the current read fills (a clip,
                                 //         AnimStream_EndRead); NULL: no read
     AnimStreamClips* pReadClips;    // 0x0004  the clips it is for
-    AnimStreamBuf bufs[2][2][8][6];     // 0x0008  [double buffer][group index][style][club class]
+    AnimStreamBuf bufs[2][2][SKAEMOTION_NUM][6];    // 0x0008  [double buffer][group index][style]
+                                //         [club class]
     AnimStreamPlayer players[NUM_PLAYER_SLOTS]; // 0x0608
     void* pRead;                // 0x1C9C  the read buffer
     s32   nReadSize;            // 0x1CA0
@@ -1001,8 +1018,8 @@ extern AnimStream* gpAnimStream;
 u8    AnimStream_IsStreamed(int nGroup, int nStyle, int nClub, int nKey);   // the clips are streamed
 void  AnimStream_SizeSlotClips(int nSlot);
 
-void  Character_InitBoneState(Character* pChar, SkelPose* pPose);   // a blend node's pose from the body skin
-void  Character_InitBoneStateBits(Character* pChar, SkelPose* pPose);   // only its bit arrays
+void  Character_InitBoneState(Character* pChar, TSkeletonState* pPose); // a pose from the body skin's
+void  Character_InitBoneStateBits(Character* pChar, TSkeletonState* pPose); // only its bit arrays
 void  Character_SetSkeleton(Character* pChar, CharModel* pModel);
 u8    Character_IsGolfer(Character* pChar);
 void  Character_Free(Character* pChar);    // frees the character
@@ -1022,8 +1039,9 @@ void  Character_SetPosition(Character* pChar, f32* pPos, u8 bPlace);
 int   Character_GetGolferModelID(int nPlayer);          // the model id of the player's golfer
 void  Character_SelectGameShotType(Character* pChar, int nKind);
 void  Character_SelectGameClub(Character* pChar, int nClub);
-void  Character_SetEmotion(Character* pChar, int nStyle);   // the animation style (nStyle)
-Character* SkeletalObject_FindObject(int nId);        // the character with this id (100: the flag, by its clips), or NULL
+void  Character_SetEmotion(Character* pCharacter, eSkaEmotionState Emotion);
+#define SKELETALOBJECT_FLAG 100     // the flag in the cup, by its id
+Character* SkeletalObject_FindObject(int nId);        // the character with this id, or NULL
 void  Character_RequestClothesUpdateFE(int n);
 void  Character_Sleep(Character* pChar);
 void  Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles);   // hand point, bone 0x15's angles
@@ -1038,10 +1056,9 @@ int   Character_GetShadowClipResult(Character* pChar);    // nShadowClipResult
 int   Character_GetClipResult(Character* pChar);
 int   CharModel_GetBoneIndex(CharModel* pModel, int nBone);    // a bone's index
 int   CharModel_GetBoneIndexMapped(CharModel* pModel, int nBone);
-f32   SKA_GetTagTime(struct Clip* pClip, u64 uEvent);   // an event's time (by its 64-bit id)
-void  SKATime_SetTimeScale(u8* pAnim, f32 fRate);           // char.c: sets fTimeScale
+f32   SKA_GetTagTime(struct TSkeletonAnimation* pClip, u64 tag); // a tag's time (by its 64-bit id), 0 none
 // Plays a clip on the character: blended in from the current one, or (bNoBlend) from scratch.
-void  Character_PlayClip(Character* pChar, Clip* pClip, int bNoBlend, f32 fTime);
+void  Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime);
 void  Quat_Copy(f32* pSrc, f32* pDst);            // copy a quaternion
 void  SKEL_SetIKSolutionWeight(Skeleton* pSkel, f32 f);
 void  SKEL_ResetIKSkeleton(Skeleton* pSkel);                                         // Skeleton.c
@@ -1070,39 +1087,31 @@ void       SKEL_PostTransformIKSkeleton(Character* pChar);
 f32        SKEL_InitIKSkeleton(Character* pChar, f32* pTarget, int bNormals);
 CharModel* SKEL_LoadFromMem(u8* pData, s8 nExtra, CharModelDefs* pDefs, int bLeftHanded);
 void       SKEL_TransformBones(CharModel* pModel, u32* aBoneBits);  // poses the bones set in it
-void       SKEL_UpdateState(CharModel* pModel, SkelPose* pPose, u8 bTransform);
-void       SKEL_BlendPoses(int nBone, int nCount, SkelPose* pA, SkelPose* pB, SkelPose* pOut,
-                           f32 fT);
-void       SKEL_InitHalfJoints(CharModel* pModel, SkelPose* pPose);
+void       SKEL_UpdateState(CharModel* pModel, TSkeletonState* pPose, u8 bTransform);
+void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonState* pB,
+                           TSkeletonState* pOut, f32 fT);
+void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
-int   Character_IsTagSet(Character* pChar, u64 uEvent);    // the character's animation has event uEvent
-// CharAnim.c: bFidgeting is not 1 (both callers mask the result).
-u8    CharacterState_IsNotFidgeting(Character* pChar);
-void  SKABlender_BlendLinear(SKABlendNode* pNode, CharModel* pModel, f32 fTime);
-f32   SKABlender_GetTagTime(SKABlendNode* pNode, u64 uEvent); // an event's time in a blend tree
-void  SKATime_Update(TSKATime* pPlayer, SKABlendNode* pNode, f32 fT);      // advance a player
-void  SKATime_Idle(Character* pChar, int nPlayer, TSKATime* pPlayer, SKABlendNode* pNode, f32 fT);
-void  SKATime_Pause(u8* pAnim);
-void  SKATime_UnPause(u8* pAnim);
-void  SKATime_SetTime(u8* pAnim, f32 fTime);           // animblender.c
-u8    SKABlender_IsNotSingleSKA(SKABlendNode* pNode);
-// CharAnim.c: the golfer's animation states.
-void  CharacterState_SetSKAState(Character* pChar, int nState);
-int   CharacterState_GetCurrentSKAState(Character* pChar);
-int   CharacterState_GetTargetSKAState(Character* pChar);
-void  CharacterState_SetMorphState(Character* pChar, int nState);
-void  CharacterState_ResetSKAState(Character* pChar);
-void  CharacterState_ResetMorphState(Character* pChar, u8 bReset);
+int   Character_IsTagSet(Character* pChar, u64 tag);    // the character's animation has this tag
+// char_state.c: the golfer's animation states.
+void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
+CharacterAnimStateE CharacterState_GetCurrentSKAState(Character* pCharacter);
+CharacterAnimStateE CharacterState_GetTargetSKAState(Character* pCharacter);
+void  CharacterState_SetMorphState(Character* pCharacter, int nState);      // CharMorphState
+void  CharacterState_ResetSKAState(Character* pCharacter);
+void  CharacterState_ResetMorphState(Character* pCharacter, u8 reset);
 void  CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime);
-void  CharacterState_PlayClipMorphs(Character* pChar, void* pLib, u8 bReset, f32 fOffset);
-s32   CharacterState_ResetFidgetState(Character* pChar);
-void  CharacterState_UpdateMorphState(Character* pChar);
-void  CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKABlendFn pfnBlend,
-                                     int bFreeASAP, int nTransitionState, f32 fStart, f32 fFrom,
-                                     f32 fTo, f32 fOffset, f32 fTransitionTime);
-void  CharacterState_SetTapInState(Character* pChar);
-void  CharacterState_UpdateSKAState(Character* pChar);
+void  CharacterState_PlayClipMorphs(Character* pCharacter, struct MtaLib* pLib, u8 reset, f32 dt);
+eIGSkaStates CharacterState_ResetFidgetState(Character* pCharacter);
+u8    CharacterState_IsNotFidgeting(Character* pCharacter);
+void  CharacterState_UpdateMorphState(Character* pCharacter);
+void  CharacterState_AddSKABlendData(Character* pCharacter, u8 reset, eIGSkaStates skaStateID,
+                                     SKABlendFn pfnBlend, int bFreeASAP,
+                                     CharacterAnimStateE transitionStateID, f32 t0, f32 localT0,
+                                     f32 localT1, f32 dt, f32 transitionTime);
+void  CharacterState_SetTapInState(Character* pCharacter);
+void  CharacterState_UpdateSKAState(Character* pCharacter);
 void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB);   // an attachment (the glove) on / off
 
 // ---- the skeletal animation library (skalib.c) ------------------------------------------------
@@ -1110,7 +1119,7 @@ void  SkinPart_ChooseBodyPartVariantByName(Character* pChar, char* pA, char* pB)
 // An animation library (a SAL object: glbchar.gcb holds the shared male/female ones, and each
 // character's CHR object embeds its own). On disc it is little-endian; the loader swaps it and
 // fills in the pointers. Clips are found through a tree of s16 byte offsets into pTree:
-//   group node:  [0] default leaf, [1 + style] style node (8 styles)
+//   group node:  [0] default leaf, [1 + style] style node (SKAEMOTION_NUM styles)
 //   style node:  [club] club node (6 club classes)
 //   club node:   [1] default leaf, [2 + key] leaf (11 keys)
 //   leaf:        [0] clip count, [1] first entry in ppClips, then a u32 "played" mask (AnimLeaf)
@@ -1123,7 +1132,7 @@ struct AnimLib {
     s32    nClips;              // 0x114  entries in ppClips
     s32    nRecords;            // 0x118  clip records (ClipRecord)
     u8*    pTree;               // 0x11C
-    void** ppClips;             // 0x120  clip pointers (Clip)
+    void** ppClips;             // 0x120  clip pointers (TSkeletonAnimation)
     s16*   pIndex;              // 0x124  record of each clip
     void*  pFile;               // 0x128  the loaded file this library sits in
     s32    nBuiltSize;          // 0x12C  a golfer's merged library: the size AnimLib_MergeOverlay
@@ -1256,7 +1265,7 @@ LAYOUT_ASSERT(SlotStats, 0x18);
 typedef int (*AnimLibWalkFn)(AnimLib* pA, AnimLib* pB, void* pLeafA, void* pLeafB, void* pCtx, int nLevel,
                              int nIndex);
 
-extern u8          gSkaKeySpace[0x6290];   // the staging buffers' space (see gSKAAram8BitFrame)
+extern u8          gSkaKeySpace[0x6290];   // the staging buffers' space (see gpSKAAram8BitFrame)
 extern u8          gSkaRangeSpace[0x6290];
 extern u8          gSkaFrame1Space[0x1DC];
 extern u8          gSkaFrame2Space[0x1DC];
@@ -1271,11 +1280,11 @@ extern u8          gAnimLibClearedBuffer[0xC8];
 extern s32         gTrimMinLeafClips;        // leaves this short are left alone by the drop pass
 extern s32         gClipsPerLeaf;        // clips a leaf may keep this round
 extern u32         gCurLibSlot;        // the current slot
-extern u8          gSKALeftHanded;        // ska_shared.c: SKA_SetLeftHanded sets it; clear: SKAUtil_EulerAnglesToQTs16 negates angles
-extern u8*         gSKAAram8BitFrame;        // staging buffers (32-aligned), see SKALIB_InitModule
-extern u8*         gSKAAram16BitFrame;
-extern u8*         gSKAAramRanges;
-extern u8*         gSKAAramKeys;
+extern u8          gbSKALeftHanded;       // clips are posed mirrored (SKA_SetLeftHanded)
+extern u8*         gpSKAAram8BitFrame;    // } what is copied to or from a clip in ARAM passes through
+extern u8*         gpSKAAram16BitFrame;   // }   these buffers (32-aligned)
+extern u8*         gpSKAAramRanges;       // }
+extern u8*         gpSKAAramKeys;         // }
 extern u8          gSlotsDoubleBuffered;        // double buffering: libraries alternate between slots 0 and 1
 extern u32         gClipBankBudget;        // bytes of clips a slot may keep
 extern TStreamData* gClipBankRestoreFile;       // the buffer banks are brought back from ARAM into
@@ -1291,7 +1300,8 @@ extern s16*        gBuildStyleNode;
 extern s16*        gBuildClubNode;
 extern u32         gLentBankAram[2];     // ARAM copy of each lent bank area
 extern u32         gLentBankAramSizes[2];     // its size
-extern char (*gLastReactionClips)[2][8][6][16];   // the last clip name played: [player][reaction kind][style][club]
+extern char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];    // the last clip name played: [player]
+                                        // [reaction kind][style][club]
 extern u32         gAnimLibClearedInMenus;
 extern f32         gSlot0BankShare;
 
@@ -1324,9 +1334,9 @@ AnimLib*  AnimLib_Load(u8* pData, ClipBank* pBank);
 void      ClipBank_Restore(int nSlot);
 
 // Swing.c
-f32   Character_GetTagTime(Character* pChar, u64 uEvent);    // the time of an animation event
-int   fn_80062B98(Character* pChar, u64 uEvent);
-int   fn_80062BB0(Character* pChar, u64 uEvent);   // event uEvent is set and its time has come
+f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag of its animation
+int   fn_80062B98(Character* pChar, u64 tag);
+int   fn_80062BB0(Character* pChar, u64 tag);   // the tag is set and its time has come
 int   fn_80062C10(Character* pChar);    // uFlags & 4
 int   fn_80062C1C(Character* pChar);    // uFlags & 1
 f32   fn_80062C28(Character* pChar);    // how far the animation still has to run
@@ -1395,7 +1405,7 @@ MtaLib*  MtaLib_GetRandom(MalBank* pBank, int nGroup, int* pnUnused, int nUnused
 void     MtaLib_Free(MtaLib* pLib);
 
 void Character_PreHoleInit(void);
-void Character_InitSKATags(Character* pChar, Clip* pBlend, f32 fStart);
+void Character_InitSKATags(Character* pChar, TSkeletonAnimation* pBlend, f32 fStart);
 void Character_UpdateFeetTerrainInfo(Character* pChar, int bNormals);
 void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime);
 void Character_PlaceFeetOnGround(Character* pChar);
@@ -1411,7 +1421,7 @@ void Character_ClipTest(Character* pChar, int nPlayer);
 void Character_PreRenderAll(void);
 void Character_RenderAll(u32 uFlags);
 void Character_UpdateAll(f32 fTime);
-int  Character_UpdateClubAttachment(Character* pChar, Clip* pClip);
+int  Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip);
 void Character_InitIG(void);
 void Character_CloseIG(void);
 void Character_ExitHole(void);

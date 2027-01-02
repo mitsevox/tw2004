@@ -106,7 +106,7 @@ static void FE_RotateCrAPModel(f32 fTurn);
 static void FE_lite_vStreamCallback(TStreamData* pObject);
 static u8   FE_IsGolferInOtherSlot(int nGolfer, CrAPGolfer* pGolfer);
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend);
-static Clip* FE_CrapGetIdleAnim(void);
+static TSkeletonAnimation* FE_CrapGetIdleAnim(void);
 static void FE_ZoomCrAPModel(u8 bZoom);
 static void FE_CRAPSetHandednessForScreen(u8 bLefty);
 static void FE_OpenGolferStream(void);
@@ -188,7 +188,7 @@ static void FE_CharMgrInit(void) {
         }
     }
     gpCrAPState->pShown = &gpCrAPState->aGolfer[0];
-    gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+    gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
     gpCrAPState->pLoadingGolfer = &gpCrAPState->aGolfer[0];
     gpCrAPState->nUnreadLoads = 0;
     FE_StreamInitStateMgr();
@@ -226,10 +226,10 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     if (gpCrAPState->pShown->nGolferId != nGolfer) {
         if (gpCrAPState->pShown->pNext->nGolferId == nGolfer) {
             gpCrAPState->pShown = gpCrAPState->pShown->pNext;
-            gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+            gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
         } else if (gpCrAPState->pShown->pPrev->nGolferId == nGolfer) {
             gpCrAPState->pShown = gpCrAPState->pShown->pPrev;
-            gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+            gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
         } else {
             gpCrAPState->pShown->nGolferId = nGolfer;
             gpCrAPState->pShown->bLoaded = 0;
@@ -589,9 +589,9 @@ void FE_vUpdateGolferAll(void) {
         gpCrAPState->pShown->bLoaded = 0;
     }
     if (gpCrAPState->pShown->pChar != NULL) {
-        fEnd = gpCrAPState->pShown->pChar->fAnimEnd;
-        fTime = gpCrAPState->pShown->pChar->fAnimTime;
-        f180 = gpCrAPState->pShown->pChar->fAnimStart;
+        fEnd = gpCrAPState->pShown->pChar->anim.fEnd;
+        fTime = gpCrAPState->pShown->pChar->anim.fTime;
+        f180 = gpCrAPState->pShown->pChar->anim.fStart;
     }
     if (gpCrAPState->nScreenKind == 0) {
         fFade = 1.0f;
@@ -800,10 +800,10 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->pShown->pNext->bLoaded) {
             if (gpCrAPState->pShown->nGolferId != gpCrAPState->pShown->pNext->nGolferId) {
                 gpCrAPState->pShown = gpCrAPState->pShown->pNext;
-                gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+                gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
             } else {
                 gpCrAPState->pShown = gpCrAPState->pShown->pPrev;
-                gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+                gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
             }
             if (gpCrAPState->nScreenKind == 0 || gpCrAPState->nScreenKind == 2) {
                 gSession.nGolfer[0] = gpCrAPState->pShown->nGolferId;
@@ -849,7 +849,7 @@ void FE_vUpdateGolferAll(void) {
         } else {
             FEObj_UploadBallLogoTexture(
                     DynObj_GetGolfBallLogoTextureName(
-                            gGolferTable[gpCrAPState->pShown->nGolferId].nBallLogo));
+                            gGolferTable[gpCrAPState->pShown->nGolferId].ballID));
         }
         gpCrAPState->bRefreshGolfer = 0;
         Character_ExecuteTextureSwapFE(pChar);
@@ -1075,7 +1075,7 @@ static void FE_RenderGolfer(u8 bFull) {
 // state and starts his idle animation (FE_vLoadNextCrAPAnim). The display then fades in from 0
 // (fAlpha).
 static void FE_SetupCharState(void) {
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
     int i;
 
     gpCrAPState->pShown->nSetupKind = gpCrAPState->nScreenKind;
@@ -1092,7 +1092,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1117,7 +1117,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1163,7 +1163,7 @@ static void FE_SetupCharState(void) {
         CharacterState_ResetMorphState(gpCrAPState->pShown->pChar, 1);
         CharacterState_SetMorphState(gpCrAPState->pShown->pChar, CHARMORPH_RANDOM_0);
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
         for (i = 0; i < 6; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
@@ -1383,12 +1383,12 @@ void FE_SetProfileLeftHanded(int nProfile, int bLeftHanded) {
 // repeats are left, else the camera kind's idle clip (FE_CrapGetIdleAnim); nIdleCount counts the
 // idles, and after the fifth (not zoomed) the clip is picked with club 2 instead of 0, the zoom is
 // reset and on camera kinds 0 and 2 he turns back to face front (bPadLocked keeps the pad from
-// turning him meanwhile). A clip with pBlendClip set takes the profile's handedness
+// turning him meanwhile). A clip with pSwingProfile set takes the profile's handedness
 // (FE_CRAPSetHandednessForScreen; he is turned to face PI when he becomes left-handed), any other
 // is played right-handed.
 static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     View* pView;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL) return;
@@ -1398,7 +1398,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
         } else {
             Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_PUTTER);
         }
-        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);
+        pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
         gpCrAPState->szCurAnim[0] = '\0';
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, !bNoBlend, 0.5f);
         Character_SelectClub(gpCrAPState->pShown->pChar, gpCrAPState->nClub);
@@ -1427,7 +1427,7 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
     } else {
         pClip = FE_CrapGetIdleAnim();
     }
-    if (pClip->pBlendClip != NULL) {
+    if (pClip->pSwingProfile != NULL) {
         if (!Character_IsLeftHanded(gpCrAPState->pShown->pChar) && FE_GetCurrentProfile()->choices.bLeftHanded
             != 0) {
             FE_SetCrapRotation(0, PI);
@@ -1447,14 +1447,14 @@ static void FE_vLoadNextCrAPAnim(u8 bNoBlend) {
 
 // The shown golfer's idle clip for the CrAP camera kind (nCamIdleState): clip 11 for kind 1, 7 for
 // kind 2, else 1 (Char_SetClip).
-static Clip* FE_CrapGetIdleAnim(void) {
+static TSkeletonAnimation* FE_CrapGetIdleAnim(void) {
     if (gpCrAPState->nCamIdleState == 1) {
-        return Char_SetClip(gpCrAPState->pShown->pChar, 11, 0, NULL);
+        return Char_SetClip(gpCrAPState->pShown->pChar, 11, SKAEMOTION_NEUTRAL, NULL);
     }
     if (gpCrAPState->nCamIdleState == 2) {
-        return Char_SetClip(gpCrAPState->pShown->pChar, 7, 0, NULL);
+        return Char_SetClip(gpCrAPState->pShown->pChar, 7, SKAEMOTION_NEUTRAL, NULL);
     }
-    return Char_SetClip(gpCrAPState->pShown->pChar, 1, 0, NULL);
+    return Char_SetClip(gpCrAPState->pShown->pChar, 1, SKAEMOTION_NEUTRAL, NULL);
 }
 
 // Turn the golfer by fTurn radians: fTargetFacing is where he should face, fFacing where he faces;
@@ -1551,17 +1551,17 @@ void FE_SetOffscreenBufferRender(u8 bOn) {
 // (FE_QueueCrAPAnim, FE_SetDelayTextureSwap), unless a queued animation is still waiting to start,
 // whose name it then takes; the queued camera shot is dropped either way.
 void FE_SetCrAPCameraIdleState(int nState) {
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     if (nState != gpCrAPState->nCamIdleState) {
         pClip = FE_CrapGetIdleAnim();
         if (pClip != NULL) {
             if (gpCrAPState->nQueuedState != 1 && gpCrAPState->nQueuedState != 0) {
-                FE_QueueCrAPAnim(pClip->name, NULL, 0, 0);
+                FE_QueueCrAPAnim(pClip->szName, NULL, 0, 0);
                 FE_SetDelayTextureSwap(0, 0.0f);
                 gpCrAPState->nUnlockState = 2;
             } else {
-                strncpy(gpCrAPState->szQueuedAnim, pClip->name, sizeof(gpCrAPState->szQueuedAnim));
+                strncpy(gpCrAPState->szQueuedAnim, pClip->szName, sizeof(gpCrAPState->szQueuedAnim));
                 gpCrAPState->nUnlockState = 2;
             }
         }
@@ -1588,7 +1588,7 @@ int FE_IsGolferReady(void) {
 // Play animation szAnim on the golfer shown and switch the CrAP camera to shot szShot, both blended in
 // when bBlend (else cut). The camera takes the club (render state 1) or ball (2) screen's shot kind 3
 // or 4, else the idle state's (nCamIdleState) with the zoom (bZoom). Golfer 29, the female created
-// golfer, falls back to the 'f' version of an animation he lacks. A clip with pBlendClip set plays
+// golfer, falls back to the 'f' version of an animation he lacks. A clip with pSwingProfile set plays
 // with the profile's handedness (choices.bLeftHanded; a right-hander is turned round to PI for a
 // left-handed profile), any other right-handed. Returns 1 when the animation started (its name is kept
 // in szCurAnim); 0 when asset animations are off (FE_CrAP_GetTriggerAnims: the camera does not switch
@@ -1596,7 +1596,7 @@ int FE_IsGolferReady(void) {
 u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
     char szName[0x20];
     View* pView;
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     if (!FE_CrAP_GetTriggerAnims()) {
@@ -1621,7 +1621,7 @@ u8 FE_vTriggerCrAPAnimAndCamera(char* szAnim, char* szShot, u8 bBlend) {
         if (pClip == NULL) {
             return 0;
         }
-        if (pClip->pBlendClip != NULL) {
+        if (pClip->pSwingProfile != NULL) {
             if (!Character_IsLeftHanded(gpCrAPState->pShown->pChar)
                 && FE_GetCurrentProfile()->choices.bLeftHanded
                 != 0) {
@@ -1786,10 +1786,10 @@ int FE_GetCrapRenderState(void) {
 // its start; the golfer keeps his club (nClub, FE_SetCrapClub). FE_CrAP_TurnOnAsset uses it when a
 // club asset goes on while the clubs are shown.
 void FE_RestartClubIdleAnim(void) {
-    Clip* pClip;
+    TSkeletonAnimation* pClip;
 
     Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
-    pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, 0, NULL);
+    pClip = Char_SetClip(gpCrAPState->pShown->pChar, 8, SKAEMOTION_NEUTRAL, NULL);
     if (pClip != NULL) {
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 0, 0.5f);
     }

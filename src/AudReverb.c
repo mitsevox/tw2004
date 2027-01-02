@@ -83,18 +83,18 @@ u8 Rvb_InitModule(void) {
     return 1;
 }
 
-// The reverb's step in Ses_Init: picks the session's effect. Subsession 0 is the front end, or play
-// before a hole is loaded, and gets the short reverb. On a hole nSession is the course + 1: the
-// third hole of course 7 (the target games) gets the long reverb, every other hole the echo.
+// The reverb's step in Ses_Init: picks the session's effect. The front end, and a round before
+// its first hole is loaded, get the short reverb. The third hole of course 7 (the target games) gets
+// the long reverb, every other hole the echo.
 // Always 1.
 u8 Rvb_InitSession(u8 nSession, u8 nSubsession) {
     s8 nHole;
     s8 nMode;
 
     nHole = Game_GetCurHoleNum();
-    if (nSubsession == 0) {
+    if (nSubsession == AUD_SUBSESSION_ALL) {
         nMode = RVB_MODE_REVERB_SHORT;
-    } else if (nSession == 8 && nHole == 2) {
+    } else if (nSession == AUD_SESSION_COURSE(7) && nHole == 2) {
         nMode = RVB_MODE_REVERB_LONG;
     } else {
         nMode = RVB_MODE_DELAY;
