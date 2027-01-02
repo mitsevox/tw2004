@@ -1354,7 +1354,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 15: nItem = 52; break;
                 }
                 break;
-            case 18:
+            case COURSE_WALLABY_CREEK:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 5: nItem = 53; break;
                 case 8: nItem = 54; break;
