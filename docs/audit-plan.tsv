@@ -163,7 +163,7 @@ order	area	file	task	scope	state
 162	Game modes	GameMode26.c	pass	the whole file	done
 163	Game modes	GameModeDriver_PGATour.c	chunk 1/2	GameModeDriverPGATour_Init .. GameModeDriverPGATour_GoToPlayoff	done
 164	Game modes	GameModeDriver_PGATour.c	chunk 2/2	GM_PgaTourMode_GetNEvents .. GameModeDriverPGATour_GetUsersCurrentEventID	done
-165	Game modes	GameModeDriver_PGATour.c	whole-file review	the whole file	open
+165	Game modes	GameModeDriver_PGATour.c	whole-file review	the whole file	done
 166	Game modes	GameMode11.c	chunk 1/2	Lessons_Init .. Lessons_Update	done
 167	Game modes	GameMode11.c	chunk 2/2	Lessons_AllowFlightCamera .. Lessons_StartLine	done
 168	Game modes	GameMode11.c	whole-file review	the whole file	done
