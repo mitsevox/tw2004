@@ -1074,7 +1074,7 @@ config.libs = [
             Object(Matching, "AnimStream.c"),
             Object(Matching, "TerrainGround.c"),
             Object(Matching, "SkinPart.c"),
-            Object(Matching, "HoleScore.c"),
+            Object(Matching, "AnalysisUtilities.c"),
             Object(Matching, "CaddieTips.c"),
             Object(Matching, "Calendar.c"),
             Object(Matching, "CourseInfo.c"),

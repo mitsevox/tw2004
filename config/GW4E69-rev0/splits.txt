@@ -1070,7 +1070,7 @@ SkinPart.c:
 	.sdata      start:0x80281538 end:0x80281548
 	.sbss       start:0x80282238 end:0x80282240
 
-HoleScore.c:
+AnalysisUtilities.c:
 	.text       start:0x800CF158 end:0x800D1698
 	.sbss       start:0x80282240 end:0x80282248
 	.sdata2     start:0x80284478 end:0x802844C8

@@ -147,9 +147,9 @@ order	area	file	task	scope	state
 144	Characters	char.c	chunk 5/5	Character_SetClubsAndClothes .. MtaLib_SwapAndLink	open
 145	Characters	char.c	whole-file review	the whole file	open
 146	The round	SpudUI.c	pass	the whole file	done
-147	The round	HoleScore.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	open
-148	The round	HoleScore.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_Vec3Sub	open
-149	The round	HoleScore.c	whole-file review	the whole file	open
+147	The round	AnalysisUtilities.c	chunk 1/2	GameAnalysis_IsPuttForLead .. GameAnalysis_GetPuttBreakAngle	done
+148	The round	AnalysisUtilities.c	chunk 2/2	GameAnalysis_IsPuttFor .. GameAnalysis_GetSidehillLie	open
+149	The round	AnalysisUtilities.c	whole-file review	the whole file	open
 150	The round	GameHoleContests.c	pass	the whole file	done
 151	The round	GameMessages.c	pass	the whole file	done
 152	The round	GameRound.c	chunk 1/2	GM_Vec4Sub .. GM_UserHasEagledHole	open
