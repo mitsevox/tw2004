@@ -3,7 +3,7 @@
 #ifndef PHYSICS_H
 #define PHYSICS_H
 
-// PhysicsBall_t->lie. A ball out of play in water gets LIE_OUT_OF_BOUNDS_e too (Physics_OutOfBounds).
+// PhysicsBall_t.lie. A ball out of play in water gets LIE_OUT_OF_BOUNDS_e too (Physics_OutOfBounds).
 typedef enum Lie_t {
     LIE_TEE_e = 0,
     LIE_FAIRWAY_e = 1,
@@ -26,7 +26,7 @@ typedef enum Lie_t {
     LIE_MAX_e = 18
 } Lie_t;
 
-// PhysicsBall_t->state. PHYSICS_BALLSTATE_BallOutOfBounds_e is also where water leaves the ball.
+// PhysicsBall_t.state. PHYSICS_BALLSTATE_BallOutOfBounds_e is also where water leaves the ball.
 typedef enum physicsBallState_t {
     PHYSICS_BALLSTATE_BallDead_e = 0,
     PHYSICS_BALLSTATE_BallWaiting_e = 1,

@@ -503,7 +503,7 @@ The fixes that come up most often. Each points to its full entry below.
   the permuter as `i & 0xFFFFFFFFu`).
 - **[verified] GetHonors shape (all four match modes):** one variable for "best" and "other",
   the pin read as `pCourse->pin[nHole].x` (not through a pointer), and the ball through the
-  Player (`*(f32*)(PLAYER(i)->ball + 8)`), not a Ball* cast. GameModeMatch GetHonors 85 -> 100%.
+  Player (`*(f32*)(PLAYER(i)->ball + 8)`), not a PhysicsBall_t* cast. GameModeMatch GetHonors 85 -> 100%.
 - **[verified] Take a pointer to the array element before the first store when a loop both reads fields
   and calls with the element.** UIStudio fn_80168B80: `pScreen = &p->pScreens[i]; bOut = 0; ...`,
   41.5 -> 100. UISScreen fn_8016C5C4 (77 -> 100). The opposite also happens (Emotion_ResetSuspenseMeter wants
@@ -560,10 +560,10 @@ The fixes that come up most often. Each points to its full entry below.
   could not match in any statement order; as `u64 uC48` GameMode8 `SpeedGolf_TradeEventPoints` went 93.3% ->
   99.2%, then exact with statement order.
 - **[verified] Taking a field's address on a cast pointer reuses the base register.**
-  `((Ball*)gPlayers[n].ball)->vPrev` gives `addi r4, r3, 0x10` where the original computes it
+  `((PhysicsBall_t*)gPlayers[n].ball)->lastLocation` gives `addi r4, r3, 0x10` where the original computes it
   afresh from `(f32*)(gPlayers[n].ball + 0x10)` (Swing `STATEFUNC_PreShotUpdate`, 96.14 -> 96.01).
-- **[verified] The ball position is read as bytes of the Player, not through a `Ball*`.**
-  `*(f32*)(gPlayers[n].ball + 0)` / `+ 8` matches; `((Ball*)gPlayers[n].ball)->vPos[0]` and
+- **[verified] The ball position is read as bytes of the Player, not through a `PhysicsBall_t*`.**
+  `*(f32*)(gPlayers[n].ball + 0)` / `+ 8` matches; `((PhysicsBall_t*)gPlayers[n].ball)->location[0]` and
   `((f32*)gPlayers[n].ball)[0]` add an `addi r3, r3, 0xa90` pointer temp (GameMode8
   `SpeedGolf_OnBallAtRest`, 99.66%). Same rule as the GetHonors shape above, for `gPlayers[n]`. It is the
   one sanctioned raw offset until `Player.ball` gets a real type that matches.
@@ -682,7 +682,7 @@ The fixes that come up most often. Each points to its full entry below.
   `fn_800EDE7C`, GameMode24 `fn_800F0518`, GameMode5 `PlayNow_RegisterStreamClients` all went exact once it was
   dropped. Check each extra argument m2c shows against the callee's definition.
 - **[verified] An unexplained `mr r3, r4` before the first call** means an unused first
-  parameter: the function takes something in r3 it never reads (`Physics_GetFeetAngle_RightLeft(Ball*, f32, f32*)`).
+  parameter: the function takes something in r3 it never reads (`Physics_GetFeetAngle_RightLeft(PhysicsBall_t*, f32, f32*)`).
 - **[verified] 64-bit arguments skip r4.** `fn(handle, 0, k)` sites where the original sets r5 and
   r6 but never r4 are `fn(handle, (unsigned long long)k)`: a 64-bit integer goes in an aligned
   register pair (r5:r6). The animation-event lookups (`Character_GetTagTime`, `Character_IsTagValid`,
@@ -832,7 +832,7 @@ The fixes that come up most often. Each points to its full entry below.
   tests all branching to a single shared return, the source was `if (a || b || c || d) return 2;`.
 - **[verified] The same rule from the other side: `bge skip; b end` at the last test.** Two early
   returns that became one `bne; b` are one `||` test:
-  `if (pBall->bHoled || pBall->nState == 2) return;`. Three early returns written as separate
+  `if (pBall->bHoled || pBall->state == 2) return;`. Three early returns written as separate
   `if (...) return;` lines gave `beq end; beq end; blt end`. The original had
   `beq end; beq end; bge body; b end` - the last term of an or-chain gets the inverted branch
   over an unconditional one. `if (a || b || c) return;` matched (`EXPERT_ClubUp`,

@@ -366,7 +366,8 @@ s32 gRoughSetting = ROUGH_LENGTH_MEDIUM;  // a ROUGH_LENGTHS_e
 
 // Per player: where a ball out of play can be dropped (GoTerrainCollision.c, GameMode8.c). The last spot
 // Ter_CheckForDropLocation calls a preferred lie, and the last it calls acceptable (Physics_Simulate,
-// every step); a shot, a drop and a new ball set both to the ball's own position.
+// every step). A shot and a drop set both to the ball's own position, a new ball to the point its tee is
+// put at (Physics_InitBall).
 f32 gBallPreferredLieSpot[4][4];
 f32 gBallDropSpot[4][4];
 
@@ -390,9 +391,8 @@ static u8   Physics_GetShotTableAndSurfaceID(int whichShot, int whichClub, u8 ge
 static f32  Physics_GetFeetAngle_RightLeft(PhysicsBall_t* pBall, f32 shotAngle, f32* surfaceNormal);
 static f32  Physics_GetFeetAngle_ForwardBackward(PhysicsBall_t* pBall, f32 shotAngle, f32* surfaceNormal);
 static u8   Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, int stanceID,
-                                f32 shotPowerPercent,
-                                f32 shotAngle, f32* clubFaceDirection, f32* strokeDirection,
-                                f32* linearVelocity, f32* angularVelocity);
+                                f32 shotPowerPercent, f32 shotAngle, f32* clubFaceDirection,
+                                f32* strokeDirection, f32* linearVelocity, f32* angularVelocity);
 static void Physics_BallFlying(PhysicsBall_t* pBall, f32 deltaTime);
 static void Physics_BallRollingandSlipping(PhysicsBall_t* pBall, f32 deltaTime);
 static f32  Physics_HandleCollision(PhysicsBall_t* pBall, f32* surfaceNormal, TGD_MaterialInfo* pSurfaceInfo);
@@ -437,24 +437,24 @@ static inline f32 Physics_Clamp(f32 fValue, f32 fMin, f32 fMax) {
 // The events for what a ball hit. A player's ball fires one for part of a tree, then the one for the
 // flagstick, an object or the ground; a look-ahead ball (Player.estimatedBall) fires
 // kEventID_EstimatedBallFirstBounce for its player on its first hit.
-#define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                     \
-    if ((pBall)->playerID >= 0) {                                                                       \
-        if ((pSurface)->flags & MATERIAL_TREE) {                                                       \
-            EVENT_Trigger((pBall)->playerID, kEventID_CollisionTree, (pBall), !gbSimulating);           \
-        }                                                                                              \
-        if (MaterialTypes_getMaterialID(pSurface) == SURFACE_FLAGSTICK) {                              \
-            EVENT_Trigger((pBall)->playerID, kEventID_CollisionPin, (pBall), !gbSimulating);            \
-        } else if (pObj) {                                                                             \
-            EVENT_Trigger((pBall)->playerID, kEventID_CollisionObject, (pBall), !gbSimulating);         \
-        } else {                                                                                       \
-            EVENT_Trigger((pBall)->playerID, kEventID_Collision, (pBall), !gbSimulating);               \
-        }                                                                                              \
-    } else if ((pBall)->collideCount == 0) {                                                          \
-        int nOwner;                                                                                    \
-        for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                        \
-            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                      \
-        }                                                                                              \
-        EVENT_Trigger(nOwner, kEventID_EstimatedBallFirstBounce, (pBall), 1);                          \
+#define BALL_LANDING_EVENTS(pBall, pSurface, pObj)                                                       \
+    if ((pBall)->playerID >= 0) {                                                                        \
+        if ((pSurface)->flags & MATERIAL_TREE) {                                                         \
+            EVENT_Trigger((pBall)->playerID, kEventID_CollisionTree, (pBall), !gbSimulating);            \
+        }                                                                                                \
+        if (MaterialTypes_getMaterialID(pSurface) == SURFACE_FLAGSTICK) {                                \
+            EVENT_Trigger((pBall)->playerID, kEventID_CollisionPin, (pBall), !gbSimulating);             \
+        } else if (pObj) {                                                                               \
+            EVENT_Trigger((pBall)->playerID, kEventID_CollisionObject, (pBall), !gbSimulating);          \
+        } else {                                                                                         \
+            EVENT_Trigger((pBall)->playerID, kEventID_Collision, (pBall), !gbSimulating);                \
+        }                                                                                                \
+    } else if ((pBall)->collideCount == 0) {                                                             \
+        int nOwner;                                                                                      \
+        for (nOwner = 0; nOwner < NUM_PLAYER_SLOTS; nOwner++) {                                          \
+            if ((pBall) == &PLAYER(nOwner)->estimatedBall) break;                                        \
+        }                                                                                                \
+        EVENT_Trigger(nOwner, kEventID_EstimatedBallFirstBounce, (pBall), 1);                            \
     }
 
 // The ball drops in: puts it in the cup, 3 in below the pin, and stops it.
@@ -741,9 +741,8 @@ static inline void Physics_CalcClubImpact(int clubID, int shotTypeID, f32* clubI
 // - The lie sets how much of the speed and spin is left. Clubs further down the bag lose less speed to
 //   it, and a chip from rough a tenth more.
 static u8 Physics_GetShotData(PhysicsBall_t* pBall, int clubID, int shotTypeID, int stanceID,
-                              f32 shotPowerPercent,
-                              f32 shotAngle, f32* clubFaceDirection, f32* strokeDirection,
-                              f32* linearVelocity, f32* angularVelocity) {
+                              f32 shotPowerPercent, f32 shotAngle, f32* clubFaceDirection,
+                              f32* strokeDirection, f32* linearVelocity, f32* angularVelocity) {
     f32          surfaceNormal[4];
     f32          ClubStroke[4];
     f32          ClubFace[4];
@@ -2494,9 +2493,10 @@ u8 Physics_SetBallPosition(PhysicsBall_t* pBall, f32* where) {
 }
 
 // Puts a player's ball on a tee (1 in up) at a point: at rest, on SURFACE_TEE, its collision counts at 0. The
-// last shot's start, spin input and sand landing stay until the next strike (Physics_ShotImpact).
-// lastLocation and the spots where players 0 to 3 may drop their ball are the point itself. Returns 1 with no
-// hole loaded (the ball left at the point, lastLocation and the spots not set); otherwise 0.
+// last shot's start stays until the next shot is set up (Physics_InitShotData), its spin input and sand
+// landing until the strike (Physics_ShotImpact). lastLocation and the spots where players 0 to 3 may drop
+// their ball are the point itself. Returns 1 with no hole loaded (the ball left at the point, lastLocation
+// and the spots not set); otherwise 0.
 u8 Physics_InitBall(PhysicsBall_t* pBall, f32* initialPosition, int playerID) {
     f32 groundHeight;
     LLMath_CopyVec(initialPosition, pBall->location);

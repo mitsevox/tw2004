@@ -31,8 +31,8 @@ GameAudioCourseSound gGameAudioCourseSounds[9] = {
     { COURSE_WALLABY_CREEK, 18, 2 },
 };
 
-// The sound of the club hitting the ball: its variation set by Player.club, its variation by
-// PhysicsBall_t.lie.
+// The sound of the club hitting the ball: its variation set by the club, its variation by
+// the ball's lie.
 const u8 gClubHitSoundSets[CLUB_MAX_e] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3,
 };
@@ -96,7 +96,8 @@ u8 gbScoreCardSoundOff;                 // Gaud_OnScoreCard has switched the sou
 u8 gbHoleSoundOver;                     // the hole is over: the ambience is not started again
 u8 gbRepickStream;                      // Gaud_Monitor is to pick what streams again
 u8 gbGameSoundPaused;
-u8 gbFirstFrameDue;                     // the next Gaud_Monitor is the front end's or the hole's first
+u8 gbFirstFrameDue;                     // the next Gaud_Monitor runs FirstFrameInit: set at start-up, and as
+                                        // the front end or a hole is set up
 u8 gbMonitorRunning;                    // FirstFrameInit has run since the last Gaud_ExitFE or ExitHole
 u8 gbSoundOptionsApplied;               // the volume options were handed over once
 
@@ -120,10 +121,10 @@ static void Gaud_InitRainSound(f32 intensity);
 static void Gaud_ExitRainSound(void);
 static u8   Gaud_GetAmbientStmStatus(void);
 
-// The first frame of a hole or of the front end (Gaud_Monitor). On a hole it starts the course's sounds:
-// the crowd's idle murmur (crowd reaction 0), the wind and the trees by the wind option, the rain
-// when it rains, and the flag at the pin, flapping by the wind option too. Then it lets Gaud_Monitor do
-// the rest of its work.
+// The first frame of the start-up screens, of the front end or of a hole (Gaud_Monitor). On a hole it
+// starts the course's sounds: the crowd's idle murmur (crowd reaction 0), the wind and the trees by the wind
+// option, the rain when it rains, and the flag at the pin, flapping by the wind option too. Then it lets
+// Gaud_Monitor do the rest of its work.
 static void FirstFrameInit(void) {
     u8 windlevel;
 
@@ -498,9 +499,9 @@ void Gaud_Cycle(void) {
     }
 }
 
-// Once a frame from the main loop, in the front end too: FirstFrameInit on the first; then picks what
-// streams again when asked (after a pause), and updates the crowd's build-up, the music's volume under
-// commentary and the streams.
+// Once a frame from the main loop, in the start-up screens and the front end too: FirstFrameInit on the
+// first; then picks what streams again when asked (after a pause), and updates the crowd's build-up, the
+// music's volume under commentary and the streams.
 void Gaud_Monitor(void) {
     if (gbFirstFrameDue) {
         gbFirstFrameDue = 0;
@@ -1107,7 +1108,7 @@ void Gaud_CameraShake(u8 playerID, u8 filter) {
     }
 }
 
-// The UI's text-fall sound (UI command 160): the camera-shake sound, on view 0's effects pair.
+// The UI's text-fall sound (message 160): the camera-shake sound, on view 0's effects pair.
 void Gaud_TextFall(void) {
     u8 emidL;
     u8 emidR;
@@ -1491,7 +1492,7 @@ void Gaud_ExitCrowdReactionSound(void) {
     }
 }
 
-// The UI asks for a quick cheer (UI commands 114 and 158): crowd reaction 2 at once, in a mode with a crowd.
+// The UI asks for a quick cheer (messages 114 and 158): crowd reaction 2 at once, in a mode with a crowd.
 // It is never held back, and the crowd's build-ups go on.
 void Gaud_FireQuickCheer(void) {
     if (gbCrowdInMode) {
@@ -1622,7 +1623,7 @@ void Gaud_Pause(u8 on) {
     }
 }
 
-// Plays one of the in-game UI's sounds: step sndID of the UI sound emitter's track 0. UI command 106 passes
+// Plays one of the in-game UI's sounds: step sndID of the UI sound emitter's track 0. Message 106 passes
 // nUnused as it gets it.
 void Gaud_PlayGameUISound(u8 nUnused, int sndID) {
     Aud_EmiSetTrackStep(gUISoundEmitter, 0, sndID, AUD_STEP_ALWAYS);
