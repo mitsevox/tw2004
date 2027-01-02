@@ -33,57 +33,107 @@ typedef enum GbaLinkState {
                                     // leaves it, and GBALINK_START follows
 } GbaLinkState;
 
-// The link's context block (0x20 bytes): the GameCube sends its own and reads the GBA's back in
-// 4-byte parts (GbaOpen, "GbaOpen"; GbaReadContext, "GbaReadContext").
+// What a port's link does at the next poll (GbaChannel.nStep, run by Gba_StepPorts).
+typedef enum GbaStep {
+    GBASTEP_UNLINKED = 0,           // waits for a GBA to answer
+    GBASTEP_OPEN = 1,               // a GBA answered: resets it, shakes hands and opens the link
+    GBASTEP_LINKED = 2,             // reads the GBA's pad and runs the request it is given
+    GBASTEP_SET_PORT = 3,           // sends the GBA the context made for it
+    GBASTEP_CONTEXT_DIFFERS = 4     // the GBA's context is not ours: tells it so and unlinks
+} GbaStep;
+
+// The commands the GameCube sends and the GBA's replies. Each is one word: the command in the top byte
+// (GBA_COMMAND) and a 24-bit value (GBA_VALUE_MASK), such as an amount of cash, below it. The requests
+// are also what Gba_StepPorts is told to run on a linked port.
+typedef enum GbaCommand {
+    GBA_REQUEST_NONE = 0,               // for Gba_StepPorts: no request after the pad and the positions
+    FROMGC_REQUEST_PADDATA = 0x10,      // a linked port's first command at each step
+    FROMGBA_PADDATA = 0x20,
+    FROMGC_SETPORT = 0x30,              // the eight words of a new context follow
+    FROMGC_CONTEXT_DIFFER = 0x50,
+    FROMGC_REQUEST_CONTEXT = 0x60,      // answered with the eight words of the GBA's context
+    FROMGC_REQUEST_CASHDATA = 0x70,     // the cash the GBA holds
+    FROMGBA_CASHDATA = 0x80,
+    FROMGC_REQUEST_SAVE_CASH = 0x71,
+    FROMGBA_CASH_SAVED = 0x81,
+    FROMGC_REQUEST_CASHXFER = 0x90,     // cash from the GBA to the GameCube
+    FROMGBA_CASHXFER_CONFIRM = 0xA0,
+    FROMGC_REQUEST_STATS = 0xB0,        // plus the stat (GbaStat): the GameCube's value for the GBA's
+    FROMGBA_STAT_TRANSFER = 0xC0,       // plus the stat
+    FROMGC_REQUEST_CASH2GBA = 0xD0,     // cash from the GameCube to the GBA; never sent
+    FROMGBA_CASH2GBA_CONFIRM = 0xE0,
+    FROMGC_REQUEST_UNLOCKMASK = 0xD1,   // never sent
+    FROMGBA_UNLOCKMASK = 0xD2,
+    FROMGC_REQUEST_SAVE_STAT = 0xD3,
+    FROMGBA_STAT_SAVED = 0xD4
+} GbaCommand;
+#define GBA_COMMAND(nCmd)   ((u32)(nCmd) << 24)
+#define GBA_VALUE_MASK      0xFFFFFF
+
+// The stats the link swaps, one FROMGC_REQUEST_STATS each.
+typedef enum GbaStat {
+    GBASTAT_BEST_ROUND = 0,
+    GBASTAT_HOLES_IN_ONE = 1,
+    GBASTAT_LONGEST_DRIVE = 2,
+    GBASTAT_LONGEST_PUTT = 3,
+    GBA_NUM_STATS = 4
+} GbaStat;
+
+// The code a GBA may offer in the handshake instead of the disc's game code: the letters BTWE.
+#define GBA_HANDSHAKE_BTWE  0x42545745
+
+// The link's context block: GbaOpen makes one for a GBA that has none, and later opens the link only to
+// a GBA that shows the same one.
 typedef struct GbaContext {
-    u8   bLinkOpen;             // 0x00  in the GBA's: 0 before the link is opened
+    u8   bSkipOpen;             // 0x00  set in the GBA's: GbaOpen leaves it alone
     u8   nChan;                 // 0x01  the port
     u8   nEcho1;                // 0x02  } the GBA's values, sent back to it unchanged
     u8   bHasContext;           // 0x03  1 once a context is made; 0 in the GBA's: none yet
     u32  uStart;                // 0x04  the tick the link code started at (gGbaInitTick)
-    u32  uTick;                 // 0x08  the tick the context was made at
+    u32  uTick;                 // 0x08  a tick, renewed each time the link is opened (GbaOpen)
     s32  nEcho2;                // 0x0C  }
     u8   unk10[0x20 - 0x10];
 } GbaContext;
+LAYOUT_ASSERT(GbaContext, 0x20);
 
-// One port's link state (gGbaChannels[4], 0x78 bytes each).
+// One port's link state.
 typedef struct GbaChannel {
-    s32  nStep;                 // 0x00  the port's link step (Gba_StepPorts): 0 wait for a GBA,
-                                //       1 handshake and open, 2 linked, 3 send our context, 4 the
-                                //       contexts differ; back to 0 when a command fails
-    u8   uStatus;               // 0x04  the GBA library's status byte for the port (every
-                                //       GBAGetStatus / GBARead / GBAWrite / GBAReset writes it)
+    s32  nStep;                 // 0x00  GbaStep
+    u8   uStatus;               // 0x04  the GBA's status byte (GBA_JSTAT_ bits), from the library's
+                                //       last call on the port
     u8   unk5[0x8 - 0x5];
     GbaContext sent;            // 0x08  the GameCube's context
     GbaContext got;             // 0x28  the GBA's, as read
-    u32  uContextTick;          // 0x48  the tick of the context in use
-    s32  nHandshakeCode;        // 0x4C  the word the GBA answers the handshake with
+    u32  uContextTick;          // 0x48  the tick last agreed with the GBA: a new context's, or
+                                //       one it echoed
+    s32  nHandshakeCode;        // 0x4C  the word the GBA offers in the handshake
     s32  nUnread;               // 0x50  only cleared
-    u32  uKey;                  // 0x54  0x40 + port, two port bits and their check byte (Gba_CalcCheckByte)
+    u32  uPosition;             // 0x54  the port's position word: 0x40 + the port, x, y and their
+                                //       check byte (Gba_InitChannels)
     u32  uPadWord;              // 0x58  from the GBA: four d-pad bits (20-23) and a check byte
-    u32  uProbe;                // 0x5C  what SIProbe finds on the port (0x40000 SI_GBA: a GBA; 8 or
-                                //       0x40: an SI error); 0x40 at start
+    u32  uProbe;                // 0x5C  what SIProbe last found on the port (SI_GBA: a GBA)
     u8   unk60[0x64 - 0x60];
-    s32  bNewPadWord;           // 0x64  set when uPadWord is new
-    u32  uGbaCash;              // 0x68  the cash the GBA holds (GbaCommunication, "FROMGBA_CASHDATA")
-    s32  nCashToMove;           // 0x6C  cash to move between GBA and GameCube (GbaCommunication)
-    s32  nGbaStat;              // 0x70  the GBA's answer to a stats request (GbaCommunication)
-    s32  nUnlockMask;           // 0x74  the GBA's unlock mask (GbaCommunication,
-                                //       "FROMGBA_UNLOCKMASK"); nothing reads it
+    s32  bNewPadWord;           // 0x64  uPadWord is new
+    u32  nGbaCash;              // 0x68  the cash the GBA holds
+    s32  nCashToMove;           // 0x6C  the cash to move between the GBA and the profile
+    s32  nGbaStat;              // 0x70  the GBA's value of the stat last swapped
+    s32  uUnreadUnlockMask;     // 0x74  the GBA's unlock mask (never asked for)
 } GbaChannel;
 LAYOUT_ASSERT(GbaChannel, 0x78);
 
 extern GbaChannel gGbaChannels[GBA_NUM_CHANNELS];
-extern DVDDiskID* gGbaDiscID;  // the disc's ID: its game code goes to the GBA in the handshake
+extern DVDDiskID* gpGbaDiscID;  // the disc's ID: its game code goes to the GBA in the handshake
 extern u32 gGbaInitTick;        // the tick the link code started at (Gba_Init)
 extern PADStatus gGbaPads[GBA_NUM_CHANNELS];   // the pads as Gba_ReadPads reads them
 extern const u32 gGbaPadResetBits[GBA_NUM_CHANNELS];   // each port's PADReset bit (PAD_CHANn_BIT)
 
-// A GBA command waits 100 ms for the GBA.
-#define GBA_TIMEOUT_TICKS (OS_TICKS_PER_MS * 100)
+// How long a command waits for the GBA, and how long a poll waits for a port to show a GBA or for a
+// GBA to answer.
+#define GBA_TIMEOUT_TICKS           (OS_TICKS_PER_MS * 100)
+#define GBA_ANSWER_TIMEOUT_TICKS    (OS_TICKS_PER_MS * 800)
 extern s32 gGbaPortInUse;        // the port being worked on (-1: none, Gba_ClearPortInUse)
-extern u32 gGbaSearchDelayFrames;        // frames left before the link is first polled (Gba_UpdateLinkState)
-extern u32 gGbaSearchStartTick;        // OSGetTick() at link state 0; state 1 gives up 4 s after it
+extern u32 gGbaSearchDelayFrames;       // frames left before the link is first polled (Gba_UpdateLinkState)
+extern u32 gGbaSearchStartTick;         // OSGetTick() at GBALINK_START; the search gives up 4 s after it
 
 // The link's setup, poll and state (gomainloop.c runs them) and the menus' getters and setters
 // (FE_MessageTable.c's GM_vGba* handlers).
@@ -92,12 +142,13 @@ void Gba_PollLink(void);                // read the pads and step the ports; the
 void Gba_SetState(s32 v);               // set the link state (GbaLinkState)
 s32  Gba_GetState(void);
 void Gba_UpdateLinkState(void);         // run the link state, once a frame
-void Gba_StepPorts(s32 nCmd, s32 nArg); // move each port's link on one step, a linked one running nCmd
+void Gba_StepPorts(s32 nCmd, s32 nStat);    // move each port's link on one step, a linked one
+                                        // running request nCmd (GbaCommand, GbaStat)
 void Gba_MarkUnlocksGranted(void);      // set gGbaUnlocksGranted (nothing reads it)
 void Gba_UnlockProfileRewards(void);    // the link's unlocks in the current profile
 s32  Gba_GetCashToMove(void);           // } nCashToMove of the port in use
 void Gba_SetCashToMove(s32 n);          // }
-s32  Gba_GetCashOnGba(void);            // uGbaCash of the port in use
+s32  Gba_GetCashOnGba(void);            // nGbaCash of the port in use
 s32  Gba_GetGbaStat(void);              // nGbaStat of the port in use
 s32  Gba_IsReadPending(void);           // } gGbaReadPending: only ever 0
 void Gba_SetReadPending(s32 v);         // }

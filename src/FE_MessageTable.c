@@ -5426,7 +5426,7 @@ static void GM_vGbaStartLink(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 593: link state 6: Gba_UpdateLinkState then takes the amount message 624 set
-// (Gba_GetCashToMove, request 0x90) from the Game Boy Advance into the current profile, has the GBA
+// (Gba_GetCashToMove) from the Game Boy Advance into the current profile, has the GBA
 // save its cash and goes to state 7.
 static void GM_vGbaTakeCash(MsgArg* pArgs, MsgArg* pResult) {
     Gba_SetState(GBALINK_TAKE_CASH);
@@ -5509,8 +5509,8 @@ static void GM_vGbaGetLinkState(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 623: reads what the Game Boy Advance holds into the words pArgs[0..4] point at:
-// its cash (request 0x70, GbaChannel.uGbaCash), then its four stats (requests 0xB0 with 0..3: the
-// best round, holes in one, longest drive, longest putt; GbaChannel.nGbaStat). It stops once a
+// its cash (GbaChannel.nGbaCash), then its four stats in GbaStat's order (GbaChannel.nGbaStat), each
+// sent the current profile's value in exchange. It stops once a
 // command fails (link state 18) or no link state is set (-1). Then gbacable.c's gGbaReadPending is
 // cleared, and if gGbaUndoTransfer is set a link state of 7 becomes 12 (send the cash back) and 9
 // becomes 13 (copy the stats into the profile) and gGbaUndoTransfer is cleared; nothing in this
@@ -5519,11 +5519,11 @@ static void GM_vGbaReadCashAndStats(MsgArg* pArgs, MsgArg* pResult) {
     u32 i;
 
     if (Gba_GetState() != GBALINK_FAILED && Gba_GetState() != GBALINK_NOT_STARTED) {
-        Gba_StepPorts(0x70, 0);
+        Gba_StepPorts(FROMGC_REQUEST_CASHDATA, 0);
         if (Gba_GetState() != GBALINK_FAILED && Gba_GetState() != GBALINK_NOT_STARTED) {
             *(s32*)pArgs[0].p = Gba_GetCashOnGba();
-            for (i = 0; i < 4; i++) {
-                Gba_StepPorts(0xB0, i);
+            for (i = 0; i < GBA_NUM_STATS; i++) {
+                Gba_StepPorts(FROMGC_REQUEST_STATS, i);
                 if (Gba_GetState() == GBALINK_FAILED || Gba_GetState() == GBALINK_NOT_STARTED) break;
                 *(s32*)pArgs[1 + i].p = Gba_GetGbaStat();
             }
@@ -5565,7 +5565,7 @@ static void GM_vGbaIsReadPending(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gba_IsReadPending();
 }
 
-// Front-end message 653: the cash the Game Boy Advance holds, as last read (GbaChannel.uGbaCash of
+// Front-end message 653: the cash the Game Boy Advance holds, as last read (GbaChannel.nGbaCash of
 // the port in use).
 static void GM_vGbaGetGbaCash(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Gba_GetCashOnGba();
