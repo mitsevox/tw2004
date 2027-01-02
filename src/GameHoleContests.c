@@ -156,10 +156,6 @@ u8 HoleContest_IsReadyToDecide(void) {
     return bDone;
 }
 
-static f32 HoleContest_OrderConstants(f32 x) {   // fake match: never called, pools 1.0f before -1.0f
-    return x + 1.0f;
-}
-
 // Each hole starts with no results; the round's first hole also draws the contests.
 void HoleContest_InitForHole(void) {
     PlayerNumber_t i;

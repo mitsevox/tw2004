@@ -41,13 +41,6 @@ u8 gbUIFirstMenuDraw = 1;               // cleared on the first menu draw (UI_Cl
 f32 gFELockedGolferShade = 0.25f;
 int gUILoadingBarBankSlot = -1;         // the loading bar's texture-bank slot (-1: none)
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the unsigned conversion constant UIPoly_TintVertex uses first; its body is
-// unknown.
-static f32 fe_movies_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // Copy pSrc to pDst with its colour tinted to gpUIPolyColourMul * (colour + gpUIPolyColourAdd);
 // without bTint the colour is white and only the alpha is tinted.
 static void UIPoly_TintVertex(FEVertex* pSrc, FEVertex* pDst, u8 bTint) {

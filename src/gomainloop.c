@@ -86,11 +86,6 @@ static void GO_RunFrameStartHooks_Empty(void);
 static u8   Weather_IsLastHoleOfSpell(void);
 static void GO_UpdateSunFlareAfterFrame(void);
 
-// fake match: never called, puts 1.0 first among the file's float constants
-static f32 gomainloop_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // How hard it rains: 0.25 to 1 when picked at random, up to 1.5 in the middle of a long spell of
 // changing weather, or the amount a challenge or a replay forces (only meaningful while
 // Weather_IsRaining).

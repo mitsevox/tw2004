@@ -126,12 +126,6 @@ static void* UI_ResLoad(u16 uGroup, u16 uScreen) {
 static void UI_ResUnload(u16 uGroup, u16 uScreen, void* pData) {
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 1.0f / 512.0f UI_DrawInterface uses first; its body is unknown.
-static f32 uiProcessInterface_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // Once a frame (gomainloop's frame loops, nTicks 1), while gbUIRunning: draw the UI
 // (UISDrawObjects) with alpha blending, no depth writes and an alpha test, in the UI's 512 x 448
 // coordinates (RenderView_SetScale) and with word-wrapped text at 0.85 line spacing

@@ -249,10 +249,6 @@ static void DynamicCam_CopyAnimPairData(u8* src, CameraAnimPairs_t* dest, u32 nu
                      numPairs);
 }
 
-static f32 DynamicCam_OrderConstants(f32 x) {   // fake match: never called, pools 1.0f before 0.0f
-    return x + 1.0f;
-}
-
 // Sets up size bytes of shots just loaded in a round: as DynamicCam_ParseCameraViewsFE, but each
 // shot's fMinHeight is kept at least the tuning's fGroundClearance, its fMaxHeight at least
 // fMinHeight, and its fBlur within 0..0.49. When the sequence file is in too (nFilesLoaded is 2),

@@ -141,7 +141,6 @@ f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
 // 1.0f, 2^30, 0.0f, -60000.0f and 3.0f; 1.0f and 3.0f come before their first users
 // below. Its body is unknown, this one only reproduces the order.
 static void char_StrippedFn(void) {
-    sinf(1.0f);
     sinf(1073741824.0f);
     sinf(0.0f);
     sinf(-60000.0f);

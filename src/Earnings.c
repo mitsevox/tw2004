@@ -124,11 +124,6 @@ static void GM_Earnings_CopyGoalResults(void) {
     memcpy(gPayPrizeBreakdowns, gPrizeBreakdowns, sizeof(gPayPrizeBreakdowns));
 }
 
-// fake match: stands in for a function EA's linker stripped; it puts 1.0f first in .sdata2
-static f32 Earnings_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // nMoney rounded to the nearest $25. For a negative amount the cast truncates toward zero, so the
 // result can be $25 higher than the nearest.
 static s32 roundToNearest25(s32 nMoney) {

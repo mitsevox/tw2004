@@ -15,10 +15,6 @@ static void UIText_SetFontShadowOffset(f32 fX, f32 fY);
 static void UIText_SetFontAlignPoint(f32 fX, f32 fY);
 static void UIText_SetFontAngle(f32 fAngle);
 
-static f32 UIText_OrderConstants(f32 fValue) {  // fake match: never called, orders the float constants
-    return fValue + 1.0f;
-}
-
 // Draws a text. Its place goes through the UI's transform, which also scales it, turns it and sets how
 // far apart its characters are. It is word-wrapped from there in the element's box; a side the element
 // does not give is as long as the screen's. Centered text is centered across its box, or about its place

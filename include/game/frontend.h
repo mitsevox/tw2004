@@ -361,4 +361,10 @@ void UI_MarkEntryPictureForFree(int nEntry);
 void UI_FreeMarkedEntryPictures(void);
 void UI_FreeAllEntryPictures(void);
 
+// fake match: never called. Stands in for an unused function of EA's header: every file that
+// includes this one and uses 1.0f has it first among its float constants.
+static f32 FrontEnd_StrippedFn(f32 x) {
+    return x + 1.0f;
+}
+
 #endif

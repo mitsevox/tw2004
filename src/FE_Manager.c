@@ -56,12 +56,6 @@ s32 gStartLockedCourses[6] = {3, 9, 12, 17, 18, 4};
 s32 gStartUnlockedGolfers[16] = {0, 18, 21, 3, 5, 7, 11, 23, 10, 13, 14, 28, 22, 24, 4, 12};
 s32 gStartLockedGolfers[14] = {9, 16, 6, 26, 29, 2, 8, 15, 17, 19, 20, 25, 27, 1};
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 0.0f and 0.05f FE_movieFade uses first; its body is unknown.
-static f32 FE_Manager_StrippedFn(f32 x) {
-    return x + 1.0f;
-}
-
 // Sets the front end's state up once, at start-up (gomainloop GO_vOpenONCE): no player slot loaded or
 // CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
 // start mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and
