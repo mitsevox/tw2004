@@ -351,8 +351,8 @@ u8 GM_CheckForBallOOB(int nPlayer) {
                 GUI_StartPostShotUI(GUI_POST_SHOT_OUT_OF_BOUNDS, 0.0f, nPlayer);
             }
             CameraController_PostEvent(
-                    ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), CAMEVENT_OUT_OF_BOUNDS,
-                                       nPlayer);
+                    ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                    CAMEVENT_OUT_OF_BOUNDS, nPlayer);
             return 1;
         }
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),

@@ -467,7 +467,7 @@ typedef struct GameEffects {
     u8   unk3D[3];
     s32  nRumbleFrames;         // 0x40
     u8   bRumble;               // 0x44  a heartbeat's rumble is on
-    u8   nHeartbeats;           // 0x45  that rumbled in this GameBreaker
+    u8   nHeartbeats;           // 0x45  heartbeats counted in this GameBreaker
     u8   bPaused;               // 0x46
     u8   bPostGBNegLine;        // 0x47  nPostGBNegLine is kept
     u16  nPostGBNegLine;        // 0x48  the commentary line for a scripted GameBreaker that fails

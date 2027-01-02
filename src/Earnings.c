@@ -1802,7 +1802,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         nResult = HighScoreRecords_CheckRecord(RECORD_LONGEST_DRIVE, (s32)fDist, a, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gShotRecordResults[gNumRecordHits] = nResult;
-            gShotRecordKinds[gNumRecordHits] = 1;
+            gShotRecordKinds[gNumRecordHits] = RECORD_LONGEST_DRIVE;
             gNumRecordHits++;
         }
     }
@@ -1850,7 +1850,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         nResult = HighScoreRecords_CheckRecord(RECORD_LONGEST_PUTT, (s32)(3.0f * fDist), a, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gPuttRecordResults[gNumRecordHits] = nResult;
-            gPuttRecordKinds[gNumRecordHits] = 2;
+            gPuttRecordKinds[gNumRecordHits] = RECORD_LONGEST_PUTT;
             gNumRecordHits++;
         }
     }
@@ -1897,7 +1897,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
                                                    szName, nPlayer);
             if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
                 gRoundRecordResults[gNumRecordHits] = nResult;
-                gRoundRecordKinds[gNumRecordHits] = 9;
+                gRoundRecordKinds[gNumRecordHits] = RECORD_LONG_DRIVE;
                 gNumRecordHits++;
             }
         }
@@ -1909,7 +1909,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
                                                    szName, nPlayer);
             if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
                 gRoundRecordResults[gNumRecordHits] = nResult;
-                gRoundRecordKinds[gNumRecordHits] = 8;
+                gRoundRecordKinds[gNumRecordHits] = RECORD_SKILLZONE;
                 gNumRecordHits++;
             }
         }
@@ -1924,7 +1924,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         nResult = HighScoreRecords_CheckRecord(RECORD_LOW_ROUND, nValue, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
-            gRoundRecordKinds[gNumRecordHits] = 0;
+            gRoundRecordKinds[gNumRecordHits] = RECORD_LOW_ROUND;
             gNumRecordHits++;
         }
     }
@@ -1933,7 +1933,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
                                                szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
-            gRoundRecordKinds[gNumRecordHits] = 3;
+            gRoundRecordKinds[gNumRecordHits] = RECORD_GREENS;
             gNumRecordHits++;
         }
     }
@@ -1942,7 +1942,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
                                                bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
-            gRoundRecordKinds[gNumRecordHits] = 5;
+            gRoundRecordKinds[gNumRecordHits] = RECORD_FAIRWAYS;
             gNumRecordHits++;
         }
     }
@@ -1956,7 +1956,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         nResult = HighScoreRecords_CheckRecord(RECORD_BIRDIES, nValue, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
-            gRoundRecordKinds[gNumRecordHits] = 7;
+            gRoundRecordKinds[gNumRecordHits] = RECORD_BIRDIES;
             gNumRecordHits++;
         }
     }
@@ -1970,7 +1970,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         nResult = HighScoreRecords_CheckRecord(RECORD_EAGLES, nEagles, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
-            gRoundRecordKinds[gNumRecordHits] = 6;
+            gRoundRecordKinds[gNumRecordHits] = RECORD_EAGLES;
             gNumRecordHits++;
         }
     }
@@ -1982,7 +1982,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
         nResult = HighScoreRecords_CheckRecord(RECORD_FEWEST_PUTTS, nPutts, bSave, szName, nPlayer);
         if ((bAll && (nResult == 2 || nResult == 4)) || (!bAll && nResult != 0)) {
             gRoundRecordResults[gNumRecordHits] = nResult;
-            gRoundRecordKinds[gNumRecordHits] = 4;
+            gRoundRecordKinds[gNumRecordHits] = RECORD_FEWEST_PUTTS;
             gNumRecordHits++;
         }
     }
@@ -2115,7 +2115,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
 
     nResult = 0;
     if (gpGame->bCustomRound) return 0;
-    if (nKind < 8) {
+    if (nKind < RECORD_SKILLZONE) {
         pLast = &gSession.aCourseRecord[Game_GetCourse()].aRecord[nKind][4];
         if (HighScoreRecords_IsEqualOrBetter(nKind, nValue, pLast->nValue)) {
             nResult = 1;
@@ -2166,7 +2166,7 @@ int HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* s
                 sprintf(pTo->szName, szName);
             }
         }
-    } else if (nKind == 8) {
+    } else if (nKind == RECORD_SKILLZONE) {
         n = HighScoreRecords_GetSkillZoneRecordType(GM_GetModeType());
         if (n != 3) {
             pLast = &gSession.aSkillZoneRecords[Game_GetCurHoleNum()][n][4];

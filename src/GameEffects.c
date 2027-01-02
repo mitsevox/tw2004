@@ -30,8 +30,8 @@ static u8    GameEffects_StartOfSlowMoFrame(void);
 static u8    GameEffects_IsHalfTimeOn(void);
 static void  LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 
-// Starts a scripted GameBreaker, unless one is up already and is not closing. One that is only predicted
-// makes way for it.
+// Starts a scripted GameBreaker. Both callers have already checked that none is up, so the test always
+// passes.
 static inline void GameEffects_StartScriptedGB(int playerID, int triggerType) {
     if (!gGameEffects.bGameBreaker || gGameEffects.bClosing || gGameEffects.nGBType != GB_SCRIPTED) {
         gGameEffects.bClosing = 0;
@@ -201,7 +201,8 @@ void GameEffects_ScriptedGameBreakerTrigger(int playerID, int triggerType) {
     }
 }
 
-// The target games' own GameBreakers, as a swing starts: when this shot could win the game.
+// The target games' own GameBreakers, as a swing starts: for the last target the player needs, or in HORSE
+// when nobody else is still in.
 void GameEffects_TargetGameBreakerTrigger(int nPlayer) {
     u8 bStart = 0;
     int nTrigger;
@@ -389,8 +390,9 @@ void GameEffects_InFlightGameBreakerTrigger(int playerID) {
             pCameraController = ViewController_GetCameraControl(gPlayers[playerID].viewControllerID[0]);
             pCameraSeq = DynamicCam_ChooseSequence(playerID, startLie, endLie, CAMSTATE_GAMEBREAKER_FLIGHT, 1,
                                                    shotDistance);
-            newLink = DynamicCam_ChooseScriptInSequence(pCameraSeq, CAMEVENT_FLIGHT_START, &interpType, &interpTime,
-                                                        &interpSpeed, &timeTrigger, &timeTriggerTime, playerID);
+            newLink = DynamicCam_ChooseScriptInSequence(pCameraSeq, CAMEVENT_FLIGHT_START, &interpType,
+                                                        &interpTime, &interpSpeed, &timeTrigger,
+                                                        &timeTriggerTime, playerID);
             if (newLink != NULL && pCameraController->script.pShot != newLink
                 && pCameraController->script.pNextShot != newLink
                 && !CamScript_SkipLookBackCam(&pCameraController->script, newLink, playerID)) {
@@ -475,7 +477,7 @@ static void GameEffects_RenderPredictedGB(void) {
     } else {
         letterBoxHeight = GB_LETTERBOX_HEIGHT;
     }
-    pGE = &gGameEffects;       // fake match: steers the register choice
+    pGE = &gGameEffects;       // fake match: makes the compiler read nPlayer again
     LLMath_Subtract3(gPlayers[pGE->nPlayer].ball.vPos, gPlayers[pGE->nPlayer].estimatedBall.vPos,
                      distToBallVec);
     distToBallVec[1] = 0.0f;
