@@ -113,6 +113,8 @@ typedef struct VoiceEnvelope {
 
 // A sound's header (0x38 bytes): where its data sits in ARAM (in 4-bit units) and its ADPCM
 // decoder state, as HwVoice_SetSound copies it into a voice.
+// A sound bank's sample table is made of these; their addresses count from
+// the start of the bank's samples until Ses_ProcessSampleData moves them.
 typedef struct SoundHeader {
     u32  uStart;                // 0x00  -> Voice.uStart: where it starts playing
     u32  uEnd;                  // 0x04  -> Voice.uEnd: its last 4-bit unit
@@ -158,13 +160,15 @@ typedef struct Voice {
 } Voice;
 LAYOUT_ASSERT(Voice, 0x68);
 
+#define STMBLOCK_DATA_SIZE 0x7F00       // one channel's ADPCM data in a block
+
 // One 0x8000-byte chunk of a streamed sound (Stm_SendBlockToVoices): the decoder's coefficients, then the
 // ADPCM data it DMAs into one half of the voice's ARAM buffer. The data's first byte is its first
 // frame's header (predictor and scale).
 typedef struct StmBlock {
     u32  aCoefficients[8];      // 0x000  -> Voice.aCoefficients
     u8   unk20[0x100 - 0x20];
-    u8   aData[0x7F00];         // 0x100
+    u8   aData[STMBLOCK_DATA_SIZE]; // 0x100
 } StmBlock;
 LAYOUT_ASSERT(StmBlock, 0x8000);
 
@@ -199,8 +203,11 @@ typedef struct MovieSoundBlock {
 
 #define ARAM_HEAP_SIZE 0x3FC000
 #define ARAM_ZERO_SIZE 0x400            // the silent block at the start of the heap (AudAram_InitModule)
+#define ARAM_SILENCE_LOOP 0x8002        // SoundHeader.uLoop of a sound that does not loop: in the silent
+                                        // block (ARAM byte 0x4000 on), past its first frame's header
 #define ARAM_HEAP_NUM_BLOCKS 32         // block records in the heap
-#define ARAM_STREAM_BUFFERS_SIZE 0x7F000    // the eight 0xFE00-byte stream buffers, one block of the heap
+#define ARAM_STREAM_BUFFER_SIZE (2 * STMBLOCK_DATA_SIZE)        // a streamed voice's buffer: two blocks
+#define ARAM_STREAM_BUFFERS_SIZE (8 * ARAM_STREAM_BUFFER_SIZE)  // the eight of them, one block of the heap
 
 // DMA nLen bytes from main memory to ARAM; pfnDone(n) is called when it is done. Returns 1.
 int AudDma_ToAram(u32 uAram, void* pSrc, int nLen, void (*pfnDone)(u32 n), int n);
@@ -277,6 +284,9 @@ void HwVoice_StartOrRelease(u16 nVoice, u8 bOn);
 void HwVoice_SetSound(u16 nVoice, SoundHeader* pHdr);
 void HwVoice_SetEnvelope(u16 nVoice, VoiceEnvelope* pEnv);
 void HwVoice_SetVolume(u16 nVoice, s16 nVolume, int a, int b);
+// HwVoice_SetPan's nMode: which pan to set.
+#define HWVOICE_PAN     2               // left to right
+#define HWVOICE_SPAN    3               // front to back: does nothing
 void HwVoice_SetPan(u16 nVoice, u8 nPan, int nMode, int bPlaying);
 void HwVoice_SetRate(u16 nVoice, u32 u, int a);
 void HwVoice_SetReverb(u16 nVoice, u8 bA, u8 bB);

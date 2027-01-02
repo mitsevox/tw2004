@@ -5,6 +5,7 @@
 #include "engine.h"
 #include "gx.h"
 #include "camera.h"
+#include "unsorted/cull.h"
 #include "terrain.h"
 #include "charstate.h"
 
@@ -122,7 +123,7 @@ static void DF_vDrawBufferToScreen(int nPlayer) {
     vColor[1] = gDFSettings[nPlayer].vColor[1];
     vColor[2] = gDFSettings[nPlayer].vColor[2];
     vColor[3] = gDFSettings[nPlayer].fMaxAlpha * gDFSettings[nPlayer].fAmount;
-    pRect = ((RenderCamera*)RC_spGetCurrentRenderCtx())->pRect;
+    pRect = RC_spGetCurrentRenderCtx()->pRect;
     fLeft = pRect->fLeft;
     fTop = pRect->fTop;
     fRight = fLeft + pRect->fWidth;

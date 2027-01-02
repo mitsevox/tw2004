@@ -100,9 +100,9 @@ void FEtm_StreamLoadScreen(void) {
         nFile = 21;
     } else {
         switch (Game_GetCourse()) {
-        case 0:  nFile = 1;  break;     // Pebble Beach
-        case 1:  nFile = 3;  break;     // Princeville Resort
-        case 2:  nFile = 4;  break;     // TPC at Sawgrass
+        case COURSE_PEBBLE: nFile = 1; break;
+        case COURSE_PRINCEVILLE: nFile = 3; break;
+        case COURSE_SAWGRASS: nFile = 4; break;
         case COURSE_BLACK_ROCK_COVE: nFile = 5; break;
         case COURSE_ROYAL_BIRKDALE: nFile = 6; break;
         case 10: nFile = 7;  break;     // Spyglass Hill
@@ -112,7 +112,7 @@ void FEtm_StreamLoadScreen(void) {
         case COURSE_SAINTANDREWS: nFile = 11; break;
         case COURSE_TORREY_PINES: nFile = 12; break;
         case 9:  nFile = 13; break;     // The Predator
-        case 4:  nFile = 20; break;     // Penguin Falls
+        case COURSE_PENGUIN_FALLS: nFile = 20; break;
         case 5:  nFile = 22; break;     // Bethpage Black
         case 8:  nFile = 14; break;     // Bay Hill Club
         case 16: nFile = 16; break;     // Sahalee CC

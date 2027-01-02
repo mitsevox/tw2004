@@ -1,5 +1,5 @@
 // character.h: the golfer's character object, the animated golfer on screen, its skeleton and
-// animation state, and the functions that take one. Player.pChar points at the player's.
+// animation state, and the functions that take one. Player.pCharacterAnim points at the player's.
 
 #ifndef CHARACTER_H
 #define CHARACTER_H
@@ -555,9 +555,17 @@ typedef struct TSwingProfile {
 } TSwingProfile;
 LAYOUT_ASSERT(TSwingProfile, 0x1F0);
 
-// One of a clip's tags: a moment something happens at, such as the club hitting the ball (tag 2).
+// What happens at a tag (TSKATag.uId, and its place in Character.aTags). A swing clip lists these three
+// first and in this order, so SKATAG_BALL_HIT also finds its tag in TSkeletonAnimation.pTags.
+typedef enum SKATagT {
+    SKATAG_SWING_START = 0,     // the backswing starts
+    SKATAG_SWING_TOP = 1,       // the top of the backswing
+    SKATAG_BALL_HIT = 2         // the club meets the ball
+} SKATagT;
+
+// One of a clip's tags: a moment something happens at.
 typedef struct TSKATag {
-    u32  uId;                   // 0x0
+    u32  uId;                   // 0x0  SKATagT
     f32  fTime;                 // 0x4
     u8   unk8[8];
 } TSKATag;
@@ -695,7 +703,7 @@ typedef enum eIGSkaStates {
     IGSKA_ADDRESS_TO_STAND = 7,
     IGSKA_STAND_TO_ADDRESS = 8,
     IGSKA_TAP_IN = 9,
-    IGSKA_REACTION_2 = 10,          // a putt's reaction to results 8 and 9
+    IGSKA_REACTION_2 = 10,          // a putt's POSTSHOTANIM_EARLY_GOOD and _BAD reactions
     IGSKA_WATCH_BALL = 11,
     IGSKA_DROP_BALL = 14,
     IGSKA_TEE_PRESHOT = 16,         // a second pre-shot routine, on the tee only
@@ -727,7 +735,7 @@ typedef enum CharMorphState {
 // The golfer's character object (0x1798 bytes or more).
 typedef struct Character {
     s32   nIndex;               // 0x000  its entry in gCharacters (Character_Add)
-    s32   nPlayer;              // 0x004  the player it belongs to (Player_SetGolfer); 1000 for the
+    s32   nPlayer;              // 0x004  the player it belongs to (PLR_CreatePlayer); 1000 for the
                                 //        characters SkeletalObject_FindObject finds by id
     u32   uId;                  // 0x008  the id of the 'SKLO' object it was built from (SkeletalObject_StreamCallback);
                                 //        SkeletalObject_FindObject finds it by this
@@ -811,10 +819,10 @@ typedef struct Character {
     TSKABlendData blend;        // 0x40C  the root of its blend tree
     s32   nGroup;               // 0x438  the clip group CharacterState_AddSKABlendData last added
     TExpandedFrame aExpandedFrames[CHARACTER_NUM_EXPANDED_FRAMES];  // 0x43C
-    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's tags, by id
-                                //         (whether set, and the time it comes)
+    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's tags, by id (SKATagT;
+                                //         whether set, and the time it comes)
     s32   nClampTag;            // 0x5CC  SKA_Update holds the clip at this tag's time once (the
-                                //        swing sets 2, the ball hit), then sets it to -1
+                                //        swing sets SKATAG_BALL_HIT), then sets it to -1
     u8    unk5D0[0x1614 - 0x5D0];
     char  szLastClip[16];       // 0x1614  the name of the clip CharacterState_AddSKABlendData played
                                 //         last; the situation scripts test it (SitDev_ConditionsMatch)
@@ -857,7 +865,7 @@ typedef struct Character {
     s32   nClipKey;             // 0x16D4  the key for clip lookups (Char_SetClip)
     struct CharSkinSet* pClubSet; // 0x16D8  its clubs: six club skins, one per club class (SkinPart.c)
     s32   nUnreadPlayerOrder;   // 0x16DC  twice the players set up so far, in split screen 2
-                                //         (Player_SetGolfer); not read
+                                //         (PLR_CreatePlayer); not read
     s32   nStyle;               // 0x16E0  the animation style (Character_SetEmotion); at -1
                                 //         CharacterState_AddSKABlendData does nothing
     f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
@@ -905,7 +913,7 @@ typedef struct Character {
 #define CHARACTER_CLEARED_ON_SKIN_LOAD  0x2000  // cleared when CharacterSkin_LoadOnlyPlayer gives the
                                                 // body skin its render data; nothing sets it
 
-// The players' characters (gViewSlots): Player_SetGolfer takes the player's from here.
+// The players' characters (gViewSlots): PLR_CreatePlayer takes the player's from here.
 typedef struct ViewSlot {
     void*      unk0;            // 0x0
     Character* pChar;           // 0x4
@@ -1017,7 +1025,8 @@ int   Character_GetGolferModelID(int nPlayer);          // the model id of the p
 void  Character_SelectGameShotType(Character* pChar, int nKind);
 void  Character_SelectGameClub(Character* pChar, int nClub);
 void  Character_SetEmotion(Character* pChar, int nStyle);   // the animation style (nStyle)
-Character* SkeletalObject_FindObject(int nId);        // the character with this id (100: the flag, by its clips), or NULL
+#define SKELETALOBJECT_FLAG 100     // the flag in the cup, by its id
+Character* SkeletalObject_FindObject(int nId);        // the character with this id, or NULL
 void  Character_RequestClothesUpdateFE(int n);
 void  Character_Sleep(Character* pChar);
 void  Character_GetTeeInHandPositionAndRot(Character* pChar, f32* pPos, f32* pAngles);   // hand point, bone 0x15's angles
@@ -1411,7 +1420,7 @@ void SkeletalObject_ClipTestAll(void);
 void Character_UpdateClothesFE(void);
 void Character_UpdateClothesIG(void);
 void Character_ResetTimeScalesOnCombo(void);
-f32  Camera_GetLensFovScale(struct CamLens* pLens);
+f32  Camera_GetLensFovScale(struct CA_SCamera* pLens);
 
 // char_skin.c: which golfers' body skins have their render data, in a single view; and the skin's
 // steps in the characters' set-up, frame, hole exit and shutdown, which are empty.

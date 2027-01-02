@@ -31,7 +31,7 @@ LAYOUT_ASSERT(FEMovie, 0x108);
 typedef struct FEState {
     u8  aLoaded[NUM_PLAYER_SLOTS]; // 0x000  per player slot: a profile is loaded (its name is shown)
     u8  aCPU[NUM_PLAYER_SLOTS]; // 0x005  per player slot: a CPU player (FE_vExitUI gives it
-                                //        CONTROLLER_CPU and no profile)
+                                //        PLR_CONTROLLER_AI_e and no profile)
     s8  aBackup[NUM_PLAYER_SLOTS]; // 0x00A  per player slot: its row in pProfileBackups (-1: none)
     u8  bFirstTime;             // 0x00F  the menus' first start: the intro movie plays and the
                                 //        front end loads without the loading screen; set by
@@ -145,7 +145,7 @@ typedef struct FEVertex {
     f32 fX;                     // 0x08  position
     f32 fY;                     // 0x0C
     f32 fZ;                     // 0x10
-    u8  auColour[4];            // 0x14  red, green, blue, alpha
+    u8  vColor[4];              // 0x14  red, green, blue, alpha
 } FEVertex;
 LAYOUT_ASSERT(FEVertex, 0x18);
 
@@ -557,7 +557,7 @@ void FE_BackupAllProfiles(void);
 void FE_BackupProfileClaimRow(int nSlot);
 void FE_BackupProfile(int nSlot);
 void FE_SwapBackupRows(int a, int b);         // swap backup rows a and b (pProfileBackups)
-GolferRecord* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
+GolferData_t* FE_spGetGolfer(int nGolfer); // a golfer's record (created golfers: the profile's)
 void FE_IntToDate(int nDate, int* pMonth, int* pDay, int* pYear);  // unpack FE_DateToInt's number
 void FE_vExitUI(void);
 void FE_vOpenONCE(void);

@@ -144,7 +144,7 @@ typedef struct TGD_TerrainInfo {
 #define TER_TRI_HIGHEST_CORNER(uFlags) (((uFlags) >> TER_TRI_HIGHEST_SHIFT) & 3)
 #define TER_TRI_LOWEST_CORNER(uFlags)  (((uFlags) >> TER_TRI_LOWEST_SHIFT) & 3)
 
-// A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.ballBefore hold one each.
+// A golf ball in flight or at rest (0xBC bytes): Player.ball and Player.estimatedBall hold one each.
 typedef struct Ball {
     f32  vPos[3];               // 0x00  where the ball is
     u8   unkC[4];
@@ -223,8 +223,9 @@ extern s32 gNumPlaceBallNodes;
 
 // A network: a set of linked nodes on the course, from the hole's 'Cnet' stream objects
 // (UNetwork.c). Most are closed outlines (out of bounds, free-drop areas, commentary zones, where
-// the ball may be placed); the AI's aim points and the grass come the same way. The nodes follow
-// the two halfwords, and some types put more data after the last node.
+// the ball may be placed); the AI's aim points and the grass come the same way. An animal's route
+// (DynObjAnimal.pRoute) is laid out as one too. The nodes follow the two halfwords, and some types
+// put more data after the last node.
 typedef struct TNetwork {
     s16  nExportType;           // 0x0  which system it is for (NetworkType)
     s16  nNumNodes;             // 0x2
@@ -396,6 +397,14 @@ u8   Ter_CheckForObjectCollision(TGD_TerrainInfo* pTerrainData, f32* fPoint0, f3
 
 // ---- the ball (Ball.c) ----------------------------------------------------------------------
 
+// How wet the turf is (Physics_SetWetScaleByType), from slow to fast. Nothing sets the two above dry.
+enum {
+    TURF_SOAKED = 0,            // heavy rain
+    TURF_WET = 1,               // light rain
+    TURF_DRY = 2,
+    TURF_NUM_SETTINGS = 5
+};
+
 // One club's carry for a shot kind, in yards: fDist[0] at power 0.1 up to fDist[10] at 1.1
 // (fDist[9], full power, is the club's reach). Ball.c's gClubRows1..7 hold one per club, 0..24.
 typedef struct ClubRow {
@@ -420,7 +429,7 @@ void Physics_TimedSimulation(Ball* pBall, f32 fSeconds, f32 fTick);
 u8   Physics_SetBallPosition(Ball* pBall, f32* pPos);
 u8   Physics_InitBall(Ball* pBall, f32* pPos, int nPlayer);  // a fresh ball for a player at a point
 void Physics_SetNoRandomRolls(u8 b);
-void Physics_SetWetScaleByType(int n);                  // how wet the turf is: 0 the wettest, 2 dry
+void Physics_SetWetScaleByType(int n);                  // how wet the turf is (TURF_*)
 void Physics_SetGreenSpeedByType(int n);
 void Physics_SetFairwaySpeedByType(int n);
 void Physics_SetRoughLengthByType(int n);
@@ -442,9 +451,10 @@ void Physics_InitOnce(void);
 void Physics_InitModule(void);
 void Physics_CloseModule(void);
 
-// An effect at the ball (the target games): PsBallFx.c starts effect nKind's emitters whose
-// threshold fValue reaches, pointing along the ball's flight (bFlight) or the player's aim.
-void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
+// PsBallFx.c: the ball effects the target games play, rows of gPsBallFxEffectEmitters
+#define PSBALLFX_BULLSEYE 8                         // also for hitting a bonus object
+#define PSBALLFX_MULTIPLIER(nMult) ((nMult) + 7)    // for a shot multiplier of 2, 3 or 5
+void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue);
 
 // goballfx.c: the ball markers
 void BFX_vInit(void);

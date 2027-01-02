@@ -24,7 +24,7 @@ u8* gpConstantAlphaActive = &gbConstantAlphaActive;
 static TexBank* TX_spParseTextureGroupFromStream(u8* pData, TexBank* pInto, int n);
 
 // A DynObj is going: every item whose def has its id counts one fewer (nLive).
-void fn_8000E830(DynObj* pObj) {
+void ObjCounter_UncountObject(DynObj* pObj) {
     ObjCounter** ppItem;
     ObjCounterState* pState;
     int n;
@@ -688,7 +688,7 @@ void TX_vFreeTextureDataInTextureGroup(TexBank* pBank) {
 }
 
 // Frees a texture bank: its pixel data, then the bank itself.
-void fn_80010028(TexBank* pBank) {
+void TX_vFreeTextureGroup(TexBank* pBank) {
     TX_vFreeTextureDataInTextureGroup(pBank);
     Circular_MemFreeFunc(pBank);
 }

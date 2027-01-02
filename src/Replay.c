@@ -31,7 +31,7 @@ void REPLAY_Save(int nPlayer) {
     s32 nWeather;
 
     if (gSession.bReplay) return;
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         gReplayData.bShotSaved = 0;
         return;
     }
@@ -59,7 +59,7 @@ void REPLAY_Save(int nPlayer) {
     gpReplayBuffer->nNumLadderMessages = gNumLadderMessages;
     gReplayData.nCourse = Game_GetCourse();
     gReplayData.nHole = Game_GetCurHoleNum();
-    gReplayData.nStrokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    gReplayData.nStrokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     gReplayData.nTeeSet = gSession.nTeeSet[nPlayer];
     gReplayData.nPinSet = Game_CurrentPinSet();
     gReplayData.nWindDir = Wind_GetPhysicsDirection();
@@ -83,11 +83,11 @@ void REPLAY_Save(int nPlayer) {
     gReplayData.bShotSaved = 1;
 }
 
-// Gives the saved player this controller. Called after a tap-in, which is struck with CONTROLLER_CPU set
+// Gives the saved player this controller. Called after a tap-in, which is struck with PLR_CONTROLLER_AI_e set
 // and so leaves no shot saved: in play this does nothing.
 void REPLAY_ResetController(int nPlayer, int controller) {
     if (gReplayData.bShotSaved) {
-        gReplayData.player.nController = controller;
+        gReplayData.player.Controller = controller;
     }
 }
 
@@ -111,7 +111,7 @@ void REPLAY_GetSpin(int nPlayer, f32* forwardSpin, f32* sideSpin) {
 }
 
 // Puts nPlayer back to just before the saved shot, so that the same shot can be hit again, and turns
-// the replay on. The player keeps ballBefore and how the golfer reacted (replayFlags,
+// the replay on. The player keeps estimatedBall and how the golfer reacted (replayFlags,
 // timedReactionDist), which the replay repeats.
 void REPLAY_Play(int nPlayer) {
     Ball ballCopy;
@@ -120,11 +120,11 @@ void REPLAY_Play(int nPlayer) {
 
     if (gReplayData.bShotSaved) {
         Misc_SetSeedFunc(RANDOM_GAME, gReplayData.nSeed);
-        Mem_cpy(&ballCopy, &gPlayers[nPlayer].ballBefore, sizeof(Ball));
+        Mem_cpy(&ballCopy, &gPlayers[nPlayer].estimatedBall, sizeof(Ball));
         oldReplayFlags = gPlayers[nPlayer].replayFlags;
         oldReactionDist = gPlayers[nPlayer].timedReactionDist;
         Mem_cpy(&gPlayers[nPlayer], &gReplayData.player, sizeof(Player));
-        Mem_cpy(&gPlayers[nPlayer].ballBefore, &ballCopy, sizeof(Ball));
+        Mem_cpy(&gPlayers[nPlayer].estimatedBall, &ballCopy, sizeof(Ball));
         gPlayers[nPlayer].replayFlags = oldReplayFlags;
         gPlayers[nPlayer].timedReactionDist = oldReactionDist;
         gPlayers[nPlayer].replayFlags |= REPLAYFLAG_REPLAYING;

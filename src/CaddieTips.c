@@ -71,9 +71,9 @@ static u8 CTIP_CheckPenaltyLieTrigger(int nPlayer) {
 
     fPower = 100.0f * (gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV +
                        0.01f * (gPlayers[nPlayer].ball.fLieModifier *
-                                Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
+                                PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL)));
     fSpread = gSurfaceTypes[gPlayers[nPlayer].ball.nSurface].impactV_Modifier *
-              (100.0f - Golfer_GetAttribute(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
+              (100.0f - PLR_GetStat(&gPlayers[nPlayer], ATTR_RECOVERY, ATTR_TOTAL));
     return fPower + fSpread < 75.0f;
 }
 
@@ -113,7 +113,7 @@ static u8 CTIP_CheckWeatherTrigger(int nPlayer) {
 
 // The first shot on a par 5 of 500 yards or more.
 static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
-    s32 strokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    s32 strokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     int par = GM_GetCurrentHolePar();
     s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
 
@@ -125,7 +125,7 @@ static u8 CTIP_LongDistanceTeeShotTrigger(int nPlayer) {
 
 // The first shot on a par 4 of 325 yards or less.
 static u8 CTIP_MediumDistanceTeeShotTrigger(int nPlayer) {
-    s32 strokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    s32 strokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     int par = GM_GetCurrentHolePar();
     s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
 
@@ -145,7 +145,7 @@ static u8 CTIP_SpinnaShotTrigger(int nPlayer) {
 
 // The first shot on a par 4 of 425 yards or more.
 static u8 CTIP_TeeSpinnaShotTrigger(int nPlayer) {
-    s32 strokes = gPlayers[nPlayer].nStrokes[Game_CurHoleIndex()];
+    s32 strokes = gPlayers[nPlayer].strokes[GM_GetCurrentHoleIndex()];
     int par = GM_GetCurrentHolePar();
     s32 holeyardage = GM_GetCurrentHoleTeeDistance(gSession.nTeeSet[nPlayer]);
 
@@ -194,7 +194,7 @@ void CTIP_ShowCaddieTip(int nPlayer) {
     if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
         return;
     }
-    userID = gPlayers[nPlayer].nIndex;
+    userID = gPlayers[nPlayer].PlayerID;
     bTipShown = 0;
     if (gpSaveData[userID].bActive != 1) {
         return;

@@ -200,7 +200,8 @@ extern Ter_TerrainRendererMgr gTerRenderer;
 
 // A step of a crowd member's move from one pose to another (0x14 bytes; Ter_AnimateObjects): while its pose
 // is nPose and its target nTargetPose, its fInterpValue is eased toward fEndValue; once there it takes the
-// pose nNextPose and fInterpValue starts from fNextStartValue.
+// pose nNextPose and fInterpValue starts from fNextStartValue. An animal's pose steps the same way
+// (GoAnimalActors.c; its blend is DynObjAnimal.fPoseBlend).
 typedef struct TerPoseStep {
     s32  nPose;                 // 0x00
     s32  nTargetPose;           // 0x04
@@ -265,7 +266,6 @@ u8   Ter_SetManageZUpdate(u8 b);
 f32  Ter_GetTimeInCycle(u32 n, f32 fPeriod);
 void RC_vUpdateCurrentRenderCtxTransformationMatrices(void);
 void RC_UpdateCurrentScreenMatrices(void);
-void Camera_SetLensFarClip(u8* p, f32 v);
 void CharacterRender_StartNewFrame(void);
 void CharacterRender_RenderSetup(u32 uFlags);
 

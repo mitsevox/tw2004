@@ -357,14 +357,17 @@ void fn_800A2FFC(int nPlayer, int bOn) {
     }
     pDef = &gPsBallFxEmitterParams[10];
     Vec3Copy(vPos, pDef->vPos);
-    nView = gPlayers[nPlayer].nView[0];
+    nView = gPlayers[nPlayer].viewControllerID[0];
     gpPsBallFxState->pBallTrailEmitter[nView] = fn_80099758(pDef);
     if (gpPsBallFxState->pBallTrailEmitter[nView] != NULL) {
         fn_80099EA4(gpPsBallFxState->pBallTrailEmitter[nView]);
     }
 }
 
-void fn_800A30E4(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
+// Starts the emitters of a ball effect (a row of gPsBallFxEffectEmitters) at the ball, each only
+// when fValue reaches its minimum. They face the way the ball is moving (bFlight), or the way the
+// player is aiming.
+void PsBallFx_PlayEffect(int nKind, Ball* pBall, int nPlayer, u8 bFlight, f32 fValue) {
     ParticleParams* pDef;
     int i;
     PsEmitter* pEmitter;
@@ -407,7 +410,7 @@ void fn_800A31E0(Ball* pBall, int nPlayer) {
         if (0.375f != pSurface->precession) {
             return;
         }
-        fn_800A30E4(pSurface->uiSwingEffectID, pBall, nPlayer, 0, 0.0f);
+        PsBallFx_PlayEffect(pSurface->uiSwingEffectID, pBall, nPlayer, 0, 0.0f);
     }
     nLie = gPlayers[nPlayer].ball.nLie;
     if ((nLie == 1 || (u32)(nLie - 2) <= 2 || nLie == 0) && pSurface != NULL &&
@@ -445,7 +448,7 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
             return;
         }
         if (pSurface->lieID == SURFCLASS_SAND_e) {
-            gPlayers[nPlayer].bBunkerThisShot = 1;
+            gPlayers[nPlayer].hitSandThisShot = 1;
         }
         if (pSurface->lieID == SURFCLASS_WATER_e || pSurface->lieID == SURFCLASS_WATER_OOB_e) {
             gPlayers[nPlayer].hitWaterThisShot = 1;
@@ -455,8 +458,8 @@ void fn_800A3348(Ball* pBall, int nPlayer) {
         if (fDot < 0.0f) {
             fDot *= -1.0f;
         }
-        fn_800A30E4(pSurface->uiCollisionEffectID, pBall, nPlayer, 1, fDot);
-        fn_800A30E4(gpGame->pfnTriggerSplash(nPlayer), pBall, nPlayer, 1, fDot);
+        PsBallFx_PlayEffect(pSurface->uiCollisionEffectID, pBall, nPlayer, 1, fDot);
+        PsBallFx_PlayEffect(gpGame->pfnTriggerSplash(nPlayer), pBall, nPlayer, 1, fDot);
         PsBallFx_TriggerTrail(pBall, nPlayer);
     }
     DynObj_PitchMarkAdd(pBall->vPos, nPlayer);
@@ -625,7 +628,7 @@ void PsBallFx_Draw(void) {
     RenderState_SetClipMode(GX_CLIP_ENABLE);
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
-    RenderState_SetBlendFactors(1, 1);
+    RenderState_SetBlendFactors(GX_BL_ONE, GX_BL_ONE);
     RenderState_Flush();
     if (gpPsBallFxState->aVertCounts[0] > 2) {
         RenderState_SetBankTexture(gpPsBallFxState->pBank, gpPsBallFxState->pTex);
@@ -663,7 +666,7 @@ void PsBallFx_Draw(void) {
 // Start emitter 15 at pPos for nPlayer's view, drifting with a tenth of the wind.
 void fn_800A3CB0(f32* pPos, int nPlayer) {
     f32 vWind[4];
-    int nView = gPlayers[nPlayer].nView[0];
+    int nView = gPlayers[nPlayer].viewControllerID[0];
 
     Wind_GetPhysicsWindVelocity(vWind);
     LLMath_Scale(0.1f, vWind, vWind);
@@ -677,7 +680,7 @@ void fn_800A3CB0(f32* pPos, int nPlayer) {
 
 // Move the emitter of nPlayer's view to pPos.
 void fn_800A3D6C(f32* pPos, int nPlayer) {
-    int nView = gPlayers[nPlayer].nView[0];
+    int nView = gPlayers[nPlayer].viewControllerID[0];
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL
         && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & 0x20000)) {
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.vPos);
@@ -686,7 +689,7 @@ void fn_800A3D6C(f32* pPos, int nPlayer) {
 }
 
 void fn_800A3DF4(int nPlayer) {
-    PsEmitter* pEmitter = gpPsBallFxState->pGrassSprinkleEmitter[gPlayers[nPlayer].nView[0]];
+    PsEmitter* pEmitter = gpPsBallFxState->pGrassSprinkleEmitter[gPlayers[nPlayer].viewControllerID[0]];
     if (pEmitter != NULL && (pEmitter->params.uFlags & 0x20000)) {
         pEmitter->nEmitted = 1000000;
     }

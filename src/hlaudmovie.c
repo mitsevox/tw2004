@@ -28,11 +28,11 @@ u8 Mov_InitModule(void) {
 // one's after the left one's. The rings then fill until Mov_Start. If a voice can't be had the sound
 // stays off.
 void Mov_Init(void) {
-    AudVoiceRequest request;
+    TVocAlloc request;
 
-    request.nPriority = 0x3FFF;
+    request.vols.nVolume = 0x3FFF;
     request.flags.n = 0;
-    request.nStealLevel = 2;
+    request.nStealLevel = VOC_STEAL_NEVER;
     request.flags.b.bNoReverb = 1;
     request.flags.b.bUnreadMovie = 1;
     request.flags.b.bLoops = 1;
@@ -78,7 +78,7 @@ void Mov_Exit(void) {
 // Starts the movie's sound, at its first frame: both voices loop over their rings at 22050 Hz, one
 // panned hard left and the other hard right.
 void Mov_Start(void) {
-    AudVoiceParams params;
+    TVocMod params;
 
     AudLock_Lock("Mov_Start");
     Voc_StartStream(gMovieSound.pLeft, MOVIE_NUM_BLOCKS * MOVIE_BLOCK_SIZE, 22050, 1);

@@ -36,13 +36,13 @@ void LadderMenu_GetNodePos(MsgArg* pArgs, MsgArg* pResult) {
 // The opponent's name as the ladder map shows it: the golfer's nickname in quotes when there is one
 // (not "NA", two letters or more), else the last name. Golfer 18 always goes by the last name.
 static void LadderMenu_GetOpponentName(int nGolfer, char* szOut) {
-    GolferRecord* pRecord = FE_spGetGolfer(nGolfer);
-    int bNick = strcmp(pRecord->szNick, "NA") != 0 && strlen(pRecord->szNick) > 1 && nGolfer != 18;
+    GolferData_t* pRecord = FE_spGetGolfer(nGolfer);
+    int bNick = strcmp(pRecord->nname, "NA") != 0 && strlen(pRecord->nname) > 1 && nGolfer != 18;
 
     if (bNick) {
-        sprintf(szOut, "\"%s\"", pRecord->szNick);
+        sprintf(szOut, "\"%s\"", pRecord->nname);
     } else {
-        sprintf(szOut, "%s", pRecord->szLast);
+        sprintf(szOut, "%s", pRecord->lname);
     }
 }
 

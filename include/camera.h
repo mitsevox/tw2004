@@ -7,39 +7,31 @@
 
 #include "engine.h"
 
-// A render camera's lens: what RC_spGetRenderCtxCamera returns, the pointer at the render camera's +0x10.
-typedef struct CamLens {
-    s32  nType;                 // 0x00  0: a perspective camera, else flat (LLObj_Gc.c)
-    f32  mViewToWorld[4][4];    // 0x04  camera to world space (shadow.c fn_800B3484 hands it on as a
-                                //       matrix): [2] is the view direction (GoLightFogEnv.c
-                                //       LI_fComputeAngleBetweenLightAndCamera takes its angle to a
-                                //       light), [3] the camera's position (GameMode8 measures the ball's
-                                //       distance to it); the green zoom-to-aim camera copies [0]
-                                //       to View.vSide
-    f32  mWorldToView[4][4];    // 0x44  world to camera space, the inverse of mViewToWorld
-                                //       (hlaudemitterpool.c Aud_EmiSet3DPos moves a sound's
-                                //       position with it)
-    f32  aScalingVectors[2][4]; // 0x84  [1] the scale that
-                                //       Camera_SetCameraPositionAndTargetWithOffsetAndScale puts
-                                //       on the world around a point, [0] its inverse;
-                                //       CA_vSetDefaultScalingVectors sets both to 1 (no scaling)
-    f32  fFov;                  // 0xA4  the field of view (GoGolfCam.c sets DEG(60.0f) or DEG(30.0f))
-    f32  fNearZ;                // 0xA8  the near clip distance (RC_vUpdateRenderCtxScreenMatricesAndInfo
-                                //       builds the projection from it); CA_vSetDefaultCamera starts it at 0.1
-    f32  fFarZ;                 // 0xAC  the far clip distance; CA_vSetDefaultCamera starts it at 4096
-                                //       (GoTerrain.c Camera_SetLensFarClip sets it)
-    f32  fFovScale;             // 0xB0  Camera_GetLensFovScale; the zoom-to-aim camera divides its
-                                //       distance by it
-    f32  fFlatWidth;            // 0xB4  } a flat camera's view width and height in world units:
-    f32  fFlatHeight;           // 0xB8  } RC_vUpdateRenderCtxScreenMatricesAndInfo builds its
-                                //       projection with Mtx_OrthoScale from them, LLObj_Gc.c
-                                //       culls against them; 20 x 20 from CA_vSetDefaultCamera
-                                //       (CA_vSetCameraFlatSize sets them; GoGrass.c's top-down grass camera
-                                //       sets 20 x 20 too)
-} CamLens;
+// How a lens projects what it sees (CA_SCamera.nProjectionMode).
+typedef enum CA_EProjectionMode {
+    CA_PROJECTION_PERSPECTIVE = 0,
+    CA_PROJECTION_FLAT = 1      // orthographic: things keep their size however far they are
+} CA_EProjectionMode;
 
-f32 CA_fGetCameraFieldOfView(CamLens* pLens);        // GoRenderCtx_Gc.c: the lens's field of view
-f32 CA_fGetCameraFarZ(CamLens* pLens);               // GoRenderCtx_Gc.c: its far clip distance
+// A render context's lens (GoCamera.c): where it stands and looks, and what it takes in.
+typedef struct CA_SCamera {
+    CA_EProjectionMode nProjectionMode; // 0x00
+    f32  mViewToWorld[4][4];    // 0x04  the lens's side, up and view directions, then its position
+    f32  mWorldToView[4][4];    // 0x44  the inverse of mViewToWorld
+    f32  vInverseScale[4];      // 0x84  1 / vScale
+    f32  vScale[4];             // 0x94  what the lens sees is scaled by this along its own axes: 1, but
+                                //       for the green camera
+    f32  fFov;                  // 0xA4  the field of view, in radians
+    f32  fNearZ;                // 0xA8  } the near and far clip distances
+    f32  fFarZ;                 // 0xAC  }
+    f32  fFovScale;             // 0xB0  tan(fFov / 2) / tan(30 degrees): 1 for a 60-degree lens
+    f32  fFlatWidth;            // 0xB4  } the size of a flat lens's view, in world units
+    f32  fFlatHeight;           // 0xB8  }
+} CA_SCamera;
+LAYOUT_ASSERT(CA_SCamera, 0xBC);
+
+f32 CA_fGetCameraFieldOfView(CA_SCamera* pLens);     // GoRenderCtx_Gc.c: the lens's field of view
+f32 CA_fGetCameraFarZ(CA_SCamera* pLens);            // GoRenderCtx_Gc.c: its far clip distance
 
 // How the camera script moves into a shot (CamShot.nInterpType, the script's nInterpType;
 // CamScript_RunScript).
@@ -82,8 +74,11 @@ typedef enum CameraShotState_e {
     CAMSTATE_MATRIX_SWING = 34, // the matrix camera's shot (GolfCamera_CreateMatrixCamera) and the
                                 // slow-motion replay swing's (GolfCamera_CreateReplayCamera)
     CAMSTATE_STATIC = 38,       // a static camera
-    CAMSTATE_COMIC_3SCREEN = 40, // } the comic camera's panels (GoComicCam.c): 40..42 for the
-    CAMSTATE_COMIC_9SCREEN = 43  // } three-panel layout, 43..45 for the nine-panel one
+    CAMSTATE_COMIC_3SCREEN = 40, // the comic camera's three panels side by side: 40..42, one each
+    CAMSTATE_COMIC_9SCREEN = 43, // the comic camera's 3x3 grid: its first run through the grid; a
+                                 // second run takes the state after the current shot's
+    CAMSTATE_COMIC_9SCREEN_LAST = 45 // the last of the grid's states: 43 comes after it
+                                     // (ComicCam_CheckForCameraSwitch)
 } CameraShotState_e;
 
 // A camera event (CameraController_PostEvent; the script's nRequestedEvent; the event a sequence's
@@ -257,11 +252,11 @@ typedef struct CamShot {
 LAYOUT_ASSERT(CamShot, 0xC0);
 
 // ---- the course's static and fly-by cameras (GoStaticCam.c) ----------------------------------
-// A course's 'Cact' objects of type 201 are static cameras, those of type 200 fly-by cameras
-// (UKernel.c's Kernel_DownloadActors hands them over); each becomes a CamShot. The fly-by cameras are
+// A course's DYNOBJ_TYPE_STATIC_CAMERA and DYNOBJ_TYPE_FLYBY_CAMERA actors ('Cact' objects;
+// UKernel.c's Kernel_DownloadActors hands them over); each becomes a CamShot. The fly-by cameras are
 // chained into up to 10 routes, and a 'CAMC' stream object brings a timing curve per route.
 
-// A type 201 object's data (TStreamData.pData; the same 'Cact' data as DynObjDef, 8 bytes in).
+// A static camera actor's data (TStreamData.pData; the same 'Cact' data as DynObjDef, 8 bytes in).
 typedef struct StaticCamFromTess_t {
     u8   unk0[0x10];
     f32  aPos[3];               // 0x10  -> CamShot.vPos
@@ -280,7 +275,7 @@ typedef struct StaticCamFromTess_t {
     s32  nTimeMode;             // 0x58  -> CamShot.nTimeMode
 } StaticCamFromTess_t;
 
-// A type 200 object's data.
+// A fly-by camera actor's data.
 typedef struct FlybyCamFromTess_t {
     u8   unk0[0x10];
     f32  aPos[3];               // 0x10  -> CamShot.vPos
@@ -587,8 +582,7 @@ LAYOUT_ASSERT(CameraScriptSettings_t, 0x118);
 // of the golf cameras of GoGolfCam.c, numbered as CameraController_Idle switches on them.
 typedef enum CameraMode_t {
     CAMMODE_GREEN_ZOOM_TO_AIM = 2,      // the zoom-to-aim camera on the green
-    CAMMODE_GREEN             = 4,      // the green camera: the world scaled by View.vViewScale
-                                        // around View.vViewOffset
+    CAMMODE_GREEN             = 4,      // the green camera: what it sees is scaled by View.vViewScale
     CAMMODE_FRONT_END         = 23,     // the menu screens' camera
     CAMMODE_STILL             = 25      // no camera of its own: the view stays put but for a shake; its fade
                                         // still runs
@@ -606,8 +600,8 @@ typedef struct View {
                                 //        (CameraController_ComputeCurrentSideVector)
     f32      vGreenStartPos[4]; // 0x030  } the camera's position and look point as the green camera
     f32      vGreenStartLook[4]; // 0x040  } started, which it blends from
-    f32      vViewScale[3];     // 0x050  } the green camera's world scale and offset
-    f32      vViewOffset[3];    // 0x05C  } (Camera_SetCameraPositionAndTargetWithOffsetAndScale)
+    f32      vViewScale[3];     // 0x050  } the green camera: how much what it sees is scaled, and the
+    f32      vViewOffset[3];    // 0x05C  } point of its view that stays put, negated
     f32      fFade;             // 0x068  how far the view has faded (the ball-in-flight state waits for 0.5)
     u8       bFade;             // 0x06C  the fade is on
     u8       unk6D[3];
@@ -638,7 +632,7 @@ LAYOUT_ASSERT(View, 0x26C);
 #define VIEWCONTROLLER_NO_PLAYER 5      // nPlayer from ViewController_Init until a player is set:
                                         // one past the five player slots
 
-// One of the views on screen (gViewControllers, 0x288 bytes each; Player.nView[] indexes them):
+// One of the views on screen (gViewControllers, 0x288 bytes each; Player.viewControllerID[] indexes them):
 // the render context it draws with, the view's camera controller, the player it follows.
 typedef struct ViewController_t {
     void*    pRenderContext;    // 0x000  (ViewController_GetRenderContext)
@@ -1083,15 +1077,10 @@ void          VM_vReleaseViewport(VM_SViewport* pViewport);      // free it
 
 // ---- the views ------------------------------------------------------------------------------
 
-// A render camera (the fuller layout is Camera in unsorted/cull.h).
-typedef struct RenderCamera {
-    u8   unk0[0x14];
-    VM_SViewport* pRect;        // 0x14  its viewport (RC_spGetRenderCtxViewport)
-} RenderCamera;
-
 // Points at the slot holding the current render camera (gpCurrentRenderCtx):
 // RC_spGetCurrentRenderCtx reads it, RC_vSetCurrentRenderCtx sets it.
 extern void** gppCurrentRenderCtx;
+struct Camera;                          // unsorted/cull.h
 void   RC_vSetCurrentRenderCtx(void* pCamera);
 
 // GoTerrain.c: gives the current render camera the model matrix pMtx (NULL: the identity), through
@@ -1099,9 +1088,8 @@ void   RC_vSetCurrentRenderCtx(void* pCamera);
 void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
 // GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
-struct Camera;                          // unsorted/cull.h
-void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CamLens* pLens);   // GoRenderCtx_Gc.c
-CamLens* RC_spGetRenderCtxCamera(struct Camera* pCamera);                // LLObj_Gc.c
+void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CA_SCamera* pLens); // GoRenderCtx_Gc.c
+CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* pCamera);             // LLObj_Gc.c
 // GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
 void   RC_ApplyRenderCtxToRenderState(struct Camera* pCamera);
 // RC_ClearRenderCtxScreen's uFlags.
@@ -1116,13 +1104,13 @@ f32    VM_fGetViewportHeight(VM_SViewport* pViewport);
 f32    VM_fGetViewportWidth(VM_SViewport* pViewport);
 f32    VM_fGetViewportTop(VM_SViewport* pViewport);
 f32    VM_fGetViewportLeft(VM_SViewport* pViewport);
-VM_SViewport* RC_spGetRenderCtxViewport(RenderCamera* pRenderCtx);
+VM_SViewport* RC_spGetRenderCtxViewport(struct Camera* pRenderCtx);
 
 f32    VM_fGetViewportHeightOverWidth(VM_SViewport* pViewport);   // GoRenderCtx_Gc.c
-void*  RC_spGetCurrentRenderCtx(void);               // the current render camera
+struct Camera* RC_spGetCurrentRenderCtx(void);       // LLDisSt_Gc.c: the current render camera
 void   RC_vUpdateRenderCtxTransformationMatrices(void* pCamera);
 void   RenderState_SetViewport(void* pCamera);
-void   RenderState_SetCameraMatrices(void);
+void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c
 void   RC_ApplyViewport(void* pCamera);              // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.
@@ -1164,8 +1152,8 @@ u8     CamScript_DoesScriptTrackGolfer(CamShot* script);
 // vLastBallPos follows the ball).
 void   DynamicCam_GetSmoothBallLocation(CameraScriptSettings_t* settings, CamShot* script, int ePlayerID,
                                         f32* position, u8 set);
-// 0 in the front end (GAMESTATE_FE_RUN), else Character_IsLeftHanded of the player's golfer (Player.pChar)
-// as a flag; the shot is not read.
+// 0 in the front end (GAMESTATE_FE_RUN), else Character_IsLeftHanded of the player's golfer
+// (Player.pCharacterAnim) as a flag; the shot is not read.
 u8     CameraScript_FlipCameraForLefty(int nPlayer, CamShot* pShot);
 
 // ---- the camera scripts (gocamscripts.c) ----------------------------------------
@@ -1203,12 +1191,9 @@ u8       CamScript_KeepAboveGround(int nPlayer, f32* pNew, f32* pOld, u8 bCheckP
                                    f32* pfGround, u8* pbRaised, f32 fClearance);
 u8       CameraScript_WillGolferBeOccludedInThisView(int nPlayer, CamShot* pShot,
                                                      CameraScriptSettings_t* pScript);
-void     CA_vSetCameraFieldOfView(CamLens* pLens, f32 fFov);   // sets the lens's field of view
+void     CA_vSetCameraFieldOfView(CA_SCamera* pLens, f32 fFov); // sets the lens's field of view
 u8       CamScript_DoesScriptTrackBall(CamShot* pShot);             // the shot's nLookAtKind is 0, 13..15 or
                                                                     // 23
-
-// GoCamera.c: works out the lens's fFovScale from its field of view.
-void     CA_vUpdateInternalFieldOfViewData(CamLens* pLens);
 
 // ---- the camera paths' maths (CamUtils.c) -----------------------------------------------------
 
@@ -1252,8 +1237,8 @@ void   CamUtils_vCalcArcPosition(f32* pt1, f32* pt2, f32* centerPoint, CameraArc
 
 void     StaticCam_RegisterStreamClients(void);     // take the 'CAMC' objects (the hole streamer)
 void     StaticCam_UnRegisterStreamClients(void);
-void     StaticCam_ParseFlybyCameraActor(TStreamData* pCameraActor);      // 'Cact' type 200
-void     StaticCam_ParseStaticCameraActor(TStreamData* pCameraActor);     // 'Cact' type 201
+void     StaticCam_ParseFlybyCameraActor(TStreamData* pCameraActor);      // DYNOBJ_TYPE_FLYBY_CAMERA
+void     StaticCam_ParseStaticCameraActor(TStreamData* pCameraActor);     // DYNOBJ_TYPE_STATIC_CAMERA
 void     StaticCam_Init(void);
 void     StaticCam_DeInit(void);
 void     StaticCam_Reset(void);                     // forget the hole's cameras
@@ -1438,24 +1423,28 @@ f32              FB_fGetFrameBufferOffsetX(FB_SFrameBuffer* spFrameBuffer_p);
 
 void     CA_vInitOnce(void);                          // once-only set-up (empty)
 void     CA_vCloseOnce(void);                         // once-only close (empty)
-CamLens* CA_spCreateCamera(void);                     // a new lens
-void     CA_vReleaseCamera(CamLens* pLens);           // free it
-void     Camera_SetCameraPositionAndTarget(CamLens* pLens, f32* pPos, f32* pTarget); // aims the lens from
-                                                                                     // pPos at pTarget
+void     CA_vUpdateInternalFieldOfViewData(CA_SCamera* spCamera_p);  // fFovScale from fFov
+CA_SCamera* CA_spCreateCamera(void);                  // a new lens
+void     CA_vReleaseCamera(CA_SCamera* spCamera_p);   // free it
+// Aims the lens from xCameraPosition_p at xLookPosition_p.
+void     Camera_SetCameraPositionAndTarget(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
+                                           f32* xLookPosition_p);
 // The same with the lens's side vector given.
-void     Camera_SetCameraPositionAndTargetWithSideVector(CamLens* pLens, f32* pPos, f32* pTarget,
-                                                         f32* pSide);
-// The same, then the world scaled by pScale around pCenter.
-void     Camera_SetCameraPositionAndTargetWithOffsetAndScale(CamLens* pLens, f32* pPos, f32* pTarget,
-                                                             f32* pCenter, f32* pScale);
-void     CA_vSetDefaultCamera(CamLens* pLens);
-void     CA_vSetCameraFlatSize(CamLens* pLens, f32 fB4, f32 fB8); // sets fFlatWidth, fFlatHeight
-void     CA_vSetCameraProjectionMode(CamLens* pLens, s32 nType);  // sets nType
+void     Camera_SetCameraPositionAndTargetWithSideVector(CA_SCamera* spCamera_p, f32* xCameraPosition_p,
+                                                         f32* xLookPosition_p, f32* xSideVector_p);
+// The same, then what the lens sees scaled by xScale_p around the point -xOffset_p in its view.
+void     Camera_SetCameraPositionAndTargetWithOffsetAndScale(CA_SCamera* spCamera_p,
+                                                             f32* xCameraPosition_p, f32* xLookPosition_p,
+                                                             f32* xOffset_p, f32* xScale_p);
+void     CA_vSetDefaultCamera(CA_SCamera* spCamera_p);
+void     CA_vSetCameraFlatSize(CA_SCamera* spCamera_p, f32 fFlatWidth_p, f32 fFlatHeight_p);
+void     CA_vSetCameraProjectionMode(CA_SCamera* spCamera_p, CA_EProjectionMode nProjectionMode);
+void     CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p);     // GoTerrain.c
 void     VM_vSetViewportRatios(VM_SViewport* pViewport, f32 fWidthRatio, f32 fHeightRatio); // shadow.c
-CamLens* Camera_GetCurrentLens(void);                     // char.c
+CA_SCamera* Camera_GetCurrentLens(void);                  // char.c
 
 // GoRenderCtx_Gc.c: a render camera made from a lens, a frame buffer and a viewport.
-void*    RC_spCreateRenderCtx(CamLens* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
+void*    RC_spCreateRenderCtx(CA_SCamera* pLens, FB_SFrameBuffer* pBuf, VM_SViewport* pViewport);
 void     RC_vInitModule(void);                           // no current render context
 void     RC_vCloseModule(void);                          // nothing to close
 void     RC_vReleaseRenderCtx(void* pCamera);            // free it
@@ -1482,7 +1471,7 @@ void             ViewController_RestoreViewportRect(int iViewControllerID);
 FB_SFrameBuffer* RC_spGetCurrentRenderCtxFrameBuffer(void);     // the current render context's one
 void             VM_vSetViewportRect(VM_SViewport* spViewport_p, f32 fLeft_p, f32 fTop_p, f32 fWidth_p,
                                      f32 fHeight_p);            // fractions of the frame buffer
-void             CA_vSetDefaultScalingVectors(CamLens* spCamera_p);             // no scaling
+void             CA_vSetDefaultScalingVectors(CA_SCamera* spCamera_p);          // no scaling
 u8               CameraController_IsFlybyDone(View* pCameraController);
 f32*             CameraController_GetCameraLookPoint(View* pCameraController);  // View.vLookPoint
 f32*             CameraController_GetCameraOrigin(View* pCameraController);     // View.vOrigin

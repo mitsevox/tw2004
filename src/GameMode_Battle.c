@@ -66,8 +66,10 @@ static u8 GameModeBattle_GameFinished(u8 predict) {
     if (GameModeMatch_GameFinished(predict)) {
         return 1;
     }
-    if ((GameModeBattle_NumRemovableClubsLeft(0) <= 1 && gPlayers[1].nModePoints[Game_CurHoleIndex()] != 0) ||
-        (GameModeBattle_NumRemovableClubsLeft(1) <= 1 && gPlayers[0].nModePoints[Game_CurHoleIndex()] != 0)) {
+    if ((GameModeBattle_NumRemovableClubsLeft(0) <= 1 && gPlayers[1].modepoints[GM_GetCurrentHoleIndex()]
+         != 0) ||
+        (GameModeBattle_NumRemovableClubsLeft(1) <= 1 && gPlayers[0].modepoints[GM_GetCurrentHoleIndex()]
+         != 0)) {
         return 1;
     }
     return 0;
@@ -79,19 +81,19 @@ static void GameModeBattle_EndHole(void) {
     int i;
     gbBattleShowClubAddRemove = 0;
     gBattleHoleWinner = PLAYER_NONE;
-    if (Player_IsHoled(0) &&
-        gPlayers[0].nStrokes[Game_CurHoleIndex()] < gPlayers[1].nStrokes[Game_CurHoleIndex()]) {
-        gPlayers[0].nModePoints[Game_CurHoleIndex()] = 1;
+    if (PLR_HoledOut(0) &&
+        gPlayers[0].strokes[GM_GetCurrentHoleIndex()] < gPlayers[1].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] = 1;
         gbBattleShowClubAddRemove = 1;
         gBattleHoleWinner = 0;
-        gPlayers[0].nHolesWon++;
+        gPlayers[0].matchwins++;
     }
-    if (Player_IsHoled(1) &&
-        gPlayers[1].nStrokes[Game_CurHoleIndex()] < gPlayers[0].nStrokes[Game_CurHoleIndex()]) {
-        gPlayers[1].nModePoints[Game_CurHoleIndex()] = 1;
+    if (PLR_HoledOut(1) &&
+        gPlayers[1].strokes[GM_GetCurrentHoleIndex()] < gPlayers[0].strokes[GM_GetCurrentHoleIndex()]) {
+        gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] = 1;
         gbBattleShowClubAddRemove = 1;
         gBattleHoleWinner = 1;
-        gPlayers[1].nHolesWon++;
+        gPlayers[1].matchwins++;
     }
     if (GameModeBattle_GameFinished(1)) {
         gbBattleShowClubAddRemove = 0;
@@ -120,27 +122,27 @@ static void GameModeBattle_EndGame(void) {
             return;
         }
         if (GameModeBattle_NumRemovableClubsLeft(0) <= 1 &&
-            gPlayers[1].nModePoints[Game_CurHoleIndex()] != 0) {
+            gPlayers[1].modepoints[GM_GetCurrentHoleIndex()] != 0) {
             winner = 1;
             loser = 0;
             pointsAhead = 0;
         } else if (GameModeBattle_NumRemovableClubsLeft(1) <= 1 &&
-                   gPlayers[0].nModePoints[Game_CurHoleIndex()] != 0) {
+                   gPlayers[0].modepoints[GM_GetCurrentHoleIndex()] != 0) {
             winner = 0;
             loser = 1;
             pointsAhead = 0;
-        } else if (gPlayers[0].nHolesWon > gPlayers[1].nHolesWon) {
-            pointsAhead = gPlayers[0].nHolesWon - gPlayers[1].nHolesWon;
+        } else if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
+            pointsAhead = gPlayers[0].matchwins - gPlayers[1].matchwins;
             winner = 0;
             loser = 1;
         } else {
-            pointsAhead = gPlayers[1].nHolesWon - gPlayers[0].nHolesWon;
+            pointsAhead = gPlayers[1].matchwins - gPlayers[0].matchwins;
             winner = 1;
             loser = 0;
         }
         totalearned = GM_Earnings_GetStrokeWinnings(winner, loser, pointsAhead, &baseearned);
-        if (!Player_IsCPU(winner)) {
-            userID = gPlayers[winner].nIndex;
+        if (!PLR_IsAIPlayer(winner)) {
+            userID = gPlayers[winner].PlayerID;
             if (gpSaveData[userID].bActive) {
                 EASBio_SetCurrentGameWon(1);
                 if (totalearned) {
@@ -165,7 +167,7 @@ int GameModeBattle_NumRemovableClubsLeft(int plrID) {
     int i;
     int clubCount = 0;
     for (i = 0; i < CLUB_MAX_e; i++) {
-        if (Bag_HasClub(plrID, i) && !GameModeBattle_ClubIsRequired(i)) {
+        if (PLR_HasClub(plrID, i) && !GameModeBattle_ClubIsRequired(i)) {
             clubCount++;
         }
     }
@@ -179,28 +181,28 @@ u8 GameModeBattle_RemoveClub(int plrID, int club) {
     if (GameModeBattle_ClubIsRequired(club)) {
         return 0;
     }
-    retval = Bag_RemoveClub(plrID, club);
+    retval = PLR_RemoveClub(plrID, club);
     gBattleClubLostThisHole[plrID] = club;
     return retval;
 }
 
 // The winner of the hole puts back a club they have lost instead.
 void GameModeBattle_AddClub(int plrID, int club) {
-    Bag_AddClub(plrID, club);
+    PLR_AddClub(plrID, club);
 }
 
 static void GameModeBattle_SaveClubSetup(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        gBattleStartBagMask[(u32)i] = PLAYER(i)->golfer.uBagMask;
-        gBattleStartClubCount[(u32)i] = Bag_CountClubs(i);
+        gBattleStartBagMask[(u32)i] = PLAYER(i)->data.clubAvailable;
+        gBattleStartClubCount[(u32)i] = PLR_CountClubs(i);
     }
 }
 
 static void GameModeBattle_RestoreClubSetup(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        PLAYER(i)->golfer.uBagMask = gBattleStartBagMask[(u32)i];
+        PLAYER(i)->data.clubAvailable = gBattleStartBagMask[(u32)i];
     }
 }
 
@@ -212,7 +214,7 @@ s32 GameModeBattle_GetNumberStartingClubs(int plrID) {
 u8 GameModeBattle_CanAddClub(int plrID, int club) {
     u32 clubMask = 1 << club;
     u8 retval = 0;
-    if (Bag_HasClub(plrID, club)) {
+    if (PLR_HasClub(plrID, club)) {
         return 0;
     }
     if (clubMask & gBattleStartBagMask[plrID]) {

@@ -84,7 +84,7 @@ void REPLAY_RecordStop(void);
 void MA_vMain(s32 iArgc_p, char** chppArgv_p);  // GoEntry.c: the outer loop (main's arguments, unread)
 void Signature_CheckFile(void);                 // GoSignature.c: waits for the disc's signature file
 int  Game_GetCourse(void);
-int  Game_CurHoleIndex(void);           // 0..17 in the round (ai_brain.c)
+int  GM_GetCurrentHoleIndex(void);      // 0..17 in the round (ai_brain.c)
 int  Game_CurrentPinSet(void);          // the current hole's pin position, 0..3 (AI_Core.c)
 
 // ---- the golfer state engine (StateGolfer.c) ----------------------------------------------------
@@ -159,7 +159,7 @@ void STATEFUNC_SimulateExit(int nPlayer);
 void fn_80062B70(void);
 void fn_80062B74(int nPlayer);
 void fn_80062B78(int nPlayer);
-void fn_80062C38(void);
+void GUI_UpdateShotUIData(void);
 void fn_80062C5C(void);
 void GUI_ToggleTargetInfo(int screen, u8 show);   // a player's target info (their nUISlot)
 void fn_80062CB0(int a, u8 b);
@@ -171,20 +171,23 @@ void fn_80062B84(int a);
 void CameraController_Init(void);
 void CameraController_DeInit(void);
 
-// The hole's weather (weather.c).
+// The hole's weather (weather.c): a flag for each kind (0x8 is not used).
 #define WEATHER_CLEAR  0x1
 #define WEATHER_RAIN   0x2
-#define WEATHER_UNUSED 0x4      // stopped with the others, never started
-#define WEATHER_WINDY  0x10
+#define WEATHER_UNUSED 0x4      // cleared with the others, never set
+#define WEATHER_WINDY  0x10     // only weather.c tests it, and the effect it asks for is not made
+#define WEATHER_NUM_KINDS 5
 
 // The weather option (options.nWeather). The menu sets CLEAR, CHANGING or RAIN.
-enum {
+typedef enum WEATHER_e {
     WEATHER_OPTION_CLEAR = 0,
     WEATHER_OPTION_RANDOM = 1,      // picked anew each hole, by the course's odds
     WEATHER_OPTION_CHANGING = 2,    // picked by the course's odds and kept for several holes
     WEATHER_OPTION_RAIN = 3,
-    WEATHER_OPTION_MODE_CLEAR = 4   // clear, set by game modes while they run
-};
+    WEATHER_OPTION_MODE_CLEAR = 4,  // clear, set by game modes while they run
+    WEATHER_OPTION_UNUSED_5 = 5,    // } nothing sets these; they would pick no weather
+    WEATHER_OPTION_UNUSED_6 = 6     // }
+} WEATHER_e;
 
 typedef struct WE_sWeatherMgr {
     u32 uFlags;                 // 0x00  WEATHER_*
@@ -198,14 +201,17 @@ typedef struct WE_sWeatherMgr {
                                 //       0.1..1 for the rain it starts
     u8  bForceRain;             // 0x1C  the next hole is rainy at fStrength (PlayNow_ForceWeather)
 } WE_sWeatherMgr;
+LAYOUT_ASSERT(WE_sWeatherMgr, 0x20);
 extern WE_sWeatherMgr* gpWeatherMgr;
 
-// How often a course has each kind of weather, and for how many holes it lasts.
+// How often a course has a kind of weather, and for how many holes changing weather keeps it: a
+// random number from nMinHoles to nMaxHoles, rounded down.
 typedef struct CourseWeather {
     f32 fShare;                 // 0x0  of the picks, 0..1
     s32 nMinHoles;              // 0x4
     s32 nMaxHoles;              // 0x8
 } CourseWeather;
+LAYOUT_ASSERT(CourseWeather, 0xC);
 
 u8   Weather_IsRaining(void);           // whether the hole's weather has WEATHER_RAIN
 
@@ -300,7 +306,7 @@ int  GM_CurrentCourseTotalPar4andPar5Holes(void);
 
 // ---- the game manager ------------------------------------------------------------------------
 
-f32  GameAnalysis_GetCurrentDistanceToPin(int nPlayer); // the ball's distance from the pin (yards)
+f32  GameAnalysis_GetCurrentDistanceToPin(PlayerNumber_t playerID); // from the ball, in yards
 f32  GameAnalysis_GetCurrentBallFlightDistance(int nPlayer); // the shot's length
 int  GameAnalysis_IsPuttFor(int nPlayer); // HoleScore.c
 u8   GameAnalysis_IsPuttForLead(int nPlayer); // gpGame->pfnIsPuttForLead: holing this ball takes the lead
@@ -342,9 +348,9 @@ int  GameAnalysis_CountStreakHoleScores(int nPlayer, int nToPar);
 int  GameAnalysis_CountTotalPutts(int nPlayer);
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
 int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
-// SitDevStateVector.c: what the game mode answers the commentary scripts' values with
-s32  GM_GetPotentialHoleResult(int nPlayer);    // gpGame->pfnGetPotentialHoleResult
-s32  GM_GetCurrentEventLead(int nPlayer);       // gpGame->pfnGetCurrentLead's answer
+// SitDevStateVector.c: what the game mode answers the situation scripts with
+s32  GM_GetPotentialHoleResult(int PlayerID);   // gpGame->pfnGetPotentialHoleResult's answer
+s32  GM_GetCurrentEventLead(int PlayerID);      // gpGame->pfnGetCurrentLead's answer
 u8   GM_IsPlayoff(void);                        // gpGame->bInPlayoff
 // Calendar.c: a date is its day number, 1 January 1900 being day 1.
 typedef u16 CalendarDate;
@@ -390,20 +396,28 @@ s32  GM_GetNumHolesRemainingInRound(void);                 // GameUICommands.c: 
 void IG_InitGameMessages(void);
 u8   OnlineGolf_bIsOnlineGame(void);
 
-// GameHoleContests.c: the longest-drive, closest-to-the-pin and hole-in-one contests
-u8   HoleContest_IsLongestDriveHole(void);                 // the longest drive is played on this hole
-u8   HoleContest_IsClosestToPinHole(void);                 // closest to the pin is played on this hole
-u8   HoleContest_IsHoleInOneHole(void);                 // the hole-in-one prize is on this hole
-u8   HoleContest_IsCurrentPlayerOnTee(void);                 // the player whose turn it is is on the tee
-u8   HoleContest_IsReadyToDecide(void);                 // every player has teed off on the contest hole
-void HoleContest_InitForHole(void);
-void HoleContest_PlayerTookShot(int nPlayer);
-void HoleContest_PayWinner(void);                 // pay the contest's winner
-char* HoleContest_GetPlaceName(int nPlace);
-s32   HoleContest_GetPlaceDistance(int nPlace);
+// GameHoleContests.c: the longest drive, closest to the pin and hole in one contests
+
+// HoleContest_GetWinnerShotKind's answers. In-game message 150 hands them to the UI.
+enum {
+    HOLECONTEST_SHOT_OTHER    = 0,
+    HOLECONTEST_SHOT_HOLED    = 1,
+    HOLECONTEST_SHOT_NEAR_PIN = 2,  // within a foot
+};
+
+u8    HoleContest_IsLongestDriveHole(void);
+u8    HoleContest_IsClosestToPinHole(void);
+u8    HoleContest_IsHoleInOneHole(void);
+u8    HoleContest_IsCurrentPlayerOnTee(void);
+u8    HoleContest_IsReadyToDecide(void);
+void  HoleContest_InitForHole(void);
+void  HoleContest_PlayerTookShot(int nPlayer);
+void  HoleContest_PayWinner(void);
+char* HoleContest_GetPlaceName(int nPlace);         // nPlace counts from 0
+s32   HoleContest_GetPlaceDistance(int nPlace);     // yards or feet, by the contest; -1: no result
 u8    HoleContest_IsWonThisRound(void);
-s32   HoleContest_WasEverWon(void);
-s32   HoleContest_GetWinnerShotKind(void);
+s32   HoleContest_HasBeenWon(void);
+s32   HoleContest_GetWinnerShotKind(void);          // HOLECONTEST_SHOT_*
 
 // GameEffects.c: slow motion, the GameBreaker (letterbox), the heartbeat rumble.
 
@@ -491,6 +505,7 @@ void GameEffects_SpinWindowDone(int nPlayer);
 void GameEffects_UpdateGameEffects(int nPlayer);
 void GameEffects_VibrateControllerForHeartbeat(int nPlayer);
 u8   GameEffects_IsLetterboxOn(void);               // GoDynamicCam.c: the letterbox is up
+u8   GameEffects_IsScriptedMomentOn(void);          // emotion.c: a scripted GameBreaker is up
 
 // GameMode.c
 void GameEffects_SendMessage50(void);
@@ -752,10 +767,10 @@ void GameMsg_SendPending(void);
 // ---- the game modes --------------------------------------------------------------------------
 
 // Each mode's setup, called by GM_SetModeType.
-void GameModeAlternateShot_Init(void);                 // mode 21 (GameModeAlternateShot.c)
+void GameModeAlternateShot_Init(void);                 // mode 21 (GameMode_AlternateShot.c)
 void GameModeBattle_Init(void);                 // mode 25 (GameMode_Battle.c)
 void GameModeBestBall_Init(void);                 // mode 19 (GameMode_BestBall.c)
-void GameModeFourBall_Init(void);                 // mode 20 (GameModeFourBall.c)
+void GameModeFourBall_Init(void);                 // mode 20 (GameMode_FourBall.c)
 void GameModeMatch_Init(void);                 // mode 1 (GameMode_Match.c)
 void PlayNow_Init(void);                 // mode 5
 void GameModePractice_Init(void);                 // mode 9
@@ -766,7 +781,7 @@ void GameModeSkillZoneHorse_Init(void);                 // mode 15
 void GameModeSkillZoneTarget_Init(void);                 // mode 16
 void GameModeSkillZoneTargetToTarget_Init(void);                 // mode 17
 void GameModeSkillZoneTimed_Init(void);                 // mode 13
-void GameModeSkins_Init(void);                 // mode 2
+void GameModeSkins_Init(void);                 // mode 2 (GameMode_Skins.c)
 void SpeedGolfMatch_Init(void);                 // mode 6
 void SpeedGolfPoints_Init(void);                 // mode 7
 void SpeedGolf_Init(void);                 // mode 8
@@ -830,14 +845,14 @@ void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Pra
 void GameModePractice_FinishHole(void);
 void GameModeDriverPGATour_FreeStreamMemory(void);                 // GameModeDriverPGATour.c
 u8   GM_Currently_PgaTourMode(void);                 // GameModeDriverPGATour.c
-void GameModeDriverRTE_StartEvent(void);                 // GameModeDriverRTE.c
-void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriverRTE.c
-u8   GM_Currently_RealtimeMode(void);                 // GameModeDriverRTE.c
+void GameModeDriverRTE_StartEvent(void);                 // GameModeDriver_RealTimeEvents.c
+void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriver_RealTimeEvents.c
+u8   GM_Currently_RealtimeMode(void);                 // GameModeDriver_RealTimeEvents.c
 
 // FE_Calendar.c: the career calendar. Its functions come in tables of three, indexed by
 // CareerCalendar.nDriver (CALENDAR_DRIVER_*): the online tournaments (stubs), the PGA TOUR season
-// (GameModeDriverPGATour.c), the real-time events (GameModeDriverRTE.c). The calendar shows one
-// month as a grid of 35 day cells.
+// (GameModeDriverPGATour.c), the real-time events (GameModeDriver_RealTimeEvents.c). The calendar shows
+// one month as a grid of 35 day cells.
 typedef struct CareerCalendar {
     u16  nToday;                // 0x00  the career's current day (ResetCalendarState)
     u16  nSelected;             // 0x02  the day selected (Calendar_SelectCell)
@@ -907,44 +922,68 @@ u16  GetDateFromCellIndex(u32 nCell);            // the date in a grid cell
 s32  GetCellIndexFromDate(u16 nDate);
 
 // GameMode_SkillZoneBase.c: what the target games (modes 13..17) share
-extern f32 gSkillZoneCups[40][4];         // the target list: gSkillZoneNumCups points (w = 1)
-extern s8  gSkillZoneNumCups;                // the number of targets
+
+#define SKILLZONE_MAX_TARGET_HITS         4     // modes 13 and 16: how often a target scores
+#define SKILLZONETARGET_NUM_BALLS         20    // mode 16: the balls a player starts with
+#define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17
+
+// Which part of a target a surface is (GameModeSkillZoneBase_GetBullsEyeColor).
+typedef enum SZ_BullsEyeColors_t {
+    SKILLZONE_RING_BULLSEYE = 0,
+    SKILLZONE_RING_1 = 1,
+    SKILLZONE_RING_2 = 2,
+    SKILLZONE_RING_3 = 3,
+    SKILLZONE_RING_4 = 4,
+    SKILLZONE_RING_NONE = 5     // not a target
+} SZ_BullsEyeColors_t;
+
+// What message 0x33 says a shot scored: a surface (SURFACE_*), or one of these.
+enum {
+    SKILLZONE_TEXT_CLOSED_OUT = 200,    // a target that pays no more
+    SKILLZONE_TEXT_NEW_TARGET = 201,    // mode 13: a target not hit before
+    SKILLZONE_TEXT_ALL_TARGETS = 202,   // the prize for hitting every target
+    SKILLZONE_TEXT_SHORT_DRIVE = 203,   // a drive shorter than the player's longest
+    SKILLZONE_TEXT_LONG_DRIVE = 214     // past the drive line
+};
+
+extern f32 gSkillZoneCups[SKILLZONE_MAX_TARGETS][4];    // the targets' positions (w = 1)
+extern s8  gSkillZoneNumCups;
 int  GameModeSkillZoneBase_GetCupCount(void);
-void GameModeSkillZoneBase_GetCupPosition(int i, f32* pOut);
+void GameModeSkillZoneBase_GetCupPosition(int iGreenIndex, f32* xPosition);
 void GameModeSkillZoneBase_AddCup(f32 x, f32 y, f32 z);
-void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void);       // sort the targets by distance from the tee
-void GameModeSkillZoneBase_SetCup(int nPlayer, s8 n);
-void GameModeSkillZoneBase_SetCup_AlignGolfer(int nPlayer, s8 n);
-u8   GameModeSkillZoneBase_PickPrevTarget(int nPlayer);          // previous target
-u8   GameModeSkillZoneBase_PickTarget(int nPlayer);          // next target
-s8   GameModeSkillZoneBase_GetGreenIndexHit(int nPlayer);          // the target nearest the ball
-int  GameModeSkillZoneBase_GetGreenTargetted(int nPlayer);        // the target nearest the player's aim point
-s32  GameModeSkillZoneBase_GetBullsEyeColor(s32 nSurface);
-void GameModeSkillZoneBase_ClearPerHoleData(void);                 // every player's target-game state cleared
+void GameModeSkillZoneBase_SortCupsByDistanceFromTee(void);
+void GameModeSkillZoneBase_SetCup(int PlayerID, s8 cupID);
+void GameModeSkillZoneBase_SetCup_AlignGolfer(int PlayerID, s8 cupID);
+u8   GameModeSkillZoneBase_PickPrevTarget(int PlayerID);
+u8   GameModeSkillZoneBase_PickTarget(int PlayerID);
+s8   GameModeSkillZoneBase_GetGreenIndexHit(int PlayerID);
+int  GameModeSkillZoneBase_GetGreenTargetted(int PlayerID);
+SZ_BullsEyeColors_t GameModeSkillZoneBase_GetBullsEyeColor(s32 surfaceID);
+void GameModeSkillZoneBase_ClearPerHoleData(void);
 void GameModeSkillZoneBase_ClearPerShotData(void);
-s32  GameModeSkillZoneBase_CountGreensHit(int nPlayer);          // how many targets the player has hit
-void GameModeSkillZoneBase_SetupBonusBall(int nPlayer);   // after a shot, maybe a multiplier for the next one
-s32  GameModeSkillZoneBase_GetHitAllTargetsBonus(void);                 // the target game's prize
-void GameModeSkillZoneBase_StartComment(s32 nMsg);
-void GameModeSkillZoneBase_PostShotAwards1(int nPlayer);
-void GameModeSkillZoneBase_PostShotAwards2(int nPlayer);
-s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget); // by the target's factor on this hole
-u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength); // past the player's tees' drive line
-s32  GameModeSkillZoneBase_GetBonusIndex(s32 nId);
-void GameModeSkillZoneBase_PlayComment(s32 nMsg, s32 a);
+s32  GameModeSkillZoneBase_CountGreensHit(int PlayerID);
+void GameModeSkillZoneBase_SetupBonusBall(int PlayerID);
+s32  GameModeSkillZoneBase_GetHitAllTargetsBonus(void);
+void GameModeSkillZoneBase_StartComment(s32 commentID);
+void GameModeSkillZoneBase_PostShotAwards1_Empty(int nPlayer);
+void GameModeSkillZoneBase_PostShotAwards2_Empty(int nPlayer);
+s32  GameModeSkillZoneBase_ScaleTargetPoints(s32 nPoints, int nTarget);
+u8   GameModeSkillZoneBase_IsLongDrive(int nPlayer, f32 fLength);
+s32  GameModeSkillZoneBase_GetBonusIndex(s32 nActorId);
+void GameModeSkillZoneBase_PlayComment(s32 commentID, TCommentPlayMode mode);
 void GameModeSkillZoneBase_TimerOut(void);
 void GameModeSkillZoneBase_ShotClockOut(void);
-s32  GameModeSkillZoneBase_GetShotEarned(s32 nPlayer);
-s32  GameModeSkillZoneBase_GetTimeEarned(s32 nPlayer);
-s32  GameModeSkillZoneBase_GetDriveMultiplier(s32 nPlayer);
-s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 nPlayer);
+s32  GameModeSkillZoneBase_GetShotEarned(s32 PlayerID);
+s32  GameModeSkillZoneBase_GetTimeEarned(s32 PlayerID);
+s32  GameModeSkillZoneBase_GetDriveMultiplier(s32 PlayerID);
+s32  GameModeSkillZoneBase_GetExtraBallsEarned(s32 PlayerID);
 // The modes' own getters behind the dispatchers GameModeSkillZoneBase_GetShotEarned ..
 // GameModeSkillZoneBase_GetExtraBallsEarned, which pass their argument on; the getters ignore it
 // (not GameModeSkillZoneCapture_GetTotalTargetsHit: it is called directly, per player).
 int  GameModeSkillZoneCapture_GetTotalTargetsHit(int nPlayer);         // GameMode_SkillZoneCapture.c
 s32  GameModeSkillZoneCapture_GetShotEarned(s32 nPlayer);              // GameMode_SkillZoneCapture.c
-s32  GameModeSkillZoneTarget_GetShotEarned(s32 nPlayer);               // GameMode_SkillZoneTarget.c
-s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 nPlayer);          // GameMode_SkillZoneTarget.c
+s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMode_SkillZoneTarget.c
+s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 nPlayer);       // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 nPlayer); // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
@@ -965,11 +1004,11 @@ s32  GameModeSkillZoneHorse_GetLastShotExceeded(void);
 void GameModeSkillZoneTimed_TimerOut(void);                          // GameMode_SkillZoneTimed.c
 void GameModeSkillZoneTimed_SetHudClock(s32 nTime);                  // GameMode_SkillZoneTimed.c
 void GameModeSkillZoneTimed_TenSecWarning(void);
-s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: the skin on this hole
+s32  GameModeSkins_CurrentHoleValue(void);                 // GameMode_Skins.c: the money at stake
 s32  SpeedGolf_GetFirstSelectedHole(void);             // GameMode_Skins.c: the first selected hole (-1: none)
-s32  SpeedGolf_GetNextSelectedHole(int h);                // the next selected hole after h (-1: none)
-s32  SpeedGolf_GetPrevSelectedHole(int h);                // the selected hole before h (-1: none)
-s32  GameModeSkins_CurrentHoleNumberSkins(void);
+s32  SpeedGolf_GetNextSelectedHole(int nHole);            // the next selected hole after nHole (-1: none)
+s32  SpeedGolf_GetPrevSelectedHole(int nHole);            // the selected hole before nHole (-1: none)
+s32  GameModeSkins_CurrentHoleNumberSkins(void);          // the skins at stake
 
 // GameMode7.c
 void SpeedGolf_LoadHole(void);
@@ -1026,7 +1065,7 @@ u8   GameModeStroke_GoToPlayoff(u8 predict);
 // GetHonors' tee-order sort (GameMode_Stroke.c, GameMode_Stableford.c): appends nPlayer to aList
 // (*pnCount entries) if their score on hole nHole is nScore.
 static inline void GM_AddPlayerIfScore(s32* aList, int* pnCount, int nPlayer, int nHole, s32 nScore) {
-    if (gPlayers[nPlayer].nStrokes[nHole] == nScore) {
+    if (gPlayers[nPlayer].strokes[nHole] == nScore) {
         aList[*pnCount] = nPlayer;
         (*pnCount)++;
     }
@@ -1052,18 +1091,20 @@ void  Lessons_StartFromMenu(void);
 
 u8   GameMode4_IsEventRunning(void);
 
-// DiscCheck.c: which of the game's two discs is in the drive, and changing discs
-void DiscCheck_LoadFileLists(void);         // read which files each disc holds
+// SwapDisc.c: which of the game's two discs is in the drive, and changing discs
+#define GAME_DISC_1 0                       // the discs by their DVDDiskID.nDiskNumber
+#define GAME_DISC_2 1
+void DiscCheck_LoadFileLists(void);         // read which courses and holes each disc holds
 void DiscCheck_SetCheckHoleFile(u8 bCheckHoleFile); // DiscCheck_IsCourseOnDisc: look for the hole too
-int  DiscCheck_IsCourseOnDisc(void);        // the current hole's course is on the disc in the drive
+int  DiscCheck_IsCourseOnDisc(void);        // the current course is on the current disc
 s32  DiscCheck_IsSecondDisc(void);
-void DiscCheck_RequestOtherDisc(void);      // ask for the other disc and wait for it
-void DiscCheck_StartPendingChange(void);    // ask for it if DiscCheck_RequestOtherDisc could not yet
+void DiscCheck_RequestOtherDisc(void);      // ask for the other disc; outside the front end, wait for it
+void DiscCheck_StartPendingChange(void);    // ask for the one the front end requested
 int  DiscCheck_IsChangeDone(void);
 void DiscCheck_SetOptionsLoaded(u8 bLoaded);    // the options came from a memory card at start-up
 int  DiscCheck_AreOptionsLoaded(void);
-int  DiscCheck_GetDisc(void);               // 0 the first disc, 1 the second
-DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // the pending change's command block
+int  DiscCheck_GetDisc(void);               // GAME_DISC_1 or 2: in the drive, or asked for
+DVDCommandBlock* DiscCheck_GetCommandBlock(void);   // of the front end's disc change
 
 // target.c
 void PlaceBall_ResetPBNetwork(void);

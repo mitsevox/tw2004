@@ -1,5 +1,5 @@
 // UFstPart.c: the particle emitters (PsEmitter in include/psmgr.h), which PsBallFx.c and the
-// course's type 7 actors start.
+// course's emitter actors (DYNOBJ_TYPE_EMITTER) start.
 
 #include "game_types.h"
 #include "psmgr.h"
@@ -325,7 +325,7 @@ void FstPart_UpdateAll(f32 fTime) {
 
 // Start the emitter a stream record (uSize bytes: 0xFC, or 0xF0 without fAlphaIn0..fRotDrag) places,
 // unless its flags keep it out of this view mode.
-void fn_8009943C(PsEmitterRecord* pRecord, u32 uSize) {
+void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize) {
     ParticleParams params;
     PsEmitter* pEmitter;
 
@@ -533,7 +533,7 @@ static void fn_80099B74(PsEmitter* pEmitter) {
 // Sort the emitters by their distance from pCamera's lens (fn_80099E34), then fn_80099B74 each
 // one fn_80099AE4 passes (skipping those with flag 0x80000000).
 void FstPart_DrawAll(Camera* pCamera) {
-    CamLens* pLens = RC_spGetRenderCtxCamera(pCamera);
+    CA_SCamera* pLens = RC_spGetRenderCtxCamera(pCamera);
     PsEmitter* pEmitter;
 
     gPsEmitterSortOrigin[0] = pLens->mViewToWorld[3][0];

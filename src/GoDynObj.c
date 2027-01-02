@@ -206,7 +206,7 @@ void DynObj_InitForHole(void) {
             }
         }
     }
-    pFlag = SkeletalObject_FindObject(100);
+    pFlag = SkeletalObject_FindObject(SKELETALOBJECT_FLAG);
     if (pFlag != NULL) {
         Character_SetPosition(pFlag, &Ter_GetTGD()->pin[Game_CurrentPinSet()].x, 1);
         if (GM_GetModeType() != GM_SpeedGolfMatch_mode && GM_GetModeType() != GM_SpeedGolfPoints_mode
@@ -291,7 +291,7 @@ void DynObj_UpdateDynamicObjects(void) {
 // Draws every object (DYNOBJ_MSG_DRAW) for view nView, and in the target games
 // (GM_Currently_SkillZoneMode) the targets' 'TEO ' models.
 void DynObj_RenderDynamicObjects(int nView) {
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
@@ -365,11 +365,11 @@ static u8 DynObj_bDrawBall(int nPlayer) {
 // (animation tag 3) or when picking it up (tag 4).
 static u8 DynObj_bDrawShadow(int nPlayer) {
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_PRE_SHOT
-        && Character_IsTagSet(gPlayers[nPlayer].pChar, 3)) {
+        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 3)) {
         return 0;
     }
     if (GOLFERSTATE_GetCurrentState(nPlayer) == GS_REMOVE_BALL
-        && Character_IsTagSet(gPlayers[nPlayer].pChar, 4)) {
+        && Character_IsTagSet(gPlayers[nPlayer].pCharacterAnim, 4)) {
         return 0;
     }
     if (!DynObj_bAltShotDrawBall(nPlayer)) {
@@ -392,7 +392,7 @@ static u8 DynObj_bDrawMarker(int nPlayer) {
 void DynObj_RenderBalls(int nView) {
     u8 bShadow[8];
 
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     LF_vSetCurrentLightFogEnvironment(LF_ENV_OBJECTS);
@@ -443,7 +443,7 @@ void DynObj_PitchMarkAdd(f32* pPos, int nPlayer) {
             setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
             setup.pScripts = NULL;
             nId = Kernel_CreateObjectId(&setup);
-            if (nId != -2) {
+            if (nId != KERNEL_NO_OBJECT) {
                 gpDynObjState->apPitchMark[gpDynObjState->nNextPitchMark] = Kernel_FindObjectById(nId);
             }
         } else {
@@ -491,7 +491,7 @@ void DynObj_ShotDivotHoleAdd(f32* pPos, int nPlayer) {
         setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
         setup.pScripts = NULL;
         nId = Kernel_CreateObjectId(&setup);
-        if (nId != -2) {
+        if (nId != KERNEL_NO_OBJECT) {
             gpDynObjState->apDivotHole[nPlayer] = Kernel_FindObjectById(nId);
         }
     }
@@ -626,8 +626,8 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
             fTurn *= fT / 36.0f;
             Vec3_Scale(fTurn, gPlayers[i].ball.vSpin, vSpin);
             Quat_BuildFromVector(vSpin, qTurn);
-            Quat_Multiply(gPlayers[i].vOrient, qTurn, qOrient);
-            Quat_Copy(qOrient, gPlayers[i].vOrient);
+            Quat_Multiply(gPlayers[i].ballRot, qTurn, qOrient);
+            Quat_Copy(qOrient, gPlayers[i].ballRot);
             Quat_QuatToMatrix(qOrient, pBall->mRotation);
             if (pLogoA != NULL) {
                 Quat_QuatToMatrix(qOrient, pLogoA->mRotation);
@@ -636,12 +636,12 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
                 Quat_QuatToMatrix(qOrient, pLogoB->mRotation);
             }
         } else {
-            Quat_QuatToMatrix(gPlayers[i].vOrient, pBall->mRotation);
+            Quat_QuatToMatrix(gPlayers[i].ballRot, pBall->mRotation);
             if (pLogoA != NULL) {
-                Quat_QuatToMatrix(gPlayers[i].vOrient, pLogoA->mRotation);
+                Quat_QuatToMatrix(gPlayers[i].ballRot, pLogoA->mRotation);
             }
             if (pLogoB != NULL) {
-                Quat_QuatToMatrix(gPlayers[i].vOrient, pLogoB->mRotation);
+                Quat_QuatToMatrix(gPlayers[i].ballRot, pLogoB->mRotation);
             }
         }
         fDist = LLMath_SquareDistanceBetween3(Camera_GetCurrentLens()->mViewToWorld[3],
@@ -680,18 +680,18 @@ static void DynObj_DrawGolfBalls(u8* bShadow) {
         }
         pBall->mScale[0][0] = gGolfBallScale;
         pBall->mScale[1][1] = gGolfBallScale
-                / ViewController_GetCameraControl(gPlayers[i].nView[0])->vViewScale[1];
+                / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
         pBall->mScale[2][2] = gGolfBallScale;
         if (pLogoA != NULL) {
             pLogoA->mScale[0][0] = gGolfBallScale;
             pLogoA->mScale[1][1] = gGolfBallScale
-                    / ViewController_GetCameraControl(gPlayers[i].nView[0])->vViewScale[1];
+                    / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
             pLogoA->mScale[2][2] = gGolfBallScale;
         }
         if (pLogoB != NULL) {
             pLogoB->mScale[0][0] = gGolfBallScale;
             pLogoB->mScale[1][1] = gGolfBallScale
-                    / ViewController_GetCameraControl(gPlayers[i].nView[0])->vViewScale[1];
+                    / ViewController_GetCameraControl(gPlayers[i].viewControllerID[0])->vViewScale[1];
             pLogoB->mScale[2][2] = gGolfBallScale;
         }
         LLMath_CopyVec(gPlayers[i].ball.vPos, pBall->mObjToWorld[3]);
@@ -773,7 +773,7 @@ static f32 DynObj_GetBallPixels(int nPlayer) {
     Vec4 vTop;
     Vec4 vBottom;
     Camera* pCamera;
-    CamLens* pLens;
+    CA_SCamera* pLens;
     f32 fRadius;
 
     pCamera = RC_spGetCurrentRenderCtx();
@@ -834,7 +834,7 @@ void DynObj_DivotAdd(f32* pPos, int nPlayer) {
         setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
         setup.pScripts = NULL;
         nId = Kernel_CreateObjectId(&setup);
-        if (nId != -2) {
+        if (nId != KERNEL_NO_OBJECT) {
             pMgr->pObj = Kernel_FindObjectById(nId);
         }
         pMgr->bCreated = 1;
@@ -959,7 +959,7 @@ void DynObj_TeeAdd(f32* pPos, int nPlayer, u8 bSnap) {
         setup.pfnHandler = DynObj_GetTypeHandler(setup.pDef->nType);
         setup.pScripts = NULL;
         nId = Kernel_CreateObjectId(&setup);
-        if (nId != -2) {
+        if (nId != KERNEL_NO_OBJECT) {
             pMgr->pObj = Kernel_FindObjectById(nId);
         }
         pMgr->bCreated = 1;

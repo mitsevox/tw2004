@@ -53,24 +53,24 @@ void SF_vPlatformVPClose(s32 iViewport_p, SF_SSunFlareViewportInfo* pViewportInf
     Circular_MemFreeFunc(pViewportInfo->pBuffer);
 }
 
-// Copies the depth buffer around the sun into the view's copy for the field three ahead. The window
-// of pixels is centred on the sun and cut to the view.
+// Copies the depth buffer around the sun into the one of the view's copies that is read three frames
+// later. The window of pixels has the sun in its middle and is cut to the view.
 void SF_vCopyZBufferZone(s32 iViewport_p) {
     void* pRenderCtx;
     int nSunX;
-    f32 v[4];
+    f32 vPoint[4];
     int nSunY;
     int iCopy = (gDispFrameCount + 3) % SUNFLARE_NUM_ZCOPIES;
-    int nLeft;
-    int nTop;
+    int nViewLeft;
+    int nViewTop;
     SunFlareZCopy* pCopy;
-    int nX;
-    int nY;
-    int nEndY;
-    int nEndX;
-    int nRight;
+    int nWindowLeft;
+    int nWindowTop;
+    int nWindowBottom;
+    int nWindowRight;
+    int nViewRight;
     SF_SSunFlareViewportInfo* pViewportInfo;
-    int nBottom;
+    int nViewBottom;
     int nCopyX;
     int nReadX;
     int nReadY;
@@ -84,89 +84,89 @@ void SF_vCopyZBufferZone(s32 iViewport_p) {
     pRenderCtx = ViewController_GetRenderContext(iViewport_p);
 
     // The sun on the screen in pixels; a coordinate more than 500000 from 0 becomes 500000.
-    v[0] = pViewportInfo->fSunX;
-    v[1] = pViewportInfo->fSunY;
-    v[2] = pViewportInfo->fSunZ;
-    v[3] = 1.0f;
-    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, v, v);
-    if (v[0] < -500000.0f || v[0] > 500000.0f) {
-        v[0] = 500000.0f;
+    vPoint[0] = pViewportInfo->fSunX;
+    vPoint[1] = pViewportInfo->fSunY;
+    vPoint[2] = pViewportInfo->fSunZ;
+    vPoint[3] = 1.0f;
+    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, vPoint, vPoint);
+    if (vPoint[0] < -500000.0f || vPoint[0] > 500000.0f) {
+        vPoint[0] = 500000.0f;
     }
-    if (v[1] < -500000.0f || v[1] > 500000.0f) {
-        v[1] = 500000.0f;
+    if (vPoint[1] < -500000.0f || vPoint[1] > 500000.0f) {
+        vPoint[1] = 500000.0f;
     }
-    nSunX = v[0];
-    nSunY = v[1];
+    nSunX = vPoint[0];
+    nSunY = vPoint[1];
 
     // The view's edges on the screen.
-    v[0] = 0.0f;
-    v[1] = 0.0f;
-    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, v, v);
-    nLeft = v[0];
-    nTop = v[1];
-    v[0] = 1.0f;
-    v[1] = 1.0f;
-    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, v, v);
-    nRight = v[0];
-    nBottom = v[1];
+    vPoint[0] = 0.0f;
+    vPoint[1] = 0.0f;
+    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, vPoint, vPoint);
+    nViewLeft = vPoint[0];
+    nViewTop = vPoint[1];
+    vPoint[0] = 1.0f;
+    vPoint[1] = 1.0f;
+    SF_vPrimitiveToFrameBufferCoordinate(pRenderCtx, vPoint, vPoint);
+    nViewRight = vPoint[0];
+    nViewBottom = vPoint[1];
 
-    if (nLeft < 0) {
-        nLeft = 0;
+    if (nViewLeft < 0) {
+        nViewLeft = 0;
     }
-    if (nTop < 0) {
-        nTop = 0;
+    if (nViewTop < 0) {
+        nViewTop = 0;
     }
-    if (nRight > SCREEN_WIDTH) {
-        nBottom = SCREEN_WIDTH;
+    if (nViewRight > SCREEN_WIDTH) {
+        nViewBottom = SCREEN_WIDTH;
     }
-    if (nBottom > SCREEN_HEIGHT) {
-        nBottom = SCREEN_HEIGHT;
+    if (nViewBottom > SCREEN_HEIGHT) {
+        nViewBottom = SCREEN_HEIGHT;
     }
 
     // Columns: the copy starts on a multiple of 4 and stays inside the 512-wide screen.
-    nX = nSunX - SUNFLARE_WINDOW_WIDTH / 2;
-    nY = nSunY - SUNFLARE_WINDOW_HEIGHT / 2;
-    nEndX = nX + SUNFLARE_WINDOW_WIDTH;
-    nEndY = nY + SUNFLARE_WINDOW_HEIGHT;
-    if (nX < nLeft) {
-        nCopyX = nLeft & ~3;
-        nWindowX = nLeft - nX;
-        nReadX = nLeft - nCopyX;
+    nWindowLeft = nSunX - SUNFLARE_WINDOW_WIDTH / 2;
+    nWindowTop = nSunY - SUNFLARE_WINDOW_HEIGHT / 2;
+    nWindowRight = nWindowLeft + SUNFLARE_WINDOW_WIDTH;
+    nWindowBottom = nWindowTop + SUNFLARE_WINDOW_HEIGHT;
+    if (nWindowLeft < nViewLeft) {
+        nCopyX = nViewLeft & ~3;
+        nWindowX = nViewLeft - nWindowLeft;
+        nReadX = nViewLeft - nCopyX;
         nWidth = SUNFLARE_WINDOW_WIDTH - nWindowX;
-    } else if (nEndX >= SCREEN_WIDTH) {
-        nReadX = nX - (SCREEN_WIDTH - SUNFLARE_ZCOPY_SIZE);
+    } else if (nWindowRight >= SCREEN_WIDTH) {
+        nReadX = nWindowLeft - (SCREEN_WIDTH - SUNFLARE_ZCOPY_SIZE);
         nCopyX = SCREEN_WIDTH - SUNFLARE_ZCOPY_SIZE;
         nWindowX = 0;
         nWidth = SUNFLARE_WINDOW_WIDTH;
     } else {
-        nCopyX = nX & ~3;
+        nCopyX = nWindowLeft & ~3;
         nWindowX = 0;
-        nReadX = nX - nCopyX;
+        nReadX = nWindowLeft - nCopyX;
         nWidth = SUNFLARE_WINDOW_WIDTH;
     }
-    if (nEndX > nRight) {
-        nWidth -= nEndX - nRight;
+    if (nWindowRight > nViewRight) {
+        nWidth -= nWindowRight - nViewRight;
     }
 
     // Rows, the same within the 448-high screen.
-    if (nY < nTop) {
-        nCopyY = nTop & ~3;
-        nWindowY = nTop - nY;
-        nReadY = nTop - nCopyY;
+    if (nWindowTop < nViewTop) {
+        nCopyY = nViewTop & ~3;
+        nWindowY = nViewTop - nWindowTop;
+        nReadY = nViewTop - nCopyY;
         nHeight = SUNFLARE_WINDOW_HEIGHT - nWindowY;
-    } else if (nEndY >= SCREEN_HEIGHT) {
-        nReadY = nY - (SCREEN_HEIGHT - SUNFLARE_ZCOPY_SIZE);
+    } else if (nWindowBottom >= SCREEN_HEIGHT) {
+        nReadY = nWindowTop - (SCREEN_HEIGHT - SUNFLARE_ZCOPY_SIZE);
         nCopyY = SCREEN_HEIGHT - SUNFLARE_ZCOPY_SIZE;
         nWindowY = 0;
         nHeight = SUNFLARE_WINDOW_HEIGHT;
     } else {
-        nCopyY = nY & ~3;
+        nCopyY = nWindowTop & ~3;
         nWindowY = 0;
-        nReadY = nY - nCopyY;
+        nReadY = nWindowTop - nCopyY;
         nHeight = SUNFLARE_WINDOW_HEIGHT;
     }
-    if (nEndY > nBottom) {
-        nHeight -= nEndY - nBottom;
+    if (nWindowBottom > nViewBottom) {
+        nHeight -= nWindowBottom - nViewBottom;
     }
 
     pCopy = &pViewportInfo->aZCopies[iCopy];
@@ -177,8 +177,8 @@ void SF_vCopyZBufferZone(s32 iViewport_p) {
     pCopy->nWidth = nWidth;
     pCopy->nHeight = nHeight;
 
-    // The sun's depth as a 24-bit Z value. Below 0 counts as 0, and a value of 2^24 or more becomes
-    // one that no pixel's depth is above.
+    // The sun's depth as a 24-bit Z value: 0 if the top bit is set, and past any pixel's depth if it
+    // doesn't fit in 24 bits.
     pCopy->uSunZ = 16777216.0f * (1.0f - pViewportInfo->fSunZ);
     if (pCopy->uSunZ & 0x80000000) {
         pCopy->uSunZ = 0;
@@ -212,8 +212,8 @@ static u32 SF_uGetCopiedZ(u8* pImage, int x, int y) {
     return uZ | pTile->aMidLow[y & 3][x & 3][1];
 }
 
-// How much of the sun is visible in the view, from 0 (hidden) to 1, by the depth copy of the field
-// being drawn: the weights of the window's pixels with nothing in front of the sun.
+// How much of the sun is visible in the view, from 0 (hidden) to 1, by the depth copy made three
+// frames ago: the weights of the window's pixels with nothing in front of the sun.
 f32 SF_fComputeZBufferCoverage(s32 iViewport_p, SF_SSunFlareViewportInfo* spSunFlareViewportInfo) {
     int y;
     int x;

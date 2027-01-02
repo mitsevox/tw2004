@@ -251,11 +251,11 @@ void SD_vShaderObject_Particle_Dynamic_Render(SD_SShaderObject_Static* pObject) 
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_SetBankTexture(pSys->pBank, pSys->pTex);
         if (pSys->uFlags & 0x80) {
-            RenderState_SetBlendFactors(4, 1);
+            RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_ONE);
         } else if (pSys->uFlags & 0x100) {
-            RenderState_SetBlendFactors(1, 1);
+            RenderState_SetBlendFactors(GX_BL_ONE, GX_BL_ONE);
         } else {
-            RenderState_SetBlendFactors(4, 5);
+            RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         }
         RenderState_SetClipMode(GX_CLIP_ENABLE);
         RenderState_Flush();

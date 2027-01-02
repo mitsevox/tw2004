@@ -52,7 +52,7 @@ void BallGlow_Draw(int nPlayer) {
 
     RC_spGetRenderCtxCamera(RC_spGetCurrentRenderCtx());
     if (gSession.nPaused == 0 && gpCurrentGlowList != NULL) {
-        nView = gPlayers[nPlayer].nView[0];
+        nView = gPlayers[nPlayer].viewControllerID[0];
         ColGlow_ResetCurrentList();
         for (i = 0; i < BALLGLOW_NUM_GLOWS; i++) {
             fScale = gpBallGlowMgr->aGlows[nView][i].fScale;
@@ -73,7 +73,7 @@ void BallGlow_Draw(int nPlayer) {
 // Moves the glows of the player's view to the ball, sets their scale, color and alpha, and grows them;
 // one past the largest size starts again.
 void BallGlow_Update(int nPlayer) {
-    CamLens* pLens;
+    CA_SCamera* pLens;
     Ball* pBall;
     f32 fScale;
     f32 fAlpha;
@@ -82,7 +82,7 @@ void BallGlow_Update(int nPlayer) {
 
     pLens = RC_spGetRenderCtxCamera(RC_spGetCurrentRenderCtx());
     pBall = &gPlayers[nPlayer].ball;
-    nView = gPlayers[nPlayer].nView[0];
+    nView = gPlayers[nPlayer].viewControllerID[0];
     fScale = gpBallGlowMgr->fDistanceScale * LLMath_DistanceBetween3(pLens->mViewToWorld[3], pBall->vPos);
     for (i = 0; i < BALLGLOW_NUM_GLOWS; i++) {
         Vec3Copy(pBall->vPos, gpBallGlowMgr->aGlows[nView][i].vPos);

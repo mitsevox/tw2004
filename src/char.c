@@ -1090,8 +1090,8 @@ void Character_PreHoleInit(void) {
     CharacterTex_PreHoleInit();
 }
 
-// Poses the character at the moment of impact: the blend's time set to its tag 2 (the ball hit;
-// its time from the tree's start, that tag's time and swingTop.fDownswingTime), uCharFlags bits
+// Poses the character at the moment of impact: the blend's time set to its ball hit (from the
+// tree's start, that tag's time and swingTop.fDownswingTime), uCharFlags bits
 // 0x10000, 8 and 4 set (4: the update sets it up for the shot), then one animation update of no
 // length with the skeleton's clip cleared.
 void Character_AlignCharacterForShotImpact(Character* pChar) {
@@ -1100,7 +1100,7 @@ void Character_AlignCharacterForShotImpact(Character* pChar) {
         pChar->uCharFlags |= 8;
         pChar->uCharFlags |= 4;
         pChar->pModel->pSkel->pClip = NULL;
-        pChar->anim.fTime = pChar->anim.fStart + SKA_GetTagTime(pChar->pBlend, 2) -
+        pChar->anim.fTime = pChar->anim.fStart + SKA_GetTagTime(pChar->pBlend, SKATAG_BALL_HIT) -
                            pChar->swingTop.fDownswingTime;
         Character_UpdateAnimation(pChar, 0, 0.0f);
         pChar->pModel->pSkel->pClip = NULL;
@@ -1411,7 +1411,7 @@ static void Character_BeginLoadTexturesCallbackIG(Character* pArg) {
     SKA_PackName(&uGlove, "Glove");
     SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, &uGlove, 1);
     if (gCharTexStreamedPlayer >= 0) {
-        Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pChar, gCharTexStreamedPlayer);
+        Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pCharacterAnim, gCharTexStreamedPlayer);
     }
     DynTex_BeginAsyncLoading(pModel);
 }
@@ -1512,11 +1512,11 @@ static void CharacterTex_PreHoleInit(void) {
     gCharTexStreamedPlayer = -1;
     if (gSession.nNumPlayers > 2) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            CharacterTex_PreReleasePoolEntries(gPlayers[i].pChar);
-            CharacterTex_ReleasePoolEntries(gPlayers[i].pChar);
+            CharacterTex_PreReleasePoolEntries(gPlayers[i].pCharacterAnim);
+            CharacterTex_ReleasePoolEntries(gPlayers[i].pCharacterAnim);
         }
         i = gpGame->pfnGetHonors(PLAYER_NONE);
-        pChar = gPlayers[i].pChar;
+        pChar = gPlayers[i].pCharacterAnim;
         CharacterTex_TakePoolEntries(pChar);
         Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                         Character_EndLoadTexturesCallbackIG);
@@ -1538,16 +1538,17 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
     Character* pQueued;
 
     if (gSession.nNumPlayers > 2) {
-        gPlayers[nPlayer].pChar->uCharFlags &= ~0x40;
+        gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~0x40;
         DL_vWaitForEndOfDrawing();
-        pChar = gPlayers[nPlayer].pChar;
+        pChar = gPlayers[nPlayer].pCharacterAnim;
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            if (i != nPlayer && gPlayers[i].pChar->apDynTex[gPlayers[i].pChar->nCurDynTex] != NULL &&
-                gPlayers[i].pChar != gCharDynTexPool.pLoadingChar) {
-                CharacterTex_PreReleasePoolEntries(gPlayers[i].pChar);
-                CharacterTex_ReleasePoolEntries(gPlayers[i].pChar);
-                gPlayers[i].pChar->bTexLoaded = 0;
-                gPlayers[i].pChar->uCharFlags |= 0x40;
+            if (i != nPlayer && gPlayers[i].pCharacterAnim->apDynTex[gPlayers[i].pCharacterAnim->nCurDynTex]
+                != NULL &&
+                gPlayers[i].pCharacterAnim != gCharDynTexPool.pLoadingChar) {
+                CharacterTex_PreReleasePoolEntries(gPlayers[i].pCharacterAnim);
+                CharacterTex_ReleasePoolEntries(gPlayers[i].pCharacterAnim);
+                gPlayers[i].pCharacterAnim->bTexLoaded = 0;
+                gPlayers[i].pCharacterAnim->uCharFlags |= 0x40;
             }
         }
         if (!pChar->bTexLoaded) {
@@ -1570,7 +1571,7 @@ static void CharacterTex_StartStreamingPlayers(int nPlayer) {
         }
         i = GM_GetSecondHonors();
         if (i < gSession.nNumPlayers) {
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             if (!pChar->bTexLoaded && pChar != gCharDynTexPool.pLoadingChar) {
                 DynTex_WaitEndOfTextureLoad();
                 CharacterTex_TakePoolEntries(pChar);
@@ -1637,10 +1638,10 @@ void Character_ReopenTextureFiles(void) {
     Character* pChar;
 
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        File_Close(gPlayers[i].pChar->hFile);
+        File_Close(gPlayers[i].pCharacterAnim->hFile);
     }
     for (i = 0; i < gSession.nNumPlayers; i++) {
-        pChar = gPlayers[i].pChar;
+        pChar = gPlayers[i].pCharacterAnim;
         sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
         pChar->hFile = File_Open(pChar->szTexFile);
     }
@@ -1659,7 +1660,7 @@ void Character_PostInit(void) {
     CharacterSkin_PostInit();
     if (gSession.nNumPlayers <= 2) {
         for (i = 0; i < gSession.nNumPlayers; i++) {
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             CharacterTex_TakePoolEntries(pChar);
             Character_AddTextureLoadRequest(pChar, Character_BeginLoadTexturesCallbackIG,
                                             Character_EndLoadTexturesCallbackIG);
@@ -2031,7 +2032,7 @@ void Character_ClipTest(Character* pChar, int nPlayer) {
     }
     Vec3Copy(pChar->vSphereCentre, &xSpherePosInCamSpace.x);
     xSpherePosInCamSpace.w = 1.0f;
-    LLMath_mat44fltMultiply(((Camera*)RC_spGetCurrentRenderCtx())->mModelToView, &xSpherePosInCamSpace,
+    LLMath_mat44fltMultiply(RC_spGetCurrentRenderCtx()->mModelToView, &xSpherePosInCamSpace,
                             &xSpherePosInCamSpace);
     Vec3Copy(&xSpherePosInCamSpace.x, &sSphereInCamSpace.x);
     sSphereInCamSpace.radius = pChar->fSphereRadius;
@@ -2416,7 +2417,7 @@ void Character_FreeFEGolfers(void) {
 
 // The model id of the player's golfer.
 int Character_GetGolferModelID(int nPlayer) {
-    return gGolferTable[gSession.nGolfer[nPlayer]].nModelID;
+    return gGolferTable[gSession.nGolfer[nPlayer]].modelID;
 }
 
 // Whether the player's golfer is a created one (golfer table slots FIRST_CREATED_GOLFER on).
@@ -2463,7 +2464,7 @@ static void Character_SelectShotType(Character* pChar, int nShotType) {
 // (Character_AlignShotWithTarget with both flags).
 void Character_InitNewClubAndShotType(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
-    Character* pChar = pPlayer->pChar;
+    Character* pChar = pPlayer->pCharacterAnim;
     int nPrevShotKind = pChar->nShotKind;
     int nPrevClub;
 
@@ -2527,7 +2528,7 @@ void Character_SetEmotion(Character* pChar, int nStyle) {
 // bInitIK (bit 8, set or cleared) has it also take its stance and leg IK; bResetPos (bit 0x200,
 // only set) has the ground under its feet sampled again.
 void Character_AlignShotWithTarget(int nPlayer, u8 bResetPos, u8 bInitIK) {
-    Character* pChar = gPlayers[nPlayer].pChar;
+    Character* pChar = gPlayers[nPlayer].pCharacterAnim;
     pChar->uCharFlags |= 4;
     if (bInitIK) {
         pChar->uCharFlags |= 8;
@@ -2546,7 +2547,7 @@ static inline f32* Player_GetBallPos(int nPlayer) {
 
 // Puts the golfer at its player's ball, facing the target (level), and resets its root bone's pose
 // and matrix. With uCharFlags bit 8 and a skeleton, it then takes the stance of its clip for the
-// style: the clip is started on the skeleton when it changed (at its tag 2's time with bit
+// style: the clip is started on the skeleton when it changed (at its ball hit with bit
 // 0x10000), the root is moved by the club class's offset (mirrored when the model is), the pose
 // updated, the feet placed and both leg chains moved with the root, and the IK weight set (1 in the
 // swing's states 5 and 7). Bits 4, 8, 0x200 and 0x10000 of uCharFlags are cleared; with 0x200 the
@@ -2601,7 +2602,7 @@ static void Character_SetupForShot(Character* pChar) {
             pSkel->pClip = pClip;
             SKA_SetLeftHanded(pChar->pModel->bLeftHanded);
             if (bClipTime) {
-                SKA_Update(pChar, pClip, &pSkel->pose, NULL, pClip->pTags[2].fTime);
+                SKA_Update(pChar, pClip, &pSkel->pose, NULL, pClip->pTags[SKATAG_BALL_HIT].fTime);
             } else {
                 SKA_Update(pChar, pClip, &pSkel->pose, NULL, 0.0f);
             }
@@ -2695,10 +2696,10 @@ void Character_UnregisterClubStreamClient(void) {
 
 // The in-game 'CHR ' (golfer model) stream handler: for every player whose golfer has this model
 // (the object's id) and who has no character yet, makes one (Character_CreateFromMem, with texture
-// set i in split screen, else 0, and the player's saved look), texture lookups kept to the player's
-// group meanwhile (fn_800106AC, fn_800106B8). A golfer with a body skin is dressed
-// (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed and
-// their textures loaded. The object is freed.
+// set i in split screen, else 0, and the player's saved look), texture lookups kept meanwhile to the
+// banks with the player's reference ID (TG_vSetCurrentReferenceID). A golfer with a body skin is
+// dressed (Character_SetClubsAndClothes), its seven skins (the body, then the club set's six) listed
+// and their textures loaded. The object is freed.
 static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     u32 uModel = pObject->uId;
     int i;
@@ -2706,11 +2707,11 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
     int nGolferModel;
     Character* pChar;
 
-    fn_800106B8(1);
+    TG_vEnableReferenceIDManagement(1);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         nGolferModel = Character_GetGolferModelID(i);
         if (nGolferModel == uModel && gViewSlots[i].pChar == NULL) {
-            fn_800106AC(i);
+            TG_vSetCurrentReferenceID(i);
             nSet = gSession.nSplitScreen ? i : 0;
             gViewSlots[i].pChar =
                 Character_Add(Character_CreateFromMem(pObject->pData, 0, nSet, uModel,
@@ -2732,7 +2733,7 @@ static void Character_GolferStreamCallbackIG(TStreamData* pObject) {
             }
         }
     }
-    fn_800106B8(0);
+    TG_vEnableReferenceIDManagement(0);
     Circular_MemFreeFunc(pObject);
 }
 
@@ -2820,7 +2821,7 @@ void SkeletalObject_RenderShadowsAll(void) {
 }
 
 // The skeletal object (a character with no player, nPlayer 1000) built from the 'SKLO' object with
-// this id, or NULL. Id 100 is the flag (GoDynObj, GoTerrain, GameTargets).
+// this id, or NULL.
 Character* SkeletalObject_FindObject(int nId) {
     int i;
     for (i = 0; i < gNumCharacters; i++) {
@@ -2934,7 +2935,7 @@ void Character_UpdateClothesIG(void) {
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateIG[i]) {
             DL_vWaitForEndOfDrawing();
-            pChar = gPlayers[i].pChar;
+            pChar = gPlayers[i].pCharacterAnim;
             Character_SetClubsAndClothes(pChar, i);
             Character_CopySkinChoices1To0(pChar);
             for (j = 0; j < pChar->nSkins; j++) {
@@ -2987,7 +2988,7 @@ static void Character_ResetBlenders(Character* pChar) {
 // (gCharTexStreamedPlayer), it is also flagged to be dressed again
 // (Character_RequestClothesUpdateIG).
 void Character_PrepareForRendering(int nPlayer) {
-    gPlayers[nPlayer].pChar->uCharFlags &= ~0x40;
+    gPlayers[nPlayer].pCharacterAnim->uCharFlags &= ~0x40;
     CharacterSkin_LoadOnlyPlayer(nPlayer);
     CharacterTex_StartStreamingPlayers(nPlayer);
     if (!gSession.nSplitScreen && gCharTexStreamedPlayer != nPlayer) {
@@ -3183,7 +3184,7 @@ static void Character_SetClubStatesForCharacter(Character* pChar, int nSlot, Ski
         return;
     }
     if (pChoices == NULL) {
-        nGolfer = Golfer_FindById(pChar->nGolferId);
+        nGolfer = GolferStats_GetStatIndexFromModelID(pChar->nGolferId);
         if ((gSession.uFlags & SESSION_DEMO_SETUP) && pChar->nGolferId == 7) {
             nGolfer = 7;
         }
@@ -3273,7 +3274,7 @@ void Character_ResetTimeScalesOnCombo(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (SpeedGolf_IsStartXYHeld(i)) {
-            SKATime_SetTimeScale(&gPlayers[i].pChar->anim, 1.0f);
+            SKATime_SetTimeScale(&gPlayers[i].pCharacterAnim->anim, 1.0f);
         }
     }
 }
@@ -3558,17 +3559,16 @@ static asm void Char_Vec4Add(register f32* pA, register f32* pB, register f32* p
 
 // The lens's field-of-view scale, tan(fov / 2) / tan(30 degrees) (GoCamera.c): 1 for a 60-degree
 // lens, smaller when zoomed in. Visibility and camera distances are scaled by it.
-f32 Camera_GetLensFovScale(CamLens* pLens) {
+f32 Camera_GetLensFovScale(CA_SCamera* pLens) {
     return pLens->fFovScale;
 }
 
 // The current render camera's lens.
-CamLens* Camera_GetCurrentLens(void) {
+CA_SCamera* Camera_GetCurrentLens(void) {
     return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 
-// The time into the clip of the given tag, 0 when the clip has none. Tag 2 is the ball-hit time the
-// swing measures.
+// The time into the clip of the given tag, 0 when the clip has none.
 f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 tag) {
     int i;
 

@@ -48,15 +48,15 @@ u8 gBootSoundData1[0x858] = {
 };
 
 // The two built-in sounds: where their data is, its size, its playback rate (16.16 fixed point:
-// 0.5 and 0.25) and its header, with the addresses counted from the data's start
+// 0.5 and 0.25) and its header, with the start and end addresses counted from the data's start
 // (BootSound_CopyToAram rebases them into ARAM).
 BootSound gBootSounds[2] = {
     {gBootSoundData0, 0x600, 0, 0x8000,
-     {2, 0xBC9, 0x8002, 0,
+     {2, 0xBC9, ARAM_SILENCE_LOOP, 0,
       {0x024302E8, 0x0C3BF9E6, 0x0807FE3A, 0x0E9DF887, 0x00420786, 0x0CC7FA46, 0x0A2FFD3B, 0x0E53F921},
       0x40, 0, 0, 0}},
     {gBootSoundData1, 0x860, 0, 0x4000,
-     {2, 0x10AA, 0x8002, 0,
+     {2, 0x10AA, ARAM_SILENCE_LOOP, 0,
       {0x0E77F80C, 0x0FAEF80D, 0x0F44F808, 0x0FD7F818, 0x0EABF858, 0x0FC7F813, 0x0F7FF80C, 0x0FDDF81B},
       0x37, 0, 0, 0}},
 };
@@ -90,7 +90,7 @@ KEEP_UNUSED u32 lbl_80282114;
 // The sound's ARAM heap (AudAram_InitModule).
 u8     gbAudAramZeroDone;       // set when the silent block's DMA is done
 void*  gpAudAramHeapRecords;    // the heap's bookkeeping: its ARAMHeap and its ARAMBlock records
-u32    gAudAramStreamBuffers;   // the ARAM address of the eight 0xFE00-byte stream buffers
+u32    gAudAramStreamBuffers;   // the ARAM address of the eight stream buffers
 void*  gpAudAramZeroBuffer;     // the zeroes DMA'd into the silent block, freed once it is done
 u32    gAudAramZeroBlock;       // the silent block's ARAM address
 u32    gAudAramBase;            // the heap's ARAM address
@@ -489,12 +489,12 @@ static s16 HwVoice_VolumeToDb(s16 nVolume) {
     return nDb;
 }
 
-// Set a voice's pan (mode 2; hlaudvoice.c also sends mode 3, which does nothing here). bPlaying is
-// not used: the caller passes it to every voice setter.
+// Set a voice's pan; the surround pan (HWVOICE_SPAN) is not passed on. bPlaying is not used: the
+// caller passes it to every voice setter.
 void HwVoice_SetPan(u16 nVoice, u8 nPan, int nMode, int bPlaying) {
     Voice* p = &gpHwVoices[nVoice];
     int bEnabled = OSDisableInterrupts();
-    if (nMode == 2) {
+    if (nMode == HWVOICE_PAN) {
         p->flags.b.bSetPan = 1;
         p->nPan = nPan;
     }
@@ -680,7 +680,7 @@ static void AudAram_ZeroBlockDone(u32 n) {
 
 // Aud_InitOnce's step for the sound's ARAM: take ARAM_HEAP_SIZE bytes for its heap, put a silent
 // block of ARAM_ZERO_SIZE bytes at the start (DMA'd from a zeroed buffer; AudAram_ZeroBlockDone),
-// then the eight 0xFE00-byte stream buffers (AudAram_AllocStreamBuffer). Returns 1.
+// then the eight stream buffers (AudAram_AllocStreamBuffer). Returns 1.
 u8 AudAram_InitModule(void) {
     gAudAramBase = GoARAM_Alloc(ARAM_HEAP_SIZE);
     gpAudAramHeapRecords = AudMem_Alloc(sizeof(ARAMHeap) + ARAM_HEAP_NUM_BLOCKS * sizeof(ARAMBlock));
@@ -722,13 +722,13 @@ void AudAram_Free(u32 uAddr) {
     GoARAM_HeapFree(gpAudAramHeap, uAddr);
 }
 
-// Take the first free one of the eight 0xFE00-byte stream buffers (Voc_Alloc, for a streamed
+// Take the first free one of the eight stream buffers (Voc_Alloc, for a streamed
 // voice); returns its ARAM address.
 u32 AudAram_AllocStreamBuffer(void) {
     u32 uAddr;
     u32 uBit = 1;
     for (uAddr = gAudAramStreamBuffers; uAddr < gAudAramStreamBuffers + ARAM_STREAM_BUFFERS_SIZE;
-         uAddr += 0xFE00) {
+         uAddr += ARAM_STREAM_BUFFER_SIZE) {
         if (!(gAudAramStreamBufferMask & uBit)) {
             gAudAramStreamBufferMask |= uBit;
             gnAudAramStreamBuffersUsed++;
@@ -743,7 +743,7 @@ u32 AudAram_AllocStreamBuffer(void) {
 // Give a stream buffer (AudAram_AllocStreamBuffer) back.
 void AudAram_FreeStreamBuffer(u32 uAddr) {
     u32 uBit = uAddr - gAudAramStreamBuffers;
-    uBit /= 0xFE00;
+    uBit /= ARAM_STREAM_BUFFER_SIZE;
     uBit = 1 << uBit;
     gAudAramStreamBufferMask &= ~uBit;
     gnAudAramStreamBuffersUsed--;
@@ -1271,7 +1271,7 @@ static void Startup_LoadLegalPicture(TStreamData* pObject) {
 
 // Build the card status table from scratch (as Startup_CheckCards does, without its messages), then look
 // for a card with status 3 (formatted, room for the saves) or out of range. Found: load the options
-// from the first card with a good save (MC_LoadOptionsFromFirstCardFound) and note in DiscCheck.c
+// from the first card with a good save (MC_LoadOptionsFromFirstCardFound) and note in SwapDisc.c
 // (DiscCheck_SetOptionsLoaded) whether that worked, 1 or 0. Each card passed on the way notes 0
 // first. Not found: the reports start again from the top. Start-up command 20.
 void Startup_LoadOptionsFromCard(void) {

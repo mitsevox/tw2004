@@ -120,9 +120,9 @@ static u8 GUI_SPUDStatInterestingData(GUI_SpecialHudStats_t stat) {
 static int _NumPuttsSoFarThisRound(int playerID) {
     int putts = 0;
     int i;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nPutts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
-            putts += gPlayers[playerID].nPutts[i];
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].putts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
+            putts += gPlayers[playerID].putts[i];
         }
     }
     return putts;
@@ -132,8 +132,8 @@ static int _NumPuttsSoFarThisRound(int playerID) {
 static int _CountHoleScores(int playerID, int add) {
     int i;
     int numCount = 0;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nStrokes[i] == add + GM_GetHoleIndexPar(i)) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].strokes[i] == add + GM_GetHoleIndexPar(i)) {
             numCount++;
         }
     }
@@ -144,8 +144,8 @@ static int _CountHoleScores(int playerID, int add) {
 static int _CountOverHoleScores(int playerID, int add) {
     int i;
     int numCount = 0;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nStrokes[i] > add + GM_GetHoleIndexPar(i)) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].strokes[i] > add + GM_GetHoleIndexPar(i)) {
             numCount++;
         }
     }
@@ -155,8 +155,8 @@ static int _CountOverHoleScores(int playerID, int add) {
 static int _CountGIRs(int playerID) {
     int numCount = 0;
     int i;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].bGreenInReg[i]) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].gir[i]) {
             numCount++;
         }
     }
@@ -166,8 +166,8 @@ static int _CountGIRs(int playerID) {
 static int _CountFairways(int playerID) {
     int numCount = 0;
     int i;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].bFairwayHit[i]) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].fairways[i]) {
             numCount++;
         }
     }
@@ -177,7 +177,7 @@ static int _CountFairways(int playerID) {
 static int _CountHoles(void) {
     int numCount = 0;
     int i;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
         if (gpGame->bHoleSelected[i]) {
             numCount++;
         }
@@ -189,8 +189,8 @@ static int _CountHoles(void) {
 static int _CountPuttHoles(int playerID) {
     int numCount = 0;
     int i;
-    for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-        if (gpGame->bHoleSelected[i] && gPlayers[playerID].nPutts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
+    for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+        if (gpGame->bHoleSelected[i] && gPlayers[playerID].putts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
             numCount++;
         }
     }
@@ -206,7 +206,7 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
     int i;
     switch (stat) {
     case GUI_SPUD_LONGEST_DRIVE:
-        returnVal = gPlayers[PlayerID].nLongestDrive;
+        returnVal = gPlayers[PlayerID].longestdrive;
         break;
     case GUI_SPUD_FAIRWAYS:
         if (holes != 0) {
@@ -220,10 +220,10 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
         break;
     case GUI_SPUD_GIR_PUTTS:
         numGIRputts = 0;
-        for (i = Game_CurHoleIndex() - 1; i >= 0; i--) {
-            if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].bGreenInReg[i]
-                && gPlayers[PlayerID].nPutts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
-                numGIRputts += gPlayers[PlayerID].nPutts[i];
+        for (i = GM_GetCurrentHoleIndex() - 1; i >= 0; i--) {
+            if (gpGame->bHoleSelected[i] && gPlayers[PlayerID].gir[i]
+                && gPlayers[PlayerID].putts[i] < GUI_SPUD_PUTTS_NOT_COUNTED) {
+                numGIRputts += gPlayers[PlayerID].putts[i];
             }
         }
         returnVal = numGIRputts;
@@ -234,7 +234,7 @@ f32 GUI_GetSPUDStat(int PlayerID, GUI_SpecialHudStats_t stat) {
         }
         break;
     case GUI_SPUD_LONGEST_PUTT:
-        returnVal = gPlayers[PlayerID].nLongestPutt;
+        returnVal = gPlayers[PlayerID].longestputt;
         break;
     case GUI_SPUD_PARS:
         returnVal = _CountHoleScores(PlayerID, 0);

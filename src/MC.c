@@ -45,7 +45,7 @@ u32 gMCUnreadEATitlesFound[4];
 // player slot 0's profile loaded and return 1.
 u8 MC_LoadInitialUser(void) {
     int i;
-    gCurGolferRecord.bAvailable = 0;
+    gCurGolferRecord.available = 0;
     for (i = 0; i < MC_NUM_PORTS; i++) {
         if (MC_LoadLastUser(i, 0, 0) == 0) {
             gFEState.aLoaded[0] = 1;
@@ -652,7 +652,7 @@ s32 MC_LoadUser(MCCardPosStr* pPos) {
     Mem_cpy(&gpSaveData[nProfile], &gpMCUserWriteImage->aProfile[nFound], sizeof(SaveProfile));
     if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
         FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-        gpSaveData[nProfile].createdGolfer.nModelID = 7;
+        gpSaveData[nProfile].createdGolfer.modelID = 7;
     }
     if (nMount == 0) {
         MC_UnmountCard(nPort, nSlot);
@@ -798,7 +798,7 @@ static s32 MC_LoadLastUser(s32 nPort, s32 nSlot, s32 nProfile) {
                 sizeof(SaveProfile));
         if (gpMCUserReadImage->trailer.aMagic[2] != 'E') {
             FE_CrAP_InitCrAPInfo(&gpSaveData[nProfile]);
-            gpSaveData[nProfile].createdGolfer.nModelID = 7;
+            gpSaveData[nProfile].createdGolfer.modelID = 7;
         }
     }
     if (nMount == 0) {

@@ -8,6 +8,7 @@
 
 #include "game_types.h"
 #include "platform.h"
+#include "game/modes/ladder.h"
 
 #define NUM_EARNINGS_RATINGS 26  // GM_Earnings_CapRating caps a rating at 25
 
@@ -138,17 +139,18 @@ typedef struct HoleGoal {
 
 #define NUM_HOLE_GOALS 29
 #define NUM_MINI_PRIZES 20
+#define MINI_PRIZE_ALL_TARGETS 999      // MiniPrize.nId: the row with the prizes for hitting every target
 
 // A row of the mini-game table (0x1C bytes): what landing on a surface is worth in the target
-// games (modes 12, 13, 15, 16, 17). The row with nId 999 holds the target games' prizes instead.
+// games (modes 12, 13, 15, 16, 17). One row holds the prizes for hitting every target instead.
 typedef struct MiniPrize {
-    s32  nId;                   // 0x00  a surface (SURFACE_*, such as a target ring), or 999
-    s32  nTimedPoints;          // 0x04  points in modes 12 and 13; mode 13's prize in row 999
-    s32  nTargetPoints;         // 0x08  points in mode 16; its prize in row 999
-    s32  nTargetToTargetPoints; // 0x0C  points in mode 17; its prize in row 999
+    s32  nId;                   // 0x00  a surface (SURFACE_*), or MINI_PRIZE_ALL_TARGETS
+    s32  nTimedPoints;          // 0x04  points in modes 12 and 13
+    s32  nTargetPoints;         // 0x08  points in mode 16
+    s32  nTargetToTargetPoints; // 0x0C  points in mode 17
     s32  nHorsePoints;          // 0x10  points in mode 15
     s32  nTimeOrMeter;          // 0x14  seconds in mode 13, bonus-meter points in mode 12
-    s32  nBallsOrMultiplier;    // 0x18  balls in modes 13 and 17, the shot multiplier in mode 12
+    s32  nBallsOrMultiplier;    // 0x18  balls in mode 17, the shot multiplier in mode 12
 } MiniPrize;
 
 // What unlocks a course (8 bytes): the money it takes, and the EA Sports Bio accomplishment
@@ -187,7 +189,7 @@ typedef struct EarningsTable {
     StrokePrize aStrokePrize[NUM_EARNINGS_RATINGS];  // 0x1D4  per rating of the beaten golfer
     SkinsValue aSkins[NUM_EARNINGS_RATINGS];         // 0x2A4  per best rating in the game
     u8   unk4AC[0x5E4 - 0x4AC];
-    MatchPrize aLadderPrize[25];    // 0x5E4  per ladder event
+    MatchPrize aLadderPrize[LADDER_NUM_EVENTS];     // 0x5E4  per ladder event
     MiniPrize aMini[NUM_MINI_PRIZES]; // 0x710
     s32  aMult[EARN_NUM_MULTS]; // 0x940  the payout multipliers, one table (EARN_MULT_...)
     s32  aAwardPrizes[12];      // 0x9B4  the prize money of awards (trophy balls) 0..11; only the menus read
@@ -240,8 +242,8 @@ u8   HighScoreRecords_LongDriveRecordExist(int i, int nValue, const char* szName
 // gpGame->nCurHoleNum pick (MC.c sets both to reach aSkillZoneRecords and aLongDriveRecords, and
 // passes nPlayer PLAYER_NONE). Earnings.c tests for 2 or 4, a new best.
 int  HighScoreRecords_CheckRecord(int nKind, int nValue, int bSave, const char* szName, int nPlayer);
-void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags bHitObject..bBunkerThisShot
-void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (bBunkerThisHole..
+void GM_ClearShotBonusStats(int nPlayer);  // clear the player's flags hitObstacle..hitSandThisShot
+void GM_ClearHoleBonusStats(int nPlayer);  // clear GM_RecordBonusShotStats's flags (hitSandThisHole..
                                            // madeittogreen)
 void GM_ClearGameBonusStats(int nPlayer);  // clear the player's money breakdown for the round
 u8   Earnings_IsTourAwardEarned(int nPlayer, int nAward);

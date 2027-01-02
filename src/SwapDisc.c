@@ -1,5 +1,5 @@
-// DiscCheck.c: the game's two discs: which one is in the drive, which files each holds, and the change
-// from one to the other.
+// SwapDisc.c: the game's two discs: which one is in the drive, which courses and holes each holds, and
+// the change from one to the other.
 
 #include "game_types.h"
 #include "engine.h"
@@ -8,27 +8,28 @@
 #include "frontend/fe.h"
 
 #define DISCCHECK_MAX_FILES 256
-#define DISCCHECK_NAME_SIZE 0x80
+#define DISCCHECK_NAME_SIZE 128
 
 static char gDiscCheckFirstDiscFiles[DISCCHECK_MAX_FILES][DISCCHECK_NAME_SIZE];     // what each disc holds
 static char gDiscCheckSecondDiscFiles[DISCCHECK_MAX_FILES][DISCCHECK_NAME_SIZE];
-static DVDCommandBlock gDiscCheckCommandBlock;  // the disc change of DiscCheck_StartPendingChange
-static DVDDiskID gDiscCheckRequestedDiscID;     // and the disc it asks for
+static DVDCommandBlock gDiscCheckCommandBlock;  // the disc change DiscCheck_StartPendingChange asks for
+static DVDDiskID gDiscCheckRequestedDiscID;     // and the ID of the disc it waits for
 static u8  gbDiscCheckHoleFile;         // DiscCheck_IsCourseOnDisc also looks for the hole's file
 static u8  gbDiscCheckChangePending;    // a disc change waits for DiscCheck_StartPendingChange
-static s32 gDiscCheckCurrentDisc;       // the disc in the drive, or the one asked for: 0 the first
+static s32 gDiscCheckCurrentDisc;       // GAME_DISC_1 or 2: the one in the drive, or the one asked for
 static u8  gbDiscCheckListsLoaded;
 static u8  gbDiscCheckOptionsLoaded;    // the options came from a memory card at start-up
-static u8  gbDiscCheckChangeDone;
+static u8  gbDiscCheckChangeDone;       // the last disc change is over
 static s32 gDiscCheckNumSecondDiscFiles;
 static s32 gDiscCheckNumFirstDiscFiles;
 
 static u8  DiscCheck_IsFileOnDisc(char* szName);
 static int DiscCheck_ChangeDiscCallback(s32 nResult, DVDCommandBlock* pBlock);
 
-// Notes which disc is in the drive and reads each disc's list of files. The layout file holds the two
-// counts (the first byte of each of two words), then the first disc's names and the second's. Each
-// name's last character is cut off.
+// Notes which disc is in the drive and reads the list of what each disc holds: course folders and hole
+// files, as DiscCheck_IsCourseOnDisc looks them up. The layout file starts with the two counts (the
+// first byte of each of two words), then has the first disc's names and the second's. Each name's last
+// character is cut off.
 void DiscCheck_LoadFileLists(void) {
     u32 uSize;
     char* pData;
@@ -53,11 +54,11 @@ void DiscCheck_LoadFileLists(void) {
     gbDiscCheckListsLoaded = 1;
 }
 
-// Whether a file is on the disc in the drive, by that disc's list.
+// Whether the list of the current disc (gDiscCheckCurrentDisc) has a name.
 static u8 DiscCheck_IsFileOnDisc(char* szName) {
     int i;
 
-    if (gDiscCheckCurrentDisc == 0) {
+    if (gDiscCheckCurrentDisc == GAME_DISC_1) {
         for (i = 0; i < gDiscCheckNumFirstDiscFiles; i++) {
             if (stricmp(szName, gDiscCheckFirstDiscFiles[i]) == 0) {
                 return 1;
@@ -77,8 +78,8 @@ void DiscCheck_SetCheckHoleFile(u8 bCheckHoleFile) {
     gbDiscCheckHoleFile = bCheckHoleFile;
 }
 
-// Whether the current course is on the disc in the drive: its folder or, when asked
-// for with DiscCheck_SetCheckHoleFile, the current hole's file in it.
+// Whether the current course is on the current disc: its folder is in the disc's list or, when asked for
+// with DiscCheck_SetCheckHoleFile, the current hole's file is.
 int DiscCheck_IsCourseOnDisc(void) {
     char szPath[128];
     char* szCourse = GM_GetCourseName();
@@ -99,7 +100,8 @@ int DiscCheck_IsCourseOnDisc(void) {
     return 0;
 }
 
-// The other disc is in the drive; in the front end the players are set up again.
+// The disc change is over (nResult, which tells a failure, is not looked at). If the front end is
+// running, it now leaves the menus for the game.
 static int DiscCheck_ChangeDiscCallback(s32 nResult, DVDCommandBlock* pBlock) {
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
         GM_vSetupPlayers(NULL, NULL);
@@ -109,11 +111,12 @@ static int DiscCheck_ChangeDiscCallback(s32 nResult, DVDCommandBlock* pBlock) {
 }
 
 s32 DiscCheck_IsSecondDisc(void) {
-    return DVDGetCurrentDiskID()->nDiskNumber != 0;
+    return DVDGetCurrentDiskID()->nDiskNumber != GAME_DISC_1;
 }
 
-// Asks for the other disc and waits for it, still drawing the game. In the front end the menu
-// golfers' streaming is stopped instead, and DiscCheck_StartPendingChange asks on a later frame.
+// Asks for the other disc and waits until the drive has finished with the change, still drawing the game.
+// In the front end it only stops the menu golfers' streaming: DiscCheck_StartPendingChange asks for the
+// disc on a later frame.
 void DiscCheck_RequestOtherDisc(void) {
     DVDDiskID id;
     DVDCommandBlock block;
@@ -128,17 +131,17 @@ void DiscCheck_RequestOtherDisc(void) {
     }
     gbDiscCheckChangePending = 0;
     gbDiscCheckChangeDone = 0;
-    if (gDiscCheckCurrentDisc == 0) {
-        nDisc = 1;
+    if (gDiscCheckCurrentDisc == GAME_DISC_1) {
+        nDisc = GAME_DISC_2;
     } else {
-        nDisc = 0;
+        nDisc = GAME_DISC_1;
     }
     memcpy(&id, DVDGetCurrentDiskID(), sizeof(DVDDiskID));
     id.nDiskNumber = nDisc;
     gDiscCheckCurrentDisc = nDisc;
     DVDChangeDiskAsync(&block, &id, (DVDCBCallback)DiscCheck_ChangeDiscCallback);
     Displ_FrameEnd();
-    Aud_ExitSession(1);
+    Aud_ExitSession(AUD_SUBSESSION_PART);
     do {
         nStatus = DVDGetDriveStatus();
         Displ_FrameStart();
@@ -151,8 +154,8 @@ void DiscCheck_RequestOtherDisc(void) {
     } while (nStatus != DVD_STATE_END);
 }
 
-// Each frame: asks for the other disc if DiscCheck_RequestOtherDisc left that for later, once the drive
-// is free.
+// Each frame: asks for the other disc if DiscCheck_RequestOtherDisc left that for later, but not while
+// the drive is busy, empty or has the wrong disc in it.
 void DiscCheck_StartPendingChange(void) {
     u8 nDisc;
     s32 nStatus;
@@ -165,15 +168,15 @@ void DiscCheck_StartPendingChange(void) {
         return;
     }
     gbDiscCheckChangeDone = 0;
-    if (gDiscCheckCurrentDisc == 0) {
-        nDisc = 1;
+    if (gDiscCheckCurrentDisc == GAME_DISC_1) {
+        nDisc = GAME_DISC_2;
     } else {
-        nDisc = 0;
+        nDisc = GAME_DISC_1;
     }
     memcpy(&gDiscCheckRequestedDiscID, DVDGetCurrentDiskID(), sizeof(DVDDiskID));
     gDiscCheckCurrentDisc = nDisc;
     gDiscCheckRequestedDiscID.nDiskNumber = nDisc;
-    Aud_ExitSession(1);
+    Aud_ExitSession(AUD_SUBSESSION_PART);
     DVDChangeDiskAsync(&gDiscCheckCommandBlock, &gDiscCheckRequestedDiscID,
                        (DVDCBCallback)DiscCheck_ChangeDiscCallback);
     DVDGetDriveStatus();
@@ -192,7 +195,7 @@ int DiscCheck_AreOptionsLoaded(void) {
     return gbDiscCheckOptionsLoaded;
 }
 
-// The disc in the drive, or the one last asked for: 0 the first, 1 the second.
+// The disc in the drive or, once the lists are loaded, the one last asked for: GAME_DISC_1 or 2.
 int DiscCheck_GetDisc(void) {
     if (gbDiscCheckListsLoaded == 0) {
         return DVDGetCurrentDiskID()->nDiskNumber;

@@ -37,7 +37,7 @@ static u8    GM_DefaultTruePlayer(int nPlayer);
 static s32   GM_DefaultZeroPlayer(int nPlayer);
 static void  GM_DefaultSetTimeLeft(int nPlayer, int nTime);
 static void  GM_DefaultBonusCollected(int nPlayer, int nId);
-static s32   GM_DefaultTargetState(int a, int nTarget);
+static s32   GM_DefaultTargetState(int nPlayer, int nTarget);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
@@ -254,16 +254,16 @@ void GM_SetModeType(int nMode) {
 
 // Clears one player's record of one hole: strokes, putts, points and the rest.
 void GM_ClearPlayerHoleData(int nPlayer, int nHole) {
-    gPlayers[nPlayer].nStrokes[nHole] = 0;
-    gPlayers[nPlayer].nPutts[nHole] = 0;
-    gPlayers[nPlayer].nModePoints[nHole] = 0;
-    gPlayers[nPlayer].nSkinsWon[nHole] = 0;
+    gPlayers[nPlayer].strokes[nHole] = 0;
+    gPlayers[nPlayer].putts[nHole] = 0;
+    gPlayers[nPlayer].modepoints[nHole] = 0;
+    gPlayers[nPlayer].skinwin[nHole] = 0;
     gPlayers[nPlayer].timetaken[nHole] = 0;
-    gPlayers[nPlayer].bGreenInReg[nHole] = 0;
-    gPlayers[nPlayer].bFairwayHit[nHole] = 0;
+    gPlayers[nPlayer].gir[nHole] = 0;
+    gPlayers[nPlayer].fairways[nHole] = 0;
     gpGame->bHoleCompleted[nPlayer][nHole] = 0;
     gPlayers[nPlayer].nHolePoints[nHole] = 0;
-    gPlayers[nPlayer].nHoleHits[nHole] = 0;
+    gPlayers[nPlayer].holeCollisions[nHole] = 0;
 }
 
 // A new round: every player's holes and round totals cleared, the pin for every hole set from
@@ -278,14 +278,14 @@ void GM_ClearDataForNewGame(void) {
         }
         p = PLAYER(i);
         for (j = 0; j < 4; j++) {
-            p->nRoundScore[j] = 0;
+            p->roundscore[j] = 0;
         }
-        p->bPlayerCut = 0;
-        p->nHolesWon = 0;
-        p->nSkinsTotal = 0;
+        p->playercut = 0;
+        p->matchwins = 0;
+        p->skinwins = 0;
         p->playoffrelscore = 0;
-        p->nLongestDrive = 0;
-        p->nLongestPutt = 0;
+        p->longestdrive = 0;
+        p->longestputt = 0;
         p->roundEventFlag = 0;
         p->nSGPoints = 3000;
         p->nSGFlags = 0;
@@ -294,8 +294,8 @@ void GM_ClearDataForNewGame(void) {
             p->nSGHoleScore[j] = 0;
         }
         GM_ClearGameBonusStats(i);
-        if (gpSaveData[p->nIndex].bActive != 0) {
-            gpSaveData[p->nIndex].bChanged = 0;
+        if (gpSaveData[p->PlayerID].bActive != 0) {
+            gpSaveData[p->PlayerID].bChanged = 0;
         }
     }
     for (i = 0; i < 18; i++) {
@@ -469,7 +469,7 @@ int GM_GetPlayerRoundStrokes(int nPlayer) {
     int i;
     int n = 0;
     for (i = 0; i < 18; i++) {
-        n += gPlayers[nPlayer].nStrokes[i];
+        n += gPlayers[nPlayer].strokes[i];
     }
     return n;
 }
@@ -488,7 +488,7 @@ int GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent) {
     for (i = 0; i < nEnd; i++) {
         if (gpGame->bHoleSelected[i]) {
             nPar += GM_GetHoleIndexPar(i);
-            nStrokes += gPlayers[nPlayer].nStrokes[i];
+            nStrokes += gPlayers[nPlayer].strokes[i];
         }
     }
     return nStrokes - nPar;
@@ -524,12 +524,12 @@ int GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles) {
     } else if (GM_GetModeType() == GM_Stableford_mode) {
         n = 0;
         for (i = 0; i < nHoles; i++) {
-            n += gPlayers[nPlayer].nModePoints[i];
+            n += gPlayers[nPlayer].modepoints[i];
         }
     } else {
         n = 0;
         for (i = 0; i < nHoles; i++) {
-            n += gPlayers[nPlayer].nStrokes[i];
+            n += gPlayers[nPlayer].strokes[i];
         }
     }
     return n;
@@ -569,7 +569,7 @@ u8 GM_CurrentlyOnLastHole(void) {
 // numbered in the order of the courses here.
 int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
     switch (nCourse) {
-    case 0:
+    case COURSE_PEBBLE:
         switch (nHole + 1) {
         case 2: return 0;
         case 6: return 1;
@@ -577,7 +577,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 3;
         default: return -1;
         }
-    case 1:
+    case COURSE_PRINCEVILLE:
         switch (nHole + 1) {
         case 2: return 4;
         case 4: return 5;
@@ -585,7 +585,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 15: return 7;
         default: return -1;
         }
-    case 2:
+    case COURSE_SAWGRASS:
         switch (nHole + 1) {
         case 2: return 8;
         case 9: return 9;
@@ -716,7 +716,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 16: return 70;
         default: return -1;
         }
-    case 4:
+    case COURSE_PENGUIN_FALLS:
         switch (nHole + 1) {
         case 1: return 71;
         case 7: return 72;
@@ -729,21 +729,21 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
 }
 
 // Whether save profile nSlot has eagled par 5 b (counted from 0) of course a: the record's flag
-// (UserInfo_GetPar5EagleStat kind 0); 0 when the hole is not a par 5.
+// (UserInfo_GetPar5EagleStat); 0 when the hole is not a par 5.
 u8 GM_UserHasEagledHole(int nSlot, int a, int b) {
     int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
     if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], 0, i);
+        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_EAGLED, i);
     }
     return 0;
 }
 
-// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat kind 1); 0 when
+// The date save profile nSlot eagled par 5 b of course a (UserInfo_GetPar5EagleStat); 0 when
 // the hole is not a par 5.
 int GM_GetPar5EagleDate(int nSlot, int a, int b) {
     int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
     if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], 1, i);
+        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_DATE, i);
     }
     return 0;
 }
@@ -761,13 +761,13 @@ u8 GM_IsShotOverLimit(int nPlayer, int nStrokes) {
 // Whether a player may take a mulligan: humans only, the mode allows them, and in the
 // one-per-nine rule not already used.
 u8 GM_CanPlayerTakeMulligan(int nPlayer) {
-    if (Player_IsCPU(nPlayer)) {
+    if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
     if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
         return 0;
     }
-    if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].bMulliganUsed) {
+    if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].mulligan) {
         return 0;
     }
     return 1;
@@ -777,7 +777,7 @@ u8 GM_CanPlayerTakeMulligan(int nPlayer) {
 void GM_ClearMulliganCounters(void) {
     int i;
     for (i = 0; i < gNumPlayersSetUp; i++) {
-        PLAYER(i)->bMulliganUsed = 0;
+        PLAYER(i)->mulligan = 0;
     }
 }
 
@@ -853,16 +853,16 @@ void GM_SetSplitScreenForMode(void) {
     }
 }
 
-// The current course's folder name on the disc ("01_Peb" = Pebble Beach ...; course 4's is
+// The current course's folder name on the disc ("01_Peb" = Pebble Beach ...; Penguin Falls' is
 // "22_Ant"), "none" past course 20. StreamManagerHole and the disc check build their data paths
 // from it.
 char* GM_GetCourseName(void) {
     switch (Game_GetCourse()) {
-    case 0:  return "01_Peb";
-    case 1:  return "02_Pri";
-    case 2:  return "03_Saw";
+    case COURSE_PEBBLE: return "01_Peb";
+    case COURSE_PRINCEVILLE: return "02_Pri";
+    case COURSE_SAWGRASS: return "03_Saw";
     case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
-    case 4:  return "22_Ant";
+    case COURSE_PENGUIN_FALLS: return "22_Ant";
     case 5:  return "06_Bet";
     case COURSE_ROYAL_BIRKDALE: return "07_Bir";
     case 7:  return "08_Dri";
@@ -932,7 +932,7 @@ s32 GM_GetSecondHonors(void) {
 }
 
 // Puts every set-up player's ball on their tee set's tee at the start of a hole (and on a restart):
-// lie 0, the physics ball reset, the before-shot copy (ballBefore) and the Pos/vTeePos positions at
+// lie 0, the physics ball reset, the before-shot copy (estimatedBall) and the Pos/TeePosn positions at
 // the tee, the golfer waiting (GS_WAIT) and the low-IQ penalty cleared.
 void GM_InitBallsToTee(void) {
     TGD_TerrainInfo* pCourse = Ter_GetTGD();
@@ -940,11 +940,11 @@ void GM_InitBallsToTee(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         gPlayers[i].ball.nLie = 0;
         Physics_InitBall(&gPlayers[i].ball, &pCourse->tee[gSession.nTeeSet[i]].x, i);
-        Mem_cpy(&gPlayers[i].ballBefore, &gPlayers[i].ball, sizeof(Ball));
+        Mem_cpy(&gPlayers[i].estimatedBall, &gPlayers[i].ball, sizeof(Ball));
         LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].Pos);
-        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].vTeePos);
+        LLMath_CopyVec(&pCourse->tee[gSession.nTeeSet[i]].x, gPlayers[i].TeePosn);
         GOLFERSTATE_Set(GS_WAIT, (u8)i);
-        gPlayers[i].bPenaltyShot = 0;
+        gPlayers[i].lastShotOB = 0;
     }
 }
 
@@ -956,7 +956,7 @@ void GM_SetupGolfer_IfAllWaiting(void) {
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if ((s8)GOLFERSTATE_GetCurrentState(i) != GS_WAIT) {
             bBusy = 1;
-        } else if (gSession.nSplitScreen && !Player_IsHoled(i)) {
+        } else if (gSession.nSplitScreen && !PLR_HoledOut(i)) {
             GOLFERSTATE_Set(GS_PRE_SHOT, i);
             bBusy = 1;
         }
@@ -993,7 +993,7 @@ void GM_Pick_PlayOffHole(void) {
         }
         GM_SetNeedToBuildPlayoffHoleList(0);
     }
-    nCur = Game_CurHoleIndex();
+    nCur = GM_GetCurrentHoleIndex();
     for (i = 0; i < 18; i++) {
         if (gpGame->bHoleSaved[i] && i != nCur) {
             nHoles[n] = i;
@@ -1068,7 +1068,7 @@ void GM_SetupDefaultProfile(void) {
             bAny = 1;
         }
     }
-    if (!bAny && !Player_IsCPU(0)) {
+    if (!bAny && !PLR_IsAIPlayer(0)) {
         SaveProfile_InitSlot(0);
     }
 }
@@ -1330,7 +1330,7 @@ u8 GM_IsSpeedGolfMode(void) {
 }
 
 // The default mode callbacks GM_SetModeType installs.
-static s32 GM_DefaultTargetState(int a, int nTarget) {
+static s32 GM_DefaultTargetState(int nPlayer, int nTarget) {
     return 0;
 }
 

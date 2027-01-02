@@ -129,7 +129,7 @@ void Session_OpenONCE(void) {
     gSession.nPinSet = PIN_SET_NONE;
     gSession.bStrokeLimit = 1;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-        gSession.nController[i] = CONTROLLER_CPU;
+        gSession.nController[i] = PLR_CONTROLLER_AI_e;
         gSession.nGolfer[i] = GOLFER_WOODS_e;
         gSession.nTeeSet[i] = 2;
         gSession.uBag[i] = 0;
@@ -157,12 +157,12 @@ void Session_SetCharacterStyle(void) {
     for (i = 0; i < pSession->nNumPlayers; i++) {
         int nGolfer;
 
-        spin = gGolferTable[pSession->nGolfer[i]].attr[ATTR_SPIN];
+        spin = gGolferTable[pSession->nGolfer[i]].baseStats[ATTR_SPIN];
         gSession.aCharacterStyles[i].nUnread = 0;
         for (j = 0; j < NUM_STYLE_NAMES; j++) {
             SKA_PackName(&gSession.aCharacterStyles[i].aUnreadNames[j], "");
         }
-        gSession.aCharacterStyles[i].nBallLogo = gGolferTable[pSession->nGolfer[i]].nBallLogo;
+        gSession.aCharacterStyles[i].nBallLogo = gGolferTable[pSession->nGolfer[i]].ballID;
         nGolfer = pSession->nGolfer[i];
         if (nGolfer >= FIRST_CREATED_GOLFER) {
             for (j = 0; j < NUM_STYLE_NAMES; j++) {

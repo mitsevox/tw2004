@@ -1,6 +1,6 @@
 // challenge.h: the challenges of game mode 5 (PlayNowMode.c), which game mode 24
-// (GameModeDriverRTE.c) and the ladder (LadderedMode.c) also run. A challenge is a round set up in
-// another game mode, with a target score and three medals.
+// (GameModeDriver_RealTimeEvents.c) and the ladder (LadderedMode.c) also run. A challenge is a round
+// set up in another game mode, with a target score and three medals.
 
 #ifndef GAME_MODES_CHALLENGE_H
 #define GAME_MODES_CHALLENGE_H
@@ -48,6 +48,8 @@ typedef struct Challenge {
 } Challenge;
 LAYOUT_ASSERT(Challenge, 0x80);
 
+#define CHALLENGE_MEDAL_NONE 3     // a medal is 0 (the best) to 2
+
 // Where a challenge places the ball (12 bytes), when its bPlaceBall is set.
 typedef struct ChallengeSpot {
     f32 fX;                     // 0x0
@@ -55,7 +57,7 @@ typedef struct ChallengeSpot {
     f32 fZ;                     // 0x8
 } ChallengeSpot;
 
-// A course object of type 10, handed to PlayNow_LoadBallSpot by the course loader (Kernel_DownloadActors):
+// A DYNOBJ_TYPE_BALL_SPOT actor, handed to PlayNow_LoadBallSpot as it loads (Kernel_DownloadActors):
 // the spot where challenge nChallenge (1-based) places the ball.
 typedef struct ChallengeSpotRecord {
     u8  unk0[0x10];

@@ -3,48 +3,66 @@
 
 #include "frontend/uistudio.h"
 
-// Pushes an event on the event stack whose top is pLocalThreadInfo: the event record, with its type on
-// the top word, then its arguments below it, the last one first. Returns the new top.
-// pInfo is not used.
+// Where an action's words lie on the stack, counted from its first word, which holds its type. The stack
+// grows down: the action's arguments lie below the words named here, the last one first.
+#define UISACTION_GROUP (-1)
+#define UISACTION_SCREEN (-2)
+#define UISACTION_INFO (-7)         // the lowest of the four words of its UISThreadGroupInfoT
+#define UISACTION_NUM_PARMS (-8)
+
+// Pushes an action on the stack whose next free word is pLocalThreadInfo and returns the next free word
+// after it. pInfo is not used.
 static inline s32* UISAddThreadActionAt(UISInfoT* pInfo, s32* pLocalThreadInfo,
                                         UISThreadGroupInfoT* pInputThreadInfo, s16 GroupID, s16 ScreenID,
                                         UISThreadActionT Action, s32 nParms, const s32* pParms) {
-    UISEvent* pEvent;
-    s32* pDst;
+    UISThreadGroupInfoT* pLoadInfo;
     s32 idxParams;
 
-    pEvent = (UISEvent*)(pLocalThreadInfo - 8);
-    pEvent->nType = Action;
-    pDst = (s32*)pEvent - 1;
-    pEvent->nA = GroupID;
-    pEvent->nB = ScreenID;
-    pEvent->data = *pInputThreadInfo;
-    pEvent->nArgs = nParms;
+    pLocalThreadInfo[0] = Action;
+    pLocalThreadInfo[UISACTION_GROUP] = GroupID;
+    pLocalThreadInfo[UISACTION_SCREEN] = ScreenID;
+    pLocalThreadInfo += UISACTION_INFO;
+    pLoadInfo = (UISThreadGroupInfoT*)pLocalThreadInfo;
+    *pLoadInfo = *pInputThreadInfo;
+    pLocalThreadInfo = (s32*)pLoadInfo - 1;
+    *pLocalThreadInfo-- = nParms;
     if (pParms != NULL) {
         for (idxParams = nParms - 1; idxParams >= 0; idxParams--) {
-            *pDst-- = pParms[idxParams];
+            *pLocalThreadInfo-- = pParms[idxParams];
         }
     }
-    return pDst;
+    return pLocalThreadInfo;
 }
 
-// Whether no event from pLocalThreadInfo up to the stack's top waits for the screen (GroupID,
-// ScreenID), loads and unloads aside: a screen is unloaded only then.
+// Queues an action under a screen (GroupID, ScreenID): the one whose script asked for it or, when no
+// script did, the one it is about (-1 and -1 for UISProcessHint's hints).
+void UISAddThreadAction(s16 GroupID, s16 ScreenID, UISInfoT* pInfo, UISThreadActionT Action,
+                        UISThreadGroupInfoT* pInputThreadInfo, s32 nParms, const s32* pParms) {
+    UISLocalThreadInfoT* pThreadInfo = &pInfo->ThreadInfo;
+    s32* pLocalThreadInfo = pThreadInfo->pCurrentParams;
+
+    // fake match: nParms goes through s64 and back (the value is unchanged)
+    pThreadInfo->pCurrentParams = UISAddThreadActionAt(pInfo, pLocalThreadInfo, pInputThreadInfo, GroupID,
+                                                       ScreenID, Action, (s64)nParms, pParms);
+}
+
+// Whether the actions from pLocalThreadInfo to the end of the stack hold none queued under the screen
+// but loads and unloads. An unload waits until they do.
 static inline u8 _UISCanDoUnloadAction(u16 GroupID, u16 ScreenID, UISInfoT* pInfo, s32* pLocalThreadInfo) {
     UISThreadActionT Action;
-    u16 uThisA;
-    u16 uThisB;
+    u16 uThisGroup;
+    u16 uThisScreen;
     s32 nParms;
 
     while (pLocalThreadInfo > pInfo->ThreadInfo.pCurrentParams) {
         Action = pLocalThreadInfo[0];
-        uThisA = pLocalThreadInfo[-1];
-        uThisB = pLocalThreadInfo[-2];
-        if (Action != UISThreadAction_Load && Action != UISThreadAction_Unload && uThisA == GroupID
-            && uThisB == ScreenID) {
+        uThisGroup = pLocalThreadInfo[UISACTION_GROUP];
+        uThisScreen = pLocalThreadInfo[UISACTION_SCREEN];
+        if (Action != UISThreadAction_Load && Action != UISThreadAction_Unload && uThisGroup == GroupID
+            && uThisScreen == ScreenID) {
             return 0;
         }
-        pLocalThreadInfo -= 8;
+        pLocalThreadInfo += UISACTION_NUM_PARMS;
         nParms = *pLocalThreadInfo;
         pLocalThreadInfo -= nParms;
         pLocalThreadInfo--;
@@ -52,51 +70,39 @@ static inline u8 _UISCanDoUnloadAction(u16 GroupID, u16 ScreenID, UISInfoT* pInf
     return 1;
 }
 
-// Pushes an event on the studio's event stack: the event record, with its type on the top word,
-// then its arguments below it, the last one first.
-void UISAddThreadAction(s16 GroupID, s16 ScreenID, UISInfoT* pInfo, UISThreadActionT Action,
-                        UISThreadGroupInfoT* pInputThreadInfo, s32 nParms, const s32* pParms) {
-    // fake match: nParms goes through s64 and back (the value is unchanged)
-    pInfo->ThreadInfo.pCurrentParams = UISAddThreadActionAt(pInfo, pInfo->ThreadInfo.pCurrentParams,
-                                                            pInputThreadInfo, GroupID, ScreenID, Action,
-                                                            (s64)nParms, pParms);
-}
-
-// Walks the event stack from the bottom up and, for each type 9 event queued for the given
-// screen, while that screen is still loaded, calls UISDoHint with the event's first data word
-// and its arguments.
+// Sends every screen the hints queued under a screen, if that screen is still loaded. They stay on the
+// stack.
 s32 UISThreadProcessHints(UISInfoT* pInfo, u16 GroupID, u16 ScreenID) {
-    s32* pLoadInfo;
+    UISThreadGroupInfoT* pLoadInfo;
     s32 nParms;
     s32* pParms;
-    u16 uB;
+    u16 uThisScreen;
     UISThreadActionT Action;
-    u16 uA;
+    u16 uThisGroup;
     s32* pLocalThreadInfo;
 
     pLocalThreadInfo = pInfo->ThreadInfo.pBeginParams;
     while (pLocalThreadInfo > pInfo->ThreadInfo.pCurrentParams) {
         Action = pLocalThreadInfo[0];
-        uA = pLocalThreadInfo[-1];
-        uB = pLocalThreadInfo[-2];
-        pLoadInfo = pLocalThreadInfo -= 7;
+        uThisGroup = pLocalThreadInfo[UISACTION_GROUP];
+        uThisScreen = pLocalThreadInfo[UISACTION_SCREEN];
+        pLoadInfo = (UISThreadGroupInfoT*)(pLocalThreadInfo += UISACTION_INFO);
         nParms = pLocalThreadInfo[-1];
         pLocalThreadInfo -= 1;
         pLocalThreadInfo -= nParms;
         pParms = pLocalThreadInfo;
         pLocalThreadInfo -= 1;
-        if (uA == GroupID && uB == ScreenID && Action == UISThreadAction_HINT
-            && UISFindScreen(pInfo, uA, uB) < pInfo->NumScreens) {
-            // fake match: *pLoadInfo and nParms go through s64 and back (the values are unchanged)
-            UISDoHint(pInfo, (s64)*pLoadInfo, (s64)nParms, pParms);
+        if (uThisGroup == GroupID && uThisScreen == ScreenID && Action == UISThreadAction_HINT
+            && UISFindScreen(pInfo, uThisGroup, uThisScreen) < pInfo->NumScreens) {
+            // fake match: the hint and nParms go through s64 and back (the values are unchanged)
+            UISDoHint(pInfo, (s64)(s32)pLoadInfo->GenericInfo.Data[0], (s64)nParms, pParms);
         }
     }
     return 1;
 }
 
-// Runs the event whose type word is at pLocalThreadInfo and returns the next one's. An event that cannot run
-// yet (unloading a screen that still has events queued, or that UISInternalUnloadScreen refuses) is pushed
-// again on the stack at *pNextFrameThreadInfo.
+// Runs the action at pLocalThreadInfo and returns where the next one starts. An unload that cannot run yet
+// (_UISCanDoUnloadAction, or UISInternalUnloadScreen refuses it) is queued again at *pNextFrameThreadInfo.
 // fake match: optimization level 3 for this function only
 #pragma optimization_level 3
 static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNextFrameThreadInfo) {
@@ -106,15 +112,15 @@ static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNe
     s32* pParms;
     u16 GroupID;
     u16 ScreenID;
-    u32 nIndex;
+    u32 idxScreen;
     UISScreenT* pScreen;
 
     // fake match: pLocalThreadInfo goes through u64 and back (the value is unchanged)
     pLocalThreadInfo = (s32*)(u32)((u64)(s64)((u64)(u32)pLocalThreadInfo << 32) >> 32);
     Action = pLocalThreadInfo[0];
-    GroupID = pLocalThreadInfo[-1];
-    ScreenID = pLocalThreadInfo[-2];
-    pLoadInfo = (UISThreadGroupInfoT*)(pLocalThreadInfo -= 7);
+    GroupID = pLocalThreadInfo[UISACTION_GROUP];
+    ScreenID = pLocalThreadInfo[UISACTION_SCREEN];
+    pLoadInfo = (UISThreadGroupInfoT*)(pLocalThreadInfo += UISACTION_INFO);
     pLocalThreadInfo--;
     nParms = *pLocalThreadInfo;
     pLocalThreadInfo -= nParms;
@@ -127,9 +133,9 @@ static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNe
                               nParms, pParms);
         break;
     case UISThreadAction_Unload:
-        nIndex = UISFindScreen(pInfo, pLoadInfo->ScreenInfo.GroupID, pLoadInfo->ScreenInfo.ScreenID);
-        if (nIndex < pInfo->NumScreens) {
-            pScreen = &pInfo->Screens[nIndex];
+        idxScreen = UISFindScreen(pInfo, pLoadInfo->ScreenInfo.GroupID, pLoadInfo->ScreenInfo.ScreenID);
+        if (idxScreen < pInfo->NumScreens) {
+            pScreen = &pInfo->Screens[idxScreen];
             pScreen->bWaitingToBeUnloaded = 1;
         }
         if (!_UISCanDoUnloadAction(GroupID, ScreenID, pInfo, pLocalThreadInfo)) {
@@ -147,10 +153,10 @@ static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNe
         }
         break;
     case UISThreadAction_Update:
-        pInfo->CriticalRegions |= 2;
-        UISProcessInternalEvents(pInfo, &pInfo->EventStack, pLoadInfo->GenericInfo.Data[0], -8, nParms,
-                                 pParms, 1);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
+        UISProcessInternalEvents(pInfo, &pInfo->EventStack, pLoadInfo->GenericInfo.Data[0], UISEVENT_UPDATE,
+                                 nParms, pParms, 1);
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
         break;
     case UISThreadAction_ScreenActivate:
         UISInternalActivateScreen(pInfo, 1, pLoadInfo->ScreenInfo.GroupID, pLoadInfo->ScreenInfo.ScreenID);
@@ -177,10 +183,10 @@ static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNe
         }
         break;
     case UISThreadAction_ProcessEvent:
-        pInfo->CriticalRegions |= 2;
+        pInfo->CriticalRegions |= UISINFO_SENDING_EVENT;
         UISProcessInternalEvents(pInfo, &pInfo->EventStack, pLoadInfo->MessageInfo.Controller,
                                  pLoadInfo->MessageInfo.Message, nParms, pParms, 0);
-        pInfo->CriticalRegions &= ~2;
+        pInfo->CriticalRegions &= ~UISINFO_SENDING_EVENT;
         break;
     case UISThreadAction_MoveScreen:
         UISMoveScreenDrawPosition(pInfo, pLoadInfo->ScreenInfo.GroupID, pLoadInfo->ScreenInfo.ScreenID,
@@ -191,57 +197,64 @@ static s32* _UISDoThreadAction(UISInfoT* pInfo, s32* pLocalThreadInfo, s32** pNe
 }
 #pragma optimization_level reset
 
-// Runs the event stack from the bottom up. With bControlEventsOnly only the type 5 and 6 events run
-// (each once), and they stay queued; otherwise every event runs and those that must wait are
-// queued again, in order, from the bottom.
+// Runs the action at pLocalThreadInfo if it switches a control on or off and has not run yet, and returns
+// where the next one starts.
+static inline s32* _UISDoThreadControlAction(UISInfoT* pInfo, s32* pLocalThreadInfo) {
+    UISThreadActionT Action;
+    UISThreadGroupInfoT* pLoadInfo;
+    s32 nParms;
+
+    Action = pLocalThreadInfo[0];
+    pLoadInfo = (UISThreadGroupInfoT*)(pLocalThreadInfo += UISACTION_INFO);
+    pLocalThreadInfo--;
+    nParms = *pLocalThreadInfo;
+    pLocalThreadInfo -= nParms;
+    pLocalThreadInfo--;
+    switch (Action) {
+    case UISThreadAction_ControlActivate:
+        if (pLoadInfo->ActivateInfo.iProcessed == 0) {
+            UISInternalActivateControl(pInfo, 1, pLoadInfo->ActivateInfo.iDir,
+                                       pLoadInfo->ActivateInfo.pControlInfo,
+                                       pLoadInfo->ActivateInfo.pTableEntry, pLoadInfo->ActivateInfo.ScreenID,
+                                       pLoadInfo->ActivateInfo.GroupID);
+            pLoadInfo->ActivateInfo.iProcessed = 1;
+        }
+        break;
+    case UISThreadAction_ControlDeactivate:
+        if (pLoadInfo->ActivateInfo.iProcessed == 0) {
+            UISInternalActivateControl(pInfo, 0, pLoadInfo->ActivateInfo.iDir,
+                                       pLoadInfo->ActivateInfo.pControlInfo,
+                                       pLoadInfo->ActivateInfo.pTableEntry, pLoadInfo->ActivateInfo.ScreenID,
+                                       pLoadInfo->ActivateInfo.GroupID);
+            pLoadInfo->ActivateInfo.iProcessed = 1;
+        }
+        break;
+    }
+    return pLocalThreadInfo;
+}
+
+// Runs the queued actions in the order they were queued, unless they are being run already. With
+// bControlEventsOnly only the ones that switch controls on or off run, once each, and everything stays
+// queued; otherwise the queue is emptied but for the unloads that must wait.
 void UISProcessThreadAction(UISInfoT* pInfo, u8 bControlEventsOnly) {
     s32* pLocalThreadInfo;
+    UISLocalThreadInfoT* pThreadInfo;
     s32* pNextFrameInfo;
-    UISThreadGroupInfoT* pLoadInfo;
-    UISThreadActionT Action;
-    s32* pNext;
 
-    if (pInfo->CriticalRegions & 1) return;
-    pInfo->CriticalRegions |= 1;
-    pLocalThreadInfo = pInfo->ThreadInfo.pBeginParams;
+    if (pInfo->CriticalRegions & UISINFO_RUNNING_ACTIONS) return;
+    pInfo->CriticalRegions |= UISINFO_RUNNING_ACTIONS;
+    pThreadInfo = &pInfo->ThreadInfo;
+    pLocalThreadInfo = pThreadInfo->pBeginParams;
     pNextFrameInfo = pLocalThreadInfo;
     if (bControlEventsOnly) {
-        while (pLocalThreadInfo > pInfo->ThreadInfo.pCurrentParams) {
-            Action = pLocalThreadInfo[0];
-            // below the type word: the event's data, its argument count and its arguments
-            pNext = pLocalThreadInfo - 7;
-            pLoadInfo = (UISThreadGroupInfoT*)pNext;
-            pNext--;
-            pNext -= pLocalThreadInfo[-8];
-            switch (Action) {
-            case UISThreadAction_ControlActivate:
-                if (pLoadInfo->ActivateInfo.iProcessed == 0) {
-                    UISInternalActivateControl(pInfo, 1, pLoadInfo->ActivateInfo.iDir,
-                                               pLoadInfo->ActivateInfo.pControlInfo,
-                                               pLoadInfo->ActivateInfo.pTableEntry,
-                                               pLoadInfo->ActivateInfo.ScreenID,
-                                               pLoadInfo->ActivateInfo.GroupID);
-                    pLoadInfo->ActivateInfo.iProcessed = 1;
-                }
-                break;
-            case UISThreadAction_ControlDeactivate:
-                if (pLoadInfo->ActivateInfo.iProcessed == 0) {
-                    UISInternalActivateControl(pInfo, 0, pLoadInfo->ActivateInfo.iDir,
-                                               pLoadInfo->ActivateInfo.pControlInfo,
-                                               pLoadInfo->ActivateInfo.pTableEntry,
-                                               pLoadInfo->ActivateInfo.ScreenID,
-                                               pLoadInfo->ActivateInfo.GroupID);
-                    pLoadInfo->ActivateInfo.iProcessed = 1;
-                }
-                break;
-            }
-            pLocalThreadInfo = pNext - 1;
+        while (pLocalThreadInfo > pThreadInfo->pCurrentParams) {
+            pLocalThreadInfo = _UISDoThreadControlAction(pInfo, pLocalThreadInfo);
         }
     } else {
-        while (pLocalThreadInfo > pInfo->ThreadInfo.pCurrentParams) {
+        while (pLocalThreadInfo > pThreadInfo->pCurrentParams) {
             pLocalThreadInfo = _UISDoThreadAction(pInfo, pLocalThreadInfo, &pNextFrameInfo);
         }
-        pInfo->ThreadInfo.pCurrentParams = pNextFrameInfo;
+        pThreadInfo->pCurrentParams = pNextFrameInfo;
     }
-    pInfo->CriticalRegions &= ~1;
+    pInfo->CriticalRegions &= ~UISINFO_RUNNING_ACTIONS;
 }

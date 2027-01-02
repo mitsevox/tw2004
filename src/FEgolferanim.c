@@ -188,7 +188,7 @@ static void FE_CharMgrInit(void) {
         }
     }
     gpCrAPState->pShown = &gpCrAPState->aGolfer[0];
-    gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+    gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
     gpCrAPState->pLoadingGolfer = &gpCrAPState->aGolfer[0];
     gpCrAPState->nUnreadLoads = 0;
     FE_StreamInitStateMgr();
@@ -226,10 +226,10 @@ void FE_setupStreaming(int nGolfer, int nOtherA, int nOtherB) {
     if (gpCrAPState->pShown->nGolferId != nGolfer) {
         if (gpCrAPState->pShown->pNext->nGolferId == nGolfer) {
             gpCrAPState->pShown = gpCrAPState->pShown->pNext;
-            gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+            gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
         } else if (gpCrAPState->pShown->pPrev->nGolferId == nGolfer) {
             gpCrAPState->pShown = gpCrAPState->pShown->pPrev;
-            gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+            gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
         } else {
             gpCrAPState->pShown->nGolferId = nGolfer;
             gpCrAPState->pShown->bLoaded = 0;
@@ -511,7 +511,7 @@ void FE_StreamUpdateState(void) {
     }
 }
 
-// Pause the golfer loader (or let it run on); returns the old setting. DiscCheck.c pauses it.
+// Pause the golfer loader (or let it run on); returns the old setting. SwapDisc.c pauses it.
 u8 FE_PauseFECharStreaming(u8 bPaused) {
     u8 bOld = gFEStreamStateMgr.bPaused;
 
@@ -800,10 +800,10 @@ void FE_vUpdateGolferAll(void) {
         if (gpCrAPState->pShown->pNext->bLoaded) {
             if (gpCrAPState->pShown->nGolferId != gpCrAPState->pShown->pNext->nGolferId) {
                 gpCrAPState->pShown = gpCrAPState->pShown->pNext;
-                gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+                gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
             } else {
                 gpCrAPState->pShown = gpCrAPState->pShown->pPrev;
-                gPlayers[0].pChar = gpCrAPState->pShown->pChar;
+                gPlayers[0].pCharacterAnim = gpCrAPState->pShown->pChar;
             }
             if (gpCrAPState->nScreenKind == 0 || gpCrAPState->nScreenKind == 2) {
                 gSession.nGolfer[0] = gpCrAPState->pShown->nGolferId;
@@ -849,7 +849,7 @@ void FE_vUpdateGolferAll(void) {
         } else {
             FEObj_UploadBallLogoTexture(
                     DynObj_GetGolfBallLogoTextureName(
-                            gGolferTable[gpCrAPState->pShown->nGolferId].nBallLogo));
+                            gGolferTable[gpCrAPState->pShown->nGolferId].ballID));
         }
         gpCrAPState->bRefreshGolfer = 0;
         Character_ExecuteTextureSwapFE(pChar);
@@ -937,7 +937,7 @@ static void FE_ClearGolferFrame(void) {
     RenderView_SetColor(colour);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
@@ -956,7 +956,7 @@ static void FE_DrawGolferTexture(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     RenderState_SetConstantAlphaOn(0);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_COLOR, RENDERSURFACE_FORMAT_32BIT);
     RenderState_SetViewport(RC_spGetCurrentRenderCtx());
@@ -967,7 +967,7 @@ static void FE_DrawGolferTexture(void) {
     RenderView_SetViewport(0.0f, 0.0f, 1.0f, 1.0f);
     RenderState_SetTexture(&gFEScreenCopyTex);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, 0, uv, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy, NULL, uv, 2);
     RenderView_SetScreenSize(SCREEN_WIDTH, SCREEN_HEIGHT, 1.0f, 1.0f);
     RenderState_Flush();
 }
@@ -985,7 +985,7 @@ static void FE_DrawGolferAlphaMask(void) {
     DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 0x80);
     DS_vSetZBufferMode(DS_COMPARE_ALWAYS);
     DS_vEnableZBufferUpdate(0);
-    RenderState_SetBlendFactors(4, 5);
+    RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
     RenderState_SetConstantAlphaOn(0);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,
                                  DS_WRITE_ALPHA, RENDERSURFACE_FORMAT_32BIT);
@@ -994,11 +994,11 @@ static void FE_DrawGolferAlphaMask(void) {
     RenderView_SetColor(colour1);
     RenderState_SetDrawFlags(0);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy1, NULL, NULL, 2);
     RenderView_SetColor(colour2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     RenderState_Flush();
-    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, 0, NULL, 2);
+    PR_vAddPrimsToDisplayList(PR_RECTANGLES, xy2, NULL, NULL, 2);
     DS_vSetZBufferMode(DS_COMPARE_LEQUAL);
     DS_vEnableZBufferUpdate(1);
     RenderState_SetRenderSurface(RENDERSURFACE_SCREEN, SCREEN_WIDTH, SCREEN_HEIGHT, gDispFrameCount & 1,

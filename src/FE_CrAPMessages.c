@@ -597,13 +597,13 @@ void GM_vSetLogoPixel(MsgArg* pArgs, MsgArg* pResult) {
 // locked before and is not now, and is offered for the current gender, gets its new bit (aAssetNew) set; the
 // result is how many there are.
 void GM_vCheckCrAPUnlocks(MsgArg* pArgs, MsgArg* pResult) {
-    u32 aWasLocked[94];
+    u32 aWasLocked[CRAP_NUM_ASSET_WORDS];
     int nUnlocked = 0;
     SaveProfile* pProfile = FE_GetCurrentProfile();
     s32 nAssets = FE_CrAP_GetNumEntriesInCrAPDB();
     int i;
 
-    BitArray_ClearArray(aWasLocked, 3000);
+    BitArray_ClearArray(aWasLocked, CRAP_MAX_ASSETS);
     for (i = 0; i < nAssets; i++) {
         if (BitArray_TestBit(pProfile->aAssetLocked, i)) {
             BitArray_SetBit(aWasLocked, i);
@@ -851,8 +851,8 @@ void GM_vSaveLogo(MsgArg* pArgs, MsgArg* pResult) {
 // Menu message 515: golfer pArgs[0]'s equipment tier for attribute pArgs[1] (a created golfer's
 // comes from what it wears, FE_CrAP_UpdateUserAttributeMods).
 void GM_vGetGolferAttributeTier(MsgArg* pArgs, MsgArg* pResult) {
-    GolferRecord* pRecord = FE_spGetGolfer(pArgs[0].i);
-    pResult->i = pRecord->tier[pArgs[1].i];
+    GolferData_t* pRecord = FE_spGetGolfer(pArgs[0].i);
+    pResult->i = pRecord->modLevel[pArgs[1].i];
 }
 
 // Menu message 527: the name of entry pArgs[1] of part pArgs[0]'s list into the string pArgs[2]

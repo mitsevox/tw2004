@@ -296,7 +296,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         nKind = 4;
         break;
     default:
-        if (pPlayer->bPenaltyShot) {
+        if (pPlayer->lastShotOB) {
             nKind = 5;
             break;
         }

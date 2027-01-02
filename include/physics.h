@@ -50,7 +50,7 @@ typedef enum Club_t {
 } Club_t;
 
 // Player.type. SHOT_TYPE_DRIVE_e is every full swing, not only the driver. Nothing picks the last
-// two, full swings as well (Shot_Prepare only works out a club for them).
+// two, full swings as well (AIBrain_SetupShot only works out a club for them).
 typedef enum ShotType_t {
     SHOT_TYPE_PUTT_e = 0,
     SHOT_TYPE_DRIVE_e = 1,

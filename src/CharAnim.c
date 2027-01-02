@@ -106,14 +106,14 @@ void CharacterState_SetTransition(TSKATime* pTime, s32 nState, f32 fTime) {
     pTime->fTransitionTime = fTime;
 }
 
-// Work out how a clip is blended in, into pInfo. Its fTagTime is tag 2's (the ball hit) for fFrom
+// Work out how a clip is blended in, into pInfo. Its fTagTime is the ball hit for fFrom
 // ANIMTIME_SWING_TOP only, else fTo. fFrom and fTo may be markers: ANIMTIME_LAST_KEY and
 // ANIMTIME_FIRST_KEY take the clip's pSwingProfile last and first key times,
 // ANIMTIME_HALFWAY_TO_HIT (fFrom) CharacterState_GetLastSKAStateID, ANIMTIME_SWING_TOP (fFrom)
 // swingTop.fDownswingTime, first cutting the body's tree off at its time (SKABlender_ClampT1);
 // other negatives take 0 and the clip's length. fStart ANIMTIME_END starts the window at the tree's
-// end. With pPrev, the window starts with the previous one and is scaled so its span up to tag 2
-// matches the previous one's. The result is the window's length on the clock.
+// end. With pPrev, the window starts with the previous one and is scaled so its span up to the ball
+// hit matches the previous one's. The result is the window's length on the clock.
 static f32 SKABlend_CalculateBlendInfo(Character* pChar, TSKABlendInfo* pPrev, TSkeletonAnimation* pClip,
                                        TSKABlendInfo* pInfo, f32 fFrom, f32 fTo, f32 fStart, f32 fOffset) {
     pInfo->fTagTime = -1.0f;
@@ -126,7 +126,7 @@ static f32 SKABlend_CalculateBlendInfo(Character* pChar, TSKABlendInfo* pPrev, T
             pInfo->fFrom = CharacterState_GetLastSKAStateID(pChar);
         } else if (ANIMTIME_SWING_TOP == fFrom) {
             pInfo->fFrom = pChar->swingTop.fDownswingTime;
-            pInfo->fTagTime = SKA_GetTagTime(pClip, 2);
+            pInfo->fTagTime = SKA_GetTagTime(pClip, SKATAG_BALL_HIT);
             SKABlender_ClampT1(&pChar->blend, &pChar->anim, pChar->anim.fTime);
         } else if (fFrom < 0.0f) {
             pInfo->fFrom = 0.0f;
@@ -451,11 +451,11 @@ static s32 GET_IDLE_FIDGET_COUNT(void) {
 }
 
 // Set the golfer's emotion (the style his clips are
-// picked with, Character_SetEmotion) from his player's reaction type (emotion.c, 0..9) through a
+// picked with, Character_SetEmotion) from his player's reaction type (POSTSHOTANIM_) through a
 // table, and return the type.
 static int CharacterState_UpdateGameEmotionState(Character* pChar) {
-    int aEmotion[10] = {5, 6, 7, 2, 1, 0, 3, 4, 5, 2};
-    int nType = fn_8006AA9C(pChar->nPlayer);
+    int aEmotion[POSTSHOTANIM_NUM_TYPES] = {5, 6, 7, 2, 1, 0, 3, 4, 5, 2};
+    int nType = Emotion_GetPredictedEmotionAnimationType(pChar->nPlayer);
     Character_SetEmotion(pChar, aEmotion[nType]);
     return nType;
 }
@@ -686,7 +686,7 @@ void CharacterState_UpdateSKAState(Character* pChar) {
             fIKTransitionTime = 0.5f;
         }
         for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
-            if (gPlayers[i].pChar == pChar) {
+            if (gPlayers[i].pCharacterAnim == pChar) {
                 EVENT_Trigger(i, 0xB, NULL, 0);
                 break;
             }
@@ -696,8 +696,8 @@ void CharacterState_UpdateSKAState(Character* pChar) {
         bFromOtherState = 0;
         nType = CharacterState_UpdateGameEmotionState(pChar);
         switch (nType) {
-        case 8:
-        case 9:
+        case POSTSHOTANIM_EARLY_GOOD:
+        case POSTSHOTANIM_EARLY_BAD:
             nGroup = IGSKA_REACTION_2;
             break;
         default:
@@ -757,8 +757,8 @@ void CharacterState_UpdateSKAState(Character* pChar) {
 // The morph player's state change, as CharacterState_UpdateSKAState does for the body. The random
 // states play a library of their 'MAL ' group, blended in over 0.5 and repeating 0.5 before its end,
 // but only during the swing and while the morph player is not playing a clip's own library; otherwise
-// the change is dropped. CHARMORPH_ENDED clears the queue; during a hole it signals event 0x2A and
-// the change stays waiting.
+// the change is dropped. CHARMORPH_ENDED clears the queue; during a hole it signals event
+// kEventID_PlayerEmotionUpdated and the change stays waiting.
 void CharacterState_UpdateMorphState(Character* pChar) {
     MtaLib* pLib;
 
@@ -772,7 +772,7 @@ void CharacterState_UpdateMorphState(Character* pChar) {
     case CHARMORPH_ENDED:
         CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
-            EVENT_Trigger(pChar->nPlayer, 0x2A, NULL, -1);
+            EVENT_Trigger(pChar->nPlayer, kEventID_PlayerEmotionUpdated, NULL, -1);
             pChar->nMorphCurState = CHARMORPH_ENDED;
             return;
         }
@@ -820,10 +820,10 @@ skip:
 }
 
 // A time, not a state id: halfway between the end of pBlend's backswing (its swing profile's fEndTime)
-// and its tag 2 (the ball hit). SKABlend_CalculateBlendInfo starts a window there for fFrom
+// and its ball hit. SKABlend_CalculateBlendInfo starts a window there for fFrom
 // ANIMTIME_HALFWAY_TO_HIT.
 static f32 CharacterState_GetLastSKAStateID(Character* pChar) {
-    f32 fTime  = SKA_GetTagTime(pChar->pBlend, 2);
+    f32 fTime  = SKA_GetTagTime(pChar->pBlend, SKATAG_BALL_HIT);
     f32 fStart = pChar->pBlend->pSwingProfile->fEndTime;
     fTime = (fTime - fStart) / 2.0f + fStart;
     return fTime;
