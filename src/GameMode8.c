@@ -1470,7 +1470,7 @@ u8 SpeedGolf_IsStartXYHeld(int nPlayer) {
 // the cup. In mode 8 that is free, whatever the golfer is doing. In mode 7 it costs the points of
 // SGEVENT_BACK_TO_TEE, which the player must have to spare, and is not taken while the golfer sets up, aims
 // or swings. Holding Start, X and Y blocks it.
-// Mode 7 also passes points, every 60 frames, from a player still on the hole to one who has holed out, and
+// Mode 7 also passes points, every 59 frames, from a player still on the hole to one who has holed out, and
 // stops all this once a player has run out of them.
 static void SpeedGolf_UpdatePlayers(void) {
     PlayerNumber_t PlayerID;
@@ -1567,9 +1567,9 @@ static void SpeedGolf_UpdatePlayers(void) {
 }
 
 // The player's hole is over (GS_SPEED_GOLF_HOLE_OVER begins; mode 7 alone uses it): the run's HUD goes, and
-// the turn will end after 239 frames, once no commentary plays. From the round's second hole on, every hole
-// so far is judged by who gained more points on it, and a run of wins, or a win after losses, earns an event
-// and 119 frames more.
+// the turn will end after 239 frames, once no commentary plays. From the round's second hole on, the holes
+// so far are judged by who gained more points on each, and a run of wins, or a win after losses, earns an
+// event and 119 frames more.
 static void SpeedGolf_HoleOverInit(int nPlayer) {
     int aResult[18];
     int nCurHole;
