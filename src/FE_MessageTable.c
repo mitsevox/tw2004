@@ -1167,8 +1167,8 @@ static void GM_vSelectSingleHole(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectSingleHole((u8)pArgs[0].i - 1);
 }
 
-// FE message 14: the holes played, pArgs[0]: 0 none, 1 all 18, 2 the front nine, 3 the back nine, 4 the par 5s, 5
-// the par 4s, 6 the par 3s, 7 all 18.
+// FE message 14: the holes played, pArgs[0]: 0 none, 1 all 18, 2 the front nine, 3 the back nine, 4 the
+// par 5s, 5 the par 4s, 6 the par 3s, 7 all 18.
 static void GM_vSetHoleSet(MsgArg* pArgs, MsgArg* pResult) {
     GM_SelectHoleSet((u8)pArgs[0].i);
 }
