@@ -71,7 +71,7 @@ void FG_BlendFogForCamera(void) {
     Vec3_Scale(255.0f, pFog->vCurrent, pFog->vCurrent);
 }
 
-// The default fog: the same gray and a distance of 125 in every direction, no rotation.
+// The default fog: the same gray and distance in every direction, no rotation.
 void FG_SetDefaultFog(FG_SFogEnvironment* pFog) {
     f32 vColor[4];
 
@@ -80,10 +80,10 @@ void FG_SetDefaultFog(FG_SFogEnvironment* pFog) {
     vColor[1] = 0.41f;
     vColor[2] = 0.41f;
     vColor[3] = 0.0f;
-    FG_SetFogDirection(pFog, 0, vColor, 125.0f);
-    FG_SetFogDirection(pFog, 1, vColor, 125.0f);
-    FG_SetFogDirection(pFog, 2, vColor, 125.0f);
-    FG_SetFogDirection(pFog, 3, vColor, 125.0f);
+    FG_SetFogDirection(pFog, 0, vColor, FG_DEFAULT_DISTANCE);
+    FG_SetFogDirection(pFog, 1, vColor, FG_DEFAULT_DISTANCE);
+    FG_SetFogDirection(pFog, 2, vColor, FG_DEFAULT_DISTANCE);
+    FG_SetFogDirection(pFog, 3, vColor, FG_DEFAULT_DISTANCE);
 }
 
 // Blends four floats from A to B by s (0: A, 1: B) into dest.
