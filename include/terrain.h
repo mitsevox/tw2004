@@ -23,6 +23,7 @@ enum {
 };
 
 #define TER_NUM_LAYERS 4        // the layers a patch's ground can have, drawn one over the other
+#define TER_NUM_PASS_LAYERS 3    // the layers each pass draws, 0 to 2 (Ter_DrawPatchLayer3 draws layer 3)
 #define TER_NUM_CLIP_LISTS 3    // DC_CLIP_PARTLY_IN_VIEW to DC_CLIP_IN_VIEW
 
 // A patch of ground to draw. Ter_BuildPatchLists makes one for each patch in view and chains it into
@@ -53,6 +54,19 @@ LAYOUT_ASSERT(Ter_PatchReference, 0x34);
 #define TER_GROUND_F2_LAYER_3 0x80  // }
 #define TER_GROUND_F2_NOT_IN_SPLIT_SCREEN 0x08  // layer 3 is not drawn in split screen
 
+// Ter_PatchReference.uGroundFlags3.
+#define TER_GROUND_F3_LAYER_4 0x02  // it has a fifth layer, which nothing draws
+
+// Flag byte 0 of a ground's mesh. A lake's surface that has it is not drawn during a fly-by.
+#define TER_GROUND_F0_ANY_DISTANCE 0x80 // layers 1 and 2 are drawn however far away it is
+
+// Flag byte 2 of a layer's mesh, a child of the ground's: the meshes it holds, in this order
+// (Ter_DrawPatchGround).
+#define TER_LAYER_F2_BASE       0x08
+#define TER_LAYER_F2_DEFERRED_0 0x10    // } drawn as items of pDeferredItemsList
+#define TER_LAYER_F2_DEFERRED_1 0x20    // }
+#define TER_LAYER_F2_RAISED     0x40    // drawn just above the ground near the camera, not in split screen
+
 #define TER_NUM_LODS 3          // an object's levels of detail, 0 the finest
 
 // A course object that may be drawn this frame, to sort by distance (Ter_AddPatchObjects).
@@ -73,17 +87,18 @@ typedef struct Ter_ObjectReference {
 } Ter_ObjectReference;
 LAYOUT_ASSERT(Ter_ObjectReference, 0x30);
 
-// An object in a draw list (0x20 bytes); Ter_DrawObjectList draws a list of them.
+// An item of a draw list: a course object, or a mesh of the ground or the panorama.
 typedef struct Ter_ObjectDrawData {
-    struct UObjMesh* pObject;   // 0x00  its model (Ter_AddObjectDraw)
-    f32    fAlpha;              // 0x04
-    f32    fMipmapBias;         // 0x08
-    f32    fDistanceSquared;    // 0x0C
-    s32    iGlobalObjectIndex;  // 0x10  its row of pObjectStateList
-    s32    eClipMethod;         // 0x14
-    s32    eShaderObjectType;   // 0x18
+    struct UObjMesh* pObject;   // 0x00  the mesh drawn
+    f32    fAlpha;              // 0x04  1: solid
+    f32    fMipmapBias;         // 0x08  only compared with the last item's: no texture is drawn with it
+    f32    fDistanceSquared;    // 0x0C  from the camera; 0 for the ground and the panorama
+    s32    iGlobalObjectIndex;  // 0x10  its row of pObjectStateList; the ground and the panorama use rows
+                                //       from the end
+    s32    eClipMethod;         // 0x14  DC_EClippingMethod
+    s32    eShaderObjectType;   // 0x18  SD_EShaderObjectType
     u8     bUseFog;             // 0x1C
-    u8     bSetsPrimField;      // 0x1D
+    u8     bSetsPrimField;      // 0x1D  it sets the draw flags itself: always 0
     u8     unk1E[2];
 } Ter_ObjectDrawData;
 LAYOUT_ASSERT(Ter_ObjectDrawData, 0x20);

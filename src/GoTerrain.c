@@ -25,21 +25,22 @@ static void  Ter_SelectObjectLODs(void);
 static u8    Ter_IsLODDataLoaded(void);
 static void  Ter_BuildObjectDrawLists(void);
 static u8    Ter_IsBallStoppedInModel(UObjMesh* pModel);
-static void  Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel,
+static void  Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nMaxItems, UObjMesh* pModel,
                                f32 fAlpha, f32 fMipmapBias, f32 fDistanceSquared, s32 iObject,
                                s32 eClipMethod, u8 bUseFog, u8 bSetsPrimField);
 static void  Ter_DrawPatchPass(int nRenderPass);
-static void  Ter_DrawFarClipPatches(void);
+static void  Ter_DrawPatchLayer3(void);
 static void  Ter_DrawObjects(void);
 static void  Ter_DrawPanoramaList(UObjModelRoot* pHoleData, u32 nList);
 static void  LLMath_Subtract3(f32* pA, f32* pB, f32* pOut);
 static s32   Ter_CompareObjectDistance(const void* pA, const void* pB);
-static void  Ter_SetZWrite(int n);
+static void  Ter_SetZWrite(int bOn);
 static void  RenderState_ChangeDrawFlags(u32 uClear, u32 uSet);
 static void  Ter_SetLODPlanes(Ter_LODPlane* pPlanes, f32 fStepSize, s32 nLOD0Steps, s32 nLOD1Steps,
                               s32 nLOD1OverlapSteps, s32 nLOD2OverlapSteps);
-static void  Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20,
-                                 u8* pbFirst, u8 b1, u8 b2, f32 fNear, f32 fFar);
+static void  Ter_DrawPatchGround(UObjMesh* pGround, s32 eClipMethod, s32 nLayer, s32 uGroundFlags2,
+                                 s32 uGroundFlags3, s32 uPatchFlags1, u8* pbFogOn, u8 bPostDraw,
+                                 u8 bGrass, f32 fDistance, f32 fFarDistance);
 static void  Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag);
 static void  Ter_LODLoadCallback(TStreamData* pObject);
 static void  Ter_HoleDataLoadCallback(TStreamData* pObject);
@@ -356,7 +357,7 @@ static void Ter_DrawView(UObjModelRoot* pHoleData, int nView) {
     Ter_SelectObjectLODs();
     Ter_BuildObjectDrawLists();
     Ter_DrawPatchPass(TER_PASS_0);
-    Ter_DrawFarClipPatches();
+    Ter_DrawPatchLayer3();
     if (!gTerRenderer.bObjectTestMode) {
         Ter_DrawPanoramaList(pHoleData, 2);
     }
@@ -728,28 +729,24 @@ static void Ter_ComputeLODBinCounts(s32* pnLOD0Steps, s32* pnLOD1Steps, s32 nLOD
                          / (int)gTerLODStepSize;
 }
 
-// fake match: stands in for a function the original linker stripped. The file's pool has 0.4,
-// 0.2, 0.1 and 2.0 in that order right after Ter_DrawView's; its body is unknown, this one only
-// reproduces the order.
-static f32 GoTerrain_StrippedFn4(f32 x) {
+static f32 GoTerrain_OrderConstants4(f32 x) {   // fake match: never called, orders the float constants
     x += 0.4f;
     x += 0.2f;
     x += 0.1f;
     return x + 2.0f;
 }
 
-// Picks each sorted object's level of detail by its distance: the first LOD plane whose end it is
-// inside. With a 'tLOD' chunk loaded, the crowd (UOBJMESH_F3_CROWD_KIND0 to 2) always gets level 0, and
-// the others never get it during a fly-by.
-// Unless gSession.bLowDetail is set, an object between two planes fades from one level into the next.
+// Picks each object's level of detail by its distance. Where two levels overlap it gets both,
+// one solid and one with an alpha, except in low detail. On a hole with a 'tLOD' chunk the crowd
+// (UOBJMESH_F3_CROWD_KIND0 to 2) always gets level 0, and the rest never does during a fly-by.
 static void Ter_SelectObjectLODs(void) {
     Ter_LODPlane* pPlanes = gTerRenderer.LODPlanes;
-    f32 fT;
+    f32 fOverlap;
     f32 fAlpha;
     f32 fDistanceSquared;
     s32 uFlags;
-    s32 nLast;
-    s32 nTranslucent;
+    s32 nLastLOD;
+    s32 nTranslucentLOD;
     s32 nLOD;
     s32 i;
 
@@ -759,14 +756,14 @@ static void Ter_SelectObjectLODs(void) {
             s32 iObject;
             iObject = gTerRenderer.pObjectSortList[i].iGlobalObjectIndex;
             fDistanceSquared = gTerRenderer.pObjectSortList[i].fDistanceSquared;
-            nLast = gTerRenderer.pObjectSortList[i].nLODs - 1;
+            nLastLOD = gTerRenderer.pObjectSortList[i].nLODs - 1;
             if (((gTerRenderer.pObjectStateList[iObject].aFlags[3] & UOBJMESH_F3_CROWD_KIND0) ||
                  (gTerRenderer.pObjectStateList[iObject].aFlags[3] & UOBJMESH_F3_CROWD_KIND1) ||
                  (gTerRenderer.pObjectStateList[iObject].aFlags[3] & UOBJMESH_F3_CROWD_KIND2)) &&
                 Ter_IsLODDataLoaded()) {
                 nLOD = 0;
             } else {
-                for (nLOD = 0; nLOD < nLast; nLOD++) {
+                for (nLOD = 0; nLOD < nLastLOD; nLOD++) {
                     if (fDistanceSquared <= pPlanes[nLOD].fEnd * pPlanes[nLOD].fEnd) break;
                 }
                 if (!CameraController_IsFlybyDone(
@@ -788,8 +785,8 @@ static void Ter_SelectObjectLODs(void) {
         s32 iObject;
         fDistanceSquared = gTerRenderer.pObjectSortList[i].fDistanceSquared;
         iObject = gTerRenderer.pObjectSortList[i].iGlobalObjectIndex;
-        nLast = gTerRenderer.pObjectSortList[i].nLODs - 1;
-        for (nLOD = 0; nLOD < nLast; nLOD++) {
+        nLastLOD = gTerRenderer.pObjectSortList[i].nLODs - 1;
+        for (nLOD = 0; nLOD < nLastLOD; nLOD++) {
             if (fDistanceSquared <= pPlanes[nLOD].fEnd * pPlanes[nLOD].fEnd) break;
         }
         if (!CameraController_IsFlybyDone(
@@ -800,18 +797,18 @@ static void Ter_SelectObjectLODs(void) {
                 nLOD = 1;
             }
         }
-        if (nLOD < nLast
+        if (nLOD < nLastLOD
             && fDistanceSquared > pPlanes[nLOD + 1].fBegin * pPlanes[nLOD + 1].fBegin) {
-            // between this plane's end and the next one's start: fade over to the next level
-            fT = (f32)Math_Sqrt(fDistanceSquared);
-            fT = (fT - pPlanes[nLOD + 1].fBegin) / (pPlanes[nLOD].fEnd - pPlanes[nLOD + 1].fBegin);
-            if (fT < 0.5f) {
-                nTranslucent = nLOD + 1;
-                fAlpha = 2.0f * fT;
+            fOverlap = (f32)Math_Sqrt(fDistanceSquared);
+            fOverlap = (fOverlap - pPlanes[nLOD + 1].fBegin)
+                       / (pPlanes[nLOD].fEnd - pPlanes[nLOD + 1].fBegin);
+            if (fOverlap < 0.5f) {
+                nTranslucentLOD = nLOD + 1;
+                fAlpha = 2.0f * fOverlap;
             } else {
-                nTranslucent = nLOD;
+                nTranslucentLOD = nLOD;
                 nLOD++;
-                fAlpha = 2.0f * (1.0f - fT);
+                fAlpha = 2.0f * (1.0f - fOverlap);
             }
             if (fAlpha < 0.0f) {
                 fAlpha = 0.0f;
@@ -823,7 +820,7 @@ static void Ter_SelectObjectLODs(void) {
             if (((uFlags & UOBJMESH_F3_CROWD_KIND0) || (uFlags & UOBJMESH_F3_CROWD_KIND1)
                  || (uFlags & UOBJMESH_F3_CROWD_KIND2)) && Ter_IsLODDataLoaded()) {
                 fAlpha = 0.0f;
-                nTranslucent = 0;
+                nTranslucentLOD = 0;
                 nLOD = 0;
             }
         } else {
@@ -833,23 +830,24 @@ static void Ter_SelectObjectLODs(void) {
                  || (uFlags & UOBJMESH_F3_CROWD_KIND2)) && Ter_IsLODDataLoaded()) {
                 nLOD = 0;
             }
-            nTranslucent = nLOD;
+            nTranslucentLOD = nLOD;
         }
         gTerRenderer.pObjectSortList[i].iOpaqueLOD = nLOD;
-        gTerRenderer.pObjectSortList[i].iTranslucentLOD = nTranslucent;
+        gTerRenderer.pObjectSortList[i].iTranslucentLOD = nTranslucentLOD;
         gTerRenderer.pObjectSortList[i].fAlpha = fAlpha;
     }
 }
 
-// Whether the 'tLOD' chunk has been loaded.
+// Whether the hole has a 'tLOD' chunk, with distances of its own for the levels of detail.
 static u8 Ter_IsLODDataLoaded(void) {
     return gTerLOD1Begin != -1;
 }
 
-// Sorts the objects (farthest first) into the draw lists: UOBJMESH_F2_POST_DRAW ones straight to
-// pPostDrawItemsList; the others opaque when far or when they must stay solid, faded in over the near
-// range (pNearbyObjectList), and their fading level into pTranslucentObjectList. Crowd objects use the
-// crowd's fade distances, except during a fly-by.
+// Puts the objects in the draw lists: UOBJMESH_F2_POST_DRAW ones in pPostDrawItemsList, most others in the
+// opaque list. One the camera is about to pass through goes in pNearbyObjectList and fades out, unless it
+// is UOBJMESH_F0_NO_FADE, or is not crowd and is farther off than the nearest ball or has a ball lying in
+// it. The crowd fades from farther off, except during a fly-by. An object between two levels of detail
+// that can fade also goes in pTranslucentObjectList with the one that has an alpha.
 static void Ter_BuildObjectDrawLists(void) {
     UObjMesh* pModel;
     s32 uFlags0;
@@ -861,7 +859,7 @@ static void Ter_BuildObjectDrawLists(void) {
     f32 fFarSquared;
     f32 fRange;
     f32 fDistance;
-    f32 fT;
+    f32 fAlpha;
     Ter_ObjectReference* pRef;
     s32 iObject;
 
@@ -926,15 +924,15 @@ static void Ter_BuildObjectDrawLists(void) {
                             gTerRenderer.fDefaultObjectMipmapBias[pRef->iOpaqueLOD], pRef->fDistanceSquared,
                             pRef->iGlobalObjectIndex, pRef->eClipMethod, pRef->fDistanceSquared > 0.0f, 0);
             } else {
-                fT = (fDistance - fNear) / fRange;
-                if (fT < 0.0f) {
-                    fT = 0.0f;
+                fAlpha = (fDistance - fNear) / fRange;
+                if (fAlpha < 0.0f) {
+                    fAlpha = 0.0f;
                 }
-                if (fT != 0.0f) {
+                if (fAlpha != 0.0f) {
                     pRef = &gTerRenderer.pObjectSortList[i];
                     Ter_AddObjectDraw(&gTerRenderer.pNearbyObjectList[gTerRenderer.iNearbyObjects],
                                 &gTerRenderer.iNearbyObjects, TER_MAX_NEARBY_OBJECTS,
-                                pRef->apObject[pRef->iOpaqueLOD], fT,
+                                pRef->apObject[pRef->iOpaqueLOD], fAlpha,
                                 gTerRenderer.fDefaultObjectMipmapBias[pRef->iOpaqueLOD],
                                 pRef->fDistanceSquared, pRef->iGlobalObjectIndex, pRef->eClipMethod,
                                 pRef->fDistanceSquared > 0.0f, 0);
@@ -964,16 +962,15 @@ static void Ter_BuildObjectDrawLists(void) {
     }
 }
 
-// Whether a ball has settled inside pModel's bounding sphere: a ball that has left where its shot
-// started, has hit something (nCollideCount) and moves slower than 10.
+// Whether any player's ball is coming to rest inside the object's bounding sphere.
 static u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
     f32* pSphere = Ter_GetMeshBoundingSphere(pModel);
-    f32 fRadiusSq = pSphere[3] * pSphere[3];
+    f32 fRadiusSquared = pSphere[3] * pSphere[3];
     int i;
 
     for (i = 0; i < gNumPlayersSetUp; i++) {
         if (LLMath_SquareDistanceBetween3(gPlayers[i].ball.vPos, gPlayers[i].ball.vStart) > 0.0f
-            && LLMath_SquareDistanceBetween3(pSphere, gPlayers[i].ball.vPos) < fRadiusSq
+            && LLMath_SquareDistanceBetween3(pSphere, gPlayers[i].ball.vPos) < fRadiusSquared
             && gPlayers[i].ball.nCollideCount != 0 && gPlayers[i].ball.fSpeed < 10.0f) {
             return 1;
         }
@@ -981,16 +978,15 @@ static u8 Ter_IsBallStoppedInModel(UObjMesh* pModel) {
     return 0;
 }
 
-// Adds a draw of pModel to a draw list: fills pDraw and counts it in *pCount. A model whose flags
-// say it is crowd is left out in speed golf (GM_IsSpeedGolfMode); one with UOBJMESH_F0_POSES is otherwise
-// drawn as its child chosen by the object's state (nPose).
-static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnused, UObjMesh* pModel,
+// Adds an item to a draw list: pDraw is the list's next free entry and *pCount its length. Speed golf has
+// no crowd, so there crowd is left out. An object with poses is drawn as the child mesh of its pose.
+// nMaxItems, the room in the list, is not read.
+static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nMaxItems, UObjMesh* pModel,
                               f32 fAlpha, f32 fMipmapBias, f32 fDistanceSquared, s32 iObject,
                               s32 eClipMethod, u8 bUseFog, u8 bSetsPrimField) {
     s32 uFlags0;
     s32 uFlags3;
 
-    // nUnused: every caller passes its list's length
     pDraw->pObject = pModel;
     pDraw->fAlpha = fAlpha;
     pDraw->fMipmapBias = fMipmapBias;
@@ -1016,21 +1012,19 @@ static void Ter_AddObjectDraw(Ter_ObjectDrawData* pDraw, s32* pCount, s32 nUnuse
     (*pCount)++;
 }
 
-// Draws render pass nRenderPass's sorted patches, if it has any: each list (the pass a patch is
-// drawn in, 0..2) one clip method at a time, then the deferred items with the terrain's filters.
-// fake match: the (u32) casts on the clip index; with a signed index the compiler walks one pointer
-// through the lists instead of keeping the list base and a byte offset apart as EA's code does.
+// Draws the ground of pass nRenderPass: layers 0 to 2 of its patches one over the other, then the
+// deferred items. Of the layers only layer 0 writes depth, and none does in TER_PASS_LAKES.
 static void Ter_DrawPatchPass(int nRenderPass) {
-    u8 bFirst = 1;
+    u8 bFogOn = 1;
     u8 bAny;
-    int nList;
-    int nClip;
+    int nLayer;
+    DC_EClippingMethod eClipMethod;
     Ter_PatchReference* pPatch;
 
     bAny = 0;
-    for (nList = 0; nList < 3; nList++) {
-        for (nClip = 0; nClip < DC_CLIP_OUT_OF_VIEW; nClip++) {
-            if (gTerRenderer.pSortedPatchList[nRenderPass][nList][(u32)nClip] != NULL) {
+    for (nLayer = 0; nLayer < TER_NUM_PASS_LAYERS; nLayer++) {
+        for (eClipMethod = 0; eClipMethod < DC_CLIP_OUT_OF_VIEW; eClipMethod++) {
+            if (gTerRenderer.pSortedPatchList[nRenderPass][nLayer][eClipMethod] != NULL) {
                 bAny = 1;
                 break;
             }
@@ -1043,17 +1037,17 @@ static void Ter_DrawPatchPass(int nRenderPass) {
         RenderState_Flush();
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 1);
-        for (nList = 0; nList <= 2; nList++) {
+        for (nLayer = 0; nLayer <= TER_NUM_PASS_LAYERS - 1; nLayer++) {
             if (nRenderPass != TER_PASS_LAKES) {
-                if (nList == 0) {
+                if (nLayer == 0) {
                     Ter_SetZWrite(1);
                 } else {
                     Ter_SetZWrite(0);
                 }
             }
-            for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
-                if (gTerRenderer.pSortedPatchList[nRenderPass][nList][(u32)nClip] != NULL) {
-                    switch (nClip) {
+            for (eClipMethod = 0; eClipMethod <= DC_CLIP_IN_VIEW; eClipMethod++) {
+                if (gTerRenderer.pSortedPatchList[nRenderPass][nLayer][eClipMethod] != NULL) {
+                    switch (eClipMethod) {
                     case DC_CLIP_IN_VIEW:
                         RenderState_SetClipMode(GX_CLIP_DISABLE);
                         break;
@@ -1065,20 +1059,18 @@ static void Ter_DrawPatchPass(int nRenderPass) {
                         break;
                     }
                     RenderState_Flush();
-                    for (pPatch =
-                             gTerRenderer.pSortedPatchList[nRenderPass][nList][(u32)nClip];
-                         pPatch != NULL; pPatch = pPatch->pNext[nList]) {
-                        Ter_DrawPatchGround(pPatch->pGround, nClip, nList, pPatch->uGroundFlags2,
-                                            pPatch->uGroundFlags3,
-                                            pPatch->uPatchFlags1,
-                                    &bFirst, 0, 0, pPatch->fDistance,
-                                    pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
+                    for (pPatch = gTerRenderer.pSortedPatchList[nRenderPass][nLayer][eClipMethod];
+                         pPatch != NULL; pPatch = pPatch->pNext[nLayer]) {
+                        Ter_DrawPatchGround(pPatch->pGround, eClipMethod, nLayer, pPatch->uGroundFlags2,
+                                            pPatch->uGroundFlags3, pPatch->uPatchFlags1, &bFogOn, 0, 0,
+                                            pPatch->fDistance,
+                                            pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
                     }
                 }
             }
         }
         Ter_DrawObjectList(gTerRenderer.pDeferredItemsList, gTerRenderer.iDeferredItems,
-                    gTerRenderer.eTerrainFilterMin, gTerRenderer.eTerrainFilterMag);
+                           gTerRenderer.eTerrainFilterMin, gTerRenderer.eTerrainFilterMag);
         gTerRenderer.iDeferredItems = 0;
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
         RenderState_Flush();
@@ -1087,30 +1079,26 @@ static void Ter_DrawPatchPass(int nRenderPass) {
     }
 }
 
-// Turns z writes on or off, only while the terrain manages them (boManageZUpdate), and remembers
-// the setting in gTerLastZWrite (Ter_SetObjectRenderState compares against it).
-static void Ter_SetZWrite(int n) {
+// Turns depth writes on or off, unless Ter_SetManageZUpdate has taken them from the terrain's hands.
+static void Ter_SetZWrite(int bOn) {
     if (gTerRenderer.boManageZUpdate) {
-        DS_vEnableZBufferUpdate(n);
-        gTerLastZWrite = n;
+        DS_vEnableZBufferUpdate(bOn);
+        gTerLastZWrite = bOn;
     }
 }
 
-// Draws render pass 0's fourth patch lists (pSortedPatchList[0][3]), if it has any, without z
-// writes; the lens's far clip distance (fFarZ) is raised by 25 while the renderer is set up, then
-// put back.
-// fake match: the (u32) casts on the clip index, as in Ter_DrawPatchPass.
-static void Ter_DrawFarClipPatches(void) {
-    u8 bFirst = 1;
+// Draws layer 3 of the ground, without depth writes and with the far clip distance pushed out.
+static void Ter_DrawPatchLayer3(void) {
+    u8 bFogOn = 1;
     u8 bAny;
-    int nClip;
+    DC_EClippingMethod eClipMethod;
     Ter_PatchReference* pPatch;
     CA_SCamera* pLens;
-    f32 fAC;
+    f32 fFarZ;
 
     bAny = 0;
-    for (nClip = 0; nClip < DC_CLIP_OUT_OF_VIEW; nClip++) {
-        if (gTerRenderer.pSortedPatchList[TER_PASS_0][3][(u32)nClip] != NULL) {
+    for (eClipMethod = 0; eClipMethod < DC_CLIP_OUT_OF_VIEW; eClipMethod++) {
+        if (gTerRenderer.pSortedPatchList[TER_PASS_0][3][eClipMethod] != NULL) {
             bAny = 1;
             break;
         }
@@ -1118,19 +1106,19 @@ static void Ter_DrawFarClipPatches(void) {
     if (bAny) {
         Ter_SetZWrite(0);
         pLens = (*gppCurrentRenderCtx)->pLens;
-        fAC = CA_fGetCameraFarZ(pLens);
-        CA_vSetCameraFarZ(pLens, 25.0f + fAC);
+        fFarZ = CA_fGetCameraFarZ(pLens);
+        CA_vSetCameraFarZ(pLens, 25.0f + fFarZ);
         RC_UpdateCurrentScreenMatrices();
         RC_vUpdateCurrentRenderCtxTransformationMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
         RenderState_SetCameraMatrices();
-        CA_vSetCameraFarZ(pLens, fAC);
+        CA_vSetCameraFarZ(pLens, fFarZ);
         RenderState_Flush();
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
-        for (nClip = 0; nClip <= DC_CLIP_IN_VIEW; nClip++) {
-            if (gTerRenderer.pSortedPatchList[TER_PASS_0][3][(u32)nClip] != NULL) {
-                switch (nClip) {
+        for (eClipMethod = 0; eClipMethod <= DC_CLIP_IN_VIEW; eClipMethod++) {
+            if (gTerRenderer.pSortedPatchList[TER_PASS_0][3][eClipMethod] != NULL) {
+                switch (eClipMethod) {
                 case DC_CLIP_IN_VIEW:
                     RenderState_SetClipMode(GX_CLIP_DISABLE);
                     break;
@@ -1142,16 +1130,14 @@ static void Ter_DrawFarClipPatches(void) {
                     break;
                 }
                 RenderState_Flush();
-                for (pPatch =
-                         gTerRenderer.pSortedPatchList[TER_PASS_0][3][(u32)nClip];
-                     pPatch != NULL; pPatch = pPatch->pNext[3]) {
+                for (pPatch = gTerRenderer.pSortedPatchList[TER_PASS_0][3][eClipMethod]; pPatch != NULL;
+                     pPatch = pPatch->pNext[3]) {
                     if (!gSession.nSplitScreen
                         || !(pPatch->uGroundFlags2 & TER_GROUND_F2_NOT_IN_SPLIT_SCREEN)) {
-                        Ter_DrawPatchGround(pPatch->pGround, nClip, 3, pPatch->uGroundFlags2,
-                                            pPatch->uGroundFlags3, pPatch->uPatchFlags1,
-                                            &bFirst,
-                                    0, 0, pPatch->fDistance,
-                                    pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
+                        Ter_DrawPatchGround(pPatch->pGround, eClipMethod, 3, pPatch->uGroundFlags2,
+                                            pPatch->uGroundFlags3, pPatch->uPatchFlags1, &bFogOn, 0, 0,
+                                            pPatch->fDistance,
+                                            pPatch->fDistance + 2.0f * pPatch->fBoundingRadius);
                     }
                 }
             }
@@ -1163,27 +1149,25 @@ static void Ter_DrawFarClipPatches(void) {
     }
 }
 
-// Draws the opaque object list, then the translucent one (objects fading between two levels of
-// detail) if it has any, both with the object filters; alpha test back to reference 128.
+// Draws the opaque objects, then over them the levels of detail that are fading in or out.
 static void Ter_DrawObjects(void) {
     Ter_DrawObjectList(gTerRenderer.pOpaqueObjectList, gTerRenderer.iOpaqueObjects,
-                       gTerRenderer.eObjectFilterMin,
-                gTerRenderer.eObjectFilterMag);
+                       gTerRenderer.eObjectFilterMin, gTerRenderer.eObjectFilterMag);
     if (gTerRenderer.iTranslucentObjects != 0) {
         Ter_DrawObjectList(gTerRenderer.pTranslucentObjectList, gTerRenderer.iTranslucentObjects,
-                    gTerRenderer.eObjectFilterMin, gTerRenderer.eObjectFilterMag);
+                           gTerRenderer.eObjectFilterMin, gTerRenderer.eObjectFilterMag);
     }
     DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 128);
     RenderState_Flush();
 }
 
-// Draws the post-draw terrain patches, each in every pass (bits 0..2 of uGroundFlags2) it takes part
-// in.
+// Draws the patches of pPostDrawTerrainList, layers 0 to 2. Nothing puts a patch there, so in the game it
+// only sets the render state.
 void Ter_AddPostDrawTerrainToDisplayList(void) {
-    u8 bFirst = 1;
+    u8 bFogOn = 1;
     int i;
-    int nPass;
-    int nPassBit;
+    int nLayer;
+    int uLayerBit;
 
     Ter_SetDrawState();
     RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
@@ -1200,33 +1184,32 @@ void Ter_AddPostDrawTerrainToDisplayList(void) {
             break;
         }
         RenderState_Flush();
-        for (nPass = 0, nPassBit = 1; nPass <= 2; nPass++, nPassBit <<= 1) {
-            if (nPassBit & gTerRenderer.pPostDrawTerrainList[i].uGroundFlags2) {
+        for (nLayer = 0, uLayerBit = TER_GROUND_F2_LAYER_0; nLayer <= TER_NUM_PASS_LAYERS - 1;
+             nLayer++, uLayerBit <<= 1) {
+            if (uLayerBit & gTerRenderer.pPostDrawTerrainList[i].uGroundFlags2) {
                 Ter_DrawPatchGround(gTerRenderer.pPostDrawTerrainList[i].pGround,
-                            gTerRenderer.pPostDrawTerrainList[i].eClipMethod, nPass,
-                            gTerRenderer.pPostDrawTerrainList[i].uGroundFlags2,
-                            gTerRenderer.pPostDrawTerrainList[i].uGroundFlags3,
-                            gTerRenderer.pPostDrawTerrainList[i].uPatchFlags1, &bFirst, 1, 0,
-                            gTerRenderer.pPostDrawTerrainList[i].fDistance,
-                            gTerRenderer.pPostDrawTerrainList[i].fDistance
-                                + 2.0f * gTerRenderer.pPostDrawTerrainList[i].fBoundingRadius);
+                                    gTerRenderer.pPostDrawTerrainList[i].eClipMethod, nLayer,
+                                    gTerRenderer.pPostDrawTerrainList[i].uGroundFlags2,
+                                    gTerRenderer.pPostDrawTerrainList[i].uGroundFlags3,
+                                    gTerRenderer.pPostDrawTerrainList[i].uPatchFlags1, &bFogOn, 1, 0,
+                                    gTerRenderer.pPostDrawTerrainList[i].fDistance,
+                                    gTerRenderer.pPostDrawTerrainList[i].fDistance
+                                        + 2.0f * gTerRenderer.pPostDrawTerrainList[i].fBoundingRadius);
             }
         }
     }
     Ter_ResetDrawState();
 }
 
-// Draws the post-draw objects, then the nearby ones (fading in as the camera nears) without z
-// writes. gomainloop calls it after a view's scene, for views 0 and 1.
+// Draws the objects that come after the rest of a course view: the UOBJMESH_F2_POST_DRAW ones, then the
+// ones fading out near the camera.
 void Ter_AddNearbyObjectsToDisplayList(void) {
     Ter_SetDrawState();
     Ter_DrawObjectList(gTerRenderer.pPostDrawItemsList, gTerRenderer.iPostDrawItems,
-                       gTerRenderer.eObjectFilterMin,
-                gTerRenderer.eObjectFilterMag);
+                       gTerRenderer.eObjectFilterMin, gTerRenderer.eObjectFilterMag);
     Ter_SetZWrite(0);
     Ter_DrawObjectList(gTerRenderer.pNearbyObjectList, gTerRenderer.iNearbyObjects,
-                       gTerRenderer.eObjectFilterMin,
-                gTerRenderer.eObjectFilterMag);
+                       gTerRenderer.eObjectFilterMin, gTerRenderer.eObjectFilterMag);
     Ter_SetZWrite(1);
     RenderState_SetConstantAlphaOn(0);
     Ter_ResetDrawState();
@@ -1234,96 +1217,95 @@ void Ter_AddNearbyObjectsToDisplayList(void) {
     RenderState_Flush();
 }
 
-// Draws one patch's ground in render pass nPass: its mesh for the pass and the patch's bits (n1C
-// bits 0-2 and 0x80, n18 bit 1), then the extra meshes its word 2 asks for: bit 0x8 drawn at once,
-// bits 0x10 and 0x20 as deferred items, bit 0x40 (near enough, not in split screen) raised by
-// 0.005 without z writes. Passes 1 and 2 leave out patches beyond 100 x fFOVScale unless the
-// ground's bit 0x80 is set. A lake surface (n20 bit 0x80) uses fLakeSurfaceMipmapBias; when
-// CameraController_IsFlybyDone is 0 for the view, one with ground bit 0x80 is left out. *pbFirst
-// tracks a renderer state switched by fFar; b2 keeps it, the bit 0x10 deferred mesh and the raised
-// mesh out. b1 is not read.
-static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n1C, s32 n18, s32 n20,
-                                u8* pbFirst, u8 b1, u8 b2, f32 fNear, f32 fFar) {
+// Draws layer nLayer of a patch's ground. fDistance and fFarDistance are how far off its near and far
+// sides are. The layer's first mesh is drawn now, the next two with the deferred items, and the raised
+// one only near the camera. Layers 1 and 2 are left out far away. *pbFogOn is whether the draw flags have
+// fog on. bGrass: for the picture the grass takes its color from, without fog. bPostDraw is not read.
+static void Ter_DrawPatchGround(UObjMesh* pGround, s32 eClipMethod, s32 nLayer, s32 uGroundFlags2,
+                                s32 uGroundFlags3, s32 uPatchFlags1, u8* pbFogOn, u8 bPostDraw,
+                                u8 bGrass, f32 fDistance, f32 fFarDistance) {
     f32 mRaise[4][4];
-    u8 bFirst;
-    s32 uFlags2;
+    u8 bFogOn;
+    s32 uLayerFlags;
     UObjMesh* pMesh;
-    u8 nMesh;
-    u8 bPinSet;
+    u8 uLayers;
+    u8 bAlphaTest;
     u8 bLake;
     u32 uPinBit;
     u32 uOtherPins;
     f32 fBias;
 
-    bPinSet = 0;
+    bAlphaTest = 0;
     bLake = 0;
     uPinBit = 1 << Game_CurrentPinSet();
     uOtherPins = ~(uPinBit | uPinBit) & TER_PATCH_F1_PINS;
-    if (nPass >= 1 && nPass <= 2 && fNear > 100.0f * gTerRenderer.fFOVScale
-        && !(Ter_GetMeshFlags(pGround, 0) & 0x80)) {
+    if (nLayer >= 1 && nLayer <= 2 && fDistance > 100.0f * gTerRenderer.fFOVScale
+        && !(Ter_GetMeshFlags(pGround, 0) & TER_GROUND_F0_ANY_DISTANCE)) {
         return;
     }
-    nMesh = n1C & (TER_GROUND_F2_LAYER_0 | TER_GROUND_F2_LAYER_1 | TER_GROUND_F2_LAYER_2);
-    if (n1C & TER_GROUND_F2_LAYER_3) {
-        nMesh |= 8;
+    uLayers = uGroundFlags2 & (TER_GROUND_F2_LAYER_0 | TER_GROUND_F2_LAYER_1 | TER_GROUND_F2_LAYER_2);
+    if (uGroundFlags2 & TER_GROUND_F2_LAYER_3) {
+        uLayers |= 1 << 3;
     }
-    if (n18 & 2) {
-        nMesh |= 0x10;
+    if (uGroundFlags3 & TER_GROUND_F3_LAYER_4) {
+        uLayers |= 1 << 4;
     }
-    if (n20 & TER_PATCH_F1_LAKE) {
+    if (uPatchFlags1 & TER_PATCH_F1_LAKE) {
         if (!CameraController_IsFlybyDone(ViewController_GetCameraControl(gTerRenderer.iCurrentViewContext))
-            && (Ter_GetMeshFlags(pGround, 0) & 0x80)) {
+            && (Ter_GetMeshFlags(pGround, 0) & TER_GROUND_F0_ANY_DISTANCE)) {
             return;
         }
         bLake = 1;
         fBias = gTerRenderer.fLakeSurfaceMipmapBias;
     }
-    pGround = Ter_GetMeshChild(pGround, gTerLowBitCounts[nPass][nMesh]);
-    bFirst = *pbFirst;
-    if (bFirst == 0 && fFar > 0.0f && b2 == 0) {
-        *pbFirst = 1;
+    pGround = Ter_GetMeshChild(pGround, gTerLowBitCounts[nLayer][uLayers]);
+    bFogOn = *pbFogOn;
+    if (bFogOn == 0 && fFarDistance > 0.0f && bGrass == 0) {
+        *pbFogOn = 1;
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_FOG | DS_DRAW_BLENDED);
         RenderState_Flush();
-    } else if ((fFar <= 0.0f || b2 != 0) && bFirst != 0) {
-        *pbFirst = 0;
+    } else if ((fFarDistance <= 0.0f || bGrass != 0) && bFogOn != 0) {
+        *pbFogOn = 0;
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);
         RenderState_Flush();
     }
-    uFlags2 = Ter_GetMeshFlags(pGround, 2);
+    uLayerFlags = Ter_GetMeshFlags(pGround, 2);
     pMesh = Ter_GetMeshChild(pGround, 0);
-    if ((n20 & uPinBit) && !(n20 & uOtherPins)) {
+    if ((uPatchFlags1 & uPinBit) && !(uPatchFlags1 & uOtherPins)) {
         DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, 1);
         RenderState_Flush();
-        bPinSet = 1;
+        bAlphaTest = 1;
     }
     if (bLake) {
         RenderState_Flush();
     }
-    if (uFlags2 & 8) {
+    if (uLayerFlags & TER_LAYER_F2_BASE) {
         Ter_DrawMeshCurrentPart(pMesh);
         pMesh = Ter_GetMeshNext(pMesh);
     }
     if (bLake) {
         RenderState_Flush();
     }
-    if ((uFlags2 & 0x10) && b2 == 0) {
-        if (pMesh->pList != 0) {
+    if ((uLayerFlags & TER_LAYER_F2_DEFERRED_0) && bGrass == 0) {
+        if (pMesh->pList != NULL) {
             Ter_AddObjectDraw(&gTerRenderer.pDeferredItemsList[gTerRenderer.iDeferredItems],
-                        &gTerRenderer.iDeferredItems, TER_MAX_DEFERRED_ITEMS, pMesh, 1.0f,
-                        bLake ? fBias : 0.0f, 0.0f, TER_NUM_OBJECTS - 1, eClipMethod, fFar > 0.0f, 0);
+                              &gTerRenderer.iDeferredItems, TER_MAX_DEFERRED_ITEMS, pMesh, 1.0f,
+                              bLake ? fBias : 0.0f, 0.0f, TER_NUM_OBJECTS - 1, eClipMethod,
+                              fFarDistance > 0.0f, 0);
         }
         pMesh = Ter_GetMeshNext(pMesh);
     }
-    if (uFlags2 & 0x20) {
-        if (pMesh->pList != 0) {
+    if (uLayerFlags & TER_LAYER_F2_DEFERRED_1) {
+        if (pMesh->pList != NULL) {
             Ter_AddObjectDraw(&gTerRenderer.pDeferredItemsList[gTerRenderer.iDeferredItems],
-                        &gTerRenderer.iDeferredItems, TER_MAX_DEFERRED_ITEMS, pMesh, 1.0f,
-                        bLake ? fBias : 0.0f, 0.0f, TER_NUM_OBJECTS - 1, eClipMethod, fFar > 0.0f, 0);
+                              &gTerRenderer.iDeferredItems, TER_MAX_DEFERRED_ITEMS, pMesh, 1.0f,
+                              bLake ? fBias : 0.0f, 0.0f, TER_NUM_OBJECTS - 1, eClipMethod,
+                              fFarDistance > 0.0f, 0);
         }
         pMesh = Ter_GetMeshNext(pMesh);
     }
-    if (gSession.nSplitScreen == 0 && (uFlags2 & 0x40) && b2 == 0) {
-        if (fNear < 60.0f * gTerRenderer.fFOVScale && pMesh->pList != 0) {
+    if (gSession.nSplitScreen == 0 && (uLayerFlags & TER_LAYER_F2_RAISED) && bGrass == 0) {
+        if (fDistance < 60.0f * gTerRenderer.fFOVScale && pMesh->pList != NULL) {
             LLMath_IdentifyMat(mRaise);
             mRaise[3][1] = 0.005f;
             RC_vSetCurrentRenderCtxTransformationMatrix(mRaise);
@@ -1338,41 +1320,37 @@ static void Ter_DrawPatchGround(void* pGround, s32 eClipMethod, s32 nPass, s32 n
         }
         Ter_GetMeshNext(pMesh);
     }
-    if (bPinSet) {
+    if (bAlphaTest) {
         DS_vSetAlphaTestMode(0, DS_COMPARE_GEQUAL, 1);
         RenderState_Flush();
     }
 }
 
-// Sets the draw flags for a course object: the texture and fog ones of uFlags, and always blended.
-static inline void Ter_FlagBits(u32 uFlags) {
+// Sets the draw flags for a list item: the texture and fog ones of uFlags, and always blended.
+static inline void Ter_SetItemDrawFlags(u32 uFlags) {
     RenderState_SetDrawFlags(((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
                              | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0) | DS_DRAW_BLENDED);
 }
 
-// Draws nCount objects of a draw list, switching the renderer state only when it changes from one
-// object to the next: the clip method, the mipmap bias, and the draw flags unless the object sets
-// its own (always blended, fogged when the object takes fog, and textured unless its shader type is one of
-// the two non-textured ones). Objects whose state word 0 has bit 0x1 hand their fInterpValue to
-// SD_SetShaderTypeParameters, for SD_TYPE_PRELIT_TEXTURED_MORPH or SD_TYPE_PRELIT_NON_TEXTURED_MORPH; without
-// bit 0x2 its swing about 0.5 is cut by up to fTreeDampingMaxForce up close, less with distance (not
-// at all from the squared distance fTreeDampingDistance on). The filters are not read.
+// Draws a draw list, touching the render state only where one item differs from the last. An animated
+// object's shader gets its blend value first; a tree's swing is damped near the camera. The filters are
+// not read.
 static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilterMin, s32 eFilterMag) {
-    f32 fWave2;
-    f32 fWave3;
+    f32 fTexturedBlend;
+    f32 fNonTexturedBlend;
     Ter_ObjectDrawData* pDraw;
     s32 iObject;
     f32 fBias = 100.0f;
     s32 eClipMethod = DC_CLIP_OUT_OF_VIEW;
     u8 bUseFog = 1;
-    u8 bBit5 = 0;
-    u8 bShaded = 1;
-    u8 bDirty = 0;
-    u8 bForce = 1;
+    u8 bUnusedState = 0;
+    u8 bTextured = 1;
+    u8 bNeedsFlush = 0;
+    u8 bSetDrawFlags = 1;
     s32 i;
-    u8 bNewBit5;
-    u8 bNewShaded;
-    f32 fDamp;
+    u8 bNewUnusedState;
+    u8 bNewTextured;
+    f32 fSwingScale;
 
     Ter_ResetObjectRenderState();
     for (i = 0; i < nCount; i++) {
@@ -1391,109 +1369,113 @@ static void Ter_DrawObjectList(Ter_ObjectDrawData* pList, s32 nCount, s32 eFilte
                 RenderState_SetClipMode(GX_CLIP_ENABLE);
                 break;
             }
-            bDirty = 1;
+            bNeedsFlush = 1;
         }
         if (fBias != pDraw->fMipmapBias) {
             fBias = pDraw->fMipmapBias;
-            bDirty = 1;
+            bNeedsFlush = 1;
         }
-        bNewBit5 = (gTerRenderer.pObjectStateList[iObject].aFlags[1] >> 5) & 1;
-        bNewShaded = pDraw->eShaderObjectType != SD_TYPE_PRELIT_NON_TEXTURED &&
+        bNewUnusedState = (gTerRenderer.pObjectStateList[iObject].aFlags[1] & UOBJMESH_F1_UNUSED_STATE) >> 5;
+        bNewTextured = pDraw->eShaderObjectType != SD_TYPE_PRELIT_NON_TEXTURED &&
                      pDraw->eShaderObjectType != SD_TYPE_PRELIT_NON_TEXTURED_MORPH;
         if (pDraw->bSetsPrimField == 0
-            && (bUseFog != pDraw->bUseFog || bBit5 != bNewBit5 || bShaded != bNewShaded || bForce)) {
+            && (bUseFog != pDraw->bUseFog || bUnusedState != bNewUnusedState || bTextured != bNewTextured
+                || bSetDrawFlags)) {
             bUseFog = pDraw->bUseFog;
-            bBit5 = bNewBit5;
-            bShaded = bNewShaded;
-            Ter_FlagBits((bShaded ? DS_DRAW_TEXTURED : 0) | DS_DRAW_BLENDED | (bUseFog ? DS_DRAW_FOG : 0));
-            bForce = 0;
-            bDirty = 1;
+            bUnusedState = bNewUnusedState;
+            bTextured = bNewTextured;
+            Ter_SetItemDrawFlags((bTextured ? DS_DRAW_TEXTURED : 0) | DS_DRAW_BLENDED
+                                 | (bUseFog ? DS_DRAW_FOG : 0));
+            bSetDrawFlags = 0;
+            bNeedsFlush = 1;
         }
         if (Ter_SetObjectRenderState(pDraw, 0)) {
-            bDirty = 1;
+            bNeedsFlush = 1;
         }
         if ((gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_ANIMATED)
             && !(gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_POSES)) {
-            fDamp = 1.0f;
+            fSwingScale = 1.0f;
             if (gTerRenderer.fTreeDampingMaxForce) {
-                fDamp = gTerRenderer.fTreeDampingMaxForce
+                fSwingScale = gTerRenderer.fTreeDampingMaxForce
                         * (pDraw->fDistanceSquared / gTerRenderer.fTreeDampingDistance)
                       + (1.0f - gTerRenderer.fTreeDampingMaxForce);
-                if (fDamp > 1.0f) {
-                    fDamp = 1.0f;
+                if (fSwingScale > 1.0f) {
+                    fSwingScale = 1.0f;
                 }
             }
-            if (bDirty) {
+            if (bNeedsFlush) {
                 RenderState_Flush();
-                bDirty = 0;
+                bNeedsFlush = 0;
             }
             if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_TEXTURED_MORPH) {
-                fWave2 = fDamp * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
-                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_TEXTURED_MORPH, &fWave2);
+                fTexturedBlend =
+                    fSwingScale * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_TEXTURED_MORPH, &fTexturedBlend);
             } else if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_NON_TEXTURED_MORPH) {
-                fWave3 = fDamp * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
-                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fWave3);
+                fNonTexturedBlend =
+                    fSwingScale * (gTerRenderer.pObjectStateList[iObject].fInterpValue - 0.5f) + 0.5f;
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fNonTexturedBlend);
             }
         } else if ((gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_ANIMATED)
                    && (gTerRenderer.pObjectStateList[iObject].aFlags[0] & UOBJMESH_F0_POSES)) {
-            if (bDirty) {
+            if (bNeedsFlush) {
                 RenderState_Flush();
-                bDirty = 0;
+                bNeedsFlush = 0;
             }
             if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_TEXTURED_MORPH) {
-                fWave2 = gTerRenderer.pObjectStateList[iObject].fInterpValue;
-                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_TEXTURED_MORPH, &fWave2);
+                fTexturedBlend = gTerRenderer.pObjectStateList[iObject].fInterpValue;
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_TEXTURED_MORPH, &fTexturedBlend);
             } else if (pDraw->eShaderObjectType == SD_TYPE_PRELIT_NON_TEXTURED_MORPH) {
-                fWave3 = gTerRenderer.pObjectStateList[iObject].fInterpValue;
-                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fWave3);
+                fNonTexturedBlend = gTerRenderer.pObjectStateList[iObject].fInterpValue;
+                SD_SetShaderTypeParameters(SD_TYPE_PRELIT_NON_TEXTURED_MORPH, &fNonTexturedBlend);
             }
-        } else if (bDirty) {
+        } else if (bNeedsFlush) {
             RenderState_Flush();
-            bDirty = 0;
+            bNeedsFlush = 0;
         }
         Ter_DrawMeshCurrentPart(pDraw->pObject);
         if (pDraw->bSetsPrimField) {
-            bForce = 1;
+            bSetDrawFlags = 1;
         }
     }
 }
 
-// Forgets the last object's z write and alpha (gTerLastZWrite, gTerLastObjectAlpha), so that
-// Ter_SetObjectRenderState sets the next object up in full.
+// Forgets what the last object was drawn with, so that the next one's state is set in full.
 static void Ter_ResetObjectRenderState(void) {
     gTerLastZWrite = -1;
     gTerLastObjectAlpha = -1.0f;
 }
 
-// Sets the renderer up for an object's draw, unless its alpha and z writes are those of the last one
-// (gTerLastObjectAlpha, gTerLastZWrite) and bForce is clear; returns whether it did. An opaque object gets
-// the mesh's own blend flags and z writes, a faded one draws with its alpha.
+// Sets blending, alpha test and depth writes for an item, unless they are as the last one left them;
+// returns whether it did. A solid item is blended only if its mesh is UOBJMESH_DRAW_NO_Z_WRITE; a faded
+// one always writes depth. bForce sets them in any case, but the one caller never asks for it.
 static u8 Ter_SetObjectRenderState(Ter_ObjectDrawData* pDraw, u8 bForce) {
     f32 fAlpha = pDraw->fAlpha;
-    s32 nRef;
+    s32 nAlphaRef;
     u32 uFlags;
     u8 bZWrite;
 
-    if (Ter_GetMeshDrawFlags(pDraw->pObject) & 2) {
-        nRef = 1;
+    if (Ter_GetMeshDrawFlags(pDraw->pObject) & UOBJMESH_DRAW_NO_Z_WRITE) {
+        nAlphaRef = 1;
         uFlags = DS_DRAW_BLENDED;
         bZWrite = 0;
     } else {
-        nRef = 0x50;
+        nAlphaRef = 80;
         uFlags = 0;
         bZWrite = 1;
     }
     if (fAlpha != gTerLastObjectAlpha || (s8)bZWrite != gTerLastZWrite || bForce) {
         if (1.0f == fAlpha) {
-            DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, nRef);
-            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED, ((uFlags & DS_DRAW_BLENDED) ? DS_DRAW_BLENDED : 0)
-                                  | (((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
-                                     | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0)));
+            DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, nAlphaRef);
+            RenderState_ChangeDrawFlags(DS_DRAW_BLENDED,
+                                        ((uFlags & DS_DRAW_BLENDED) ? DS_DRAW_BLENDED : 0)
+                                            | (((uFlags & DS_DRAW_TEXTURED) ? DS_DRAW_TEXTURED : 0)
+                                               | ((uFlags & DS_DRAW_FOG) ? DS_DRAW_FOG : 0)));
             Ter_SetZWrite(bZWrite);
             RenderState_SetConstantAlphaOn(0);
             RenderState_SetBlendFactors(GX_BL_SRCALPHA, GX_BL_INVSRCALPHA);
         } else {
-            DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, fAlpha * nRef);
+            DS_vSetAlphaTestMode(1, DS_COMPARE_GEQUAL, fAlpha * nAlphaRef);
             Ter_SetZWrite(1);
             RenderState_SetConstantAlphaOn(1);
             RenderState_SetConstantAlpha(255.0f * (0.5f * fAlpha));
@@ -2544,7 +2526,7 @@ static asm void LLMath_Subtract(register f32* pA, register f32* pB, register f32
     blr
 }
 
-// Sets the lens's far clip distance. Ter_DrawFarClipPatches and GoGreenGrid.c push it out for a draw
+// Sets the lens's far clip distance. Ter_DrawPatchLayer3 and GoGreenGrid.c push it out for a draw
 // and put it back.
 void CA_vSetCameraFarZ(CA_SCamera* spCamera_p, f32 fFarZ_p) {
     spCamera_p->fFarZ = fFarZ_p;
@@ -2591,8 +2573,6 @@ static void Ter_DrawMeshCurrentPart(UObjMesh* pMesh) {
     }
 }
 
-// A terrain object's draw flag byte (pInfo->uDrawFlags): bit 1, drawn without z writes
-// (Ter_SetObjectRenderState).
 static s32 Ter_GetMeshDrawFlags(UObjMesh* pMesh) {
     return pMesh->pInfo->uDrawFlags;
 }
