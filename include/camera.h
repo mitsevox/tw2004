@@ -101,7 +101,7 @@ typedef enum CameraTracking_e {
     CAMPOINT_BALL = 0,          // the ball (DynamicCam_GetSmoothBallLocation; the look-at trails it in
                                 // flight, CameraScript_LagBallFlight)
     CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.Pos)
-    CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (SKEL_BONE_RANKL and _LANKL)
+    CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
     CAMPOINT_GOLFER_FEET_LAGGED = 3,    // look-at only: the same, trailed (CameraScript_LagTargetPoint)
     CAMPOINT_GOLFER_WAIST = 4,  // the golfer's waist (bone 1)
     CAMPOINT_GOLFER_WAIST_LAGGED = 5,   // look-at only: the same, trailed
@@ -165,7 +165,7 @@ typedef enum CamShotTimeMode {
 typedef enum CameraHeightTracking_e {
     CAMHEIGHT_NONE = 0,         // the camera keeps the height its tracking gave it (fHeightOffset is not
                                 // added)
-    CAMHEIGHT_GOLFER_FEET = 1,  // between the golfer's feet (SKEL_BONE_RANKL and _LANKL)
+    CAMHEIGHT_GOLFER_FEET = 1,  // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
     CAMHEIGHT_GOLFER_WAIST = 2, // the golfer's waist (bone 1)
     CAMHEIGHT_GOLFER_HEAD = 3,  // the golfer's head (bone 10)
     CAMHEIGHT_ORIG_HEIGHT = 4,  // the camera's height before its tracking moved it this frame

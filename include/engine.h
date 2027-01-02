@@ -1424,10 +1424,10 @@ typedef struct PostFxFocus {
 } PostFxFocus;
 LAYOUT_ASSERT(PostFxFocus, 0x1C);
 
-extern f32 gPostFxDimming[4];           // per view: the share of the tuning's darkening in use
-extern PostFxFocus gPostFxFocus[4];
-extern PostFxBlur gPostFxBlur[4];
-extern PostFxFade gPostFxFade[4];
+extern f32 gPostFxDimming[];            // per view: the share of the tuning's darkening in use
+extern PostFxFocus gPostFxFocus[];      // these three per view too
+extern PostFxBlur gPostFxBlur[];
+extern PostFxFade gPostFxFade[];
 extern void* gpPostFxScreenCopy;        // a 256 x 224 screen copy, only while a hole is played
 
 void PostFx_Init(void);

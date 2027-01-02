@@ -9,10 +9,12 @@
 #include "camera.h"
 #include "unsorted/cull.h"
 
-// The screen copy's size: half the 512 x 448 screen.
+// The size of this file's screen copy, and in a round of the shared one (gpScreenCopy): half the screen
+// each way.
 #define POSTFX_COPY_WIDTH  256
 #define POSTFX_COPY_HEIGHT 224
-// The half-size picture under a focus effect.
+// The size gPostFxFocusTexture reads the shared screen copy at, and of the corner of the frame
+// PostFx_DrawFocusScreenCopy draws in. Only a focus with bBlur draws either, and no caller sets it.
 #define POSTFX_FOCUS_WIDTH  256
 #define POSTFX_FOCUS_HEIGHT 128
 
@@ -567,8 +569,8 @@ static void PostFx_FillFocusEdge(f32* pVerts, f32* pColors, f32* pUVs, int nVert
     }
 }
 
-// Never runs, as no caller sets bBlur: draws a view's part of the last frame's picture into a
-// POSTFX_FOCUS_WIDTH by POSTFX_FOCUS_HEIGHT corner of the frame.
+// Never runs, as no caller sets bBlur: draws the last frame's picture into a POSTFX_FOCUS_WIDTH by
+// POSTFX_FOCUS_HEIGHT corner of the frame, across the view's width and from its top to twice its bottom.
 // nField picks which of the two textures of the same picture is used.
 static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
     f32 vColor[4];
@@ -622,7 +624,7 @@ static void PostFx_DrawFocusScreenCopy(int nField, Camera* pCamera) {
 void PostFx_CopyScreenToBuffer(void) {
     if (gpPostFxScreenCopy != NULL) {
         GXSetZMode(0, GX_LEQUAL, 0);
-        GXSetTexCopySrc(0, 0, 2 * POSTFX_COPY_WIDTH, 2 * POSTFX_COPY_HEIGHT);
+        GXSetTexCopySrc(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
         GXSetTexCopyDst(POSTFX_COPY_WIDTH, POSTFX_COPY_HEIGHT, GX_TF_RGBA8, 1);
         GXCopyTex(gpPostFxScreenCopy, 0);
         GXPixModeSync();
