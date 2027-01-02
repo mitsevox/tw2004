@@ -57,7 +57,7 @@ void Session_SetDefaultOptions(GAME_OPTIONS_t* options) {
     options->bSkipCameras = 0;
     options->nWeather = WEATHER_OPTION_CHANGING;
     options->nWind = WIND_CALM;
-    options->nMenuOnlyOption = 0;
+    options->nMenuOnlyChoice = 0;
     options->nGreenSpeed = GREEN_SPEED_MEDIUM;
     options->nRough = ROUGH_LENGTH_MEDIUM;
     for (i = 0; i < OPTION_NUM_FLAGS; i++) {

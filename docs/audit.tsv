@@ -199,7 +199,7 @@ UFstPart.c	done	79bbc722	claude-review
 UISActionProcess.c	done	c322ce08	claude-review
 UISError.c	done	e67d408c	claude-review
 UISEvent.c	done	080ca7dc	claude-review
-UISStack.c	open		
+UISStack.c	done	5a29621dc	claude-review
 UISUtils.c	done	32c118ad	claude-review
 UIStudio.c	done	b598141ae	claude-review
 UKernel.c	done	a1798184	claude-review

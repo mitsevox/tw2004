@@ -797,7 +797,8 @@ static int SKABlender_NumSKAsInBlender(TSKABlendData* pNode) {
     return numBlends;
 }
 
-// Whether the tree pNode plays the clip pClip. The animation stream asks before it lets a clip go.
+// Whether the tree pNode plays the clip pClip. Only the animation stream would ask (AnimStream.c),
+// and it is always off.
 u8 SKABlender_HasClip(TSKABlendData* pNode, void* pClip) {
     int i;
     TSKABlendData* pChild;

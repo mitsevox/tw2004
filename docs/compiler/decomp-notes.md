@@ -171,7 +171,7 @@ The fixes that come up most often. Each points to its full entry below.
   (skalib.c `SKALIB_BuildMergedLibraryCallback`, `SKALIB_InitModule`). With a variable bound, `for (i = 0; i < p->n; i++)`
   inside an `if` followed by more code gives `cmpw i, n; bge`, while the original's
   `cmpwi n, 0; ble` came from the bound held in a local or written `p->n > i`
-  (`SKALIB_SetBudgets`, `AnimLib_FreeWorkCopies`). Tested in isolation.
+  (`SKALIB_SetBudgets`, `SKALIB_FreeWorkCopies`). Tested in isolation.
 - **[verified] Runs of identical stores are unrolled loops.** CW at -O4 fully unrolls small
   constant-count loops (10 link checks, 12 attribute stores, 19 flag bytes - the last as 18
   stores plus a one-iteration remainder loop) and unrolls a 34-iteration loop by two. Writing
@@ -268,7 +268,7 @@ The fixes that come up most often. Each points to its full entry below.
   at the top of the function got r28 while the same pointer declared bare and assigned on the
   next line got r31 (the original). When a function is otherwise exact but the callee-saved
   numbers are off, try moving initializers out of the declarations (and vice versa).
-- **[verified] A parameter can be copied to a local.** `ClipBank_Load` kept its data pointer in the
+- **[verified] A parameter can be copied to a local.** `SKALIB_LoadBank` kept its data pointer in the
   lowest saved register only when the parameter was copied into a local declared last.
 - **[verified] One variable, two jobs.** When the original reuses one FPR for two unrelated values
   (a distance, later a blend step), the source reused one local. A local reused as a temporary
@@ -485,7 +485,7 @@ The fixes that come up most often. Each points to its full entry below.
   loop body (CW strength-reduces it to the same walking pointer) gives the original's direct
   `addi r31, r3, gTable@l`. Two functions went 93/95 -> 100 (`AI_TargetsClear`,
   `GolferStats_ByteSwapClubNames`). A local set at the top of each iteration, `pSlot = &gTable[i];`, is
-  as good as indexing and gives the same direct `addi` (skalib `AnimLib_FreeCopies`, 96.0 -> 100;
+  as good as indexing and gives the same direct `addi` (skalib `SKALIB_FreeFileCopies`, 96.0 -> 100;
   fully indexed was worse there).
 - **[verified] A loop over the players with a separate base and offset register** (`addi rB,
   gPlayers@l` before the loop, `add rP, rB, rOff` inside, `addi rOff, rOff, 0xEF8`) comes from
@@ -649,7 +649,7 @@ The fixes that come up most often. Each points to its full entry below.
 
 - **[verified] Pass the expression, not the variable just stored.** `p = x + n; f(p);` gives
   `add r30; mr r3, r30`; `p = x + n` used later with the call written `f(x + n)` gives the
-  original's `add r3; mr r30, r3` (skalib `ClipBank_Load`, 99.76 -> 100).
+  original's `add r3; mr r30, r3` (skalib `SKALIB_LoadBank`, 99.76 -> 100).
 - **[verified] Assign-then-fix each global in turn.** `a = x; a = align(a); b = y; b = align(b);`
   and `a = x; b = y; a = align(a); b = align(b);` schedule the same, but only the first gives the
   original's temporary registers (skalib `SKALIB_InitModule`, 98.54 -> 100).

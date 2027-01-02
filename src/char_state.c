@@ -19,7 +19,7 @@ static int CharacterState_UpdateGameEmotionState(TCharacter* pCharacter);
 static f32 CharacterState_GetLastSKAStateID(TCharacter* pCharacter);
 
 // SKALIB_InitModule clears its first byte; nothing else uses it.
-u8 gAnimLibClearedBuffer[0xC8];
+u8 gUnreadAnimLibBuffer[0xC8];
 
 // Asks for a body state: CharacterState_UpdateSKAState changes to it on the next update. The animation
 // player runs again if it was held or paused.
@@ -401,10 +401,9 @@ static eIGSkaStates CharacterState_UpdateFidgetState(TCharacter* pCharacter) {
                     if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
                         nClub = CLUBCLASS_DRIVER;
                     }
-                    AnimLib_Find(pCharacter->pLib, IGSKA_FIDGET, pCharacter->nEmotion, nClub,
-                                 pCharacter->nClipKey,
-                                 &nCount, &uFlags, NULL, NULL);
-                    if (!(uFlags & ANIMLIB_NO_CLIPS)) {
+                    SKALIB_FindClips(pCharacter->pLib, IGSKA_FIDGET, pCharacter->nEmotion, nClub,
+                                     pCharacter->nClipKey, &nCount, &uFlags, NULL, NULL);
+                    if (!(uFlags & SKALIB_NO_CLIPS)) {
                         pCharacter->bFidgeting = 1;
                         state = IGSKA_FIDGET;
                         break;

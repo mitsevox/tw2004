@@ -106,13 +106,13 @@ static void  Character_GetBonePos_FromIndex(TCharacter* pChar, int nBone, f32* p
 static f32   Character_ComputeMaxVisableDistance(TCharacter* pChar, int bSplitScreen);
 static f32   Character_ComputeMaxVisableShadowDistance(TCharacter* pChar, int bSplitScreen);
 static void  Character_KeepClubOutOfGround(TCharacter* pCharacter);
-static void  Character_IKLegsToGround(TCharacter* pChar, u8 bRightLeg, u8 bLeftLeg);
-static void  Character_IKLegToGround(TCharacter* pChar, TGD_TerrainInfo* pCourse, int nLeg, int nHip,
+static void  Character_IKLegsToGround(TCharacter* pCharacter, u8 bRightLeg, u8 bLeftLeg);
+static void  Character_IKLegToGround(TCharacter* pCharacter, TGD_TerrainInfo* pTID, int nLeg, int nHip,
                                      int nKnee, int nAnkle, int nToe, int nAnklePoint, int nToePoint);
 static void  Character_CalculateClipPoints(TCharacter* pChar);
 static void  Character_SetupForShot(TCharacter* pChar);
 static void  LLMath_Subtract(f32* pA, f32* pB, f32* pOut);
-static void  Character_BeginLoadTexturesCallbackIG(TCharacter* pChar);
+static void  Character_BeginLoadTexturesCallbackIG(void* pArg);
 static void  Character_RequestClothesUpdateIG(int n);
 static void  Character_GetBonePosSwapIfLefty(TCharacter* pChar, int nBone, f32* pPos);
 static void  LLMath_Add3(f32* pA, f32* pB, f32* pOut);
@@ -134,8 +134,8 @@ TIKInit gIKInitSplit = { gIKChainParamsSplit, 2 };   // the same in split screen
 s32 gMaxBlendClips = 3;         // the most clips a blend node mixes (6, 4 in split screen, in game)
 CharSkinSet* gClubSkinSets[2] = { NULL, NULL };  // the clubs: one set, or one per view in split screen
 
-u64 gClubBoneIds[CLUBCLASS_NUM];            // the club bones' packed names ("IGdriver", -, "IGputter", ...)
-TCharacter* gCharacters[5];     // every character made (Character_Add)
+u64 gClubBoneIds[CLUBCLASS_NUM];   // the club bones' packed names ("IGdriver", -, "IGputter", ...)
+TCharacter* gCharacters[5];      // every character made (Character_Add)
 CharPool gCharDynTexPool;       // the characters' dynamic textures (CharacterTex_TakePoolEntries)
 f32 gCharSupportingNormal[4];   // } the ground normals below and above a foot's test point
 f32 gCharCoveringNormal[4];     // } (Character_GetTerrainHeightAndNormal)
@@ -191,7 +191,7 @@ MtaLib* Character_GetRandomMtaLib(TCharacter* pCharacter, int nGroup, int nUnuse
 
 // Picks the character's clip for group nGroup and emotion nStyle from its animation library, by its club
 // class and clip key as well (a fairway wood has the driver's clips), and keeps it in pCurClip. pName asks
-// for a clip by name (AnimLib_Pick).
+// for a clip by name (SKALIB_PickClip).
 TSkeletonAnimation* Character_PickClip(TCharacter* pCharacter, int nGroup, int nStyle, const char* pName) {
     u32 uFlags = 0;
     int nClub = pCharacter->nClubClass;
@@ -200,14 +200,14 @@ TSkeletonAnimation* Character_PickClip(TCharacter* pCharacter, int nGroup, int n
     if (nClub == CLUBCLASS_FAIRWAY_WOOD) {
         nClub = CLUBCLASS_DRIVER;
     }
-    pClip = AnimLib_Pick(pCharacter->nPlayer, pCharacter->pLib, nGroup, nStyle, nClub, pCharacter->nClipKey,
-                         &uFlags, pName);
-    if (uFlags & ANIMLIB_NO_CLIPS) {
+    pClip = SKALIB_PickClip(pCharacter->nPlayer, pCharacter->pLib, nGroup, nStyle, nClub,
+                            pCharacter->nClipKey, &uFlags, pName);
+    if (uFlags & SKALIB_NO_CLIPS) {
         pCharacter->anim.uFlags |= SKATIME_UNREAD_200;
     } else {
         pCharacter->anim.uFlags &= ~SKATIME_UNREAD_200;
     }
-    if (uFlags & ANIMLIB_NO_KEY_CLIPS) {
+    if (uFlags & SKALIB_NO_KEY_CLIPS) {
         pCharacter->anim.uFlags |= SKATIME_UNREAD_400;
     } else {
         pCharacter->anim.uFlags &= ~SKATIME_UNREAD_400;
@@ -677,210 +677,212 @@ static void Character_SetPreferedPos(TCharacter* pCharacter) {
 }
 
 // A bone's position relative to its parent bone; SKEL_BONE_ORIGIN's is in the world.
-static inline f32* SKEL_GetBonePos(TSkeleton* pModel, int nBone) {
-    return pModel->pBones[nBone].vLocalPos;
+static inline f32* SKEL_GetBonePos(TSkeleton* pSkeleton, int nBone) {
+    return pSkeleton->pBones[nBone].vLocalPos;
 }
 
-// A golfer is dropped to 0.01 below the lowest of its four ground heights (the test points move
-// with it) and vAvgGroundNormal set to the average ground normal; any other character stands on the ground
-// under its SKEL_BONE_ORIGIN (the ground below it, if the one found is more than 1 above).
-void Character_PlaceFeetOnGround(TCharacter* pChar) {
-    TGD_TerrainInfo* pCourse;
-    f32 fLowest;
+// Stands the character on the ground. A golfer goes 0.01 below the lowest ground under its feet, its test
+// points with it, and gets the ground's average normal under them. Any other character goes to the ground at
+// its own position: the one above it, or the one below when that is more than 1 above or there is none.
+void Character_PlaceFeetOnGround(TCharacter* pCharacter) {
+    TGD_TerrainInfo* pTID;
+    f32 maxDepth;
     f32 fY;
-    f32 fDelta;
+    f32 dHeight;
     f32* pPos;
     int i;
-    f32 fH;
-    f32 fSupportingHeight;
-    f32 fCoveringHeight;
-    const TGD_MaterialInfo* pSupportingSurface;
-    const TGD_MaterialInfo* pCoveringSurface;
-    f32 vSupportingNormal[4];
-    f32 vCoveringNormal[4];
+    f32 h;
+    f32 supportingHeight;
+    f32 coveringHeight;
+    const TGD_MaterialInfo* supportingSurface;
+    const TGD_MaterialInfo* coveringSurface;
+    f32 supportingNormal[4];
+    f32 coveringNormal[4];
 
-    if (pChar == NULL) {
+    if (pCharacter == NULL) {
         return;
     }
-    pCourse = Ter_GetTGD();
-    if (pCourse == NULL) {
+    pTID = Ter_GetTGD();
+    if (pTID == NULL) {
         return;
     }
-    fLowest = 1073741824.0f;
-    if (Character_IsHuman(pChar)) {
-        pChar->vAvgGroundNormal[0] = 0.0f;
-        pChar->vAvgGroundNormal[1] = 0.0f;
-        pChar->vAvgGroundNormal[2] = 0.0f;
-        pChar->vAvgGroundNormal[3] = 0.0f;
+    maxDepth = 1073741824.0f;
+    if (Character_IsHuman(pCharacter)) {
+        pCharacter->vAvgGroundNormal[0] = 0.0f;
+        pCharacter->vAvgGroundNormal[1] = 0.0f;
+        pCharacter->vAvgGroundNormal[2] = 0.0f;
+        pCharacter->vAvgGroundNormal[3] = 0.0f;
         for (i = 0; i < CHARACTER_NUM_FOOT_POINTS; i++) {
-            LLMath_Add3(pChar->aGroundNormals[i], pChar->vAvgGroundNormal, pChar->vAvgGroundNormal);
-            if (pChar->aGroundHeights[i] < fLowest) {
-                fLowest = pChar->aGroundHeights[i];
+            LLMath_Add3(pCharacter->aGroundNormals[i], pCharacter->vAvgGroundNormal,
+                        pCharacter->vAvgGroundNormal);
+            if (pCharacter->aGroundHeights[i] < maxDepth) {
+                maxDepth = pCharacter->aGroundHeights[i];
             }
         }
-        LLMath_Normalize3(pChar->vAvgGroundNormal, pChar->vAvgGroundNormal);
-        if (fLowest < -60000.0f) {
+        LLMath_Normalize3(pCharacter->vAvgGroundNormal, pCharacter->vAvgGroundNormal);
+        if (maxDepth < -60000.0f) {
             return;
         }
-        fY = fLowest - 0.01f;
-        fDelta = fY - pChar->pSkeleton->pBones[0].vLocalPos[1];
-        pChar->pSkeleton->pBones[0].vLocalPos[1] = fY;
-        pChar->aTestPoints[TESTPOINT_RTOE][1] += fDelta;
-        pChar->aTestPoints[TESTPOINT_LTOE][1] += fDelta;
-        pChar->aTestPoints[TESTPOINT_RANKLE][1] += fDelta;
-        pChar->aTestPoints[TESTPOINT_LANKLE][1] += fDelta;
-        pChar->aTestPoints[TESTPOINT_CLUB][1] += fDelta;
+        fY = maxDepth - 0.01f;
+        dHeight = fY - pCharacter->pSkeleton->pBones[SKEL_BONE_ORIGIN].vLocalPos[1];
+        pCharacter->pSkeleton->pBones[SKEL_BONE_ORIGIN].vLocalPos[1] = fY;
+        pCharacter->aTestPoints[TESTPOINT_RTOE][1] += dHeight;
+        pCharacter->aTestPoints[TESTPOINT_LTOE][1] += dHeight;
+        pCharacter->aTestPoints[TESTPOINT_RANKLE][1] += dHeight;
+        pCharacter->aTestPoints[TESTPOINT_LANKLE][1] += dHeight;
+        pCharacter->aTestPoints[TESTPOINT_CLUB][1] += dHeight;
         return;
     }
-    pPos = SKEL_GetBonePos(pChar->pSkeleton, 0);
-    Ter_GetEnclosingGroundData(pCourse, pPos, &fSupportingHeight, &pSupportingSurface, vSupportingNormal,
-                               &fCoveringHeight, &pCoveringSurface, vCoveringNormal);
-    fH = fCoveringHeight;
-    if (fCoveringHeight < -60000.0f || fCoveringHeight > 1.0f + pPos[1]) {
-        fH = fSupportingHeight;
-        if (fH < -60000.0f) {
-            fH = pPos[1];
+    pPos = SKEL_GetBonePos(pCharacter->pSkeleton, SKEL_BONE_ORIGIN);
+    Ter_GetEnclosingGroundData(pTID, pPos,
+                               &supportingHeight, &supportingSurface, supportingNormal,
+                               &coveringHeight, &coveringSurface, coveringNormal);
+    h = coveringHeight;
+    if (coveringHeight < -60000.0f || coveringHeight > 1.0f + pPos[1]) {
+        h = supportingHeight;
+        if (h < -60000.0f) {
+            h = pPos[1];
         }
     }
-    fY = fH;
+    fY = h;
     if (fY > 131072.25f || fY < -131072.25f) {
         return;
     }
-    pChar->pSkeleton->pBones[0].vLocalPos[1] = fY;
+    pCharacter->pSkeleton->pBones[SKEL_BONE_ORIGIN].vLocalPos[1] = fY;
 }
 
-// Puts a golfer's legs on the ground by IK: with bRightLeg the right leg (SKEL_BONE_RHIP,
-// SKEL_BONE_RKNEE, SKEL_BONE_RANKL, SKEL_BONE_RTOE), with bLeftLeg the left (SKEL_BONE_LHIP and on); the
-// bones they move are then transformed again.
-static void Character_IKLegsToGround(TCharacter* pChar, u8 bRightLeg, u8 bLeftLeg) {
-    TGD_TerrainInfo* pCourse;
-    u32 auBits[4];
+// Bends a golfer's legs so its feet don't sink into the ground, the right one with bRightLeg and the left one
+// with bLeftLeg, and transforms the bones that moved.
+static void Character_IKLegsToGround(TCharacter* pCharacter, u8 bRightLeg, u8 bLeftLeg) {
+    TGD_TerrainInfo* pTID;
+    u32 aMovedBones[4];
 
-    if (pChar == NULL) {
+    if (pCharacter == NULL) {
         return;
     }
-    BitArray_ClearArray(auBits, SKEL_MAX_BONES);
-    if (!Character_IsHuman(pChar)) {
+    BitArray_ClearArray(aMovedBones, SKEL_MAX_BONES);
+    if (!Character_IsHuman(pCharacter)) {
         return;
     }
-    pCourse = Ter_GetTGD();
-    if (pCourse == NULL) {
+    pTID = Ter_GetTGD();
+    if (pTID == NULL) {
         return;
     }
     if (bRightLeg) {
-        Character_IKLegToGround(pChar, pCourse, 0,
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RHIP),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RKNEE),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RANKL),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RTOE),
+        Character_IKLegToGround(pCharacter, pTID, 0,
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RHIP),
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RKNEE),
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RANKL),
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RTOE),
                                 TESTPOINT_RANKLE, TESTPOINT_RTOE);
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RKNEE));
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RHIP));
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_RANKL));
+        BitArray_SetBit(aMovedBones, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RKNEE));
+        BitArray_SetBit(aMovedBones, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RHIP));
+        BitArray_SetBit(aMovedBones, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_RANKL));
     }
     if (bLeftLeg) {
-        Character_IKLegToGround(pChar, pCourse, 1,
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LHIP),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LKNEE),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LANKL),
-                                SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LTOE),
+        Character_IKLegToGround(pCharacter, pTID, 1,
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LHIP),
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LKNEE),
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LANKL),
+                                SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LTOE),
                                 TESTPOINT_LANKLE, TESTPOINT_LTOE);
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LKNEE));
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LHIP));
-        BitArray_SetBit(auBits, SKEL_GetBoneIDSwapIfLefty(pChar->pSkeleton, SKEL_BONE_LANKL));
+        BitArray_SetBit(aMovedBones, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LKNEE));
+        BitArray_SetBit(aMovedBones, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LHIP));
+        BitArray_SetBit(aMovedBones, SKEL_GetBoneIDSwapIfLefty(pCharacter->pSkeleton, SKEL_BONE_LANKL));
     }
-    if (BitArray_Intersects(auBits, auBits, SKEL_MAX_BONES)) {
-        SKEL_TransformBones(pChar->pSkeleton, auBits);
+    if (BitArray_Intersects(aMovedBones, aMovedBones, SKEL_MAX_BONES)) {
+        SKEL_TransformBones(pCharacter->pSkeleton, aMovedBones);
     }
 }
 
-// Bends leg nLeg (0 right, 1 left; its hip, knee, ankle and toe bones, and its ankle and toe test
-// points) so its foot stands on the ground: the knee and hip are turned so the ankle reaches the
-// ground height under the ankle point, then the ankle is tilted towards the ground's slope, more
-// the deeper the foot sat.
-static void Character_IKLegToGround(TCharacter* pChar, TGD_TerrainInfo* pCourse, int nLeg, int nHip,
+// Bends leg nLeg (0 right, 1 left; its bones and its two test points) when its foot is in the ground: the
+// knee and the hip are turned to bring the ankle up to the ground, then the ankle is tilted with the ground's
+// slope, the whole way once a point is 0.165 inches under. Nothing when both points are clear of the ground,
+// or when the ankle is a foot under it.
+static void Character_IKLegToGround(TCharacter* pCharacter, TGD_TerrainInfo* pTID, int nLeg, int nHip,
                                     int nKnee, int nAnkle, int nToe, int nAnklePoint, int nToePoint) {
-    f32 vOld[4];
+    f32 vOldAnkle[4];
     f32 vAnkle[4];
-    f32 vPoint[4];
+    f32 vAnklePoint[4];
     f32 vToe[4];
     f32 vHip[4];
     f32 vKnee[4];
-    f32 vReach[4];
+    f32 vOldLeg[4];
     f32 vLeg[4];
     f32 vThigh[4];
     f32 vShin[4];
     f32 vFoot[4];
-    f32 vAxis[4];
+    f32 vTurn[4];
     f32 vSlope[4];
     f32 qTurn[4];
-    f32 qB8[4];
-    f32 qA8[4];
-    f32 q98[4];
-    f32 q88[4];
-    f32 q78[4];
-    f32 q68[4];
-    f32 q58[4];
-    f32 q48[4];
-    f32 q38[4];
-    f32 q28[4];
-    f32 q18[4];
+    f32 qNewRot[4];
+    f32 qInverse[4];
+    f32 qLocalTurn[4];
+    f32 qHip[4];
+    f32 qKneeInverse[4];
+    f32 qKnee[4];
+    f32 qThighTwist[4];
+    f32 qAnkleLocal[4];
+    f32 qAnkle[4];
+    f32 qAnkleInverse[4];
+    f32 qNewAnkleLocal[4];
     f32 vNormal[4];
-    f32 fDropB;
-    f32 fReach;
+    f32 fToeUnder;
+    f32 fOldLeg;
     f32 fLeg;
     f32 fThigh;
     f32 fShin;
-    f32 fDrop;
+    f32 fTilt;
     f32 fSq;
     f32 fCos;
-    f32 fAngleA;
-    f32 fAngleB;
-    f32 fTurn;
-    f32 fTurn2;
-    f32 fTurn3;
+    f32 fOldKneeAngle;
+    f32 fNewKneeAngle;
+    f32 fKneeTurn;
+    f32 fHipTurn;
+    f32 fAnkleTurn;
     f32 fDen;
-    f32 fDropA;
+    f32 fAnkleUnder;
     f32 fLen;
-    TIKSkeleton* pSkel;
+    TIKSkeleton* pIKSkeleton;
     TBone* pBone;
 
-    Character_GetBonePos_FromIndex(pChar, nAnkle, vAnkle);
-    Character_GetBonePos_FromIndex(pChar, nHip, vHip);
-    Character_GetBonePos_FromIndex(pChar, nKnee, vKnee);
-    Character_GetBonePos_FromIndex(pChar, nToe, vToe);
-    LLMath_CopyVec(pChar->aTestPoints[nAnklePoint], vPoint);
-    // how far each test point sits below the ground (0.165 in, in feet)
-    fDropA = 0.165f / 12.0f + (pChar->aGroundHeights[nAnklePoint] - vPoint[1]);
-    fDropB = 0.165f / 12.0f + (pChar->aGroundHeights[nToePoint] - pChar->aTestPoints[nToePoint][1]);
-    if ((fDropA < 0.0f && fDropB < 0.0f) || fDropA > 1.0f) {
+    Character_GetBonePos_FromIndex(pCharacter, nAnkle, vAnkle);
+    Character_GetBonePos_FromIndex(pCharacter, nHip, vHip);
+    Character_GetBonePos_FromIndex(pCharacter, nKnee, vKnee);
+    Character_GetBonePos_FromIndex(pCharacter, nToe, vToe);
+    LLMath_CopyVec(pCharacter->aTestPoints[nAnklePoint], vAnklePoint);
+    // how far each test point is below a height of 0.165 inches over its ground, in feet
+    fAnkleUnder = 0.165f / 12.0f + (pCharacter->aGroundHeights[nAnklePoint] - vAnklePoint[1]);
+    fToeUnder = 0.165f / 12.0f +
+                (pCharacter->aGroundHeights[nToePoint] - pCharacter->aTestPoints[nToePoint][1]);
+    if ((fAnkleUnder < 0.0f && fToeUnder < 0.0f) || fAnkleUnder > 1.0f) {
         return;
     }
-    fDrop = (fDropA <= fDropB) ? fDropB : fDropA;
-    if (fDrop < 0.0f) {
+    fTilt = (fAnkleUnder <= fToeUnder) ? fToeUnder : fAnkleUnder;
+    if (fTilt < 0.0f) {
         return;
     }
-    LLMath_Add3(pChar->aGroundNormals[nAnklePoint], pChar->aGroundNormals[nToePoint], vSlope);
+    LLMath_Add3(pCharacter->aGroundNormals[nAnklePoint], pCharacter->aGroundNormals[nToePoint], vSlope);
     LLMath_Normalize3(vSlope, vSlope);
-    if (fDrop > 0.33f / 12.0f) {
-        fDrop = 1.0f;
+    if (fTilt > 0.33f / 12.0f) {
+        fTilt = 1.0f;
     } else {
-        fDrop = fDrop / (0.33f / 12.0f);
+        fTilt = fTilt / (0.33f / 12.0f);
     }
-    fDropA -= 0.165f / 12.0f;
-    if (fDropA < 0.0f) {
-        fDropA = 0.0f;
+    fAnkleUnder -= 0.165f / 12.0f;
+    if (fAnkleUnder < 0.0f) {
+        fAnkleUnder = 0.0f;
     }
 
-    // the knee: the angle the thigh and shin must make for the hip to reach the ankle raised by fDropA
-    vec4flt_Copy3(vAnkle, vOld);
-    vAnkle[1] += fDropA;
-    LLMath_Subtract3(vHip, vOld, vReach);
+    // the knee: the change in its angle that brings the hip within reach of the ankle raised by fAnkleUnder
+    vec4flt_Copy3(vAnkle, vOldAnkle);
+    vAnkle[1] += fAnkleUnder;
+    LLMath_Subtract3(vHip, vOldAnkle, vOldLeg);
     LLMath_Subtract3(vHip, vAnkle, vLeg);
     LLMath_Subtract3(vKnee, vHip, vThigh);
-    LLMath_Subtract3(vKnee, vOld, vShin);
-    LLMath_Subtract3(vOld, vToe, vFoot);
-    fReach = (f32)Math_Sqrt(LLMath_LengthSquared3(vReach));
+    LLMath_Subtract3(vKnee, vOldAnkle, vShin);
+    LLMath_Subtract3(vOldAnkle, vToe, vFoot);
+    fOldLeg = (f32)Math_Sqrt(LLMath_LengthSquared3(vOldLeg));
     fLeg = (f32)Math_Sqrt(LLMath_LengthSquared3(vLeg));
     fThigh = (f32)Math_Sqrt(LLMath_LengthSquared3(vThigh));
     fShin = (f32)Math_Sqrt(LLMath_LengthSquared3(vShin));
@@ -892,258 +894,257 @@ static void Character_IKLegToGround(TCharacter* pChar, TGD_TerrainInfo* pCourse,
         fDen = 1.0f;
     }
     fSq = fThigh * fThigh + fShin * fShin;
-    fCos = (fSq - fReach * fReach) / fDen;
-    fAngleA = acosf((fCos < -1.0f) ? -1.0f : ((fCos > 1.0f) ? 1.0f : fCos));
+    fCos = (fSq - fOldLeg * fOldLeg) / fDen;
+    fOldKneeAngle = acosf((fCos < -1.0f) ? -1.0f : ((fCos > 1.0f) ? 1.0f : fCos));
     fCos = (fSq - fLeg * fLeg) / fDen;
-    fAngleB = acosf((fCos < -1.0f) ? -1.0f : ((fCos > 1.0f) ? 1.0f : fCos));
-    fTurn = fAngleA - fAngleB;
+    fNewKneeAngle = acosf((fCos < -1.0f) ? -1.0f : ((fCos > 1.0f) ? 1.0f : fCos));
+    fKneeTurn = fOldKneeAngle - fNewKneeAngle;
     LLMath_CrossProduct3W0(vShin, vThigh, vNormal);
     fLen = LLMath_NormalizeReturnLength3(vNormal, vNormal);
     vNormal[3] = 0.0f;
-    pSkel = pChar->pSkeleton->pIKSkeleton;
-    if (pSkel != NULL) {
-        // a degenerate bend axis falls back on the last good one
+    pIKSkeleton = pCharacter->pSkeleton->pIKSkeleton;
+    if (pIKSkeleton != NULL) {
+        // a straight leg bends about the last good axis
         if (fLen > 0.0001f) {
-            LLMath_CopyVec(vNormal, pSkel->aLegBendAxes[nLeg]);
+            LLMath_CopyVec(vNormal, pIKSkeleton->aLegBendAxes[nLeg]);
         } else {
-            LLMath_CopyVec(pSkel->aLegBendAxes[nLeg], vNormal);
+            LLMath_CopyVec(pIKSkeleton->aLegBendAxes[nLeg], vNormal);
         }
     }
-    if (fabsf(fTurn) > 0.0001f) {
-        LLMath_Scale3(fTurn, vNormal, vAxis);
-        Quat_BuildFromVector(vAxis, qTurn);
-        Quat_Invert(pChar->pSkeleton->pPoses[nKnee].qRot, qA8);
-        Quat_RotateVector(qA8, qTurn, q98);
-        Quat_Multiply(q98, pChar->pSkeleton->pBones[nKnee].qLocalRot, qB8);
-        Quat_Copy(qB8, pChar->pSkeleton->pBones[nKnee].qLocalRot);
+    if (fabsf(fKneeTurn) > 0.0001f) {
+        LLMath_Scale3(fKneeTurn, vNormal, vTurn);
+        Quat_BuildFromVector(vTurn, qTurn);
+        Quat_Invert(pCharacter->pSkeleton->pPoses[nKnee].qRot, qInverse);
+        Quat_RotateVector(qInverse, qTurn, qLocalTurn);
+        Quat_Multiply(qLocalTurn, pCharacter->pSkeleton->pBones[nKnee].qLocalRot, qNewRot);
+        Quat_Copy(qNewRot, pCharacter->pSkeleton->pBones[nKnee].qLocalRot);
     }
 
-    // the hip: turned by the change in the angle between the thigh and the hip-to-foot line
-    fTurn2 = asinf(fShin * sinf(fAngleA) / fReach);
-    fTurn2 -= asinf(fShin * sinf(fAngleB) / fLeg);
-    if (fabsf(fTurn2) > 0.0001f) {
-        LLMath_Scale3(fTurn2, vNormal, vAxis);
-        vAxis[3] = 0.0f;
-        Quat_BuildFromVector(vAxis, qTurn);
-        Quat_Invert(pChar->pSkeleton->pPoses[nHip].qRot, qA8);
-        Quat_RotateVector(qA8, qTurn, q98);
-        Quat_Multiply(q98, pChar->pSkeleton->pBones[nHip].qLocalRot, qB8);
-        Quat_Copy(qB8, pChar->pSkeleton->pBones[nHip].qLocalRot);
+    // the hip: the change in the angle between the thigh and the line from the hip to the ankle
+    fHipTurn = asinf(fShin * sinf(fOldKneeAngle) / fOldLeg);
+    fHipTurn -= asinf(fShin * sinf(fNewKneeAngle) / fLeg);
+    if (fabsf(fHipTurn) > 0.0001f) {
+        LLMath_Scale3(fHipTurn, vNormal, vTurn);
+        vTurn[3] = 0.0f;
+        Quat_BuildFromVector(vTurn, qTurn);
+        Quat_Invert(pCharacter->pSkeleton->pPoses[nHip].qRot, qInverse);
+        Quat_RotateVector(qInverse, qTurn, qLocalTurn);
+        Quat_Multiply(qLocalTurn, pCharacter->pSkeleton->pBones[nHip].qLocalRot, qNewRot);
+        Quat_Copy(qNewRot, pCharacter->pSkeleton->pBones[nHip].qLocalRot);
     }
 
-    // the ankle: tilted about the horizontal axis across the slope, by the slope's angle
-    pBone = &pChar->pSkeleton->pBones[nHip];
-    Quat_Multiply(pBone->qLocalRot, pChar->pSkeleton->pPoses[pBone->nParent].qRot, q88);
-    Quat_Multiply(pChar->pSkeleton->pBones[nKnee - 1].qLocalRot, q88, q58);
-    Quat_Multiply(pChar->pSkeleton->pBones[nKnee].qLocalRot, q58, q68);
-    Quat_Invert(q68, q78);
-    Quat_Multiply(pChar->pSkeleton->pPoses[nAnkle].qRot, q78, q48);
-    vAxis[0] = vSlope[2];
-    vAxis[1] = 0.0f;
-    vAxis[2] = -vSlope[0];
-    vAxis[3] = 0.0f;
-    fLen = (f32)Math_Sqrt(vAxis[0] * vAxis[0] + vAxis[2] * vAxis[2]);
+    // the ankle: its turn as it was in the world, tilted with the slope; left alone on level ground
+    pBone = &pCharacter->pSkeleton->pBones[nHip];
+    Quat_Multiply(pBone->qLocalRot, pCharacter->pSkeleton->pPoses[pBone->nParent].qRot, qHip);
+    Quat_Multiply(pCharacter->pSkeleton->pBones[nKnee - 1].qLocalRot, qHip, qThighTwist);
+    Quat_Multiply(pCharacter->pSkeleton->pBones[nKnee].qLocalRot, qThighTwist, qKnee);
+    Quat_Invert(qKnee, qKneeInverse);
+    Quat_Multiply(pCharacter->pSkeleton->pPoses[nAnkle].qRot, qKneeInverse, qAnkleLocal);
+    vTurn[0] = vSlope[2];
+    vTurn[1] = 0.0f;
+    vTurn[2] = -vSlope[0];
+    vTurn[3] = 0.0f;
+    fLen = (f32)Math_Sqrt(vTurn[0] * vTurn[0] + vTurn[2] * vTurn[2]);
     if (fLen < 0.01f) {
         return;
     }
-    vAxis[0] *= 1.0f / fLen;
-    vAxis[2] *= 1.0f / fLen;
+    vTurn[0] *= 1.0f / fLen;
+    vTurn[2] *= 1.0f / fLen;
     fCos = vSlope[1];
-    fTurn3 = acosf((fCos < -1.0f) ? -1.0f : ((fCos > 1.0f) ? 1.0f : fCos));
-    fTurn3 *= fDrop;
-    if (fabsf(fTurn3) > 0.0001f) {
-        LLMath_Scale3(fTurn3, vAxis, vAxis);
-        Quat_Multiply(q48, q68, q38);
-        Quat_Invert(q38, q28);
-        vAxis[3] = 0.0f;
-        Quat_BuildFromVector(vAxis, qTurn);
-        Quat_RotateVector(q28, qTurn, qB8);
-        Quat_Multiply(qB8, q48, q18);
-        Quat_Copy(q18, pChar->pSkeleton->pBones[nAnkle].qLocalRot);
+    fAnkleTurn = acosf((fCos < -1.0f) ? -1.0f : ((fCos > 1.0f) ? 1.0f : fCos));
+    fAnkleTurn *= fTilt;
+    if (fabsf(fAnkleTurn) > 0.0001f) {
+        LLMath_Scale3(fAnkleTurn, vTurn, vTurn);
+        Quat_Multiply(qAnkleLocal, qKnee, qAnkle);
+        Quat_Invert(qAnkle, qAnkleInverse);
+        vTurn[3] = 0.0f;
+        Quat_BuildFromVector(vTurn, qTurn);
+        Quat_RotateVector(qAnkleInverse, qTurn, qNewRot);
+        Quat_Multiply(qNewRot, qAnkleLocal, qNewAnkleLocal);
+        Quat_Copy(qNewAnkleLocal, pCharacter->pSkeleton->pBones[nAnkle].qLocalRot);
     }
 }
 
-// Moves the character to pPos (SKEL_BONE_ORIGIN's position); with bPlace, the bones are transformed
-// again and the feet put back on the ground.
-void Character_SetPosition(TCharacter* pChar, f32* pPos, u8 bPlace) {
-    u32 auBits[4];
+// Moves the character to pos; with xformSkeleton its bones are transformed there and it is stood on the
+// ground.
+void Character_SetPosition(TCharacter* pCharacter, f32* pos, u8 xformSkeleton) {
+    u32 boneMaskAll[4];
 
-    BitArray_FillArray(auBits, SKEL_MAX_BONES);
-    if (pChar != NULL) {
-        LLMath_CopyVec(pPos, pChar->pSkeleton->pBones->vLocalPos);
-        if (bPlace) {
-            SKEL_TransformBones(pChar->pSkeleton, auBits);
-            Character_UpdateTestPoints(pChar);
-            pChar->nFootPointStart = -1;
-            Character_UpdateFeetTerrainInfo(pChar, 1);
-            Character_PlaceFeetOnGround(pChar);
+    BitArray_FillArray(boneMaskAll, SKEL_MAX_BONES);
+    if (pCharacter != NULL) {
+        LLMath_CopyVec(pos, pCharacter->pSkeleton->pBones[SKEL_BONE_ORIGIN].vLocalPos);
+        if (xformSkeleton) {
+            SKEL_TransformBones(pCharacter->pSkeleton, boneMaskAll);
+            Character_UpdateTestPoints(pCharacter);
+            pCharacter->nFootPointStart = -1;
+            Character_UpdateFeetTerrainInfo(pCharacter, 1);
+            Character_PlaceFeetOnGround(pCharacter);
         }
     }
 }
 
-// Turns the character's SKEL_BONE_ORIGIN to yaw fAngle (radians about y). A left-handed golfer is turned
-// half a turn more in game type 3 (a front-end type).
-void Character_SetOrientation(TCharacter* pChar, f32 fAngle) {
-    if (pChar != NULL) {
-        if (gSession.nGameType == GAMESTATE_FE_RUN && Character_IsLeftHanded(pChar)) {
-            fAngle += PI;
+// Turns the character to face yaw (radians about y). In the menus a left-handed golfer is turned half a turn
+// more.
+void Character_SetOrientation(TCharacter* pCharacter, f32 yaw) {
+    if (pCharacter != NULL) {
+        if (gSession.nGameType == GAMESTATE_FE_RUN && Character_IsLeftHanded(pCharacter)) {
+            yaw += PI;
         }
-        Quat_EulerAngles(0.0f, fAngle, 0.0f, pChar->pSkeleton->pBones->qLocalRot);
+        Quat_EulerAngles(0.0f, yaw, 0.0f, pCharacter->pSkeleton->pBones[SKEL_BONE_ORIGIN].qLocalRot);
     }
 }
 
-// Turns the character to face along pDir, levelled (up is y), plus fAngle of extra yaw; a direction
-// shorter than 0.01 is ignored.
-void Character_SetOrientationVec(TCharacter* pChar, f32* pDir, f32 fAngle) {
-    f32 fLen;
-    f32 mtx[4][4];              // row 3 is left unset (mat44flt_ExtractEulerAngles reads rows 0..2)
-    f32 fYaw;
-    f32 fPitch;
-    f32 fRoll;
+// Turns the character to face along dir, level, plus extraYaw; a direction shorter than 0.01 is ignored.
+void Character_SetOrientationVec(TCharacter* pCharacter, f32* dir, f32 extraYaw) {
+    f32 len;
+    f32 mat[4][4];              // row 3 is left unset (mat44flt_ExtractEulerAngles reads rows 0..2)
+    f32 y;
+    f32 p;
+    f32 r;
 
-    if (pChar != NULL) {
-        fLen = Math_Sqrt(LLMath_LengthSquared3(pDir));
-        if (fLen < 0.01f) return;
-        LLMath_Scale3(1.0f / fLen, pDir, mtx[0]);
-        mtx[0][3] = 0.0f;
-        mtx[1][0] = 0.0f;
-        mtx[1][1] = 1.0f;
-        mtx[1][2] = 0.0f;
-        mtx[1][3] = 0.0f;
-        LLMath_CrossProduct3W0(mtx[0], mtx[1], mtx[2]);
-        mtx[2][3] = 0.0f;
-        mat44flt_ExtractEulerAngles(mtx, &fYaw, &fPitch, &fRoll);
-        Character_SetOrientation(pChar, fYaw + fAngle);
+    if (pCharacter != NULL) {
+        len = Math_Sqrt(LLMath_LengthSquared3(dir));
+        if (len < 0.01f) {
+            return;
+        }
+        LLMath_Scale3(1.0f / len, dir, mat[0]);
+        mat[0][3] = 0.0f;
+        mat[1][0] = 0.0f;
+        mat[1][1] = 1.0f;
+        mat[1][2] = 0.0f;
+        mat[1][3] = 0.0f;
+        LLMath_CrossProduct3W0(mat[0], mat[1], mat[2]);
+        mat[2][3] = 0.0f;
+        mat44flt_ExtractEulerAngles(mat, &y, &p, &r);
+        Character_SetOrientation(pCharacter, y + extraYaw);
     }
 }
 
-// Allocates a character (static memory) and sets it up: its four data buffers, both blend trees and
-// animation players, its tags reset, and every field that starts at a value.
+// Makes a character with nothing on it yet: no skeleton, skin, clubs, textures or clips.
 static TCharacter* Character_Create(void) {
-    TCharacter* pChar;
+    TCharacter* pCharacter;
     TSKABlendData* pNode;
     int i;
 
     pNode = NULL;
-    pChar = Circular_MemAllocFunc(sizeof(TCharacter), MEMTYPE_LOW, 0x40, "char.c", 0x8A4);
-    pChar->pfnPreBones = NULL;
+    pCharacter = Circular_MemAllocFunc(sizeof(TCharacter), MEMTYPE_LOW, 0x40, "char.c", 2212);
+    pCharacter->pfnPreBones = NULL;
     for (i = 0; i < CHARACTER_NUM_EXPANDED_FRAMES; i++) {
-        pChar->aExpandedFrames[i].nFrame = -1;
-        pChar->aExpandedFrames[i].pClip = NULL;
-        pChar->aExpandedFrames[i].pFixedRots = NULL;
-        pChar->aExpandedFrames[i].p8BitRots = NULL;
-        pChar->aExpandedFrames[i].p16BitRots = NULL;
-        pChar->aExpandedFrames[i].pRots = Circular_MemAllocFunc(0x890, MEMTYPE_LOW, 0x40, "char.c", 0x8AF);
+        pCharacter->aExpandedFrames[i].nFrame = -1;
+        pCharacter->aExpandedFrames[i].pClip = NULL;
+        pCharacter->aExpandedFrames[i].pFixedRots = NULL;
+        pCharacter->aExpandedFrames[i].p8BitRots = NULL;
+        pCharacter->aExpandedFrames[i].p16BitRots = NULL;
+        pCharacter->aExpandedFrames[i].pRots =
+                Circular_MemAllocFunc(CHARACTER_EXPANDED_FRAME_BYTES, MEMTYPE_LOW, 0x40, "char.c", 2223);
     }
-    pNode = &pChar->blend;
-    SKATime_Init(&pChar->anim);
+    pNode = &pCharacter->blend;
+    SKATime_Init(&pCharacter->anim);
     SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 1);
-    pNode = &pChar->morphBlend;
-    SKATime_Init(&pChar->morphAnim);
+    pNode = &pCharacter->morphBlend;
+    SKATime_Init(&pCharacter->morphAnim);
     SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_MORPHS, SKABlender_BlendLinear, 1);
-    pChar->pLib = NULL;
-    pChar->nUnreadLibOffset = 0;
-    pChar->pCourseLights = NULL;
-    pChar->fNearestCamDist = 0.0f;
-    pChar->nTargetState = CHARANIM_NONE;
-    pChar->nCurState = CHARANIM_NONE;
-    pChar->uSKAFlags = 0;
-    pChar->uCharFlags = CHARACTER_CLUB_ON_ORIGIN;
-    pChar->fUnread1 = 1.0f;
-    pChar->fUnread2 = 0.5f;
-    pChar->fUnread3 = 0.2f;
-    pChar->nUnread = 0;
-    pChar->nClipResult = CLIP_OUT_OF_VIEW;
-    pChar->nShadowClipResult = CLIP_OUT_OF_VIEW;
-    pChar->bPosed = 0;
-    pChar->pClubSet = NULL;
-    pChar->nClubClass = CLUBCLASS_DRIVER;
-    pChar->nClipKey = CLIPKEY_DRIVE;
-    pChar->nSlot = 0;
-    pChar->nTexBankSlot = -1;
-    pChar->fNearFade = 1.0f;
-    pChar->nEmotion = SKAEMOTION_NEUTRAL;
-    pChar->nPlayer = -1;
-    pChar->uId = 0;
-    pChar->pBlend = NULL;
-    pChar->fBackswing = 0.0f;
-    pChar->nGroup = -1;
-    pChar->nClampTag = -1;
-    pChar->pReactionClip = NULL;
-    pChar->nFootPointStart = -1;
-    pChar->nView = 0;
-    pChar->pRecords = NULL;
-    CharacterState_ResetFidgetState(pChar);
-    pChar->nUnreadPlayerOrder = 0;
-    pChar->fMaxShadowDist = pChar->fMaxVisibleDist = 1073741824.0f;
-    pChar->pCurClip = NULL;
-    pChar->pMorphLib = NULL;
-    pChar->aDynTexSlot[0] = -1;
-    pChar->apDynTex[0] = NULL;
-    pChar->aDynTexSlot[1] = -1;
-    pChar->apDynTex[1] = NULL;
+    pCharacter->pLib = NULL;
+    pCharacter->nUnreadLibOffset = 0;
+    pCharacter->pCourseLights = NULL;
+    pCharacter->fNearestCamDist = 0.0f;
+    pCharacter->nTargetState = CHARANIM_NONE;
+    pCharacter->nCurState = CHARANIM_NONE;
+    pCharacter->uSKAFlags = 0;
+    pCharacter->uCharFlags = CHARACTER_CLUB_ON_ORIGIN;
+    pCharacter->fUnread1 = 1.0f;
+    pCharacter->fUnread2 = 0.5f;
+    pCharacter->fUnread3 = 0.2f;
+    pCharacter->nUnread = 0;
+    pCharacter->nClipResult = CLIP_OUT_OF_VIEW;
+    pCharacter->nShadowClipResult = CLIP_OUT_OF_VIEW;
+    pCharacter->bPosed = 0;
+    pCharacter->pClubSet = NULL;
+    pCharacter->nClubClass = CLUBCLASS_DRIVER;
+    pCharacter->nClipKey = CLIPKEY_DRIVE;
+    pCharacter->nSlot = ANIM_SLOT_MALE;
+    pCharacter->nTexBankSlot = -1;
+    pCharacter->fNearFade = 1.0f;
+    pCharacter->nEmotion = SKAEMOTION_NEUTRAL;
+    pCharacter->nPlayer = -1;
+    pCharacter->uId = 0;
+    pCharacter->pBlend = NULL;
+    pCharacter->fBackswing = 0.0f;
+    pCharacter->nGroup = -1;
+    pCharacter->nClampTag = -1;
+    pCharacter->pReactionClip = NULL;
+    pCharacter->nFootPointStart = -1;
+    pCharacter->nView = 0;
+    pCharacter->pRecords = NULL;
+    CharacterState_ResetFidgetState(pCharacter);
+    pCharacter->nUnreadPlayerOrder = 0;
+    pCharacter->fMaxShadowDist = pCharacter->fMaxVisibleDist = 1073741824.0f;
+    pCharacter->pCurClip = NULL;
+    pCharacter->pMorphLib = NULL;
+    pCharacter->aDynTexSlot[0] = -1;
+    pCharacter->apDynTex[0] = NULL;
+    pCharacter->aDynTexSlot[1] = -1;
+    pCharacter->apDynTex[1] = NULL;
     if (gSession.nGameType == GAMESTATE_FE_SETUP || gSession.nGameType == GAMESTATE_FE_RUN) {
-        pChar->nDynTex = 2;
+        pCharacter->nDynTex = 2;
     } else {
-        pChar->nDynTex = 1;
+        pCharacter->nDynTex = 1;
     }
-    pChar->nCurDynTex = 0;
-    pChar->bTexLoaded = 0;
-    Character_ResetSKATags(pChar);
-    pChar->pNeverSet = NULL;
-    return pChar;
+    pCharacter->nCurDynTex = 0;
+    pCharacter->bTexLoaded = 0;
+    Character_ResetSKATags(pCharacter);
+    pCharacter->pNeverSet = NULL;
+    return pCharacter;
 }
 
-// The characters' set-up before a hole (and on a restart): with more than two players, the dynamic
-// textures go to the player with the honor (CharacterTex_PreHoleInit).
+// Sets the characters up before a hole, and again when it starts over.
 void Character_PreHoleInit(void) {
     CharacterSkin_PreHoleInit();
     CharacterTex_PreHoleInit();
 }
 
-// Poses the character at the moment of impact: the blend's time set to its ball hit (from the
-// tree's start, that tag's time and swingTop.fDownswingTime), then one animation update of no length,
-// which sets it up for the shot and poses it at the hit. The IK skeleton's clip is cleared before, so the
-// update starts it again, and after.
-void Character_AlignCharacterForShotImpact(TCharacter* pChar) {
-    if (pChar != NULL && pChar->pBlend != NULL) {
-        pChar->uCharFlags |= CHARACTER_POSE_AT_HIT;
-        pChar->uCharFlags |= CHARACTER_INIT_IK;
-        pChar->uCharFlags |= CHARACTER_SETUP_FOR_SHOT;
-        pChar->pSkeleton->pIKSkeleton->pClip = NULL;
-        pChar->anim.fTime = pChar->anim.fStart + SKA_GetTagTime(pChar->pBlend, SKATAG_BALL_HIT) -
-                           pChar->swingTop.fDownswingTime;
-        Character_UpdateAnimation(pChar, 0, 0.0f);
-        pChar->pSkeleton->pIKSkeleton->pClip = NULL;
+// Poses the character at the moment of impact: its animation is moved to the time the club meets the ball and
+// updated without going on, which also sets it up for the shot again. The IK skeleton's clip is cleared
+// before, so that the set-up starts it at the hit, and after, so that the next set-up starts it over.
+void Character_AlignCharacterForShotImpact(TCharacter* pCharacter) {
+    if (pCharacter != NULL && pCharacter->pBlend != NULL) {
+        pCharacter->uCharFlags |= CHARACTER_POSE_AT_HIT;
+        pCharacter->uCharFlags |= CHARACTER_INIT_IK;
+        pCharacter->uCharFlags |= CHARACTER_SETUP_FOR_SHOT;
+        pCharacter->pSkeleton->pIKSkeleton->pClip = NULL;
+        pCharacter->anim.fTime = pCharacter->anim.fStart +
+                                 SKA_GetTagTime(pCharacter->pBlend, SKATAG_BALL_HIT) -
+                                 pCharacter->swingTop.fDownswingTime;
+        Character_UpdateAnimation(pCharacter, 0, 0.0f);
+        pCharacter->pSkeleton->pIKSkeleton->pClip = NULL;
     }
 }
 
-// Frees the character's textures: gives back its dynamic texture pool entries, frees the texture
-// and palette tables Character_LoadTextures made, and closes its texture file.
-static void Character_FreeTextures(TCharacter* pChar) {
-    CharacterTex_ReleasePoolEntries(pChar);
-    if (pChar->pTexEntries != NULL) {
-        Circular_MemFreeFunc(pChar->pTexEntries);
+// Frees the character's textures and closes its texture file.
+static void Character_FreeTextures(TCharacter* pCharacter) {
+    CharacterTex_ReleasePoolEntries(pCharacter);
+    if (pCharacter->pTexEntries != NULL) {
+        Circular_MemFreeFunc(pCharacter->pTexEntries);
     }
-    if (pChar->pPalettes != NULL) {
-        Circular_MemFreeFunc(pChar->pPalettes);
+    if (pCharacter->pPalettes != NULL) {
+        Circular_MemFreeFunc(pCharacter->pPalettes);
     }
-    if (pChar->pGXObjs != NULL) {
-        Circular_MemFreeFunc(pChar->pGXObjs);
+    if (pCharacter->pGXObjs != NULL) {
+        Circular_MemFreeFunc(pCharacter->pGXObjs);
     }
-    if (pChar->pGXTluts != NULL) {
-        Circular_MemFreeFunc(pChar->pGXTluts);
+    if (pCharacter->pGXTluts != NULL) {
+        Circular_MemFreeFunc(pCharacter->pGXTluts);
     }
-    if (pChar->hFile >= 0) {
-        File_Close(pChar->hFile);
+    if (pCharacter->hFile >= 0) {
+        File_Close(pCharacter->hFile);
     }
 }
 
-// Reads the character's textures from its CHR object (after the slider definitions, pTexData) into
-// texBank: in the front end (game types 10 and 3) all of them; otherwise, for each name the skins
-// use (SkinPart_ListAllTextures), the texture of that name (and the one after it when it goes with
-// it) with its palette, or an empty one. Then it opens the golfer's texture file.
-static void Character_LoadTextures(TCharacter* pChar, Skin** apSkins, int nSkins) {
+// Makes the character's texture bank (texBank) from the descriptions in its CHR object and opens its texture
+// file, which holds the pixels. The menus keep every texture. A round keeps only those its skins can use,
+// each with its palette and, when it is a paired one, the texture after it; a name the object lacks gets an
+// empty entry.
+static void Character_LoadTextures(TCharacter* pCharacter, Skin** apSkins, int nSkins) {
     TX_STextureGroupTexture* pTexData;
     TX_STextureGroupCLUT* pPalData;
     int nTex;
@@ -1153,26 +1154,24 @@ static void Character_LoadTextures(TCharacter* pChar, Skin** apSkins, int nSkins
     SkinListEntry* pList;
     u8 bFound;
     int nPal;
-    u8 bAll;
-    int nExtra;
+    u8 bKeepAll;
+    int nPairs;
     int nOut;
     int i;
     int j;
     int k;
     int m;
-    int nNames;
+    int nListed;
 
-    nExtra = 0;
+    nPairs = 0;
     pList = NULL;
-    pData = pChar->pTexData;
+    pData = pCharacter->pTexData;
     BYTESWAP_SWAPDATA(&pData, (u8*)&nTexBytes, 4, 4);
     BYTESWAP_SWAPDATA(&pData, (u8*)&nPalBytes, 4, 4);
-    BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->nTexFileBase, 4, 4);
-    BYTESWAP_SWAPDATA(&pData, (u8*)&pChar->nUnreadPaletteBase, 4, 4);
+    BYTESWAP_SWAPDATA(&pData, (u8*)&pCharacter->nTexFileBase, 4, 4);
+    BYTESWAP_SWAPDATA(&pData, (u8*)&pCharacter->nUnreadPaletteBase, 4, 4);
     if (nTexBytes != 0) {
         pTexData = (TX_STextureGroupTexture*)pData;
-        // fake match: pTexData and pPalData (the same pointers as pData) go to the swaps: EA's
-        // registers
         Character_SwapTexEntries((u8*)pTexData, nTexBytes);
         pData += nTexBytes;
     }
@@ -1180,64 +1179,68 @@ static void Character_LoadTextures(TCharacter* pChar, Skin** apSkins, int nSkins
         pPalData = (TX_STextureGroupCLUT*)pData;
         Character_SwapTexPalettes((u8*)pPalData, nPalBytes);
     } else {
-        pChar->nUnreadPaletteBase = 0;
+        pCharacter->nUnreadPaletteBase = 0;
     }
-    bAll = gSession.nGameType == GAMESTATE_FE_SETUP || gSession.nGameType == GAMESTATE_FE_RUN;
+    bKeepAll = gSession.nGameType == GAMESTATE_FE_SETUP || gSession.nGameType == GAMESTATE_FE_RUN;
     nTex = nTexBytes / (int)sizeof(TX_STextureGroupTexture);
     nPal = nPalBytes / (int)sizeof(TX_STextureGroupCLUT);
-    if (bAll) {
-        pChar->nTexEntries = nTex;
-        pChar->nPalettes = nPal;
+    if (bKeepAll) {
+        pCharacter->nTexEntries = nTex;
+        pCharacter->nPalettes = nPal;
     } else {
-        pChar->nTexEntries = SkinPart_ListAllTextures(apSkins, nSkins, &pList);
-        nExtra = 0;
-        pChar->nPalettes = pChar->nTexEntries;
-        nPalBytes = pChar->nPalettes * sizeof(TX_STextureGroupCLUT);
-        for (i = 0; i < pChar->nTexEntries; i++) {
+        pCharacter->nTexEntries = SkinPart_ListAllTextures(apSkins, nSkins, &pList);
+        nPairs = 0;
+        pCharacter->nPalettes = pCharacter->nTexEntries;
+        nPalBytes = pCharacter->nPalettes * sizeof(TX_STextureGroupCLUT);
+        for (i = 0; i < pCharacter->nTexEntries; i++) {
             for (j = 0; j < nTex; j++) {
                 if (pList[i].uId == pTexData[j].uName && (pTexData[j].uFlags & TX_TEXTURE_PAIRED)) {
-                    nExtra++;
+                    nPairs++;
                     break;
                 }
             }
         }
-        pChar->nTexEntries += nExtra;
+        pCharacter->nTexEntries += nPairs;
     }
-    pChar->pTexEntries = NULL;
-    pChar->pGXObjs = NULL;
-    pChar->pPalettes = NULL;
-    pChar->pGXTluts = NULL;
-    if (pChar->nTexEntries != 0) {
-        pChar->pTexEntries = Circular_MemAllocFunc(pChar->nTexEntries * sizeof(TX_STextureGroupTexture),
-                                                   MEMTYPE_LOW, 0x10, "char.c", 0x9A9);
-        pChar->pGXObjs = Circular_MemAllocFunc(pChar->nTexEntries * 64, MEMTYPE_LOW, 0x10, "char.c", 0x9AE);
+    pCharacter->pTexEntries = NULL;
+    pCharacter->pGXObjs = NULL;
+    pCharacter->pPalettes = NULL;
+    pCharacter->pGXTluts = NULL;
+    if (pCharacter->nTexEntries != 0) {
+        pCharacter->pTexEntries =
+                Circular_MemAllocFunc(pCharacter->nTexEntries * sizeof(TX_STextureGroupTexture),
+                                      MEMTYPE_LOW, 0x10, "char.c", 2473);
+        pCharacter->pGXObjs =
+                Circular_MemAllocFunc(pCharacter->nTexEntries * sizeof(TX_STextureGroupTextureExtra),
+                                      MEMTYPE_LOW, 0x10, "char.c", 2478);
     }
-    if (pChar->nPalettes != 0) {
-        pChar->pPalettes = Circular_MemAllocFunc(nPalBytes, MEMTYPE_LOW, 0x10, "char.c", 0x9B8);
-        pChar->pGXTluts = Circular_MemAllocFunc(nPal, MEMTYPE_LOW, 0x10, "char.c", 0x9BD);
+    if (pCharacter->nPalettes != 0) {
+        pCharacter->pPalettes = Circular_MemAllocFunc(nPalBytes, MEMTYPE_LOW, 0x10, "char.c", 2488);
+        pCharacter->pGXTluts = Circular_MemAllocFunc(nPal, MEMTYPE_LOW, 0x10, "char.c", 2493);
     }
-    if (bAll) {
-        if (pChar->nTexEntries != 0) {
-            Mem_cpy(pChar->pTexEntries, pTexData, nTexBytes);
+    if (bKeepAll) {
+        if (pCharacter->nTexEntries != 0) {
+            Mem_cpy(pCharacter->pTexEntries, pTexData, nTexBytes);
         }
-        if (pChar->nPalettes != 0) {
-            Mem_cpy(pChar->pPalettes, pPalData, nPalBytes);
+        if (pCharacter->nPalettes != 0) {
+            Mem_cpy(pCharacter->pPalettes, pPalData, nPalBytes);
         }
     } else {
-        nNames = pChar->nTexEntries - nExtra;
-        for (k = nOut = 0; k < nNames; k++) {
+        nListed = pCharacter->nTexEntries - nPairs;
+        for (k = nOut = 0; k < nListed; k++) {
             bFound = 0;
             for (m = 0; m < nTex; m++) {
                 if (pList[k].uId == pTexData[m].uName) {
-                    Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m], sizeof(TX_STextureGroupTexture));
+                    Mem_cpy(&pCharacter->pTexEntries[nOut], &pTexData[m], sizeof(TX_STextureGroupTexture));
                     if (pTexData[m].nPalette != -1) {
-                        Mem_cpy(&pChar->pPalettes[k], &pPalData[pTexData[m].nPalette],
+                        Mem_cpy(&pCharacter->pPalettes[k], &pPalData[pTexData[m].nPalette],
                                 sizeof(TX_STextureGroupCLUT));
-                        pChar->pTexEntries[nOut].nPalette = k;
+                        pCharacter->pTexEntries[nOut].nPalette = k;
                     }
                     nOut++;
                     if (pTexData[m].uFlags & TX_TEXTURE_PAIRED) {
-                        Mem_cpy(&pChar->pTexEntries[nOut], &pTexData[m + 1], sizeof(TX_STextureGroupTexture));
+                        Mem_cpy(&pCharacter->pTexEntries[nOut], &pTexData[m + 1],
+                                sizeof(TX_STextureGroupTexture));
                         nOut++;
                     }
                     bFound = 1;
@@ -1245,8 +1248,8 @@ static void Character_LoadTextures(TCharacter* pChar, Skin** apSkins, int nSkins
                 }
             }
             if (!bFound) {
-                pChar->pTexEntries[nOut].uName = 0;
-                pChar->pTexEntries[nOut].nPalette = -1;
+                pCharacter->pTexEntries[nOut].uName = 0;
+                pCharacter->pTexEntries[nOut].nPalette = -1;
                 nOut++;
             }
         }
@@ -1254,190 +1257,193 @@ static void Character_LoadTextures(TCharacter* pChar, Skin** apSkins, int nSkins
     if (pList != NULL) {
         Circular_MemFreeFunc(pList);
     }
-    TX_vInitEmptyDataTextureGroup(&pChar->texBank, pChar->pTexEntries, pChar->pPalettes, pChar->pGXObjs,
-                                  pChar->pGXTluts, pChar->nTexEntries, pChar->nPalettes);
-    pChar->pBank = &pChar->texBank;
-    SkinPart_InitTextures_Empty(pChar->pSkin, &pChar->texBank, 0xBF600, 0xCDA);
-    sprintf(pChar->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "", pChar->nGolferId + 1);
-    pChar->hFile = File_Open(pChar->szTexFile);
+    TX_vInitEmptyDataTextureGroup(&pCharacter->texBank, pCharacter->pTexEntries, pCharacter->pPalettes,
+                                  pCharacter->pGXObjs, pCharacter->pGXTluts, pCharacter->nTexEntries,
+                                  pCharacter->nPalettes);
+    pCharacter->pBank = &pCharacter->texBank;
+    SkinPart_InitTextures_Empty(pCharacter->pSkin, &pCharacter->texBank, 0xBF600, 0xCDA);
+    sprintf(pCharacter->szTexFile, "%sdata\\CharStrm\\CharTex\\%02dalltex.fxg", "",
+            pCharacter->nGolferId + 1);
+    pCharacter->hFile = File_Open(pCharacter->szTexFile);
 }
 
 // Copies every skin's choices from SKINCHOICE_NEWEST down to SKINCHOICE_LOADING, as a texture load starts.
-static void Character_CopySkinChoices3To2(TCharacter* pChar) {
+static void Character_CopySkinChoices3To2(TCharacter* pCharacter) {
     int i;
-    for (i = 0; i < pChar->nSkins; i++) {
-        SkinPart_CopyChoices(pChar->apSkins[i], SKINCHOICE_NEWEST, SKINCHOICE_LOADING);
+
+    for (i = 0; i < pCharacter->nSkins; i++) {
+        SkinPart_CopyChoices(pCharacter->apSkins[i], SKINCHOICE_NEWEST, SKINCHOICE_LOADING);
     }
 }
 
 // Copies every skin's choices from SKINCHOICE_LOADING down to SKINCHOICE_LOADED, as a texture load ends.
-static void Character_CopySkinChoices2To1(TCharacter* pChar) {
+static void Character_CopySkinChoices2To1(TCharacter* pCharacter) {
     int i;
-    for (i = 0; i < pChar->nSkins; i++) {
-        SkinPart_CopyChoices(pChar->apSkins[i], SKINCHOICE_LOADING, SKINCHOICE_LOADED);
+
+    for (i = 0; i < pCharacter->nSkins; i++) {
+        SkinPart_CopyChoices(pCharacter->apSkins[i], SKINCHOICE_LOADING, SKINCHOICE_LOADED);
     }
 }
 
 // Copies every skin's choices from SKINCHOICE_LOADED down to SKINCHOICE_DRAWN and flags them changed
 // (SKIN_CHOICES_CHANGED).
-static void Character_CopySkinChoices1To0(TCharacter* pChar) {
+static void Character_CopySkinChoices1To0(TCharacter* pCharacter) {
     int i;
-    for (i = 0; i < pChar->nSkins; i++) {
-        SkinPart_CopyChoices(pChar->apSkins[i], SKINCHOICE_LOADED, SKINCHOICE_DRAWN);
-        pChar->apSkins[i]->uFlags |= SKIN_CHOICES_CHANGED;
+
+    for (i = 0; i < pCharacter->nSkins; i++) {
+        SkinPart_CopyChoices(pCharacter->apSkins[i], SKINCHOICE_LOADED, SKINCHOICE_DRAWN);
+        pCharacter->apSkins[i]->uFlags |= SKIN_CHOICES_CHANGED;
     }
 }
 
-// Queues a dynamic texture load (LLDynTex.c) for the character, with the callbacks run as it begins
-// and as it ends (the Begin/End ...Callback functions). The pool's pLoadingChar is set to the
-// character queued, or to NULL when no request is free.
-void Character_AddTextureLoadRequest(TCharacter* pChar, void (*pfnBegin)(TCharacter* pChar),
-                                     void (*pfnEnd)(TCharacter* pChar)) {
+// Queues a load of the character's textures, with the callbacks run as it begins and as it ends. When no
+// request is free nothing is queued.
+void Character_AddTextureLoadRequest(TCharacter* pCharacter, LLDynTex_fnLoadCallbackT pBeginCallbackFunc,
+                                     LLDynTex_fnLoadCallbackT pEndCallbackFunc) {
     DynTexLoadRequestT* pRequest = DynTex_GetFreeLoadRequest();
 
     if (pRequest != NULL) {
-        gCharDynTexPool.pLoadingChar = pChar;
-        pRequest->pfnBegin = pfnBegin;
-        pRequest->pChar = pChar;
-        pRequest->pfnEnd = pfnEnd;
-        pRequest->pLoadInfo = (DynTexLoadInfoT*)&pChar->pBank;
+        gCharDynTexPool.pLoadingChar = pCharacter;
+        pRequest->pfnBegin = pBeginCallbackFunc;
+        pRequest->pCharacter = pCharacter;
+        pRequest->pfnEnd = pEndCallbackFunc;
+        pRequest->pLoadInfo = (DynTexLoadInfoT*)&pCharacter->pBank;
         DynTex_AddLoadRequestToQueue(pRequest);
     } else {
         gCharDynTexPool.pLoadingChar = NULL;
     }
 }
 
-// The front end's begin callback of a texture load (the golfer that came in): sets up the dynamic
-// textures of the character's model in use for the skins' newest choices
-// (Character_CopySkinChoices3To2): the name codes the choices do not use and the ones they need go
-// to its dynamic textures (SkinPart_DropUnusedTextures, SkinPart_QueueMissingTextures).
-void Character_BeginLoadTexturesCallbackFE(TCharacter* pArg) {
-    TCharacter* pChar = (TCharacter*)(void*)pArg;  // fake match: a redundant copy
-    DynTexGroupT* pModel = pChar->apDynTex[pChar->nCurDynTex];
+// The menus' textures of a golfer just streamed in start to load: from its current texture group the ones its
+// newest choices don't use are dropped, and the ones they lack are queued.
+void Character_BeginLoadTexturesCallbackFE(void* pArg) {
+    TCharacter* pCharacter = pArg;
+    DynTexGroupT* pDynTex = pCharacter->apDynTex[pCharacter->nCurDynTex];
 
     FE_SetTextureSwapDue(0);
-    pChar->pDynTex = pModel;
-    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pChar->pBank);
-    DynTex_ResetAsyncLoader(pModel);
-    Character_CopySkinChoices3To2(pChar);
-    SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
-    SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    DynTex_BeginAsyncLoading(pModel);
+    pCharacter->pDynTex = pDynTex;
+    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pCharacter->pBank);
+    DynTex_ResetAsyncLoader(pDynTex);
+    Character_CopySkinChoices3To2(pCharacter);
+    SkinPart_DropUnusedTextures(pCharacter->apSkins, pCharacter->nSkins, pDynTex);
+    SkinPart_QueueMissingTextures(pCharacter->apSkins, pCharacter->nSkins, pDynTex, NULL, 0);
+    DynTex_BeginAsyncLoading(pDynTex);
 }
 
-// The front end's end callback of a texture load (the golfer that came in): passes the skins'
-// choices down to SKINCHOICE_DRAWN, puts the profile's logos on the model in use, and sets the menu's
-// bNewTextures (FE_SetNewTexturesFlag).
-void Character_EndLoadTexturesCallbackFE(TCharacter* pChar) {
-    Character_CopySkinChoices2To1(pChar);
-    Character_CopySkinChoices1To0(pChar);
-    sApplyUserLogos(pChar, pChar->apDynTex[pChar->nCurDynTex], &FE_GetCurrentProfile()->choices);
-    DynTex_InitGXTextures(pChar->apDynTex[pChar->nCurDynTex]);
+// The textures of the menus' golfer just streamed in are loaded: the choices they were loaded for are the
+// ones drawn now, with the profile's logos.
+void Character_EndLoadTexturesCallbackFE(void* pArg) {
+    TCharacter* pCharacter = pArg;
+
+    Character_CopySkinChoices2To1(pCharacter);
+    Character_CopySkinChoices1To0(pCharacter);
+    sApplyUserLogos(pCharacter, pCharacter->apDynTex[pCharacter->nCurDynTex],
+                    &FE_GetCurrentProfile()->choices);
+    DynTex_InitGXTextures(pCharacter->apDynTex[pCharacter->nCurDynTex]);
     FE_SetNewTexturesFlag(1);
 }
 
-// The front end's begin callback of a texture swap (the golfer shown): copies the model in use to
-// the character's other model (DynTex_Copy), puts on it each skin choice that differs from the
-// skin's current one, and sets up its dynamic textures for the newest choices.
-// Character_ExecuteTextureSwapFE switches to it.
-void Character_BeginSwapTexturesCallbackFE(TCharacter* pArg) {
+// The menus' textures of the golfer shown start to load for a new look. They go into its other texture group,
+// made a copy of the current one without the textures of each set whose choice changed, so the golfer is
+// drawn as before until Character_ExecuteTextureSwapFE switches the groups.
+void Character_BeginSwapTexturesCallbackFE(void* pArg) {
     int i;
     int j;
     Skin* pSkin;
-    TCharacter* pChar = (TCharacter*)(void*)pArg;  // fake match: a redundant copy
-    DynTexGroupT* pModel;
+    TCharacter* pCharacter = pArg;
+    DynTexGroupT* pDynTex;
 
-    FE_SetTextureSwapState(1);
-    pModel = pChar->apDynTex[1 - pChar->nCurDynTex];
-    DynTex_Copy(pChar->apDynTex[pChar->nCurDynTex], pModel);
-    pChar->pDynTex = pModel;
-    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pChar->pBank);
-    DynTex_ResetAsyncLoader(pModel);
-    for (i = 0; i < pChar->nSkins; i++) {
-        pSkin = pChar->apSkins[i];
+    FE_SetTextureSwapState(CRAP_TEXSWAP_LOADING);
+    pDynTex = pCharacter->apDynTex[1 - pCharacter->nCurDynTex];
+    DynTex_Copy(pCharacter->apDynTex[pCharacter->nCurDynTex], pDynTex);
+    pCharacter->pDynTex = pDynTex;
+    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pCharacter->pBank);
+    DynTex_ResetAsyncLoader(pDynTex);
+    for (i = 0; i < pCharacter->nSkins; i++) {
+        pSkin = pCharacter->apSkins[i];
         for (j = 0; j < SkinPart_GetNumSets(pSkin); j++) {
             if (memcmp(&pSkin->aSets[SKINCHOICE_LOADING][j], &pSkin->aSets[SKINCHOICE_NEWEST][j],
                        sizeof(SkinChoice)) != 0) {
                 SkinPart_DropSetVariantTextures(pSkin, j, pSkin->aSets[SKINCHOICE_NEWEST][j].nVariant,
-                                                pSkin->aSets[SKINCHOICE_NEWEST][j].nOption, pModel);
+                                                pSkin->aSets[SKINCHOICE_NEWEST][j].nOption, pDynTex);
             }
         }
     }
-    Character_CopySkinChoices3To2(pChar);
-    SkinPart_DropUnusedTextures(pChar->apSkins, pChar->nSkins, pModel);
-    SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, NULL, 0);
-    DynTex_BeginAsyncLoading(pModel);
+    Character_CopySkinChoices3To2(pCharacter);
+    SkinPart_DropUnusedTextures(pCharacter->apSkins, pCharacter->nSkins, pDynTex);
+    SkinPart_QueueMissingTextures(pCharacter->apSkins, pCharacter->nSkins, pDynTex, NULL, 0);
+    DynTex_BeginAsyncLoading(pDynTex);
 }
 
-// Once a swap is due (FE_IsTextureSwapDue, set by Character_EndSwapTexturesCallbackFE): switches the
-// character to its other model, the one the swap loaded, passes the skins' choices down to
-// SKINCHOICE_DRAWN and puts the profile's logos and the skins on it.
-void Character_ExecuteTextureSwapFE(TCharacter* pChar) {
+// Switches the menu golfer to the texture group a swap has loaded, when one is due: the choices it was loaded
+// for are the ones drawn now, with the profile's logos.
+void Character_ExecuteTextureSwapFE(TCharacter* pCharacter) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     int i;
-    DynTexGroupT* pModel;
+    DynTexGroupT* pDynTex;
 
     if (FE_IsTextureSwapDue()) {
         FE_SetTextureSwapDue(0);
-        FE_SetTextureSwapState(0);
-        pChar->nCurDynTex = 1 - pChar->nCurDynTex;
-        pModel = pChar->apDynTex[pChar->nCurDynTex];
-        Character_CopySkinChoices1To0(pChar);
-        sApplyUserLogos(pChar, pModel, &pProfile->choices);
-        DynTex_InitGXTextures(pModel);
+        FE_SetTextureSwapState(CRAP_TEXSWAP_DONE);
+        pCharacter->nCurDynTex = 1 - pCharacter->nCurDynTex;
+        pDynTex = pCharacter->apDynTex[pCharacter->nCurDynTex];
+        Character_CopySkinChoices1To0(pCharacter);
+        sApplyUserLogos(pCharacter, pDynTex, &pProfile->choices);
+        DynTex_InitGXTextures(pDynTex);
         DL_vWaitForEndOfDrawing();
-        for (i = 0; i < pChar->nSkins; i++) {
-            SkinPart_SetupMaterials(pChar->apSkins[i], pModel);
+        for (i = 0; i < pCharacter->nSkins; i++) {
+            SkinPart_SetupMaterials(pCharacter->apSkins[i], pDynTex);
         }
-        DynTex_OnMaterialsSetUp(pModel);
+        DynTex_OnMaterialsSetUp(pDynTex);
     }
 }
 
-// The front end's end callback of a texture swap: passes the skins' choices down to
-// SKINCHOICE_LOADED, flags the swap due (FE_SetTextureSwapDue) and, unless the menu delays it
-// (FE_GetDelayTextureSwap), swaps now.
-void Character_EndSwapTexturesCallbackFE(TCharacter* pChar) {
-    Character_CopySkinChoices2To1(pChar);
-    FE_SetTextureSwapState(2);
+// The textures of the shown golfer's new look are loaded: the swap is due, and is made now unless the menu
+// delays it until the queued animation plays.
+void Character_EndSwapTexturesCallbackFE(void* pArg) {
+    TCharacter* pCharacter = pArg;
+
+    Character_CopySkinChoices2To1(pCharacter);
+    FE_SetTextureSwapState(CRAP_TEXSWAP_LOADED);
     FE_SetTextureSwapDue(1);
     if (FE_GetDelayTextureSwap() == 0) {
-        Character_ExecuteTextureSwapFE(pChar);
+        Character_ExecuteTextureSwapFE(pCharacter);
     }
 }
 
-// The in-game begin callback of a texture load: sets up the dynamic textures of the character's
-// model in use (DynTex_Reset), dresses it (Character_SetClubsAndClothes) and hands its dynamic
-// textures the name codes the skins' newest choices need (SkinPart_QueueMissingTextures, given the
-// "Glove" part's id); the last marked player (gCharTexStreamedPlayer) is dressed again.
-static void Character_BeginLoadTexturesCallbackIG(TCharacter* pArg) {
-    TCharacter* pChar = (TCharacter*)(void*)pArg;  // fake match: a redundant copy
+// A golfer's textures start to load in a round: it is dressed, its emptied texture group gets the textures of
+// its choices queued, and of every option of its glove, so that the glove can come off and go back on. The
+// player on screen (gCharTexStreamedPlayer) is then dressed again.
+static void Character_BeginLoadTexturesCallbackIG(void* pArg) {
+    TCharacter* pCharacter = pArg;
     u64 uGlove;
-    DynTexGroupT* pModel;
+    DynTexGroupT* pDynTex;
 
-    pModel = pChar->apDynTex[pChar->nCurDynTex];
-    pChar->pDynTex = pModel;
-    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pChar->pBank);
-    DynTex_Reset(pModel);
-    DynTex_ResetAsyncLoader(pModel);
-    Character_SetClubsAndClothes(pChar, pChar->nPlayer);
-    Character_CopySkinChoices3To2(pChar);
+    pDynTex = pCharacter->apDynTex[pCharacter->nCurDynTex];
+    pCharacter->pDynTex = pDynTex;
+    DynTex_SetTexLoadInfo((DynTexLoadInfoT*)&pCharacter->pBank);
+    DynTex_Reset(pDynTex);
+    DynTex_ResetAsyncLoader(pDynTex);
+    Character_SetClubsAndClothes(pCharacter, pCharacter->nPlayer);
+    Character_CopySkinChoices3To2(pCharacter);
     SKA_PackName(&uGlove, "Glove");
-    SkinPart_QueueMissingTextures(pChar->apSkins, pChar->nSkins, pModel, &uGlove, 1);
+    SkinPart_QueueMissingTextures(pCharacter->apSkins, pCharacter->nSkins, pDynTex, &uGlove, 1);
     if (gCharTexStreamedPlayer >= 0) {
         Character_SetClubsAndClothes(gPlayers[gCharTexStreamedPlayer].pCharacterAnim, gCharTexStreamedPlayer);
     }
-    DynTex_BeginAsyncLoading(pModel);
+    DynTex_BeginAsyncLoading(pDynTex);
 }
 
-// The in-game end callback of a texture load: passes the skins' choices down to
-// SKINCHOICE_DRAWN, puts the created golfer's logos on the model in use, marks the character's textures
-// loaded (bTexLoaded) and clears the pool's queued character.
-static void Character_EndLoadTexturesCallbackIG(TCharacter* pChar) {
-    Character_CopySkinChoices2To1(pChar);
-    Character_CopySkinChoices1To0(pChar);
-    sApplyUserLogos(pChar, pChar->apDynTex[pChar->nCurDynTex], pChar->pChoices);
-    DynTex_InitGXTextures(pChar->apDynTex[pChar->nCurDynTex]);
-    pChar->bTexLoaded = 1;
+// A golfer's textures are loaded in a round: the choices they were loaded for are the ones drawn now, with
+// the created golfer's logos.
+static void Character_EndLoadTexturesCallbackIG(void* pArg) {
+    TCharacter* pCharacter = pArg;
+
+    Character_CopySkinChoices2To1(pCharacter);
+    Character_CopySkinChoices1To0(pCharacter);
+    sApplyUserLogos(pCharacter, pCharacter->apDynTex[pCharacter->nCurDynTex], pCharacter->pChoices);
+    DynTex_InitGXTextures(pCharacter->apDynTex[pCharacter->nCurDynTex]);
+    pCharacter->bTexLoaded = 1;
     gCharDynTexPool.pLoadingChar = NULL;
 }
 
@@ -1626,20 +1632,18 @@ static void Character_LoadSacFiles(void) {
     Character_UnregisterSacStreamClient();
 }
 
-// Before each hole after the first, with more than one player: the animation slot's libraries are
-// rebuilt from their copies (AnimLib_ReloadSlot), its sac files are streamed in and merged
-// (StreamManagerIngame_SetupCurSlotSacFiles, Character_LoadSacFromStream), and the current slot's
-// work copies freed (gSacReloading set). Then AnimStream_AssignSlots gives the first two players to
-// play an animation stream slot each.
+// Before each hole after the first: with more than one player, the next animation slot's libraries are made
+// again from their copies and its sac files streamed in and merged, and the work copies are freed.
+// AnimStream_AssignSlots does nothing, as the animation stream is always off.
 void Character_ReloadSacFiles(void) {
     if (gSession.nNumPlayers > 1) {
         gSacReloading = 1;
-        AnimLib_ReloadSlot();
+        SKALIB_ReloadSlot();
         Character_RegisterSacStreamClient();
         StreamManagerIngame_SetupCurSlotSacFiles();
         StreamManagerIngame_StreamSacFiles();
         Character_UnregisterSacStreamClient();
-        AnimLib_FreeWorkCopies();
+        SKALIB_FreeWorkCopies();
     }
     AnimStream_AssignSlots();
 }
@@ -1660,12 +1664,10 @@ void Character_ReopenTextureFiles(void) {
     }
 }
 
-// The characters' set-up late in a round's start (GO_vInitIG, after the players are set up): with
-// two players or fewer, every player's character takes its pool entries and its dynamic textures
-// are loaded now (DynTex_WaitEndOfTextureLoad; in split screen Character_RequestClothesUpdateIG for
-// its player too). Then the saved choices of animation slots 0 and 1 are applied, the animation stream is set
-// up (AnimStream_SizeSlotClips, AnimStream_AllocBuffers, AnimStream_RandomizeClips,
-// AnimStream_ReadFirstClips), the sac files are loaded (Character_LoadSacFiles) and the work copies freed.
+// Sets the characters up late in a round's start, once the players are. With two players or fewer every
+// golfer's textures are loaded now, and in split screen each asks to be dressed again. Then the custom
+// animations of the two golfer slots are applied and the sac files loaded. The AnimStream_ calls do nothing,
+// as the animation stream is always off.
 void Character_PostInit(void) {
     int i;
     TCharacter* pChar;
@@ -1683,13 +1685,13 @@ void Character_PostInit(void) {
             }
         }
     }
-    AnimLib_ApplySlotCustomAnims(0);
-    AnimLib_ApplySlotCustomAnims(1);
+    SKALIB_ApplySlotCustomAnims(ANIM_SLOT_MALE);
+    SKALIB_ApplySlotCustomAnims(ANIM_SLOT_FEMALE);
     AnimStream_SizeSlotClips(-1);
     AnimStream_AllocBuffers();
-    Skalib_PlanBanks();
+    SKALIB_PlanBanks();
     Character_LoadSacFiles();
-    AnimLib_FreeWorkCopies();
+    SKALIB_FreeWorkCopies();
     AnimStream_RandomizeClips();
     AnimStream_ReadFirstClips();
 }
@@ -1743,7 +1745,7 @@ static TCharacter* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int
     BYTESWAP_SWAPDATA(&pData, (u8*)&f12C, 4, 4);
     BYTESWAP_SWAPDATA(&pData, (u8*)&f130, 4, 4);
     if (gSession.nGameType == GAMESTATE_FE_RUN) {
-        ClipBank_Restore(pChar->nSlot);
+        SKALIB_RestoreBank(pChar->nSlot);
     }
     pData += 0xC;
     if (nFlag400 == 1) {
@@ -1827,7 +1829,7 @@ static TCharacter* Character_CreateFromMem(u8* pData, int nUnused, int nSet, int
             pCopy = Circular_MemAllocFunc(nSize, MEMTYPE_HIGH, 0x40, "char.c", 0xE57);
         }
         Mem_cpy(pCopy, pData, nSize);
-        pLib = AnimLib_Load(pCopy, SKALIB_GetBank(pChar->nSlot));
+        pLib = SKALIB_LoadLibrary(pCopy, SKALIB_GetBank(pChar->nSlot));
         if (pLib->pBank != NULL || (pLib->uFlags & SKALIB_OWN_CLIPS)) {
             pChar->pLib = pLib;
         } else {
@@ -2293,7 +2295,7 @@ void Character_Free(TCharacter* pChar) {
         }
         Circular_MemFreeFunc(pChar);
         if (gSession.nGameType == GAMESTATE_FE_RUN) {
-            ClipBank_Release(nSlot);
+            SKALIB_ReleaseBank(nSlot);
         }
     }
 }
@@ -2803,7 +2805,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
     Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
-    pClip = Character_PickClip(gpCrAPState->pLoadingGolfer->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
+    pClip = Character_PickClip(gpCrAPState->pLoadingGolfer->pChar, FESKA_DISPLAY, SKAEMOTION_NEUTRAL, NULL);
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;
@@ -2929,18 +2931,18 @@ void Character_RequestClothesUpdateFE(int n) {
 
 // Each frame in the create-a-player mode (game type 3): for every flag
 // Character_RequestClothesUpdateFE set, once the shown golfer (gpCrAPState->pShown) is ready
-// (bLoaded), the menu golfer's state machine is not in state 4 and nothing holds it
-// (FE_IsTextureSwapDone), the flag is cleared and the running state aborted for state 4, which
+// (bLoaded), the menu golfer's state machine is not in its texture-swap state and no swap is under way
+// (FE_IsTextureSwapDone), the flag is cleared and the running state interrupted for that state, which
 // dresses the shown golfer again and swaps its textures (FE_StreamFunc_SwapTexturesInit).
 void Character_UpdateClothesFE(void) {
     int i;
 
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         if (gSession.bClothesUpdateFE[i] && gpCrAPState->pShown != NULL && gpCrAPState->pShown->bLoaded &&
-            FE_StreamGetCurrentState() != 4 && FE_IsTextureSwapDone()) {
+            FE_StreamGetCurrentState() != FESTREAM_SWAP_TEXTURES && FE_IsTextureSwapDone()) {
             gSession.bClothesUpdateFE[i] = 0;
             FE_StreamInterruptState();
-            FE_StreamSetNextState(4);
+            FE_StreamSetNextState(FESTREAM_SWAP_TEXTURES);
         }
     }
 }
@@ -3118,15 +3120,15 @@ u8 Character_IsHoldingBall(TCharacter* pChar) {
 // Gives the character a created golfer's look from pChoices: its skins' choices
 // (SkinPart_ApplyBodyChoices), its 26 body sliders (aSliders) and its handedness (bLeftHanded non-zero:
 // left-handed, the model's bLeftHanded), the handedness except in the create-a-player mode (game
-// type 3) off its screens 1 and 4 (gpCrAPState->nScreenKind); then the skeleton is set up again
+// type 3) off CRAP_SCREEN_DIMMABLE and CRAP_SCREEN_NO_RELOAD; then the skeleton is set up again
 // from the model (Character_SetSkeleton).
 void Character_ApplyCrAPSettings(TCharacter* pChar, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pChar, pChoices);
     CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pSkeleton, pChar->pSkin,
                                                   CRAP_NUM_SLIDERS, pChoices->aSliders,
                                                   &pChar->morphBlend);
-    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind
-        == 4) {
+    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == CRAP_SCREEN_DIMMABLE
+        || gpCrAPState->nScreenKind == CRAP_SCREEN_NO_RELOAD) {
         if (pChoices->bLeftHanded == 0) {
             Character_SetLeftHanded(pChar, 0);
         } else {
@@ -3199,8 +3201,9 @@ static void Character_SwapTexPalettes(u8* pData, int nBytes) {
 
 // Dresses the character's six club skins (driver, fairway wood, putter, 3 and 7 irons, wedge: the
 // gClubPartNames classes): from pChoices when given (SkinPart_ApplyClubChoices), else from the
-// golfer's gGolferTable row found by its id nGolferId (row 7 itself for golfer 7 in the demo
-// set-up, SESSION_DEMO_SETUP), each class's part variant and its head, shaft and grip sets; then
+// golfer's gGolferTable row found by its id nGolferId (row 7 itself for
+// CREATED_GOLFER_MODEL_MALE in the demo set-up, SESSION_DEMO_SETUP), each class's part variant and its
+// head, shaft and grip sets; then
 // the clubs are mirrored for a left-handed golfer. In the front end (game type 3) a call while the
 // menu's bClubStatesAllowed is clear only sets it (FE_SetClubStatesAllowed) and returns. nSlot is
 // not used; nothing without a character or its club set.

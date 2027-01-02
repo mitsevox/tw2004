@@ -122,15 +122,17 @@ u64  TI_sReadCounter(int nCounter);     // the reading, running or not
 f32  TI_fConvertTimeDifToSeconds(u64 sTimeValue1_p, u64 sTimeValue2_p);    // seconds from the second
                                         // reading to the first (gomainloop.c)
 void TI_vResetCounter(int nCounter);    // the reading back to 0, running or not
-// Pack up to 12 characters of pName into a 64-bit code (base 40, table gSKANameCodes), stored with
-// its bytes reversed; returns 0, 1 for a name past 12 characters, 2 when a character was replaced.
+#define SKA_NAME_LENGTH     12      // the characters a name code holds
+#define SKA_NAME_NUM_CHARS  40      // the characters it can be made of (gSKANameChars), '\0' among them
+// Pack up to SKA_NAME_LENGTH characters of pName into a 64-bit code (table gSKANameCodes), stored with
+// its bytes reversed; returns 0, 1 for a longer name, else 2 when a character was replaced.
 int   SKA_PackName(u64* pId, const char* pName);
-// And back: the 12 characters a code in this machine's byte order was made from (table
-// gSKANameChars); szName takes 13 bytes. SKA_PackName's own codes go through SKA_UnpackSwappedName.
+// And back: the characters a code in this machine's byte order was made from (table gSKANameChars);
+// szName takes SKA_NAME_LENGTH + 1. SKA_PackName's own codes go through SKA_UnpackSwappedName.
 void  SKA_UnpackName(u64* pId, char* szName);
 void  SKA_UnpackSwappedName(u64* pId, char* szName);      // for a code stored with its bytes reversed
-extern char gSKANameChars[40];                   // the 40 characters a name code is made of
-extern s32  gSKANameCodes[128];                  // each character's code, -1 for none
+extern char gSKANameChars[SKA_NAME_NUM_CHARS];   // the character of each digit of a name code
+extern s32  gSKANameCodes[128];                  // each character's digit, -1 for none
 
 // UMemPool.c: a pool of fixed-size nodes carved from one block of the game's heap: the header,
 // padded to the pool's alignment, then the nodes. A free node holds the next free one in its first
@@ -2110,6 +2112,7 @@ u8   GameEffects_IsGameBreakerOn(void);
 typedef enum EVENTID_e {
     kEventID_BeginHole = 0,
     kEventID_EndHole = 1,
+    kEventID_RestartHole = 2,       // the pause menu restarts the hole (GameUICommands.c)
     kEventID_BeginTurn = 3,
     kEventID_EndTurn = 4,
     kEventID_EndGame = 5,           // the round is over

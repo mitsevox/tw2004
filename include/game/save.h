@@ -205,8 +205,8 @@ typedef struct SavedRound {
     u8   bInUse;                // 0x00  the custom round is in use (GM_vSetSavedRoundInUse,
                                 //       GM_vIsCustomRoundUsed); cleared by the setup
     char szName[0x14];          // 0x01  the round's name, shown as its course (GameUICommands.c)
-    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; menu messages set and read it
-                                //       (read signed: GM_vGetCustomRoundN15)
+    s8   nMenuOnlyValue;        // 0x15  set to 1 by the setup; only menu messages 214 and 221
+                                //       set and read it
     s8   nHoleNum[18];          // 0x16  -1 = none
     s32  nCourse[18];           // 0x28
 } SavedRound;
@@ -294,7 +294,7 @@ typedef enum CustomAnim_Category_e {
 // char_tex_manager.c puts its logos on the model.
 typedef struct SkinChoices {
     // The created golfer's custom animations, by their clips' names. They replace the golfer's own
-    // (AnimLib_ApplyCustomAnims).
+    // (SKALIB_ApplyCustomAnims).
     s8   nGoodPuttAnims;        // 0x000
     char aGoodPuttAnims[CRAP_MAX_CUSTOM_ANIMS][0x10];   // 0x001  CUSTOMANIM_GOOD_PUTT
     s8   nBadPuttAnims;         // 0x081
@@ -354,6 +354,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define PAR5STAT_EAGLED 0       // the par 5 has been eagled
 #define PAR5STAT_DATE   1       // when
 
+#define SAVE_TOP_TOUR_CARD_LEVEL 6      // the highest SaveProfile.nTourCardLevel
+
 // A bit of SaveProfile.aUserFlags.
 #define USERFLAG_GBA_UNLOCKS 1  // the Game Boy Advance link's unlocks were given
 #define NUM_USERFLAGS 2
@@ -366,6 +368,7 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define AWARD_ALL_MEDALS            12  // } two of them: a medal in every Play Now challenge group and a TOUR
 #define AWARD_SPECIAL_CHALLENGE     28  // } card, and gold in the special one (PlayNow_IsSpecialChallenge)
 #define SAVE_NUM_CHALLENGE_GROUPS   29
+#define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
 #define SAVE_START_CASH 25000   // the money a new profile starts with
@@ -447,7 +450,8 @@ typedef struct SaveProfile {
     Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
-    REPLAY_MOMENT_t aReplay[5]; // 0x00438  a saved shot each, kept with awards 0, 6, 9, 3 and 13
+    REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
+                                //          0, 6, 9, 3 and 13
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)
@@ -494,7 +498,7 @@ typedef struct SaveProfile {
                                 //          when last checked
     u32  aAssetOwned[CRAP_NUM_ASSET_WORDS];     // 0x0B1CC  owned: set for the level-0 assets and when bought
                                 //          (GM_vPurchaseCrAPItem), cleared when sold; an asset of
-                                //          lock kind 0 stays locked until the bit its
+                                //          lock mode CRAP_LOCK_OWNED stays locked until the bit its
                                 //          FE_CrAP_GetPartGMLockValByAssetNum names is set
     u32  aAssetNew[CRAP_NUM_ASSET_WORDS];       // 0x0B344  unlocked since it was last seen
                                 //          (GM_vCheckCrAPUnlocks)
@@ -507,8 +511,8 @@ typedef struct SaveProfile {
     u8   unk10546[0x10548 - 0x10546];
     u32  aUserFlags[1];         // 0x10548  USERFLAG_* bits; the menus set and read bits by number too
     SponsorSlot aSponsor[PGA_NUM_SPONSORSHIPS];     // 0x1054C  the sponsorship slots; cleared by the
-                                //          profile setup; FE_CrAP_IsItemLocked's lock kinds 10 (a sponsor
-                                //          signed) and 11 (so many slots signed) read them
+                                //          profile setup; FE_CrAP_IsItemLocked's CRAP_LOCK_SPONSOR (a sponsor
+                                //          signed) and CRAP_LOCK_NUM_SPONSORS (so many slots) read them
     u8   bPar5EagledExtra[SAVE_NUM_EXTRA_PAR5S];    // 0x10578  } the last par 5s, as bPar5Eagled and
     s32  nPar5EagleDateExtra[SAVE_NUM_EXTRA_PAR5S]; // 0x1057C  } nPar5EagleDate
     u8   unk1058C[0x10600 - 0x1058C];

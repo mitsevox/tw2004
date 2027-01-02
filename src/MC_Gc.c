@@ -1251,7 +1251,7 @@ s32 MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot) {
 }
 
 // Whether the card in this port had an I/O error.
-s32 fn_8009F728(int nPort) {
+s32 MC_GetCardIOError(int nPort) {
     return gbMCCardIOError[nPort];
 }
 

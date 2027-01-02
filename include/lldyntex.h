@@ -9,8 +9,10 @@
 #include "platform.h"
 #include "engine.h"
 
-struct TCharacter;
 struct DynTexGroupT;
+
+// A load request's callback, given the request's pCharacter.
+typedef void (*LLDynTex_fnLoadCallbackT)(void* pArg);
 
 // Where a character's textures come from and go to (0x14 bytes): TCharacter's fields from pBank to
 // pDynTex.
@@ -28,10 +30,9 @@ LAYOUT_ASSERT(DynTexLoadInfoT, 0x14);
 // char.c's Character_AddTextureLoadRequest fills one in.
 typedef struct DynTexLoadRequestT {
     DynTexLoadInfoT* pLoadInfo; // 0x00  the character's (at its pBank)
-    void (*pfnBegin)(struct TCharacter* pChar);  // 0x04  run as the request starts
-    struct TCharacter* pChar;   // 0x08
-    void (*pfnEnd)(struct TCharacter* pChar);   // 0x0C  run when its textures are in (or it has
-                                                //       no texture file)
+    LLDynTex_fnLoadCallbackT pfnBegin;  // 0x04  run as the request starts
+    void* pCharacter;           // 0x08  the TCharacter
+    LLDynTex_fnLoadCallbackT pfnEnd;    // 0x0C  run when its textures are in (or it has no texture file)
     u8    bUsed;                // 0x10  queued or running
     u8    unk11[3];
 } DynTexLoadRequestT;
