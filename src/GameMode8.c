@@ -398,13 +398,13 @@ u8 SpeedGolfPoints_GameFinished(u8 bCheck) {
 
 // Mode 8's pfnHoleFinished: once player 0 holes out, the hole's time in seconds
 // (GM_GetElapsedHoleTime) goes into timetaken if none is stored yet (even when bCheck only asks); the
-// hole is over when holed or when the time ran out (nSGFlags bit 26, SpeedGolf_TimerOut). nPlayer
+// hole is over when holed or when the time ran out (PLAYER_SG_TIME_OUT, SpeedGolf_TimerOut). nPlayer
 // and bCheck are not read.
 static u8 SpeedGolf_HoleFinished(int nPlayer, u8 bCheck) {
     if (gPlayers[0].timetaken[GM_GetCurrentHoleIndex()] == 0 && PLR_HoledOut(0)) {
         gPlayers[0].timetaken[GM_GetCurrentHoleIndex()] = GM_GetElapsedHoleTime();
     }
-    if (PLR_HoledOut(0) || (gPlayers[0].nSGFlags & 0x04000000)) {
+    if (PLR_HoledOut(0) || (gPlayers[0].nSGFlags & PLAYER_SG_TIME_OUT)) {
         return 1;
     }
     return 0;
@@ -1772,7 +1772,7 @@ void SpeedGolf_SetHoleTime(int nPlayer, int nFrames) {
 
 // The hole's time ran out (the UI's timer-out command; skill zone mode has its
 // own): when both golfers are between shots (states 1 to 4 or 10), player 0's hole ends: the ball
-// in the cup, nSGFlags bit 26 (which SpeedGolf_HoleFinished ends the hole on), the clock stopped
+// in the cup, PLAYER_SG_TIME_OUT (which SpeedGolf_HoleFinished ends the hole on), the clock stopped
 // (message 17, 0), game message 18 and state 13.
 void SpeedGolf_TimerOut(void) {
     PlayerNumber_t nPlayer = PLR_1_e;
@@ -1787,7 +1787,7 @@ void SpeedGolf_TimerOut(void) {
          (s8)GOLFERSTATE_GetCurrentState(PLR_2_e) == GS_ELEVATOR ||
          (s8)GOLFERSTATE_GetCurrentState(PLR_2_e) == GS_SWING)) {
         gPlayers[nPlayer].ball.nLie = LIE_INCUP_e;
-        gPlayers[nPlayer].nSGFlags |= 0x4000000;
+        gPlayers[nPlayer].nSGFlags |= PLAYER_SG_TIME_OUT;
         GameModeSkillZoneTimed_SetHudClock(0);
         PlayNow_SendMessage18(nPlayer);
         GOLFERSTATE_Switch(GS_IN_THE_HOLE, nPlayer);

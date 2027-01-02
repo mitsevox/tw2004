@@ -293,6 +293,9 @@ typedef struct CourseMoneyTracking {
 #define MAX_SHOT_SURFACES 20            // scoring landings kept for one shot
 #define SKILLZONE_MAX_TARGETS 40        // targets on a hole of a target game
 
+// A bit of Player.nSGFlags that mode 13 sets too.
+#define PLAYER_SG_TIME_OUT 0x4000000    // the hole's time ran out before the shot
+
 // Player.roundEventFlag.
 #define ROUNDEVENT_DROVE_GREEN 0x1  // drove the green of a par 4 or longer
 #define ROUNDEVENT_HIT_WATER   0x2
@@ -473,7 +476,7 @@ typedef struct Player {
     s32  targetsStolen;         // 0xE94  mode 14: targets taken from the other player
     s32  lastbonuscounter;      // 0xE98  shots in a row without a multiplier
     s8   currentGreenIndex;     // 0xE9C  mode 17: the next target to hit, in order
-    s8   timerOut;              // 0xE9D  mode 13: the player's time has run out
+    s8   timerOut;              // 0xE9D  mode 13: the time ran out with a shot under way
     s8   allTargetsHit;         // 0xE9E  the prize for hitting every target has been paid
     u8   unkE9F;
     // The long-drive contests (modes 22 and 26): kept by GameMode22_ScoreShot and

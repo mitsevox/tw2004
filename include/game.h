@@ -928,6 +928,8 @@ s32  GetCellIndexFromDate(u16 nDate);
 #define SKILLZONETARGETTOTARGET_NUM_BALLS 5     // mode 17: the same
 #define SKILLZONECAPTURE_TARGETS_TO_WIN   5     // mode 14: the targets a player must hold
 #define SKILLZONEHORSE_NUM_LETTERS        5     // mode 15: this many put a player out
+#define SKILLZONETIMED_START_TIME         5400  // mode 13: a player's time at the start, 90 s in frames
+#define SKILLZONETIMED_TICKING_TIME       600   // mode 13: the last 10 s, when the clock ticks
 #define SKILLZONE_SHOT_CLOCK              900   // modes 14 and 15: where a turn's clock starts
 
 // Which part of a target a surface is (GameModeSkillZoneBase_GetBullsEyeColor).
@@ -999,9 +1001,9 @@ s32  GameModeSkillZoneTarget_GetShotEarned(s32 PlayerID);              // GameMo
 s32  GameModeSkillZoneTarget_GetDriveMultiplier(s32 PlayerID);         // GameMode_SkillZoneTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetShotEarned(s32 PlayerID);      // GameMode_SkillZoneTargetToTarget.c
 s32  GameModeSkillZoneTargetToTarget_GetExtraBallsEarned(s32 PlayerID); // GameMode_SkillZoneTargetToTarget.c
-s32  GameModeSkillZoneTimed_GetShotEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
-s32  GameModeSkillZoneTimed_GetTimeEarned(s32 nPlayer);                // GameMode_SkillZoneTimed.c
-s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 nPlayer);           // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetShotEarned(s32 PlayerID);               // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetTimeEarned(s32 PlayerID);               // GameMode_SkillZoneTimed.c
+s32  GameModeSkillZoneTimed_GetDriveMultiplier(s32 PlayerID);          // GameMode_SkillZoneTimed.c
 
 void GameModeSkillZoneCapture_ShotClockOut(void);                    // GameMode_SkillZoneCapture.c
 void GameMsg_Send5Ints(int nMsg, s32 nA, s32 nB, s32 nC, s32 nD, s32 nE);    // GameMode_SkillZoneCapture.c
