@@ -9,14 +9,14 @@
 
 static void MC_ProcessMountResult(s32 port, s32 slot, s32 nResult);
 static void MC_ProcessMountResult_Empty(void);
-static void fn_8009EB30(TStreamData* pObject);
-static void fn_8009EB38(TStreamData* pObject);
-static void MC_OnBusy(s32 nPort, s32 nSlot);
+static void MC_LoadIconCallback(TStreamData* pObject);
+static void MC_LoadBannerCallback(TStreamData* pObject);
+static void MC_OnBusy(s32 port, s32 slot);
 static s32  MC_CardGetStatus(s32 port, s32 slot, s32 nFile, CARDStat* pStat);
-static s32  fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName);
-static s32  fn_8009EECC(s32 nPort, s32 nSlot, const char* pName);
-static s32  fn_8009EF68(s32 nPort, s32 nSlot);
-static s32  fn_8009F4D8(const void* pA, const void* pB);
+static s32  MC_CheckSaveAndBackup(s32 port, s32 slot, const char* name, const char* backup);
+static s32  MC_LoadAndCheckSave(s32 port, s32 slot, const char* name);
+static s32  MC_LoadAndCheckBackup(s32 port, s32 slot);
+static s32  MC_CompareFoundFilesCallback(const void* pFileA, const void* pFileB);
 
 void* gpMCCardWorkArea = gMCCardWorkArea;
 u8    gbMCUnreadSeekFromStart = 1;
@@ -58,9 +58,9 @@ static void MC_RecordOperationStart(s32 port, s32 slot, s32 size) {
 // Takes the ARAM the first save file image is parked in, and allocates both images; MC_ParkSaveImages then
 // copies the first to the ARAM and frees both until a card is mounted.
 void MC_Init(void) {
-    gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
+    gMCSaveAramSize = MC_SAVE_ARAM_SIZE;
     if (gMCSaveAramAddress == 0) {
-        gMCSaveAramAddress = GoARAM_Alloc(MC_BUFFER_SIZE + 0x20);
+        gMCSaveAramAddress = GoARAM_Alloc(MC_SAVE_ARAM_SIZE);
     }
     gpMCReadImage = Circular_MemAllocFunc(MC_BUFFER_SIZE, MEMTYPE_HIGH, 0x20, "MC_Gc.c", 129);
     gpMCUserReadImage = gpMCReadImage;
@@ -237,7 +237,8 @@ static s32 MC_CardProbe(s32 port, s32 slot) {
 // The blocks a save of kind eType needs on the card: 0 when its file is there, else the save file's or the
 // EA Sports Bio's size. With no card noted in the slot, or port and slot -1, it is the save file's size
 // for every kind; with a card that cannot be looked at or mounted it is 0. Mounts the card for the look if
-// needed. id is not used.
+// needed, and leaves it mounted: only a backup on the card, which the game never writes, gets it
+// unmounted. id is not used.
 s32 MC_BlocksNeededForSave(s32 port, s32 slot, s32 id, MC_FileTypeE eType) {
     u32 uFlags = gMCCards[port][slot].uFlags;
     u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
@@ -296,8 +297,9 @@ s32 MC_GetTotalBlocksNeeded(s32 port, s32 slot) {
 }
 
 // How many new files a save of the game needs on the card: 1 when the save file or its backup is not
-// there, or there is no card, else 0 (also with a card that cannot be looked at or mounted). Mounts the
-// card for the look if needed.
+// there, or there is no card, else 0 (also with a card that cannot be looked at or mounted). The game
+// never writes the backup, so a card that can be read always gives 1. Mounts the card for the look if
+// needed, and leaves it mounted when the answer is 1.
 s32 MC_GetSaveFilesNeeded(s32 port, s32 slot) {
     u32 uFlags = gMCCards[port][slot].uFlags;
     u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
@@ -313,7 +315,7 @@ s32 MC_GetSaveFilesNeeded(s32 port, s32 slot) {
 
 // How many new files a save of the EA Sports Bio needs on the card: 1 when its file is not there, or there
 // is no card, else 0 (also with a card that cannot be looked at or mounted). Mounts the card for the look
-// if needed.
+// if needed, and leaves it mounted when the answer is 1.
 s32 MC_GetEASBFilesNeeded(s32 port, s32 slot) {
     u32 uFlags = gMCCards[port][slot].uFlags;
     u32 bMounted = (uFlags & MC_CARD_MOUNTED) != 0;
@@ -743,13 +745,12 @@ static s32 MC_CardSetStatus(s32 port, s32 slot, s32 nFile, CARDStat* pStat) {
     }
 }
 
-// Describe the open file's banner and icon in its directory entry: the banner and icon images
-// start at 0x40 (MC_SAVEFILE_t.aBanner), both RGB5A3, the icon shown slowly and looping, and
-// the comment strings at the start.
-static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
+// Describes the save file's images in the directory entry of open file pFile: the comment at the start of
+// the file, the banner and the one icon after it, both RGB5A3, and the icon shown slowly.
+static s32 MC_SetIconAndBanner(s32 port, s32 slot, CARDFileInfo* pFile) {
     CARDStat stat;
     s32 nFile = pFile->fileNo;
-    s32 nResult = MC_CardGetStatus(nPort, nSlot, nFile, &stat);
+    s32 nResult = MC_CardGetStatus(port, slot, nFile, &stat);
     if (nResult != 0) return nResult;
     stat.commentAddr = 0;
     stat.iconAddr = CARD_COMMENT_SIZE;
@@ -757,18 +758,18 @@ static s32 fn_8009E47C(s32 nPort, s32 nSlot, CARDFileInfo* pFile) {
     CARDSetBannerFormat(&stat, CARD_STAT_BANNER_RGB5A3);
     CARDSetIconSpeed(&stat, 0, CARD_STAT_SPEED_SLOW);
     CARDSetIconAnim(&stat, CARD_STAT_ANIM_LOOP);
-    nResult = MC_CardSetStatus(nPort, nSlot, nFile, &stat);
+    nResult = MC_CardSetStatus(port, slot, nFile, &stat);
     if (nResult != 0) return nResult;
     return 0;
 }
 
-// Fill in the save file's comment strings (the game's name and "Users and Options") and copy the
-// icon ('MCI ') and banner ('MCB ') images when asked for.
-void MC_FillSaveFileHeader(char* pGameName, char* pComment, u8* pIcon, u8* pBanner) {
-    memset(pGameName, 0, 32);
-    memset(pComment, 0, 32);
-    strcpy(pGameName, "Tiger Woods PGA Tour 2004");
-    strcpy(pComment, "Users and Options");
+// Fills in the start of a save file: its two comment lines, the game's name and "Users and Options", and
+// the icon and the banner from the stream's objects, each unless its pointer is NULL.
+void MC_FillSaveFileHeader(char* szGameName, char* szComment, u8* pIcon, u8* pBanner) {
+    memset(szGameName, 0, CARD_COMMENT_LINE_SIZE);
+    memset(szComment, 0, CARD_COMMENT_LINE_SIZE);
+    strcpy(szGameName, "Tiger Woods PGA Tour 2004");
+    strcpy(szComment, "Users and Options");
     if (pIcon != NULL) {
         memcpy(pIcon, gpMCIconObject->pData, gpMCIconObject->uSize);
     }
@@ -777,73 +778,73 @@ void MC_FillSaveFileHeader(char* pGameName, char* pComment, u8* pIcon, u8* pBann
     }
 }
 
-// Write nLen bytes from pBuf as file pName, creating it when it is not there, set its banner and
-// icon (fn_8009E47C), then load it back (fn_8009ED34) to check it.
-s32 MC_SaveFile(s32 nPort, s32 nSlot, const char* pName, void* pBuf, s32 nLen,
-                const char* pBackupName) {
+// Writes size bytes from data to file name on the card, creating it when it is not there, describes its
+// images, and loads the save file back to check it. backup is not used: no backup is written.
+s32 MC_SaveFile(s32 port, s32 slot, const char* name, void* data, s32 size,
+                const char* backup) {
     CARDFileInfo file;
     s32 nResult;
-    nResult = MC_CheckCardReady(nPort, nSlot);
+    nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    nResult = MC_CardProbe(nPort, nSlot);
+    nResult = MC_CardProbe(port, slot);
     if (nResult != 0) return nResult;
-    MC_RecordOperationStart(nPort, nSlot, nLen + 0x6000);
-    nResult = MC_CardOpen(nPort, nSlot, pName, &file);
+    MC_RecordOperationStart(port, slot, size + 3 * MC_SECTOR_SIZE);
+    nResult = MC_CardOpen(port, slot, name, &file);
     if (nResult == MC_ERR_NOFILE) {
-        nResult = MC_CardCreate(nPort, nSlot, pName, nLen, &file);
+        nResult = MC_CardCreate(port, slot, name, size, &file);
         if (nResult != 0) return nResult;
     } else if (nResult != 0) {
         return nResult;
     }
-    nResult = MC_CardWrite(nPort, nSlot, &file, pBuf, nLen, 0);
+    nResult = MC_CardWrite(port, slot, &file, data, size, 0);
     if (nResult != 0) {
-        MC_CardClose(nPort, nSlot, &file);
+        MC_CardClose(port, slot, &file);
         return nResult;
     }
-    nResult = fn_8009E47C(nPort, nSlot, &file);
+    nResult = MC_SetIconAndBanner(port, slot, &file);
     if (nResult != 0) return nResult;
-    nResult = MC_CardClose(nPort, nSlot, &file);
+    nResult = MC_CardClose(port, slot, &file);
     if (nResult != 0) return nResult;
-    nResult = fn_8009ED34(nPort, nSlot, pName, NULL);
+    nResult = MC_CheckSaveAndBackup(port, slot, name, NULL);
     if (nResult != 0) return nResult;
     return 0;
 }
 
-// Delete file pName from the card ("EASB": the EA Sports Bio's file, by its number). Nothing to do
-// without a name; a card with an I/O error is not touched.
-s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
+// Deletes file name from the card; the EA Sports Bio's by its number (gMCEASBFile). 0 with no name. A card
+// with an I/O error noted is left alone.
+s32 MC_DeleteFile(s32 port, s32 slot, const char* name) {
     int nChan;
     s32 nResult;
-    if (pName == NULL) return 0;
-    if (gbMCCardIOError[nPort] != 0) return MC_ERR_IOERROR;
-    nResult = MC_CheckCardReady(nPort, nSlot);
+    if (name == NULL) return 0;
+    if (gbMCCardIOError[port] != 0) return MC_ERR_IOERROR;
+    nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    nChan = nPort;
-    nResult = MC_CardProbe(nPort, nSlot);
+    nChan = port;
+    nResult = MC_CardProbe(port, slot);
     if (nResult != 0) return nResult;
-    MC_RecordOperationStart(nPort, nSlot, 0x54000);
-    if (strcmp(EASB_FILE_NAME, pName) == 0) {
+    MC_RecordOperationStart(port, slot, MC_BUFFER_SIZE + 2 * MC_SECTOR_SIZE);
+    if (strcmp(EASB_FILE_NAME, name) == 0) {
         CARDFastDeleteAsync(nChan, gMCEASBFile, NULL);
     } else {
-        CARDDeleteAsync(nChan, pName, NULL);
+        CARDDeleteAsync(nChan, name, NULL);
     }
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_NOFILE:
         return MC_ERR_NOFILE;
     case CARD_RESULT_NOPERM:
         return MC_ERR_NOPERM;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
         return MC_ERR_IOERROR;
     default:
         return MC_ERR_UNKNOWN;
@@ -852,35 +853,36 @@ s32 MC_DeleteFile(s32 nPort, s32 nSlot, const char* pName) {
     }
 }
 
-// Format the card (it must be there and mounted). An I/O error also sets bFormatIOError.
-s32 MC_FormatCard_Gc(s32 nPort, s32 nSlot) {
+// Formats the card, which must be there and mounted. An I/O error is also noted in bFormatIOError, which
+// the start-up screens ask for.
+s32 MC_FormatCard_Gc(s32 port, s32 slot) {
     s32 nResult;
     int nChan;
-    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
-    if (!(gMCCards[nPort][nSlot].uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
-    nChan = nPort;
-    nResult = MC_CardProbe(nChan, nSlot);
+    if (!(gMCCards[port][slot].uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
+    if (!(gMCCards[port][slot].uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;
+    nChan = port;
+    nResult = MC_CardProbe(nChan, slot);
     if (nResult != 0) return nResult;
-    gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_FORMATTED;
-    MC_RecordOperationStart(nPort, nSlot, gMCCards[nPort][nSlot].nMemSize + CARD_WORKAREA_SIZE);
+    gMCCards[port][slot].uFlags &= ~MC_CARD_FORMATTED;
+    MC_RecordOperationStart(port, slot, gMCCards[port][slot].nMemSize + CARD_WORKAREA_SIZE);
     CARDFormatAsync(nChan, NULL);
     while ((nResult = CARDGetResultCode(nChan)) == CARD_RESULT_BUSY) {
         Gaud_Cycle();
-        MC_OnBusy(nPort, nSlot);
+        MC_OnBusy(port, slot);
         GO_vMinimalMainLoop();
     }
     switch (nResult) {
     case CARD_RESULT_FATAL_ERROR:
         return MC_ERR_FATAL;
     case CARD_RESULT_NOCARD:
-        gMCCards[nPort][nSlot].uFlags &= ~MC_CARD_PRESENT;
+        gMCCards[port][slot].uFlags &= ~MC_CARD_PRESENT;
         return MC_ERR_NOCARD;
     case CARD_RESULT_IOERROR:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_IOERROR;
-        gMCCards[nPort][nSlot].bFormatIOError = 1;
+        gMCCards[port][slot].uFlags |= MC_CARD_IOERROR;
+        gMCCards[port][slot].bFormatIOError = 1;
         return MC_ERR_IOERROR;
     case CARD_RESULT_READY:
-        gMCCards[nPort][nSlot].uFlags |= MC_CARD_FORMATTED;
+        gMCCards[port][slot].uFlags |= MC_CARD_FORMATTED;
         break;
     default:
         return MC_ERR_UNKNOWN;
@@ -888,77 +890,77 @@ s32 MC_FormatCard_Gc(s32 nPort, s32 nSlot) {
     return 0;
 }
 
-// Take the stream objects: the save file's icon ('MCI ') and banner ('MCB '), and MC.c's 'eagm'.
+// Takes three kinds of object from the stream: the save file's icon ('MCI ') and banner ('MCB '), and the
+// list of EA's games ('eagm').
 void MC_RegisterStreamClients(void) {
-    Stream_RegisterLoadChunkCallback('MCI ', fn_8009EB30);
-    Stream_RegisterLoadChunkCallback('MCB ', fn_8009EB38);
+    Stream_RegisterLoadChunkCallback('MCI ', MC_LoadIconCallback);
+    Stream_RegisterLoadChunkCallback('MCB ', MC_LoadBannerCallback);
     Stream_RegisterLoadChunkCallback('eagm', MC_LoadEAGameListfromStream);
 }
 
-// Drop the three stream handlers MC_RegisterStreamClients set up.
 void MC_UnRegisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('MCI ');
     Stream_UnregisterLoadChunkCallback('MCB ');
     Stream_UnregisterLoadChunkCallback('eagm');
 }
 
-static void fn_8009EB30(TStreamData* pObject) {
+static void MC_LoadIconCallback(TStreamData* pObject) {
     gpMCIconObject = pObject;
 }
 
-static void fn_8009EB38(TStreamData* pObject) {
+static void MC_LoadBannerCallback(TStreamData* pObject) {
     gpMCBannerObject = pObject;
 }
 
-// Called while waiting for the CARD library.
-static void MC_OnBusy(s32 nPort, s32 nSlot) {
+// Called while the CARD library works. Empty.
+static void MC_OnBusy(s32 port, s32 slot) {
 }
 
-// Look at every file on the card and mark the 'eagm' entries (MC.c) whose names match the file's
-// game code; return how many are marked. Mounts the card for the look if needed.
-s32 MC_NumEASaveGames(s32 nPort, s32 nSlot) {
+// Looks at every file on the card, marks the EA games whose codes the files carry, and gives how many are
+// marked; or a card error. Mounts the card for the look if needed.
+s32 MC_NumEASaveGames(s32 port, s32 slot) {
     CARDStat stat;
-    char szGameCode[5];
+    char szGameCode[sizeof(stat.gameName) + 1];
     s32 nMount;
     int i;
     s32 nResult;
-    nMount = MC_MountCard(nPort, nSlot);
+    nMount = MC_MountCard(port, slot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
+    nResult = MC_CheckCardReady(port, slot);
     if (nResult == 0) {
-        nResult = MC_CardProbe(nPort, nSlot);
+        nResult = MC_CardProbe(port, slot);
         if (nResult == 0) {
             for (i = 0; i < CARD_MAX_FILE; i++) {
-                nResult = MC_CardGetStatus(nPort, nSlot, i, &stat);
+                nResult = MC_CardGetStatus(port, slot, i, &stat);
                 if (nResult == 0) {
-                    strncpy(szGameCode, stat.gameName, 4);
-                    szGameCode[4] = '\0';
+                    strncpy(szGameCode, stat.gameName, sizeof(stat.gameName));
+                    szGameCode[sizeof(stat.gameName)] = '\0';
                     MC_RecordEATitleByName(szGameCode);
                 }
             }
         }
     }
     if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+        MC_UnmountCard(port, slot);
     }
     if (nResult == 0 || nResult == MC_ERR_NOFILE) return MC_TalleyEATitlesFound();
     return nResult;
 }
 
-// Make the backup the save file: when both are on the card, delete pName first; then load the
-// backup, and if it is good rename it to pName. A bad backup is deleted (MC_ERR_BADBACKUP). With no
-// backup: MC_ERR_NOBACKUP.
-static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
-    s32 nResult = MC_FileExists(nPort, nSlot, pBackupName);
+// Makes file backup the save file name: deletes name when it is there, loads and checks the backup, and
+// renames it to name. A bad backup is deleted (MC_ERR_BADBACKUP). MC_ERR_NOBACKUP when there is none.
+// Never runs in play, as the game writes no backup.
+static s32 MC_RestoreBackup(s32 port, s32 slot, const char* name, const char* backup) {
+    s32 nResult = MC_FileExists(port, slot, backup);
     if (nResult == 0) {
-        if (MC_FileExists(nPort, nSlot, pName) == 0) {
-            nResult = MC_DeleteFile(nPort, nSlot, pName);
+        if (MC_FileExists(port, slot, name) == 0) {
+            nResult = MC_DeleteFile(port, slot, name);
             if (nResult != 0) return nResult;
         }
-        nResult = fn_8009EF68(nPort, nSlot);
-        if (nResult == 0) return MC_CardRename(nPort, nSlot, pBackupName, pName);
+        nResult = MC_LoadAndCheckBackup(port, slot);
+        if (nResult == 0) return MC_CardRename(port, slot, backup, name);
         if (nResult == MC_ERR_BADDATA) {
-            nResult = MC_DeleteFile(nPort, nSlot, pBackupName);
+            nResult = MC_DeleteFile(port, slot, backup);
             return (nResult != 0) ? nResult : MC_ERR_BADBACKUP;
         }
         return nResult;
@@ -966,14 +968,13 @@ static s32 fn_8009EC30(s32 nPort, s32 nSlot, const char* pName, const char* pBac
     return (nResult != MC_ERR_NOFILE) ? nResult : MC_ERR_NOBACKUP;
 }
 
-// Load and check the save file, then its backup, each into the first image (a backup on the card is
-// read last, so the image holds it after). A good save file makes the backup redundant (deleted), a
-// good backup alone becomes the save file (fn_8009EC30). Both bad, or one bad and the other
-// missing: MC_ERR_BADDATA. pName and pBackupName are not used; the names are always MC_FILE_NAME
-// and MC_BACKUP_NAME.
-static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBackupName) {
-    s32 nMain = fn_8009EECC(nPort, nSlot, MC_FILE_NAME);
-    s32 nBackup = fn_8009EECC(nPort, nSlot, MC_BACKUP_NAME);
+// Loads the save file and its backup in turn into the first image, and checks them. 0 with a good save
+// file, and a backup is then deleted; a good backup with no good save file takes its place. MC_ERR_BADDATA
+// when one is bad and the other is bad or missing, else the save file's error. The game never writes a
+// backup, so in practice the answer is the save file's own. name and backup are not used.
+static s32 MC_CheckSaveAndBackup(s32 port, s32 slot, const char* name, const char* backup) {
+    s32 nMain = MC_LoadAndCheckSave(port, slot, MC_FILE_NAME);
+    s32 nBackup = MC_LoadAndCheckSave(port, slot, MC_BACKUP_NAME);
     if ((nMain == MC_ERR_BADDATA && nBackup == MC_ERR_BADDATA) ||
         (nMain == MC_ERR_NOFILE && nBackup == MC_ERR_BADDATA) ||
         (nMain == MC_ERR_BADDATA && nBackup == MC_ERR_NOFILE)) {
@@ -981,38 +982,38 @@ static s32 fn_8009ED34(s32 nPort, s32 nSlot, const char* pName, const char* pBac
     }
     if (nMain == 0) {
         if (nBackup != MC_ERR_NOFILE) {
-            MC_DeleteFile(nPort, nSlot, MC_BACKUP_NAME);
+            MC_DeleteFile(port, slot, MC_BACKUP_NAME);
         }
         return 0;
     }
     if (nBackup == 0) {
-        nMain = fn_8009EC30(nPort, nSlot, MC_FILE_NAME, MC_BACKUP_NAME);
+        nMain = MC_RestoreBackup(port, slot, MC_FILE_NAME, MC_BACKUP_NAME);
     }
     return nMain;
 }
 
-// Mount the card, load and check the save file and its backup (fn_8009ED34), and unmount it again
-// if this mounted it. When the card's state is bad (MC_CheckCardReady) the card is left mounted.
-s32 MC_CheckSaveGame_WithRestore(s32 nPort, s32 nSlot) {
+// Mounts the card, checks the save file and its backup (MC_CheckSaveAndBackup), and unmounts the card if
+// it was not mounted before. A card that fails MC_CheckCardReady is left mounted.
+s32 MC_CheckSaveGame_WithRestore(s32 port, s32 slot) {
     s32 nMount;
     s32 nResult;
-    nMount = MC_MountCard(nPort, nSlot);
+    nMount = MC_MountCard(port, slot);
     if (nMount != 0 && nMount != MC_ERR_MOUNTED) return nMount;
-    nResult = MC_CheckCardReady(nPort, nSlot);
+    nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    nResult = fn_8009ED34(nPort, nSlot, MC_FILE_NAME, MC_BACKUP_NAME);
+    nResult = MC_CheckSaveAndBackup(port, slot, MC_FILE_NAME, MC_BACKUP_NAME);
     if (nMount == 0) {
-        MC_UnmountCard(nPort, nSlot);
+        MC_UnmountCard(port, slot);
     }
     return nResult;
 }
 
-// Load the save file pName into the first image and check it (MC_SaveGameIsValid): MC_ERR_BADDATA when it
-// is not a good save.
-static s32 fn_8009EECC(s32 nPort, s32 nSlot, const char* pName) {
-    s32 nResult = MC_GotoDirectory(nPort, nSlot, MC_DIR_NAME);
+// Loads file name into the first image: 0 when it is a good save, MC_ERR_BADDATA when it is not, or why it
+// could not be read.
+static s32 MC_LoadAndCheckSave(s32 port, s32 slot, const char* name) {
+    s32 nResult = MC_GotoDirectory(port, slot, MC_DIR_NAME);
     if (nResult == 0) {
-        nResult = MC_LoadFile(nPort, nSlot, pName, gpMCReadImage, MC_BUFFER_SIZE);
+        nResult = MC_LoadFile(port, slot, name, gpMCReadImage, MC_BUFFER_SIZE);
         if (nResult == 0) {
             if (MC_SaveGameIsValid(gpMCReadImage, &gpMCReadImage->trailer)) return 0;
             return MC_ERR_BADDATA;
@@ -1021,20 +1022,21 @@ static s32 fn_8009EECC(s32 nPort, s32 nSlot, const char* pName) {
     return nResult;
 }
 
-// Read the backup copy of the save file into the first image.
-static s32 fn_8009EF68(s32 nPort, s32 nSlot) {
-    return fn_8009EECC(nPort, nSlot, MC_BACKUP_NAME);
+static s32 MC_LoadAndCheckBackup(s32 port, s32 slot) {
+    return MC_LoadAndCheckSave(port, slot, MC_BACKUP_NAME);
 }
 
-u32 fn_8009EF90(void) {
+// The bytes skalib.c lends for each save file image.
+u32 MC_GetSaveAramSize(void) {
     return gMCSaveAramSize;
 }
 
-// Park the save file images: copy the first to ARAM, then give the memory back. In game type 6
-// the images are skalib's two lent clip bank areas, which get their own contents back from ARAM.
+// Copies the first save file image to ARAM and gives up the memory of both: while a hole is played it is
+// skalib.c's clip bank memory and gets its clips back, else it is freed. The second image's contents are
+// lost.
 void MC_ParkSaveImages(void) {
     if (gpMCReadImage != NULL) {
-        gMCSaveAramSize = MC_BUFFER_SIZE + 0x20;
+        gMCSaveAramSize = MC_SAVE_ARAM_SIZE;
         GoARAM_WaitTransfer(GoARAM_CopyToAram(gpMCReadImage, gMCSaveAramAddress, gMCSaveAramSize));
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
             Skalib_ReclaimBankMemory(0);
@@ -1052,8 +1054,8 @@ void MC_ParkSaveImages(void) {
     }
 }
 
-// Bring the save file images back: take the memory (skalib's lent clip bank areas in game type 6, whose
-// contents go to ARAM meanwhile) and copy the first image back from ARAM.
+// Takes memory for the two save file images, clip bank memory lent by skalib.c while a hole is played, and
+// copies the first back from ARAM. The second is not filled.
 void MC_UnparkSaveImages(void) {
     if (gpMCReadImage == NULL) {
         if (gSession.nGameType == GAMESTATE_IG_PLAY_HOLE) {
@@ -1071,46 +1073,47 @@ void MC_UnparkSaveImages(void) {
     }
 }
 
-// List the files on the card whose names hold pPattern, sorted by fn_8009F4D8: copy up to nMax
-// names into apName and the number found into pnFound. The last one found is noted as the file to
-// open (gMCCurrentFile, gMCEASBFile). nSlot is not used.
-s32 MC_FindFiles(s32 nPort, s32 nSlot, const char* pPattern, char** apName, s32 nMax, s32* pnFound) {
+// Finds the files on the card whose names hold pSearchStr: up to iNumFilenames of the names into
+// pFilenames, and the number found into iNumMatching. The last file found is the one MC_OpenFile opens,
+// and MC_DeleteFile deletes as the EA Sports Bio's. slot is not used.
+s32 MC_FindFiles(s32 port, s32 slot, const char* pSearchStr, char** pFilenames, s32 iNumFilenames,
+                 s32* iNumMatching) {
     CARDStat stat;
-    int nChan = nPort;
+    int nChan = port;
     int i;
     gMCNumFoundFiles = 0;
     for (i = 0; i < CARD_MAX_FILE; i++) {
         if (CARDGetStatus(nChan, i, &stat) == CARD_RESULT_READY &&
-            strstr(stat.fileName, pPattern) != NULL) {
+            strstr(stat.fileName, pSearchStr) != NULL) {
             memcpy(&gMCFoundFiles[gMCNumFoundFiles], &stat, sizeof(CARDStat));
             gMCCurrentFile = i;
             gMCNumFoundFiles++;
             gMCEASBFile = i;
         }
     }
-    qsort(gMCFoundFiles, gMCNumFoundFiles, sizeof(CARDStat), fn_8009F4D8);
-    for (i = 0; i < gMCNumFoundFiles && i < nMax; i++) {
-        strcpy(apName[i], gMCFoundFiles[i].fileName);
+    qsort(gMCFoundFiles, gMCNumFoundFiles, sizeof(CARDStat), MC_CompareFoundFilesCallback);
+    for (i = 0; i < gMCNumFoundFiles && i < iNumFilenames; i++) {
+        strcpy(pFilenames[i], gMCFoundFiles[i].fileName);
     }
-    *pnFound = gMCNumFoundFiles;
+    *iNumMatching = gMCNumFoundFiles;
     gMCNumFoundFiles = 0;
     return 0;
 }
 
-// Read nLen bytes of open file nFile into pBuf at the file position (gMCFilePosition) and move the
-// position on; CARDRead's result is ignored. arg3 is not used (SFIO_vReadCallback passes 0).
-s32 MC_ReadFile(s32 nFile, void* pBuf, s32 nLen, s32 arg3) {
-    CARDRead(&gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
-    gMCFilePosition += nLen;
+// Reads uiNumBytes bytes of open file fd into pBuffer, from the file position, and moves the position on.
+// Always 0, as CARDRead's result is dropped. bytesRead is not used.
+s32 MC_ReadFile(s32 fd, void* pBuffer, u32 uiNumBytes, s32* bytesRead) {
+    CARDRead(&gMCOpenFiles[fd], pBuffer, uiNumBytes, gMCFilePosition);
+    gMCFilePosition += uiNumBytes;
     return 0;
 }
 
-// Write nLen bytes from pBuf to open file nFile on port 0 at the file position (gMCFilePosition) and
-// move the position on. An I/O error marks the card in port 0 damaged; any other result clears that
-// and gives 0.
-s32 MC_WriteFile(s32 nFile, void* pBuf, s32 nLen) {
-    s32 nResult = MC_CardWrite(0, 0, &gMCOpenFiles[nFile], pBuf, nLen, gMCFilePosition);
-    gMCFilePosition += nLen;
+// Writes uiNumBytes bytes from pBuffer to open file fd, on the card in port 0, at the file position, and
+// moves the position on. An I/O error is noted in gbMCCardIOError; any other result clears that and gives
+// 0.
+s32 MC_WriteFile(s32 fd, void* pBuffer, u32 uiNumBytes) {
+    s32 nResult = MC_CardWrite(0, 0, &gMCOpenFiles[fd], pBuffer, uiNumBytes, gMCFilePosition);
+    gMCFilePosition += uiNumBytes;
     if (nResult == MC_ERR_IOERROR) {
         gbMCCardIOError[0] = 1;
         return MC_ERR_IOERROR;
@@ -1119,142 +1122,147 @@ s32 MC_WriteFile(s32 nFile, void* pBuf, s32 nLen) {
     return 0;
 }
 
-// Move the file position (gMCFilePosition) to nOffset, from the start or from where it is. An nOffset
-// above 0x76000, or below 0 from the start, gives MC_ERR_BADDATA and puts the position back at the
-// start. nFile is not used.
-s32 MC_SeekFile(s32 nFile, s32 nOffset, u8 bFromStart) {
-    if (bFromStart) {
-        if (nOffset < 0) {
+// Moves the file position to iOffset, counted from the start or from where it is. An offset above
+// MC_MAX_FILE_POSITION, or below 0 from the start, gives MC_ERR_BADDATA and puts the position at the
+// start. fd is not used.
+s32 MC_SeekFile(s32 fd, s32 iOffset, u8 bSeekFromStart) {
+    if (bSeekFromStart) {
+        if (iOffset < 0) {
             gMCFilePosition = 0;
             return MC_ERR_BADDATA;
         }
-        if (nOffset > 0x76000) {
+        if (iOffset > MC_MAX_FILE_POSITION) {
             gMCFilePosition = 0;
             return MC_ERR_BADDATA;
         }
-    } else if (nOffset > 0x76000) {
+    } else if (iOffset > MC_MAX_FILE_POSITION) {
         gMCFilePosition = 0;
         return MC_ERR_BADDATA;
     }
-    gMCFilePosition = bFromStart ? nOffset : gMCFilePosition + nOffset;
-    gbMCUnreadSeekFromStart = bFromStart;
+    gMCFilePosition = bSeekFromStart ? iOffset : gMCFilePosition + iOffset;
+    gbMCUnreadSeekFromStart = bSeekFromStart;
     return 0;
 }
 
-// Nothing to flush on the GameCube (SFIO_vFlushCallback): always 0.
-s32 MC_FlushFile(void) {
+// Nothing to do on the GameCube: always 0.
+s32 MC_FlushFile(s32 fd) {
     return 0;
 }
 
-// Does nothing on the GameCube (SFIO_vSetAttrCallback): always 0.
-s32 MC_SetAttributesOnFile(void) {
+// Nothing is done with the attributes on the GameCube: always 0.
+s32 MC_SetAttributesOnFile(s32 fd, u32 attrFlags) {
     return 0;
 }
 
-// The card's free space in bytes.
-s32 MC_GetFreeSpace(s32 nPort, s32 nSlot, s32* pnFreeBytes) {
+// The card's free space, in bytes, into iSpaceInBytes. Always 0, as CARDFreeBlocks' result is dropped.
+// slot is not used.
+s32 MC_GetFreeSpace(s32 port, s32 slot, s32* iSpaceInBytes) {
     s32 nFreeFiles = 0;
-    CARDFreeBlocks(nPort, pnFreeBytes, &nFreeFiles);
+    CARDFreeBlocks(port, iSpaceInBytes, &nFreeFiles);
     return 0;
 }
 
-// The card's free directory entries (CARDFreeBlocks' file count) into pnFreeFiles; the result is
-// always 0. pName is not used.
-s32 MC_GetNumFreeEntries(s32 nPort, s32 nSlot, const char* pName, s32* pnFreeFiles) {
+// The card's free directory entries into iNumEntries. Always 0, as CARDFreeBlocks' result is dropped. slot
+// and pPath are not used.
+s32 MC_GetNumFreeEntries(s32 port, s32 slot, const char* pPath, s32* iNumEntries) {
     s32 nFreeBytes = 0;
-    CARDFreeBlocks(nPort, &nFreeBytes, pnFreeFiles);
+    CARDFreeBlocks(port, &nFreeBytes, iNumEntries);
     return 0;
 }
 
-// Open the file MC_FindFiles or MC_CreateDirectory noted last (gMCCurrentFile) and start at its
-// beginning. pName "EASB" also hands it to the EA Sports Bio's code (EASB_SetFileHandle). uFlags is not used.
-s32 MC_OpenFile(s32 nPort, s32 nSlot, const char* pName, u32 uFlags, s32* pnFile) {
+// Opens the file MC_FindFiles found last or MC_CreateDirectory made (gMCCurrentFile), its number into fd,
+// and puts the file position at its start. pFilename only tells whether it is the EA Sports Bio's, whose
+// library is then given the number too. slot and flags are not used.
+s32 MC_OpenFile(s32 port, s32 slot, const char* pFilename, u32 flags, s32* fd) {
     CARDFileInfo file;
     s32 nResult;
     gMCFilePosition = 0;
     if (gMCCurrentFile == -1) return MC_ERR_NOFILE;
-    nResult = CARDFastOpen(nPort, gMCCurrentFile, &file);
+    nResult = CARDFastOpen(port, gMCCurrentFile, &file);
     if (nResult != 0) return nResult;
     memcpy(&gMCOpenFiles[file.fileNo], &file, sizeof(CARDFileInfo));
-    *pnFile = file.fileNo;
-    if (strcmp(EASB_FILE_NAME, pName) == 0) {
+    *fd = file.fileNo;
+    if (strcmp(EASB_FILE_NAME, pFilename) == 0) {
         EASB_SetFileHandle(file.fileNo);
         gMCEASBFile = file.fileNo;
     }
     return 0;
 }
 
-// Close open file nFile.
-s32 MC_CloseFile(s32 nFile) {
+// Closes open file fd. MC_ERR_NOFILE when none was found or made since the last close.
+s32 MC_CloseFile(s32 fd) {
     if (gMCCurrentFile == -1) return MC_ERR_NOFILE;
-    CARDClose(&gMCOpenFiles[nFile]);
+    CARDClose(&gMCOpenFiles[fd]);
     gMCCurrentFile = -1;
     return 0;
 }
 
-// MC_FindFiles's qsort order. It reads the time stamps through the addresses of its two parameters,
-// not through the entries they point to, so the order does not follow the entries' times.
-static s32 fn_8009F4D8(const void* pA, const void* pB) {
-    u32 uTimeA = ((const CARDStat*)&pA)->time;
-    u32 uTimeB = ((const CARDStat*)&pB)->time;
+// MC_FindFiles's qsort order. It reads the time stamps through the addresses of its two parameters, not
+// through the entries they point to, so the order does not follow the entries' times.
+static s32 MC_CompareFoundFilesCallback(const void* pFileA, const void* pFileB) {
+    u32 uTimeA = ((const CARDStat*)&pFileA)->time;
+    u32 uTimeB = ((const CARDStat*)&pFileB)->time;
     if (uTimeA > uTimeB) return -1;
     return uTimeA < uTimeB;
 }
 
-// Create pName with nLen bytes (only the EA Sports Bio's "EASB"), share it with EA's other games and
-// note it as the file to open (gMCCurrentFile). An I/O error marks the card damaged.
-s32 MC_CreateDirectory(s32 nPort, s32 nSlot, const char* pName, s32 nLen) {
+// Creates the EA Sports Bio's file, size bytes long, lets EA's other games use it, and makes it the file
+// MC_OpenFile opens. An I/O error is noted in gbMCCardIOError. Any other directory needs nothing on the
+// GameCube: 0.
+s32 MC_CreateDirectory(s32 port, s32 slot, const char* directory, s32 size) {
     CARDFileInfo file;
     u8 uAttr;
     s32 nResult;
-    if (strcmp(EASB_FILE_NAME, pName) == 0) {
-        nResult = MC_CardCreate(nPort, nSlot, pName, nLen, &file);
-        CARDGetAttributes(nPort, file.fileNo, &uAttr);
+    if (strcmp(EASB_FILE_NAME, directory) == 0) {
+        nResult = MC_CardCreate(port, slot, directory, size, &file);
+        CARDGetAttributes(port, file.fileNo, &uAttr);
         uAttr |= CARD_ATTR_COMPANY;
-        CARDSetAttributes(nPort, file.fileNo, uAttr);
+        CARDSetAttributes(port, file.fileNo, uAttr);
         gMCCurrentFile = file.fileNo;
         if (nResult == MC_ERR_IOERROR) {
-            gbMCCardIOError[nPort] = 1;
+            gbMCCardIOError[port] = 1;
         }
         return nResult;
     }
     return 0;
 }
 
-// Delete the save file, when pName is its name or the save directory's. No file is not an error.
-s32 MC_DeleteDirectory(s32 nPort, s32 nSlot, const char* pName) {
-    s32 nResult = MC_CheckCardReady(nPort, nSlot);
+// Deletes the save file when directory is its name or the save's directory. 0 also when there was no such
+// file.
+s32 MC_DeleteDirectory(s32 port, s32 slot, const char* directory) {
+    s32 nResult = MC_CheckCardReady(port, slot);
     if (nResult != 0) return nResult;
-    if (strcmp(MC_FILE_NAME, pName) == 0 || strcmp(MC_DIR_NAME, pName) == 0) {
-        nResult = MC_DeleteFile(nPort, nSlot, MC_FILE_NAME);
+    if (strcmp(MC_FILE_NAME, directory) == 0 || strcmp(MC_DIR_NAME, directory) == 0) {
+        nResult = MC_DeleteFile(port, slot, MC_FILE_NAME);
     }
     if (nResult != 0 && nResult != MC_ERR_NOFILE) return nResult;
     return 0;
 }
 
-s32 MC_TW2003SaveGameExists_Gc(s32 nPort, s32 nSlot) {
+// 0 when a file on the card is a save of Tiger Woods PGA Tour 2003, by its name, else MC_ERR_NOFILE. slot
+// is not used.
+s32 MC_TW2003SaveGameExists_Gc(s32 port, s32 slot) {
     CARDStat stat;
-    int nChan = nPort;
+    int nChan = port;
     int i;
     for (i = 0; i < CARD_MAX_FILE; i++) {
         if (CARDGetStatus(nChan, i, &stat) == CARD_RESULT_READY &&
-            strstr(stat.fileName, "BASLUS-20572") != NULL) {
+            strstr(stat.fileName, MC_TW2003_FILE_NAME) != NULL) {
             return 0;
         }
     }
     return MC_ERR_NOFILE;
 }
 
-// Whether the card in this port had an I/O error.
-s32 fn_8009F728(int nPort) {
-    return gbMCCardIOError[nPort];
+// Whether an I/O error is noted for the card in port.
+s32 MC_GetCardIOError(int port) {
+    return gbMCCardIOError[port];
 }
 
-// 0 when the card can be used for files (present, formatted and mounted), read from the flags
-// already noted without asking the card; else MC_ERR_NOTPRESENT, MC_ERR_UNFORMATTED or
-// MC_ERR_NOTMOUNTED.
-s32 MC_CheckCardReady(s32 nPort, s32 nSlot) {
-    u32 uFlags = gMCCards[nPort][nSlot].uFlags;
+// 0 when the card is there, formatted and mounted, else which of the three is missing (MC_ERR_NOTPRESENT,
+// MC_ERR_UNFORMATTED, MC_ERR_NOTMOUNTED). Goes by the flags already noted, without asking the card.
+s32 MC_CheckCardReady(s32 port, s32 slot) {
+    u32 uFlags = gMCCards[port][slot].uFlags;
     if (!(uFlags & MC_CARD_PRESENT)) return MC_ERR_NOTPRESENT;
     if (!(uFlags & MC_CARD_FORMATTED)) return MC_ERR_UNFORMATTED;
     if (!(uFlags & MC_CARD_MOUNTED)) return MC_ERR_NOTMOUNTED;

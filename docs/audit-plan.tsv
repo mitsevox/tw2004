@@ -235,7 +235,7 @@ order	area	file	task	scope	state
 233	Save data	MC.c	chunk 2/2	MC_ReplaceUser .. MC_LastSavedUserFileIndex	done
 234	Save data	MC.c	whole-file review	the whole file	done
 235	Save data	MC_Gc.c	chunk 1/2	MC_RecordOperationStart .. MC_CardSetStatus	open
-236	Save data	MC_Gc.c	chunk 2/2	fn_8009E47C .. MC_CheckCardReady	open
+236	Save data	MC_Gc.c	chunk 2/2	MC_SetIconAndBanner .. MC_CheckCardReady	open
 237	Save data	MC_Gc.c	whole-file review	the whole file	open
 238	Save data	EASportsBio.c	pass	the whole file	done
 239	Save data	Common/SharedFileIO/SharedFileIO.c	chunk 1/2	SFIOGetFirstDevice .. SFIOGetStorageMediaInfo	open
