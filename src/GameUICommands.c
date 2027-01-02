@@ -2467,9 +2467,9 @@ static void GM_vIGMessage195_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Command 169: a long-drive contest number of player pArgs[0] (modes 22 and 26 keep them), picked
 // by pArgs[1]: 0 drives taken (nDrivesTaken), 1 the average length of the drives that count
-// (nAverageDrive), 2 nBestDrive, 3..6 how many drives of kinds 1, 3, 4 and 5 (nBonusDrives,
-// nSandDrives, nSurfacePenaltyDrives, nPenaltyDrives), 7 the points (nDriveScore), 8 the number of
-// players. Any other pArgs[1] leaves the result alone.
+// (nAverageDrive), 2 nBestDrive, 3..6 how many drives ended on the bonus fairway, in sand, in water or
+// with a penalty (nBonusDrives, nSandDrives, nWaterDrives, nPenaltyDrives), 7 the points (nDriveScore),
+// 8 the number of players. Any other pArgs[1] leaves the result alone.
 static void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
     Player* pPlayer = &gPlayers[pArgs[0].i];
 
@@ -2490,7 +2490,7 @@ static void IG_vGetLongDriveStat(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = pPlayer->nSandDrives;
         return;
     case 5:
-        pResult->i = pPlayer->nSurfacePenaltyDrives;
+        pResult->i = pPlayer->nWaterDrives;
         return;
     case 6:
         pResult->i = pPlayer->nPenaltyDrives;

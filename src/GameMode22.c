@@ -20,6 +20,7 @@
 #include "game/modes/ladder.h"
 #include "game/modes/rte.h"
 #include "game/modes/mode22.h"
+#include "game/modes/mode26.h"
 
 static void GameMode22_Shutdown(void);
 static void GameMode22_Unused1F0(void);
@@ -512,11 +513,11 @@ static s32 GameMode22_GetLieGroup(int nLie) {
 // set kind 5, -100; else by GameMode22_GetLieGroup: the tee or the rough kind 2, 0 points; the
 // fairway, green or cup kind 0, the length; sand kind 3, -50. Kinds 0 and 1 are fair drives:
 // counted (nFairDrives), their total (nFairDriveTotal) and average (nAverageDrive) kept, and 400 or
-// more earns 100 more; each kind has its own count (nFairwayDrives, nBonusDrives, nRoughDrives,
-// nSandDrives, nSurfacePenaltyDrives, nPenaltyDrives). In variant 1 a drive scores only what it
+// more earns 100 more; each kind has its own count (nUnreadFairwayDrives, nBonusDrives, nUnreadRoughDrives,
+// nSandDrives, nWaterDrives, nPenaltyDrives). In variant 1 a drive scores only what it
 // adds to the player's best fair drive. The score (nDriveScore) never drops below 0 and goes to the
 // scoreboard (message 0x42); sounds the first time it reaches 400, 800 and 1200. The player's
-// longest fair drive (nBestDrive) and where it lay (vBestDrivePos) are kept, with message 0x4C when
+// longest fair drive (nBestDrive) and where it lay (vUnreadBestDrivePos) are kept, with message 0x4C when
 // it beats the other player's. Then GameMode22_DecideWinner: a winner gets his commentary line,
 // otherwise one line is picked at random from those the drive earned (a new longest drive, a long
 // one, a bad one).
@@ -584,12 +585,12 @@ static void GameMode22_ScoreShot(int nPlayer) {
         break;
     case 0:
         nPoints = nLength;
-        gPlayers[nPlayer].nFairwayDrives++;
+        gPlayers[nPlayer].nUnreadFairwayDrives++;
         break;
     case 2:
         ADD_MSG(0x1C);
         nPoints = 0;
-        gPlayers[nPlayer].nRoughDrives++;
+        gPlayers[nPlayer].nUnreadRoughDrives++;
         break;
     case 3:
         ADD_MSG(0x1D);
@@ -604,7 +605,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
         }
         ADD_MSG(0x1E);
         nPoints = -100;
-        gPlayers[nPlayer].nSurfacePenaltyDrives++;
+        gPlayers[nPlayer].nWaterDrives++;
         break;
     case 5:
         ADD_MSG(0x1B);
@@ -685,7 +686,7 @@ static void GameMode22_ScoreShot(int nPlayer) {
     // The player's longest counted shot, and where the ball lay.
     if (bCounts && nLength > pPlayer->nBestDrive) {
         pPlayer->nBestDrive = nLength;
-        LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vBestDrivePos);
+        LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vUnreadBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(0x4C, nLength, nPlayer);
             Gaud_LongDriveUi_Play(0, 0, 0, 0, 0);
@@ -729,7 +730,7 @@ static void GameMode22_RestartHole(void) {
 }
 
 // Every player's contest values cleared: drives, fair drives, longest drive, score (nDriveScore),
-// average, total and the counts per kind (0xEA0..0xEDC; vBestDrivePos stays), each score sent to
+// average, total and the counts per kind (0xEA0..0xEDC; vUnreadBestDrivePos stays), each score sent to
 // the scoreboard (message 0x42); no current player (PLAYER_NONE); then GameMode22_AfterClearStats
 // (empty).
 static void GameMode22_ClearPlayerStats(void) {
@@ -742,11 +743,11 @@ static void GameMode22_ClearPlayerStats(void) {
         PLAYER(i)->nDriveScore = 0;
         PLAYER(i)->nAverageDrive = 0;
         PLAYER(i)->nFairDriveTotal = 0;
-        PLAYER(i)->nFairwayDrives = 0;
+        PLAYER(i)->nUnreadFairwayDrives = 0;
         PLAYER(i)->nBonusDrives = 0;
-        PLAYER(i)->nRoughDrives = 0;
+        PLAYER(i)->nUnreadRoughDrives = 0;
         PLAYER(i)->nSandDrives = 0;
-        PLAYER(i)->nSurfacePenaltyDrives = 0;
+        PLAYER(i)->nWaterDrives = 0;
         PLAYER(i)->nPenaltyDrives = 0;
         GUI_UpdateLongDriveScore(i, PLAYER(i)->nDriveScore, 0, 0, 0, 0, 0, 0.0f);
     }
