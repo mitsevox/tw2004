@@ -199,7 +199,7 @@ UISError.c	done	e67d408c	claude-review
 UISEvent.c	done	080ca7dc	claude-review
 UISStack.c	open		
 UISUtils.c	done	32c118ad	claude-review
-UIStudio.c	open		
+UIStudio.c	done	b598141ae	claude-review
 UKernel.c	done	a1798184	claude-review
 UMatFlt.c	done	db5f2ece	claude-review
 UMath.c	done	db5f2ece	claude-review
