@@ -191,8 +191,8 @@ void SKN_DrawCharacter(Character* pChar, u32 uFlags) {
 }
 
 // The course whose lighting entry SKN_DrawCharacter lights a character with: the
-// current course, except on course 7 (the target games), where the hole (from 0) picks: 0 itself,
-// 1-7 courses 22, 23, 13, 9, 16, 20 and 8, 15-17 course 24, any other 13.
+// current course, except on COURSE_SKILLZ (the target games), where the hole picks it: another
+// course's, or an entry no course uses (22 to 24).
 static int SKN_GetLightCourse(void) {
     int nCourse;
 
@@ -206,21 +206,21 @@ static int SKN_GetLightCourse(void) {
         case 2:
             return 23;
         case 3:
-            return 13;
+            return COURSE_SCOTTSDALE;
         case 4:
-            return 9;
+            return COURSE_THE_PREDATOR;
         case 5:
-            return 16;
+            return COURSE_SAHALEE;
         case 6:
-            return 20;
+            return COURSE_PINEHURST;
         case 7:
-            return 8;
+            return COURSE_BAY_HILL;
         case 15:
         case 16:
         case 17:
             return 24;
         default:
-            return 13;
+            return COURSE_SCOTTSDALE;
         }
     }
     return nCourse;

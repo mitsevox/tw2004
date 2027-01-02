@@ -601,9 +601,9 @@ static void GM_vGetPlayerHolePoints(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Message 4: the round's course (Game_GetCourse); -1 when any of gpGame->bRandom18, bDream18 or
-// nRegionalRound is set, -2 for a custom course (bCustomRound).
+// nCompilation is set, -2 for a custom course (bCustomRound).
 static void GM_vGetCourseIndex(MsgArg* pArgs, MsgArg* pResult) {
-    if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nRegionalRound != 0) {
+    if (gpGame->bRandom18 != 0 || gpGame->bDream18 != 0 || gpGame->nCompilation != 0) {
         pResult->i = -1;
         return;
     }
@@ -2249,8 +2249,8 @@ static void GM_vIG_MCGetCardErrors(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // The name of the round's course into pArgs[1] (command 144): a custom round's saved name, "Random
-// 18", "Dream 18" or a regional round's region, else the course's name, with "Sherwood CC" for
-// course 7 (the skills course) and for hole indexes 15 and up. In the demo set-up
+// 18", "Dream 18" or a compilation course's region, else the course's name, with "Sherwood CC" for
+// COURSE_SKILLZ and for hole indexes 15 and up. In the demo set-up
 // (SESSION_DEMO_SETUP) a custom round shows the course's name instead.
 static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     if ((gSession.uFlags & SESSION_DEMO_SETUP) && gpGame->bCustomRound != 0) {
@@ -2263,7 +2263,7 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
     }
     if (gpGame->bCustomRound != 0) {
         strcpy(((MsgString*)pArgs[1].p)->pStr,
-               gpSaveData[gpGame->nSaveSlot].aSavedRound[gpGame->nSaveCourse].szName);
+               gpSaveData[gpGame->nSaveSlot].aSavedRound[gpGame->nCustomRound].szName);
         return;
     }
     if (gpGame->bRandom18 != 0) {
@@ -2274,25 +2274,24 @@ static void GM_vGetCourseHoleName(MsgArg* pArgs, MsgArg* pResult) {
         strcpy(((MsgString*)pArgs[1].p)->pStr, "Dream 18");
         return;
     }
-    if (gpGame->nRegionalRound != 0) {
-        // the regions follow the courses: region 1 is 24
-        switch (gpGame->nRegionalRound + 23) {
-        case 24:
+    if (gpGame->nCompilation != 0) {
+        switch (gpGame->nCompilation + (COURSE_COMPILATION_1 - COMPILATION_1)) {
+        case COURSE_COMPILATION_1:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US Northwest");
             return;
-        case 25:
+        case COURSE_COMPILATION_2:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US Southwest");
             return;
-        case 26:
+        case COURSE_COMPILATION_3:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "US East");
             return;
-        case 27:
+        case COURSE_COMPILATION_4:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Europe");
             return;
-        case 28:
+        case COURSE_COMPILATION_5:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "Pacific");
             return;
-        case 29:
+        case COURSE_COMPILATION_6:
             strcpy(((MsgString*)pArgs[1].p)->pStr, "S. Hemisphere");
             return;
         default:

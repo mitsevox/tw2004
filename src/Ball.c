@@ -1185,7 +1185,7 @@ static void Physics_BallRollingandSlipping(Ball* pBall, f32 fTicks) {
 //   comes straight back.
 // - In the frame of that normal: restitution is the surface's restitution (0.5..1 counts as 0.5);
 //   on surfaces with a negative one (parts of trees) a real ball's value is randomised by
-//   +-0.75 x (1 + it), pushed down by 0.005 x LUCK - the "kinder" deflection - and course 9
+//   +-0.75 x (1 + it), pushed down by 0.005 x LUCK - the "kinder" deflection - and The Predator
 //   halves it first. Fast balls on short grass bounce less (x 1 - 1.2 x (speed - 8.8) / terminalVy),
 //   short grass and rough lose a bit more when slow, and rain deadens the bounce.
 // - Friction at the contact point (grip x 0.3, x rain) takes sliding speed and turns
@@ -1339,7 +1339,7 @@ static f32 Physics_HandleCollision(Ball* pBall, f32* pNormal, TGD_MaterialInfo* 
             if (fK < -1.0f) {
                 fK = -1.0f;
             }
-            if (Game_GetCourse() == 9) {
+            if (Game_GetCourse() == COURSE_THE_PREDATOR) {
                 fRest -= 0.5f * (1.0f + fRest);
             }
             fRest = (0.75f * (1.0f + fRest)) * fK + fRest;

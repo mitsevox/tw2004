@@ -5,7 +5,7 @@
 // against the clock: a hole scores its seconds (Player.timetaken) plus 3 a stroke, and a full round
 // under the course's limits wins a prize (SpeedGolf_GetWinner). Mode 6 (GameMode6.c) is two players
 // at match play: the first to hole out wins the hole (SpeedGolfMatch_*). Mode 7 (GameMode7.c) is
-// two players who start with 3000 points each and trade points on 42 events (SpeedGolfPoints_*,
+// two players who start with PLAYER_SG_START_POINTS each and trade points on 42 events (SpeedGolfPoints_*,
 // SpeedGolf_TradeEventPoints): one who holes out drains the other's points and plays the hole again
 // from the tee until the other finishes, and one whose points run out loses.
 
@@ -1551,9 +1551,9 @@ static void SpeedGolf_UpdatePlayers(void) {
 // (gSpeedGolfFirstHoleTips to gSpeedGolfSecondHoleTip); a wait of nSGTimer 134 frames, the run flag,
 // arrow, tip and prompt off, the points shown. In mode 7 (nSGFlags bit 25, a 239-frame wait),
 // unless this is the round's first hole, the selected holes are each scored by who gained more
-// points on it (1 won, 0 halved, 2 lost; 3000 before the first): a run of wins up to this hole is
-// event 33 (three) or 34 (more), one win after three or more losses event 35, each adding 119
-// frames to the wait.
+// points on it (1 won, 0 halved, 2 lost; PLAYER_SG_START_POINTS before the first): a run of wins up to
+// this hole is event 33 (three) or 34 (more), one win after three or more losses event 35, each adding
+// 119 frames to the wait.
 static void SpeedGolf_HoleOverInit(int nPlayer) {
     int aResult[18];
     int nHole;
@@ -1585,8 +1585,8 @@ static void SpeedGolf_HoleOverInit(int nPlayer) {
         if (nHole != SpeedGolf_GetFirstSelectedHole()) {
             for (h = SpeedGolf_GetFirstSelectedHole(); h != -1; h = SpeedGolf_GetNextSelectedHole(h)) {
                 if (h == SpeedGolf_GetFirstSelectedHole()) {
-                    nMine = gPlayers[nPlayer].nSGHoleScore[h] - 3000;
-                    nTheirs = gPlayers[nOther].nSGHoleScore[h] - 3000;
+                    nMine = gPlayers[nPlayer].nSGHoleScore[h] - PLAYER_SG_START_POINTS;
+                    nTheirs = gPlayers[nOther].nSGHoleScore[h] - PLAYER_SG_START_POINTS;
                 } else if (h == nHole) {
                     nMine = gPlayers[nPlayer].nSGPoints
                             - gPlayers[nPlayer].nSGHoleScore[SpeedGolf_GetPrevSelectedHole(h)];
@@ -1693,9 +1693,9 @@ s32 SpeedGolf_IsRunning(int nPlayer) {
 
 // A hole's score for the scorecard (the UI's command). Mode 8:
 // nSGHoleScore (seconds plus 3 a stroke), *pWon 0. Otherwise the points after the hole
-// (nSGHoleScore), with *pWon 1 when the player gained points on it (3000 before the first selected
-// hole); the current hole counts from nSGPoints once both have finished it, and before that returns
-// nSGHoleScore as it stands with *pWon 0. A hole not selected: 0.
+// (nSGHoleScore), with *pWon 1 when the player gained points on it (PLAYER_SG_START_POINTS before the
+// first selected hole); the current hole counts from nSGPoints once both have finished it, and before
+// that returns nSGHoleScore as it stands with *pWon 0. A hole not selected: 0.
 s32 SpeedGolf_GetHoleScore(int nPlayer, int nHole, s32* pWon) {
     int nCur = GM_GetCurrentHoleIndex();
     int nGain;
@@ -1707,9 +1707,9 @@ s32 SpeedGolf_GetHoleScore(int nPlayer, int nHole, s32* pWon) {
     } else if (gpGame->bHoleSelected[nHole]) {
         if (nHole == SpeedGolf_GetFirstSelectedHole()) {
             if (nCur == nHole) {
-                nGain = gPlayers[nPlayer].nSGPoints - 3000;
+                nGain = gPlayers[nPlayer].nSGPoints - PLAYER_SG_START_POINTS;
             } else {
-                nGain = gPlayers[nPlayer].nSGHoleScore[nHole] - 3000;
+                nGain = gPlayers[nPlayer].nSGHoleScore[nHole] - PLAYER_SG_START_POINTS;
             }
         } else if (nHole == nCur) {
             nGain = gPlayers[nPlayer].nSGPoints
@@ -1812,8 +1812,8 @@ static inline s32 SG_Score(s32 nSeconds, s32 nStrokes) {
 // (GM_Earnings_AwardMoney and money.specialsMoneyThisCourse). Only for a full round (else -1 and
 // *pMoney 0). Mode 8: player 0's total of time plus 3 a stroke over the selected holes before the
 // current one and the current one, under the course's limits (SpeedGolf_GetPrizeScores), wins 5000,
-// 2500 or 1000. Two players: whoever is ahead of 3000 points (by player 0's points) takes the margin,
-// 4500 from 3000 up. Returns the winner (-1 for none) and the money in *pMoney.
+// 2500 or 1000. Two players: whoever is ahead of PLAYER_SG_START_POINTS (by player 0's points) takes
+// the margin, 4500 once the other has none left. Returns the winner (-1 for none) and the money in *pMoney.
 s32 SpeedGolf_GetWinner(s32* pMoney) {
     s32 nLimit1000;
     s32 nLimit2500;
@@ -1853,7 +1853,7 @@ s32 SpeedGolf_GetWinner(s32* pMoney) {
             gPlayers[nWinner].money.specialsMoneyThisCourse += n;
         }
     } else {
-        n = gPlayers[0].nSGPoints - 3000;
+        n = gPlayers[0].nSGPoints - PLAYER_SG_START_POINTS;
         if (n > 0) {
             nWinner = 0;
         } else if (n < 0) {
@@ -1864,7 +1864,7 @@ s32 SpeedGolf_GetWinner(s32* pMoney) {
             nWinner = -1;
         }
         if (nWinner != -1) {
-            if (n >= 3000) {
+            if (n >= PLAYER_SG_START_POINTS) {
                 n = 4500;
             }
             GM_Earnings_AwardMoney(nWinner, n, NULL);

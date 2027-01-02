@@ -189,7 +189,7 @@ static void PlayNow_LoadPLYsFromStream(TStreamData* pObject) {
 // (gPlayNowSavedOptionC, gPlayNowSavedWind), the new-game data cleared, player 0's active profile
 // gets bChanged set, and the challenge's game mode is set (GM_SetModeType fills that mode's
 // callbacks); the challenge now counts as running. Then its course, hole set and hole (1-based; a
-// one-hole challenge selects it alone; not set for the par-5/4/3 and type-7 hole sets), the holes
+// one-hole challenge selects it alone; not set for the par-5/4/3 and GM_HOLES_ALL_ALT hole sets), the holes
 // before it deselected, its tee set for everyone, its pin set (nPins - 1; nPins 0 gives nPinSet -1
 // and pin set 0), and player 0 plus up to three CPU opponents (one playing player 0's golfer in the
 // same look gets the next of four looks). The holes before the challenge hole get player 0's scores
@@ -225,11 +225,13 @@ void PlayNow_StartChallenge(void) {
     gPlayNowChallengeRunning = 1;
     GM_SetCurrentCourse(gChallengeList[gCurChallenge].nCourse);
     GM_SelectHoleSet(gChallengeList[gCurChallenge].nType);
-    if (gChallengeList[gCurChallenge].nType == 0) {
+    if (gChallengeList[gCurChallenge].nType == GM_HOLES_NONE) {
         GM_SelectSingleHole(gChallengeList[gCurChallenge].nHole - 1);
     }
-    if (gChallengeList[gCurChallenge].nType != 4 && gChallengeList[gCurChallenge].nType != 5 &&
-        gChallengeList[gCurChallenge].nType != 6 && gChallengeList[gCurChallenge].nType != 7) {
+    if (gChallengeList[gCurChallenge].nType != GM_HOLES_PAR5S &&
+        gChallengeList[gCurChallenge].nType != GM_HOLES_PAR4S &&
+        gChallengeList[gCurChallenge].nType != GM_HOLES_PAR3S &&
+        gChallengeList[gCurChallenge].nType != GM_HOLES_ALL_ALT) {
         GM_SetCurrentHole(gChallengeList[gCurChallenge].nHole - 1);
     }
     for (h = 0; h < gChallengeList[gCurChallenge].nHole - 1; h++) {
@@ -298,7 +300,7 @@ void PlayNow_StartChallenge(void) {
         }
         break;
     case 1:
-        if (gChallengeList[gCurChallenge].nType == 0) {
+        if (gChallengeList[gCurChallenge].nType == GM_HOLES_NONE) {
             for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
                 gPlayers[0].strokes[h] = 0;
             }
@@ -330,7 +332,7 @@ void PlayNow_StartChallenge(void) {
         }
         break;
     case 2:
-        if (gChallengeList[gCurChallenge].nType == 0) {
+        if (gChallengeList[gCurChallenge].nType == GM_HOLES_NONE) {
             for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
                 gPlayers[0].strokes[h] = 0;
             }
@@ -492,7 +494,7 @@ static void PlayNow_HoleStart(void) {
 
 // Mode 5's game-over test (pfnGameFinished; bCheck 1 only asks). Never over while a restart is
 // pending. When the played mode says its game is over, the round's selected holes are added to the
-// group totals (strokes, par, hole count, time timetaken), the hole set goes back to 0, and if a later
+// group totals (strokes, par, hole count, time timetaken), the hole set goes back to none, and if a later
 // challenge in the list has the same group, the game is not over: with bCheck that is all,
 // otherwise that challenge becomes current and starts (in a real-time event as mode 24 through
 // GameModeDriverRTE_StartNextChallenge, else as mode 5 through PlayNow_StartChallenge) and bNextHoleSet is
@@ -515,7 +517,7 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
             }
         }
         gPlayNowGroupStrokes += nStrokes;
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(GM_HOLES_NONE);
         for (i = gCurChallenge + 1; i < gNumChallenges; i++) {
             if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
                 if (bCheck) {
@@ -1138,7 +1140,7 @@ char* PlayNow_GetGroupDescription(int nGroup) {
 // The holes left in the challenge group: the selected holes after the current one, plus, when the
 // group has more than one challenge, the holes of each challenge after the current one (from the
 // current one itself once PlayNow_HoleFinished says the hole is over) by nType: one, 18, a nine, or
-// the par 5s, 4s or 3s of its course (type 7 none). 0 while the end-of-round screen is up
+// the par 5s, 4s or 3s of its course (GM_HOLES_ALL_ALT none). 0 while the end-of-round screen is up
 // (GUI_IsEndGameUiShowing).
 int PlayNow_GetHolesLeft(void) {
     int h;
@@ -1154,40 +1156,40 @@ int PlayNow_GetHolesLeft(void) {
         for (i = gCurChallenge + i; i < gNumChallenges; i++) {
             if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
                 switch (gChallengeList[i].nType) {
-                case 0:
+                case GM_HOLES_NONE:
                     n += 1;
                     break;
-                case 1:
+                case GM_HOLES_ALL:
                     n += 18;
                     break;
-                case 2:
+                case GM_HOLES_FRONT_NINE:
                     n += 9;
                     break;
-                case 3:
+                case GM_HOLES_BACK_NINE:
                     n += 9;
                     break;
-                case 4:
+                case GM_HOLES_PAR5S:
                     for (h = 0; h < 18; h++) {
                         if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 5) {
                             n++;
                         }
                     }
                     break;
-                case 5:
+                case GM_HOLES_PAR4S:
                     for (h = 0; h < 18; h++) {
                         if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 4) {
                             n++;
                         }
                     }
                     break;
-                case 6:
+                case GM_HOLES_PAR3S:
                     for (h = 0; h < 18; h++) {
                         if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 3) {
                             n++;
                         }
                     }
                     break;
-                case 7:
+                case GM_HOLES_ALL_ALT:
                     break;
                 }
             }

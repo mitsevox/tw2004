@@ -192,7 +192,7 @@ void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney
 
     if (nPlayer >= NUM_PLAYER_SLOTS || nPlayer == PHANTOM_SLOT) return;
     if (PLR_IsAIPlayer(nPlayer)) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (nProfile >= NUM_PLAYER_SLOTS || nProfile == PHANTOM_SLOT) return;
     if (gpSaveData[nProfile].bActive != 1) return;
@@ -221,7 +221,7 @@ void GM_Earnings_AwardMoney(int nPlayer, int nMoney, CourseMoneyTracking* pMoney
 int GM_Earnings_GetStrokeWinnings(int nWinner, int nLoser, int nMargin, int* pPrize) {
     int nRating;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     if (PLR_IsAIPlayer(nWinner) || !PLR_IsAIPlayer(nLoser)) return 0;
     nRating = GM_Earnings_RateGolfer(nLoser);
     if (nMargin > 5) {
@@ -247,7 +247,7 @@ int GM_Earnings_GetStrokeWinningsTeam(int nWinner, int nLoser, int nMargin, int*
     int nBase2;
     int nTotal;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     if (PLR_IsAITeam(nWinner) || !PLR_IsAITeam(nLoser)) return 0;
     if (nLoser == 0) {
         nFirst = 0;
@@ -280,7 +280,7 @@ int GM_Earnings_GetLadderWinnings(int nWinner, int nLoser, int nMargin, s32* pPr
     int nEvent;
     int nMoney;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nEvent = GameMode4_GetCurrentEvent();
     if (nMargin > 5) {
         nMargin = 5;
@@ -304,7 +304,7 @@ void GM_Earnings_AwardDoubleMoney(int nPlayer, int nMoney) {
     CourseMoneyTracking money;
     s32 nPaid;
 
-    if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
+    if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
         nPaid = nMoney * 2;
         Mem_set(&money, 0, sizeof(money));
         money.totalMoneyThisCourse = nPaid;
@@ -442,7 +442,7 @@ void GM_Earnings_PayShotGoals(int nPlayer) {
     int nKind;
 
     if (GM_GetModeType() == GM_Replay_mode) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     gpGame->pfnCheckShotAwards(nPlayer);
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
@@ -501,7 +501,7 @@ void GM_Earnings_PayHoledGoals(int nPlayer) {
     int i;
 
     if (GM_GetModeType() == GM_Replay_mode) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
     if (PLR_IsAIPlayer(nPlayer)) return;
@@ -579,7 +579,7 @@ void GM_Earnings_PayRoundGoals(int nPlayer, u8 bRoundOver) {
 
     nLevel = 0;
     if (GM_IsSpeedGolfMode()) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return;
     if (PLR_IsAIPlayer(nPlayer)) return;
@@ -695,7 +695,7 @@ void GM_Earnings_CheckShotGoals(int nPlayer, Ball* pBall, u8 bPreview) {
     if (PLR_IsAIPlayer(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (Lessons_IsRunning()) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     if (pBall != NULL) {
         Mem_cpy(&saved, &gPlayers[nPlayer].ball, sizeof(Ball));
@@ -869,7 +869,7 @@ void GM_Earnings_CheckPuttGoals(int nPlayer, u8 bPreview) {
     if (PLR_IsAIPlayer(nPlayer)) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
     if (PlayNow_IsChallengeRunning() && !GameMode4_IsEventRunning()) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         gPlayers[nPlayer].strokes[i] = 999;
@@ -1047,7 +1047,7 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
     gNumAwards = 0;
     if (gSession.uFlags & SESSION_DEMO_SETUP) return;
     if (!GM_Earnings_AwardShotBonusToUser(nPlayer)) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
 
     for (i = GM_GetCurrentHoleIndex() + 1; i < 18; i++) {
         gPlayers[nPlayer].strokes[i] = 999;
@@ -1223,8 +1223,8 @@ void GM_Earnings_CheckHoleGoals(int nPlayer, u8 bPreview, u8 bRoundOver) {
 // bPreview: whether the profile has eagled every one of items 0..70. With it (predicting the hole
 // now being finished): whether this hole is a par 5 played in eagle or better, the profile holds 70
 // of items 0..70 and this hole's item is one it does not hold. The strokes are read at
-// Game_GetCurHoleNum (the hole's number on its course), and course 10 (items 27..30) is missing
-// from the table below.
+// Game_GetCurHoleNum (the hole's number on its course), and Spyglass Hill (items 27..30) is
+// missing from the table below.
 static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
     int nProfile;
     u8 bAll;
@@ -1294,7 +1294,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 17: nItem = 18; break;
                 }
                 break;
-            case 12:
+            case COURSE_THE_HIGHLANDS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 19; break;
                 case 6: nItem = 20; break;
@@ -1302,7 +1302,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 22; break;
                 }
                 break;
-            case 9:
+            case COURSE_THE_PREDATOR:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 23; break;
                 case 6: nItem = 24; break;
@@ -1310,8 +1310,8 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 16: nItem = 26; break;
                 }
                 break;
-            // No case for course 10, though GM_ConvertCourseAndHoleToPar5EagleIndex has its items 27..30.
-            case 11:
+            // No case for Spyglass Hill, though GM_ConvertCourseAndHoleToPar5EagleIndex has its items 27..30.
+            case COURSE_POPPY_HILLS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 31; break;
                 case 9: nItem = 32; break;
@@ -1320,7 +1320,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 35; break;
                 }
                 break;
-            case 13:
+            case COURSE_SCOTTSDALE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 3: nItem = 36; break;
                 case 13: nItem = 37; break;
@@ -1341,14 +1341,14 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 44; break;
                 }
                 break;
-            case 16:
+            case COURSE_SAHALEE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 45; break;
                 case 6: nItem = 46; break;
                 case 11: nItem = 47; break;
                 }
                 break;
-            case 17:
+            case COURSE_JAPAN:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 1: nItem = 48; break;
                 case 6: nItem = 49; break;
@@ -1365,7 +1365,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 56; break;
                 }
                 break;
-            case 19:
+            case COURSE_KAPALUA:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 5: nItem = 57; break;
                 case 9: nItem = 58; break;
@@ -1373,21 +1373,21 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 60; break;
                 }
                 break;
-            case 20:
+            case COURSE_PINEHURST:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 61; break;
                 case 10: nItem = 62; break;
                 case 16: nItem = 63; break;
                 }
                 break;
-            case 5:
+            case COURSE_BETHPAGE_BLACK:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 64; break;
                 case 7: nItem = 65; break;
                 case 13: nItem = 66; break;
                 }
                 break;
-            case 8:
+            case COURSE_BAY_HILL:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 67; break;
                 case 6: nItem = 68; break;
@@ -1491,7 +1491,7 @@ s32 GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 b
     s32 nBase;
     s32 nTotal;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     fTee = 1.0f;
     fHole = fTee;
     fCourse = GM_Earnings_GetCourseModifier();
@@ -1559,7 +1559,7 @@ s32 GM_Earnings_ComputeBonusModifiers(s32 nPoints, int nPlayer, u8 bCourse, u8 b
 }
 
 // The current course's payout multiplier from the prize table (EARN_MULT_COURSE), a whole number
-// (x1..x4); 1 for a course the table does not list. Course 7 has three, picked by
+// (x1..x4); 1 for a course the table does not list. COURSE_SKILLZ has three, picked by
 // Game_GetCurHoleNum (0..2). GM_Earnings_ComputeBonusModifiers and a menu message (GameUICommands.c
 // GM_vGetWrapupData) read it.
 f32 GM_Earnings_GetCourseModifier(void) {
@@ -1579,13 +1579,13 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_ROYAL_BIRKDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +3];
         break;
-    case 10:
+    case COURSE_SPYGLASS_HILL:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +4];
         break;
-    case 11:
+    case COURSE_POPPY_HILLS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +5];
         break;
-    case 13:
+    case COURSE_SCOTTSDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +6];
         break;
     case COURSE_SAINTANDREWS:
@@ -1594,19 +1594,19 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_TORREY_PINES:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +8];
         break;
-    case 3:
+    case COURSE_BLACK_ROCK_COVE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +9];
         break;
-    case 12:
+    case COURSE_THE_HIGHLANDS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +10];
         break;
-    case 9:
+    case COURSE_THE_PREDATOR:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +11];
         break;
     case COURSE_TIGERS_DREAM_18:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +12];
         break;
-    case 7:
+    case COURSE_SKILLZ:
         if (Game_GetCurHoleNum() == 0) {
             fMult = gEarningsTable.aMult[EARN_MULT_COURSE +13];
         }
@@ -1624,12 +1624,12 @@ f32 GM_Earnings_GetCourseModifier(void) {
 // nReward scaled by the TOUR card percentage of the player's profile level (EARN_MULT_TOUR: levels 0
 // and 1 take the first; no active profile pays x1), rounded to $25. With pMoney the total goes in its
 // totalBonusMoneyThisCourse and totalMoneyThisCourse and the extra in nTourCard. 0 with mulligans on
-// (Game_GetMulliganRule).
+// (GM_GetMulligans).
 int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTracking* pMoney) {
     f32 fMult;
     s32 nTotal;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     fMult = 1.0f;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 0) {
         switch (gpSaveData[gPlayers[nPlayer].PlayerID].nTourCardLevel) {
@@ -1669,7 +1669,7 @@ int GM_Earnings_ComputeTOURCardModifiers(int nReward, int nPlayer, CourseMoneyTr
 // GM_Earnings_CheckHoleGoals) stop without it.
 static u8 GM_Earnings_AwardShotBonusToUser(int nPlayer) {
     if (PLR_IsAIPlayer(nPlayer)) return 0;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     return 1;
 }
@@ -1683,7 +1683,7 @@ u8 GM_Earnings_AwardTrophyBall(int nPlayer, int nAward) {
     PlayerNumber_t nProfile;
     int nSlot;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     if (GM_Earnings_AwardThisTrophyBallToUser(nPlayer, nAward)) {
         nProfile = gPlayers[nPlayer].PlayerID;
         if (gpSaveData[nProfile].bActive != 1) return 0;
@@ -1727,7 +1727,7 @@ s32 Earnings_CheckPuttAwards(int nPlayer, Ball* pBall, u8 b) {
 // Whether the player can still win award nAward (0..38): a human player with an active profile who
 // has not won it; never with mulligans on, nor for AWARD_MONEY_PRIZE.
 static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     if (nAward == AWARD_MONEY_PRIZE) return 0;
     if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
@@ -1737,7 +1737,7 @@ static u8 GM_Earnings_AwardThisTrophyBallToUser(int nPlayer, int nAward) {
 // Mark pAward won with today's date (CalDate_GetToday). Returns 1 when it was not won before; 0,
 // with nothing changed, for a CPU player, a player without an active profile or with mulligans on.
 u8 GM_Earnings_GiveAwardToUser(int nPlayer, Award* pAward) {
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (gpSaveData[gPlayers[nPlayer].PlayerID].bActive != 1) return 0;
     if (pAward->bWon) return 0;
@@ -1776,7 +1776,7 @@ int HighScoreRecords_GetEndOfShotRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         == GM_LongDrive_mode || GM_GetModeType()
         == GM_LongDriveRace_mode) return 0;
     if (gpGame->bRandom18) return 0;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     if (gFEState.aLoaded[nProfile] == 0) {
@@ -1833,7 +1833,7 @@ int HighScoreRecords_GetEndOfHoleRecord(int nPlayer, Ball* pBall, int a, u8 bCou
         == GM_LongDrive_mode || GM_GetModeType()
         == GM_LongDriveRace_mode) return 0;
     if (gpGame->bRandom18) return 0;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     if (gFEState.aLoaded[nProfile] == 0) {
@@ -1884,7 +1884,7 @@ static int HighScoreRecords_GetEndOfGameRecord(int nPlayer, int bSave, u8 bCount
     if (gSession.uFlags & SESSION_DEMO_SETUP) return 0;
     if (PLR_IsAIPlayer(nPlayer)) return 0;
     if (GM_GetModeType() == GM_StrokePoints_mode) return 0;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     nProfile = gPlayers[nPlayer].PlayerID;
     if (gpSaveData[nProfile].bActive == 0) return 0;
     if (gFEState.aLoaded[nProfile] == 0) {
@@ -2285,7 +2285,7 @@ void GM_ClearGameBonusStats(int nPlayer) {
 // other kind counts.
 u8 HighScoreRecords_CheckRecordGameSetting(int nKind) {
     if (GM_GetModeType() == GM_Practice_mode || GM_GetModeType() == GM_Lessons_mode) return 0;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     switch (nKind) {
     case RECORD_LOW_ROUND:
         if (PlayNow_IsChallengeRunning() || !GM_FullRoundOfGolf() || GM_GetScoringType()) return 0;
@@ -2343,7 +2343,7 @@ void GM_RecordIndividualShotStats(int nPlayer) {
     int nPutt;
 
     if (!gpGame->bRecordShotStats) return;
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return;
     pBall = &gPlayers[nPlayer].ball;
     nPar = GM_GetCurrentHolePar();
     nClass = gSurfaceTypes[pBall->nStartSurface].lieID;
@@ -2401,7 +2401,7 @@ void GM_RecordBonusShotStats(int nPlayer) {
     int nStrokes;
     int nPar;
 
-    if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
+    if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
         nLie = gPlayers[nPlayer].ball.nLie;
         if (gPlayers[nPlayer].hitSandThisShot) {
             gPlayers[nPlayer].hitSandThisHole = 1;
@@ -2453,7 +2453,7 @@ void GM_RecordIndividualHoleStats(int nPlayer) {
         default:
             return;
         }
-        if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
+        if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
             f32* pPos = gPlayers[nPlayer].ball.vPos;
 
             // How far the ball ended from Pos; the result is not used.
@@ -2532,7 +2532,7 @@ void GM_RecordIndividualRoundStats(int nPlayer) {
         default:
             return;
         }
-        if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
+        if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
             nProfile = gPlayers[nPlayer].PlayerID;
             if (gpSaveData[nProfile].bActive) {
                 if (GM_FullRoundOfGolf()) {
@@ -2594,7 +2594,7 @@ u8 Earnings_IsTourAwardEarned(int nPlayer, int nAward) {
     PgaStatCounts* pStats;
     TourSeason* pTour;
 
-    if (Game_GetMulliganRule() != GM_MULLIGANS_NONE) return 0;
+    if (GM_GetMulligans() != GM_MULLIGANS_NONE) return 0;
     pProfile = &gpSaveData[nPlayer];
     if (!pProfile->bActive) return 0;
     pStats = &pProfile->tour.aStats[PGA_USER_GOLFER];

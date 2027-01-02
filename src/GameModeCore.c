@@ -1,6 +1,5 @@
-// GameRound.c: the round's rules and state - a game mode's setup and default callbacks, the round's
-// holes and courses (Random 18, Dream 18, the regional rounds), scores against par, mulligans, the
-// stroke limit, gimmes, honors, playoff holes, par-5 eagle records, course and hole folder names.
+// GameModeCore.c: the round's rules and state (gpGame): setting up a game mode, the round's courses and
+// holes, scores, mulligans, the stroke limit, gimmes, honors, playoff holes and par-5 eagle records.
 
 #include "golfer.h"
 #include "ball.h"
@@ -14,17 +13,28 @@
 #include "game/modes/mode26.h"
 #include "game/modes/pgatour.h"
 
-static void GM_SetSplitScreen(u8 b);
+// The courses Random 18 draws its holes from.
+typedef struct CourseList {
+    u32 aCourses[20];
+} CourseList;
 
-static void  GM_BuildDream18(void);
-static void  GM_BuildRegionalRound(int nCourse);
+const CourseList gRandom18Courses = {{
+    COURSE_PEBBLE, COURSE_PRINCEVILLE, COURSE_SAWGRASS, COURSE_BLACK_ROCK_COVE, COURSE_PEBBLE,
+    COURSE_BETHPAGE_BLACK, COURSE_ROYAL_BIRKDALE, COURSE_BAY_HILL, COURSE_THE_PREDATOR,
+    COURSE_SPYGLASS_HILL, COURSE_POPPY_HILLS, COURSE_THE_HIGHLANDS, COURSE_SCOTTSDALE,
+    COURSE_TORREY_PINES, COURSE_SAINTANDREWS, COURSE_SAHALEE, COURSE_JAPAN, COURSE_WALLABY_CREEK,
+    COURSE_KAPALUA, COURSE_PINEHURST
+}};
 
-GameState  lbl_802028F0;                    // the game state (reached through gpGame)
-GameState* gpGame = &lbl_802028F0;
+static GameState gGameState;
+GameState* gpGame = &gGameState;
 u8   gSplitScreen;
 s32  gCurrentPlayer;
-char lbl_80282270[8];                       // the hole name
+static char gszHoleName[8];                 // GameManager_GetHoleName's answer
 
+static void  GM_SetSplitScreen(u8 b);
+static void  GM_BuildDream18(void);
+static void  GM_BuildCompilationCourse(int nCourse);
 static void  GM_DefaultNoOp(void);
 static s32   GM_DefaultGetHonors(int a);
 static u8    GM_DefaultHoleFinished(int nPlayer, u8 bCheck);
@@ -41,56 +51,20 @@ static s32   GM_DefaultTargetState(int nPlayer, int nTarget);
 
 static u8    GM_GetNeedToBuildPlayoffHoleList(void);
 
-// Four floats: pOut gets pA minus pB.
-asm void GM_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
-    nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 0, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 0, 0
-    ps_sub f2, f0, f2
-    ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 0, 0
-    blr
-}
-
-// The 20 course ids the random mixed round picks from (lbl_80184D40).
-typedef struct CourseList {
-    u32 a[20];
-} CourseList;
-const CourseList lbl_80184D40 = {{0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}};
-
-// A course counts as unlocked when any of the five profiles (or the second block) has its flag.
-#define COURSE_UNLOCKED(c, k) (gpSaveData[k].aCourseUnlocked[c] || gpPasswordUnlocks->aCourseUnlocked[c])
-
-// Three floats: pOut gets pA minus pB.
-asm void GM_Vec3Sub(register f32* pA, register f32* pB, register f32* pOut) {
-    nofralloc
-    psq_l  f0, 0(pA), 0, 0
-    psq_l  f1, 8(pA), 1, 0
-    psq_l  f2, 0(pB), 0, 0
-    psq_l  f3, 8(pB), 1, 0
-    ps_sub f2, f0, f2
-    ps_sub f3, f1, f3
-    psq_st f2, 0(pOut), 0, 0
-    psq_st f3, 8(pOut), 1, 0
-    blr
-}
-
-// Sets up a game mode: the rule flags and callbacks to their defaults (the callbacks are mostly
-// empty stubs), then the mode's own setup (26 modes; 3 has none), then the round as holes 1..18.
-void GM_SetModeType(int nMode) {
+// Sets up game mode mode: the rule flags and the callbacks go to their defaults, then the mode's own
+// setup changes the ones it needs (GM_OnlineTour_mode has no setup), then the round's holes are
+// numbered as one course's 1 to 18.
+void GM_SetModeType(int mode) {
     int i;
-    gpGame->nMode = nMode;
+    gpGame->nMode = mode;
     gpGame->bInPlayoff = 0;
     gpGame->nPlayoffHoles = 0;
     gpGame->bCustomRound = 0;
     gpGame->bRandom18 = 0;
     gpGame->bDream18 = 0;
-    gpGame->nRegionalRound = 0;
-    gpGame->nSaveSlot = 5;
-    gpGame->nSaveCourse = 0;
+    gpGame->nCompilation = 0;
+    gpGame->nSaveSlot = SAVE_NUM_SLOTS;
+    gpGame->nCustomRound = 0;
     gpGame->bShowYardage = 1;
     gpGame->bBallHitToggleUI = 1;
     gpGame->bStrokeLimit = 1;
@@ -252,50 +226,51 @@ void GM_SetModeType(int nMode) {
     }
 }
 
-// Clears one player's record of one hole: strokes, putts, points and the rest.
-void GM_ClearPlayerHoleData(int nPlayer, int nHole) {
-    gPlayers[nPlayer].strokes[nHole] = 0;
-    gPlayers[nPlayer].putts[nHole] = 0;
-    gPlayers[nPlayer].modepoints[nHole] = 0;
-    gPlayers[nPlayer].skinwin[nHole] = 0;
-    gPlayers[nPlayer].timetaken[nHole] = 0;
-    gPlayers[nPlayer].gir[nHole] = 0;
-    gPlayers[nPlayer].fairways[nHole] = 0;
-    gpGame->bHoleCompleted[nPlayer][nHole] = 0;
-    gPlayers[nPlayer].nHolePoints[nHole] = 0;
-    gPlayers[nPlayer].holeCollisions[nHole] = 0;
+// Clears a player's record of one hole: the score, the fairway and green hit, the time, the points.
+void GM_ClearPlayerHoleData(int PlayerID, int holeindex) {
+    gPlayers[PlayerID].strokes[holeindex] = 0;
+    gPlayers[PlayerID].putts[holeindex] = 0;
+    gPlayers[PlayerID].modepoints[holeindex] = 0;
+    gPlayers[PlayerID].skinwin[holeindex] = 0;
+    gPlayers[PlayerID].timetaken[holeindex] = 0;
+    gPlayers[PlayerID].gir[holeindex] = 0;
+    gPlayers[PlayerID].fairways[holeindex] = 0;
+    gpGame->bHoleCompleted[PlayerID][holeindex] = 0;
+    gPlayers[PlayerID].nHolePoints[holeindex] = 0;
+    gPlayers[PlayerID].holeCollisions[holeindex] = 0;
 }
 
-// A new round: every player's holes and round totals cleared, the pin for every hole set from
-// the session's pin option (-1 = the first pin), and every player's mulligan given back.
+// A new round: clears every player slot's holes, totals and money, and marks the active profiles as
+// unchanged. Every hole gets the session's pin position, or position 0 when none is chosen. The
+// players set up get their mulligans back.
 void GM_ClearDataForNewGame(void) {
     int     j;
     int     i;
-    Player* p;
+    Player* pPlayer;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         for (j = 0; j < 18; j++) {
             GM_ClearPlayerHoleData(i, j);
         }
-        p = PLAYER(i);
-        for (j = 0; j < 4; j++) {
-            p->roundscore[j] = 0;
+        pPlayer = PLAYER(i);
+        for (j = 0; j < PLAYER_NUM_ROUND_SCORES; j++) {
+            pPlayer->roundscore[j] = 0;
         }
-        p->playercut = 0;
-        p->matchwins = 0;
-        p->skinwins = 0;
-        p->playoffrelscore = 0;
-        p->longestdrive = 0;
-        p->longestputt = 0;
-        p->roundEventFlag = 0;
-        p->nSGPoints = 3000;
-        p->nSGFlags = 0;
-        p->uSGEventFlags = 0;
+        pPlayer->playercut = 0;
+        pPlayer->matchwins = 0;
+        pPlayer->skinwins = 0;
+        pPlayer->playoffrelscore = 0;
+        pPlayer->longestdrive = 0;
+        pPlayer->longestputt = 0;
+        pPlayer->roundEventFlag = 0;
+        pPlayer->nSGPoints = PLAYER_SG_START_POINTS;
+        pPlayer->nSGFlags = 0;
+        pPlayer->uSGEventFlags = 0;
         for (j = 0; j < 18; j++) {
-            p->nSGHoleScore[j] = 0;
+            pPlayer->nSGHoleScore[j] = 0;
         }
         GM_ClearGameBonusStats(i);
-        if (gpSaveData[p->PlayerID].bActive != 0) {
-            gpSaveData[p->PlayerID].bChanged = 0;
+        if (gpSaveData[pPlayer->PlayerID].bActive != 0) {
+            gpSaveData[pPlayer->PlayerID].bChanged = 0;
         }
     }
     for (i = 0; i < 18; i++) {
@@ -310,54 +285,54 @@ void GM_ClearDataForNewGame(void) {
     gpGame->bPlayoffFullRound = 0;
 }
 
-// Selects the round's holes by preset nPreset: 0 none, 1 all 18, 2 the front nine, 3 the back nine,
-// 4/5/6 only the par 5s/4s/3s, 7 all 18; then makes the first selected hole the current one.
-void GM_SelectHoleSet(int nPreset) {
+// Selects the holes the round plays (a GM_HoleSelectType_t) and makes the first of them the current
+// hole. The par sets go by the pars of the round's holes as they are now.
+void GM_SelectHoleSet(int selection) {
     int i;
     for (i = 0; i < 18; i++) {
-        switch (nPreset) {
-        case 0:
+        switch (selection) {
+        case GM_HOLES_NONE:
             gpGame->bHoleSelected[i] = 0;
             break;
-        case 1:
+        case GM_HOLES_ALL:
             gpGame->bHoleSelected[i] = 1;
             break;
-        case 2:
+        case GM_HOLES_FRONT_NINE:
             if (i < 9) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 3:
+        case GM_HOLES_BACK_NINE:
             if (i >= 9) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 4:
+        case GM_HOLES_PAR5S:
             if (GM_GetHoleIndexPar(i) == 5) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 5:
+        case GM_HOLES_PAR4S:
             if (GM_GetHoleIndexPar(i) == 4) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 6:
+        case GM_HOLES_PAR3S:
             if (GM_GetHoleIndexPar(i) == 3) {
                 gpGame->bHoleSelected[i] = 1;
             } else {
                 gpGame->bHoleSelected[i] = 0;
             }
             break;
-        case 7:
+        case GM_HOLES_ALL_ALT:
             gpGame->bHoleSelected[i] = 1;
             break;
         }
@@ -365,14 +340,13 @@ void GM_SelectHoleSet(int nPreset) {
     GM_InitializeCurrentHoleToFirstSelected();
 }
 
-// Adds a hole to the round and moves to the round's first hole.
-void GM_SelectSingleHole(int nHole) {
-    gpGame->bHoleSelected[nHole] = 1;
+// Adds a hole to the round and makes the round's first hole the current one.
+void GM_SelectSingleHole(int singlehole) {
+    gpGame->bHoleSelected[singlehole] = 1;
     GM_InitializeCurrentHoleToFirstSelected();
 }
 
-// Makes the round's first selected hole the current one (GM_SetCurrentHole); nothing changes when
-// no hole is selected.
+// With no hole selected the current hole stays.
 void GM_InitializeCurrentHoleToFirstSelected(void) {
     int i;
     for (i = 0; i < 18; i++) {
@@ -383,48 +357,46 @@ void GM_InitializeCurrentHoleToFirstSelected(void) {
     }
 }
 
-// Makes a hole of the round the current one: its number, and its course when the round mixes
-// courses.
+// Makes a hole of the round (0 to 17) the current one. Where the round's holes come from several
+// courses, the current course changes with it.
 void GM_SetCurrentHole(int nHole) {
     gpGame->nCurHole = nHole;
     gpGame->nCurHoleNum = gpGame->nHoleNum[nHole];
-    if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->nRegionalRound || gpGame->bDream18) {
+    if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->nCompilation || gpGame->bDream18) {
         gpGame->nCurCourse = gpGame->nHoleCourse[nHole];
     }
 }
 
-// Sets the round's course. 23 builds "Random 18" (GM_BuildRandom18, flag bRandom18), 22 "Tiger's
-// Dream 18" (GM_BuildDream18, bDream18) and 24..29 "Compilation 1..6" (GM_BuildRegionalRound,
-// nRegionalRound = 1..6); these compilation courses then take the current hole's course from their
-// hole list. Any other value is
-// one course played as its holes 1..18; while a custom round is set up (bCustomRound) only the
-// current course changes.
-void GM_SetCurrentCourse(int nCourse) {
+// Sets the round's course (a GM_CourseType_t). Random 18, Tiger's Dream 18 and the compilation courses
+// get their list of 18 holes built; for all but Random 18 the current course is then the current
+// hole's. Any other course is played as its own holes 1 to 18, except that a custom round keeps the
+// holes it has.
+void GM_SetCurrentCourse(int course) {
     int i;
-    if (nCourse == COURSE_RANDOM_18) {
+    if (course == COURSE_RANDOM_18) {
         GM_BuildRandom18();
         gpGame->bRandom18 = 1;
         return;
     }
     gpGame->bRandom18 = 0;
-    if (nCourse == COURSE_TIGERS_DREAM_18) {
+    if (course == COURSE_TIGERS_DREAM_18) {
         gpGame->bDream18 = 1;
         GM_BuildDream18();
         gpGame->nCurCourse = gpGame->nHoleCourse[gpGame->nCurHole];
         return;
     }
     gpGame->bDream18 = 0;
-    if (nCourse >= COURSE_COMPILATION_1 && nCourse < NUM_COURSES) {
-        gpGame->nRegionalRound = nCourse - (COURSE_COMPILATION_1 - 1);
-        GM_BuildRegionalRound(nCourse);
+    if (course >= COURSE_COMPILATION_1 && course < NUM_COURSES) {
+        gpGame->nCompilation = course - (COURSE_COMPILATION_1 - COMPILATION_1);
+        GM_BuildCompilationCourse(course);
         gpGame->nCurCourse = gpGame->nHoleCourse[gpGame->nCurHole];
     } else {
-        gpGame->nRegionalRound = 0;
-        gpGame->nCurCourse = nCourse;
+        gpGame->nCompilation = 0;
+        gpGame->nCurCourse = course;
     }
-    if (!gpGame->bCustomRound && !gpGame->bRandom18 && !gpGame->bDream18 && !gpGame->nRegionalRound) {
+    if (!gpGame->bCustomRound && !gpGame->bRandom18 && !gpGame->bDream18 && !gpGame->nCompilation) {
         for (i = 0; i < 18; i++) {
-            gpGame->nHoleCourse[i] = nCourse;
+            gpGame->nHoleCourse[i] = course;
         }
         for (i = 0; i < 18; i++) {
             gpGame->nHoleNum[i] = i;
@@ -443,7 +415,8 @@ int GM_GetNextSelectedHole(void) {
     return -1;
 }
 
-// Whether the current hole is the round's first.
+// Whether the current hole is the first of the selected holes. A playoff hole always is: the playoff
+// selects it alone.
 u8 GM_OnFirstSelectedHole(void) {
     int i;
     for (i = 0; i < 18; i++) {
@@ -454,89 +427,87 @@ u8 GM_OnFirstSelectedHole(void) {
     return 0;
 }
 
-// The mode's mulligan rule: 0 none, 1 any number, 2 one per player per nine.
-int Game_GetMulliganRule(void) {
+// The round's mulligan rule, a GM_MulliganType_t.
+int GM_GetMulligans(void) {
     return gpGame->nMulligans;
 }
 
-// A player's total over all 18 holes in the mode's scoring: see GM_GetPlayerRoundScoreThroughHole.
-int GM_GetPlayerRoundScore(int nPlayer) {
-    return GM_GetPlayerRoundScoreThroughHole(nPlayer, 18);
+// The player's total for all 18 holes, counted as the mode scores them
+// (GM_GetPlayerRoundScoreThroughHole).
+int GM_GetPlayerRoundScore(int index) {
+    return GM_GetPlayerRoundScoreThroughHole(index, 18);
 }
 
-// A player's total strokes for the round.
-int GM_GetPlayerRoundStrokes(int nPlayer) {
+int GM_GetPlayerRoundStrokes(int index) {
     int i;
-    int n = 0;
+    int total = 0;
     for (i = 0; i < 18; i++) {
-        n += gPlayers[nPlayer].strokes[i];
+        total += gPlayers[index].strokes[i];
     }
-    return n;
+    return total;
 }
 
-// Strokes against par over the holes played so far (and the current one, when asked and the
-// ball is in the hole).
-int GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent) {
-    int nPar;
-    int nStrokes = 0;
+// The player's strokes against par for the round's holes before the current one. With
+// bIncludeCurrentHole the current hole counts too, once the player's ball is in the cup.
+int GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole) {
+    int totalpar;
+    int totalscore = 0;
     int i;
-    int nEnd = gpGame->nCurHole;
-    nPar = 0;
-    if (bCurrent && gPlayers[nPlayer].ball.nLie == LIE_INCUP_e && nEnd < 18) {
-        nEnd++;
+    int hole = gpGame->nCurHole;
+    totalpar = 0;
+    if (bIncludeCurrentHole && gPlayers[PlayerID].ball.nLie == LIE_INCUP_e && hole < 18) {
+        hole++;
     }
-    for (i = 0; i < nEnd; i++) {
+    for (i = 0; i < hole; i++) {
         if (gpGame->bHoleSelected[i]) {
-            nPar += GM_GetHoleIndexPar(i);
-            nStrokes += gPlayers[nPlayer].strokes[i];
+            totalpar += GM_GetHoleIndexPar(i);
+            totalscore += gPlayers[PlayerID].strokes[i];
         }
     }
-    return nStrokes - nPar;
+    return totalscore - totalpar;
 }
 
-// The score against par shown for a player: the PGA TOUR simulation's while a tour event runs
-// (GM_Currently_PgaTourMode), playoffrelscore in a playoff (gpGame->bInPlayoff), else
-// GM_GetGolferRelativeCurrentScore while the event's round number (gpGame->nCurrentRound) is below its round
-// count (nNumRoundsToPlay), and 0 after the last round.
-int GM_GetGolferRelativeCumulativeScore(int nPlayer, u8 bCurrent) {
+// The player's score to par for the whole event. In the PGA TOUR it is that of entrant 0, the player's
+// own, over all the rounds so far. Elsewhere it is the round's, or in a playoff playoffrelscore, which
+// stays 0.
+int GM_GetGolferRelativeCumulativeScore(int PlayerID, u8 bIncludeCurrentHole) {
     if (GM_Currently_PgaTourMode()) {
-        return GM_PgaTourSim_GetRelativeScoreFromEntrantID(nPlayer, 0, bCurrent);
+        return GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerID, 0, bIncludeCurrentHole);
     }
     if (gpGame->bInPlayoff) {
-        return gPlayers[nPlayer].playoffrelscore;
+        return gPlayers[PlayerID].playoffrelscore;
     }
     if (gpGame->nCurrentRound < gpGame->nNumRoundsToPlay) {
-        return GM_GetGolferRelativeCurrentScore(nPlayer, bCurrent);
+        return GM_GetGolferRelativeCurrentScore(PlayerID, bIncludeCurrentHole);
     }
     return 0;
 }
 
-// A player's total for the first nHoles holes: the mode's points in mode 18 (Stableford), the
-// team's better score per hole (GM_BestBallMode_GetTeamHoleScore) in mode 19 (best ball), strokes otherwise.
-int GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles) {
-    int n;
+// The player's total for the round's first holeNum holes, as the mode scores them: the team's better
+// score on each hole in best ball, points in Stableford, strokes in every other mode.
+int GM_GetPlayerRoundScoreThroughHole(int index, int holeNum) {
+    int total;
     int i;
     if (GM_GetModeType() == GM_BestBall_mode) {
-        n = 0;
-        for (i = 0; i < nHoles; i++) {
-            n += GM_BestBallMode_GetTeamHoleScore(nPlayer, i);
+        total = 0;
+        for (i = 0; i < holeNum; i++) {
+            total += GM_BestBallMode_GetTeamHoleScore(index, i);
         }
     } else if (GM_GetModeType() == GM_Stableford_mode) {
-        n = 0;
-        for (i = 0; i < nHoles; i++) {
-            n += gPlayers[nPlayer].modepoints[i];
+        total = 0;
+        for (i = 0; i < holeNum; i++) {
+            total += gPlayers[index].modepoints[i];
         }
     } else {
-        n = 0;
-        for (i = 0; i < nHoles; i++) {
-            n += gPlayers[nPlayer].strokes[i];
+        total = 0;
+        for (i = 0; i < holeNum; i++) {
+            total += gPlayers[index].strokes[i];
         }
     }
-    return n;
+    return total;
 }
 
-// Whether the round plays every hole (in a playoff, gpGame->bInPlayoff, the answer
-// bPlayoffFullRound kept from before the playoff narrowed the selection).
+// Whether the round plays all 18 holes. During a playoff it answers for the round before it.
 u8 GM_FullRoundOfGolf(void) {
     int i;
     if (gpGame->bInPlayoff) {
@@ -550,27 +521,24 @@ u8 GM_FullRoundOfGolf(void) {
     return 1;
 }
 
-// Whether the current hole is the round's last.
+// Whether no hole of the round comes after the current one.
 u8 GM_CurrentlyOnLastHole(void) {
-    u8 b = 1;
-    int i;
-    for (i = gpGame->nCurHole + 1; i < 18; i++) {
-        if (gpGame->bHoleSelected[i]) {
-            b = 0;
+    u8 wasLastHole = 1;
+    int j;
+    for (j = gpGame->nCurHole + 1; j < 18; j++) {
+        if (gpGame->bHoleSelected[j]) {
+            wasLastHole = 0;
         }
     }
-    return b;
+    return wasLastHole;
 }
 
-// A course's par 5 to its index in the profile's par-5 eagle records (0..74: two to five per
-// course, none on course 7), or -1 for a hole that is not one; nHole counts from 0.
-// GM_UserHasEagledHole and GM_GetPar5EagleDate read the records (UserInfo_GetPar5EagleStat) and
-// GM_GetGameProgress counts them. The cases are 1-based hole numbers; the records are
-// numbered in the order of the courses here.
-int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
-    switch (nCourse) {
+// The number the save profile keeps a par 5's eagle under (0 to SAVE_NUM_PAR5S - 1), or -1 when the hole
+// is not a par 5. hole counts from 0, the cases below from 1.
+int GM_ConvertCourseAndHoleToPar5EagleIndex(int eCourse, int hole) {
+    switch (eCourse) {
     case COURSE_PEBBLE:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 2: return 0;
         case 6: return 1;
         case 14: return 2;
@@ -578,7 +546,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         default: return -1;
         }
     case COURSE_PRINCEVILLE:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 2: return 4;
         case 4: return 5;
         case 10: return 6;
@@ -586,7 +554,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         default: return -1;
         }
     case COURSE_SAWGRASS:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 2: return 8;
         case 9: return 9;
         case 11: return 10;
@@ -594,7 +562,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         default: return -1;
         }
     case COURSE_BLACK_ROCK_COVE:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 2: return 12;
         case 9: return 13;
         case 13: return 14;
@@ -602,38 +570,38 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         default: return -1;
         }
     case COURSE_ROYAL_BIRKDALE:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 6: return 16;
         case 15: return 17;
         case 17: return 18;
         default: return -1;
         }
-    case 12:
-        switch (nHole + 1) {
+    case COURSE_THE_HIGHLANDS:
+        switch (hole + 1) {
         case 2: return 19;
         case 6: return 20;
         case 11: return 21;
         case 18: return 22;
         default: return -1;
         }
-    case 9:
-        switch (nHole + 1) {
+    case COURSE_THE_PREDATOR:
+        switch (hole + 1) {
         case 4: return 23;
         case 6: return 24;
         case 12: return 25;
         case 16: return 26;
         default: return -1;
         }
-    case 10:
-        switch (nHole + 1) {
+    case COURSE_SPYGLASS_HILL:
+        switch (hole + 1) {
         case 1: return 27;
         case 7: return 28;
         case 11: return 29;
         case 14: return 30;
         default: return -1;
         }
-    case 11:
-        switch (nHole + 1) {
+    case COURSE_POPPY_HILLS:
+        switch (hole + 1) {
         case 4: return 31;
         case 9: return 32;
         case 10: return 33;
@@ -641,36 +609,36 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 35;
         default: return -1;
         }
-    case 13:
-        switch (nHole + 1) {
+    case COURSE_SCOTTSDALE:
+        switch (hole + 1) {
         case 3: return 36;
         case 13: return 37;
         case 15: return 38;
         default: return -1;
         }
     case COURSE_SAINTANDREWS:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 5: return 39;
         case 14: return 40;
         default: return -1;
         }
     case COURSE_TORREY_PINES:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 6: return 41;
         case 9: return 42;
         case 13: return 43;
         case 18: return 44;
         default: return -1;
         }
-    case 16:
-        switch (nHole + 1) {
+    case COURSE_SAHALEE:
+        switch (hole + 1) {
         case 2: return 45;
         case 6: return 46;
         case 11: return 47;
         default: return -1;
         }
-    case 17:
-        switch (nHole + 1) {
+    case COURSE_JAPAN:
+        switch (hole + 1) {
         case 1: return 48;
         case 6: return 49;
         case 7: return 50;
@@ -679,37 +647,37 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         default: return -1;
         }
     case COURSE_WALLABY_CREEK:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 5: return 53;
         case 8: return 54;
         case 13: return 55;
         case 18: return 56;
         default: return -1;
         }
-    case 19:
-        switch (nHole + 1) {
+    case COURSE_KAPALUA:
+        switch (hole + 1) {
         case 5: return 57;
         case 9: return 58;
         case 15: return 59;
         case 18: return 60;
         default: return -1;
         }
-    case 20:
-        switch (nHole + 1) {
+    case COURSE_PINEHURST:
+        switch (hole + 1) {
         case 4: return 61;
         case 10: return 62;
         case 16: return 63;
         default: return -1;
         }
-    case 5:
-        switch (nHole + 1) {
+    case COURSE_BETHPAGE_BLACK:
+        switch (hole + 1) {
         case 4: return 64;
         case 7: return 65;
         case 13: return 66;
         default: return -1;
         }
-    case 8:
-        switch (nHole + 1) {
+    case COURSE_BAY_HILL:
+        switch (hole + 1) {
         case 4: return 67;
         case 6: return 68;
         case 12: return 69;
@@ -717,7 +685,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         default: return -1;
         }
     case COURSE_PENGUIN_FALLS:
-        switch (nHole + 1) {
+        switch (hole + 1) {
         case 1: return 71;
         case 7: return 72;
         case 10: return 73;
@@ -728,12 +696,11 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
     return -1;
 }
 
-// Whether save profile nSlot has eagled par 5 b (counted from 0) of course a: the record's flag
-// (UserInfo_GetPar5EagleStat); 0 when the hole is not a par 5.
-u8 GM_UserHasEagledHole(int nSlot, int a, int b) {
-    int i = GM_ConvertCourseAndHoleToPar5EagleIndex(a, b);
-    if (i != -1) {
-        return UserInfo_GetPar5EagleStat(&gpSaveData[nSlot], PAR5STAT_EAGLED, i);
+// Whether save profile userID has eagled a par 5 (hole counts from 0); 0 for any other hole.
+u8 GM_UserHasEagledHole(int userID, int eCourse, int hole) {
+    int par5Index = GM_ConvertCourseAndHoleToPar5EagleIndex(eCourse, hole);
+    if (par5Index != -1) {
+        return UserInfo_GetPar5EagleStat(&gpSaveData[userID], PAR5STAT_EAGLED, par5Index);
     }
     return 0;
 }
@@ -764,10 +731,10 @@ u8 GM_CanPlayerTakeMulligan(int nPlayer) {
     if (PLR_IsAIPlayer(nPlayer)) {
         return 0;
     }
-    if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
+    if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
         return 0;
     }
-    if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].mulligan) {
+    if (GM_GetMulligans() == GM_MULLIGANS_ONE_PER_NINE && gPlayers[nPlayer].mulligan) {
         return 0;
     }
     return 1;
@@ -863,22 +830,22 @@ char* GM_GetCourseName(void) {
     case COURSE_SAWGRASS: return "03_Saw";
     case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
     case COURSE_PENGUIN_FALLS: return "22_Ant";
-    case 5:  return "06_Bet";
+    case COURSE_BETHPAGE_BLACK:  return "06_Bet";
     case COURSE_ROYAL_BIRKDALE: return "07_Bir";
-    case 7:  return "08_Dri";
-    case 8:  return "09_Bay";
-    case 9:  return "10_For";
-    case 10: return "11_Spy";
-    case 11: return "12_Pop";
-    case 12: return "13_Hig";
-    case 13: return "14_Sco";
+    case COURSE_SKILLZ:  return "08_Dri";
+    case COURSE_BAY_HILL:  return "09_Bay";
+    case COURSE_THE_PREDATOR:  return "10_For";
+    case COURSE_SPYGLASS_HILL: return "11_Spy";
+    case COURSE_POPPY_HILLS: return "12_Pop";
+    case COURSE_THE_HIGHLANDS: return "13_Hig";
+    case COURSE_SCOTTSDALE: return "14_Sco";
     case COURSE_TORREY_PINES: return "15_Tor";
     case COURSE_SAINTANDREWS: return "16_Sai";
-    case 16: return "17_Sah";
-    case 17: return "18_Jpn";
+    case COURSE_SAHALEE: return "17_Sah";
+    case COURSE_JAPAN: return "18_Jpn";
     case COURSE_WALLABY_CREEK: return "19_Aus";
-    case 19: return "20_Kap";
-    case 20: return "21_Pin";
+    case COURSE_KAPALUA: return "20_Kap";
+    case COURSE_PINEHURST: return "21_Pin";
     }
     return "none";
 }
@@ -886,8 +853,8 @@ char* GM_GetCourseName(void) {
 // Hole nHole's folder name (nHole counted from 0): "HOLE_01" .. "HOLE_18", in one static buffer the
 // next call overwrites.
 char* GameManager_GetHoleName(int nHole) {
-    sprintf(lbl_80282270, "HOLE_%02d", nHole + 1);
-    return lbl_80282270;
+    sprintf(gszHoleName, "HOLE_%02d", nHole + 1);
+    return gszHoleName;
 }
 
 // Whether the mode allows the golfer's post-shot reactions (GM_ShowPostShotAnimation,
@@ -1001,12 +968,12 @@ void GM_Pick_PlayOffHole(void) {
         }
     }
     if (n == 0) {
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(GM_HOLES_NONE);
         GM_SetCurrentHole(nCur);
         GM_SelectSingleHole(nCur);
         return;
     }
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(GM_HOLES_NONE);
     nCur = nHoles[Misc_RandFunc(RANDOM_GAME) % n];
     GM_SetCurrentHole(nCur);
     GM_SelectSingleHole(nCur);
@@ -1086,7 +1053,7 @@ static void GM_BuildDream18(void) {
 
 // Builds compilation course nCourse (24..29, Compilation 1..6: US Northwest, US Southwest, US East,
 // Europe, Pacific, S. Hemisphere) from its row of the 'CMPS' table, as GM_BuildDream18 does.
-static void GM_BuildRegionalRound(int nCourse) {
+static void GM_BuildCompilationCourse(int nCourse) {
     int i;
     for (i = 0; i < 18; i++) {
         gpGame->nHoleCourse[i] = GM_CourseInfo_GetCompilationCourse(nCourse, i);
@@ -1094,10 +1061,13 @@ static void GM_BuildRegionalRound(int nCourse) {
     }
 }
 
+// A course counts as unlocked when any of the five profiles (or the second block) has its flag.
+#define COURSE_UNLOCKED(c, k) (gpSaveData[k].aCourseUnlocked[c] || gpPasswordUnlocks->aCourseUnlocked[c])
+
 // Builds the "Random 18" round (course 23): two par 3s on the front nine and two on the back (not
 // on neighbouring holes), then four par 5s the same way on holes still free (kept apart from each
 // other only), then par 4s everywhere else. Each hole comes from a random course among the first
-// nAvail entries of lbl_80184D40 (nAvail = how many of its courses any profile has unlocked) whose
+// nAvail entries of gRandom18Courses (nAvail = how many of its courses any profile has unlocked) whose
 // data is on the disc in the drive (DiscCheck_IsCourseOnDisc; it retries until one is); no course and hole
 // twice, and no course again while another is unused. Ends on the round's first hole.
 // fake match: nCourse starts at 0 though every path sets it before use; without the initializer the
@@ -1118,13 +1088,13 @@ void GM_BuildRandom18(void) {
     s8  nHoles;
     u8* p;
 
-    courses = lbl_80184D40;
+    courses = gRandom18Courses;
     for (i = 0; i < 20; i++) {
         bUsed[i] = 0;
     }
     for (i = 0; i < 20; i++) {
         for (k = 0; k < 5; k++) {
-            if (COURSE_UNLOCKED(courses.a[i], k)) {
+            if (COURSE_UNLOCKED(courses.aCourses[i], k)) {
                 nAvail++;
                 break;
             }
@@ -1151,17 +1121,17 @@ void GM_BuildRandom18(void) {
         }
     pick3:
         nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
-        gpGame->nCurCourse = courses.a[nPick];
+        gpGame->nCurCourse = courses.aCourses[nPick];
         gpGame->nCurHoleNum = 0;
         while (!DiscCheck_IsCourseOnDisc()) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
-            gpGame->nCurCourse = courses.a[nPick];
+            gpGame->nCurCourse = courses.aCourses[nPick];
             gpGame->nCurHoleNum = 0;
             if (!DiscCheck_IsCourseOnDisc()) {
                 bUsed[nPick] = 1;
             }
         }
-        nCourse = courses.a[nPick];
+        nCourse = courses.aCourses[nPick];
         for (k = 0; k < 20; k++) {
             for (i = 0; i < SAVE_NUM_SLOTS; i++) {
                 if (COURSE_UNLOCKED(k, i)) {
@@ -1169,7 +1139,7 @@ void GM_BuildRandom18(void) {
                 }
             }
             if (k == nPick) {
-                nCourse = courses.a[nPick];
+                nCourse = courses.aCourses[nPick];
                 break;
             }
         }
@@ -1223,17 +1193,17 @@ void GM_BuildRandom18(void) {
         }
     pick5:
         nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
-        gpGame->nCurCourse = courses.a[nPick];
+        gpGame->nCurCourse = courses.aCourses[nPick];
         gpGame->nCurHoleNum = 0;
         while (!DiscCheck_IsCourseOnDisc()) {
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
-            gpGame->nCurCourse = courses.a[nPick];
+            gpGame->nCurCourse = courses.aCourses[nPick];
             gpGame->nCurHoleNum = 0;
             if (!DiscCheck_IsCourseOnDisc()) {
                 bUsed[nPick] = 1;
             }
         }
-        nCourse = courses.a[nPick];
+        nCourse = courses.aCourses[nPick];
         p = holes;
         nHoles = 0;
         for (h = 0; h < 18; h++) {
@@ -1267,18 +1237,18 @@ void GM_BuildRandom18(void) {
         if (gpGame->nHoleNum[i] == -1) {
         pick4:
             nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
-            gpGame->nCurCourse = courses.a[nPick];
+            gpGame->nCurCourse = courses.aCourses[nPick];
             gpGame->nCurHoleNum = 0;
             while (!DiscCheck_IsCourseOnDisc()) {
                 nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nAvail;
-                gpGame->nCurCourse = courses.a[nPick];
+                gpGame->nCurCourse = courses.aCourses[nPick];
                 gpGame->nCurHoleNum = 0;
                 if (!DiscCheck_IsCourseOnDisc()) {
                     bUsed[nPick] = 1;
                 }
             }
             nHoles = 0;
-            nCourse = courses.a[nPick];
+            nCourse = courses.aCourses[nPick];
             p = holes;
             for (h = 0; h < 18; h++) {
                 if (GM_GetHolePar(nCourse, h) == 4) {

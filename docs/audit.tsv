@@ -54,6 +54,7 @@ GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
+GameModeCore.c	open		
 GameModeDriverPGATour.c	open		
 GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
 GameMode_AlternateShot.c	done	984487ba	claude-review
@@ -73,7 +74,6 @@ GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
 GamePlayer.c	done	42793fba	claude-review
-GameRound.c	open		
 GameUI.c	done	6b0c98c7	claude-review
 GameUICommands.c	open		
 GlowMgr.c	done	a9daa694	claude-review

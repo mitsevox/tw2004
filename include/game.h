@@ -347,7 +347,6 @@ int  GameAnalysis_vGetPlayerWindDirection(int PlayerID);             // a SitDev
 int  GameAnalysis_GetSidehillLie(int PlayerID);                      // in degrees
 
 s32  GM_GetNumHolesInRound(void);                 // GameUICommands.c
-int  GM_GetGolferRelativeCurrentScore(int nPlayer, u8 bCurrent);        // GameRound.c
 // SitDevStateVector.c: what the game mode answers the situation scripts with
 s32  GM_GetPotentialHoleResult(int PlayerID);   // gpGame->pfnGetPotentialHoleResult's answer
 s32  GM_GetCurrentEventLead(int PlayerID);      // gpGame->pfnGetCurrentLead's answer
@@ -537,53 +536,51 @@ void GM_SetNeedToBuildPlayoffHoleList(u8 v);
 void GUI_ToggleReplay(int a);
 void GUI_ToggleMulligan(int a);
 
-// GameRound.c
-void GM_Vec4Sub(f32* pA, f32* pB, f32* pOut);
-void GM_Vec3Sub(f32* pA, f32* pB, f32* pOut);
-void GM_SetModeType(int nMode);            // set up game mode nMode: defaults, then the mode's own setup
-void GM_ClearPlayerHoleData(int nPlayer, int nHole);
+// GameModeCore.c
+void GM_SetModeType(int mode);
+void GM_ClearPlayerHoleData(int PlayerID, int holeindex);
 void GM_ClearDataForNewGame(void);
-void GM_SelectHoleSet(int nPreset);          // a hole-selection preset for the round
-void GM_SelectSingleHole(int nHole);
+void GM_SelectHoleSet(int selection);                       // a GM_HoleSelectType_t
+void GM_SelectSingleHole(int singlehole);
 void GM_InitializeCurrentHoleToFirstSelected(void);
-void GM_SetCurrentHole(int nHole);            // make a hole of the round the current one
-void GM_SetCurrentCourse(int nCourse);
-u8   GM_OnFirstSelectedHole(void);                 // the current hole is the round's first
-int  Game_GetMulliganRule(void);
-int  GM_GetPlayerRoundScore(int nPlayer);          // the player's total for the round
-int  GM_GetPlayerRoundStrokes(int nPlayer);          // the player's total strokes
-int  GM_GetGolferRelativeCumulativeScore(int nPlayer, u8 bCurrent);
-u8   GM_FullRoundOfGolf(void);                 // whether the round plays every hole
-u8   GM_CurrentlyOnLastHole(void);                 // no selected hole is left after the current one
-int  GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole);         // a course and hole to its
-                                                                              // marked-hole index, or -1
+void GM_SetCurrentHole(int nHole);
+void GM_SetCurrentCourse(int course);
+int  GM_GetNextSelectedHole(void);
+u8   GM_OnFirstSelectedHole(void);
+int  GM_GetMulligans(void);
+int  GM_GetPlayerRoundScore(int index);
+int  GM_GetPlayerRoundStrokes(int index);
+int  GM_GetGolferRelativeCurrentScore(int PlayerID, u8 bIncludeCurrentHole);
+int  GM_GetGolferRelativeCumulativeScore(int PlayerID, u8 bIncludeCurrentHole);
+int  GM_GetPlayerRoundScoreThroughHole(int index, int holeNum);
+u8   GM_FullRoundOfGolf(void);
+u8   GM_CurrentlyOnLastHole(void);
+int  GM_ConvertCourseAndHoleToPar5EagleIndex(int eCourse, int hole);
+u8   GM_UserHasEagledHole(int userID, int eCourse, int hole);
+int  GM_GetPar5EagleDate(int nSlot, int a, int b);
 u8   GM_IsShotOverLimit(int nPlayer, int nStrokes);
 u8   GM_CanPlayerTakeMulligan(int nPlayer);
 void GM_ClearMulliganCounters(void);
-char* GM_GetCourseName(void);                // the course's folder name ("01_Peb")
-char* GameManager_GetHoleName(int nHole);   // "HOLE_01".."HOLE_18"
+int  GM_GetMinPlayersForMode(int nMode);
+void GM_SetSplitScreenForMode(void);
+char* GM_GetCourseName(void);                               // the course's folder name ("01_Peb")
+char* GameManager_GetHoleName(int nHole);                   // "HOLE_01".."HOLE_18"
 u8   GM_IsValidPostShotGameType(void);
 int  GM_GetElapsedHoleTime(void);
 u8   Gimme_Allowed(int nPlayer);
-s32  GM_GetHonors(void);                 // the first player to play (the mode's choice after nobody)
-s32  GM_GetSecondHonors(void);                 // the player after that one
+s32  GM_GetHonors(void);                                    // the first player to play
+s32  GM_GetSecondHonors(void);                              // the player after that one
 void GM_InitBallsToTee(void);
 void GM_SetupGolfer_IfAllWaiting(void);
-u8   GM_IsBallOOB(int nPlayer, Ball* pBall);   // out of bounds
-void GM_Pick_PlayOffHole(void);                 // a random hole from the selection
+u8   GM_IsBallOOB(int nPlayer, Ball* pBall);
+void GM_Pick_PlayOffHole(void);
 u8   GM_CheckForBallInHole(int nPlayer);
-u8   GM_RenderBallTarget(int nPlayer);          // placing the ball (state 22), or the mode says so
-u8   GM_Currently_SkillZoneMode(void);
-u8   GM_IsSpeedGolfMode(void);                 // modes 6, 7 and 8
-void GUI_SendMessage31(void);
-int  GM_GetNextSelectedHole(void);
-int  GM_GetPlayerRoundScoreThroughHole(int nPlayer, int nHoles);
-u8   GM_UserHasEagledHole(int nSlot, int a, int b);
-int  GM_GetPar5EagleDate(int nSlot, int a, int b);
-int  GM_GetMinPlayersForMode(int nMode);
-void GM_SetSplitScreenForMode(void);
+u8   GM_RenderBallTarget(int nPlayer);
 void GM_SetupDefaultProfile(void);
 void GM_BuildRandom18(void);
+u8   GM_Currently_SkillZoneMode(void);
+u8   GM_IsSpeedGolfMode(void);
+void GUI_SendMessage31(void);
 
 // GameUI.c
 

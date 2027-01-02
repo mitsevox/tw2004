@@ -14,6 +14,8 @@
 #include "game/modes/pgatoursim.h"
 #include "sitdev.h"
 
+static void  LLMath_Subtract(const f32* src1, const f32* src2, f32* dest);
+static void  LLMath_Subtract3(const f32* src1, const f32* src2, f32* dest);
 static u8    GM_IsRoundForcedOver(int nPlayer);
 static void  GM_EndOfGolferTurn_HoleFinished(int nPlayer);
 static void  GM_EndOfGolferTurn_GameFinished(int nPlayer);
@@ -84,7 +86,7 @@ int GM_GotoNextSelectedHole(void) {
     int i;
     for (i = gpGame->nCurHole + 1; i < 18; i++) {
         if (gpGame->bHoleSelected[i]) {
-            if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE && gpGame->nCurHole < 9 && i >= 9) {
+            if (GM_GetMulligans() == GM_MULLIGANS_ONE_PER_NINE && gpGame->nCurHole < 9 && i >= 9) {
                 GM_ClearMulliganCounters();
             }
             GM_SetCurrentHole(i);
@@ -518,7 +520,7 @@ void GM_PlayerTookShot(int nPlayer) {
 // cut) still lies off the green.
 u8 GM_PlayerTakeMulligan(int nPlayer) {
     int i;
-    if (Game_GetMulliganRule() == GM_MULLIGANS_NONE) {
+    if (GM_GetMulligans() == GM_MULLIGANS_NONE) {
         return 0;
     }
     if ((s8)GOLFERSTATE_GetCurrentState(nPlayer) == GS_CONCEDED) {
@@ -527,7 +529,7 @@ u8 GM_PlayerTakeMulligan(int nPlayer) {
     if (GUI_IsAwardUIAnimating()) {
         return 0;
     }
-    if (Game_GetMulliganRule() == GM_MULLIGANS_ONE_PER_NINE) {
+    if (GM_GetMulligans() == GM_MULLIGANS_ONE_PER_NINE) {
         if (gPlayers[nPlayer].mulligan) {
             return 0;
         }
@@ -576,7 +578,7 @@ int GM_DoPreshotAnimation(int nPlayer) {
         return 0;
     }
     if (Game_GetCourse() == COURSE_WALLABY_CREEK && Game_GetCurHoleNum() == 10) {
-        GM_Vec4Sub(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, v);
+        LLMath_Subtract(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, v);
         v[1] = 0.0f;
         if ((f32)Math_Sqrt(LLMath_LengthSquared3(v)) < 40.0f) {
             return 0;
@@ -632,7 +634,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
         return 0;
     }
     if (Game_GetCourse() == COURSE_WALLABY_CREEK && Game_GetCurHoleNum() == 10) {
-        GM_Vec4Sub(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, vTee);
+        LLMath_Subtract(gPlayers[nPlayer].Pos, &Ter_GetTGD()->tee[gSession.nTeeSet[nPlayer]].x, vTee);
         vTee[1] = 0.0f;
         if ((f32)Math_Sqrt(LLMath_LengthSquared3(vTee)) < 40.0f) {
             return 0;
@@ -664,7 +666,7 @@ int GM_ShowPostShotAnimation(int nPlayer) {
                 pSurf = pSurfB;
             }
         }
-        GM_Vec3Sub(vPos, gPlayers[nPlayer].Pos, vFlat);
+        LLMath_Subtract3(vPos, gPlayers[nPlayer].Pos, vFlat);
         vFlat[1] = 0.0f;
         fLen  = Math_Sqrt(LLMath_LengthSquared3(vFlat));
         fRise = gPlayers[nPlayer].Pos[1] - fHigh;
@@ -1210,14 +1212,14 @@ void GM_CheckControllerPulled(void) {
 }
 
 // Loads a saved custom round into the round's hole list: the hole and course of each of the 18
-// holes from save profile nSaveSlot, custom round nSaveCourse.
+// holes from save profile nSaveSlot, custom round nCustomRound.
 void GM_SetupCustomHoleSelection(void) {
     int       i;
     SaveProfile* pSave;
     for (i = 0; i < 18; i++) {
         pSave = gpSaveData;
-        gpGame->nHoleNum[i] = pSave[gpGame->nSaveSlot].aSavedRound[gpGame->nSaveCourse].nHoleNum[i];
-        gpGame->nHoleCourse[i] = gpSaveData[gpGame->nSaveSlot].aSavedRound[gpGame->nSaveCourse].nCourse[i];
+        gpGame->nHoleNum[i] = pSave[gpGame->nSaveSlot].aSavedRound[gpGame->nCustomRound].nHoleNum[i];
+        gpGame->nHoleCourse[i] = gpSaveData[gpGame->nSaveSlot].aSavedRound[gpGame->nCustomRound].nCourse[i];
     }
 }
 
@@ -1459,4 +1461,30 @@ void GUI_ToggleReplay(int a) {
 // Shows (1) or hides (0) the HUD's mulligan prompt: UI message 29 with the flag.
 void GUI_ToggleMulligan(int a) {
     GameMsg_SendInt(GAMEMSG_TOGGLE_MULLIGAN, (u8)a);
+}
+
+static asm void LLMath_Subtract(register const f32* src1, register const f32* src2, register f32* dest) {
+    nofralloc
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 0, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 0, 0
+    ps_sub f2, f0, f2
+    ps_sub f3, f1, f3
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 0, 0
+    blr
+}
+
+static asm void LLMath_Subtract3(register const f32* src1, register const f32* src2, register f32* dest) {
+    nofralloc
+    psq_l  f0, 0(src1), 0, 0
+    psq_l  f1, 8(src1), 1, 0
+    psq_l  f2, 0(src2), 0, 0
+    psq_l  f3, 8(src2), 1, 0
+    ps_sub f2, f0, f2
+    ps_sub f3, f1, f3
+    psq_st f2, 0(dest), 0, 0
+    psq_st f3, 8(dest), 1, 0
+    blr
 }

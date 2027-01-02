@@ -220,7 +220,7 @@ void GameModeDriverPGATour_PrepareForTeeOff(void) {
         if (gpSaveData[nPlayer].tour.nRound == 0) {
             pRec->nEvents++;
         }
-        GM_SelectHoleSet(1);
+        GM_SelectHoleSet(GM_HOLES_ALL);
     }
 }
 
@@ -705,7 +705,7 @@ static u8 GameModeDriverPGATour_GoToPlayoff(u8 bCheck) {
         if (gPgaPlayoffHole > 17) {
             gPgaPlayoffHole = 15;
         }
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(GM_HOLES_NONE);
         GM_SelectSingleHole(gPgaPlayoffHole);
         gpGame->bInPlayoff = 1;
         GUI_GolfersTiedUIMessage();

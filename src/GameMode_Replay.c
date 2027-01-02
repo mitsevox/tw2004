@@ -66,7 +66,7 @@ static void GameModeReplay_StartGamePreData(void) {
         gpGame->nPinSet[j] = gSession.nPinSet = gReplayData.nPinSet;
     }
     GM_SetCurrentCourse(gReplayData.nCourse);
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(GM_HOLES_NONE);
     GM_SelectSingleHole(gReplayData.nHole);
     Session_SetNumberOfPlayers(1);
     gSession.bReplay = 1;
