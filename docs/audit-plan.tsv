@@ -231,7 +231,7 @@ order	area	file	task	scope	state
 228	Save data	SharedFileIOCallbacks.c	pass	the whole file	done
 229	Save data	NGC/SharedFileIO/llSharedFileIO.c	pass	the whole file	done
 230	Save data	EASB.c	pass	the whole file	open
-231	Save data	Common/TagFile/TagFile.c	pass	the whole file	open
+231	Save data	Common/TagFile/TagFile.c	pass	the whole file	done
 232	Save data	MC.c	chunk 1/2	MC_LoadInitialUser .. MC_SaveUser	open
 233	Save data	MC.c	chunk 2/2	fn_800A1164 .. fn_800A27F4	open
 234	Save data	MC.c	whole-file review	the whole file	open

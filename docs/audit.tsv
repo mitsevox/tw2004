@@ -15,7 +15,7 @@ ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
 Common/Crypt/CryptXOR.c	done	44db6e97	claude-review
 Common/SharedFileIO/SharedFileIO.c	open		
-Common/TagFile/TagFile.c	open		
+Common/TagFile/TagFile.c	done	714a159b	claude-review
 CourseInfo.c	done	1e497408	claude-review
 Demo.c	done	d45e541a	claude-review
 DepthField.c	done	d474e65a	claude-review
