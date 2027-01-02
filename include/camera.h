@@ -1009,6 +1009,16 @@ typedef struct CrAPGolfer {
                                 //       set him up for; -1 none
 } CrAPGolfer;
 
+// The create-a-player camera's shots (GolfCamera_SwitchCrAPCamera). The first three are also the
+// camera's idle states (CrAPState.nCamIdleState).
+typedef enum FE_eCrAPCameraState {
+    CRAP_CAMERA_IDLE = 0,
+    CRAP_CAMERA_FACE = 1,       // also what the other two idle states zoom in to
+    CRAP_CAMERA_IDLE_2 = 2,     // a second idle shot, with idle clips of its own
+    CRAP_CAMERA_CLUBS = 3,
+    CRAP_CAMERA_BALL = 4
+} FE_eCrAPCameraState;
+
 // What the create-a-player screen shows (CrAPState.nRenderState).
 enum {
     CRAP_RENDER_GOLFER = 0,

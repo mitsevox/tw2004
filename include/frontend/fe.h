@@ -213,6 +213,16 @@ extern UITxf2BankState gUITxf2BankState[FETM_NUM_BANKS];
 // (uiProcessInterface.c UI_CloseInterface). Nothing sets one.
 extern u32 gUITxf2BankMarkOnExit[FETM_NUM_BANKS];
 
+// What the pro shop puts on sale each day, as the menus ask for it.
+typedef enum FE_eCrAP_Sale_Categories {
+    CRAP_SALE_CLOTHES = -1,     // headwear, shirts, pants and shoes
+    CRAP_SALE_ACCESSORIES = -2, // eyewear, watches and jewelry, miscellaneous
+    CRAP_SALE_CLUBS = -3        // clubs and balls
+} FE_eCrAP_Sale_Categories;
+#define CRAP_NUM_SALE_CATEGORIES 3
+#define CRAP_NUM_GENDERS         2
+#define CRAP_NUM_SALE_ITEMS      5  // on sale in a category at once, at most
+
 // The profile being worked on in the menus (gpFEProfile points to it; 0x11708 bytes, allocated
 // and cleared by FE_InitManager).
 typedef struct FEProfile {
@@ -236,12 +246,13 @@ typedef struct FEProfile {
     u8  bEditingCopy;           // 0x10640  the logo editor works on logoCopy (GM_vCRAPCreatingLogo)
     u8  unk10641[3];
     // The day's sale items (FE_CrAP_UpdateSaleInfo, seeded from today's date), per gender and sale category
-    // (-1 clothes, -2 accessories, -3 clubs and balls): a part picked at random, then up to five of
-    // its assets as list entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
+    // (FE_GetSaleIDFromSaleCategory): a part picked at random, then up to five of its assets as list
+    // entry and choice (-1: none; GM_vGetCrAPSaleItems, GM_vIsCrAPItemOnSale).
     s32 nDateSeed;              // 0x10644  the seed (today's date, packed)
-    s16 aSalePart[2][3];        // 0x10648  the part on sale
-    s16 aSaleEntry[2][3][5];    // 0x10654  its items' list entries
-    s16 aSaleChoice[2][3][5];   // 0x10690  and choices
+    s16 aSalePart[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES];     // 0x10648  the part on sale
+    s16 aSaleEntry[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];    // 0x10654  its
+                                //          items' list entries
+    s16 aSaleChoice[CRAP_NUM_GENDERS][CRAP_NUM_SALE_CATEGORIES][CRAP_NUM_SALE_ITEMS];  // 0x10690  and choices
     u8  unk106CC[0x106D0 - 0x106CC];
     u64 uSquareHash;            // 0x106D0  the hash of "__LogoSquare" (the square logo's texture)
     u64 uRectHash;              // 0x106D8  the hash of "__LogoRect"
@@ -284,6 +295,16 @@ extern u32 gFEBackupSize;       // their size
 extern u32 gFEBackupAramAddr;   // their ARAM address while they are there (0: not there)
 
 // ---- the golfers animated on menu screens (FEgolferanim.c) -----------------------------------
+
+// The states of the golfer loader.
+typedef enum FE_eCharStreamState {
+    FESTREAM_NONE = 0,          // does nothing; the loader never enters it
+    FESTREAM_IDLE = 1,          // waits for a golfer to load
+    FESTREAM_SKIN = 2,          // streams his file in
+    FESTREAM_TEXTURES = 3,      // dresses him and loads his textures
+    FESTREAM_SWAP_TEXTURES = 4, // dresses the golfer already shown again and loads the new textures
+    FESTREAM_NUM_STATES = 5
+} FE_eCharStreamState;
 
 // A state of the golfer loader (gFEStreamStates): run by FE_StreamUpdateState.
 typedef struct FEGolferState {
