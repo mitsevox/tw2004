@@ -99,8 +99,8 @@ typedef struct GolferStateFunctionList_t {
 } GolferStateFunctionList_t;
 LAYOUT_ASSERT(GolferStateFunctionList_t, 0xC);
 
-// One row per golfer state (stateFunc.c); speed golf puts its own callbacks in rows 12 and 24..26
-// while it runs (SpeedGolf_SetGolferStates) and takes them out after.
+// One row per golfer state (stateFunc.c); speed golf puts its own callbacks in the rows of GS_SIMULATE and
+// GS_SPEED_GOLF_* while it runs (SpeedGolf_SetGolferStates) and takes them out after.
 extern GolferStateFunctionList_t sGolferStateEngineTable[GS_NUM];
 
 #define GOLFERSTATE_NUM_STACKS  5   // gGolferStacks: one per player slot
@@ -1136,7 +1136,7 @@ void SpeedGolf_LoadHole(void);
 void SpeedGolf_StartGamePreData(void);
 
 // GameMode8.c (modes 6, 7 and 8 share it)
-extern u8  gSpeedGolfFirstHoleTips;
+extern u8  gbSpeedGolfFirstHoleTips;
 extern s32 gSpeedGolfEventLogCount;              // the next entry of gSpeedGolfEventLog
 
 // One of the events given on the hole (GameMode8.c; GM_vGetSpeedGolfLogEntry hands them to the UI).

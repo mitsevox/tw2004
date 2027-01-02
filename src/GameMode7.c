@@ -64,6 +64,6 @@ void SpeedGolf_LoadHole(void) {
 // A round starts in modes 7 and 8 (pfnStartGamePreData): its first hole will show the run tips that
 // open a round, and speed golf's golfer states go in.
 void SpeedGolf_StartGamePreData(void) {
-    gSpeedGolfFirstHoleTips = 1;
+    gbSpeedGolfFirstHoleTips = 1;
     SpeedGolf_SetGolferStates();
 }
