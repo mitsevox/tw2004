@@ -109,7 +109,7 @@ typedef struct SkelPose1 {
 } SkelPose1;
 LAYOUT_ASSERT(SkelPose1, 0x114C);
 
-void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c: blends two poses' channels
+void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight);  // Skin.c
 
 // A golfer's swing IK (TSkeleton.pIKSkeleton): its two chains, the first from the root up the spine and
 // right arm to the club head, the second the left arm, and how strongly their solution is applied (the
