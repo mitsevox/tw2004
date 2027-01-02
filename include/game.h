@@ -250,6 +250,18 @@ typedef struct CourseData {
 } CourseData;
 LAYOUT_ASSERT(CourseData, 0x430);
 
+// Which of the round's holes are played.
+typedef enum GM_HoleSelectType_t {
+    HOLESELECT_NONE = 0,
+    HOLESELECT_ALL = 1,
+    HOLESELECT_FRONT_NINE = 2,
+    HOLESELECT_BACK_NINE = 3,
+    HOLESELECT_PAR5S = 4,
+    HOLESELECT_PAR4S = 5,
+    HOLESELECT_PAR3S = 6,
+    HOLESELECT_ALL_7 = 7        // all 18 too
+} GM_HoleSelectType_t;
+
 // The rows of the compilation table: the rounds whose holes come from other courses.
 typedef enum CompilationCourseType_t {
     COMPILATION_TIGERS_DREAM_18 = 0,    // course COURSE_TIGERS_DREAM_18
@@ -543,7 +555,7 @@ void GM_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 void GM_SetModeType(int nMode);            // set up game mode nMode: defaults, then the mode's own setup
 void GM_ClearPlayerHoleData(int nPlayer, int nHole);
 void GM_ClearDataForNewGame(void);
-void GM_SelectHoleSet(int nPreset);          // a hole-selection preset for the round
+void GM_SelectHoleSet(GM_HoleSelectType_t selection);    // and go to the first of them
 void GM_SelectSingleHole(int nHole);
 void GM_InitializeCurrentHoleToFirstSelected(void);
 void GM_SetCurrentHole(int nHole);            // make a hole of the round the current one

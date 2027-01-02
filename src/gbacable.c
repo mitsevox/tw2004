@@ -427,8 +427,8 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
     switch (nCmd) {
     case 0:
         break;
-    case 0x70:
-    case 0x90:
+    case FROMGC_REQUEST_CASHDATA:
+    case FROMGC_REQUEST_CASHXFER:
         uCmd = 0x70000000;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_CASHDATA' (chan=%d).\n",
@@ -444,7 +444,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             return;
         }
         gGbaChannels[nChan].uGbaCash = uWord & 0xFFFFFF;
-        if (nCmd == 0x70U) {
+        if (nCmd == (u32)FROMGC_REQUEST_CASHDATA) {
             break;
         }
         if (gGbaChannels[nChan].uGbaCash == 0) {
@@ -468,7 +468,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
         }
         gGbaChannels[nChan].nCashToMove = uWord & 0xFFFFFF;
         break;
-    case 0xD0:
+    case FROMGC_REQUEST_CASH2GBA:
         uCmd = gGbaChannels[nChan].nCashToMove | 0xD0000000;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_CASH2GBA' (chan=%d).\n",
@@ -486,27 +486,27 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
         }
         gGbaChannels[nChan].nCashToMove = uWord & 0xFFFFFF;
         break;
-    case 0xB0:
+    case FROMGC_REQUEST_STATS:
         // nWhich keeps the stat number; nStat is reused for the stat's value.
         nWhich = nStat;
         switch (nStat) {
-        case 0:
+        case GBASTAT_BEST_ROUND:
             nStat = FE_GetCurrentProfile()->nBestRound;
             break;
-        case 1:
+        case GBASTAT_HOLES_IN_ONE:
             nStat = FE_GetCurrentProfile()->nHolesInOne;
             break;
-        case 2:
+        case GBASTAT_LONGEST_DRIVE:
             nStat = FE_GetCurrentProfile()->nLongestDrive;
             break;
-        case 3:
+        case GBASTAT_LONGEST_PUTT:
             nStat = FE_GetCurrentProfile()->nLongestPutt;
             break;
         default:
             nStat = 0;
             break;
         }
-        uCmd = ((nWhich + 0xB0) << 24) | nStat;
+        uCmd = ((nWhich + FROMGC_REQUEST_STATS) << 24) | nStat;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_STATS' (chan=%d).\n",
                      nChan);
@@ -523,7 +523,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
         }
         gGbaChannels[nChan].nGbaStat = uWord & 0xFFFFFF;
         break;
-    case 0x71:
+    case FROMGC_REQUEST_SAVE_CASH:
         uCmd = 0x71000000;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_SAVE_CASH' (chan=%d).\n",
@@ -540,7 +540,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             return;
         }
         break;
-    case 0xD3:
+    case FROMGC_REQUEST_SAVE_STAT:
         uCmd = 0xD3000000;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport("GbaCommunication: An error occurred to command 'FROMGC_REQUEST_SAVE_STAT' (chan=%d).\n",
@@ -557,7 +557,7 @@ static void GbaCommunication(s32 nChan, s32 nCmd, s32 nStat) {
             return;
         }
         break;
-    case 0xD1:
+    case FROMGC_REQUEST_UNLOCKMASK:
         uCmd = 0xD1ABCDEF;
         if (GbaWriteOnline(nChan, &uCmd) == 0) {
             OSReport(
@@ -949,16 +949,16 @@ static void Gba_ClearPortInUse(void) {
 // longest putt) as it was before a stat swap with the GBA; other numbers are ignored.
 static void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
     switch (nStat) {
-    case 0:
+    case GBASTAT_BEST_ROUND:
         gGbaSavedBestRound = nValue;
         return;
-    case 1:
+    case GBASTAT_HOLES_IN_ONE:
         gGbaSavedHolesInOne = nValue;
         return;
-    case 2:
+    case GBASTAT_LONGEST_DRIVE:
         gGbaSavedLongestDrive = nValue;
         return;
-    case 3:
+    case GBASTAT_LONGEST_PUTT:
         gGbaSavedLongestPutt = nValue;
         return;
     }
@@ -968,13 +968,13 @@ static void Gba_SaveProfileStat(s32 nStat, s32 nValue) {
 // Gba_SaveProfileStat kept it; 0 for other numbers.
 static s32 Gba_GetSavedProfileStat(s32 nStat) {
     switch (nStat) {
-    case 0:
+    case GBASTAT_BEST_ROUND:
         return gGbaSavedBestRound;
-    case 1:
+    case GBASTAT_HOLES_IN_ONE:
         return gGbaSavedHolesInOne;
-    case 2:
+    case GBASTAT_LONGEST_DRIVE:
         return gGbaSavedLongestDrive;
-    case 3:
+    case GBASTAT_LONGEST_PUTT:
         return gGbaSavedLongestPutt;
     default:
         return 0;
@@ -1024,24 +1024,24 @@ void Gba_UpdateLinkState(void) {
     } else if (Gba_GetState() == GBALINK_IDLE) {
         Gba_PollLink();
         if (Gba_IsSendCashPending()) {
-            Gba_StepPorts(0xD0, 0);
+            Gba_StepPorts(FROMGC_REQUEST_CASH2GBA, 0);
             pProfile = FE_GetCurrentProfile();
             pProfile->nCurrentCash -= Gba_GetCashToMove();
             Gba_ClearCashToMove();
             Gba_SetSendCashPending(0);
         } else if (Gba_IsRestoreStatsPending()) {
             pProfile = FE_GetCurrentProfile();
-            pProfile->nBestRound = Gba_GetSavedProfileStat(0);
-            pProfile->nHolesInOne = Gba_GetSavedProfileStat(1);
-            pProfile->nLongestDrive = Gba_GetSavedProfileStat(2);
-            pProfile->nLongestPutt = Gba_GetSavedProfileStat(3);
+            pProfile->nBestRound = Gba_GetSavedProfileStat(GBASTAT_BEST_ROUND);
+            pProfile->nHolesInOne = Gba_GetSavedProfileStat(GBASTAT_HOLES_IN_ONE);
+            pProfile->nLongestDrive = Gba_GetSavedProfileStat(GBASTAT_LONGEST_DRIVE);
+            pProfile->nLongestPutt = Gba_GetSavedProfileStat(GBASTAT_LONGEST_PUTT);
             Gba_SetRestoreStatsPending(0);
         } else if (Gba_IsSaveCashPending()) {
-            Gba_StepPorts(0x71, 0);
+            Gba_StepPorts(FROMGC_REQUEST_SAVE_CASH, 0);
             Gba_SetCashUnsaved(0);
             Gba_SetSaveCashPending(0);
         } else if (Gba_IsSaveStatsPending()) {
-            Gba_StepPorts(0xD3, 0);
+            Gba_StepPorts(FROMGC_REQUEST_SAVE_STAT, 0);
             Gba_SetStatsUnsaved(0);
             Gba_SetSaveStatsPending(0);
         }
@@ -1054,36 +1054,36 @@ void Gba_UpdateLinkState(void) {
         }
         if (Gba_IsStatsUnsaved()) {
             pProfile = FE_GetCurrentProfile();
-            pProfile->nBestRound = Gba_GetSavedProfileStat(0);
-            pProfile->nHolesInOne = Gba_GetSavedProfileStat(1);
-            pProfile->nLongestDrive = Gba_GetSavedProfileStat(2);
-            pProfile->nLongestPutt = Gba_GetSavedProfileStat(3);
+            pProfile->nBestRound = Gba_GetSavedProfileStat(GBASTAT_BEST_ROUND);
+            pProfile->nHolesInOne = Gba_GetSavedProfileStat(GBASTAT_HOLES_IN_ONE);
+            pProfile->nLongestDrive = Gba_GetSavedProfileStat(GBASTAT_LONGEST_DRIVE);
+            pProfile->nLongestPutt = Gba_GetSavedProfileStat(GBASTAT_LONGEST_PUTT);
             Gba_SetStatsUnsaved(0);
         }
     } else if (Gba_GetState() == GBALINK_TAKE_CASH) {
-        Gba_StepPorts(0x90, 0);
+        Gba_StepPorts(FROMGC_REQUEST_CASHXFER, 0);
         if (Gba_GetState() != GBALINK_FAILED) {
             pProfile = FE_GetCurrentProfile();
             pProfile->nCurrentCash += Gba_GetCashToMove();
-            Gba_StepPorts(0x71, 0);
+            Gba_StepPorts(FROMGC_REQUEST_SAVE_CASH, 0);
             Gba_SetCashToMove(0);
             Gba_SetState(GBALINK_CASH_TAKEN);
         }
     } else if (Gba_GetState() == GBALINK_SWAP_STATS) {
         bFailed = 0;
         pProfile = FE_GetCurrentProfile();
-        Gba_SaveProfileStat(0, pProfile->nBestRound);
-        Gba_SaveProfileStat(1, pProfile->nHolesInOne);
-        Gba_SaveProfileStat(2, pProfile->nLongestDrive);
-        Gba_SaveProfileStat(3, pProfile->nLongestPutt);
+        Gba_SaveProfileStat(GBASTAT_BEST_ROUND, pProfile->nBestRound);
+        Gba_SaveProfileStat(GBASTAT_HOLES_IN_ONE, pProfile->nHolesInOne);
+        Gba_SaveProfileStat(GBASTAT_LONGEST_DRIVE, pProfile->nLongestDrive);
+        Gba_SaveProfileStat(GBASTAT_LONGEST_PUTT, pProfile->nLongestPutt);
 
         // the best round: when ours is unset (<= 0), the GBA's if it is set (not 0 or 0xFF);
         // else the lower of the two
-        Gba_StepPorts(0xB0, 0);
+        Gba_StepPorts(FROMGC_REQUEST_STATS, GBASTAT_BEST_ROUND);
         if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
-        nOld = Gba_GetSavedProfileStat(0);
+        nOld = Gba_GetSavedProfileStat(GBASTAT_BEST_ROUND);
         nGot = Gba_GetGbaStat();
         if (nOld <= 0) {
             if (nGot != 0 && nGot != 0xFF) {
@@ -1094,29 +1094,29 @@ void Gba_UpdateLinkState(void) {
         }
 
         // the GBA's count is added
-        Gba_StepPorts(0xB0, 1);
+        Gba_StepPorts(FROMGC_REQUEST_STATS, GBASTAT_HOLES_IN_ONE);
         if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
         pProfile->nHolesInOne += Gba_GetGbaStat();
 
         // the longest drive and the longest putt: the higher
-        Gba_StepPorts(0xB0, 2);
+        Gba_StepPorts(FROMGC_REQUEST_STATS, GBASTAT_LONGEST_DRIVE);
         if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
-        if (Gba_GetSavedProfileStat(2) < Gba_GetGbaStat()) {
+        if (Gba_GetSavedProfileStat(GBASTAT_LONGEST_DRIVE) < Gba_GetGbaStat()) {
             pProfile->nLongestDrive = Gba_GetGbaStat();
         }
-        Gba_StepPorts(0xB0, 3);
+        Gba_StepPorts(FROMGC_REQUEST_STATS, GBASTAT_LONGEST_PUTT);
         if (Gba_GetState() == GBALINK_FAILED) {
             bFailed = 1;
         }
-        if (Gba_GetSavedProfileStat(3) < Gba_GetGbaStat()) {
+        if (Gba_GetSavedProfileStat(GBASTAT_LONGEST_PUTT) < Gba_GetGbaStat()) {
             pProfile->nLongestPutt = Gba_GetGbaStat();
         }
         if (bFailed == 0) {
-            Gba_StepPorts(0xD3, 0);
+            Gba_StepPorts(FROMGC_REQUEST_SAVE_STAT, 0);
             Gba_SetState(GBALINK_STATS_SWAPPED);
         }
     } else if (Gba_GetState() == GBALINK_CASH_TAKEN) {

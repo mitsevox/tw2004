@@ -225,7 +225,7 @@ void PlayNow_StartChallenge(void) {
     gPlayNowChallengeRunning = 1;
     GM_SetCurrentCourse(gChallengeList[gCurChallenge].nCourse);
     GM_SelectHoleSet(gChallengeList[gCurChallenge].nType);
-    if (gChallengeList[gCurChallenge].nType == 0) {
+    if (gChallengeList[gCurChallenge].nType == HOLESELECT_NONE) {
         GM_SelectSingleHole(gChallengeList[gCurChallenge].nHole - 1);
     }
     if (gChallengeList[gCurChallenge].nType != 4 && gChallengeList[gCurChallenge].nType != 5 &&
@@ -298,7 +298,7 @@ void PlayNow_StartChallenge(void) {
         }
         break;
     case 1:
-        if (gChallengeList[gCurChallenge].nType == 0) {
+        if (gChallengeList[gCurChallenge].nType == HOLESELECT_NONE) {
             for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
                 gPlayers[0].strokes[h] = 0;
             }
@@ -330,7 +330,7 @@ void PlayNow_StartChallenge(void) {
         }
         break;
     case 2:
-        if (gChallengeList[gCurChallenge].nType == 0) {
+        if (gChallengeList[gCurChallenge].nType == HOLESELECT_NONE) {
             for (h = 0; h < GM_GetCurrentHoleIndex(); h++) {
                 gPlayers[0].strokes[h] = 0;
             }
@@ -515,7 +515,7 @@ static u8 PlayNow_GameFinished(u8 bCheck) {
             }
         }
         gPlayNowGroupStrokes += nStrokes;
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(HOLESELECT_NONE);
         for (i = gCurChallenge + 1; i < gNumChallenges; i++) {
             if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
                 if (bCheck) {
@@ -804,9 +804,9 @@ int PlayNow_GetMedal(void) {
                 if (gpGame->nScoringType == GM_SCORING_HOLES_WON) {
                     if (PlayNow_GetCalendarFlag()) {
                         if (gpGame->bInPlayoff) {
-                            nPlayoff = 2;
+                            nPlayoff = CHALLENGE_MEDAL_BRONZE;
                             if (gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                                nPlayoff = 1;
+                                nPlayoff = CHALLENGE_MEDAL_SILVER;
                             }
                             return nPlayoff;
                         }
@@ -889,7 +889,7 @@ int PlayNow_GetMedal(void) {
                 break;
             case 7:
                 if (gpGame->bInPlayoff && gPlayers[0].matchwins > gPlayers[1].matchwins) {
-                    return 2;
+                    return CHALLENGE_MEDAL_BRONZE;
                 }
                 if (gPlayers[0].matchwins - gPlayers[1].matchwins >= nMark) {
                     return m;
@@ -1154,40 +1154,40 @@ int PlayNow_GetHolesLeft(void) {
         for (i = gCurChallenge + i; i < gNumChallenges; i++) {
             if (gChallengeList[i].nGroup == gChallengeList[gCurChallenge].nGroup) {
                 switch (gChallengeList[i].nType) {
-                case 0:
+                case HOLESELECT_NONE:
                     n += 1;
                     break;
-                case 1:
+                case HOLESELECT_ALL:
                     n += 18;
                     break;
-                case 2:
+                case HOLESELECT_FRONT_NINE:
                     n += 9;
                     break;
-                case 3:
+                case HOLESELECT_BACK_NINE:
                     n += 9;
                     break;
-                case 4:
+                case HOLESELECT_PAR5S:
                     for (h = 0; h < 18; h++) {
                         if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 5) {
                             n++;
                         }
                     }
                     break;
-                case 5:
+                case HOLESELECT_PAR4S:
                     for (h = 0; h < 18; h++) {
                         if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 4) {
                             n++;
                         }
                     }
                     break;
-                case 6:
+                case HOLESELECT_PAR3S:
                     for (h = 0; h < 18; h++) {
                         if (GM_GetHolePar(gChallengeList[i].nCourse, h) == 3) {
                             n++;
                         }
                     }
                     break;
-                case 7:
+                case HOLESELECT_ALL_7:
                     break;
                 }
             }

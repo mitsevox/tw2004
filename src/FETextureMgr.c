@@ -105,21 +105,21 @@ void FEtm_StreamLoadScreen(void) {
         case COURSE_SAWGRASS: nFile = 4; break;
         case COURSE_BLACK_ROCK_COVE: nFile = 5; break;
         case COURSE_ROYAL_BIRKDALE: nFile = 6; break;
-        case 10: nFile = 7;  break;     // Spyglass Hill
-        case 11: nFile = 8;  break;     // Poppy Hills
-        case 12: nFile = 9;  break;     // The Highlands
-        case 13: nFile = 10; break;     // TPC of Scottsdale
+        case COURSE_SPYGLASS_HILL: nFile = 7; break;
+        case COURSE_POPPY_HILLS: nFile = 8; break;
+        case COURSE_THE_HIGHLANDS: nFile = 9; break;
+        case COURSE_SCOTTSDALE: nFile = 10; break;
         case COURSE_SAINTANDREWS: nFile = 11; break;
         case COURSE_TORREY_PINES: nFile = 12; break;
-        case 9:  nFile = 13; break;     // The Predator
+        case COURSE_THE_PREDATOR: nFile = 13; break;
         case COURSE_PENGUIN_FALLS: nFile = 20; break;
         case COURSE_BETHPAGE_BLACK: nFile = 22; break;
         case COURSE_BAY_HILL: nFile = 14; break;
-        case 16: nFile = 16; break;     // Sahalee CC
+        case COURSE_SAHALEE: nFile = 16; break;
         case COURSE_EMERALD_DRAGON: nFile = 19; break;
         case COURSE_WALLABY_CREEK: nFile = 15; break;
-        case 19: nFile = 18; break;     // Kapalua Plantation
-        case 20: nFile = 17; break;     // Pinehurst No. 2
+        case COURSE_KAPALUA_PLANTATION: nFile = 18; break;
+        case COURSE_PINEHURST_NO_2: nFile = 17; break;
         default: nFile = 0;  break;
         }
     }

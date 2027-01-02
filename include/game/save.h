@@ -22,10 +22,18 @@ typedef enum GM_CourseType_t {
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_SKILLZ = 7,              // "Skillz": the target games
     COURSE_BAY_HILL = 8,
+    COURSE_THE_PREDATOR = 9,
+    COURSE_SPYGLASS_HILL = 10,
+    COURSE_POPPY_HILLS = 11,
+    COURSE_THE_HIGHLANDS = 12,
+    COURSE_SCOTTSDALE = 13,
     COURSE_TORREY_PINES = 14,
     COURSE_SAINTANDREWS = 15,
+    COURSE_SAHALEE = 16,
     COURSE_EMERALD_DRAGON = 17,
     COURSE_WALLABY_CREEK = 18,
+    COURSE_KAPALUA_PLANTATION = 19,
+    COURSE_PINEHURST_NO_2 = 20,
     COURSE_NA = 21,                 // "NA": no course; its unlock is GM_vIsCourseChoiceUnlocked's choice 2
     COURSE_TIGERS_DREAM_18 = 22,    // "Tiger's Dream 18": row 0 of the compilation table
     COURSE_RANDOM_18 = 23,          // "Random 18": holes drawn at random (GM_BuildRandom18)
@@ -324,6 +332,8 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define PAR5STAT_EAGLED 0       // the par 5 has been eagled
 #define PAR5STAT_DATE   1       // when
 
+#define SAVE_TOP_TOUR_CARD_LEVEL 6      // the highest SaveProfile.nTourCardLevel
+
 // A bit of SaveProfile.aUserFlags.
 #define USERFLAG_GBA_UNLOCKS 1  // the Game Boy Advance link's unlocks were given
 #define NUM_USERFLAGS 2
@@ -426,8 +436,8 @@ typedef struct SaveProfile {
     u8   unk504B;
     s32  nPar5EagleDate[SAVE_NUM_FIRST_PAR5S];  // 0x0504C  and when (packed by FE_DateToInt)
     s32  nUnreadMedal;          // 0x05168  set to 3 with the medals by the profile setup
-    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group (0
-                                //          best, 3 none)
+    s32  aMedal[SAVE_NUM_CHALLENGE_GROUPS];     // 0x0516C  the best medal per challenge group,
+                                                //          CHALLENGE_MEDAL_GOLD to _NONE
     u8   unk51E0[4];
     u16  aMedalDate[SAVE_NUM_CHALLENGE_GROUPS]; // 0x051E4  the day each was earned (CalDate_GetToday)
     u8   unk521E[0x5220 - 0x521E];

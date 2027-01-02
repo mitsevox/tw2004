@@ -831,7 +831,7 @@ static s32 Startup_ReadCardStatus(int nPort, int nSlot) {
     if (card.uFlags & MC_CARD_PRESENT) {
         if (card.uFlags & MC_CARD_WRONGDEVICE) {
             nStatus = 7;
-        } else if (card.nSectorSize != 0x2000) {
+        } else if (card.nSectorSize != MC_SECTOR_SIZE) {
             nStatus = 6;
         } else if (card.uFlags & MC_CARD_IOERROR) {
             nStatus = 8;
