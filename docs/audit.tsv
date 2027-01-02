@@ -250,7 +250,7 @@ shadow.c	done	64657b20	claude-review
 ska_shared.c	done	c8969e8d	claude-review
 skalib.c	open		
 startUp.c	open		
-stateFunc.c	open		
+stateFunc.c	done	6166f8a9	claude-review
 statemain.c	done	eee7aafb	claude-review
 uiArc.c	done	b9bfa147	claude-review
 uiEATrax.c	done	23240ea3	claude-review
