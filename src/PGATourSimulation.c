@@ -1488,8 +1488,8 @@ static void CalcScoreRankingsIfDirty(PlayerNumber_t userID) {
 // same as text share a place.
 static void CalcRankingsForStat(PlayerNumber_t userID, GM_Pga_StatTypes_t statType) {
     PgaTourSim_SeasonStats_t* pRanking = &gPgaStatRankings[statType];
-    char* valstr;
-    s32 row;
+    char* szValue;
+    s32 nRow;
     s32 golferID;
     s32 lastRank;
     char lastvalstr[16];
@@ -1505,12 +1505,12 @@ static void CalcRankingsForStat(PlayerNumber_t userID, GM_Pga_StatTypes_t statTy
     gPgaStatSort.nPlayer = 0;
     sprintf(lastvalstr, "");
     lastRank = 0;
-    for (row = 0; row < PGA_NUM_GOLFERS; row++) {
-        golferID = pRanking->aGolfers[row];
-        valstr = pRanking->aValues[golferID].szValue;
-        if (strcmp(lastvalstr, valstr) != 0) {
-            lastRank = row + 1;
-            strcpy(lastvalstr, valstr);
+    for (nRow = 0; nRow < PGA_NUM_GOLFERS; nRow++) {
+        golferID = pRanking->aGolfers[nRow];
+        szValue = pRanking->aValues[golferID].szValue;
+        if (strcmp(lastvalstr, szValue) != 0) {
+            lastRank = nRow + 1;
+            strcpy(lastvalstr, szValue);
         }
         pRanking->aRanks[golferID] = lastRank;
     }
