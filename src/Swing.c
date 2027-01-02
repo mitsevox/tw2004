@@ -900,8 +900,8 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // the trail is blue with the stick left of centre and yellow right of it, more opaque the further
 // out; on the downswing it takes gpSwing's colours and fades to nothing over 1.0 of animation time
 // after the ball-hit mark, and the twist uses the stick x recorded at the top. Not for putts, nor
-// when bPosed is set or the clip result is 2. A CPU only does this in lessons 8 and 9 of the
-// lessons mode (11), with the stick hard left (8) or right (9).
+// when bPosed is set or the clip result is 2. A CPU only does this in the lessons, in
+// LESSON_HOOK with the stick hard left and in LESSON_SLICE hard right.
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pCharacterAnim;
     int        nBone = CharModel_GetBoneIndex(pObj->pModel, 0x53);
@@ -913,9 +913,9 @@ void SW_vUIUpdateIK(int nPlayer) {
 
     if (PLR_IsAIPlayer(nPlayer)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
-        if (GM_GetCurrentLesson() != 8) {
+        if (GM_GetCurrentLesson() != LESSON_HOOK) {
             switch (GM_GetCurrentLesson()) {
-            case 9:
+            case LESSON_SLICE:
                 break;
             default:
                 return;
@@ -931,7 +931,7 @@ void SW_vUIUpdateIK(int nPlayer) {
     if (pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) {
         pSw = &gPlayers[nPlayer].swing;
         if (GM_GetModeType() == GM_Lessons_mode && PLR_IsAIPlayer(nPlayer)) {
-            if (GM_GetCurrentLesson() == 8) {
+            if (GM_GetCurrentLesson() == LESSON_HOOK) {
                 nStickX = 0;
             } else {
                 nStickX = 0xFF;
@@ -996,8 +996,8 @@ void SW_vUIRender2D(int nPlayer) {
 // OPTION_SWING_TRAIL): during the backswing (animation 6, texture "clubback") or downswing (7, "clubdown"),
 // with at least two recorded positions and the clip result not 2, a ribbon from the grip through
 // the recorded club-head positions (SW_vUIUpdateBlurBuffer) in the trail colour, fading along its
-// length, blended and without depth writes. A CPU's trail is drawn only in lessons 8 and 9 of the
-// lessons mode (11).
+// length, blended and without depth writes. A CPU's trail is drawn only in the
+// lessons, in LESSON_HOOK and LESSON_SLICE.
 void SW_vUIRender3D(int nPlayer) {
     u16             idx[26];
     DynRenderFill   mesh;
@@ -1018,9 +1018,9 @@ void SW_vUIRender3D(int nPlayer) {
     nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (PLR_IsAIPlayer(nPlayer)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
-        if (GM_GetCurrentLesson() != 8) {
+        if (GM_GetCurrentLesson() != LESSON_HOOK) {
             switch (GM_GetCurrentLesson()) {
-            case 9:
+            case LESSON_SLICE:
                 break;
             default:
                 return;
@@ -1545,7 +1545,7 @@ static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 
 // Every backswing frame, for a human with the power boost option on: each press of the boost button
 // (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (nPowerBoost)
-// by one, up to 8, and sends event 0x2D. A running
+// by one, up to 8, and sends kEventID_TappaTappaTappa. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
 static void SW_vCheckForSwingBoost(int nPlayer) {
@@ -1562,7 +1562,7 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     if ((uButtons & Input_uiMap(INPUT_POWER_BOOST, 0)) && fMag > 93.0f) {
         if (gPlayers[nPlayer].swing.nPowerBoost < SWING_MAX_POWER_BOOST) {
             (gPlayers[nPlayer].swing.nPowerBoost)++;
-            EVENT_Trigger(nPlayer, 0x2D, 0, 0);
+            EVENT_Trigger(nPlayer, kEventID_TappaTappaTappa, 0, 0);
         }
     }
     if (gPlayers[nPlayer].swing.fPowerBoostDieTime > 0.0f) {
@@ -1638,10 +1638,11 @@ void SW_vCloseSpinWindow(int nPlayer) {
 }
 
 // Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
-// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
-// raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
-// (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
-// y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
+// Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends
+// kEventID_SpinnaSpinnaSpinna, raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the
+// stick as the direction (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the
+// direction at x 128, y 255 (full y deflection), which stays until a press with the stick out of that dead
+// zone.
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
     int     nX, nY;
@@ -1650,7 +1651,7 @@ static void SW_vUpdateSpinControl(int nPlayer) {
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     if (!(uButtons & Input_uiMap(INPUT_SPIN, 0))) return;
     if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
-    EVENT_Trigger(nPlayer, 0x2E, 0, 0);
+    EVENT_Trigger(nPlayer, kEventID_SpinnaSpinnaSpinna, 0, 0);
     nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     nY = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     if (gPlayers[nPlayer].swing.nSpinBoost == 0) {
@@ -1910,10 +1911,10 @@ f32 Vec4_LengthSqClamped(f32* pV) {
     return f;
 }
 
-// The lesson being played in game mode 11 (gLessonNum: 1..11, 12 when all are done). The swing's
-// trail and IK read it to pull a CPU demonstrator's stick hard to one side in lessons 8 and 9.
+// The lesson being played in game mode 11 (gCurrentLesson, a LessonNumber). The swing's
+// trail and IK read it to pull a CPU demonstrator's stick hard to one side in the hook and slice lessons.
 static int GM_GetCurrentLesson(void) {
-    return gLessonNum;
+    return gCurrentLesson;
 }
 
 // The texture of the next draw: entry pTex of bank pBank.

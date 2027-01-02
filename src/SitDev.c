@@ -54,7 +54,7 @@ void SitDev_vUnregisterStreamClients(void) {
 
 // Queues a situation event for a player (EVENT_NO_PLAYER counts as player 0; a negative player
 // queues nothing). Some events are dropped:
-// - the flyover in custom, random, dream and regional rounds;
+// - the flyover in custom, random and dream rounds and on compilation courses;
 // - a tree hit once the ball has already hit something;
 // - the break line passing the cup, after the first time since the turn began or the shot was set up;
 // - a new turn, shot set-up or swing while a ball's stop or drop in the cup is still in the
@@ -76,7 +76,7 @@ void SitDev_QueueEvent(int PlayerID, int nUnread, u8 situation) {
         return;
     }
     if (situation == SITDEV_EVENT_FLY_BY) {
-        if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nRegionalRound) {
+        if (gpGame->bCustomRound || gpGame->bRandom18 || gpGame->bDream18 || gpGame->nCompilation) {
             return;
         }
     }

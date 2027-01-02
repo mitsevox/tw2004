@@ -101,7 +101,7 @@ void GameMode22_Init(void) {
     gpGame->nMaxGolfers = 4;
     gpGame->nCurrentRound = 0;
     gpGame->nScoringType = GM_SCORING_STROKES;
-    gSession.nSplitScreen = gSplitScreen;
+    gSession.nSplitScreen = gbSplitScreen;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
         gbGameMode22Reached1200[i] = 0;
         gbGameMode22Reached800[i] = 0;

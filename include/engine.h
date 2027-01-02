@@ -245,6 +245,7 @@ f32  Misc_RandFuncf(eRandomType type);  // a float in [0, 1)
 
 f32  Math_Sqrtf(f32 x);                // square root (Skeleton.c); x itself when x <= 0
 f32  Math_Tan(f32 x);                  // tan, as a float (GoRenderCtx_Gc.c)
+f32  Math_Floor(f32 x);                // floor, as a float (GoTerrain.c)
 void LLMath_AddScale3(f32* A, f32* B, f32 Bmul, f32* dest);   // dest = A + Bmul x B (x, y, z)
 f32  LLMath_DotProduct3(f32* A, f32* B);   // the dot product of x, y, z
 double pow(double x, double y);
@@ -1186,7 +1187,7 @@ typedef struct ParticleSystem {
 LAYOUT_ASSERT(ParticleSystem, 0xAC);
 
 // A shader object: a mesh a module fills and draws each frame through the
-// dynamic hooks of its type (gSDShaderObjectInterfaces; Skin.c's SD_InitShaderObject sets it up,
+// dynamic hooks of its type (gSDShaderObjectInterfaces; CharRend.c's SD_InitShaderObject sets it up,
 // SD_FreeShaderObject frees it, SD_FillShaderObject fills it, SD_DrawShaderObject draws it).
 typedef struct ShaderObject ShaderObject;
 
@@ -1205,7 +1206,7 @@ struct ShaderObject {
 };
 LAYOUT_ASSERT(ShaderObject, 0x28);
 
-// Skin.c: a dynamic shader object of type nType (a row of gSDShaderObjectInterfaces), made from what its
+// CharRend.c: a dynamic shader object of type nType (a row of gSDShaderObjectInterfaces), made from what its
 // type's hook reads from pDesc, drawn and freed.
 void SD_InitShaderObject(ShaderObject* pObj, int nType, const void* pDesc);
 void SD_FillShaderObject(ShaderObject* pObj, const void* pData, int n);     // data through its fill hook
@@ -1985,6 +1986,15 @@ void DS_vSetZBufferMode(DS_ECompareFunctions eZBufferMode);
 void DS_vEnableZBufferUpdate(int bZBufferUpdate);
 void DS_vSetAlphaTestMode(int bAlphaTestEnable, DS_ECompareFunctions eAlphaMode, int nAlphaRefValue);
 
+// GoTerrain.c: more setters, whose values RenderState_Flush hands to GX.
+void RenderState_SetConstantAlphaOn(u8 bOn);
+void RenderState_SetConstantAlpha(u8 nAlpha);
+void RenderState_SetBlendFactors(int nBlendSrc, int nBlendDst);     // GX_BL_*
+void RenderState_SetClipMode(int nClipMode);    // GX_CLIP_*
+void RenderState_SetFogStart(f32 fStart);
+void RenderState_SetFogEnd(f32 fEnd);
+void RenderState_SetFogColor(u8 nRed, u8 nGreen, u8 nBlue);
+
 // LLInput_Gc.c: the four controllers.
 extern Controllers gControllers;
 void Input_vInitOnce(void);
@@ -2095,11 +2105,34 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    kEventID_BeginHole = 0,
+    kEventID_EndHole = 1,
+    kEventID_BeginTurn = 3,
+    kEventID_EndTurn = 4,
+    kEventID_EndGame = 5,           // the round is over
+    kEventID_ShotSetup = 6,
+    kEventID_PreSwing = 7,          // the swing state begins, before the backswing
+    kEventID_HitBall = 10,
     kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
+    kEventID_NextClub = 13,         // } the club buttons: one club longer, one shorter
+    kEventID_PrevClub = 14,         // }
+    kEventID_NextShotType = 15,
+    kEventID_PrevStance = 16,       // } the trajectory, one higher and one lower; nothing fires them
+    kEventID_NextStance = 17,       // }
+    kEventID_RotateLeft = 18,       // } the aim buttons, every frame they are held
+    kEventID_RotateRight = 19,      // }
+    kEventID_MoveTargetForward = 20,    // }
+    kEventID_MoveTargetBack = 21,   // }
     kEventID_Idle = 26,             // once a second of game time, from the main loop
+    kEventID_TopOfArc = 28,         // the ball starts to come down
+    kEventID_FirstBounce = 29,
+    kEventID_BallStop = 32,         // in the cup too
+    kEventID_OutOfBounds = 34,      // or in water
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
+    kEventID_TappaTappaTappa = 45,      // a tap of the power boost button in the backswing
+    kEventID_SpinnaSpinnaSpinna = 46,   // a press of the spin button while the ball flies
     kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
     kEventID_SlowMotionEnd = 54,
     kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above

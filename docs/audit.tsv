@@ -11,6 +11,7 @@ CaddieTips.c	done	aae848cf	claude-review
 Calendar.c	done	2fad7246	claude-review
 CalendarScreen.c	done	7cb0bdd9	claude-review
 CamUtils.c	done	b7c86eb5	claude-review
+CharRend.c	open		
 CharSliders.c	done	53d31e1d	claude-review
 ColGlow.c	done	8dd96512	claude-review
 Common/Checksum/ChecksumCRC32.c	done	d5543081	claude-review
@@ -46,7 +47,7 @@ GameEffects.c	done	5a006cf6	claude-review
 GameHoleContests.c	done	103d9113	claude-review
 GameMessages.c	done	38653f9f	claude-review
 GameMode.c	open		
-GameMode11.c	open		
+GameMode11.c	done	80e3c3cb	claude-review
 GameMode12.c	done	1aeed241	claude-review
 GameMode22.c	done	3f3b0512	claude-review
 GameMode26.c	done	f864457b	claude-review
@@ -54,6 +55,7 @@ GameMode4Menu.c	done	b728ecd2	claude-review
 GameMode6.c	done	9e50b099	claude-review
 GameMode7.c	done	3f4b4e73	claude-review
 GameMode8.c	open		
+GameModeCore.c	done	e19cf60b	claude-review
 GameModeDriverPGATour.c	open		
 GameModeDriver_RealTimeEvents.c	done	b0b30482	claude-review
 GameMode_AlternateShot.c	done	984487ba	claude-review
@@ -73,7 +75,6 @@ GameMode_Skins.c	done	a54784c5	claude-review
 GameMode_Stableford.c	done	44f40d16	claude-review
 GameMode_Stroke.c	done	c0e6faf8	claude-review
 GamePlayer.c	done	42793fba	claude-review
-GameRound.c	open		
 GameUI.c	done	6b0c98c7	claude-review
 GameUICommands.c	open		
 GlowMgr.c	done	a9daa694	claude-review
@@ -153,7 +154,7 @@ MaterialTypes.c	done	5229ebff	claude-review
 MathQuat.c	done	6ad9dde6	claude-review
 NGC/SharedFileIO/llSharedFileIO.c	done	cec65076	claude-review
 ObjCounter.c	done	8ad3c670	claude-review
-PGATourSimulation.c	open		
+PGATourSimulation.c	done	cc4f5819	claude-review
 PlayNowMode.c	open		
 PsBallFx.c	done	3c72ee3b	claude-review
 PsMgr.c	done	560f1c8e	claude-review

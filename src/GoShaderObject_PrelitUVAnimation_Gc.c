@@ -177,7 +177,7 @@ static void SD_vShaderObject_PrelitUVAnimation_Dynamic_Refresh(
                                 pFill->fill.nVerts, bRestart);
 }
 
-// Does nothing: the shadow mask takes no parameters. The color Skin.c hands it is not used.
+// Does nothing: the shadow mask takes no parameters. The color CharRend.c hands it is not used.
 static void SD_vShaderObject_ShadowMask_Type_SetParameters(void* pParams) {
 }
 

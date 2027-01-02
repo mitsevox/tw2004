@@ -642,7 +642,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A parameter's type moves saved registers, in the callee and in callers.** startUp
   `AudDma_ToAram`: `u32 uLen` -> `int nLen` (98.75 -> 100). PGATour `GameModeDriverPGATour_SimCurrentTournament`: the callee's
   prototype `GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t)` -> `(s32)` fixed the CALLER (98.65 -> 100; `int` did not).
-- **[verified] A leftover argument can be an old value still in r4.** GameRound `GM_ClearDataForNewGame`:
+- **[verified] A leftover argument can be an old value still in r4.** GameModeCore `GM_ClearDataForNewGame`:
   `GM_ClearGameBonusStats(i, 0)` was really `GM_ClearGameBonusStats(i)`; the callee sets r4 itself, and the original's r4 = 0
   was the zero shared by earlier stores (97.85 -> 100). Sign: a `li rX, 0` for an argument the
   original lacks, and the callee overwriting that register before reading it.

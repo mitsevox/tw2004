@@ -12,9 +12,9 @@
 
 // Each set-up's course, hole (from 0) and two golfers.
 static const s32 gDemoCourses[DEMO_NUM_SETUPS] = {
-    5,      // Bethpage Black
-    17,     // Emerald Dragon
-    19,     // Kapalua Plantation
+    COURSE_BETHPAGE_BLACK,
+    COURSE_JAPAN,
+    COURSE_KAPALUA,
     COURSE_SAINTANDREWS,
 };
 static const s32 gDemoHoles[DEMO_NUM_SETUPS] = {17, 17, 17, 17};
@@ -53,7 +53,7 @@ void DEMO_Start(void) {
     gSession.aCharacterStyles[0].nShirt = 0;
     gSession.options.nWeather = WEATHER_OPTION_CLEAR;
     GM_SetCurrentCourse(gDemoCourses[gDemoNextSetup]);
-    GM_SelectHoleSet(0);
+    GM_SelectHoleSet(GM_HOLES_NONE);
     GM_SelectSingleHole(gDemoHoles[gDemoNextSetup]);
     nSetup = gDemoNextSetup;
     while (!DiscCheck_IsCourseOnDisc()) {
@@ -83,18 +83,18 @@ void DEMO_Start(void) {
             gSession.nGolfer[0] = GOLFER_SUPERTIGER_e;
             break;
         }
-        GM_SelectHoleSet(0);
+        GM_SelectHoleSet(GM_HOLES_NONE);
         switch (gDemoNextSetup) {
         case 0:
-            GM_SetCurrentCourse(20);    // Pinehurst No. 2
+            GM_SetCurrentCourse(COURSE_PINEHURST);
             GM_SelectSingleHole(0);
             break;
         case 1:
-            GM_SetCurrentCourse(19);    // Kapalua Plantation
+            GM_SetCurrentCourse(COURSE_KAPALUA);
             GM_SelectSingleHole(17);
             break;
         case 2:
-            GM_SetCurrentCourse(17);    // Emerald Dragon
+            GM_SetCurrentCourse(COURSE_JAPAN);
             GM_SelectSingleHole(1);
             break;
         case 3:

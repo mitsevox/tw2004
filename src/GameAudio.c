@@ -51,11 +51,11 @@ f32 lbl_8018E988[MAS_NUM_SUBMIX_CHANS] = {
 };
 
 GameAudioCourseSound gGameAudioCourseSounds[9] = {
-    { 12, 3, 0 },
-    { 12, 4, 0 },
-    { 12, 9, 0 },
-    { 12, 10, 0 },
-    { 12, 11, 0 },
+    { COURSE_THE_HIGHLANDS, 3, 0 },
+    { COURSE_THE_HIGHLANDS, 4, 0 },
+    { COURSE_THE_HIGHLANDS, 9, 0 },
+    { COURSE_THE_HIGHLANDS, 10, 0 },
+    { COURSE_THE_HIGHLANDS, 11, 0 },
     { COURSE_SAINTANDREWS, 1, 1 },
     { COURSE_SAINTANDREWS, 18, 1 },
     { COURSE_WALLABY_CREEK, 2, 2 },
@@ -868,7 +868,7 @@ void Gaud_ExitHole(void) {
     Aud_Mute(0, 0);
 }
 
-// The hole is over (event 1): UpdateStreaming no longer restarts the ambience (lbl_8028202D).
+// The hole is over (kEventID_EndHole): UpdateStreaming no longer restarts the ambience (lbl_8028202D).
 void Gaud_EndHole(void) {
     lbl_8028202D = 1;
 }
@@ -1289,11 +1289,11 @@ void Gaud_LetterGained(void) {
     Aud_EmiAliasSetTrackStatus(3, 0, 1);
 }
 
-// Event 45's sound, empty; nPlayer is unused.
+// kEventID_TappaTappaTappa's sound, empty; nPlayer is unused.
 void Gaud_Tappa(u8 nPlayer) {
 }
 
-// Event 46's sound, empty; nPlayer is unused.
+// kEventID_SpinnaSpinnaSpinna's sound, empty; nPlayer is unused.
 void Gaud_Spina(u8 nPlayer) {
 }
 

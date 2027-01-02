@@ -271,22 +271,27 @@ LLPict_Gc.c:
 	.sdata2     start:0x80282F30 end:0x80282F48
 
 GoTerrain.c:
-	.text       start:0x80030254 end:0x80035640
+	.text       start:0x80030254 end:0x800355E0
 	.rodata     start:0x8017E1B0 end:0x8017E1C0
 	.data       start:0x801876D8 end:0x801878A8
 	.bss        start:0x801D3A30 end:0x801D4E78
 	.sdata      start:0x802810C8 end:0x802810F0
-	.sbss       start:0x80281D60 end:0x80281D70
+	.sbss       start:0x80281D60 end:0x80281D68
 	.sdata2     start:0x80282F48 end:0x80283018
 
-Skin.c:
-	.text       start:0x80035640 end:0x80037AB8
-	.rodata     start:0x8017E1C0 end:0x8017E690
+CharRend.c:
+	.text       start:0x800355E0 end:0x80036180
 	.data       start:0x801878A8 end:0x80187900
 	.bss        start:0x801D4E78 end:0x801D4F68
-	.sdata      start:0x802810F0 end:0x80281100
-	.sbss       start:0x80281D70 end:0x80281D80
+	.sdata      start:0x802810F0 end:0x802810F8
+	.sbss       start:0x80281D68 end:0x80281D70
 	.sdata2     start:0x80283018 end:0x80283020
+
+Skin.c:
+	.text       start:0x80036180 end:0x80037AB8
+	.rodata     start:0x8017E1C0 end:0x8017E690
+	.sdata      start:0x802810F8 end:0x80281100
+	.sbss       start:0x80281D70 end:0x80281D80
 
 SkinUtil.c:
 	.text       start:0x80037AB8 end:0x80037DD8
@@ -1115,13 +1120,13 @@ GameEffects.c:
 	.sdata2     start:0x80284578 end:0x802845C0
 
 GameMode.c:
-	.text       start:0x800DCBA8 end:0x800E0AF0
+	.text       start:0x800DCBA8 end:0x800E0B38
 	.rodata     start:0x80184D30 end:0x80184D40
 	.data       start:0x80192010 end:0x80192030
 	.sdata2     start:0x802845C0 end:0x80284610
 
-GameRound.c:
-	.text       start:0x800E0AF0 end:0x800E3B28
+GameModeCore.c:
+	.text       start:0x800E0B38 end:0x800E3B28
 	.rodata     start:0x80184D40 end:0x80184D90
 	.data       start:0x80192030 end:0x80192558
 	.bss        start:0x802028F0 end:0x80202B88

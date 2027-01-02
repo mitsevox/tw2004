@@ -125,7 +125,7 @@ void GUI_Init(void) {
     gbMessageQueueHeld = 0;
     gbUnreadKeyPopEnabled = 0;
     GUI_ClearSpecialHUDCounters();
-    GUI_SendMessage31();
+    GUI_SendControllersPresent();
 }
 
 void GUI_DeInit(void) {
@@ -792,7 +792,7 @@ void GUI_OnControllerPresent(int nController) {
                 return;
             }
         }
-        GUI_SendMessage31();
+        GUI_SendControllersPresent();
         if (gSession.nPaused == SESSION_PAUSED_FOR_CONTROLLER) {
             if (!TI_bCounterIsRunning(TI_COUNTER_GAME)) {
                 TI_vStartCounter(TI_COUNTER_GAME);

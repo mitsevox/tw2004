@@ -142,7 +142,7 @@ u32 SitDev_ChooseRandomResponseNoRepeat(u16* responses, int numChoices, int numU
 int SitDev_GetPGARank(int playerID) {
     int rank;
     if (GM_GetModeType() == GM_PgaTour_mode) {
-        rank = GM_PgaTourSim_GetScoreRankFromEntrantID(playerID, 0);
+        rank = GM_PgaTourSim_GetScoreRankFromEntrantID(playerID, PGA_USER_ENTRANT);
     } else {
         rank = 1;
     }
