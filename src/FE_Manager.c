@@ -22,6 +22,7 @@
 #include "llvideo.h"
 #include "core/gameaudio.h"
 #include "game/modes/ladder.h"
+#include "game/modes/pgatour.h"
 
 // This file's functions.
 static void FE_CharBios_FreeStreamMemory(void);

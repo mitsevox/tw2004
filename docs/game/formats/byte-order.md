@@ -75,8 +75,8 @@ Objects delivered by UStream
 | `ERN ` | EarningsInfo_LoadERNFromStream | Earnings.c | none seen | yes: copied over the prize table `lbl_80200538` (`EarningsTable`, include/game/earnings.h) |
 | `PLY ` | Locale_PlayNowMode_LoadPLYfromStream | PlayNowMode.c | none seen | yes: copied over `gPlayNowChallenges` (`Challenge[83]`, include/game/modes/challenge.h) |
 | `PLYs` | Locale_PlayNowMode_LoadPLYsfromStream | PlayNowMode.c | none seen | bytes: a string block, copied |
-| `PGAc`, `PGAt`, `PGAp` | fn_800EDF34, fn_800EDF60, fn_800EDF90 | GameModeDriverPGATour.c | none seen | yes: copied over `gPgaData.aTournament`, `.aTourEvent`, `.aTriple` (`Tournament`, `TourEvent`, `PgaTriple`, include/game/modes/pgatour.h) |
-| `PGAn` | fn_800EDFC0 | GameModeDriverPGATour.c | none seen | bytes: names, copied |
+| `PGAc`, `PGAt`, `PGAp` | fn_800EDF34, fn_800EDF60, fn_800EDF90 | GameModeDriver_PGATour.c | none seen | yes: copied over `gPgaData.calendar`, `.tournaments`, `.sponsorships` (`GM_PgaTour_EventSlot_t`, `Tournament_events_t`, `GM_PgaTour_SponsorshipSlot_t`, include/game/modes/pgatour.h) |
+| `PGAn` | fn_800EDFC0 | GameModeDriver_PGATour.c | none seen | bytes: names, copied |
 | `RTEc`, `RTEs` | GameModeDriverRTE_Locale_LoadRTEcFromStream, GameModeDriverRTE_LoadRTEsFromStream | GameModeDriver_RealTimeEvents.c | none seen | yes: copied over `gRTEs.aEvents`, `.aChallenges` (`CalendarEntry_t`, `Challenge`, include/game/modes/rte.h) |
 | `RTEn` | GameModeDriverRTE_Locale_LoadRTEnFromStream | GameModeDriver_RealTimeEvents.c | none seen | bytes: names, copied |
 | `TCM ` | Locale_LadderedMode_LoadTCMfromStream | LadderedMode.c | none seen | yes: copied over `gLadderEvents` (`LadderEvent[25]`, LadderedMode.c) |

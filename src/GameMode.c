@@ -11,6 +11,7 @@
 #include "game/save.h"
 #include "game/earnings.h"
 #include "game/modes/pgatoursim.h"
+#include "game/modes/pgatour.h"
 #include "sitdev.h"
 
 // How long the two camera buttons are held, in frames, before they do more than a tap does.
@@ -67,7 +68,7 @@ void GM_InitModule_PostDataStream(void) {
 void GM_DeInitModule(void) {
     gpGame->pfnShutdown();
     GUI_DeInit();
-    GameModeDriverPGATour_FreeStreamMemory();
+    GameModeDriverPGATour_FreeStreamMemory_Empty();
     PlayNow_DeInit_Empty();
     GM_Earnings_FreeStreamMemory();
     GM_CourseInfo_DeInit();

@@ -149,7 +149,7 @@ typedef struct GM_Pga_StatCounts {
                                 //       (GM_PgaTourSim_CheckEndOfTournamentAward)
     u16  nSeasonWins;           // 0x48
     u8   playerOfYearPoints;    // 0x4A  1 a win, 3 more where GameModeDriverPGATour_GetEventInfo's
-                                //       bIsAMajor is set
+                                //       isAMajor is set
     u8   nCareerStatStart;      // 0x4B  the counts from here on are kept from season to season
     u16  nConsecutiveCuts;      // 0x4C
     u8   unk4E[2];
@@ -191,10 +191,10 @@ typedef struct SeasonInfo {
     u16  nWinStreak;            // 0x4E96  tournaments won in a row: +1 for a win, 0 when the
                                 //         player plays one and does not win
                                 //         (GM_PgaTourSim_CheckEndOfTournamentAward)
-    u16  nParRoundStreak;       // 0x4E98  rounds in a row at or under the course's par, counted
-                                //         on each 18th hole (GameModeDriverPGATour_EndHole); 0
-                                //         after a round over par
-    u16  nMajorWins;            // 0x4E9A  majors won (Tournament.bIsAMajor;
+    u16  nParRoundStreak;       // 0x4E98  rounds in a row whose first 17 holes took no more strokes
+                                //         than the par of all 18, counted on the 18th
+                                //         (GameModeDriverPGATour_EndHole)
+    u16  nMajorWins;            // 0x4E9A  majors won (GM_PgaTour_EventSlot_t.isAMajor;
                                 //         GM_PgaTourSim_CheckEndOfTournamentAward)
 } SeasonInfo;
 LAYOUT_ASSERT(SeasonInfo, 0x4E9C);
@@ -219,14 +219,15 @@ typedef struct TourWin {
     Award award;                // 0x0  won, and the day (GM_Earnings_GiveAwardToUser)
     u16  nScore;                // 0x4  the player's score (GM_PgaTourSim_GetTotalScoreFromEntrantID,
                                 //      as PGATourSeason_EventData.nUserScore)
-    u16  nPrizeThousands;       // 0x6  the tournament's aPrize[bracket][1] (thousands of dollars:
-                                //      PGATourWins_GetDetails reads it unsigned)
+    u16  nPrizeThousands;       // 0x6  the tournament's first prize in thousands of dollars
+                                //      (GM_PgaTour_Winnings_t.firstWinnings; PGATourWins_GetDetails
+                                //      reads it unsigned)
 } TourWin;
 
 #define PGA_NUM_SPONSORSHIPS 11 // the sponsorship slots in a save profile
 #define CRAP_NUM_SPONSORS 16    // the brands a Create-A-Player asset can have (gCrAPSponsorNames)
 
-// A sponsorship slot in a save profile (the slots' terms are the tour table's PgaSponsorship). Slot
+// A sponsorship slot in a save profile (the slots' terms are the tour's GM_PgaTour_SponsorshipSlot_t). Slot
 // i is signed once the game progress reaches its level (FE_PGATourMessages.c PGASponsor_SignNext),
 // with a sponsor picked at random; each worn Create-A-Player asset of that sponsor then pays the
 // slot's bonus cash (FE_CrAP_CollectSponsorshipItems). gStartingSponsor is one more, outside the

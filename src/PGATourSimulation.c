@@ -1,4 +1,4 @@
-// PGATourSimulation.c: the simulated field of the PGA TOUR career (GameModeDriverPGATour.c): the entrants,
+// PGATourSimulation.c: the simulated field of the PGA TOUR career (GameModeDriver_PGATour.c): the entrants,
 // their scores hole by hole, the cut, playoffs, prizes and the player's awards, and every tour golfer's
 // season statistics and rankings. What a save keeps of it is in the profile's SeasonInfo.
 
@@ -190,7 +190,7 @@ void GM_PgaTourSim_ClearSeason(SeasonInfo* pSeason) {
 
 // Plays a round of a tournament for the field. A tournament's first round also picks the field and its
 // target scores; lowRoundScore is the lowest a target can be: a four-round total, to par
-// (TourEvent.aFieldLowScore).
+// (Tournament_events_t.aFieldLowScore).
 // Every entrant who was not cut has all 18 holes simulated at once; the player's are left out (no caller
 // passes PGATOURSIM_SIMROUND_SIM_USER).
 // When the player is about to play the round (PGATOURSIM_SIMROUND_USER_TEES_OFF), the player starts on the
@@ -385,7 +385,7 @@ void GM_PgaTourSim_SimTournamentWinner(PlayerNumber_t userID) {
     gpSaveData[userID].tour.aStats[pEntrant_MC->nGolfer].nSeasonWins++;
     gpSaveData[userID].tour.aStats[pEntrant_MC->nGolfer].nCareerWins++;
     gpSaveData[userID].tour.aStats[pEntrant_MC->nGolfer].playerOfYearPoints++;
-    if (GameModeDriverPGATour_GetEventInfo(gpSaveData[userID].tour.nEvent)->bIsAMajor != 0) {
+    if (GameModeDriverPGATour_GetEventInfo(gpSaveData[userID].tour.nEvent)->isAMajor != 0) {
         gpSaveData[userID].tour.aStats[pEntrant_MC->nGolfer].playerOfYearPoints += 3;
     }
     purse = GameModeDriverPGATour_ComputePurseForBracket(gpSaveData[userID].tour.nEvent,
@@ -410,7 +410,7 @@ static void GM_PgaTourSim_CheckEndOfTournamentAward(PlayerNumber_t userID, u8 bU
     SeasonInfo* pSeason = &gpSaveData[userID].tour;
     GM_Pga_StatCounts* pStats = &gpSaveData[userID].tour.aStats[PGA_USER_GOLFER];
 
-    if (bUserWon && GameModeDriverPGATour_GetEventInfo(gpSaveData[userID].tour.nEvent)->bIsAMajor != 0) {
+    if (bUserWon && GameModeDriverPGATour_GetEventInfo(gpSaveData[userID].tour.nEvent)->isAMajor != 0) {
         pSeason->nMajorWins++;
     }
     if (bUserEntered && bUserWon) {
@@ -849,7 +849,7 @@ int GM_PgaTourSim_GetRelativeScoreFromEntrantID(PlayerNumber_t userID, int entra
 }
 
 // The best score to par among the player's opponents who have not been cut: what the player has to beat to
-// lead or win (GameModeDriverPGATour.c).
+// lead or win (GameModeDriver_PGATour.c).
 s32 GM_PgaTourSim_GetBestOpponentRelativeScore(PlayerNumber_t userID, u8 includeCurrHole) {
     s32 result = 0x7FFFFFFF;
     s32 nEntrants = GM_PgaTourSim_GetNumEntrants(userID);
@@ -1368,7 +1368,7 @@ void GM_PgaTourSim_UpdatePlayoffs(PlayerNumber_t userID, int holeNum) {
 }
 
 // The fewest strokes on a playoff hole among the opponents still in the playoff: what the player has to
-// beat (GameModeDriverPGATour.c).
+// beat (GameModeDriver_PGATour.c).
 s32 GM_PgaTourSim_GetBestOpponentPlayoffHoleScore(PlayerNumber_t userID, int holeNum) {
     s32 iEntrant;
     s32 result = 999;

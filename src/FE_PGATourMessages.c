@@ -108,7 +108,7 @@ void PGASchedule_GetRow(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEvent = gPgaScheduleEvents[pArgs[0].i];
     CalendarDate nStart = GameModeDriverPGATour_GetStartDate(nEvent);
     CalendarDate nEnd = GameModeDriverPGATour_GetEndDate(nEvent);
-    Tournament* pTournament;
+    GM_PgaTour_EventSlot_t* pTournament;
     s32 nCourses;
     u8 bOneCourse;
     int i;
@@ -246,7 +246,7 @@ void PGASeasonWrapUp_GetLine(MsgArg* pArgs, MsgArg* pResult) {
         pEvent = gpSaveData[nPlayer].tour.aEvents;
         for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
             if (pEvent[i].nUserRankType == GM_PGA_RANKTYPE_PLACED && pEvent[i].nUserRank == 1
-                && GameModeDriverPGATour_GetEventInfo(i)->bIsAMajor != 0) {
+                && GameModeDriverPGATour_GetEventInfo(i)->isAMajor != 0) {
                 nCount++;
             }
         }

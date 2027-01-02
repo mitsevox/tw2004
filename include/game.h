@@ -932,8 +932,6 @@ void GameModeMatch_EndHole(void);
 
 void GameModePractice_ReadPlaceBallSticks(int nPlayer);          // GameMode_Practice.c
 void GameModePractice_FinishHole(void);
-void GameModeDriverPGATour_FreeStreamMemory(void);                 // GameModeDriverPGATour.c
-u8   GM_Currently_PgaTourMode(void);                 // GameModeDriverPGATour.c
 void GameModeDriverRTE_StartEvent(void);                 // GameModeDriver_RealTimeEvents.c
 void GameModeDriverRTE_StartNextChallenge(void);                 // GameModeDriver_RealTimeEvents.c
 u8   GM_Currently_RealtimeMode(void);                 // GameModeDriver_RealTimeEvents.c
