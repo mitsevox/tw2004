@@ -2102,8 +2102,8 @@ void Character_AlignShotWithTarget(int nPlayer, u8 a, u8 b);
 void Character_PrepareForRendering(int nPlayer);
 void Vec3_Scale(f32 f, f32* pIn, f32* pOut);   // scale a vector (paired singles)
 
-void GameEffects_SetHalfTime(u8 bOn, int nPlayer);
-void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
+void GameEffects_SetHalfTime(u8 on, int ePlayerID);
+void GameEffects_SetDoubleTime(u8 on, int ePlayerID);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {

@@ -208,7 +208,7 @@ describe; static cameras and fly-bys come from the course data.
 |---|---|---|
 | GoViewCont.c | T6 | the four views: render camera and camera controller each |
 | GoDynamicCam.c | EA | camera shots, sequences and choices from the camera files, picked by situation |
-| gocamscripts.c | T6 | camera scripts: move from shot to shot, keep above ground, aim at ball and pin |
+| GoCamScripts.c | T7 | camera scripts: move from shot to shot, keep above ground, aim at ball and pin |
 | GoCamCont.c | T6 | each view's camera controller: camera mode, idle state |
 | GoStaticCam.c | EA | the course's static cameras and fly-by routes (`'Cact'`, `'CAMC'` objects) |
 | GoCamTuningVars.c | EA | the camera tuning values |

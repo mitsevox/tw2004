@@ -2493,7 +2493,7 @@ static void GM_vAddRemoveClub(MsgArg* pArgs, MsgArg* pResult) {
 // Message 180: the hole is on the other disc: black the view out, ask for the disc, wait for it, and have the
 // hole loaded again. Always answers 0.
 static void IG_vSwapDiscReloadHole(MsgArg* pArgs, MsgArg* pResult) {
-    View* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
+    CameraController_t* pView = ViewController_GetCameraControl(gPlayers[0].viewControllerID[0]);
     f32 vZero[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     pResult->i = 0;

@@ -1162,7 +1162,7 @@ void GM_vRandomizeCrAPOutfit(MsgArg* pArgs, MsgArg* pResult) {
 // out its equipment tiers again (FE_CrAP_UpdateUserAttributeMods).
 void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
+    CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     Gaud_PlayUISound((Misc_RandFunc(RANDOM_GAME) & 7) + 11);
     FE_ResetCrAPZoom();
     FE_SetCrAPCameraIdleState(CRAP_CAMERA_IDLE);
@@ -1178,7 +1178,7 @@ void GM_vRandomizeCrAPGolferInIdleShot(MsgArg* pArgs, MsgArg* pResult) {
 // tiers are not worked out again.
 void GM_vRandomizeCrAPLookInFaceShot(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
-    View* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
+    CameraController_t* pView = ViewController_GetCameraControl(ViewController_GetCurrentViewControllerID());
     FE_ResetCrAPZoom();
     FE_SetCrAPCameraIdleState(CRAP_CAMERA_FACE);
     GolfCamera_SwitchCrAPCamera(pView, "Crap Face", gpCrAPState->nCamIdleState, 0, 0, 0);

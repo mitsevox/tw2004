@@ -264,6 +264,7 @@ LAYOUT_ASSERT(TerBox, 0x20);
 
 #define MAX_OBJECTS 1000        // course objects a line test can mark
 #define TER_NO_GROUND -65536.125f   // the height the ground lookups return when nothing is under the point
+#define TER_MIN_GROUND_HEIGHT -60000.0f // a lookup's height below this is no ground (TER_NO_GROUND)
 
 extern TerBox   gTerCupGeometryBounds[NUM_CUP_POSITIONS];  // the 3D cup geometry of each pin position
 extern TNetwork* gTerFreeDropNetworks[MAX_FREE_DROP_NETWORKS];
@@ -304,7 +305,10 @@ TGD_TerrainInfo* Ter_GetTGD(void);          // the current hole's terrain data, 
 // Target.c: placing the ball
 u8   PlaceBall_CheckInBounds(f32* vec);             // inside the hole's placement outline or in bounds
 TNetwork* PlaceBall_GetPlaceBallNetwork(void);      // the placement outline, NULL when the hole has none
-f32  CamScript_GuessBestPlayableHeight(f32* pPos, const TGD_MaterialInfo** ppSurface);
+
+// GoCamScripts.c: the height of the ground a camera (or a target) would stand on at pos, and its surface
+// in pMaterialInfo unless that is NULL; TER_NO_GROUND with no ground there
+f32  CamScript_GuessBestPlayableHeight(f32* pos, const TGD_MaterialInfo** pMaterialInfo);
 
 // TerrainGround.c: the ground under a quad or a point
 // The ground strips under a quad, as runs of triangles, leaving out surfaces with uiIgnoreFlags
