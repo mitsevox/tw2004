@@ -19,7 +19,7 @@ PGA_Master gPgaData;
 PgaTour_WinInfo gPgaWinInfo;
 GM_Pga_StatCounts gPgaRoundStats;   // the player's statistics for the round being played
 
-s32 gPgaPlayoffHole;            // the last playoff hole chosen, 0 to 17; 16 before the first
+s32 gPgaPlayoffHole;            // the last playoff hole chosen, 15 to 17; 16 before the first
 u8  gbPgaTourRoundActive;       // from a tour round's start until the mode shuts down
 s32 gPgaSavedWind;              // another of the options from before a tour round
 
@@ -452,8 +452,8 @@ void GameModeDriverPGATour_AwardMoney(PlayerNumber_t userID, s32 cash) {
     gPgaWinInfo.winnings = cash;
 }
 
-// The prize bracket, 0 to 9: it goes up with the share of the 31 tournaments that profile 0 has won at least
-// once. Purses and the field's scores go by it. userID is not read.
+// The prize bracket, 0 to 9: it goes up with the share of the tour's tournaments that the player has won at
+// least once. Purses and the field's scores go by it. userID is not read.
 s32 GameModeDriverPGATour_GetCurrentBracket(PlayerNumber_t userID) {
     s32 bracket = GameModeDriverPGATour_GetNEventsWon() * PGA_NUM_BRACKETS / PGA_NUM_TOURNAMENTS;
     return bracket > PGA_NUM_BRACKETS - 1 ? PGA_NUM_BRACKETS - 1 : bracket;
