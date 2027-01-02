@@ -153,7 +153,7 @@ order	area	file	task	scope	state
 151	The round	GameMessages.c	pass	the whole file	done
 152	The round	GameModeCore.c	chunk 1/2	GM_SetModeType .. GM_UserHasEagledHole	done
 153	The round	GameModeCore.c	chunk 2/2	GM_GetPar5EagleDate .. GUI_SendControllersPresent	done
-154	The round	GameModeCore.c	whole-file review	the whole file	open
+154	The round	GameModeCore.c	whole-file review	the whole file	done
 155	The round	GameUI.c	pass	the whole file	done
 156	The round	GameEffects.c	pass	the whole file	done
 157	The round	GameMode.c	chunk 1/2	GM_OrderConstants .. GM_ShowPostShotAnimation	open
