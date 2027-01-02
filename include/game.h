@@ -1245,11 +1245,11 @@ void Target_MoveBack(int PlayerID);
 void PlaceBall_Set(int PlayerID, f32* targetPos);
 void PlaceBall_ResetMomentums(int PlayerID);
 u8   PlaceBall_UpdateMomentums(int PlayerID, f32 tappaScale);  // 0 when the placement point was stopped
-void PlaceBall_MoveForward(int nPlayer);
-void PlaceBall_MoveBack(int nPlayer);
-void PlaceBall_MoveLeft(int nPlayer);
-void PlaceBall_MoveRight(int nPlayer);
-void PlaceBall_SetupTarget(int nPlayer);
+void PlaceBall_MoveForward(int PlayerID);
+void PlaceBall_MoveBack(int PlayerID);
+void PlaceBall_MoveLeft(int PlayerID);
+void PlaceBall_MoveRight(int PlayerID);
+void PlaceBall_SetupTarget(int PlayerID);
 void PlaceBall_ResetPBNetwork(void);
 void GUI_UpdateWindUIData(void);
 // weather.c
