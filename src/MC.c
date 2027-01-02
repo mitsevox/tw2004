@@ -59,7 +59,7 @@ u8 MC_LoadInitialUser(void) {
     gCurGolferRecord.available = 0;
     for (port = 0; port < MC_NUM_PORTS; port++) {
         if (MC_LoadLastUser(port, 0, 0) == 0) {
-            gFEState.aLoaded[0] = 1;
+            gFEState.bLoaded[0] = 1;
             return 1;
         }
     }

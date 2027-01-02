@@ -262,7 +262,7 @@ void PasswordManager_SetDefaults(void) {
 void UserInfo_InitSlot(int nSlot) {
     char szName[16];
 
-    gFEState.aLoaded[nSlot] = 0;
+    gFEState.bLoaded[nSlot] = 0;
     UserInfo_ResetUserInfo(&gpSaveData[nSlot]);
     sprintf(szName, "USER%d", nSlot + 1);
     strcpy(gpSaveData[nSlot].szName, szName);
@@ -272,10 +272,10 @@ void UserInfo_InitSlot(int nSlot) {
 void UserInfo_CreateDummyUserInfo(void) {
     SaveProfile* pProfile = gpSaveData;
 
-    if (gFEState.aLoaded[0] == 0) {
+    if (gFEState.bLoaded[0] == 0) {
         strcpy(pProfile->szName, "Dummy");
         pProfile->bActive = 1;
-        gFEState.aLoaded[0] = 1;
+        gFEState.bLoaded[0] = 1;
     }
 }
 

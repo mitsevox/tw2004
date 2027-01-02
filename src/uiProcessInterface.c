@@ -263,7 +263,7 @@ static void UI_ReadControllers(void) {
     if (gUIState.nNumPluggedIn > 0 && gSession.nGameType == GAMESTATE_FE_RUN &&
         ((GM_GetModeType() != GM_SpeedGolfPoints_mode && GM_GetModeType() != GM_LongDriveRace_mode)
          || gUIState.nNumPluggedIn >= 2 ||
-         gFEState.aCPU[0] || gFEState.aCPU[1])) {
+         gFEState.bCPU[0] || gFEState.bCPU[1])) {
         if (gSavedCrAPHidden != -1) {
             gpCrAPState->bHidden = gSavedCrAPHidden;
             gSavedCrAPHidden = -1;
@@ -272,7 +272,7 @@ static void UI_ReadControllers(void) {
         UISProcessHint(gpFrontEnd->pHandler, 0x2D, 1, aArgs);
         gUIState.bButtonsBlocked = 0;
     }
-    if (((GM_GetModeType() == GM_SpeedGolfPoints_mode && !gFEState.aCPU[0] && !gFEState.aCPU[1]) ||
+    if (((GM_GetModeType() == GM_SpeedGolfPoints_mode && !gFEState.bCPU[0] && !gFEState.bCPU[1]) ||
          GM_GetModeType() == GM_LongDriveRace_mode) &&
         gUIState.nNumPluggedIn < 2 && gSession.nGameType == GAMESTATE_FE_RUN) {
         if (gSavedCrAPHidden == -1) {
