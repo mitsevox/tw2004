@@ -323,7 +323,8 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         nPoints += 100;
     }
 
-    // The longest fair drive so far, with lines of its own when it takes that from the other player.
+    // The longest fair drive so far. Beating an earlier one has lines of its own, and more when it was the
+    // other player's.
     if (nPoints > 0) {
         if (nLength > gGameMode26LongestDrive) {
             if (gGameMode26LongestDrive != 0.0f) {
@@ -452,7 +453,7 @@ void GameMode26_SetTargetScore(s32 nScore) {
     gGameMode26TargetScore = nScore;
 }
 
-// Whether somebody has won; *pnWinner, when given, gets who (PLAYER_NONE: nobody yet).
+// Whether somebody has won. Every caller passes NULL, so who it was is never asked.
 static u8 GameMode26_GetWinner(s32* pnWinner) {
     if (pnWinner != NULL) {
         *pnWinner = gGameMode26Winner;

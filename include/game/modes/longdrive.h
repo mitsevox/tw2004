@@ -10,7 +10,8 @@
 #define LONGDRIVE_WINNER_FRAMES         120 // how long the winner is shown before the hole ends
 #define LONGDRIVE_LENGTH_CHECK_FRAMES   15  // frames between two looks at how far the ball has gone
 
-// Where a drive ended, which decides its points. Kinds 0 and 1 are the fair drives.
+// Where a drive ended, which decides its points. LONGDRIVE_FAIRWAY and LONGDRIVE_BONUS are the
+// fair drives.
 typedef enum LongDriveKind {
     LONGDRIVE_FAIRWAY = 0,      // the fairway, the green or the cup: its length
     LONGDRIVE_BONUS = 1,        // the bonus fairway (SURFACE_FAIRWAY_BONUS): its length and 20% more
