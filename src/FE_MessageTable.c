@@ -5452,7 +5452,7 @@ static void GM_vGbaCancelLink(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 629: the Game Boy Advance link's unlocks, once per profile. When bit 1 of the
 // current profile's aUserFlags is still clear (the bit also unlocks the Create-A-Player items of
-// lock kind 2, FE_Manager.c FE_CrAP_IsItemLocked): the last course (22) and rewards 0..17 are
+// CRAP_LOCK_GBA_LINK, FE_Manager.c FE_CrAP_IsItemLocked): the last course (22) and rewards 0..17 are
 // unlocked (Gba_UnlockProfileRewards), gbacable.c's gGbaUnlocksGranted is set
 // (Gba_MarkUnlocksGranted), the bit is set and the answer is 1. Else 0.
 static void GM_vGbaGrantUnlocks(MsgArg* pArgs, MsgArg* pResult) {

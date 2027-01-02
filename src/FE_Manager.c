@@ -473,7 +473,7 @@ int FE_GetSaleIDFromSaleCategory(int n) {
 // Picks today's sale items for gender b and sale category a (-1 clothes: parts 0, 1, 2, 7; -2
 // accessories: 8, 19, 20; -3 clubs and balls: 12; anything else: nothing), seeded by today's date
 // (FE_DateToInt; 3081979 if that is 0): one of the category's parts at random, then up to five
-// different assets of that part for gender b (or either, gender 2) that are unlocked for the
+// different assets of that part for gender b (or for either) that are unlocked for the
 // current profile (FE_CrAP_IsItemLocked) and have a level above 0. They go in gpFEProfile's
 // aSalePart, aSaleEntry and aSaleChoice (-1: none). The draws come from RANDOM_GAME, seeded with the
 // date; after them it is seeded from the clock (a new gSession.nSeed).
@@ -544,7 +544,7 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
         FE_CrAP_SetCurrentGender(FE_CrAP_GetAssetGender(i));
         nKind = FE_CrAP_GetCategoryFromAssetID(i);
         if (nKind == gpFEProfile->aSalePart[b][nCategory] &&
-            (FE_CrAP_GetAssetGender(i) == nB || FE_CrAP_GetAssetGender(i) == 2) &&
+            (FE_CrAP_GetAssetGender(i) == nB || FE_CrAP_GetAssetGender(i) == CRAP_GENDER_EITHER) &&
             !FE_CrAP_IsItemLocked(i, pProfile) && FE_CrAP_GetLevelFromAssetID(i) > 0) {
             aFound[nFound] = i;
             nFound++;
@@ -572,7 +572,7 @@ static void FE_CrAP_UpdateSaleInfo(int a, int b) {
 // Whether Create-A-Player asset nAsset is still locked for profile pProfile: never in the demo
 // set-up (SESSION_DEMO_SETUP) or with the cheat PASSWORD_ALL_FREE. The asset gives a lock kind
 // (FE_CrAP_GetPartGMLockIDByAssetNum) and a value n (FE_CrAP_GetPartGMLockValByAssetNum). Unlocked by kind:
-//   0 bit n of aAssetOwned (bought)       2 bit 1 of aUserFlags (UserInfo_GetUserFlag)
+//   0 bit n of aAssetOwned (bought)       2 a Game Boy Advance was linked (CRAP_LOCK_GBA_LINK)
 //   6 code n of "A".."E" entered          7 award aTourWins[n] won; 8 n of those 31 won
 //   9 PGA TOUR season n reached           10 sponsor n's code entered
 //                                            (PasswordManager_IsSponsorshipPasswordEntered) or signed
@@ -604,7 +604,7 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
     case 0:
         bLocked = BitArray_TestBit(pProfile->aAssetOwned, n) == 0;
         break;
-    case 2:
+    case CRAP_LOCK_GBA_LINK:
         bLocked = !UserInfo_GetUserFlag(pProfile, USERFLAG_GBA_UNLOCKS);
         break;
     case 3:

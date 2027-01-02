@@ -247,7 +247,7 @@ s8 FE_CrAP_GetCurrentGender(void) {
     return gpCrAPDB->nGender;
 }
 
-// The gender an asset is for; 2 suits either.
+// The gender an asset is for, or CRAP_GENDER_EITHER.
 s8 FE_CrAP_GetAssetGender(int assetID) {
     return gpCrAPDB->pAssets[assetID].gender;
 }
@@ -379,7 +379,9 @@ u8 FE_CrAP_IsAssetAvailableForUser(int assetID) {
 }
 
 // Adds an animation to the profile's list for the subcategory (a CustomAnim_Category_e) and plays it on
-// the menu golfer, unless it is playing already. An animation already in the list is taken out instead.
+// the menu golfer, unless it is playing already. A new swing replaces the old one; a list of putt reactions
+// that holds CRAP_MAX_CUSTOM_ANIMS stays as it is, though the animation still plays. An animation already in
+// the list is taken out instead.
 static void sTurnOnAnimation(FE_CrAP_Asset_t* asset, int subCategoryIndex) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     char szName[24];
@@ -856,8 +858,7 @@ int FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(s16 category
     return -1;
 }
 
-// Have the stream loader hand the 'CR_A' (assets) and 'CR_S' (names) objects to
-// FE_CrAP_LoadAssetsFromStream and FE_CrAP_LoadStringsFromStream as they load.
+// Has the front end's streams hand over the assets ('CR_A') and their names ('CR_S') as they load.
 void FE_CrAP_RegisterStreamClients(void) {
     Stream_RegisterLoadChunkCallback('CR_A', FE_CrAP_LoadAssetsFromStream);
     Stream_RegisterLoadChunkCallback('CR_S', FE_CrAP_LoadStringsFromStream);
@@ -884,15 +885,14 @@ static int FE_CrAP_GetFirstCategoryAssetID(s16 category) {
     return gpCrAPFirstAssets[category];
 }
 
-// Stop taking the database's stream objects ('CR_A' and 'CR_S').
+// Stops taking the database's stream objects.
 void FE_CrAP_UnRegisterStreamClients(void) {
     Stream_UnregisterLoadChunkCallback('CR_A');
     Stream_UnregisterLoadChunkCallback('CR_S');
 }
 
-// The 'CR_A' stream handler: the object's data becomes the asset array (0x118 bytes each),
-// byte-swapped; the object is kept for FE_CrAP_CloseModule to free, and FE_CrAP_PostAssetsLoad
-// runs.
+// The 'CR_A' stream handler: the object's data, byte-swapped in place, becomes the asset array. The object is
+// kept for FE_CrAP_CloseModule to free.
 static void FE_CrAP_LoadAssetsFromStream(TStreamData* pObject) {
     if (pObject != NULL) {
         gpCrAPDB->pAssets = (FE_CrAP_Asset_t*)pObject->pData;
@@ -914,7 +914,7 @@ static void FE_CrAP_LoadStringsFromStream(TStreamData* pObject) {
     }
 }
 
-// With the assets loaded: find each category's first one and pick the day's random assets.
+// Once the assets have loaded, finds each category's first one and picks today's sale items.
 static void FE_CrAP_PostAssetsLoad(void) {
     FE_CrAP_SetupFirstAssetIDs();
     FE_SetupSaleInfo();
@@ -931,7 +931,8 @@ char* FE_CrAP_GetPartName(s16 category, int subCategoryIndex, int entryNum) {
     return asset->szName;
 }
 
-// An entry's first color ID of three; 0 when there is no such entry.
+// The first of an entry's three color IDs (FE_CrAP_GetColorNameFromID names them); 0 when there is no such
+// entry.
 s16 FE_CrAP_GetPartColor1(s16 category, int subCategoryIndex, int entryNum) {
     FE_CrAP_Asset_t* asset
             = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
@@ -1011,33 +1012,37 @@ s32 FE_CrAP_GetPartLevel(s16 category, int subCategoryIndex, int entryNum) {
 // The first attribute an entry raises (-1: none). The entry must exist: for a missing one the index -1 is
 // used unchecked (FE_CrAPMessages.c checks first).
 int FE_CrAP_GetPartAttributeUpgrade1(s16 category, int subCategoryIndex, int entryNum) {
-    return FE_CrAP_GetPartAttributeUpgrade1ByAssetID(
-            FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
-                                                                            entryNum));
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
+                                                                                  entryNum);
+
+    return FE_CrAP_GetPartAttributeUpgrade1ByAssetID(assetID);
 }
 
 // The tier an entry raises its first attribute to; the entry must exist, as for
 // FE_CrAP_GetPartAttributeUpgrade1.
 int FE_CrAP_GetPartAttributeModifier1(s16 category, int subCategoryIndex, int entryNum) {
-    return FE_CrAP_GetPartAttributeModifier1ByAssetID(
-            FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
-                                                                            entryNum));
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
+                                                                                  entryNum);
+
+    return FE_CrAP_GetPartAttributeModifier1ByAssetID(assetID);
 }
 
 // The second attribute an entry raises (-1: none); the entry must exist, as for
 // FE_CrAP_GetPartAttributeUpgrade1.
 int FE_CrAP_GetPartAttributeUpgrade2(s16 category, int subCategoryIndex, int entryNum) {
-    return FE_CrAP_GetPartAttributeUpgrade2ByAssetID(
-            FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
-                                                                            entryNum));
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
+                                                                                  entryNum);
+
+    return FE_CrAP_GetPartAttributeUpgrade2ByAssetID(assetID);
 }
 
 // The tier an entry raises its second attribute to; the entry must exist, as for
 // FE_CrAP_GetPartAttributeUpgrade1.
 int FE_CrAP_GetPartAttributeModifier2(s16 category, int subCategoryIndex, int entryNum) {
-    return FE_CrAP_GetPartAttributeModifier2ByAssetID(
-            FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
-                                                                            entryNum));
+    int assetID = FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
+                                                                                  entryNum);
+
+    return FE_CrAP_GetPartAttributeModifier2ByAssetID(assetID);
 }
 
 // The first attribute an asset, or the one it stands for (sGetLinkedAssetID), raises (-1: none).
@@ -1064,8 +1069,7 @@ int FE_CrAP_GetPartAttributeModifier2ByAssetID(int assetID) {
     return gpCrAPDB->pAssets[assetID].attributeModifier2;
 }
 
-// How an entry is unlocked (an FE_eCrAP_LockMode; 2 is a Game Boy Advance link); -1 when there is no such
-// entry. FE_CrAP_IsItemLocked tests it.
+// How an entry is unlocked, an FE_eCrAP_LockMode (-1: no such entry).
 s8 FE_CrAP_GetPartGMLockID(s16 category, int subCategoryIndex, int entryNum) {
     FE_CrAP_Asset_t* asset
             = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
@@ -1076,8 +1080,7 @@ s8 FE_CrAP_GetPartGMLockID(s16 category, int subCategoryIndex, int entryNum) {
     return asset->gameModeLock_Id;
 }
 
-// The number that goes with an entry's lock (the bio level, the event, or the asset it stands for); -1
-// when there is no such entry.
+// The number that goes with an entry's lock: which award, what level and so on (-1: no such entry).
 s16 FE_CrAP_GetPartGMLockVal(s16 category, int subCategoryIndex, int entryNum) {
     FE_CrAP_Asset_t* asset
             = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
@@ -1105,9 +1108,8 @@ s16 FE_CrAP_GetPartGMLockValByAssetNum(int assetNum) {
     return gpCrAPDB->pAssets[assetNum].gameModeLock_Value;
 }
 
-// Value nValue (0..5) of an entry's asset (aPartValues), or -1 when there is no such entry. The UI reads
-// it through FE_CrAPMessages.c GM_vGetCrAPItemValue. What aPartValues holds is not known; it has six
-// entries, like the asset's six colors.
+// One of the six numbers an entry holds for the menus (aPartValues, menu message 382); nothing else in the
+// game uses them. -1 when there is no such entry.
 int FE_CrAP_GetPartValue(s16 category, int subCategoryIndex, int entryNum, int nValue) {
     FE_CrAP_Asset_t* asset
             = FE_CrAP_GetAssetFromCategoryAndSubCategoryIndexAndEntryNum(category, subCategoryIndex,
@@ -1118,13 +1120,14 @@ int FE_CrAP_GetPartValue(s16 category, int subCategoryIndex, int entryNum, int n
     return asset->aPartValues[nValue];
 }
 
-// Color nColor of an entry's asset, as RGBA bytes: the asset's own aColor[nColor], or for color kinds 0..2
-// that color of the tint the asset picks, on the club skin its subcategory uses (shafts and grips: the
-// drivers' for the "fwd_" sets, else the irons') or the body skin.
+// One of an entry's six colors, as RGBA bytes, for the menus (opaque black: no such entry). A color kind of
+// 0, 1 or 2 asks for the third, second or first color of the entry's first tint, looked up on a club's skin
+// (shafts and grips: the driver's for the "fwd_" sets, else the irons') or on the body's. Other kinds, a skin
+// without that tint and a golfer not made yet give the asset's own color.
 void FE_CrAP_GetPartColorRGBA(s16 category, int subCategoryIndex, int entryNum, int nColor, u8* pColor) {
     char szSet[16];
     FE_CrAP_Asset_t* asset;
-    char* szCategory;
+    char* szSubCategory;
     s32 nSet;
     s32 nVariant;
     s32 nOption;
@@ -1153,25 +1156,25 @@ void FE_CrAP_GetPartColorRGBA(s16 category, int subCategoryIndex, int entryNum, 
         pColor[3] = asset->aColor[nColor][3];
         return;
     }
-    szCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
-    if (stricmp(szCategory, "drivers") == 0) {
+    szSubCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
+    if (stricmp(szSubCategory, "drivers") == 0) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
-    } else if (stricmp(szCategory, "Fairway Woods") == 0) {
+    } else if (stricmp(szSubCategory, "Fairway Woods") == 0) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
-    } else if (stricmp(szCategory, "Iron Sets") == 0) {
+    } else if (stricmp(szSubCategory, "Iron Sets") == 0) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
-    } else if (stricmp(szCategory, "Wedge Sets") == 0) {
+    } else if (stricmp(szSubCategory, "Wedge Sets") == 0) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
-    } else if (stricmp(szCategory, "Putters") == 0) {
+    } else if (stricmp(szSubCategory, "Putters") == 0) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
-    } else if (stricmp(szCategory, "shafts") == 0) {
+    } else if (stricmp(szSubCategory, "shafts") == 0) {
         SKA_UnpackSwappedName(&asset->swapTextures[0], szSet);
         if (stricmp(szSet, "fwd_shaft") == 0) {
             pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         } else {
             pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
         }
-    } else if (stricmp(szCategory, "grips") == 0) {
+    } else if (stricmp(szSubCategory, "grips") == 0) {
         SKA_UnpackSwappedName(&asset->swapTextures[0], szSet);
         if (stricmp(szSet, "fwd_grip") == 0) {
             pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
@@ -1234,8 +1237,8 @@ void FE_CrAP_GetPartVariantName(s16 category, int subCategoryIndex, int entryNum
             pName);
 }
 
-// Copies the name of the asset's first swap node. The names are byte-swapped for the lookup and swapped
-// back after.
+// Copies the name of the asset's first swap node. The asset keeps its packed names in the disc's byte order,
+// so they are swapped for this and swapped back.
 static void FE_CrAP_GetAssetVariantName(FE_CrAP_Asset_t* asset, char* pName) {
     u64 nId;
     u8* pSrc;
@@ -1253,8 +1256,7 @@ s32 FE_CrAP_GetNumEntriesInCrAPDB(void) {
     return gpCrAPDB->nAssets;
 }
 
-// An asset's level (as FE_CrAP_GetPartLevel); fe_craputils makes the assets of level 0 available from the
-// start.
+// An asset's level; a new profile owns every asset of level 0.
 s32 FE_CrAP_GetPartLevelFromAssetIndex(int index) {
     FE_CrAP_Asset_t* asset = &gpCrAPDB->pAssets[index];
     if (asset == NULL) {
@@ -1303,7 +1305,8 @@ int FE_CrAP_GetNumberUniqueGeometries(s16 category, int subCategoryIndex) {
     return nCount;
 }
 
-// Swap every asset from the disc's byte order.
+// Swaps the numbers of every asset from the disc's byte order. The packed names stay in it, as the skin
+// lookups (SkinPart_FindPart) want them.
 static void CrAPAssetsByteSwap(void) {
     u8* pSrc;
     u8* pDst;
@@ -1312,7 +1315,8 @@ static void CrAPAssetsByteSwap(void) {
     for (i = 0; i < gpCrAPDB->nAssets; i++) {
         pSrc = (u8*)&gpCrAPDB->pAssets[i];
         pDst = (u8*)&gpCrAPDB->pAssets[i];
-        ByteSwap_Records((void**)&pSrc, (void**)&pDst, gCrAPAssetSwapFields, 20, 1);
+        ByteSwap_Records((void**)&pSrc, (void**)&pDst, gCrAPAssetSwapFields,
+                         sizeof(gCrAPAssetSwapFields) / sizeof(gCrAPAssetSwapFields[0]), 1);
         pSrc = (u8*)&gpCrAPDB->pAssets[i].unlockDescSymbolNdx;
         pDst = (u8*)&gpCrAPDB->pAssets[i].unlockDescSymbolNdx;
         BYTESWAP_SWAPDATA(&pSrc, pDst, sizeof(s16), sizeof(s16));
@@ -1328,8 +1332,7 @@ static void CrAPAssetsByteSwap(void) {
     }
 }
 
-// Run when the 'CR_S' names have loaded, as FE_CrAP_PostAssetsLoad is for the assets; empty in this
-// build.
+// Called once the names have loaded; nothing is left to do.
 static void FE_CrAP_PostStringsLoad(void) {
 }
 
@@ -1375,7 +1378,7 @@ void FE_CrAP_GetCategorySubcategoryAndEntryNumFromAssetID(int assetID, s16* cate
         if (*category == gpCrAPDB->pAssets[i].category
             && FE_IsValidCurrentGender(gpCrAPDB->pAssets[i].gender)) {
             if (FE_IsMatchingSubCategory(*category, gpCrAPDB->pAssets[i].subCategorySymbolNdx,
-                            gpCrAPDB->pAssets[assetID].subCategorySymbolNdx)) {
+                                         gpCrAPDB->pAssets[assetID].subCategorySymbolNdx)) {
                 entryCounter++;
             }
         }
@@ -1406,9 +1409,9 @@ void FE_CrAP_GetEntryNumFromAssetIDCategorySubcategory(int assetID, s16 category
 }
 
 // An asset of gender eGender is offered for the golfer being created: it is the current gender
-// (FE_CrAP_SetCurrentGender) or 2, either.
+// (FE_CrAP_SetCurrentGender), or the asset suits either.
 u8 FE_IsValidCurrentGender(s8 eGender) {
-    if (eGender == gpCrAPDB->nGender || eGender == 2) {
+    if (eGender == gpCrAPDB->nGender || eGender == CRAP_GENDER_EITHER) {
         return 1;
     }
     return 0;
@@ -1517,14 +1520,14 @@ char* FE_CrAP_GetStringFromTable(int id) {
     return gpCrAPDB->pStrings + id;
 }
 
-// Copies how an entry is unlocked into unlockMsg: "Game Boy Advance Link Required" for lock 2, otherwise
-// its unlock text from 'CR_S' (unlockMsg is left as it is when it has none). 0 when the names are not
-// loaded, unlockMsg is NULL or there is no such entry.
+// Copies how an entry is unlocked into unlockMsg: "Game Boy Advance Link Required" for CRAP_LOCK_GBA_LINK,
+// otherwise its unlock text (unlockMsg is left as it is when it has none). 0 when the names are not loaded,
+// unlockMsg is NULL or there is no such entry.
 u8 FE_CrAP_GetUnlockMessageFrom(s16 category, int subCategory, int entryNum, char* unlockMsg) {
     int i;
-    int subID = FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex(category, subCategory);
     int entryCounter;
-    FE_CrAP_Asset_t* asset;
+    int subID = FE_CrAP_GetSubCategoryIDForCategoryAndSubcategoryIndex(category, subCategory);
+    int symbolNdx;
 
     if (gpCrAPDB->pStrings == NULL) {
         return 0;
@@ -1538,14 +1541,13 @@ u8 FE_CrAP_GetUnlockMessageFrom(s16 category, int subCategory, int entryNum, cha
             FE_IsValidCurrentGender(gpCrAPDB->pAssets[i].gender) &&
             FE_IsMatchingSubCategory(category, gpCrAPDB->pAssets[i].subCategorySymbolNdx, subID)) {
             if (entryCounter == entryNum) {
-                FE_CrAP_DB_t* pDB = gpCrAPDB;
-                asset = &pDB->pAssets[i];
-                if (asset->gameModeLock_Id == 2) {
+                if (gpCrAPDB->pAssets[i].gameModeLock_Id == CRAP_LOCK_GBA_LINK) {
                     strcpy(unlockMsg, "Game Boy\xAE Advance Link Required");
                     return 1;
                 }
-                if (asset->unlockDescSymbolNdx != -1) {
-                    strcpy(unlockMsg, pDB->pStrings + asset->unlockDescSymbolNdx);
+                symbolNdx = gpCrAPDB->pAssets[i].unlockDescSymbolNdx;
+                if (symbolNdx != -1) {
+                    strcpy(unlockMsg, gpCrAPDB->pStrings + symbolNdx);
                 }
                 return 1;
             }
@@ -1583,13 +1585,13 @@ static u8 FE_CrAP_TryClubSwappingAsset(FE_CrAP_Asset_t* asset) {
 // Puts the club skins an asset's subcategory goes on into apSkins; how many (0: not a club subcategory, or
 // no menu golfer with club skins). Shafts and grips go on all six.
 static int FE_CrAP_GetClubSkinsForAsset(FE_CrAP_Asset_t* asset, Skin** apSkins) {
-    char* szCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
+    char* szSubCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
 
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL ||
         gpCrAPState->pShown->pChar->pClubSet == NULL || apSkins == NULL) {
         return 0;
     }
-    if (stricmp(szCategory, "shafts") == 0 || stricmp(szCategory, "grips") == 0) {
+    if (stricmp(szSubCategory, "shafts") == 0 || stricmp(szSubCategory, "grips") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         apSkins[1] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
         apSkins[2] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
@@ -1598,24 +1600,24 @@ static int FE_CrAP_GetClubSkinsForAsset(FE_CrAP_Asset_t* asset, Skin** apSkins) 
         apSkins[5] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
         return 6;
     }
-    if (stricmp(szCategory, "drivers") == 0) {
+    if (stricmp(szSubCategory, "drivers") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         return 1;
     }
-    if (stricmp(szCategory, "Fairway Woods") == 0) {
+    if (stricmp(szSubCategory, "Fairway Woods") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
         return 1;
     }
-    if (stricmp(szCategory, "Iron Sets") == 0) {
+    if (stricmp(szSubCategory, "Iron Sets") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
         apSkins[1] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
         return 2;
     }
-    if (stricmp(szCategory, "Wedge Sets") == 0) {
+    if (stricmp(szSubCategory, "Wedge Sets") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
         return 1;
     }
-    if (stricmp(szCategory, "Putters") == 0) {
+    if (stricmp(szSubCategory, "Putters") == 0) {
         apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
         return 1;
     }
@@ -1627,18 +1629,18 @@ static int FE_CrAP_GetClubSkinsForAsset(FE_CrAP_Asset_t* asset, Skin** apSkins) 
 // nGolferBallLogo; 1 when done. 0 for any other asset, or when there is no menu golfer with club skins.
 static u8 FE_CrAP_TryBallSwappingAsset(FE_CrAP_Asset_t* asset) {
     char szName[16];
-    char* szCategory;
+    char* szSubCategory;
     s8 nBall;
 
     if (asset->category != CRAP_CATEGORY_EQUIPMENT) {
         return 0;
     }
-    szCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
+    szSubCategory = FE_CrAP_GetStringFromTable(asset->subCategorySymbolNdx);
     if (gpCrAPState->pShown == NULL || gpCrAPState->pShown->pChar == NULL ||
         gpCrAPState->pShown->pChar->pClubSet == NULL) {
         return 0;
     }
-    if (stricmp(szCategory, "balls") == 0) {
+    if (stricmp(szSubCategory, "balls") == 0) {
         SKA_UnpackSwappedName(&asset->swapTextureNodes[0], szName);
         FE_QueueBallChange(szName);
         nBall = DynObj_GetGolfBallLogoIndex(szName);

@@ -341,6 +341,8 @@ typedef enum FE_CrAP_Asset_Category_e {
 #define CRAP_SUBCATEGORY_ALL (-1)   // the one that lists the whole category (gCrAPAllSubcategoryNames)
 #define CRAP_SUBCATEGORY_NONE 0x40  // no such subcategory
 
+#define CRAP_GENDER_EITHER 2        // the gender of an asset that suits both
+
 // A Create-A-Player asset: a hat, a shirt, a color... The 'CR_A' stream object is the array of them
 // all (FE_CrAP_LoadAssetsFromStream). Its names are offsets in the 'CR_S' strings
 // (FE_CrAP_GetStringFromTable).
@@ -359,7 +361,7 @@ typedef struct FE_CrAP_Asset_t {
     s8   attributeModifier1;    // 0x03D  } it raises each to
     s8   attributeUpgrade2;     // 0x03E  }
     s8   attributeModifier2;    // 0x03F  }
-    s8   gender;                // 0x040  the gender it is for (2: either)
+    s8   gender;                // 0x040  the gender it is for, or CRAP_GENDER_EITHER
     s8   gameModeLock_Id;       // 0x041  } how it is unlocked, an FE_eCrAP_LockMode, and the number that
     s16  gameModeLock_Value;    // 0x042  } goes with it (FE_CrAP_IsItemLocked)
     s16  color1;                // 0x044  } its three color IDs, color names (FE_CrAP_GetColorNameFromID)
@@ -386,6 +388,7 @@ LAYOUT_ASSERT(FE_CrAP_Asset_t, 0x118);
 
 // How an asset is unlocked (FE_CrAP_Asset_t.gameModeLock_Id), by the number gameModeLock_Value.
 typedef enum FE_eCrAP_LockMode {
+    CRAP_LOCK_GBA_LINK = 2,         // by linking a Game Boy Advance (USERFLAG_GBA_UNLOCKS); no number
     CRAP_LOCK_EASBIO_LEVEL = 12,    // by that EA Sports Bio level (EASBio_GetGameLevel)
     CRAP_LOCK_RTE_AWARD = 17,       // by that real-time event award
     CRAP_LOCK_LINKED = 28           // not locked: it stands for that asset of the database
