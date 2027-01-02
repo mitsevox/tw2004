@@ -1,4 +1,4 @@
-// UFstPart.c: the particle emitters: PsBallFx.c starts one for each effect at the ball, and the hole's own
+// UFstPart.c: the particle emitters. PsBallFx.c starts them for its effects, and the hole's own
 // (DYNOBJ_TYPE_EMITTER actors) start as they stream in.
 
 #include "game_types.h"

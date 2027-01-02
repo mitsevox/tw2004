@@ -1040,7 +1040,7 @@ typedef struct ParticleParams {
     u16  nParticlesPerFrame;    // 0x5C  how many an emitter emits each frame of a burst
     s16  nCount;                // 0x5E  how many particles
     f32  vPositionSpread[3];    // 0x60  with SPREAD, how far on each axis a new particle's position may be
-                                //       moved
+                                //       moved (SPREAD_ROUND without SPREAD_FILL leaves the height alone)
     s16  nTexture;              // 0x6C  the texture: its name in gPsMgrTextureNames
     s16  nUnread;               // 0x6E  not read
     f32  vBoundingCenter[4];    // 0x70  the center of fBoundingRadius's sphere: where the emitter started
@@ -1055,15 +1055,16 @@ typedef struct ParticleParams {
     f32  vMinColor[4];          // 0xD0  }   the change a second, the least, the most
     f32  vMaxColor[4];          // 0xE0  }
     f32  vStartColor[4];        // 0xF0  }   and where they start
-    f32  fRotDrag;              // 0x100  never 0 (FstPart_StartActorEmitter); has no effect
+    f32  fRotDrag;              // 0x100  never 0 for the hole's own emitters (FstPart_StartActorEmitter); has
+                                //        no effect
     f32  fAlphaIn0;             // 0x104  } the fade-in's limit on alpha, 256 being full: at age 0,
     f32  fAlphaInRate;          // 0x108  }   and how fast it rises
-    f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag; not read
+    f32  fUnreadInvRotDrag;     // 0x10C  1 / fRotDrag for the hole's own emitters; not read
     f32  fDrag;                 // 0x110  how fast a particle's velocity decays to the terminal one, per
                                 //        second; never 0 (FstPart_StartActorEmitter)
     f32  fMaxSize;              // 0x114  a particle stops growing at it
     f32  fSizeChangeRate;       // 0x118  a second
-    f32  fUnreadInvDrag;        // 0x11C  1 / fDrag; not read
+    f32  fUnreadInvDrag;        // 0x11C  1 / fDrag for the hole's own emitters; not read
 } ParticleParams;
 LAYOUT_ASSERT(ParticleParams, 0x120);
 
@@ -1079,7 +1080,7 @@ LAYOUT_ASSERT(ParticleParams, 0x120);
 #define PARTICLEPARAMS_BLEND_ADD         0x80   // times its alpha, added to what is drawn there
 #define PARTICLEPARAMS_BLEND_SUBTRACT    0x100  // taken off what is drawn there, whatever its alpha
 #define PARTICLEPARAMS_SPREAD            0x200  // vPositionSpread moves new particles at random: on each axis
-#define PARTICLEPARAMS_SPREAD_ROUND      0x400  //   by itself, or in a random direction
+#define PARTICLEPARAMS_SPREAD_ROUND      0x400  //   by itself, or around it, in a random direction
 #define PARTICLEPARAMS_SPREAD_FILL       0x800  //   and by a random part of the way
 #define PARTICLEPARAMS_KEEP_PARTICLES    0x1000 // emit the particle its slot last held, not a new one
 #define PARTICLEPARAMS_PAUSE_UNSEEN      0x2000 // the emitter stops after 119 frames out of view
@@ -2154,6 +2155,5 @@ void TG_vCloseModule(void);
 void TG_vFreeAllTextureGroups(void);
 void TG_vSetCurrentReferenceID(int iCurrentReferenceID_p);
 void TG_vEnableReferenceIDManagement(u8 boEnableReferenceIDMgt_p);
-// UFstPart.c
 
 #endif
