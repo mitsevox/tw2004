@@ -84,7 +84,7 @@ void GolfCamera_DeInit(void) {
 // The shot set-up camera: the follow-on of the current sequence when that is a type-1
 // sequence followed by a type-2 one, else a new pre-flight sequence (type 2) for the ball's lie;
 // its CAMEVENT_BALL_LOW shot starts, as a cut unless the current shot is of type 1 (nStateType) with
-// nothing queued. A colour fade in progress is restarted at stage 2.
+// nothing queued. A color fade in progress is restarted at stage 2.
 void GolfCamera_InitShotSetupCamera(View* pView, int nPlayer) {
     f32* pCam;
     f32* pSub;
@@ -878,7 +878,7 @@ f32 gGolfCamAxisZ[4] = {0.0f, 0.0f, 1.0f, 0.0f};                // the z axis
 // Speed golf's run to the ball, in first person, every frame: the eye at BPtargetPos (the running
 // golfer), 1.4 over it (0.1 in water, blending by 0.1 a frame), bobbing and swaying in steps as long
 // as three times vMoveStep's x and z, with a rumble on each step for a human player. It looks ahead
-// along BProtation, up or down with the pad's stick (BProtationX). The colour fade steps on while
+// along BProtation, up or down with the pad's stick (BProtationX). The color fade steps on while
 // the game is not paused.
 void GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer) {
     f32 vOld[4];
@@ -1207,7 +1207,7 @@ void GolfCamera_InitGreenRollCamera(View* pView, int nPlayer) {
 // fGreenRollHeight over it, starting out behind it on the side away from the pin and closing in
 // (by the square of the time left) over the tuning's fGreenRollTime seconds from fGreenRollDist
 // out, both scaled down when the real ball is less than fGreenRollDist from the pin; it keeps
-// looking at the pin. The colour fade and the clock step on.
+// looking at the pin. The color fade and the clock step on.
 void GolfCamera_ProcessGreenRollCamera(View* pView, int nPlayer) {
     f32 vDir[4];
     f32 vToPin[4];
@@ -1346,8 +1346,8 @@ void GolfCamera_InitFlyByCamera(View* pView, int nPlayer) {
 }
 
 // The hole fly-by's tick: run its script; when the next shot is the last of its group (no successor, or
-// one on another route), no colour fade is running and less than the tuning's fFlyByFadeTime of
-// this shot is left, start a colour fade (CAMFADE_OUT) to the tuning's vFlyByFadeColor over the
+// one on another route), no color fade is running and less than the tuning's fFlyByFadeTime of
+// this shot is left, start a color fade (CAMFADE_OUT) to the tuning's vFlyByFadeColor over the
 // time left (fFadeLength).
 void GolfCamera_ProcessFlyByCamera(View* pView, int nPlayer) {
     f32 v[4];
@@ -2429,7 +2429,7 @@ void GolfCamera_ProcessInHoleCamera(View* pView, int nPlayer) {
 }
 
 // The scorecard camera (the hole or the game is over: GameMode.c): fade in, over the
-// tuning's fFadeTime, when a colour fade is running or held (CameraController_IsFadeOutDone,
+// tuning's fFadeTime, when a color fade is running or held (CameraController_IsFadeOutDone,
 // CameraController_IsFadeOn).
 void GolfCamera_InitScoreCardCamera(View* pView, int nPlayer) {
     f32 v[4] = {0.0f, 0.0f, 0.0f, 0.5f};
@@ -2438,7 +2438,7 @@ void GolfCamera_InitScoreCardCamera(View* pView, int nPlayer) {
     }
 }
 
-// The scorecard camera's tick: the camera stays put; only the colour fade (CamScript_Fade) steps on,
+// The scorecard camera's tick: the camera stays put; only the color fade (CamScript_Fade) steps on,
 // one fixed frame (FRAME_TIME) a call, paused or not.
 void GolfCamera_ProcessScoreCardCamera(View* pView, int nPlayer) {
     CamScript_Fade(&pView->script, FRAME_TIME);

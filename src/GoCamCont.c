@@ -553,9 +553,8 @@ void CameraController_HoldFadeColor(View* pCameraController, f32* color) {
 
 // Asks the view's camera for the shot that goes with an event (CameraEvent_e). On a putt only the start
 // of the flight, the cup (made or predicted), the post-shot camera and the timed pre-shot event count.
-// A GameBreaker's hit holds the camera for 0.3 seconds while the view fades to gray, then goes to a
-// shot of its own; until the ball is in the cup, in water or at rest, no other event replaces it.
-// A bounce or a falling ball does not replace a collision, nor a collision them.
+// The first bounce and the falling ball (CAMEVENT_BALL_LOW) do not replace a collision, nor a collision
+// them. The code for CAMEVENT_GAMEBREAKER_HIT is never reached: nothing posts that event.
 void CameraController_PostEvent(View* pCameraController, int event, int ePlayerID) {
     f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     f32* pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
@@ -704,7 +703,7 @@ u8 CameraController_bDontClearFrameBuffer(void) {
 }
 
 // Cuts to the view's current shot again, so that the lag of its look-at point starts over: the player has
-// picked another target before swinging.
+// pressed the button that plans the shot again, before swinging (STATEFUNC_SwingUpdate).
 void CameraController_ResetAimMarkerInSwingCamera(View* pCameraController, int ePlayerID) {
     f32* pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
 

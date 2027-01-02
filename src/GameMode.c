@@ -283,7 +283,8 @@ static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
         }
         GOLFERSTATE_Set(GS_WAIT, nPlayer);
         nView = gPlayers[nPlayer].viewControllerID[0];
-        CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SCORE_CARD, nPlayer, nView);
+        CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SCORE_CARD, nPlayer,
+                                      nView);
         return;
     }
     gSession.bEndLoop = 1;
@@ -1392,8 +1393,7 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
                         if (RECORD_AT_LEAST(gSession.aSkillZoneRecords[k][i][j].nValue,
                                             gSession.aSkillZoneRecords[b][i][0].nValue)) {
                             n++;
-                            // fake match: leaves all three loops (ending them by setting their
-                            // counters: 83%)
+                            // fake match: a goto that leaves all three loops
                             goto nextB;
                         }
                     }
@@ -1410,7 +1410,7 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
                         if (RECORD_AT_LEAST(gSession.aLongDriveRecords[k][i][j].nValue,
                                             gSession.aLongDriveRecords[b][i][0].nValue)) {
                             n++;
-                            // fake match: as above
+                            // fake match: a goto that leaves all three loops
                             goto nextC;
                         }
                     }

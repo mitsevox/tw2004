@@ -1183,7 +1183,8 @@ void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c
 void   RC_ApplyViewport(void* pCamera);              // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.
-u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* pCamera, f32* pPos, f32* pX, f32* pY, f32* pZ);
+u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(void* spRenderCtx_p, f32* worldVec, f32* x, f32* y,
+                                                      f32* z);
 void   RC_vCoordPrimitiveToFrame(void* pCamera, f32* pX, f32* pY);
 
 // ---- the dynamic cameras' shots and sequences (GoDynamicCam.c; its tables are in dyncam.h) ----
