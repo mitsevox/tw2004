@@ -35,7 +35,10 @@ Running a task
    `git range-diff <base>..<old pass> <base>..<new pass>` plus a fresh read of anything the fix
    touched. Repeat until PASS. There is no round limit.
 5. **On PASS:** the reviewer's commit sets the file's `audit.tsv` row to
-   `done <pass commit> <reviewer>` and the plan row to `done`.
+   `done <commit> <reviewer>` and the plan row to `done`. The commit is the last one of the pass
+   that touches that file: the pass commit, or the review fix after it that changed the file. A fix
+   that only changed other files is not cited. `audit.py --check` fails a row whose commit does not
+   touch its file.
 6. **Land** (below).
 
 Most passes so far failed their first review, nearly always on a comment or name that claimed

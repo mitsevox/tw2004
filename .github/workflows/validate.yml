@@ -101,6 +101,8 @@ jobs:
         run: test "$SOURCE_REPOSITORY" = "$GITHUB_REPOSITORY"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          # audit.py --check reads the commits docs/audit.tsv cites.
+          fetch-depth: 0
           persist-credentials: false
       - name: Provide target original
         # PARAMETER 2: the original's path. The image holds /orig/<target id>/sys/main.dol and the
