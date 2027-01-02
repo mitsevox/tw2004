@@ -23,6 +23,7 @@
 #include "game/modes/pgatoursim.h"
 
 #define FE_NUM_MESSAGES 770
+#define FE_NUM_LISTED_COURSES 20    // in the lists of messages 172 and 228, Pebble Beach twice
 
 // The handlers by message number, NULL for a number that has none.
 MsgHandler gFEMessageHandlers[FE_NUM_MESSAGES];
@@ -226,9 +227,9 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vPar5Eagles(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetProfileNumLadderEventsWon(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vCountMedal2(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vCountMedal1(MsgArg* pArgs, MsgArg* pResult);
-static void GM_vCountBestMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vCountBronzeMedals(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vCountSilverMedals(MsgArg* pArgs, MsgArg* pResult);
+static void GM_vCountGoldMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vGetTourCardLevel(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult);
 static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult);
@@ -662,9 +663,9 @@ void FE_InitGameMessages(void) {
     gFEMessageHandlers[173] = GM_vPar5Eagles;
     gFEMessageHandlers[174] = GM_vGetProfileNumLadderEventsWon;
     gFEMessageHandlers[175] = GM_vCountMedalsAndTourCard;
-    gFEMessageHandlers[176] = GM_vCountMedal2;
-    gFEMessageHandlers[177] = GM_vCountMedal1;
-    gFEMessageHandlers[178] = GM_vCountBestMedalsAndTourCard;
+    gFEMessageHandlers[176] = GM_vCountBronzeMedals;
+    gFEMessageHandlers[177] = GM_vCountSilverMedals;
+    gFEMessageHandlers[178] = GM_vCountGoldMedalsAndTourCard;
     gFEMessageHandlers[179] = GM_vGetTourCardLevel;
     gFEMessageHandlers[180] = GM_vShowAwardReplay;
     gFEMessageHandlers[181] = GM_vSaveCreatedPlayerToSlot;
@@ -2398,12 +2399,9 @@ static void GM_vSetVibration(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Record kind nKind (0 the round's strokes, 1 the longest drive, 2 the longest putt, 3 greens in
-// regulation, 4 putts, 5 fairways hit, 6 eagles or better, 7 birdies or better: the kinds
-// HighScoreRecords_CheckRecord keeps), place pArgs[1] (0..4): answers its value and copies its
-// holder's name into the string pArgs[2]. pArgs[0] is the course (gSession.aCourseRecord); from
-// NUM_COURSE_RECORDS on it means the all-time records (aAllTimeRecords). Front-end messages 130..137
-// run it for kinds 0..7.
+// A record of kind nKind for messages 130 to 137: answers place pArgs[1]'s value (0 the best, to 4), its
+// holder's name into the text pArgs[2]. pArgs[0] is the course, or NUM_COURSE_RECORDS and up for the
+// all-time records.
 static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i < NUM_COURSE_RECORDS) {
         pResult->i = gSession.aCourseRecord[pArgs[0].i].aRecord[nKind][pArgs[1].i].nValue;
@@ -2415,51 +2413,57 @@ static void FE_GetRecordEntry(int nKind, MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[2].p)->pStr, gSession.aAllTimeRecords[nKind][pArgs[1].i].szName);
 }
 
-// Front-end message 130: a record of kind 0, the round's strokes (FE_GetRecordEntry).
+// FE message 130: place pArgs[1] (0 to 4) of course pArgs[0]'s lowest-round record, or of the all-time one
+// from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetLowRoundRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_LOW_ROUND, pArgs, pResult);
 }
 
-// Front-end message 131: a record of kind 1, the longest drive (FE_GetRecordEntry).
+// FE message 131: place pArgs[1] (0 to 4) of course pArgs[0]'s longest-drive record, or of the all-time
+// one from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetLongestDriveRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_LONGEST_DRIVE, pArgs, pResult);
 }
 
-// Front-end message 132: a record of kind 2, the longest putt (FE_GetRecordEntry).
+// FE message 132: place pArgs[1] (0 to 4) of course pArgs[0]'s longest-putt record, or of the all-time one
+// from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetLongestPuttRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_LONGEST_PUTT, pArgs, pResult);
 }
 
-// Front-end message 133: a record of kind 3, the round's greens in regulation (FE_GetRecordEntry).
+// FE message 133: place pArgs[1] (0 to 4) of course pArgs[0]'s most-greens-in-regulation record, or of the
+// all-time one from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetGreensInRegRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_GREENS, pArgs, pResult);
 }
 
-// Front-end message 134: a record of kind 4, the fewest putts in a round (FE_GetRecordEntry).
+// FE message 134: place pArgs[1] (0 to 4) of course pArgs[0]'s fewest-putts record, or of the all-time one
+// from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetFewestPuttsRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_FEWEST_PUTTS, pArgs, pResult);
 }
 
-// Front-end message 135: a record of kind 5, the round's fairways hit (FE_GetRecordEntry).
+// FE message 135: place pArgs[1] (0 to 4) of course pArgs[0]'s most-fairways-hit record, or of the
+// all-time one from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetFairwaysHitRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_FAIRWAYS, pArgs, pResult);
 }
 
-// Front-end message 136: a record of kind 6, the round's eagles or better (FE_GetRecordEntry).
+// FE message 136: place pArgs[1] (0 to 4) of course pArgs[0]'s most-eagles record, or of the all-time one
+// from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetEaglesRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_EAGLES, pArgs, pResult);
 }
 
-// Front-end message 137: a record of kind 7, the round's birdies or better (FE_GetRecordEntry).
+// FE message 137: place pArgs[1] (0 to 4) of course pArgs[0]'s most-birdies record, or of the all-time one
+// from course 21 on. Its holder's name goes into the text pArgs[2].
 static void GM_vGetBirdiesRecord(MsgArg* pArgs, MsgArg* pResult) {
     FE_GetRecordEntry(RECORD_BIRDIES, pArgs, pResult);
 }
 
-// Front-end message 138: loads replay pArgs[2] from the memory card in port pArgs[0], slot pArgs[1]
-// (MC_LoadReplay into gReplayData); answers 1 when it loaded, else 0. Then player 0 plays slot 0's
-// created golfer (FIRST_CREATED_GOLFER) when that slot has a profile loaded, else the replay's
-// golfer (golfer 0 when that was a created one), the replay's course is set, and gpFEProfile->bAwardReplay
-// is cleared (a card replay, not a profile's award replay: GM_vShowAwardReplay).
+// FE message 138: loads replay pArgs[2] from the memory card in port pArgs[0], slot pArgs[1], and sets its
+// course and its golfer, for player 0. With a profile loaded for player 0 the profile's created golfer
+// plays it instead; without one, Tiger Woods stands in for a created golfer. 1 when it loaded, else 0.
 static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPos pos;
 
@@ -2480,33 +2484,32 @@ static void GM_vMCLoadReplay(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 139: empty.
+// FE message 139: does nothing.
 static void GM_vFEMessage139_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 140: empty.
+// FE message 140: does nothing.
 static void GM_vFEMessage140_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 141: how many challenge groups in a row, from the first, save profile pArgs[0]
-// has a medal in (aMedal not 3): the count stops at the first group without one.
+// FE message 141: how many challenge groups in a row, from the first, profile pArgs[0] has a medal in.
 static void GM_vCountMedalsInARow(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+    int nMedals;
     int i;
 
-    n = 0;
-    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++, n++) {
+    nMedals = 0;
+    for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++, nMedals++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_NONE) break;
     }
-    pResult->i = n;
+    pResult->i = nMedals;
 }
 
-// Front-end message 142: empty.
+// FE message 142: does nothing.
 static void GM_vFEMessage142_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 143: 1 when one of the four profile names on the memory card in port pArgs[0],
-// slot pArgs[1] (MCCardState.aszName) is the string pArgs[2], else 0.
+// FE message 143: 1 when a profile on the memory card in port pArgs[0], slot pArgs[1] has the name
+// pArgs[2], else 0.
 static void GM_vMCIsUserNameOnCard(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
     int i;
@@ -2520,8 +2523,7 @@ static void GM_vMCIsUserNameOnCard(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 144: how many profiles the save on the memory card in port pArgs[0], slot
-// pArgs[1] holds (MC_GetNumUser).
+// FE message 144: how many profiles are saved on the memory card in port pArgs[0], slot pArgs[1].
 static void GM_vMCGetNumUsers(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPos pos;
 
@@ -2530,50 +2532,41 @@ static void GM_vMCGetNumUsers(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = MC_GetNumUser(&pos);
 }
 
-// Front-end message 145: saves profile pArgs[3] (gpSaveData) over the saved profile named pArgs[2]
-// on the memory card in port pArgs[0], slot pArgs[1], with the options and the records
-// (fn_800A1164). Answers 1, or fn_800A1164's error.
+// FE message 145: saves profile pArgs[3], with the options and the records, over the profile named
+// pArgs[2] on the memory card in port pArgs[0], slot pArgs[1]. Answers 1, or the card error.
 static void GM_vMCOverwriteUser(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
-    s32 n;
 
     nError = fn_800A1164(pArgs[0].i, pArgs[1].i, ((MsgString*)pArgs[2].p)->pStr, pArgs[3].i);
-    n = 1;
-    if (nError != 0) {
-        n = nError;
-    }
-    pResult->i = n;
+    pResult->i = nError != 0 ? nError : 1;
 }
 
-// Front-end message 146: always answers 1.
+// FE message 146: always answers 1.
 static void GM_vFEMessage146_Return1(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 1;
 }
 
-// Front-end message 147: empty.
+// FE message 147: does nothing.
 static void GM_vFEMessage147_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 148: whether player slot pArgs[0] has a profile loaded (gFEState.aLoaded).
+// FE message 148: 1 when player slot pArgs[0] has a profile loaded.
 static void GM_vIsProfileLoaded(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.aLoaded[pArgs[0].i];
 }
 
-// Front-end message 149: gFEState.bFirstTime, set by the front end's setup (FE_vOpenONCE): while it is
-// set, entering the menus plays the intro movie (GoEntry.c, which also passes it to
-// Gaud_StartFEMusic) and the front end's files load without the loading screen
-// (StreamManagerFrontend_StreamFiles).
+// FE message 149: 1 while the menus count as starting for the first time: they then open with the intro
+// movie and load without the loading screen.
 static void GM_vGetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.bFirstTime;
 }
 
-// Front-end message 150: sets gFEState.bFirstTime (GM_vGetFirstTimeInFE) to pArgs[0].
+// FE message 150: whether the menus count as starting for the first time, pArgs[0], as in message 149.
 static void GM_vSetFirstTimeInFE(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.bFirstTime = pArgs[0].i;
 }
 
-// Front-end message 151: answers 60 in the demo set-up (SESSION_DEMO_SETUP), else 30. Nothing in
-// the code says what the menus use the number for.
+// FE message 151: answers 30, or 60 in the demo set-up, which no code turns on.
 static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
         pResult->i = 60;
@@ -2582,15 +2575,13 @@ static void GM_vFEMessage151_Return30Or60(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 30;
 }
 
-// Front-end message 152: sets the menu golfer's bDimmed (gpCrAPState) to pArgs[0]: while it is set
-// FEgolferanim.c dims him (his alpha at most gFEDimAlphaMax; on screen kind 1 all-zero lighting).
-// FEgolferanim.c also clears it.
+// FE message 152: whether the menu golfer is dimmed, pArgs[0].
 static void GM_vSetGolferDimmed(MsgArg* pArgs, MsgArg* pResult) {
     gpCrAPState->bDimmed = pArgs[0].i;
 }
 
-// Front-end message 153: tests the code typed in, the first pArgs[1] characters of the string
-// pArgs[0] (PasswordManager_TestPassword): 1 when it is a cheat code, whose unlocks are then set.
+// FE message 153: tries the first pArgs[1] characters of the text pArgs[0] as a cheat code: 1 when it is
+// one, and what it unlocks is unlocked, else 0.
 static void GM_vTestPassword(MsgArg* pArgs, MsgArg* pResult) {
     char szCode[0x20];
 
@@ -2599,48 +2590,46 @@ static void GM_vTestPassword(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PasswordManager_TestPassword(szCode);
 }
 
-// Front-end message 154: empty.
+// FE message 154: does nothing.
 static void GM_vFEMessage154_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 155: empty.
+// FE message 155: does nothing.
 static void GM_vFEMessage155_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 156: gFEState.bDemoStarting, set when the menus start the demo (GM_vStartDemo) and
-// cleared when they start a game (FE_vExitUI) or the front end is set up (FE_vOpenONCE).
+// FE message 156: 1 once message 9 has started the demo, 0 once a game starts.
 static void GM_vGetDemoStarting(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gFEState.bDemoStarting;
 }
 
-// Front-end message 157: how many replays the save on the memory card in port pArgs[0], slot
-// pArgs[1] holds (fn_800A09EC), 0 on an error. The round's GM_vIG_MCGetNumReplays runs it too.
+// FE message 157: how many replays are saved on the memory card in port pArgs[0], slot pArgs[1]. The
+// round's menus ask it too.
 void GM_vMCGetNumReplays(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPos pos;
-    s32 n;
+    s32 nReplays;
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
-    n = fn_800A09EC(&pos);
-    if (n >= 0) {
-        pResult->i = n;
+    nReplays = fn_800A09EC(&pos);
+    if (nReplays >= 0) {
+        pResult->i = nReplays;
         return;
     }
     pResult->i = 0;
 }
 
-// Front-end message 158: whether replay pArgs[2] is saved on the memory card in port pArgs[0], slot
-// pArgs[1] (its bit in MCCardState.aReplayUsed).
+// FE message 158: 1 when the memory card in port pArgs[0], slot pArgs[1] has a replay saved in place
+// pArgs[2].
 static void GM_vMCIsReplaySaved(MsgArg* pArgs, MsgArg* pResult) {
     MCCardState state;
-    u32 uBit = pArgs[2].i;
+    u32 nReplay = pArgs[2].i;
 
     MC_GetMC(&state, pArgs[0].i, pArgs[1].i);
-    pResult->i = BitArray_TestBit(state.aReplayUsed, uBit);
+    pResult->i = BitArray_TestBit(state.aReplayUsed, nReplay);
 }
 
-// Front-end message 159: the music volume (options.nMusicVolume, 0..5) from the menu's choice
-// pArgs[0]: 1 gives 5, 2..6 give 0..4; the mixer gets 0.2 times the level (Gaud_SetMusicLevel).
+// FE message 159: the music volume, pArgs[0]: 1 the loudest, 2 off, 3 to 6 from quiet to loud.
 static void GM_vSetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -2665,8 +2654,7 @@ static void GM_vSetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_SetMusicLevel(0.2f * (s8)gSession.options.nMusicVolume);
 }
 
-// Front-end message 160: the sound effects volume (options.nSfxVolume, 0..5) from the menu's
-// choice pArgs[0]: 1 gives 5, 2..6 give 0..4; the mixer gets 0.2 times the level (Gaud_SetSfxLevel).
+// FE message 160: the sound effects volume, pArgs[0]: 1 the loudest, 2 off, 3 to 6 from quiet to loud.
 static void GM_vSetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 1:
@@ -2691,9 +2679,7 @@ static void GM_vSetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
     Gaud_SetSfxLevel(0.2f * (s8)gSession.options.nSfxVolume);
 }
 
-// Front-end message 161: the music volume (options.nMusicVolume) as the menu's choice,
-// GM_vSetMusicVolumeOption's inverse: 5 gives 1, 0..4 give 2..6; another value leaves pResult
-// unset.
+// FE message 161: the music volume: 1 the loudest, 2 off, 3 to 6 from quiet to loud.
 static void GM_vGetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
     switch ((s8)gSession.options.nMusicVolume) {
     case 5:
@@ -2717,8 +2703,7 @@ static void GM_vGetMusicVolumeOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 162: the sound effects volume (options.nSfxVolume) as the menu's choice,
-// GM_vSetSFXOption's inverse: 5 gives 1, 0..4 give 2..6; another value leaves pResult unset.
+// FE message 162: the sound effects volume: 1 the loudest, 2 off, 3 to 6 from quiet to loud.
 static void GM_vGetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
     switch ((s8)gSession.options.nSfxVolume) {
     case 5:
@@ -2742,9 +2727,7 @@ static void GM_vGetSFXOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 163: the weather option (options.nWeather) as the menu's choice,
-// GM_vSetWeatherOption's inverse: 2 gives 1, 3 gives 2, 0 gives 3; 1 and 4 (which the menu never
-// sets) leave pResult unset.
+// FE message 163: the weather: 1 changing, 2 rain, 3 clear.
 static void GM_vGetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nWeather) {
     case WEATHER_OPTION_CHANGING:
@@ -2759,8 +2742,7 @@ static void GM_vGetWeatherOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 164: the wind option (options.nWind) as the menu's choice, GM_vSetWindOption's
-// inverse: the WIND_e 0..3 give 1..4; any other value leaves pResult unset.
+// FE message 164: the wind: 1 calm, 2 light, 3 moderate, 4 strong.
 static void GM_vGetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.nWind) {
     case WIND_CALM:
@@ -2778,8 +2760,7 @@ static void GM_vGetWindOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 165: the vibration option (options.bVibration) as the menu's choice,
-// GM_vSetVibration's inverse: on gives 1, off gives 2.
+// FE message 165: the controllers' vibration: 1 on, 2 off.
 static void GM_vGetVibration(MsgArg* pArgs, MsgArg* pResult) {
     switch (gSession.options.bVibration) {
     case 1:
@@ -2791,21 +2772,18 @@ static void GM_vGetVibration(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 166: empty.
+// FE message 166: does nothing.
 static void GM_vFEMessage166_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 286: the created golfer of the profile being worked on (gpFEProfile) gets
-// model pArgs[1] (GolferData_t.modelID); pArgs[0] is not read.
+// FE message 286: the created golfer of the menus' working profile has model pArgs[1]. pArgs[0] is not
+// read.
 static void GM_vSetEditedGolferModelID(MsgArg* pArgs, MsgArg* pResult) {
     gpFEProfile->profile.createdGolfer.modelID = pArgs[1].i;
 }
 
-// Front-end message 167: copies the profile being worked on (gpFEProfile) into save slot pArgs[0],
-// marks it active and the slot loaded, and backs the slot up (FE_BackupProfileClaimRow); in the
-// demo set-up (SESSION_DEMO_SETUP) only into a slot with no profile loaded. A profile without a
-// TOUR card (level 0) gets level 1 unless gFEState.bTourCardWithheld is set (front-end message 188
-// sets it).
+// FE message 167: stores the menus' working profile in player slot pArgs[0], loaded and backed up. One
+// with no TOUR card gets level 1, unless TOUR cards are withheld (message 187).
 static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     s32 nSlot = pArgs[0].i;
 
@@ -2820,123 +2798,121 @@ static void GM_vStoreProfileInSlot(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 168: save profile pArgs[0]'s money, into the values pArgs[1] and pArgs[2] point
-// at: all the money it has won (nTotalCash) and its golfer's PGA TOUR career winnings
-// (tour.aStats[PGA_USER_GOLFER]).
+// FE message 168: all the money profile pArgs[0] has won into *pArgs[1], and its golfer's PGA TOUR career
+// winnings into *pArgs[2].
 static void GM_vGetProfileMoney(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[1].p = gpSaveData[pArgs[0].i].nTotalCash;
     *(u32*)pArgs[2].p = gpSaveData[pArgs[0].i].tour.aStats[PGA_USER_GOLFER].nCareerWinnings;
 }
 
-// Front-end message 169: empty.
+// FE message 169: does nothing.
 static void GM_vFEMessage169_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 170: how many of trophy balls 0..22 (aAward, the ones GM_GetGameProgress
-// counts) save profile pArgs[0] has won.
+// FE message 170: how many trophy balls profile pArgs[0] has won, of the first 23; message 723 has the
+// rest.
 static void GM_vTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+    int won;
     int i;
 
-    n = 0;
+    won = 0;
     for (i = 0; i < SAVE_NUM_GAME_AWARDS; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
-            n++;
+            won++;
         }
     }
-    pResult->i = n;
+    pResult->i = won;
 }
 
-// Front-end message 723: how many of the bonus trophy balls, aAward[23..38] (the ones
-// GM_GetBonusProgress counts), save profile pArgs[0] has won; the loop runs on past them, to 61.
+// FE message 723: how many PGA TOUR and career trophy balls, the ones after the first 23, profile pArgs[0]
+// has won.
 static void GM_vBonusTrophyBallsWon(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+    int won;
     int i;
 
-    n = 0;
-    for (i = SAVE_NUM_GAME_AWARDS; i < 62; i++) {
+    won = 0;
+    for (i = SAVE_NUM_GAME_AWARDS; i < SAVE_NUM_GAME_AWARDS + SAVE_NUM_AWARDS; i++) {
         if (gpSaveData[pArgs[0].i].aAward[i].bWon == 1) {
-            n++;
+            won++;
         }
     }
-    pResult->i = n;
+    pResult->i = won;
 }
 
-// Front-end message 171: how many all-time records save profile pArgs[0] holds
-// (GM_vGetAllTimeRecordsHeld).
+// FE message 171: how many all-time records profile pArgs[0] holds.
 static void GM_vGetProfileRecordsHeld(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_vGetAllTimeRecordsHeld(&gpSaveData[pArgs[0].i]);
 }
 
-// Front-end message 608: save profile pArgs[0]'s progress, into the values pArgs[1..7] point at: [1]
-// ladder events won (aLadderAward), [2] PGA TOUR tournaments won (aTourWins), [3] the bonus progress
-// (an f32, GM_GetBonusProgress), [4] the Create-A-Player unlock bits set (aAssetOwned, bits 0..2999),
-// [6] real-time events won (aRTEAward) and [7] sponsorship slots signed (aSponsor). pArgs[5] is not
-// used.
+// FE message 608: what profile pArgs[0] has won: ladder events into *pArgs[1], PGA TOUR tournaments into
+// *pArgs[2], the bonus part of its game progress into the float *pArgs[3], create-a-player items owned
+// into *pArgs[4], real-time events into *pArgs[6], sponsorships signed into *pArgs[7]. pArgs[5] is not
+// read.
 static void GM_vGetProfileProgress(MsgArg* pArgs, MsgArg* pResult) {
     int  nProfile = pArgs[0].i;
     s32* pnLadder = pArgs[1].p;
     s32* pnTour = pArgs[2].p;
-    s32* pnBits = pArgs[4].p;
+    s32* pnAssets = pArgs[4].p;
     s32* pnRTE = pArgs[6].p;
-    s32* pnLocks = pArgs[7].p;
+    s32* pnSponsors = pArgs[7].p;
     int  i;
-    int  n;
+    int  nCount;
 
-    n = 0;
+    nCount = 0;
     for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[nProfile].aLadderAward[i].bWon) {
-            n++;
+            nCount++;
         }
     }
-    *pnLadder = n;
+    *pnLadder = nCount;
 
-    n = 0;
+    nCount = 0;
     for (i = 0; i < PGA_NUM_TOURNAMENTS; i++) {
         if (gpSaveData[nProfile].aTourWins[i].award.bWon) {
-            n++;
+            nCount++;
         }
     }
-    *pnTour = n;
+    *pnTour = nCount;
 
     *(f32*)pArgs[3].p = GM_GetBonusProgress(&gpSaveData[nProfile]);
 
-    n = 0;
+    nCount = 0;
     for (i = 0; i < CRAP_MAX_ASSETS; i++) {
         if (BitArray_TestBit(gpSaveData[nProfile].aAssetOwned, i)) {
-            n++;
+            nCount++;
         }
     }
-    *pnBits = n;
+    *pnAssets = nCount;
 
-    n = 0;
+    nCount = 0;
     for (i = 0; i < SAVE_NUM_RTE_AWARDS; i++) {
         if (gpSaveData[nProfile].aRTEAward[i].bWon) {
-            n++;
+            nCount++;
         }
     }
-    *pnRTE = n;
+    *pnRTE = nCount;
 
-    n = 0;
+    nCount = 0;
     for (i = 0; i < PGA_NUM_SPONSORSHIPS; i++) {
         if (gpSaveData[nProfile].aSponsor[i].bSigned) {
-            n++;
+            nCount++;
         }
     }
-    *pnLocks = n;
+    *pnSponsors = nCount;
 }
 
-// Front-end message 172: save profile pArgs[0]'s stats, into the values pArgs[1..9] point at: [1]
-// the best round, [2] the longest drive (yards), [3] the longest putt (feet), [4] holes in one, [5]
-// and [6] 0, [7] the game progress (an f32, GM_GetGameProgress), [8] the golfers unlocked (of 30)
-// and [9] the courses unlocked. The courses counted are 0..20 but 4 and 7, with course 0 listed
-// twice and one taken off again; one more is added when all 18 rewards are unlocked.
+// FE message 172: profile pArgs[0]'s best round, longest drive (yards), longest putt (feet) and holes in
+// one into *pArgs[1] to *pArgs[4], 0 into *pArgs[5] and *pArgs[6], its game progress into the float
+// *pArgs[7], and the golfers and courses it has unlocked into *pArgs[8] and *pArgs[9]. Penguin Falls and
+// Skillz are not counted; all 18 rewards count as one more course.
 static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
     int nGolfers = 0;
     int nCourses = 0;
     int nRewards = 0;
     int nProfile = pArgs[0].i;
-    int aCourses[20] = {0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
+    int aCourses[FE_NUM_LISTED_COURSES] = {
+        0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    };
     int i;
 
     *(s32*)pArgs[1].p = gpSaveData[nProfile].nBestRound;
@@ -2952,12 +2928,12 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
         }
     }
     *(s32*)pArgs[8].p = nGolfers;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < FE_NUM_LISTED_COURSES; i++) {
         if (gpSaveData[nProfile].aCourseUnlocked[aCourses[i]]) {
             nCourses++;
         }
     }
-    nCourses--;
+    nCourses--;     // Pebble Beach is in the list twice
     for (i = 0; i < SAVE_NUM_REWARDS; i++) {
         if (gpSaveData[nProfile].aRewardUnlocked[i]) {
             nRewards++;
@@ -2969,112 +2945,104 @@ static void GM_vGetProfileStats(MsgArg* pArgs, MsgArg* pResult) {
     *(s32*)pArgs[9].p = nCourses;
 }
 
-// Front-end message 173: how many of par-5 holes 0..70 save profile pArgs[0] has eagled
-// (bPar5Eagled); holes 71..74 (bPar5EagledExtra) are not counted.
+// FE message 173: how many par 5s profile pArgs[0] has eagled, without the last four of Penguin Falls.
 static void GM_vPar5Eagles(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+    int completed;
     int i;
 
-    n = 0;
+    completed = 0;
     for (i = 0; i < SAVE_NUM_FIRST_PAR5S; i++) {
         if (UserInfo_GetPar5EagleStat(&gpSaveData[pArgs[0].i], PAR5STAT_EAGLED, i) == 1) {
-            n++;
+            completed++;
         }
     }
-    pResult->i = n;
+    pResult->i = completed;
 }
 
-// Front-end message 174: how many of the 25 ladder events save profile pArgs[0] has won
-// (aLadderAward).
+// FE message 174: how many of the 25 ladder events profile pArgs[0] has won.
 static void GM_vGetProfileNumLadderEventsWon(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+    int nEventsWon;
     int i;
 
-    n = 0;
+    nEventsWon = 0;
     for (i = 0; i < LADDER_NUM_EVENTS; i++) {
         if (gpSaveData[pArgs[0].i].aLadderAward[i].bWon != 0) {
-            n++;
+            nEventsWon++;
         }
     }
-    pResult->i = n;
+    pResult->i = nEventsWon;
 }
 
-// Front-end message 175: one per challenge group save profile pArgs[0] has any medal in (aMedal not
-// 3), plus one when it has a TOUR card (nTourCardLevel 1 or more).
+// FE message 175: how many challenge groups profile pArgs[0] has a medal in, plus one for a TOUR card.
 static void GM_vCountMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+    int nMedals;
     int i;
 
-    n = 0;
+    nMedals = 0;
     if (gpSaveData[pArgs[0].i].nTourCardLevel >= 1) {
-        n = 1;
+        nMedals = 1;
     }
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
         if (gpSaveData[pArgs[0].i].aMedal[i] != CHALLENGE_MEDAL_NONE) {
-            n++;
+            nMedals++;
         }
     }
-    pResult->i = n;
+    pResult->i = nMedals;
 }
 
-// Front-end message 176: how many challenge groups save profile pArgs[0] has medal 2 in (aMedal: 0
-// the best, 3 none).
-static void GM_vCountMedal2(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+// FE message 176: how many challenge groups profile pArgs[0] has a bronze medal in.
+static void GM_vCountBronzeMedals(MsgArg* pArgs, MsgArg* pResult) {
+    int nMedals;
     int i;
 
-    n = 0;
+    nMedals = 0;
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 2) {
-            n++;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_BRONZE) {
+            nMedals++;
         }
     }
-    pResult->i = n;
+    pResult->i = nMedals;
 }
 
-// Front-end message 177: how many challenge groups save profile pArgs[0] has medal 1 in (aMedal: 0
-// the best, 3 none).
-static void GM_vCountMedal1(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+// FE message 177: how many challenge groups profile pArgs[0] has a silver medal in.
+static void GM_vCountSilverMedals(MsgArg* pArgs, MsgArg* pResult) {
+    int nMedals;
     int i;
 
-    n = 0;
+    nMedals = 0;
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 1) {
-            n++;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_SILVER) {
+            nMedals++;
         }
     }
-    pResult->i = n;
+    pResult->i = nMedals;
 }
 
-// Front-end message 178: how many challenge groups save profile pArgs[0] has the best medal (0) in,
-// plus one when it has a TOUR card (nTourCardLevel 1 or more).
-static void GM_vCountBestMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
-    int n;
+// FE message 178: how many challenge groups profile pArgs[0] has a gold medal in, plus one for a TOUR
+// card.
+static void GM_vCountGoldMedalsAndTourCard(MsgArg* pArgs, MsgArg* pResult) {
+    int nMedals;
     int i;
 
-    n = 0;
+    nMedals = 0;
     if (gpSaveData[pArgs[0].i].nTourCardLevel >= 1) {
-        n = 1;
+        nMedals = 1;
     }
     for (i = 0; i < SAVE_NUM_CHALLENGE_GROUPS; i++) {
-        if (gpSaveData[pArgs[0].i].aMedal[i] == 0) {
-            n++;
+        if (gpSaveData[pArgs[0].i].aMedal[i] == CHALLENGE_MEDAL_GOLD) {
+            nMedals++;
         }
     }
-    pResult->i = n;
+    pResult->i = nMedals;
 }
 
-// Front-end message 179: save profile pArgs[0]'s TOUR card level (nTourCardLevel: 0 none, 1..6).
+// FE message 179: profile pArgs[0]'s TOUR card level, 1 to 6, or 0 for no card.
 static void GM_vGetTourCardLevel(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[pArgs[0].i].nTourCardLevel;
 }
 
-// Front-end message 180: plays the replay save profile pArgs[0] kept with trophy ball pArgs[1]
-// (aReplay[0..4] for awards 0, 6, 9, 3 and 13; another award only sets the flags): gpFEProfile->bAwardReplay
-// is set (FE_vExitUI then records game mode 27 for the menus) and nUnreadAwardReplay keeps the award;
-// FE_PlayTrophyBallHighlight copies the replay into gReplayData and sets up game mode 10 with its golfer and
-// course.
+// FE message 180: sets up the replay of the shot kept with profile pArgs[0]'s trophy ball pArgs[1]. Only
+// trophy balls 0, 3, 6, 9 and 13 keep one.
 static void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
     REPLAY_MOMENT_t replay0;
     REPLAY_MOMENT_t replay6;
@@ -3108,16 +3076,12 @@ static void GM_vShowAwardReplay(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Front-end message 181: saves part of the profile being worked on (gpFEProfile) into save slot
-// pArgs[0]: its name, its created golfer (createdGolfer and bytes 0x54C0..0x5500) and its looks,
-// dates, assets and unlock bits (0x5500 up to tour); the slot keeps its own stats, awards and
-// money. A slot with no profile loaded gets its money plus gFEState.nMCRewardMoney plus
-// SAVE_START_CASH. The slot is marked active and loaded and backed up (FE_BackupProfileClaimRow), gets
-// TOUR card level 1 if it has none, and its PGA TOUR seasons are cleared
-// (GM_PgaTourSim_ClearAllSeasons). Its saved replays' golfer and the all-time records held under its
-// old name take the new name.
+// FE message 181: player slot pArgs[0] takes the name, created golfer and look of the menus' working
+// profile, and keeps its own stats, awards and money. A slot with no profile loaded also gets a new
+// profile's money and the memory card's reward. The profile has a TOUR card, starts the PGA TOUR afresh,
+// and its saved replays and all-time records take the new name.
 static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
-    char szOld[0x20];
+    char szOldName[0x20];
     int  nSlot;
     int  nMoney;
     int  k;
@@ -3129,11 +3093,13 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     if (!gFEState.aLoaded[nSlot]) {
         nMoney = gpSaveData[nSlot].nCurrentCash;
     }
-    strcpy(szOld, gpSaveData[nSlot].szName);
+    strcpy(szOldName, gpSaveData[nSlot].szName);
     strcpy(gpSaveData[nSlot].szName, gpFEProfile->profile.szName);
     memcpy(&gpSaveData[nSlot].createdGolfer, &gpFEProfile->profile.createdGolfer, sizeof(GolferData_t));
-    memcpy(gpSaveData[nSlot].aUnread, gpFEProfile->profile.aUnread, 0x5500 - 0x54C0);
-    memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices, 0xB634 - 0x5500);
+    memcpy(gpSaveData[nSlot].aUnread, gpFEProfile->profile.aUnread,
+           offsetof(SaveProfile, choices) - offsetof(SaveProfile, aUnread));
+    memcpy(&gpSaveData[nSlot].choices, &gpFEProfile->profile.choices,
+           offsetof(SaveProfile, tour) - offsetof(SaveProfile, choices));
     if (!gFEState.aLoaded[nSlot]) {
         nMoney = gFEState.nMCRewardMoney + nMoney;
         gpSaveData[nSlot].nCurrentCash = nMoney + SAVE_START_CASH;
@@ -3145,20 +3111,19 @@ static void GM_vSaveCreatedPlayerToSlot(MsgArg* pArgs, MsgArg* pResult) {
     gFEState.aLoaded[nSlot] = 1;
     FE_BackupProfileClaimRow(nSlot);
 
-    for (k = 0; k < 5; k++) {
+    for (k = 0; k < SAVE_NUM_TROPHY_REPLAYS; k++) {
         strcpy(gpSaveData[pArgs[0].i].aReplay[k].player.data.lname, gpSaveData[nSlot].szName);
     }
     for (j = 0; j < 8; j++) {
         for (k = 0; k < 5; k++) {
-            if (strcmp(gSession.aAllTimeRecords[j][k].szName, szOld) == 0) {
+            if (strcmp(gSession.aAllTimeRecords[j][k].szName, szOldName) == 0) {
                 strcpy(gSession.aAllTimeRecords[j][k].szName, gpSaveData[nSlot].szName);
             }
         }
     }
-    // k is still 5 here: each check reads the entry after a kind's five
     for (i = 0; i < NUM_COURSE_RECORDS; i++) {
         for (j = 0; j < 8; j++) {
-            if (strcmp(gSession.aCourseRecord[i].aRecord[j][k].szName, szOld) == 0) {
+            if (strcmp(gSession.aCourseRecord[i].aRecord[j][k].szName, szOldName) == 0) {
                 strcpy(gSession.aCourseRecord[i].aRecord[j][k].szName, gpSaveData[nSlot].szName);
             }
         }
@@ -3636,14 +3601,16 @@ static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
     int nSlot = pArgs[0].i;
     int nRound = pArgs[1].i;
     int nEntry = pArgs[2].i;
-    s32 aCourses[20] = {0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20};
+    s32 aCourses[FE_NUM_LISTED_COURSES] = {
+        0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    };
     int nCourse = 0;
     int nUnlocked = 0;
     u32 nPick;
     u32 nFound;
     s8 nHoleNum;
 
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < FE_NUM_LISTED_COURSES; i++) {
         if (gpSaveData[nSlot].aCourseUnlocked[aCourses[i]] ||
             gpPasswordUnlocks->aCourseUnlocked[aCourses[i]]) {
             nUnlocked++;
@@ -3652,7 +3619,7 @@ static void GM_vSetRandomCustomRoundHole(MsgArg* pArgs, MsgArg* pResult) {
 retry:
     nPick = Misc_RandFunc(RANDOM_PRESENTATION) % nUnlocked + 1;
     nFound = 0;
-    for (i = 0; i < 20; i++) {
+    for (i = 0; i < FE_NUM_LISTED_COURSES; i++) {
         if ((gpSaveData[nSlot].aCourseUnlocked[aCourses[i]] ||
              gpPasswordUnlocks->aCourseUnlocked[aCourses[i]]) &&
             ++nFound == nPick) {

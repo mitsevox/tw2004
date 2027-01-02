@@ -335,6 +335,7 @@ LAYOUT_ASSERT(REPLAY_MOMENT_t, 0xF28);
 #define SAVE_NUM_AWARDS             39  // the trophy balls
 #define SAVE_NUM_GAME_AWARDS        23  // the first of them: the rest are the PGA TOUR and career awards
 #define SAVE_NUM_CHALLENGE_GROUPS   29
+#define SAVE_NUM_TROPHY_REPLAYS     5   // the trophy balls whose shot is kept
 
 #define SAVE_SECOND_NAME 10     // in SaveProfile.szName: where its second string starts
 #define SAVE_START_CASH 25000   // the money a new profile starts with
@@ -416,7 +417,8 @@ typedef struct SaveProfile {
     Award aAward[SAVE_NUM_AWARDS];  // 0x0039C  the trophy balls (GM_Earnings_AwardTrophyBall): 0..22
                                 //          count in GM_GetGameProgress, 23..38 (the PGA TOUR and
                                 //          career awards) in GM_GetBonusProgress
-    REPLAY_MOMENT_t aReplay[5]; // 0x00438  a saved shot each, kept with awards 0, 6, 9, 3 and 13
+    REPLAY_MOMENT_t aReplay[SAVE_NUM_TROPHY_REPLAYS];   // 0x00438  a saved shot each, kept with awards
+                                //          0, 6, 9, 3 and 13
     s32  nTourCardLevel;        // 0x05000  0..6: level 1 comes from the lessons (GameMode11), the rest
                                 //          from GM_Earnings_PayRoundGoals; it scales payouts
                                 //          (GM_Earnings_ComputeTOURCardModifiers)

@@ -614,7 +614,7 @@ static void PlayNow_ApplyChallengeSetup(void) {
 }
 
 // Per medal (0..2): three messages to pick from.
-s32 gPlayNowMedalMessages[3][3] = {
+s32 gPlayNowMedalMessages[CHALLENGE_NUM_MEDALS][3] = {
     {0, 1, 2},
     {3, 4, 5},
     {6, 7, 8},
@@ -651,14 +651,14 @@ static void PlayNow_EndGame(void) {
                 gpSaveData[gPlayers[0].PlayerID].aMedalDate[PlayNow_GetCurrentGroup()] = CalDate_GetToday();
             }
             switch (nMedal) {
-            case 0:
-                nReward = gChallengeList[gCurChallenge].aMedal[0].nReward;
+            case CHALLENGE_MEDAL_GOLD:
+                nReward = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_GOLD].nReward;
                 break;
-            case 1:
-                nReward = gChallengeList[gCurChallenge].aMedal[1].nReward;
+            case CHALLENGE_MEDAL_SILVER:
+                nReward = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_SILVER].nReward;
                 break;
-            case 2:
-                nReward = gChallengeList[gCurChallenge].aMedal[2].nReward;
+            case CHALLENGE_MEDAL_BRONZE:
+                nReward = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_BRONZE].nReward;
                 break;
             }
             PlayNow_QueueMedalMessage(nMedal);
@@ -667,13 +667,13 @@ static void PlayNow_EndGame(void) {
                 nMoney = GM_Earnings_ComputeTOURCardModifiers(nReward, 0, (CourseMoneyTracking*)aOut);
                 if (nMoney) {
                     switch (nMedal) {
-                    case 0:
+                    case CHALLENGE_MEDAL_GOLD:
                         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_GOLD_MEDAL, nMoney, nProfile);
                         break;
-                    case 1:
+                    case CHALLENGE_MEDAL_SILVER:
                         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_SILVER_MEDAL, nMoney, nProfile);
                         break;
-                    case 2:
+                    case CHALLENGE_MEDAL_BRONZE:
                         GUI_QueUIMessageMessage(GUI_QUEUE_PRIZE, GUI_PRIZE_BRONZE_MEDAL, nMoney, nProfile);
                         break;
                     }
@@ -748,19 +748,19 @@ int PlayNow_GetMedal(void) {
     u8 bBest;
     int i;
     int nPlayoff;
-    for (m = 0; m < 3; m++) {
+    for (m = 0; m < CHALLENGE_NUM_MEDALS; m++) {
         switch (m) {
-        case 0:
-            nRule = gChallengeList[gCurChallenge].aMedal[0].nRule;
-            nMark = gChallengeList[gCurChallenge].aMedal[0].nMark;
+        case CHALLENGE_MEDAL_GOLD:
+            nRule = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_GOLD].nRule;
+            nMark = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_GOLD].nMark;
             break;
-        case 1:
-            nRule = gChallengeList[gCurChallenge].aMedal[1].nRule;
-            nMark = gChallengeList[gCurChallenge].aMedal[1].nMark;
+        case CHALLENGE_MEDAL_SILVER:
+            nRule = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_SILVER].nRule;
+            nMark = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_SILVER].nMark;
             break;
-        case 2:
-            nRule = gChallengeList[gCurChallenge].aMedal[2].nRule;
-            nMark = gChallengeList[gCurChallenge].aMedal[2].nMark;
+        case CHALLENGE_MEDAL_BRONZE:
+            nRule = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_BRONZE].nRule;
+            nMark = gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_BRONZE].nMark;
             break;
         }
         switch (gChallengeList[gCurChallenge].nScoring) {
@@ -932,22 +932,22 @@ s32 PlayNow_GetMedalMark(int k) {
     }
     switch (k) {
     case 0:
-        if (gChallengeList[gCurChallenge].aMedal[2].nRule == 0) {
+        if (gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_BRONZE].nRule == 0) {
             return -1;
         } else {
-            return gChallengeList[nLast].aMedal[2].nMark - nTarget;
+            return gChallengeList[nLast].aMedal[CHALLENGE_MEDAL_BRONZE].nMark - nTarget;
         }
     case 1:
-        if (gChallengeList[gCurChallenge].aMedal[1].nRule == 0) {
+        if (gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_SILVER].nRule == 0) {
             return -1;
         } else {
-            return gChallengeList[nLast].aMedal[1].nMark - nTarget;
+            return gChallengeList[nLast].aMedal[CHALLENGE_MEDAL_SILVER].nMark - nTarget;
         }
     case 2:
-        if (gChallengeList[gCurChallenge].aMedal[0].nRule == 0) {
+        if (gChallengeList[gCurChallenge].aMedal[CHALLENGE_MEDAL_GOLD].nRule == 0) {
             return -1;
         } else {
-            return gChallengeList[nLast].aMedal[0].nMark - nTarget;
+            return gChallengeList[nLast].aMedal[CHALLENGE_MEDAL_GOLD].nMark - nTarget;
         }
     default:
         return 0;
@@ -1274,9 +1274,9 @@ static void PlayNow_HoleOver(int nPlayer) {
 // Challenge i's three medal rewards, the lowest medal's (aMedal[2]) first and the best's
 // (aMedal[0]) last.
 void PlayNow_GetRewards(int i, s32* pThird, s32* pSecond, s32* pBest) {
-    *pThird = gChallengeList[i].aMedal[2].nReward;
-    *pSecond = gChallengeList[i].aMedal[1].nReward;
-    *pBest = gChallengeList[i].aMedal[0].nReward;
+    *pThird = gChallengeList[i].aMedal[CHALLENGE_MEDAL_BRONZE].nReward;
+    *pSecond = gChallengeList[i].aMedal[CHALLENGE_MEDAL_SILVER].nReward;
+    *pBest = gChallengeList[i].aMedal[CHALLENGE_MEDAL_GOLD].nReward;
 }
 
 s32 PlayNow_GetNumOpponents(int i) {
