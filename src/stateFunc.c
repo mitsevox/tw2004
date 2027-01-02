@@ -212,7 +212,7 @@ static void STATEFUNC_PreShotInit(int nPlayer) {
         GUI_ToggleUI(nPlayer, 1);
     }
     if (GM_DoPreshotAnimation(nPlayer) != 0) {
-        SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
+        SKATime_UnPause(&gPlayers[nPlayer].pChar->anim);
         if (gPlayers[nPlayer].bPenaltyShot != 0 && gPlayers[nPlayer].ball.nLie != 0
             && !Lessons_IsRunning()) {
             CharacterState_SetSKAState(gPlayers[nPlayer].pChar, CHARANIM_DROP_BALL);
@@ -347,7 +347,7 @@ static void STATEFUNC_PreShotUpdate(int nPlayer) {
         CameraController_FadeOut(pV, 0.25f, (f32*)&vOffset);
     } else if ((CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_DROP_BALL
                 || CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pChar) == CHARANIM_PRESHOT) &&
-               gPlayers[nPlayer].pChar->fAnimTime > gPlayers[nPlayer].pChar->fAnimEnd - 0.25f &&
+               gPlayers[nPlayer].pChar->anim.fTime > gPlayers[nPlayer].pChar->anim.fEnd - 0.25f &&
                !CameraController_IsFadeOn(pV)) {
         CameraController_FadeOut(pV, 0.25f, (f32*)&vOffset);
     }
@@ -485,7 +485,7 @@ static void STATEFUNC_SwingInit(int nPlayer) {
     Character_SelectGameShotType(gPlayers[nPlayer].pChar, gPlayers[nPlayer].type);
     STATEFUNC_ClearReactionClip(gPlayers[nPlayer].pChar);
     STATEFUNC_ClearTapInClip(gPlayers[nPlayer].pChar);
-    SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
+    SKATime_UnPause(&gPlayers[nPlayer].pChar->anim);
     if (gPlayers[nPlayer].tcsInitialized == 0) {
         SW_vInitSwing(nPlayer);
         gPlayers[nPlayer].tcsInitialized = 1;
@@ -728,7 +728,7 @@ static void STATEFUNC_ReplaySwingUpdate(int nPlayer) {
                                GolfCamera_ReplaySwingSpeed(
                                        ViewController_GetCameraControl(gPlayers[nPlayer].nView[0])));
     if (!Character_IsTagSet(gPlayers[nPlayer].pChar, 2) ||
-        Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->fAnimTime) {
+        Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->anim.fTime) {
         if (gSession.bReplay) {
             SKEL_RelaxIK(gPlayers[nPlayer].pChar->pModel->pSkel);
             SW_vImpact(nPlayer);
@@ -2078,7 +2078,7 @@ int fn_80062B98(Character* pChar, u64 uEvent) {
 
 // An animation event has been reached: it is set and the animation time is past it.
 int fn_80062BB0(Character* pChar, u64 uEvent) {
-    if (pChar->aTags[(int)uEvent].bSet != 0 && pChar->fAnimTime >= pChar->aTags[(int)uEvent].fTime) {
+    if (pChar->aTags[(int)uEvent].bSet != 0 && pChar->anim.fTime >= pChar->aTags[(int)uEvent].fTime) {
         return 1;
     }
     return 0;
@@ -2099,16 +2099,16 @@ static void STATEFUNC_ClearReactionClip(Character* pChar) {
 }
 
 int fn_80062C10(Character* pChar) {
-    return pChar->uFlags & 4;
+    return pChar->anim.uFlags & SKATIME_AT_END;
 }
 
 int fn_80062C1C(Character* pChar) {
-    return pChar->uFlags & 1;
+    return pChar->anim.uFlags & SKATIME_HELD;
 }
 
 // How far the animation still has to run.
 f32 fn_80062C28(Character* pChar) {
-    return pChar->fAnimEnd - pChar->fAnimTime;
+    return pChar->anim.fEnd - pChar->anim.fTime;
 }
 
 void fn_80062C38(void) {

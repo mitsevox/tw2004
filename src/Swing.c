@@ -409,7 +409,7 @@ static u8 SW_vStateIdleSwing(int nPlayer) {
     if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
         gPlayers[nPlayer].swing.nState = 1;
         SW_vStateInitBackSwing(nPlayer);
-        pChar->uFlags &= ~SKATIME_HELD;
+        pChar->anim.uFlags &= ~SKATIME_HELD;
         SW_vUIBlurReset(nPlayer);
         return 0;
     }
@@ -481,7 +481,7 @@ static u8 SW_vStateBackSwing(int nPlayer) {
     } else {
         pObj->fBackswing = 0.0f;
     }
-    fAnimTime = pObj->fAnimTime;
+    fAnimTime = pObj->anim.fTime;
     if (Controller_IsCPU(nController) || GM_GetModeType() == GM_Replay_mode) {
         f32 fFrac;
         EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
@@ -491,18 +491,18 @@ static u8 SW_vStateBackSwing(int nPlayer) {
             fFrac = 0.98f;
         }
         if (fAnimTime >= pSw->fTimeSwingStart + fFrac * (pSw->fTimeSwingTop - pSw->fTimeSwingStart)) {
-            SKATime_SetTimeScale(pObj->anim, 1.0f);
+            SKATime_SetTimeScale(&pObj->anim, 1.0f);
             CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
             if (SKA_SampleSwingProfile(pObj->pBlend, &pObj->swingTop,
                                        pObj->pBlend->pSwingProfile->fStartTime +
-                                           (pObj->fAnimTime - pSw->fTimeSwingStart))) {
-                pSw->fTimeBallHit = pObj->fAnimTime +
+                                           (pObj->anim.fTime - pSw->fTimeSwingStart))) {
+                pSw->fTimeBallHit = pObj->anim.fTime +
                                     (pObj->pBlend->pTags[2].fTime - pObj->swingTop.fDownswingTime) +
                                     pObj->swingTop.fDownswingLag;
             }
             CharacterState_UpdateSKAState(pObj);
             pObj->nClampTag = 2;
-            pSw->fTimeSwingTop = pObj->fAnimTime;
+            pSw->fTimeSwingTop = pObj->anim.fTime;
             Character_Set1634(pObj, 0.0f);
             Character_Set1630(pObj, 0.0f);
             Character_Set162C(pObj, 1.4f * Character_GetBackswing(pObj));
@@ -543,19 +543,19 @@ static u8 SW_vStateBackSwing(int nPlayer) {
                 fRange = 1.0f;
             }
         }
-        SKATime_SetTimeScale(pObj->anim, fRate * fRange);
+        SKATime_SetTimeScale(&pObj->anim, fRate * fRange);
         if (fMag > 93.0f) {
-            SKATime_SetTimeScale(pObj->anim, fRange);
+            SKATime_SetTimeScale(&pObj->anim, fRange);
         }
         if (fDelta > -0.05f && fDelta < 0.05f) {
-            pSw->fFidgetPauseTime = pObj->fAnimTime;
+            pSw->fFidgetPauseTime = pObj->anim.fTime;
             pSw->nFidgetPauseStickY = nY;
             SW_vStateInitBackSwingFigit(nPlayer);
             pSw->nState = 2;
-        } else if ((pObj->uFlags & SKATIME_BACKWARD) && fDelta > 0.0f) {
-            pObj->uFlags &= ~SKATIME_BACKWARD;
-        } else if (!(pObj->uFlags & SKATIME_BACKWARD) && fDelta < 0.0f) {
-            pObj->uFlags |= SKATIME_BACKWARD;
+        } else if ((pObj->anim.uFlags & SKATIME_BACKWARD) && fDelta > 0.0f) {
+            pObj->anim.uFlags &= ~SKATIME_BACKWARD;
+        } else if (!(pObj->anim.uFlags & SKATIME_BACKWARD) && fDelta < 0.0f) {
+            pObj->anim.uFlags |= SKATIME_BACKWARD;
             pSw->fPowerBoostDieTime = 1.0f / 12.0f;
         }
         pSw->nCtrlListX[pSw->nCtrlListIndex] = nX;
@@ -577,18 +577,18 @@ static u8 SW_vStateBackSwing(int nPlayer) {
             }
         }
         SW_vSetSwingStrength(nPlayer);
-        SKATime_SetTimeScale(pObj->anim, 1.0f);
+        SKATime_SetTimeScale(&pObj->anim, 1.0f);
         CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
         if (SKA_SampleSwingProfile(pObj->pBlend, &pObj->swingTop,
                                    pObj->pBlend->pSwingProfile->fStartTime +
-                                       (pObj->fAnimTime - pSw->fTimeSwingStart))) {
-            pSw->fTimeBallHit = pObj->fAnimTime +
+                                       (pObj->anim.fTime - pSw->fTimeSwingStart))) {
+            pSw->fTimeBallHit = pObj->anim.fTime +
                                 (pObj->pBlend->pTags[2].fTime - pObj->swingTop.fDownswingTime) +
                                 pObj->swingTop.fDownswingLag;
         }
         CharacterState_UpdateSKAState(pObj);
         pObj->nClampTag = 2;
-        pSw->fTimeSwingTop = pObj->fAnimTime;
+        pSw->fTimeSwingTop = pObj->anim.fTime;
         Character_Set1634(pObj, 0.0f);
         Character_Set1630(pObj, 0.0f);
         Character_Set162C(pObj, 1.4f * Character_GetBackswing(pObj));
@@ -613,10 +613,10 @@ static void SW_vStateInitBackSwingFigit(int nPlayer) {
     Character* pObj = p->pChar;
     SwingData* pSw  = &p->swing;
     pSw->fFidgetTargetTime = pSw->fFidgetPauseTime;
-    SKATime_SetTime(pObj->anim, pSw->fFidgetTargetTime);
+    SKATime_SetTime(&pObj->anim, pSw->fFidgetTargetTime);
     Character_UpdateAnimation(pObj, 0, 0.0f);
-    SKATime_SetTimeScale(pObj->anim, 0.008f);
-    pObj->uFlags |= SKATIME_BACKWARD;
+    SKATime_SetTimeScale(&pObj->anim, 0.008f);
+    pObj->anim.uFlags |= SKATIME_BACKWARD;
     pSw->fFidgetTimeElapsed = 0.0f;
     pSw->fFidgetWaitToIdle = 0.0f;
 }
@@ -651,30 +651,30 @@ static u8 SW_vStateBackSwingFigit(int nPlayer) {
     nY     = SW_vGetStickY(nPlayer, pPad);
     fTop   = SW_vGetControllerTopOfSwing(pSw);
     fStart = SW_vGetControllerStartOfSwing(pSw);
-    fAnimTime = pObj->fAnimTime;
+    fAnimTime = pObj->anim.fTime;
     pSw->fFidgetTimeElapsed += gSession.fFrameTime;
     if (pSw->nFidgetPauseStickY != nY) {
         if (nY < gPlayers[nPlayer].swing.nFidgetPauseStickY) {
-            pObj->uFlags |= SKATIME_BACKWARD;
+            pObj->anim.uFlags |= SKATIME_BACKWARD;
         } else {
-            pObj->uFlags &= ~SKATIME_BACKWARD;
+            pObj->anim.uFlags &= ~SKATIME_BACKWARD;
         }
         pSw->fPowerBoostDieTime = 1.0f / 12.0f;
         pSw->nState    = 1;
-    } else if (((pObj->uFlags & SKATIME_BACKWARD) && fAnimTime < pSw->fFidgetTargetTime)
+    } else if (((pObj->anim.uFlags & SKATIME_BACKWARD) && fAnimTime < pSw->fFidgetTargetTime)
                || fAnimTime < fStart) {
         pSw->fFidgetTargetTime = 0.0076f + pSw->fFidgetPauseTime;
-        pObj->uFlags &= ~SKATIME_BACKWARD;
-    } else if ((!(pObj->uFlags & SKATIME_BACKWARD) && fAnimTime > pSw->fFidgetTargetTime)
+        pObj->anim.uFlags &= ~SKATIME_BACKWARD;
+    } else if ((!(pObj->anim.uFlags & SKATIME_BACKWARD) && fAnimTime > pSw->fFidgetTargetTime)
                || fAnimTime > fTop) {
         pSw->fFidgetTargetTime = pSw->fFidgetPauseTime - 0.0076f;
-        pObj->uFlags |= SKATIME_BACKWARD;
+        pObj->anim.uFlags |= SKATIME_BACKWARD;
     } else if (pSw->nFidgetPauseStickY <= 160 && nX <= 192 && nX >= 64) {
         pSw->fFidgetWaitToIdle += gSession.fFrameTime;
         if (pSw->fFidgetWaitToIdle > 0.1f) {
             pSw->nState = 0;
             CharacterState_SetSKAState(pObj, CHARANIM_ADDRESS);
-            SKATime_SetTimeScale(pObj->anim, 1.0f);
+            SKATime_SetTimeScale(&pObj->anim, 1.0f);
             EVENT_Trigger(nPlayer, 9, 0, 0);
         }
     }
@@ -959,7 +959,7 @@ void SW_vUIUpdateIK(int nPlayer) {
             pSw->fBlueColor = gpSwing->fDownSwingBlue;
             pSw->fGreenColor = gpSwing->fDownSwingGreen;
             pSw->fRedColor = gpSwing->fDownSwingRed;
-            fT = pObj->fAnimTime - pSw->fTimeBallHit;
+            fT = pObj->anim.fTime - pSw->fTimeBallHit;
             if (fT >= 0.0f && fT <= 1.0f) {
                 pSw->fAlpha = gpSwing->fDownSwingAlpha * (1.0f - fT);
             } else if (fT < 0.0f) {
@@ -1108,10 +1108,10 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     CharModel_GetBoneIndexMapped(pObj->pModel, 0x11);
     CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (pObj->nTargetState == CHARANIM_BACKSWING) {
-        fAmount = (pObj->fAnimTime - pSw->fTimeSwingStart) / (pSw->fTimeSwingTop - pSw->fTimeSwingStart);
+        fAmount = (pObj->anim.fTime - pSw->fTimeSwingStart) / (pSw->fTimeSwingTop - pSw->fTimeSwingStart);
         fAmount *= fAmount;
     } else if (pObj->nTargetState == CHARANIM_DOWNSWING) {
-        fAmount = (pObj->fAnimTime - pSw->fTimeSwingTop) / (pSw->fTimeBallHit - pSw->fTimeSwingTop);
+        fAmount = (pObj->anim.fTime - pSw->fTimeSwingTop) / (pSw->fTimeBallHit - pSw->fTimeSwingTop);
         fAmount *= fAmount;
         fAmount = 1.0f - fAmount;
         if (fAmount < 0.0f) {

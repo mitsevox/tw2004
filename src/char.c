@@ -194,7 +194,7 @@ void* Character_GetRandomMtaLib(Character* pChar, int nGroup, int n) {
 
 // Pick the character's clip for an animation group and style from its animation library, keyed
 // also by the character's club class (class 1 looks up as 0) and nClipKey. The lookup's fallback flags
-// go to bits 0x200 / 0x400 of uFlags; the clip is kept in pCurClip.
+// go to SKATIME_UNREAD_200 and 400; the clip is kept in pCurClip.
 void* Char_SetClip(Character* pChar, int nGroup, int nStyle, const char* pName) {
     u32   uFlags = 0;
     int   nClub  = pChar->nClubClass;
@@ -204,14 +204,14 @@ void* Char_SetClip(Character* pChar, int nGroup, int nStyle, const char* pName) 
     }
     pClip = AnimLib_Pick(pChar->nPlayer, pChar->pLib, nGroup, nStyle, nClub, pChar->nClipKey, &uFlags, pName);
     if (uFlags & 1) {
-        pChar->uFlags |= 0x200;
+        pChar->anim.uFlags |= SKATIME_UNREAD_200;
     } else {
-        pChar->uFlags &= ~0x200;
+        pChar->anim.uFlags &= ~SKATIME_UNREAD_200;
     }
     if (uFlags & 2) {
-        pChar->uFlags |= 0x400;
+        pChar->anim.uFlags |= SKATIME_UNREAD_400;
     } else {
-        pChar->uFlags &= ~0x400;
+        pChar->anim.uFlags &= ~SKATIME_UNREAD_400;
     }
     pChar->pCurClip = pClip;
     return pClip;
@@ -443,7 +443,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
     if (pChar == NULL) {
         return;
     }
-    if (pChar->uFlags & SKATIME_HELD) {
+    if (pChar->anim.uFlags & SKATIME_HELD) {
         pChar->bPosed = 0;
         return;
     }
@@ -468,13 +468,13 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         bSetupForShot = 1;
     }
     if (pChar->nCurState == CHARANIM_HOLD_END && pChar->nTargetState == CHARANIM_HOLD_END) {
-        SKATime_Idle(pChar, pChar->nPlayer, (TSKATime*)pChar->anim, &pChar->blend, fTime);
+        SKATime_Idle(pChar, pChar->nPlayer, &pChar->anim, &pChar->blend, fTime);
     } else if (pChar->uCharFlags & CHARACTER_FAST_ANIM) {
-        SKATime_Update((TSKATime*)pChar->anim, &pChar->blend, 5.0f * fTime);
+        SKATime_Update(&pChar->anim, &pChar->blend, 5.0f * fTime);
     } else {
-        SKATime_Update((TSKATime*)pChar->anim, &pChar->blend, fTime);
-        if (pChar->uFlags & 0x1000) {
-            pChar->uFlags &= ~0x1000;
+        SKATime_Update(&pChar->anim, &pChar->blend, fTime);
+        if (pChar->anim.uFlags & SKATIME_WRAPPED) {
+            pChar->anim.uFlags &= ~SKATIME_WRAPPED;
             if (pChar->pCurClip != NULL && pChar->pCurClip->pMtaLib != NULL) {
                 CharacterState_PlayClipMorphs(pChar, pChar->pCurClip->pMtaLib, 0, 0.5f);
             }
@@ -494,7 +494,7 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         SKEL_PreTransformIKSkeleton(pChar->pModel);
     }
     if (pChar->blend.pPose != NULL) {
-        SKABlender_Update(pChar, &pChar->blend, pChar->pModel, pChar->fAnimTime);
+        SKABlender_Update(pChar, &pChar->blend, pChar->pModel, pChar->anim.fTime);
         if (Character_IsGolfer(pChar) && pChar->pClubSet != NULL) {
             // fake match: aBones[nClubHeadBone].vPos[1] written as a flat float index (0x40 / 4 + 8 per
             // bone + 5), which gives the original's indexed store; the pose is all 4-byte words
@@ -529,8 +529,8 @@ void Character_UpdateAnimation(Character* pChar, int bForce, f32 fTime) {
         SKABlender_Update(pChar, &pChar->morphBlend, pChar->pModel, pChar->morphAnim.fTime);
         SKN_ApplyPoseMorphWeights(pChar->pSkin, pChar->morphBlend.pPose);
     }
-    if (pChar->uFlags & SKATIME_PAUSED) {
-        pChar->uFlags |= SKATIME_HELD;
+    if (pChar->anim.uFlags & SKATIME_PAUSED) {
+        pChar->anim.uFlags |= SKATIME_HELD;
         return;
     }
     if (pChar->pfnPreBones != NULL) {
@@ -1026,11 +1026,11 @@ static Character* Character_Create(void) {
         pChar->aExpandedFrames[i].pRots = Circular_MemAllocFunc(0x890, MEMTYPE_LOW, 0x40, "char.c", 0x8AF);
     }
     pNode = &pChar->blend;
-    SKATime_Init((TSKATime*)pChar->anim);
-    SKABlendData_Init(&pNode, 1, 0, SKABlender_BlendLinear, 1);
+    SKATime_Init(&pChar->anim);
+    SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 1);
     pNode = &pChar->morphBlend;
     SKATime_Init(&pChar->morphAnim);
-    SKABlendData_Init(&pNode, 1, 1, SKABlender_BlendLinear, 1);
+    SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_MORPHS, SKABlender_BlendLinear, 1);
     pChar->pLib = NULL;
     pChar->nUnreadLibOffset = 0;
     pChar->pCourseLights = NULL;
@@ -1092,7 +1092,7 @@ void Character_PreHoleInit(void) {
 }
 
 // Poses the character at the moment of impact: the blend's time set to its tag 2 (the ball hit;
-// fAnimTime from fAnimStart, that tag's time and swingTop.fDownswingTime), uCharFlags bits
+// its time from the tree's start, that tag's time and swingTop.fDownswingTime), uCharFlags bits
 // 0x10000, 8 and 4 set (4: the update sets it up for the shot), then one animation update of no
 // length with the skeleton's clip cleared.
 void Character_AlignCharacterForShotImpact(Character* pChar) {
@@ -1101,7 +1101,7 @@ void Character_AlignCharacterForShotImpact(Character* pChar) {
         pChar->uCharFlags |= 8;
         pChar->uCharFlags |= 4;
         pChar->pModel->pSkel->pClip = NULL;
-        pChar->fAnimTime = pChar->fAnimStart + SKA_GetTagTime(pChar->pBlend, 2) -
+        pChar->anim.fTime = pChar->anim.fStart + SKA_GetTagTime(pChar->pBlend, 2) -
                            pChar->swingTop.fDownswingTime;
         Character_UpdateAnimation(pChar, 0, 0.0f);
         pChar->pModel->pSkel->pClip = NULL;
@@ -2180,7 +2180,7 @@ int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) 
 // fTime. Its SKA tags then start at the blend's start, and the clip's pMtaLib animation plays too
 // (CharacterState_PlayClipMorphs).
 void Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime) {
-    f32 aBlend[6];
+    TSKABlendInfo info;
     TSKABlendData* pNode;
     TSKABlendData* pNew;
     TSKATime* pAnim;
@@ -2188,7 +2188,7 @@ void Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlen
 
     pNode = &pChar->blend;
     pNew = NULL;
-    pAnim = (TSKATime*)pChar->anim;
+    pAnim = &pChar->anim;
     if (pClip == NULL) {
         return;
     }
@@ -2198,36 +2198,36 @@ void Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlen
     pChar->pMorphLib = NULL;
     if (bNoBlend) {
         SKABlendData_Shutdown(&pNode, 0);
-        SKABlendData_Init(&pNode, 1, 0, SKABlender_BlendLinear, 0);
+        SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 0);
         SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
-        SKATime_SetTimeScale((u8*)pAnim, 1.0f);
+        SKATime_SetTimeScale(pAnim, 1.0f);
         pAnim->nUnread1 = 0;
         pAnim->uFlags = 0;
         pAnim->nPlays = -1;
         pAnim->fTime = 0.0f;
     }
-    SKABlendData_Init(&pNew, 0, 0, SKABlender_BlendLinear, 1);
+    SKABlendData_Init(&pNew, SKABLENDTYPE_CHANNEL, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 1);
     SKAChannel_SetChannel(&pChar->blend, pNew, pClip, 1.0f);
     if (!bNoBlend) {
-        SKABlender_ClampT1(&pChar->blend, (TSKATime*)pChar->anim, pChar->fAnimTime + fTime);
-        aBlend[5] = 0.0f;
-        aBlend[0] = 0.0f;
+        SKABlender_ClampT1(&pChar->blend, &pChar->anim, pChar->anim.fTime + fTime);
+        info.fOffset = 0.0f;
+        info.fFrom = 0.0f;
         fLen = pClip->fDuration;
-        aBlend[1] = fLen;
-        aBlend[2] = -1.0f;
-        if (fLen > aBlend[1]) {
-            aBlend[1] = fLen;
+        info.fTo = fLen;
+        info.fTagTime = -1.0f;
+        if (fLen > info.fTo) {
+            info.fTo = fLen;
         }
-        aBlend[3] = pAnim->fTime + aBlend[5];
-        aBlend[4] = aBlend[3] + (aBlend[1] - aBlend[0]);
-        SKABlender_AddBlenderData(pChar, pNew, &pNode, aBlend, SKABlender_BlendLinear, 1);
+        info.fStart = pAnim->fTime + info.fOffset;
+        info.fEnd = info.fStart + (info.fTo - info.fFrom);
+        SKABlender_AddBlenderData(pChar, pNew, &pNode, &info, SKABlender_BlendLinear, 1);
     } else {
         SKABlender_AddBlenderData(pChar, pNew, &pNode, NULL, SKABlender_BlendLinear, 0);
-        aBlend[3] = 0.0f;
+        info.fStart = 0.0f;
     }
     pAnim->fStart = pNode->fStart;
     pAnim->fEnd = pNode->fEnd;
-    Character_InitSKATags(pChar, pClip, aBlend[3]);
+    Character_InitSKATags(pChar, pClip, info.fStart);
     if (pClip != NULL && pClip->pMtaLib != NULL) {
         CharacterState_PlayClipMorphs(pChar, pClip->pMtaLib, bNoBlend, fTime);
     }
@@ -2547,7 +2547,7 @@ static inline f32* Player_GetBallPos(int nPlayer) {
 
 // Puts the golfer at its player's ball, facing the target (level), and resets its root bone's pose
 // and matrix. With uCharFlags bit 8 and a skeleton, it then takes the stance of its clip for the
-// style: the clip is started on the skeleton when it changed (at its event 2's time with bit
+// style: the clip is started on the skeleton when it changed (at its tag 2's time with bit
 // 0x10000), the root is moved by the club class's offset (mirrored when the model is), the pose
 // updated, the feet placed and both leg chains moved with the root, and the IK weight set (1 in the
 // swing's states 5 and 7). Bits 4, 8, 0x200 and 0x10000 of uCharFlags are cleared; with 0x200 the
@@ -2768,7 +2768,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
     Circular_GetCurrentMemorySizeRecorder();
     Character_LoadTextures(gpCrAPState->pLoadingGolfer->pChar, NULL, 0);
     UI_RestoreFileFromAram();
-    gpCrAPState->pLoadingGolfer->pChar->nPlays = -1;
+    gpCrAPState->pLoadingGolfer->pChar->anim.nPlays = -1;
     Character_SetPosition(gpCrAPState->pLoadingGolfer->pChar, gFEGolferPos, 1);
     Character_SetOrientation(gpCrAPState->pLoadingGolfer->pChar, gpCrAPState->fFacing);
     if (gpCrAPState->pLoadingGolfer->pChar->nGolferId == 7
@@ -2965,16 +2965,16 @@ static void Character_ResetBlenders(Character* pChar) {
 
     pNode = &pChar->blend;
     SKABlendData_Shutdown(&pNode, 0);
-    SKABlendData_Init(&pNode, 1, 0, SKABlender_BlendLinear, 0);
+    SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_SKELETON, SKABlender_BlendLinear, 0);
     SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
     pNode = &pChar->morphBlend;
     SKABlendData_Shutdown(&pNode, 0);
-    SKABlendData_Init(&pNode, 1, 1, SKABlender_BlendLinear, 1);
+    SKABlendData_Init(&pNode, SKABLENDTYPE_BLENDER, SKABLENDFORMAT_MORPHS, SKABlender_BlendLinear, 1);
     SKABlender_SetBlender(pNode, SKABlender_BlendLinear, 0.5f);
     CharacterState_SetTransition(&pChar->morphAnim, CHARMORPH_NONE, 0.0f);
     pChar->nMorphTargetState = CHARMORPH_NONE;
     pChar->nMorphCurState = CHARMORPH_NONE;
-    CharacterState_SetTransition((TSKATime*)pChar->anim, CHARANIM_NONE, 0.0f);
+    CharacterState_SetTransition(&pChar->anim, CHARANIM_NONE, 0.0f);
     pChar->nTargetState = CHARANIM_NONE;
     pChar->nCurState = CHARANIM_NONE;
     pChar->uSKAFlags = 0;
@@ -3274,7 +3274,7 @@ void Character_ResetTimeScalesOnCombo(void) {
     int i;
     for (i = 0; i < gSession.nNumPlayers; i++) {
         if (SpeedGolf_IsStartXYHeld(i)) {
-            SKATime_SetTimeScale(gPlayers[i].pChar->anim, 1.0f);
+            SKATime_SetTimeScale(&gPlayers[i].pChar->anim, 1.0f);
         }
     }
 }
@@ -3583,8 +3583,8 @@ f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 uEvent) {
 
 // Sets an animation player's time scale (TSKATime.fTimeScale): 1 plays at normal speed, the
 // swing's hold at the top uses 0.008.
-void SKATime_SetTimeScale(u8* pAnim, f32 fRate) {
-    ((TSKATime*)pAnim)->fTimeScale = fRate;
+void SKATime_SetTimeScale(TSKATime* pTime, f32 fTimeScale) {
+    pTime->fTimeScale = fTimeScale;
 }
 
 // Byte-swaps nCount records laid out as pFormat's nFields fields from *ppSrc to *ppDst; both

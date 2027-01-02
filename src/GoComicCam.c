@@ -202,13 +202,13 @@ static u8 ComicCam_IsFrameOver(ComicPanel* pPanel, int nPlayer) {
 
     switch (pPanel->nEndKind) {
     case 0:
-        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 1) < gPlayers[nPlayer].pChar->fAnimTime);
+        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 1) < gPlayers[nPlayer].pChar->anim.fTime);
         if (!bBefore) {
             return 1;
         }
         return 0;
     case 1:
-        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->fAnimTime);
+        bBefore = !(Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->anim.fTime);
         if (!bBefore) {
             return 1;
         }
@@ -413,7 +413,7 @@ static u8 ComicCam_IsComicCamOver(VM_SViewport* pRect, int nPlayer) {
     case 0:
         return gpComicCam->bDone != 0;
     case 1:
-        if (0.5f + Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->fAnimTime) {
+        if (0.5f + Character_GetTagTime(gPlayers[nPlayer].pChar, 2) < gPlayers[nPlayer].pChar->anim.fTime) {
             if (0.0f == pRect->fLeft && 0.0f == pRect->fTop && 1.0f == pRect->fWidth
                 && 1.0f == pRect->fHeight) {
                 return 1;
@@ -481,7 +481,7 @@ static void ComicCam_CheckForCameraSwitch(View* pView, int nPlayer) {
 // asks.
 u8 ComicCam_HasBallBeenHit(void) {
     u8 bBefore = !(Character_GetTagTime(gPlayers[gpComicCam->nPlayer].pChar, 2) <
-                   gPlayers[gpComicCam->nPlayer].pChar->fAnimTime);
+                   gPlayers[gpComicCam->nPlayer].pChar->anim.fTime);
 
     if (!bBefore) {
         return 1;

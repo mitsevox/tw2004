@@ -2023,13 +2023,13 @@ void GolfCamera_InitBallFlightCamera(View* pView, int nPlayer) {
     if (GolfCamera_ChooseImpactMatrixCam(pView, nPlayer)) {
         gGolfCamState->bMatrixCam = 1;
         Character_AlignCharacterForShotImpact(gPlayers[nPlayer].pChar);
-        SKATime_Pause(gPlayers[nPlayer].pChar->anim);
+        SKATime_Pause(&gPlayers[nPlayer].pChar->anim);
         GolfCamera_CreateMatrixCamera(pView, pCam, pSub, nPlayer);
         pView->script.fModeProgress = 0.0f;
         EVENT_Trigger(nPlayer, 0x32, NULL, -1);
     } else if (GolfCamera_ChooseSuperZoomCam(pView, nPlayer)) {
         gGolfCamState->bSuperZoomCam = 1;
-        SKATime_Pause(gPlayers[nPlayer].pChar->anim);
+        SKATime_Pause(&gPlayers[nPlayer].pChar->anim);
         GolfCamera_CreateSuperZoomCamera(pView, pCam, pSub, nPlayer);
         EVENT_Trigger(nPlayer, 0x39, NULL, -1);
     } else if (pView->nSpecialSwingType == 15 || pView->nSpecialSwingType == 16) {
@@ -3293,7 +3293,7 @@ static f32 GolfCamera_UpdateMatrixCamera(View* pView, f32* pCam, f32* pSub, int 
     }
     if (pView->script.pNextShot == NULL) {
         gGolfCamState->bMatrixCam = 0;
-        SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
+        SKATime_UnPause(&gPlayers[nPlayer].pChar->anim);
         EVENT_Trigger(nPlayer, 0x33, NULL, -1);
         EVENT_Trigger(nPlayer, 0x3B, NULL, 1);
         pShot = pView->script.pShot->pPrev;
@@ -3438,7 +3438,7 @@ static f32 GolfCamera_UpdateSuperZoomCamera(View* pView, f32* pCam, f32* pSub, i
     }
     if (pView->script.pNextShot == NULL && pView->script.fCamTime > 0.05f) {
         gGolfCamState->bSuperZoomCam = 0;
-        SKATime_UnPause(gPlayers[nPlayer].pChar->anim);
+        SKATime_UnPause(&gPlayers[nPlayer].pChar->anim);
         EVENT_Trigger(nPlayer, 0x3A, NULL, -1);
         EVENT_Trigger(nPlayer, 0x3B, NULL, 1);
         if (pView->script.pShot != NULL) {
@@ -3548,7 +3548,7 @@ static void GolfCamera_UpdateSwingSlowMoCamera(View* pView, f32* pCam, f32* pSub
     fEnd = Character_GetTagTime(gPlayers[nPlayer].pChar, 2);
     fStart = Character_GetTagTime(gPlayers[nPlayer].pChar, 0);
     fTop = Character_GetTagTime(gPlayers[nPlayer].pChar, 1);
-    fTime = gPlayers[nPlayer].pChar->fAnimTime;
+    fTime = gPlayers[nPlayer].pChar->anim.fTime;
     if (fTime < fTop) {
         t = (fTime - fStart) / (fTop - fStart);
         pView->script.fCamTime = (t < 0.0f) ? 0.0f : ((t > 1.0f) ? 1.0f : t);

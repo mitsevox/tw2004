@@ -298,7 +298,7 @@ The fixes that come up most often. Each points to its full entry below.
   inside an iterator loop.** It sets the `mulli`/`add` order (GoDynObj DynObj_LoadBallLogos, also for `Rand % n`
   in GoStaticCam fn_80064F7C) and the `cmplw` operand order (char Character_GolferStreamCallbackIG; swapping the operands does
   not help), and it matches inside iterator loops (hwsBurn HwsBurn_MarkOption). A `u8` flag argument computed
-  before intervening float tests also goes in a local first (animblender SKABlender_BlendLinear 65.6 -> 98.2).
+  before intervening float tests also goes in a local first (AnimBlender SKABlender_BlendLinear 65.6 -> 98.2).
 - **[verified] A parameter reused as the running pointer** is the parameter itself, not a new local (char
   Character_SwapTexEntries 95.3 -> 100).
 - **[verified] Keep call results in named locals** before passing them on (uiProcessInterface
@@ -869,7 +869,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] A lone flag test before a non-void return is `if (flag) return X; return X;`** (the void
   rule above, for value returns; FE_CrAPDB FE_CrAP_GetAssetIndexFromCategoryAndSubCategoryIndexAndEntryNum 88.7 -> 94.0).
 - **[verified] Two null tests that each go straight to the exit are two `return`s, not `||`** (`beq end;
-  lwz; cmplwi; beq end`; animblender SKABlendData_Shutdown 98.8 -> 100).
+  lwz; cmplwi; beq end`; AnimBlender SKABlendData_Shutdown 98.8 -> 100).
 - **[verified] A `switch` inside a loop lays out its case bodies in source order**, not case-value order
   (GoStaticCam StaticCam_CheckHotZone).
 - **[verified] A `u8` function returning an `int` local** gives the `li; li; clrlwi` join; a `u8` local lets

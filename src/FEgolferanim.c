@@ -589,9 +589,9 @@ void FE_vUpdateGolferAll(void) {
         gpCrAPState->pShown->bLoaded = 0;
     }
     if (gpCrAPState->pShown->pChar != NULL) {
-        fEnd = gpCrAPState->pShown->pChar->fAnimEnd;
-        fTime = gpCrAPState->pShown->pChar->fAnimTime;
-        f180 = gpCrAPState->pShown->pChar->fAnimStart;
+        fEnd = gpCrAPState->pShown->pChar->anim.fEnd;
+        fTime = gpCrAPState->pShown->pChar->anim.fTime;
+        f180 = gpCrAPState->pShown->pChar->anim.fStart;
     }
     if (gpCrAPState->nScreenKind == 0) {
         fFade = 1.0f;

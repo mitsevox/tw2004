@@ -205,7 +205,7 @@ URes.c	done	e845bd03	claude-review
 UStream.c	done	93ca1961	claude-review
 Wind.c	done	c0e2ffa0	claude-review
 ai_brain.c	open		
-animblender.c	open		
+AnimBlender.c	open		
 char.c	open		
 char_skin.c	done	57a8c291	claude-review
 char_tex_manager.c	done	cd4dfbcb	claude-review

@@ -419,7 +419,7 @@ void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fW
     SkelPoseBlock* pBlockB;
     SkelPoseBlock* pBlockOut;
 
-    for (i = 0; i < 3; i++) {
+    for (i = 0; i < SKELPOSE_NUM_BLOCKS; i++) {
         pBlockA = &pA->aBlocks[i];
         pBlockB = &pB->aBlocks[i];
         pBlockOut = &pOut->aBlocks[i];
