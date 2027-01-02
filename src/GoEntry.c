@@ -6,6 +6,7 @@
 #include "frontend/fe.h"
 #include "game/frontend.h"
 #include "charstate.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "game/modes/mode26.h"
 #include "pad.h"

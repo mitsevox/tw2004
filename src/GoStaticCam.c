@@ -6,6 +6,7 @@
 #include "engine.h"
 #include "endian.h"
 #include "game.h"
+#include "game/save.h"
 #include "golfer.h"
 #include "camera.h"
 #include "unsorted/cull.h"

@@ -19,6 +19,7 @@
 #include "core/gbacable.h"
 #include "core/goaram.h"
 #include "core/audcontainers.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "core/easb.h"
 #include "game/frontend.h"

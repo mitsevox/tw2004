@@ -261,13 +261,13 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 static u8   IG_IsControllerInPlay(int nController);
 static void OnlineGolf_OnEndOfGame(int a, int b);
 static void OnlineGolf_SendChatData(int nPlayer, char* sz);
-static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode);
-static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist14Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist19Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist17Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist16Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist15Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist20Comment(u16 commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist18Comment(u16 commentID, TCommentPlayMode mode);
 
 // Runs round message nMsg with the message's values (pArgs) and a place for its answer (pResult).
 void IG_RunGameMessage(int nMsg, MsgArg* pArgs, MsgArg* pResult) {
@@ -2349,7 +2349,7 @@ static void IG_vPlayCheerAndComment(MsgArg* pArgs, MsgArg* pResult) {
     int nMsg = pArgs[0].i;
 
     Gaud_FireQuickCheer();
-    Gaud_StartPlaylist14Comment((u16)nMsg, COMMENT_PLAY_NEXT);
+    Gaud_StartPlaylist14Comment(nMsg, COMMENT_PLAY_NEXT);
 }
 
 // Message 159: whether the players are in a playoff.
@@ -2741,25 +2741,25 @@ static void IG_vPlayIngGameCommentaryRewardSound(MsgArg* pArgs, MsgArg* pResult)
     switch (pArgs[0].i) {
     case GUI_QUEUE_RECORD:
     case GUI_QUEUE_TROPHY:
-        Gaud_StartPlaylist14Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist14Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_TOUR_AWARD:
-        Gaud_StartPlaylist18Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist18Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_MEDAL:
-        Gaud_StartPlaylist20Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist20Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE8:
-        Gaud_StartPlaylist15Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist15Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE9:
-        Gaud_StartPlaylist16Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist16Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_EVENT_WON:
-        Gaud_StartPlaylist17Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist17Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     case GUI_QUEUE_LADDER:
-        Gaud_StartPlaylist19Comment((u16)pArgs[1].i, COMMENT_PLAY_NEXT);
+        Gaud_StartPlaylist19Comment(pArgs[1].i, COMMENT_PLAY_NEXT);
         return;
     }
 }
@@ -2934,30 +2934,30 @@ static void OnlineGolf_SendChatData(int nPlayer, char* sz) {
 }
 
 // Say a line of one of the reward commentary's lists (messages 158 and 193).
-static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist14Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(14, commentID, mode);
 }
 
-static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist19Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(19, commentID, mode);
 }
 
-static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist17Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(17, commentID, mode);
 }
 
-static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist16Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(16, commentID, mode);
 }
 
-static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist15Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(15, commentID, mode);
 }
 
-static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist20Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(20, commentID, mode);
 }
 
-static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode) {
+static void Gaud_StartPlaylist18Comment(u16 commentID, TCommentPlayMode mode) {
     Gaud_StartComment(18, commentID, mode);
 }

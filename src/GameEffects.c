@@ -430,7 +430,7 @@ void GameEffects_EndGameBreaker(int playerID) {
                 Gaud_StartRegularComment(gGameEffects.nPostGBLine, COMMENT_PLAY_NEXT);
                 gGameEffects.bPostGBLine = 0;
             }
-            Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, 1);
+            Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, CROWD_REACSIT_STOP_FOLLOWING);
             return;
         case GB_SCRIPTED:
             EVENT_Trigger(gGameEffects.nPlayer, kEventID_ScriptedGameBreakerEnd, 0, -1);
@@ -439,12 +439,12 @@ void GameEffects_EndGameBreaker(int playerID) {
                     Gaud_StartRegularComment(gGameEffects.nPostGBLine, COMMENT_PLAY_NEXT);
                     gGameEffects.bPostGBLine = 0;
                 }
-                Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, 1);
+                Gaud_InitCrowdReactionSound(GB_CROWD_REACTION_SUCCESS, CROWD_REACSIT_STOP_FOLLOWING);
             } else {
                 if (gGameEffects.bPostGBNegLine) {
                     Gaud_StartRegularComment(gGameEffects.nPostGBNegLine, COMMENT_PLAY_NEXT);
                 }
-                Gaud_InitCrowdReactionSound(gGameEffects.nPostGBCrowdLevel, 1);
+                Gaud_InitCrowdReactionSound(gGameEffects.nPostGBCrowdLevel, CROWD_REACSIT_STOP_FOLLOWING);
                 gGameEffects.bPostGBCrowdLevel = 0;
             }
             gGameEffects.bPostGBNegLine = 0;

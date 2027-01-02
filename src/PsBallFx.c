@@ -424,7 +424,6 @@ static f32 gPsBallFxWallabyCreekSandColors[2][4] = {
 
 static PsBallFxState gPsBallFxState;
 static PsBallFxState* gpPsBallFxState = &gPsBallFxState;
-u32 gAudFrameCount;
 
 // Makes the sand trail's shader object and its arrays, gives each of its quads the whole texture, and finds
 // the texture, "sandtrl".

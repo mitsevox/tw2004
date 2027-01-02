@@ -72,10 +72,10 @@ void Session_SetDefaultOptions(GAME_OPTIONS_t* options) {
             options->abTrackOn[i][j] = 1;
         }
     }
-    options->abRowOn[0] = 1;
-    options->abRowOn[1] = 0;
-    options->abRowOn[2] = 1;
-    options->abRowOn[3] = 0;
+    options->abRowOn[MUSIC_ROW_FRONT_END] = 1;
+    options->abRowOn[MUSIC_ROW_STANDARD] = 0;
+    options->abRowOn[MUSIC_ROW_ARCADE] = 1;
+    options->abRowOn[MUSIC_ROW_OTHER] = 0;
     options->bPuttingGrid = 0;
     Session_SetVibration(options, 1);
     if (gSession.uFlags & SESSION_DEMO_SETUP) {
@@ -84,11 +84,11 @@ void Session_SetDefaultOptions(GAME_OPTIONS_t* options) {
                 options->abTrackOn[i][j] = 0;
             }
         }
-        options->abRowOn[0] = 1;
-        options->abTrackOn[0][13] = 1;
-        options->abTrackOn[0][15] = 1;
-        options->abTrackOn[0][17] = 1;
-        options->abTrackOn[1][0] = 1;
+        options->abRowOn[MUSIC_ROW_FRONT_END] = 1;
+        options->abTrackOn[MUSIC_ROW_FRONT_END][13] = 1;
+        options->abTrackOn[MUSIC_ROW_FRONT_END][15] = 1;
+        options->abTrackOn[MUSIC_ROW_FRONT_END][17] = 1;
+        options->abTrackOn[MUSIC_ROW_STANDARD][0] = 1;
         Session_SetVibration(options, 0);
     }
     Physics_SetGreenSpeedByType(options->nGreenSpeed);

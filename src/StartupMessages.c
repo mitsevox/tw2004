@@ -4,7 +4,7 @@
 
 #include "core/startup.h"
 #include "core/memcard.h"
-#include "core/gameaudio.h"
+#include "core/audtrack.h"
 #include "game/frontend.h"
 #include "frontend/uistudio.h"
 #include "frontend/fe.h"

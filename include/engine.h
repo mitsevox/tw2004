@@ -2082,7 +2082,7 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 
 // ---- events, sound, effects ------------------------------------------------------------------
 
-// A sound session's numbers (GameAudio.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
+// A sound session's numbers (AudSession.c Aud_InitSession, Aud_ExitSession). AUD_SESSION_ROUND and
 // AUD_SESSION_COURSE(0) are both 1: only the subsession tells them apart.
 #define AUD_SESSION_FRONT_END   0
 #define AUD_SESSION_ROUND       1           // a round starting, before its first hole is loaded
@@ -2091,9 +2091,8 @@ void Input_vStopAllVibration(void);                     // every pad's rumble of
 #define AUD_SUBSESSION_ALL      0           // everything: starting one drops bank 0 too
 #define AUD_SUBSESSION_PART     1           // part of it (a hole): starting one keeps bank 0
 
-void Aud_ExitSession(u8 subsessID);         // GameAudio.c
 int  Gaud_InitOnce(void);              // GameAudio.c: start-up, through Gaud_ReInit; returns 1
-void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the emitters and the queued sound
+void Gaud_Cycle(void);                 // GameAudio.c: once a frame, the engine and the queued commentary
 u8   DiscError_WaitForDrive(void);      // DiscErrorMessages.c: show the disc-error screen while the
                                         // drive reports a problem; 1: it was shown
 
@@ -2206,10 +2205,21 @@ void Gaud_MoneyAward(void);
 void Gaud_BullsEye(void);
 void Gaud_ScoreInRing(void);
 void Gaud_TargetClosedOut(void);
-void Gaud_InitCrowdReactionSound(int nMusic, int a);
-void Gaud_OnScoreCard(u8 a, u8 b);
-void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
-void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
+// Whether the crowd goes on following the ball after a reaction (Gaud_InitCrowdReactionSound), with its
+// build-up as the ball rolls near the hole.
+typedef enum ECrowdReacSit {
+    CROWD_REACSIT_KEEP_FOLLOWING = 0,   // as a hole starts or the ball is hit
+    CROWD_REACSIT_STOP_FOLLOWING = 1    // any other reaction
+} ECrowdReacSit;
+void Gaud_InitCrowdReactionSound(int varRangeID, ECrowdReacSit sit);
+void Gaud_OnScoreCard(u8 on, u8 bMusic);
+// The two kinds of sound the long-drive contests have (Gaud_LongDriveUi_Play's script).
+enum {
+    LONGDRIVEUI_TRACK = 0,      // a variation set of one of the tracks; Gaud_LongDriveUi_Stop stops it
+    LONGDRIVEUI_STEP = 1        // a step of the stepped sound
+};
+void Gaud_LongDriveUi_Play(s32 script, int track, int range, int loop, int pan);
+void Gaud_LongDriveUi_Stop(s32 script, int track, int range);
 // What a new commentary line does when one is already playing (Gaud_StartComment's mode). The sound
 // engine plays any stream by these modes, the music too.
 typedef enum TCommentPlayMode {
@@ -2218,13 +2228,13 @@ typedef enum TCommentPlayMode {
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
 typedef TCommentPlayMode EStmPlayMode;      // the same modes for any stream (Stm_SetStream)
-void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
+void Gaud_StartComment(u8 playlist, u16 commentID, TCommentPlayMode mode);
 void Gaud_StopComment(void);
-void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
-void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)
-void Gaud_SetMusicLevel(f32 f);                // }
+void Gaud_SetSfxLevel(f32 attn);            // } attn: 0.2 x the option's level
+void Gaud_SetCommentLevel(f32 attn);        // }
+void Gaud_SetMusicLevel(f32 attn);          // }
 void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
-void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
+void Gaud_StartRegularComment(u16 commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)
 void EASBio_SetGamePlayState(u8 bInGamePlay);
 void EASBio_IncrementGamesWon(u32 nCount);

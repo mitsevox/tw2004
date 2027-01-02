@@ -128,7 +128,7 @@ static void  SpeedGolf_ShowRunTip(s32 nSlot, s32 nTip);
 static void  SpeedGolf_ShowBallDirection(s32 nSlot, s32 nDir);
 static void  SpeedGolf_ShowGo(void);
 static void  SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints);
-static void  SpeedGolf_StartComment(s32 nLine, s32 a);
+static void  SpeedGolf_StartComment(u16 nLine, TCommentPlayMode mode);
 
 // Game mode 8, solo speed golf, starts (GM_SetModeType): its callbacks go in, all shared with modes
 // 6 and 7 (GameMode6.c, GameMode7.c) apart from this setup, the hole's end (SpeedGolf_HoleFinished,
@@ -1978,10 +1978,9 @@ static void SpeedGolf_ShowPointsGain(s32 nSlot, s32 nPoints) {
     GameMsg_Send2Ints(GAMEMSG_SPEED_GOLF_POINTS_GAIN, nSlot, nPoints);
 }
 
-// Plays a line of commentary playlist 4 (speed golf's) through Gaud_StartComment: the line and
-// Gaud_StartComment's third argument are passed on as given.
-static void SpeedGolf_StartComment(s32 nLine, s32 a) {
-    Gaud_StartComment(4, nLine, a);
+// Plays line nLine of commentary playlist 4, speed golf's.
+static void SpeedGolf_StartComment(u16 nLine, TCommentPlayMode mode) {
+    Gaud_StartComment(4, nLine, mode);
 }
 
 // Four floats of pA less pB into pOut.

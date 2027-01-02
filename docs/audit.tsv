@@ -6,8 +6,11 @@ AnimStream.c	open
 AudAram.c	done	9db6be56	claude-review
 AudBootSound.c	done	5bda3a49	claude-review
 AudHwVoice.c	done	8e029210	claude-review
+AudEngine.c	done	53562671	claude-review
 AudLock.c	done	4ed54ddb	claude-review
+AudMic.c	done	53562671	claude-review
 AudReverb.c	done	3f00e6af	claude-review
+AudSession.c	done	6797a139	claude-review
 Ball.c	open		
 BallGlow.c	done	b1ad6664	claude-review
 CaddieTips.c	done	aae848cf	claude-review

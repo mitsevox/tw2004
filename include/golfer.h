@@ -563,7 +563,16 @@ typedef struct GLOBAL_RECORD_t {
 // The sizes of the session's arrays.
 #define NUM_SHIRTS       4      // TCharacterStyle.nShirt
 #define NUM_STYLE_NAMES  6      // TCharacterStyle.aUnreadNames
-#define NUM_MUSIC_ROWS   4      // the lists of EA Trax tracks, one per kind of game mode
+#define NUM_MUSIC_ROWS   4      // the lists of EA Trax tracks, MUSIC_ROW_*
+
+// The music's rows, the lists of EA Trax tracks the options switch on and off (GAME_OPTIONS_t.abRowOn),
+// by what is being played (SetStreamingContext).
+enum {
+    MUSIC_ROW_FRONT_END = 0,
+    MUSIC_ROW_STANDARD = 1,     // stroke, match, skins, practice, Stableford and the team modes
+    MUSIC_ROW_ARCADE = 2,       // speed golf, stroke play on points, the target games, long drive, battle
+    MUSIC_ROW_OTHER = 3         // the rest: the PGA TOUR season, the ladder, the lessons, ...
+};
 
 #define PIN_SET_NONE (-1)       // GAME_GLOBALS_t.nPinSet: none chosen, every hole uses position 0
 
@@ -646,7 +655,7 @@ typedef struct GAME_OPTIONS_t {
     u8   bSpinEnabled;          // 0x2D
     u8   abTrackOn[NUM_MUSIC_ROWS][TRAX_NUM_TRACKS];   // 0x2E  the track is played in the row
                                 //       (StartBackgroundMusic; front-end messages 310, 311)
-    u8   abRowOn[NUM_MUSIC_ROWS];   // 0x7A  the row is on (Gaud_SetStreamingContext picks
+    u8   abRowOn[NUM_MUSIC_ROWS];   // 0x7A  the row is on (SetStreamingContext picks
                                 //       the row by game mode)
     u8   bEATraxOption;         // 0x7E  } only the EA Trax menu messages set and read them
     u8   unk7F;
