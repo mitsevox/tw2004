@@ -2131,10 +2131,21 @@ void Gaud_MoneyAward(void);
 void Gaud_BullsEye(void);
 void Gaud_ScoreInRing(void);
 void Gaud_TargetClosedOut(void);
-void Gaud_InitCrowdReactionSound(int nMusic, int a);
-void Gaud_OnScoreCard(u8 a, u8 b);
-void Gaud_LongDriveUi_Play(s32 nKind, int nTrack, int n, int bLoop, int nPan);   // start a track
-void Gaud_LongDriveUi_Stop(s32 nKind, int nTrack, int n);                        // stop it
+// Whether the crowd goes on following the ball after a reaction (Gaud_InitCrowdReactionSound), with its
+// build-up as the ball rolls near the hole.
+typedef enum ECrowdReacSit {
+    CROWD_REACSIT_KEEP_FOLLOWING = 0,   // as a hole starts or the ball is hit
+    CROWD_REACSIT_STOP_FOLLOWING = 1    // any other reaction
+} ECrowdReacSit;
+void Gaud_InitCrowdReactionSound(int varRangeID, ECrowdReacSit sit);
+void Gaud_OnScoreCard(u8 on, u8 bMusic);
+// The two kinds of sound the long-drive contests have (Gaud_LongDriveUi_Play's script).
+enum {
+    LONGDRIVEUI_TRACK = 0,      // a variation set of one of the tracks; Gaud_LongDriveUi_Stop stops it
+    LONGDRIVEUI_STEP = 1        // a step of the stepped sound
+};
+void Gaud_LongDriveUi_Play(s32 script, int track, int range, int loop, int pan);
+void Gaud_LongDriveUi_Stop(s32 script, int track, int range);
 // What a new commentary line does when one is already playing (Gaud_StartComment's mode). The sound
 // engine plays any stream by these modes, the music too.
 typedef enum TCommentPlayMode {
@@ -2143,11 +2154,11 @@ typedef enum TCommentPlayMode {
     COMMENT_PLAY_NOW = 2        // cuts the other off
 } TCommentPlayMode;
 typedef TCommentPlayMode EStmPlayMode;      // the same modes for any stream (Stm_SetStream)
-void Gaud_StartComment(int nKind, int nMsg, TCommentPlayMode mode);
+void Gaud_StartComment(int playlist, int commentID, TCommentPlayMode mode);
 void Gaud_StopComment(void);
-void Gaud_SetSfxLevel(f32 f);                // } the options menu passes them 0.2 x the
-void Gaud_SetCommentLevel(f32 f);                // } option's level (FE_MessageTable.c)
-void Gaud_SetMusicLevel(f32 f);                // }
+void Gaud_SetSfxLevel(f32 attn);            // } attn: 0.2 x the option's level
+void Gaud_SetCommentLevel(f32 attn);        // }
+void Gaud_SetMusicLevel(f32 attn);          // }
 void LLMath_CopyVec3(const f32* src, f32* dest); // GoShaderObject_Rain_Gc.c: copy three floats
 void Gaud_StartRegularComment(int commentID, TCommentPlayMode mode);    // SitDevTrigger.c
 // The EA Sports Bio, game side (EASportsBio.c)

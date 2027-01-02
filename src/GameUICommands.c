@@ -242,13 +242,13 @@ static void IG_vLeaderboard_PlayerWasCut(MsgArg* pArgs, MsgArg* pResult);
 static u8   IG_IsControllerInPlay(int nController);
 static void OnlineGolf_OnEndOfGame(int a, int b);
 static void OnlineGolf_SendChatData(int nPlayer, char* sz);
-static void Gaud_StartPlaylist14Comment(int nMsg, int a);
-static void Gaud_StartPlaylist19Comment(int nMsg, int a);
-static void Gaud_StartPlaylist17Comment(int nMsg, int a);
-static void Gaud_StartPlaylist16Comment(int nMsg, int a);
-static void Gaud_StartPlaylist15Comment(int nMsg, int a);
-static void Gaud_StartPlaylist20Comment(int nMsg, int a);
-static void Gaud_StartPlaylist18Comment(int nMsg, int a);
+static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode);
+static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode);
 
 // Run in-game UI message nCmd: the handler in gIGMessageHandlers[nCmd] gets the message's values
 // (pArgs) and its answer (pResult). The slot is not checked: 0 and 119 are NULL.
@@ -3023,44 +3023,44 @@ u8 OnlineGolf_bIsOnlineGame(void) {
 static void OnlineGolf_SendChatData(int nPlayer, char* sz) {
 }
 
-// Plays commentary line nMsg of playlist 14 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 14.
 // The UI's commentary command uses it for kinds 1 and 2, and the cheer command for its line.
-static void Gaud_StartPlaylist14Comment(int nMsg, int a) {
-    Gaud_StartComment(14, nMsg, a);
+static void Gaud_StartPlaylist14Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(14, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 19 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 19.
 // The UI's commentary command uses it for kind 11.
-static void Gaud_StartPlaylist19Comment(int nMsg, int a) {
-    Gaud_StartComment(19, nMsg, a);
+static void Gaud_StartPlaylist19Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(19, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 17 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 17.
 // The UI's commentary command uses it for kind 10.
-static void Gaud_StartPlaylist17Comment(int nMsg, int a) {
-    Gaud_StartComment(17, nMsg, a);
+static void Gaud_StartPlaylist17Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(17, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 16 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 16.
 // The UI's commentary command uses it for kind 9.
-static void Gaud_StartPlaylist16Comment(int nMsg, int a) {
-    Gaud_StartComment(16, nMsg, a);
+static void Gaud_StartPlaylist16Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(16, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 15 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 15.
 // The UI's commentary command uses it for kind 8.
-static void Gaud_StartPlaylist15Comment(int nMsg, int a) {
-    Gaud_StartComment(15, nMsg, a);
+static void Gaud_StartPlaylist15Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(15, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 20 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 20.
 // The UI's commentary command uses it for kind 7.
-static void Gaud_StartPlaylist20Comment(int nMsg, int a) {
-    Gaud_StartComment(20, nMsg, a);
+static void Gaud_StartPlaylist20Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(20, commentID, mode);
 }
 
-// Plays commentary line nMsg of playlist 18 (Gaud_StartComment; a goes on as its third argument).
+// Plays line commentID of commentary playlist 18.
 // The UI's commentary command uses it for kind 6.
-static void Gaud_StartPlaylist18Comment(int nMsg, int a) {
-    Gaud_StartComment(18, nMsg, a);
+static void Gaud_StartPlaylist18Comment(int commentID, TCommentPlayMode mode) {
+    Gaud_StartComment(18, commentID, mode);
 }

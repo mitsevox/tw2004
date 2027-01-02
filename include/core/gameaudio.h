@@ -68,11 +68,10 @@ typedef enum EStmContext {
 // Called from other files: music by the menus (FE_MessageTable.c GM_vControlMusic).
 void SetStreamingContext(void);                      // picks music or ambience and records it in
                                                      // gGameAudioStreamContext
-void Gaud_StartMusic(int a, int b);
+void Gaud_StartMusic(int playlist, int trackID);
 u8   Gaud_GetMusicStatus(void);
 void Gaud_RestartMusic(void);
-// Menu sound n: a step of the UI sound emitter's track 0, or for 1 and 6 of its track 1.
-void Gaud_PlayUISound(s32 n);
+void Gaud_PlayUISound(s32 sndID);
 void Gaud_Monitor(void);
 void Gaud_ActorDownloadCallback(TStreamData* pActorData, int nPosType);
 void Gaud_InitFE(void);
@@ -103,14 +102,14 @@ void Gaud_ExitGameBreaker(u8 playerID);
 void Gaud_InitCamZoom(u8 playerID);
 void Gaud_ExitCamZoom(u8 playerID);
 void Gaud_InitSpecialShot(u8 playerID);
-void Gaud_UpdtSpecialShot(u8 nPlayer, u8 n);
-void Gaud_ExitSpecialShot(u8 nPlayer);
+void Gaud_UpdtSpecialShot(u8 playerID, u8 frameID);
+void Gaud_ExitSpecialShot(u8 playerID);
 void Gaud_ExitCrowdReactionSound(void);
 void Gaud_FireQuickCheer(void);
-void Gaud_Pause(u8 bOn);
-void Gaud_PlayGameUISound(u8 a, int n);
+void Gaud_Pause(u8 on);
+void Gaud_PlayGameUISound(u8 nUnused, int sndID);
 s32  Gaud_RewardCommentaryIsPlaying(void);
-void Gaud_StartFEMusic(int bFirstTime);
+void Gaud_StartFEMusic(int firstTime);
 u8   Gaud_GetCommentStatus(void);
 u8   Gaud_GetStreamingStatus(void);
 

@@ -212,7 +212,8 @@ static void SitDev_TriggerResponse(Response* r, int PlayerID, u8 situation) {
         if (GameEffects_SkipOtherCommentary()) {
             GameEffects_SetPostGBCrowdLevel(r->nArgument);
         } else {
-            Gaud_InitCrowdReactionSound(r->nArgument, situation != SITDEV_EVENT_HIT_BALL);
+            Gaud_InitCrowdReactionSound(r->nArgument, situation != SITDEV_EVENT_HIT_BALL
+                                        ? CROWD_REACSIT_STOP_FOLLOWING : CROWD_REACSIT_KEEP_FOLLOWING);
         }
         break;
     case SITDEV_KIND_GAMEBREAKER:

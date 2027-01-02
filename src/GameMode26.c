@@ -133,11 +133,11 @@ static void GameMode26_Update(void) {
             GameMsg_Send2Ints(GAMEMSG_DRIVE_LENGTH, i, nLength);
             if (nLength != 0 && nLength != gGameMode26LastLength[i]) {
                 if (!gbGameMode26LengthSoundOn[i]) {
-                    Gaud_LongDriveUi_Play(0, 1, 0, 1, (i != PLR_1_e) ? 1 : -1);
+                    Gaud_LongDriveUi_Play(LONGDRIVEUI_TRACK, 1, 0, 1, (i != PLR_1_e) ? 1 : -1);
                     gbGameMode26LengthSoundOn[i] = 1;
                 }
             } else if (gbGameMode26LengthSoundOn[i]) {
-                Gaud_LongDriveUi_Stop(0, 1, 0);
+                Gaud_LongDriveUi_Stop(LONGDRIVEUI_TRACK, 1, 0);
                 gbGameMode26LengthSoundOn[i] = 0;
             }
             gGameMode26LastLength[i] = nLength;
@@ -305,9 +305,9 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         break;
     case LONGDRIVE_WATER:
         if (Game_GetCurHoleNum() == 4) {
-            Gaud_LongDriveUi_Play(1, 0, 2, 0, 0);
+            Gaud_LongDriveUi_Play(LONGDRIVEUI_STEP, 0, 2, 0, 0);
         } else {
-            Gaud_LongDriveUi_Play(1, 0, 1, 0, 0);
+            Gaud_LongDriveUi_Play(LONGDRIVEUI_STEP, 0, 1, 0, 0);
         }
         LONGDRIVE_ADD_LINE(aLines, nNumLines, 0x1E);
         nPoints = -100;
@@ -366,15 +366,15 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
     GUI_UpdateLongDriveScore(nPlayer, gPlayers[nPlayer].nDriveScore, nLength, nKind, 0, 0, nPoints, 0.0f);
 
     if (!gbGameMode26Reached1200[nPlayer] && gPlayers[nPlayer].nDriveScore >= 1200) {
-        Gaud_LongDriveUi_Play(0, 0, 2, 0, (nPlayer != 0) ? 1 : -1);
+        Gaud_LongDriveUi_Play(LONGDRIVEUI_TRACK, 0, 2, 0, (nPlayer != 0) ? 1 : -1);
         gbGameMode26Reached1200[nPlayer] = 1;
     }
     if (!gbGameMode26Reached800[nPlayer] && gPlayers[nPlayer].nDriveScore >= 800) {
-        Gaud_LongDriveUi_Play(0, 0, 3, 0, (nPlayer != 0) ? 1 : -1);
+        Gaud_LongDriveUi_Play(LONGDRIVEUI_TRACK, 0, 3, 0, (nPlayer != 0) ? 1 : -1);
         gbGameMode26Reached800[nPlayer] = 1;
     }
     if (!gbGameMode26Reached400[nPlayer] && gPlayers[nPlayer].nDriveScore >= 400) {
-        Gaud_LongDriveUi_Play(0, 0, 4, 0, (nPlayer != 0) ? 1 : -1);
+        Gaud_LongDriveUi_Play(LONGDRIVEUI_TRACK, 0, 4, 0, (nPlayer != 0) ? 1 : -1);
         gbGameMode26Reached400[nPlayer] = 1;
     }
 
@@ -388,7 +388,7 @@ static void GameMode26_ScoreShot(PlayerNumber_t nPlayer) {
         LLMath_CopyVec(pPlayer->ball.vPos, pPlayer->vUnreadBestDrivePos);
         if (gPlayers[nPlayer].nBestDrive > gPlayers[1 - nPlayer].nBestDrive) {
             GameMsg_Send2Ints(GAMEMSG_LONGEST_DRIVE, nLength, nPlayer);
-            Gaud_LongDriveUi_Play(0, 0, 0, 0, 0);
+            Gaud_LongDriveUi_Play(LONGDRIVEUI_TRACK, 0, 0, 0, 0);
         }
     }
 
@@ -484,7 +484,7 @@ void GameMode26_PlayBonusFairwaySound(int nPlayer) {
     Player* pPlayer = &gPlayers[nPlayer];
 
     if (pPlayer->ball.nSurface == SURFACE_FAIRWAY_BONUS) {
-        Gaud_LongDriveUi_Play(1, 0, 0, 0, 0);
+        Gaud_LongDriveUi_Play(LONGDRIVEUI_STEP, 0, 0, 0, 0);
     }
 }
 

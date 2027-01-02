@@ -115,7 +115,7 @@ static void Lessons_PlaceBall(void);
 static int  Lessons_PlayLine(int nList, int nCount);
 static void Lessons_SetHintPhase(int nPhase);
 static void Lessons_ShowSwingHint(u8 bShow, int nHint);
-static void Lessons_StartLine(int nLine, int a);
+static void Lessons_StartLine(int nLine, TCommentPlayMode mode);
 static void Lessons_AfterReplan(int nPlayer);
 static void Lessons_Update(void);
 static u8   Lessons_HoleFinished(int nPlayer, u8 bCheck);
@@ -605,7 +605,7 @@ static void Lessons_Update(void) {
         }
         break;
     case 2:
-        Gaud_InitCrowdReactionSound(2, 1);
+        Gaud_InitCrowdReactionSound(2, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonNum = 0;
         Lessons_NextLesson();
         Lessons_PlaceBall();
@@ -926,7 +926,7 @@ static void Lessons_JudgeShot(void) {
     int nLesson;
     int nLie;
     if (gLessonStep == 5) {
-        Gaud_InitCrowdReactionSound(1, 1);
+        Gaud_InitCrowdReactionSound(1, CROWD_REACSIT_STOP_FOLLOWING);
         Lessons_PlayLine(2, 1);
         gLessonStep = 16;
         return;
@@ -1003,26 +1003,26 @@ static void Lessons_JudgeShot(void) {
     }
     if ((bShort & bMissed) || (bShort & bFault) || (bMissed & bFault)) {
         gLessonStep = 11;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else if (bShort) {
         gLessonStep = 9;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else if (bMissed) {
         gLessonStep = 8;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else if (bFault) {
         gLessonStep = 10;
-        Gaud_InitCrowdReactionSound(5, 1);
+        Gaud_InitCrowdReactionSound(5, CROWD_REACSIT_STOP_FOLLOWING);
         gLessonFailedTries++;
     } else {
         gLessonStep = 12;
         if (nLesson == 7 || nLesson == 11) {
-            Gaud_InitCrowdReactionSound(3, 1);
+            Gaud_InitCrowdReactionSound(3, CROWD_REACSIT_STOP_FOLLOWING);
         } else {
-            Gaud_InitCrowdReactionSound(1, 1);
+            Gaud_InitCrowdReactionSound(1, CROWD_REACSIT_STOP_FOLLOWING);
         }
     }
 }
@@ -1040,11 +1040,11 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
     }
     if (nEvent == 10) {
         if (gLessonStep == 5) {
-            Gaud_InitCrowdReactionSound(0, 0);
+            Gaud_InitCrowdReactionSound(0, CROWD_REACSIT_KEEP_FOLLOWING);
         } else if (gLessonNum == 1 || gLessonNum == 8 || gLessonNum == 9 || gLessonNum == 10) {
-            Gaud_InitCrowdReactionSound(2, 0);
+            Gaud_InitCrowdReactionSound(2, CROWD_REACSIT_KEEP_FOLLOWING);
         } else {
-            Gaud_InitCrowdReactionSound(0, 0);
+            Gaud_InitCrowdReactionSound(0, CROWD_REACSIT_KEEP_FOLLOWING);
         }
         return 0;
     }
@@ -1194,7 +1194,7 @@ static void Lessons_HighlightHudItem(int nItem, int bOn) {
     GameMsg_Send2Ints(GAMEMSG_LESSON_HIGHLIGHT, nItem, bOn);
 }
 
-// Plays the coach's line nLine (commentary playlist 9); a is its play mode (TCommentPlayMode).
-static void Lessons_StartLine(int nLine, int a) {
-    Gaud_StartComment(9, nLine, a);
+// Plays the coach's line nLine (commentary playlist 9).
+static void Lessons_StartLine(int nLine, TCommentPlayMode mode) {
+    Gaud_StartComment(9, nLine, mode);
 }
