@@ -196,7 +196,7 @@ typedef struct UObjMeshInfo {
 // A part of a mesh: a shader object drawn from a display list (ObjPart_Draw), with its own array set.
 // Its type's functions see it as a StaticShaderObject (shaderdata.h).
 typedef struct UObjMeshPart {
-    s32  eType;                 // 0x00  the shader object type
+    s32  nType;                 // 0x00  the shader object type
     u32  nListSize;             // 0x04  the display list's size in bytes
     void* pList;                // 0x08  the display list; NULL: nothing to draw
     u8   unkC[0x24 - 0xC];
@@ -264,7 +264,7 @@ typedef struct UObjModelHead {
 typedef struct UObjModelRoot {
     UObjArraySet aSets[UOBJ_NUM_ARRAY_SETS];    // 0x000
     void* pUnreadData;          // 0x0E0  the data it was made from
-    void* pUnsetBlock;          // 0x0E4  freed with the model; nothing sets it
+    void* pUnsetBlock;          // 0x0E4  always NULL; freed with the model otherwise
     UObjModelHead* pHead;       // 0x0E8
     UObjMesh* pMesh;            // 0x0EC  the mesh tree, which follows this in the same block
 } UObjModelRoot;
@@ -291,13 +291,16 @@ LAYOUT_ASSERT(UObjModel, 0x7C);
 // UObject3D.c: a model made from its stream data, and the recorded display list's start-up and
 // shut-down.
 UObjModel* Object_CreateModel(u8* pData);
-UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused);   // builds a model from its stream data
 void       Object_InitStateList(void);
 void       Object_ShutdownStateList(void);
 
+// LLObj_Gc.c: a model's arrays and mesh tree, built from its stream data and freed.
+UObjModelRoot* LLObj_CreateModel(u8* pData, int nUnused);
+void LLObj_DestroyModel(UObjModelRoot* pRoot);
+
 // LLObj_Gc.c: a mesh part, through its type's functions. pDesc is a UObjPartDesc.
 void ObjPart_Shutdown(UObjMeshPart* pPart);
-void ObjPart_Init(UObjMeshPart* pPart, UObjArraySet* pSet, int eType, void* pDesc);
+void ObjPart_Init(UObjMeshPart* pPart, UObjArraySet* pSet, int nType, void* pDesc);
 void ObjPart_Draw(UObjMeshPart* pPart);
 
 // UObject.c's object (0x118 bytes, Object_Create allocates one; a DynObj holds one at +0x10): a
@@ -593,9 +596,6 @@ extern u32 gKernelOverflowSlotMask;
 extern MemPoolPtr gKernelSmallObjectPool;
 extern MemPoolPtr gKernelLargeObjectPool;
 
-// LLObj_Gc.c
-void LLObj_DestroyModel(UObjModelRoot* pRoot);
-
 // GoDynObj.c
 void DynObj_RegisterStreamClients(void);
 void DynObj_UnRegisterStreamClients(void);
@@ -663,8 +663,8 @@ int  DynObjSound_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2)
 // GoAnimalActors.c: the animals' handler.
 int  ActAnimal_MessageHandler(int nMsg, DynObj* pObj, void* pArg, void* pArg2);
 
-// How a mesh, a terrain patch or an object is drawn against the view (LLObj_GetMeshClipMethod
-// answers 0, 2 or 3). The drawing code turns GX clipping on only for DC_CLIP_PARTLY_IN_VIEW.
+// How a mesh, a terrain patch or an object is drawn against the view (LLObj_GetMeshClipMethod never
+// answers DC_CLIP_UNTESTED). The drawing code turns GX clipping on only for DC_CLIP_PARTLY_IN_VIEW.
 typedef enum DC_EClippingMethod {
     DC_CLIP_PARTLY_IN_VIEW = 0, // crosses the view's edge: drawn with GX clipping
     DC_CLIP_UNTESTED = 1,       // never culled, drawn without GX clipping: GoTerrain.c's patch in
@@ -674,7 +674,7 @@ typedef enum DC_EClippingMethod {
 } DC_EClippingMethod;
 
 // LLObj_Gc.c: how a mesh is clipped against the camera (DC_EClippingMethod).
-int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pCamera, f32 fDist, f32 fHalfFovTan, f32 fScale);
+int  LLObj_GetMeshClipMethod(UObjMesh* pMesh, void* pRenderCtx, f32 fDist, f32 fHalfFovTan, f32 fScale);
 
 
 // DynObjBallHit.c

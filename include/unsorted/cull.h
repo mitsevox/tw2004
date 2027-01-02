@@ -83,10 +83,10 @@ enum {
 };
 
 struct UObjMesh;
-int  LLObj_ClipSphere(Sphere* pSphere, Camera* pCamera, int eClipView);     // pSphere in camera space
-int  LLObj_ClipObject(struct UObjMesh* pMesh, Camera* pCamera, int eClipView, f32 fScale);
+int  LLObj_ClipSphere(Sphere* pSphere, Camera* pRenderCtx, int nClipView);  // pSphere in camera space
+int  LLObj_ClipObject(struct UObjMesh* pMesh, Camera* pRenderCtx, int nClipView, f32 fScale);
 f32  RC_fGetRenderCtxNearZClip(Camera* spRenderCtx_p);
 f32  RC_fGetRenderCtxFarZClip(Camera* spRenderCtx_p);
-CA_EProjectionMode CA_GetCameraType(CA_SCamera* pLens);
+CA_EProjectionMode CA_GetCameraProjectionMode(CA_SCamera* pLens);
 
 #endif

@@ -174,7 +174,7 @@ void RenderState_Apply(void) {
             GXLoadPosMtxImm(gRenderState.mView, GX_PNMTX0);
             PSMTXInvXpose(gRenderState.mView, mNormal);
             GXLoadNrmMtxImm(mNormal, GX_PNMTX0);
-            if (CA_GetCameraType(pRenderCtx->pLens) == CA_PROJECTION_PERSPECTIVE) {
+            if (CA_GetCameraProjectionMode(pRenderCtx->pLens) == CA_PROJECTION_PERSPECTIVE) {
                 GXSetProjection(gRenderState.mProjection, GX_PERSPECTIVE);
             } else {
                 GXSetProjection(gRenderState.mProjection, GX_ORTHOGRAPHIC);

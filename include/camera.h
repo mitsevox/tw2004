@@ -1089,7 +1089,7 @@ void   RC_vSetCurrentRenderCtxTransformationMatrix(f32 (*pMtx)[4]);
 // GoRenderCtx_Gc.c: gives the camera the model matrix pMtx (NULL: the identity).
 void   RC_vSetRenderCtxTransformationMatrix(void* pCamera, f32 (*pMtx)[4]);
 void   RC_vSetRenderCtxCamera(struct Camera* pCamera, CA_SCamera* pLens); // GoRenderCtx_Gc.c
-CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* pCamera);             // LLObj_Gc.c
+CA_SCamera* RC_spGetRenderCtxCamera(struct Camera* spRenderCtx_p);       // LLObj_Gc.c
 // GoRenderCtx_Gc.c: draw with the render camera's viewport and clip distances.
 void   RC_ApplyRenderCtxToRenderState(struct Camera* pCamera);
 // RC_ClearRenderCtxScreen's uFlags.
