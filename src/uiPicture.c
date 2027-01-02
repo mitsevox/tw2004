@@ -18,7 +18,7 @@ UIFileEntry* UI_DecodeEntryPicture(int nEntry) {
     UI_RestoreMenuPictures();
     pEntry = gpFrontEnd->pFile->pTables->apTables[gUIState.nPictureTable]->apEntries[nEntry];
     pData = pEntry->pResource;
-    pEntry->pColorOrPict = (u8*)Pict_CreateFromMemory(pData->aData, pData->uSize);
+    pEntry->pPict = Pict_CreateFromMemory(pData->aData, pData->uSize);
     return pEntry;
 }
 
@@ -33,10 +33,10 @@ void UI_MarkEntryPictureForFree(int nEntry) {
 static void UI_FreeEntryPicture(int nEntry) {
     UIFileEntry* pEntry = gpFrontEnd->pFile->pTables->apTables[gUIState.nPictureTable]->apEntries[nEntry];
 
-    if (pEntry->pColorOrPict != NULL) {
-        Pict_Destroy((LLPict*)pEntry->pColorOrPict);
+    if (pEntry->pPict != NULL) {
+        Pict_Destroy(pEntry->pPict);
     }
-    pEntry->pColorOrPict = NULL;
+    pEntry->pPict = NULL;
 }
 
 // At the end of each main-loop frame, while the UI is open: free the pictures marked by
@@ -57,10 +57,10 @@ void UI_FreeMarkedEntryPictures(void) {
                 if (!bFreed) {
                     DL_vWaitForEndOfDrawing();
                 }
-                if (pEntry->pColorOrPict != NULL) {
-                    Pict_Destroy((LLPict*)pEntry->pColorOrPict);
+                if (pEntry->pPict != NULL) {
+                    Pict_Destroy(pEntry->pPict);
                 }
-                pEntry->pColorOrPict = NULL;
+                pEntry->pPict = NULL;
                 bFreed = 1;
                 pEntry->uFlags = 0;
             }

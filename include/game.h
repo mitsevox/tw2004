@@ -1147,7 +1147,7 @@ void Weather_StopForHole(void);
 // Swing.c
 void SW_vDeInitForHole(void);
 // uiProcessPolygon.c
-void UI_InitForHole(void);
+void UI_InitForHole_Empty(void);
 // GameMode.c
 void GM_InitForHole(void);
 void GM_vInitModuleONCE(void);

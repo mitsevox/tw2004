@@ -51,7 +51,8 @@ static inline void UIArc_GetEdgeColor(UIArc* pArc, GXColor* pStartColor, GXColor
 // Draws an arc, a segment at a time from its start angle to its end angle. Every segment shows the whole
 // texture or picture. The corners go through the UI's transform and are put in perspective, and the colors
 // take the color scale and the added color of the control the arc is in. Drawing stops at the first
-// segment that is wholly transparent.
+// segment that is wholly transparent. That is all the colors do for a picture, which is otherwise drawn
+// opaque and in its own colors.
 static void UIArc_Draw(UIArc* pArc, s32 nUnused0, s32 nUnused1) {
     FEVertex aVerts[4];     // near inner, near outer, far outer, far inner
     Vec4 aPositions[4];
@@ -114,7 +115,7 @@ static void UIArc_Draw(UIArc* pArc, s32 nUnused0, s32 nUnused1) {
                                            pEntry->pResource);
             }
         } else if (pEntry->uFlags & UIFILEENTRY_PICTURE) {
-            pPict = (LLPict*)pEntry->pColorOrPict;
+            pPict = pEntry->pPict;
             RenderState_SetPicture(pPict);
         }
         RenderState_SetDrawFlags(DS_DRAW_TEXTURED | DS_DRAW_BLENDED);

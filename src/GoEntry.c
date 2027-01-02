@@ -58,7 +58,7 @@ void MA_vMain(s32 iArgc_p, char** chppArgv_p) {
             gSession.nGameType = GAMESTATE_FE_RUN;
             break;
         case GAMESTATE_FE_RUN:
-            UI_OnFrontEndStart();
+            UI_OnFrontEndStart_Empty();
             if (gFEState.bFirstTime) {
                 FE_PlayIntroMovies();
             }

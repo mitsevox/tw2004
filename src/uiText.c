@@ -128,7 +128,7 @@ static void UIText_Draw(UIText* pText) {
     pColorTable = gpFrontEnd->pColorTable;
     if (pColorTable != NULL && nColor < (s16)pColorTable->nCount && nColor != -1) {
         // alpha, blue, green, red
-        pTableColor = pColorTable->apEntries[nColor]->pColorOrPict;
+        pTableColor = pColorTable->apEntries[nColor]->pColor;
         fAlpha = pTableColor[0];
         fBlue = pTableColor[1];
         fGreen = pTableColor[2];

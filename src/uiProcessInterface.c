@@ -359,8 +359,8 @@ static void UI_FindColorTable(FrontEnd* pFE) {
     }
     if (bFound) {
         for (i = 0; i < pFE->pColorTable->nCount; i++) {
-            pFE->pColorTable->apEntries[i]->pColorOrPict = (u8*)(
-                    (uptr)pFE->pColorTable->apEntries[i]->pColorOrPict + uBase);
+            pFE->pColorTable->apEntries[i]->pColor =
+                    (u8*)((uptr)pFE->pColorTable->apEntries[i]->pColor + uBase);
         }
     } else {
         pFE->pColorTable = NULL;
@@ -399,7 +399,7 @@ static void UI_ResolveFileEntries(FrontEnd* pFE) {
                 for (k = 0; k < pFE->pPictureList->nCount; k++) {
                     if (strcmp(pEntry->szName, pFE->pPictureList->apPictures[k]->szName) == 0) {
                         pEntry->pResource = pFE->pPictureList->apPictures[k];
-                        pEntry->pColorOrPict = NULL;
+                        pEntry->pPict = NULL;
                         break;
                     }
                 }

@@ -2029,7 +2029,7 @@ static void GM_vFEMessage77_Empty(MsgArg* pArgs, MsgArg* pResult) {
 // five save profiles, loaded or not, or by a cheat code in gpPasswordUnlocks) or is a created golfer
 // (FIRST_CREATED_GOLFER on), 0 when it is locked, -1 when its gGolferTable record's available is
 // -1 (not in the game); always 1 while GM_vSetAllGolfersPickable's flag (gpFEProfile->bAllGolfersPickable) is
-// set. pArgs[0] is not read. It also sets uiProcessPolygon.c's gFELockedGolferShade to 0 (answer
+// set. pArgs[0] is not read. It also sets uiProcessPolygon.c's gFEUnreadLockedGolferShade to 0 (answer
 // not 0) or 0.2 (locked); no code reads that value. For a created golfer (30..33) the unlock tests read past
 // aGolferUnlocked[30]; the answer is already 1 then.
 static void GM_vIsGolferUnlocked(MsgArg* pArgs, MsgArg* pResult) {
@@ -2054,9 +2054,9 @@ static void GM_vIsGolferUnlocked(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = -1;
     }
     if (pResult->i != 0) {
-        gFELockedGolferShade = 0.0f;
+        gFEUnreadLockedGolferShade = 0.0f;
     } else {
-        gFELockedGolferShade = 0.2f;
+        gFEUnreadLockedGolferShade = 0.2f;
     }
 }
 
@@ -3537,7 +3537,7 @@ static void GM_vMCCheckCard(MsgArg* pArgs, MsgArg* pResult) {
 // Front-end message 202: whether golfer pArgs[1] can be picked without any profile's unlocks: -1
 // when the golfer is not available at all (gGolferTable's available is -1), else 1 when he is a
 // created golfer, one of the golfers of gStartUnlockedGolfers or unlocked by a cheat code
-// (gpPasswordUnlocks), 0 when locked. gFELockedGolferShade is set to 0.2 for a locked golfer,
+// (gpPasswordUnlocks), 0 when locked. gFEUnreadLockedGolferShade is set to 0.2 for a locked golfer,
 // else 0. Message 78 makes the same test with the save profiles' unlocks instead of the list (and
 // answers 1 for any golfer while gpFEProfile->bAllGolfersPickable is set).
 static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
@@ -3560,9 +3560,9 @@ static void GM_vIsGolferUnlockedByDefault(MsgArg* pArgs, MsgArg* pResult) {
         pResult->i = -1;
     }
     if (pResult->i != 0) {
-        gFELockedGolferShade = 0.0f;
+        gFEUnreadLockedGolferShade = 0.0f;
     } else {
-        gFELockedGolferShade = 0.2f;
+        gFEUnreadLockedGolferShade = 0.2f;
     }
 }
 

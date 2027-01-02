@@ -70,7 +70,7 @@ static f32 FE_Manager_StrippedFn(f32 x) {
 // CPU, no backup rows (aBackup -1), no profile backups (pProfileBackups), no movie queued, the menus'
 // start mode (nMode) -1; bFirstTime, bMenuScriptFlag and bTourCardWithheld set, bDemoStarting and
 // nMCRewardMoney cleared. Then the points uiProcessPolygon.c draws the loading bar's tiles at
-// (UI_InitLoadingBarTilePos) and no loading picture (gUILoadingScreen).
+// (UI_InitLoadingBarTilePositions) and no loading picture (gUILoadingScreen).
 void FE_vOpenONCE(void) {
     int i;
     for (i = 0; i < NUM_PLAYER_SLOTS; i++) {
@@ -87,7 +87,7 @@ void FE_vOpenONCE(void) {
     gFEState.nMovieNext = 0;
     gFEState.nMovieFree = 0;
     gFEState.pProfileBackups = NULL;
-    UI_InitLoadingBarTilePos();
+    UI_InitLoadingBarTilePositions();
     gUILoadingScreen.pPicture = NULL;
 }
 
@@ -224,8 +224,8 @@ void FE_movieFade(void) {
 }
 
 // Makes room before a movie plays (FE_movieFade): the menu golfers' streaming is stopped
-// (FE_StreamSetNextState(1), interrupted, waited for), the golfer cache cleared, and the pixel data
-// of the menus' texture banks freed (UI_FreeTxf2BankPixels).
+// (FE_StreamSetNextState(1), interrupted, waited for), and the golfer cache cleared.
+// UI_FreeTxf2BankPixels frees the texture banks marked for it, and nothing marks any.
 static void FE_PreMovieSetup(void) {
     FE_StreamSetNextState(1);
     FE_StreamInterruptState();
@@ -235,10 +235,10 @@ static void FE_PreMovieSetup(void) {
     UI_FreeTxf2BankPixels();
 }
 
-// After a movie (FE_movieFade): UI_RestoreAfterMovie (empty) and the menu golfers' textures set up again
+// After a movie (FE_movieFade): the menu golfers' textures set up again
 // (FE_InitGolferTextures).
 static void FE_PostMovieSetup(void) {
-    UI_RestoreAfterMovie();
+    UI_AfterMovie_Empty();
     FE_InitGolferTextures();
 }
 

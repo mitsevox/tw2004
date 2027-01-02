@@ -11,13 +11,16 @@
 #include "frontend/uistudio.h"
 
 // An entry of a table in the UI file's second list; uFlags says what it is. For a color (the color
-// table, UI_FindColorTable) pColorOrPict points at four bytes, alpha first (uiText.c). For a texture
+// table, UI_FindColorTable) pColor points at its alpha, blue, green and red. For a texture
 // UI_ResolveFileEntries points pResource at the texture; for a picture, at its record in the picture list
-// (a UIPictureData), and pColorOrPict is the picture once decoded (an LLPict, uiPicture.c).
+// (a UIPictureData), and pPict is the picture once decoded (uiPicture.c).
 typedef struct UIFileEntry {
     u32  uFlags;                // 0x0  UIFILEENTRY_*
     void* pResource;            // 0x4
-    u8*  pColorOrPict;          // 0x8
+    union {
+        u8* pColor;
+        struct LLPict* pPict;
+    };                          // 0x8
     char szName[4];             // 0xC  its name (UI_GetTextureBankIndex reads it)
 } UIFileEntry;
 
@@ -104,7 +107,8 @@ typedef struct FrontEnd {
     UIPictureList* pPictureList;    // 0xC  NULL while the menus' is only in ARAM
     UIFontTable* pFonts;        // 0x10
     UIFileTable* pColorTable;   // 0x14  the colors a text or a polygon can pick from, NULL: none
-    f32   fDrawDepth;           // 0x18  the depth the UI is drawn at: 0, or 1 in a round
+    f32   fDrawDepth;           // 0x18  the depth polygons and arcs are drawn at: 0, or 1 in a
+                                //       round
 } FrontEnd;
 
 extern FrontEnd* gpFrontEnd;
