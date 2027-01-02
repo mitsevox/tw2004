@@ -1482,7 +1482,7 @@ void      ClipBank_Restore(int nSlot);
 f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag of its animation
 int   Character_ResetTag(Character* pChar, u64 tag);
 int   Character_CheckTag(Character* pChar, u64 tag); // the tag is set and its time has come
-int   fn_80062C10(Character* pChar);    // uFlags & 4
+int   Character_IsAnimationDone(Character* pChar);    // uFlags & 4
 int   Character_IsAnimationPaused(Character* pChar); // held where it is (SKATIME_HELD)
 f32   Character_GetAnimationTimeLeft(Character* pChar); // how far the animation still has to run
 

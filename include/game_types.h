@@ -18,6 +18,7 @@ typedef double             f64;
 
 #define NUM_PLAYER_SLOTS 5      // the four players and the phantom
 #define PHANTOM_SLOT     4      // the phantom's: a copy of one of them (AICore_CreatePhantom)
+#define NUM_COURSE_DATA  21     // the courses: rows of the 'CRI ' table (gCourseInfo), course numbers 0..20
 
 #ifndef NULL
 #define NULL 0
