@@ -110,11 +110,11 @@ typedef enum CameraShotState_e {
                                 // (GolfCamera_SwitchCrAPCamera)
     CAMSTATE_CRAP_FACE = 55,    // the same, his face
     CAMSTATE_FE_SCREEN_1_LEFTY = 56,    // CAMSTATE_FE_SCREEN_1 for a left-hander
-    CAMSTATE_CRAP_2 = 57,       // the create-a-player screen in CRAPCAM_2
+    CAMSTATE_CRAP_2 = 57,       // the create-a-player screen in CRAP_CAMERA_IDLE_2
     CAMSTATE_REVERSE_PUTT = 58, // the reverse putt view (GolfCamera_InitReversePuttCamera)
     CAMSTATE_CRAP_CLUBS = 59,   // the create-a-player screen's shot of the clubs
     CAMSTATE_CRAP_BALL = 60,    // and of the ball
-    CAMSTATE_FE_SCREEN_4 = 61,  // the menu camera's shot for FESCREEN_4
+    CAMSTATE_FE_SCREEN_4 = 61,  // the menu camera's shot for CRAP_SCREEN_NO_RELOAD
     CAMSTATE_SHUTTER_1 = 62,    // } the shutter camera's shots, one for each time it fires
     CAMSTATE_SHUTTER_2 = 63,    // } (GolfCamera_InitShutterCamera, GolfCamera_ProcessShutterCamera)
     CAMSTATE_SHUTTER_3 = 64     // }
@@ -1069,20 +1069,20 @@ typedef struct CrAPGolfer {
 // The menu screens that show the golfer (CrAPState.nScreenKind): each has its own camera shots
 // (GolfCamera_ProcessFECamera) and its own set-up of him (FE_SetupCharState).
 typedef enum FEScreenKind {
-    FESCREEN_GOLFER_CYCLE = 0,  // the golfers of gFEGolferCycle in turn
-    FESCREEN_1 = 1,             // shows him with the profile's handedness
-    FESCREEN_2 = 2,
-    FESCREEN_CRAP = 3,          // the create-a-player screen
-    FESCREEN_4 = 4              // as FESCREEN_1, but starts with no golfer loaded
+    CRAP_SCREEN_CYCLE = 0,  // the golfers of gFEGolferCycle in turn
+    CRAP_SCREEN_DIMMABLE = 1,             // shows him with the profile's handedness
+    CRAP_SCREEN_PLAIN = 2,
+    CRAP_SCREEN_EDIT = 3,          // the create-a-player screen
+    CRAP_SCREEN_NO_RELOAD = 4              // as CRAP_SCREEN_DIMMABLE, but starts with no golfer loaded
 } FEScreenKind;
 
 // What the create-a-player camera frames (GolfCamera_SwitchCrAPCamera).
 typedef enum FE_eCrAPCameraState {
-    CRAPCAM_IDLE = 0,           // the golfer (CAMSTATE_CRAP_IDLE)
-    CRAPCAM_FACE = 1,           // his face
-    CRAPCAM_2 = 2,              // a CAMSTATE_CRAP_2 shot
-    CRAPCAM_CLUBS = 3,
-    CRAPCAM_BALL = 4
+    CRAP_CAMERA_IDLE = 0,           // the golfer (CAMSTATE_CRAP_IDLE)
+    CRAP_CAMERA_FACE = 1,           // his face
+    CRAP_CAMERA_IDLE_2 = 2,              // a CAMSTATE_CRAP_2 shot
+    CRAP_CAMERA_CLUBS = 3,
+    CRAP_CAMERA_BALL = 4
 } FE_eCrAPCameraState;
 
 typedef struct CrAPState {
@@ -1120,7 +1120,7 @@ typedef struct CrAPState {
     u8   bUnread1;              // 0x084
     u8   bPinnedToSpot;         // 0x085  FE_CharPositionOverwrite holds the golfer at a set spot
     u8   bHidden;               // 0x086  the golfer is not updated or drawn (a menu message sets
-                                //        it; a change on FESCREEN_CRAP calls
+                                //        it; a change on CRAP_SCREEN_EDIT calls
                                 //        FE_OnGolferHiddenChanged)
     u8   bRefreshGolfer;        // 0x087  the golfer's ball logo and textures are to be put on again
                                 //        (FE_setupStreaming sets it)

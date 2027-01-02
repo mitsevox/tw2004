@@ -1517,7 +1517,7 @@ void GolfCamera_ProcessPreShotCamera(CameraController_t* pCameraController, int 
             }
         }
         if (pCameraController->script.nModeStep < 1
-            && fn_80062C28(gPlayers[ePlayerID].pCharacterAnim) < 1.0f) {
+            && Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim) < 1.0f) {
             switchCams = 0;
         }
         pCameraController->script.nHandledEvent = pCameraController->script.nRequestedEvent;
@@ -2326,8 +2326,8 @@ void GolfCamera_ProcessBallFlightCamera(CameraController_t* pCameraController, i
                             || interpType == CAMINTERP_CUT) {
                             CameraScript_UpdateLandingEstimate(&pCameraController->script, ePlayerID);
                         }
-                        if (timeTriggerTime > fn_80062C28(gPlayers[ePlayerID].pCharacterAnim)) {
-                            timeTriggerTime = fn_80062C28(gPlayers[ePlayerID].pCharacterAnim);
+                        if (timeTriggerTime > Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim)) {
+                            timeTriggerTime = Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim);
                         }
                         if (DynamicCam_ChoosePairedSequenceOrCamera(ePlayerID, 0, &pairedSeq, &pairedLink)) {
                             if (pairedLink == NULL) {
@@ -2429,7 +2429,7 @@ void GolfCamera_InitPostShotCamera(CameraController_t* pCameraController, int eP
                 newLink =
                         StaticCam_ChooseScript(ePlayerID, STATICCAM_EVENT_POST_SHOT, 1,
                                                pCameraController->script.pShot);
-                if (newLink != NULL && fn_80062C28(gPlayers[ePlayerID].pCharacterAnim) < 1.0f) {
+                if (newLink != NULL && Character_GetAnimationTimeLeft(gPlayers[ePlayerID].pCharacterAnim) < 1.0f) {
                     pCameraController->script.nModeState = 1;
                 }
                 if (newLink == NULL || newLink->nLookAtKind == CAMPOINT_GOLFER_WAIST_LAGGED) {
@@ -2485,7 +2485,7 @@ void GolfCamera_ProcessPostShotCamera(CameraController_t* pCameraController, int
             pCameraController->script.pShot->vPos[1] += 0.01f;
         }
     }
-    if ((fn_80062C1C(gPlayers[ePlayerID].pCharacterAnim) || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
+    if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim) || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
         && CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REACTION
         && (pCameraController->script.pShot == NULL
             || (pCameraController->script.pShot->bShowGolfer
@@ -2575,7 +2575,7 @@ void GolfCamera_ProcessInHoleCamera(CameraController_t* pCameraController, int e
     if (pCameraController->script.nModeStep != 1) {
         GolfCamera_InitInHoleCamera(pCameraController, ePlayerID);
     }
-    if ((fn_80062C1C(gPlayers[ePlayerID].pCharacterAnim) || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
+    if ((Character_IsAnimationPaused(gPlayers[ePlayerID].pCharacterAnim) || fn_80062C10(gPlayers[ePlayerID].pCharacterAnim))
         && (CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REACTION
             || CharacterState_GetCurrentSKAState(gPlayers[ePlayerID].pCharacterAnim) == CHARANIM_REMOVE_BALL)
         && (pCameraController->script.pShot == NULL || pCameraController->script.pShot->bShowGolfer)
@@ -2719,13 +2719,13 @@ void GolfCamera_ProcessFECamera(CameraController_t* pCameraController, int ePlay
         && (pCameraController->script.nModeStep != gpCrAPState->pShown->nGolferId
             || (f32)pCameraController->script.nModeState != gpCrAPState->nScreenKind)) {
         switch (gpCrAPState->nScreenKind) {
-        case FESCREEN_GOLFER_CYCLE:
+        case CRAP_SCREEN_CYCLE:
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, pCameraController->pSwingShot);
             if (pLink == NULL) {
                 pLink = DynamicCam_ChooseScript(0, CAMSTATE_FE_GOLFER, NULL);
             }
             break;
-        case FESCREEN_1:
+        case CRAP_SCREEN_DIMMABLE:
             if (Character_IsLeftHanded(gpCrAPState->pShown->pChar)) {
                 pLink =
                         DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_1_LEFTY,
@@ -2740,19 +2740,19 @@ void GolfCamera_ProcessFECamera(CameraController_t* pCameraController, int ePlay
                 }
             }
             break;
-        case FESCREEN_2:
+        case CRAP_SCREEN_PLAIN:
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_2, pCameraController->pSwingShot);
             if (pLink == NULL) {
                 pLink = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_2, NULL);
             }
             break;
-        case FESCREEN_CRAP:
+        case CRAP_SCREEN_EDIT:
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, pCameraController->pSwingShot);
             if (pLink == NULL) {
                 pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, NULL);
             }
             break;
-        case FESCREEN_4:
+        case CRAP_SCREEN_NO_RELOAD:
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_4, pCameraController->pSwingShot);
             if (pLink == NULL) {
                 pLink = DynamicCam_ChooseScript(0, CAMSTATE_FE_SCREEN_4, NULL);
@@ -2776,7 +2776,7 @@ void GolfCamera_ProcessFECamera(CameraController_t* pCameraController, int ePlay
 
 // The create-a-player screen's camera goes to the shot called camName (for a female golfer also by that
 // name with an f for its first letter), else to one for idleState (FE_eCrAPCameraState; zoom makes
-// CRAPCAM_IDLE and CRAPCAM_2 his face). interp blends to it from the camera as it is, else it is a cut.
+// CRAP_CAMERA_IDLE and CRAP_CAMERA_IDLE_2 his face). interp blends to it from the camera as it is, else it is a cut.
 // undoInterp is not read.
 void GolfCamera_SwitchCrAPCamera(CameraController_t* pCameraController, char* camName, int idleState,
                                  u8 interp, u8 zoom, int undoInterp) {
@@ -2786,8 +2786,8 @@ void GolfCamera_SwitchCrAPCamera(CameraController_t* pCameraController, char* ca
     char oldCamChar;
     pCameraOrigin = CameraController_GetCameraOrigin(pCameraController);
     pCameraLookPoint = CameraController_GetCameraLookPoint(pCameraController);
-    if (zoom && (idleState == CRAPCAM_IDLE || idleState == CRAPCAM_2)) {
-        idleState = CRAPCAM_FACE;
+    if (zoom && (idleState == CRAP_CAMERA_IDLE || idleState == CRAP_CAMERA_IDLE_2)) {
+        idleState = CRAP_CAMERA_FACE;
     }
     pLink = NULL;
     if (camName != NULL) {
@@ -2801,15 +2801,15 @@ void GolfCamera_SwitchCrAPCamera(CameraController_t* pCameraController, char* ca
         }
     }
     if (pLink == NULL) {
-        if (idleState == CRAPCAM_IDLE) {
+        if (idleState == CRAP_CAMERA_IDLE) {
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_IDLE, NULL);
-        } else if (idleState == CRAPCAM_FACE) {
+        } else if (idleState == CRAP_CAMERA_FACE) {
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_FACE, NULL);
-        } else if (idleState == CRAPCAM_2) {
+        } else if (idleState == CRAP_CAMERA_IDLE_2) {
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_2, NULL);
-        } else if (idleState == CRAPCAM_CLUBS) {
+        } else if (idleState == CRAP_CAMERA_CLUBS) {
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_CLUBS, NULL);
-        } else if (idleState == CRAPCAM_BALL) {
+        } else if (idleState == CRAP_CAMERA_BALL) {
             pLink = DynamicCam_ChooseScript(0, CAMSTATE_CRAP_BALL, NULL);
         } else {
             pLink = NULL;

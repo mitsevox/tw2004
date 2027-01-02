@@ -3088,16 +3088,16 @@ u8 Character_IsHoldingBall(Character* pChar) {
 
 // Gives the character a created golfer's look from pChoices: its skins' choices
 // (SkinPart_ApplyBodyChoices), its 26 body sliders (aSliders) and its handedness (bLeftHanded non-zero:
-// left-handed, the model's bLeftHanded), the handedness in the menus (GAMESTATE_FE_RUN) only on
-// FESCREEN_1 and FESCREEN_4 (gpCrAPState->nScreenKind); then the skeleton is set up again
+// left-handed, the model's bLeftHanded), the handedness except in the create-a-player mode (game
+// type 3) off its screens 1 and 4 (gpCrAPState->nScreenKind); then the skeleton is set up again
 // from the model (Character_SetSkeleton).
 void Character_ApplyCrAPSettings(Character* pChar, SkinChoices* pChoices) {
     SkinPart_ApplyBodyChoices(pChar, pChoices);
     CharSlider_UpdateCharacterBasedOnSliderValues(pChar->pSliderDefs, pChar->pModel, pChar->pSkin,
                                                   CRAP_NUM_SLIDERS, pChoices->aSliders,
                                                   &pChar->morphBlend);
-    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == FESCREEN_1
-        || gpCrAPState->nScreenKind == FESCREEN_4) {
+    if (gSession.nGameType != GAMESTATE_FE_RUN || gpCrAPState->nScreenKind == 1 || gpCrAPState->nScreenKind
+        == 4) {
         if (pChoices->bLeftHanded == 0) {
             Character_SetLeftHanded(pChar, 0);
         } else {
