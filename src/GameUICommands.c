@@ -33,6 +33,9 @@
 #define IG_HOLE_BACK_NINE  19
 #define IG_HOLE_ROUND      20
 
+// Message 18's answer for a ball on SURFACE_ROUGH_OWN_LIE; any other is a Lie_t.
+#define IG_LIE_ROUGH_OWN_LIE 99
+
 // The handlers by message number. Messages 0 and 119 have none.
 MsgHandler gIGMessageHandlers[IG_NUM_MESSAGES];
 
@@ -665,72 +668,68 @@ static void GM_vClosePauseMenu(MsgArg* pArgs, MsgArg* pResult) {
     HoleLoader_ResetQueueNextHole();
 }
 
-// Message 9: pause: notes whether the scorecard was down (gbUnreadPausedWithoutScoreCard), pauses the
-// sound and opens the pause menu.
+// Message 9: pause the game and its sound and open the pause menu.
 static void GM_vPauseGame(MsgArg* pArgs, MsgArg* pResult) {
     gbUnreadPausedWithoutScoreCard = GUI_ScoreCardUp() == 0;
     Gaud_Pause(1);
     GUI_OpenPauseMenu();
 }
 
-// Message 10: how many golfers play the round (gNumPlayersSetUp).
+// Message 10: how many golfers play the round.
 static void GM_vGetNumberGolfersPlaying(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gNumPlayersSetUp;
 }
 
-// Message 11: GUI_PostShotUIFinished for player pArgs[0].
+// Message 11: the message after a shot has gone from display pArgs[0].
 static void GM_vPostShotUIFinished(MsgArg* pArgs, MsgArg* pResult) {
     GUI_PostShotUIFinished(pArgs[0].i);
 }
 
-// Message 12: GUI_PostShotUIStart for player pArgs[0].
+// Message 12: the message after a shot has come up on display pArgs[0].
 static void GM_vPostShotUIStart(MsgArg* pArgs, MsgArg* pResult) {
     GUI_PostShotUIStart(pArgs[0].i);
 }
 
-// Message 13: player pArgs[0]'s club (Player.club).
+// Message 13: the club in player pArgs[0]'s hands.
 static void GM_vGetPlayerClubIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].club;
 }
 
-// Message 14: player pArgs[0]'s kind of shot (Player.type).
+// Message 14: the kind of shot player pArgs[0] is set for (SHOT_TYPE_*).
 static void GM_vGetPlayerShotTypeIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].type;
 }
 
-// Message 15: player pArgs[0]'s stance (Player.stance).
+// Message 15: player pArgs[0]'s stance (a ShotStance_t).
 static void GM_vGetPlayerStanceIndex(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].stance;
 }
 
-// Message 16: player pArgs[0]'s distance to the pin (GM_GetGolferDistanceToPin), as a float.
+// Message 16: how far player pArgs[0]'s ball is from the pin, as a float.
 static void GM_vGetPlayerTargetDistance(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = GM_GetGolferDistanceToPin(pArgs[0].i);
 }
 
-// Message 17: how far player pArgs[0] can hit club pArgs[2] for kind of shot pArgs[1]
-// (EXPERT_PlrClubDistance), as a float.
+// Message 17: how far, in yards, player pArgs[0] hits club pArgs[2] with kind of shot pArgs[1], as a float.
 static void GM_vGetClubDistance(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = EXPERT_PlrClubDistance(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
-// Message 18: the lie of player pArgs[0]'s ball (ball.nLie), or 99 when the ball is on
-// SURFACE_ROUGH_OWN_LIE.
+// Message 18: the lie of player pArgs[0]'s ball (a Lie_t, or IG_LIE_ROUGH_OWN_LIE).
 static void GM_vGetPlayerCurrentLie(MsgArg* pArgs, MsgArg* pResult) {
     if (gPlayers[pArgs[0].i].ball.nSurface == SURFACE_ROUGH_OWN_LIE) {
-        pResult->i = 99;
+        pResult->i = IG_LIE_ROUGH_OWN_LIE;
         return;
     }
     pResult->i = gPlayers[pArgs[0].i].ball.nLie;
 }
 
-// Message 19: the lie angle of player pArgs[0]'s ball (ball.nLieAngle).
+// Message 19: the lie angle of player pArgs[0]'s ball, which is always 0.
 static void GM_vGetPlayerCurrentLieAngle(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].ball.nLieAngle;
 }
 
-// Message 20: the wind's direction against player pArgs[0]'s aim, as a float 0..8 (eighths of a
-// turn).
+// Message 20: the wind's direction against player pArgs[0]'s aim, in eighths of a turn, as a float.
 static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
     f32 fAim = gPlayers[pArgs[0].i].direction;
     f32 vWind[4];
@@ -747,33 +746,33 @@ static void GM_vGetPlayerWindDirection(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 8.0f * (fAngle / TWOPI);
 }
 
-// Message 21: the wind's speed (Wind_GetPhysicsWindVelocity).
+// Message 21: the wind's speed in whole miles an hour.
 static void GM_vGetPlayerWindSpeed(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = Wind_GetPhysicsWindVelocity(NULL);
 }
 
-// Message 22: the round's scoring method (GM_GetScoringType: gpGame->nScoringType).
+// Message 22: what the round is scored by (GM_SCORING_*).
 static void GM_vGetScoringMethod(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetScoringType();
 }
 
-// Message 23: the time spent on the hole so far (GM_GetElapsedHoleTime).
+// Message 23: the seconds spent on the hole so far.
 static void GM_vGetElapsedTimeSeconds(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetElapsedHoleTime();
 }
 
-// Message 24: player pArgs[0]'s mode points on hole pArgs[1] (modepoints; in match play 1 = hole
-// won).
+// Message 24: the points the mode gave player pArgs[0] for hole pArgs[1], such as 1 for a hole won in match
+// play.
 static void GM_vGetNumberMatchWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].modepoints[pArgs[1].i];
 }
 
-// Message 25: restart the hole: replay off, event 2 for the player up, GM_RestartHole; a PlayNow
-// challenge restarts too, and the long-drive modes (22, 26) restart their music.
+// Message 25: play the hole again from the tee, if the mode allows it. A Play Now challenge starts over,
+// and in the long-drive modes the music does.
 static void GM_vRestartCurHole(MsgArg* pArgs, MsgArg* pResult) {
     gSession.bReplay = 0;
     gReplayData.bShotSaved = 0;
-    EVENT_Trigger(gCurrentPlayer, 2, NULL, 0);
+    EVENT_Trigger(gCurrentPlayer, kEventID_RestartHole, NULL, 0);
     GM_RestartHole();
     if (PlayNow_IsChallengeRunning()) {
         PlayNow_Restart();
@@ -783,11 +782,11 @@ static void GM_vRestartCurHole(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 131: empty.
+// Message 131: does nothing.
 static void GM_vIGMessage131_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Message 26: the money in player pArgs[0]'s save profile (nCurrentCash), 0 when the profile is not active.
+// Message 26: the money in player pArgs[0]'s profile, 0 when the profile is not in use.
 static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
     if (gpSaveData[gPlayers[pArgs[0].i].PlayerID].bActive != 1) {
         pResult->i = 0;
@@ -796,17 +795,15 @@ static void GM_vGetGolferUserMoney(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpSaveData[gPlayers[pArgs[0].i].PlayerID].nCurrentCash;
 }
 
-// Message 27: whether the post-shot camera is done with player pArgs[0] (1; always for players 5
-// and up): 1 when he is not in a reaction animation (CHARANIM_REACTION, CHARANIM_TAP_IN
-// or CHARANIM_REMOVE_BALL), or when the camera's script has ended (GolfCamera_IsPostShotCamDone) and
-// either it is not tracking him (GolfCamera_IsCameraTrackingPlayer) or his animation is paused or has
-// less than the camera tuning's fFadeTime left.
+// Message 27: whether there is nothing more to watch after player pArgs[0]'s shot. The camera must have
+// played its shots out and, if it is on the golfer, the golfer must be done or almost done. A golfer who
+// isn't reacting, tapping in or taking the ball out of the hole is not waited for at all.
 static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     u8 bPostShotCamDone;
     u8 bCamTrackingPlayer;
-    u8 bAnimPaused;             // the golfer's uFlags bit 0
-    u8 bNotReactionAnim;        // he is in none of message 27's reaction animations
-    u8 bAnimAlmostDone;         // his animation has less than the camera tuning's fFadeTime left
+    u8 bAnimPaused;
+    u8 bNotReactionAnim;
+    u8 bAnimAlmostDone;
 
     if (pArgs[0].i >= NUM_PLAYER_SLOTS) {
         pResult->i = 1;
@@ -828,8 +825,7 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Message 28: hole pArgs[0]'s par; "hole" 18 is the front nine, 19 the back nine, 20 the round
-// (from the tee set of player pArgs[1]).
+// Message 28: the par of hole pArgs[0].
 static void GM_vScorecardGetPar(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetCurrentCourseFront9Par();
@@ -842,37 +838,33 @@ static void GM_vScorecardGetPar(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 29: whether the round plays hole pArgs[0] (gpGame->bHoleSelected).
+// Message 29: whether the round plays hole pArgs[0].
 static void GM_vHoleSelected(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpGame->bHoleSelected[pArgs[0].i];
 }
 
-// Message 30: the holes player pArgs[0] has won (match play).
+// Message 30: how many holes player pArgs[0] has won in match play, or skins in Skins.
 static void GM_vGetMatchWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].matchwins;
 }
 
-// Message 31: the skins player pArgs[0] has won (Player.skinwins).
+// Message 31: the money player pArgs[0] has won in Skins.
 static void GM_vGetSkinWins(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].skinwins;
 }
 
-// Message 32: the game mode (GM_GetModeType).
+// Message 32: the game mode (a GM_ModeType_t).
 static void GM_vGetGameModeType(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetModeType();
 }
 
-// Message 33: player pArgs[0]'s speed-golf time score summed over all 18 holes
-// (SpeedGolf_GetTotalTimeScore).
+// Message 33: player pArgs[0]'s time for the round in speed golf, in seconds with 30 added for each stroke.
 static void GM_vGetSpeedGolfTotalTimeScore(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = SpeedGolf_GetTotalTimeScore(pArgs[0].i);
 }
 
-// Message 116: one of the special modes' values for player pArgs[0], picked by pArgs[1]: 1..4
-// GameMode12's hole points, round points, shot multiplier and bonus meter; 9 and 13..19, 21, 26 the
-// target games' (13 also sounds the ten-second warning and answers 0); 27
-// GameModeSkillZoneBase_GetCupCount; the rest Player fields; 25 is how many balls mode 17 has given the
-// player. Any other pArgs[1] leaves the answer as it was.
+// Message 116: a number of a points or target game, picked by pArgs[1], for player pArgs[0]; three of them
+// are about target pArgs[0] instead. Choice 13 is no question: the HUD's clock has ten seconds left.
 static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[1].i) {
     case 0:
@@ -963,8 +955,8 @@ static void GM_vGetModeValue(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 34: the lie of player pArgs[0]'s ball as a percentage: the surface's share of speed kept
-// (impactV) plus ball.fLieModifier times RECOVERY / 100, times 100.
+// Message 34: how much of a shot's power the lie of player pArgs[0]'s ball leaves, in percent, as a float:
+// exact at RECOVERY 100, at less nearer to the surface's average.
 static void GM_vGetLiePercentage(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = 100.0f *
                  (0.01f * (gPlayers[pArgs[0].i].ball.fLieModifier *
@@ -972,13 +964,12 @@ static void GM_vGetLiePercentage(MsgArg* pArgs, MsgArg* pResult) {
                   gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV);
 }
 
-// Message 35: hole pArgs[0]'s rating: its handicap (stroke index) in the course table.
+// Message 35: hole pArgs[0]'s handicap, which the scorecard shows as its rating.
 static void GM_vGetHoleRating(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetHoleIndexHandicap(pArgs[0].i);
 }
 
-// Message 36: hole pArgs[0]'s length from tee set pArgs[1]; "hole" 18 is the front nine, 19 the
-// back nine, 20 the round.
+// Message 36: the length in yards of hole pArgs[0] from tee set pArgs[1].
 static void GM_vGetTeeYardage(MsgArg* pArgs, MsgArg* pResult) {
     if (pArgs[0].i == IG_HOLE_FRONT_NINE) {
         pResult->i = GM_GetCurrentCourseFront9Yardage(pArgs[1].i);
@@ -991,31 +982,29 @@ static void GM_vGetTeeYardage(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 37: the tee set player pArgs[0] plays from (gSession.nTeeSet).
+// Message 37: the tee set player pArgs[0] plays from.
 static void GM_vGetPlayerTee(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gSession.nTeeSet[pArgs[0].i];
 }
 
-// Message 38: the value of the skin on this hole (GameModeSkins_CurrentHoleValue).
+// Message 38: the money at stake in Skins.
 static void GM_vGetCurrentSkinAmount(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeSkins_CurrentHoleValue();
 }
 
-// Message 39: how many skins are at stake on this hole (GameModeSkins_CurrentHoleNumberSkins).
+// Message 39: how many skins are at stake.
 static void GM_vGetCurrentSkinNum(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GameModeSkins_CurrentHoleNumberSkins();
 }
 
-// Message 40: how much the lie of player pArgs[0]'s ball can vary: the surface's range
-// (impactV_Modifier) times (100 - RECOVERY).
+// Message 40: how far off message 34's answer can be, in percent, as a float: the better the golfer's
+// RECOVERY, the less.
 static void GM_vGetLieModifier(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = gSurfaceTypes[gPlayers[pArgs[0].i].ball.nSurface].impactV_Modifier *
                  (100.0f - PLR_GetStat(&gPlayers[pArgs[0].i], ATTR_RECOVERY, ATTR_TOTAL));
 }
 
-// Message 41: player pArgs[0]'s score, as the mode counts it: in Stableford (18)
-// GM_GetPlayerRoundScore, in the PGA TOUR (23) the entrant's score to par, best ball (19) the
-// team's, else his cumulative score to par.
+// Message 41: player pArgs[0]'s score against par, or the team's in best ball; in Stableford the points.
 static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
     switch (GM_GetModeType()) {
     case GM_Stableford_mode:
@@ -1033,8 +1022,7 @@ static void GM_vGetRelativeScore(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Message 42: player pArgs[0]'s score in round pArgs[1] of the event (the PGA TOUR, mode 23: from
-// the simulation; else Player.roundscore).
+// Message 42: player pArgs[0]'s score in round pArgs[1] of the event.
 static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     switch (GM_GetModeType()) {
     case GM_PgaTour_mode:
@@ -1044,7 +1032,7 @@ static void GM_vGetRoundScore(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gPlayers[pArgs[0].i].roundscore[pArgs[1].i];
 }
 
-// Message 43: the PGA TOUR leaderboard: the name of the golfer on row pArgs[0], into the string
+// Message 43: the name of the golfer on row pArgs[0] of the PGA TOUR leaderboard, into the string
 // pArgs[1].
 static void GM_vLeaderboard_LastName(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
@@ -1060,15 +1048,14 @@ static void GM_vLeaderboard_Position(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, nEntrant);
 }
 
-// Message 45: whether the golfer on leaderboard row pArgs[0] shares his place (GM_PgaTourSim_IsEntrantTied).
+// Message 45: whether the golfer on leaderboard row pArgs[0] shares the place.
 static void GM_vLeaderboard_Tied(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
     pResult->i = GM_PgaTourSim_IsEntrantTied(0, nEntrant);
 }
 
-// Message 46: the score to par of the golfer on leaderboard row pArgs[0]
-// (GM_PgaTourSim_GetRelativeScoreFromEntrantID, its flag set for every entrant but the user).
+// Message 46: the score against par of the golfer on leaderboard row pArgs[0].
 static void GM_vLeaderboard_Score(MsgArg* pArgs, MsgArg* pResult) {
     int nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
@@ -1076,32 +1063,31 @@ static void GM_vLeaderboard_Score(MsgArg* pArgs, MsgArg* pResult) {
             !GM_PgaTourSim_IsEntrantUser(0, nEntrant));
 }
 
-// Message 47: the hole the golfer on leaderboard row pArgs[0] is on.
+// Message 47: how many holes of the round the golfer on leaderboard row pArgs[0] has finished.
 static void GM_vLeaderboard_Hole(MsgArg* pArgs, MsgArg* pResult) {
     s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
 
     pResult->i = GM_PgaTourSim_GetCurrentHoleFromEntrantID(0, nEntrant);
 }
 
-// Message 48: the score of the golfer on leaderboard row pArgs[0] in round pArgs[1].
+// Message 48: the strokes of the golfer on leaderboard row pArgs[0] in round pArgs[1].
 static void GM_vLeaderboard_RoundScore(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(0,
-                                                          GM_PgaTourSim_GetEntrantIDFromScoreRow(0,
-                                                                  pArgs[0].i), pArgs[1].i);
+    s32 nEntrant = GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i);
+
+    pResult->i = GM_PgaTourSim_GetRoundScoreFromEntrantID(0, nEntrant, pArgs[1].i);
 }
 
-// Message 49: the player's place on the PGA TOUR leaderboard (entrant 0).
+// Message 49: the player's place on the leaderboard.
 static void GM_vLeaderboard_PlayerPosition(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_PgaTourSim_GetScoreRankFromEntrantID(0, 0);
 }
 
-// Message 50: whether the player (entrant 0) shares his place on the leaderboard
-// (GM_PgaTourSim_IsEntrantTied).
+// Message 50: whether the player shares that place.
 static void GM_vLeaderboard_PlayerTied(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_PgaTourSim_IsEntrantTied(0, 0);
 }
 
-// Message 51: how many entrants the PGA TOUR leaderboard has; 0 outside the PGA TOUR.
+// Message 51: how many golfers the leaderboard has, 0 outside a PGA TOUR round.
 static void GM_vLeaderboard_Entries(MsgArg* pArgs, MsgArg* pResult) {
     if (GM_Currently_PgaTourMode()) {
         pResult->i = GM_PgaTourSim_GetNumEntrants(0);
@@ -1110,14 +1096,14 @@ static void GM_vLeaderboard_Entries(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Message 52: SpeedGolf_GetHoleScore for player pArgs[0] and hole pArgs[1]; pArgs[2] points to
-// where whether he won points on it goes.
+// Message 52: player pArgs[0]'s speed golf score for hole pArgs[1]: the seconds plus 3 a stroke, or in the
+// game on points the points after it. Whether the hole gained the player points goes into *pArgs[2].
 static void GM_vGetSpeedGolfHoleScore(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = SpeedGolf_GetHoleScore(pArgs[0].i, pArgs[1].i, (s32*)pArgs[2].p);
 }
 
-// Message 53: the name of player pArgs[0]'s save profile into the string pArgs[1], or "User <n>"
-// when none is loaded in his slot.
+// Message 53: the name of player pArgs[0]'s profile, into the string pArgs[1], or "User 1" and so on when
+// none is loaded.
 static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
     int nSlot = gPlayers[pArgs[0].i].PlayerID;
     char szName[32];
@@ -1130,7 +1116,7 @@ static void GM_vGetGolfersUserName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gpSaveData[nSlot].szName);
 }
 
-// Message 54: whether player pArgs[0] is a CPU (1 or 0).
+// Message 54: whether player pArgs[0] is a CPU player.
 static void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
     if (PLR_IsAIPlayer(pArgs[0].i)) {
         pResult->i = 1;
@@ -1139,44 +1125,44 @@ static void GM_vIsGolferCPU(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Message 55: the caddie's putt read for player pArgs[0]'s view (BreakLine_GetCaddyTipInfo): how far past or
-// short, and how far to the side, into the floats pArgs[1] and pArgs[2] point to.
+// Message 55: the caddie's read of player pArgs[0]'s putt, in feet: how far past or short of the cup to aim
+// into *pArgs[1], how far to the side into *pArgs[2]. Both are -999 while there is none and 999 when the
+// caddie gave up.
 static void GM_vGetPuttHelp(MsgArg* pArgs, MsgArg* pResult) {
-    BreakLine_GetCaddyTipInfo(gPlayers[pArgs[0].i].viewControllerID[0], (f32*)pArgs[1].i, (f32*)pArgs[2].i);
+    BreakLine_GetCaddyTipInfo(gPlayers[pArgs[0].i].viewControllerID[0], pArgs[1].p, pArgs[2].p);
 }
 
-// A tournament entrant in a profile.
+// Entrant nEntrant of the tournament in a player's profile.
 static inline PgaEntrantMC* Tour_EntrantMC(PlayerNumber_t nPlayer, int nEntrant) {
     return &gpSaveData[nPlayer].tour.field.aEntrant[nEntrant];
 }
 
-// Message 56: the winnings (PgaEntrantMC.nWinnings, profile 0) of the PGA TOUR entrant on
-// leaderboard row pArgs[0].
+// Message 56: the prize money of the golfer on leaderboard row pArgs[0].
 static void GM_vLeaderboard_Winnings(MsgArg* pArgs, MsgArg* pResult) {
     PlayerNumber_t nPlayer = PLR_1_e;
 
     pResult->i = Tour_EntrantMC(nPlayer, GM_PgaTourSim_GetEntrantIDFromScoreRow(0, pArgs[0].i))->nWinnings;
 }
 
-// Message 57: the winnings of the player (entrant 0) in save profile pArgs[0].
+// Message 57: the player's own prize money, from profile pArgs[0].
 static void GM_vLeaderboard_PlayerWinnings(MsgArg* pArgs, MsgArg* pResult) {
     SaveProfile* pProfile = &gpSaveData[pArgs[0].i];
 
     pResult->i = pProfile->tour.field.aEntrant[0].nWinnings;
 }
 
-// Message 58: in lesson mode, the lesson stops waiting and goes on (Lessons_StopWaiting).
+// Message 58: the lesson goes on without waiting for the coach to finish the line.
 static void GM_vLessonStopWaiting(MsgArg* pArgs, MsgArg* pResult) {
     Lessons_StopWaiting();
 }
 
-// Message 59: call the mode's pfnSetTimer with player pArgs[0] and time pArgs[1] (modes 6, 7, 8 and
-// 13 store it for the hole).
+// Message 59: the HUD's clock for player pArgs[0] stands at pArgs[1] frames: the time the hole took in speed
+// golf, the time left in the timed target game. Other modes don't use it.
 static void GM_vReturnTimer(MsgArg* pArgs, MsgArg* pResult) {
     gpGame->pfnSetTimer(pArgs[0].i, pArgs[1].i);
 }
 
-// Message 60: whether gSession.bDemo is set (1 or 0).
+// Message 60: whether the round is the demo, as message 64.
 static void GM_vQuickScorecard(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.bDemo != 0) {
         pResult->i = 1;
@@ -1185,15 +1171,13 @@ static void GM_vQuickScorecard(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Message 61: controller pArgs[0] is present again: the pulled-controller pause is lifted
-// (GUI_OnControllerPresent) and, in lesson mode, the lesson restarts.
+// Message 61: controller pArgs[0] is plugged in again. A lesson starts over.
 static void GM_vControllerReconnected(MsgArg* pArgs, MsgArg* pResult) {
     GUI_OnControllerPresent(pArgs[0].i);
     Lessons_RestartLesson();
 }
 
-// Message 62: the name of save profile slot pArgs[0] into the string pArgs[1], or "User <n>" when
-// none is loaded there.
+// Message 62: the same as message 53 for profile slot pArgs[0].
 static void GM_vGetSlotUserName(MsgArg* pArgs, MsgArg* pResult) {
     int nSlot = pArgs[0].i;
     char szName[32];
@@ -1206,12 +1190,12 @@ static void GM_vGetSlotUserName(MsgArg* pArgs, MsgArg* pResult) {
     strcpy(((MsgString*)pArgs[1].p)->pStr, gpSaveData[nSlot].szName);
 }
 
-// Message 63: how many holes the round plays (GM_GetNumHolesInRound).
+// Message 63: how many holes the round plays.
 static void GM_vGetNumHolesSelected(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = GM_GetNumHolesInRound();
 }
 
-// Message 64: whether gSession.bDemo is set (1 or 0): the demo is running.
+// Message 64: whether the round is the demo.
 static void GM_vGetDemoMode(MsgArg* pArgs, MsgArg* pResult) {
     if (gSession.bDemo != 0) {
         pResult->i = 1;
@@ -1220,7 +1204,7 @@ static void GM_vGetDemoMode(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Message 65: whether a PlayNow challenge (GameMode5) is being played (1 or 0).
+// Message 65: whether a Play Now challenge is being played.
 static void GM_vIsPlayNowChallenge(MsgArg* pArgs, MsgArg* pResult) {
     if (PlayNow_IsChallengeRunning()) {
         pResult->i = 1;
@@ -1229,22 +1213,23 @@ static void GM_vIsPlayNowChallenge(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Message 66: whether the game mode is speed golf (PlayNow_IsSpeedGolf).
+// Message 66: whether the game is speed golf against the clock.
 static void GM_vIsPlayNowSpeedGolf(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_IsSpeedGolf();
 }
 
-// Message 67: the mark for medal pArgs[0] of the PlayNow challenge (PlayNow_GetMedalMark).
+// Message 67: the mark to reach for medal pArgs[0] of the Play Now challenge, 0 the lowest to 2 the best; -1
+// when it has no such medal.
 static void GM_vGetPlayNowMedalMark(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetMedalMark(pArgs[0].i);
 }
 
-// Message 68: the PlayNow challenge score against its target (PlayNow_GetScoreToTarget).
+// Message 68: how the player stands in the Play Now challenge, as the number shown against its target.
 static void GM_vGetPlayNowScoreToTarget(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = PlayNow_GetScoreToTarget();
 }
 
-// Shows a statistic worth showing on the HUD, if there is one (command 69).
+// Message 69: show a statistic on the HUD, if one is worth showing.
 static void GM_vShowAnalysisTip(MsgArg* pArgs, MsgArg* pResult) {
     int nStat = GUI_ChooseARelevantStatForSPUD();
 
@@ -1253,16 +1238,13 @@ static void GM_vShowAnalysisTip(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Player pArgs[0]'s number for statistic pArgs[1] (GUI_SpecialHudStats_t), as a float (command 70).
+// Message 70: player pArgs[0]'s number for statistic pArgs[1] (a GUI_SpecialHudStats_t), as a float.
 static void GM_vGetTipStat(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = GUI_GetSPUDStat(pArgs[0].i, pArgs[1].i);
 }
 
-// One game option for the in-round menu, picked by pArgs[0] (command 71): 0 vibration
-// (options.bVibration, which Session_SetVibration sets), 1 gimmes, 2 the effects level, 3 the commentary
-// level in the menu's count (levels 0..4 answer 2..6, level 5 answers 1), 4 options.bMenuOnlyOption1, 5
-// OPTION_NO_WINDY_TEE_PRESHOT, 6 OPTION_MENU_ONLY_4, 7 the music level, 8 OPTION_PUTTING_TIP. The
-// on/off options answer 0 or 1; another pArgs[0] leaves *pResult alone.
+// Message 71: a game option for the pause menu, picked by pArgs[0]. The commentary volume comes as the menu's
+// choice: 1 the loudest, 2 off, then 3 to 6 from quiet to loud.
 static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
@@ -1338,11 +1320,8 @@ static void GM_vGetOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// Sets one game option from the in-round menu: pArgs[0] picks it, pArgs[1] is the value (command 72).
-// 0 vibration (Session_SetVibration: on for all four controllers or off), 1 gimmes, 2 the effects level (and
-// the mixer, 0.2 x level), 3 the commentary level from the menu's 1..6 (1 is level 5, 2..6 are levels
-// 0..4; the mixer is set even for another value), 4 options.bMenuOnlyOption1, 5 the music level (stored
-// only: the music volume is not set here). Past 4 the numbering is not GM_vGetOption's.
+// Message 72: set game option pArgs[0] to pArgs[1]. The commentary volume is the menu's choice, as in message
+// 71. From 5 on the options are not numbered as there.
 static void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
     switch (pArgs[0].i) {
     case 0:
@@ -1399,8 +1378,7 @@ static void GM_vSetOption(MsgArg* pArgs, MsgArg* pResult) {
     }
 }
 
-// The player whose turn it is concedes the hole (command 73); the replay flag (gSession.bReplay) is
-// cleared first.
+// Message 73: the player whose turn it is gives up the hole.
 static void GM_vConcede_Hole(MsgArg* pArgs, MsgArg* pResult) {
     gSession.bReplay = 0;
     GM_GolferConcede_Hole(gCurrentPlayer);
