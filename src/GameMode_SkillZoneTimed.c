@@ -527,7 +527,7 @@ void GameModeSkillZoneTimed_TimerOut(void) {
         (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_ELEVATOR ||
         (s8)GOLFERSTATE_GetCurrentState(gCurrentPlayer) == GS_SWING) {
         gPlayers[gCurrentPlayer].ball.nLie = LIE_INCUP_e;
-        gPlayers[gCurrentPlayer].nSGFlags |= PLAYER_SG_TIME_OUT;
+        gPlayers[gCurrentPlayer].uSGFlags |= PLAYER_SG_TIME_OUT;
         GameModeSkillZoneTimed_SetHudClock(0);
         PlayNow_RequestTimer(gCurrentPlayer);
         GOLFERSTATE_Switch(GS_IN_THE_HOLE, gCurrentPlayer);
@@ -588,8 +588,8 @@ static void GameModeSkillZoneTimed_EndGame(void) {
     GUI_ShowToggleFullScreenUI(0);
 }
 
-// Sets the HUD's clock: the time left, in frames, or -1 when the hole restarts. Speed golf sends 3 as its
-// countdown starts, 2 at the go, and 0 when a player is done.
+// Sets the HUD's clock: the time left, in frames, or -1 when the hole restarts. Speed golf sends a
+// SPEED_GOLF_CLOCK_* instead.
 void GameModeSkillZoneTimed_SetHudClock(s32 nTime) {
     GameMsg_SendInt(GAMEMSG_TIMER, nTime);
 }
