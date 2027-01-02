@@ -148,8 +148,7 @@ static void char_StrippedFn(void) {
     sinf(3.0f);
 }
 
-// Clears the character's SKA tags (its animation events, Character.aTags): none set, each at time
-// 2^30 (never).
+// Clears the character's tags (Character.aTags): none set, each at time 2^30 (never).
 static void Character_ResetSKATags(Character* pChar) {
     s32 i;
 
@@ -159,9 +158,9 @@ static void Character_ResetSKATags(Character* pChar) {
     }
 }
 
-// Sets the character's SKA tags (animation events) for clip pBlend started at time fStart: all
-// reset, then each of the clip's events set at fStart plus its time in the clip. Tags 5..14 are
-// only taken when their time is past 0.
+// Sets the character's tags for clip pBlend started at time fStart: all reset, then each of the
+// clip's tags set at fStart plus its time in the clip. Tags 5..14 are only taken when their time is
+// past 0.
 void Character_InitSKATags(Character* pChar, TSkeletonAnimation* pBlend, f32 fStart) {
     u32 uId;
     int i;
@@ -1008,7 +1007,7 @@ void Character_SetOrientationVec(Character* pChar, f32* pDir, f32 fAngle) {
 }
 
 // Allocates a character (static memory) and sets it up: its four data buffers, both blend trees and
-// animation players, its SKA tags reset, and every field that starts at a value.
+// animation players, its tags reset, and every field that starts at a value.
 static Character* Character_Create(void) {
     Character* pChar;
     TSKABlendData* pNode;
@@ -2133,11 +2132,11 @@ void Character_UpdateAll(f32 fTime) {
     }
 }
 
-// Hangs the club from the hand or from the root, as the clip says. With clip flag 0x10 the club
-// bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone); otherwise it is
-// parented to the root (bit 0x4000 of uCharFlags) and its rotation and offset from the root are
-// kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and mirrored in z).
-// Returns 1 when the attachment changed, 0 when it already was that way.
+// Hangs the club from the hand or from the root, as the clip says. With SKA_CLUB_IN_HAND the club
+// bone (nGripBone, SKEL_BONE_IGDRIVER) goes back to its parent, the right wrist (nWristBone);
+// otherwise it is parented to the root (bit 0x4000 of uCharFlags) and its rotation and offset from
+// the root are kept in qGripFromRoot and vGripFromRoot (for a left-hander turned half round and
+// mirrored in z). Returns 1 when the attachment changed, 0 when it already was that way.
 int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) {
     CharModel* pModel;
     f32 qRoot[4];
@@ -2176,8 +2175,8 @@ int Character_UpdateClubAttachment(Character* pChar, TSkeletonAnimation* pClip) 
 
 // Plays pClip on the character (nothing for NULL); a golfer's club first follows the clip
 // (Character_UpdateClubAttachment). With bNoBlend the blend tree and the animation player start
-// over; otherwise the clip is blended in over its first fDuration seconds from the current time plus
-// fTime. Its SKA tags then start at the blend's start, and the clip's pMtaLib animation plays too
+// over; otherwise the clip is blended in over its first fDuration seconds from the current time
+// plus fTime. Its tags then start at the blend's start, and the clip's pMtaLib animation plays too
 // (CharacterState_PlayClipMorphs).
 void Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime) {
     TSKABlendInfo info;
@@ -2604,7 +2603,7 @@ static void Character_SetupForShot(Character* pChar) {
             if (bClipTime) {
                 SKA_Update(pChar, pClip, &pSkel->pose, NULL, pClip->pTags[2].fTime);
             } else {
-                SKA_Update(pChar, pClip, &pSkel->pose, 0, 0.0f);
+                SKA_Update(pChar, pClip, &pSkel->pose, NULL, 0.0f);
             }
         }
         Character_UpdateClubAttachment(pChar, pSkel->pClip);
@@ -2957,9 +2956,9 @@ void Character_Sleep(Character* pChar) {
 
 // Resets the character's animation blending: each of its two blend trees (blend, morphBlend) is
 // given back and rebuilt as one empty node mixing its children with SKABlender_BlendLinear at
-// weight 0.5 (pose format 0 for the first, 1 for the second), both animation players are set back
-// to animation 0 at time 0, and the animation state (nMorphTargetState, nMorphCurState,
-// nTargetState, nCurState, uSKAFlags, uMorphFlags) is cleared.
+// weight 0.5 (SKABLENDFORMAT_SKELETON for the first, SKABLENDFORMAT_MORPHS for the second), both
+// animation players are set back to animation 0 at time 0, and the animation state
+// (nMorphTargetState, nMorphCurState, nTargetState, nCurState, uSKAFlags, uMorphFlags) is cleared.
 static void Character_ResetBlenders(Character* pChar) {
     TSKABlendData* pNode;
 
@@ -3568,13 +3567,13 @@ CamLens* Camera_GetCurrentLens(void) {
     return RC_spGetRenderCtxCamera(*gppCurrentRenderCtx);
 }
 
-// The time into the clip of its SKA tag (timed event) uEvent, 0 when the clip has none. Tag 2 is
-// the ball-hit time the swing measures.
-f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 uEvent) {
+// The time into the clip of the given tag, 0 when the clip has none. Tag 2 is the ball-hit time the
+// swing measures.
+f32 SKA_GetTagTime(TSkeletonAnimation* pBlend, u64 tag) {
     int i;
 
     for (i = 0; i < pBlend->nTags; i++) {
-        if (pBlend->pTags[i].uId == uEvent) {
+        if (pBlend->pTags[i].uId == tag) {
             return pBlend->pTags[i].fTime;
         }
     }

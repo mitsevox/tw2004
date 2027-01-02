@@ -1097,9 +1097,9 @@ int DynObj_GetGolfBallLogoIndex(const char* szName) {
     return -1;
 }
 
-// Whether the character's animation has tag uEvent set.
-int Character_IsTagSet(Character* pChar, u64 uEvent) {
-    return pChar->aTags[uEvent].bSet;
+// Whether the character's animation has the given tag set.
+int Character_IsTagSet(Character* pChar, u64 tag) {
+    return pChar->aTags[tag].bSet;
 }
 
 // Sets the level of detail the object is drawn with.

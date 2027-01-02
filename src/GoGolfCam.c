@@ -24,7 +24,7 @@
 static void     GolfCam_Vec3Add(f32* pA, f32* pB, f32* pOut);
 static void     GolfCam_Vec3Sub(f32* pA, f32* pB, f32* pOut);
 static void     GolfCam_Vec3Negate(f32* pA, f32* pOut);
-static f32      GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent);
+static f32      GolfCam_GetBlendTagTime(Character* pChar, u64 tag);
 static void     GolfCamera_ChooseReactionCam(View* pView, int nPlayer, int a);
 static void     GolfCamera_ComputeSteepSlopeCamVectors(View* pView, int nPlayer);
 static void     GolfCamera_CreateReplayCamera(View* pView, f32* pCam, f32* pSub, int nPlayer);
@@ -1779,7 +1779,7 @@ void GolfCamera_TurnOffComicCam(View* pView, int nPlayer) {
 
 // Camera 21, the heartbeat camera: a cut to a random shot of kind 0x2E (13 without one) other than
 // the current one, unless it would hide the golfer; a fade in, and super slow motion slowed so the
-// swing up to event 2 lasts the tuning's beats.
+// swing up to tag 2 lasts the tuning's beats.
 void GolfCamera_InitHeartBeatCamera(View* pView, int nPlayer) {
     f32* pCam = CameraController_GetCameraOrigin(pView);
     f32* pSub = CameraController_GetCameraLookPoint(pView);
@@ -1881,7 +1881,7 @@ void GolfCamera_InitShutterCamera(View* pView, int nPlayer) {
 
 // Camera 22, the shutter camera: around script.fModeProgress 0 the shutter (black overlays,
 // PostFx_SetFocus and PostFx_SetFade, on view 0) closes and reopens over 0.15 s either side; the script
-// steps one fixed frame (FRAME_TIME). At a third and at two thirds of the swing up to event 2 the
+// steps one fixed frame (FRAME_TIME). At a third and at two thirds of the swing up to tag 2 the
 // shutter fires (script.fModeProgress back to -0.15), and when it reaches 0 the camera cuts to a
 // random shot of kind 0x3E + script.nModeStep other than the current one.
 void GolfCamera_ProcessShutterCamera(View* pView, int nPlayer) {
@@ -4261,12 +4261,12 @@ static asm void GolfCam_Vec3Negate(register f32* pA, register f32* pOut) {
     blr
 }
 
-// An animation event's time in the character's blend tree (0 without a character).
-static f32 GolfCam_GetBlendTagTime(Character* pChar, u64 uEvent) {
+// A tag's time in the character's blend tree (0 without a character).
+static f32 GolfCam_GetBlendTagTime(Character* pChar, u64 tag) {
     if (pChar == NULL) {
         return 0.0f;
     }
-    return SKABlender_GetTagTime(&pChar->blend, uEvent);
+    return SKABlender_GetTagTime(&pChar->blend, tag);
 }
 
 // Whether a GameBreaker is on and it is a predicted one (GB_PREDICTED). The ball-flight camera asks.

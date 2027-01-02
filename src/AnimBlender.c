@@ -173,9 +173,9 @@ void SKABlendData_Shutdown(TSKABlendData** ppNode, u8 bFreeAnims) {
 }
 
 // Adds pNew to the blender *ppNode, to play as pInfo says, or without a pInfo from when the tree ends. A
-// blender has room for two children: when it has both, they move into a new blender (with pfnBlend and
-// bFreeASAP), which becomes its first child, and pNew its second. pChar, when given, is who a new channel's
-// pose starts out as.
+// blender has room for two children: when it has both, they move into a new blender that is a copy of
+// *ppNode, blend function and bFreeASAP too; the copy becomes its first child and pNew its second. pChar,
+// when given, is who a new channel's pose starts out as.
 void SKABlender_AddBlenderData(Character* pChar, TSKABlendData* pNew, TSKABlendData** ppNode,
                                TSKABlendInfo* pInfo, SKABlendFn pfnBlend, int bFreeASAP) {
     s32 iFreeNode = 0;
@@ -328,7 +328,7 @@ void SKABlender_Update(Character* pChar, TSKABlendData* pNode, CharModel* pModel
     TSkeletonState* pPose;
     TSKABlendData* pChild;
     int bPlaying;
-    f32 fLocalTime;
+    f32 localTime;
 
     if (pNode == NULL) return;
     pNode->fStart = SKABlender_GetStartTime(pNode);
@@ -373,25 +373,25 @@ void SKABlender_Update(Character* pChar, TSKABlendData* pNode, CharModel* pModel
                 SKABlender_Update(pChar, pChild, pModel, fTime);
             } else {
                 bPlaying = 1;
-                fLocalTime = fTime - pChild->fStart;
-                fLocalTime = fLocalTime * ((pChild->u.channel.fTo - pChild->u.channel.fFrom) /
-                                           (pChild->fEnd - pChild->fStart)) +
-                             pChild->u.channel.fFrom;
-                if (fLocalTime >= pChild->u.channel.fTo) {
-                    fLocalTime = pChild->u.channel.fTo;
+                localTime = fTime - pChild->fStart;
+                localTime = localTime * ((pChild->u.channel.fTo - pChild->u.channel.fFrom) /
+                                         (pChild->fEnd - pChild->fStart)) +
+                            pChild->u.channel.fFrom;
+                if (localTime >= pChild->u.channel.fTo) {
+                    localTime = pChild->u.channel.fTo;
                     bPlaying = 0;
-                } else if (fLocalTime < pChild->u.channel.fFrom) {
-                    fLocalTime = pChild->u.channel.fFrom;
+                } else if (localTime < pChild->u.channel.fFrom) {
+                    localTime = pChild->u.channel.fFrom;
                 }
-                ((TSKAChannel*)pChild)->fUnreadLocalTime = fLocalTime;
+                ((TSKAChannel*)pChild)->fUnreadLocalTime = localTime;
                 if (pChild->nFormat == SKABLENDFORMAT_SKELETON) {
                     // past its end a clip keeps its last pose
                     if (bPlaying) {
-                        SKA_Update(pChar, pChild->u.channel.pAnim, pChild->pPose, NULL, fLocalTime);
+                        SKA_Update(pChar, pChild->u.channel.pAnim, pChild->pPose, NULL, localTime);
                     }
                 } else if (pChild->nFormat == SKABLENDFORMAT_MORPHS) {
                     MtaLib_ApplyToPose(pChar, pChild->u.channel.pAnim, (SkelPose1*)pChild->pPose,
-                                       fLocalTime);
+                                       localTime);
                 }
             }
         }
@@ -423,7 +423,7 @@ static int SKABlender_GetCurrentChannel(TSKABlendData* pNode, f32 fTime) {
 
 // When the first of a blender's children starts, 0 without any.
 static f32 SKABlender_GetStartTime(TSKABlendData* pNode) {
-    f32 fStartTime = 1073741824.0f;
+    f32 startTime = 1073741824.0f;
     int bFound = 0;
     TSKABlendData* pChild;
     int i;
@@ -433,35 +433,35 @@ static f32 SKABlender_GetStartTime(TSKABlendData* pNode) {
             pChild = pNode->u.blender.apChild[i];
             if (pChild != NULL) {
                 bFound = 1;
-                if (pChild->fStart < fStartTime) {
-                    fStartTime = pChild->fStart;
+                if (pChild->fStart < startTime) {
+                    startTime = pChild->fStart;
                 }
             }
         }
     }
     if (!bFound) return 0.0f;
-    return fStartTime;
+    return startTime;
 }
 
 // When the last of a blender's children ends, 0 without any.
 f32 SKABlender_GetEndTime(TSKABlendData* pNode) {
-    f32 fEndTime = 0.0f;
+    f32 endTime = 0.0f;
     TSKABlendData* pChild;
     int i;
 
-    if (pNode == NULL) return fEndTime;
+    if (pNode == NULL) return endTime;
     for (i = 0; i < SKABLENDER_NUM_CHILDREN; i++) {
         pChild = pNode->u.blender.apChild[i];
-        if (pChild != NULL && pChild->fEnd > fEndTime) {
-            fEndTime = pChild->fEnd;
+        if (pChild != NULL && pChild->fEnd > endTime) {
+            endTime = pChild->fEnd;
         }
     }
-    return fEndTime;
+    return endTime;
 }
 
 // How much of the blend at fTime is pChild0, 0..1; the rest is pChild1. The blend goes evenly from the one
 // that starts first to the other, over the time they both play, or with bBetween over the gap between them.
-// When one plays within the other, the blend goes to it and back.
+// When one plays within the other, pChild0's share goes from 1 down to 0 and back, whichever is within.
 static f32 SKABlender_CalcBlendWeight(TSKABlendData* pChild0, TSKABlendData* pChild1, u8 bBetween,
                                       f32 fTime) {
     f32 fStart;
@@ -555,9 +555,9 @@ void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime) 
     }
 }
 
-// The time of tag uTag in the first clip under pNode that has it, 0 when none has. It is the time in the
-// clip, not on the player's clock.
-f32 SKABlender_GetTagTime(TSKABlendData* pNode, u64 uTag) {
+// The time of the given tag in the first clip under pNode that has it, 0 when none has. It is the
+// time in the clip, not on the player's clock.
+f32 SKABlender_GetTagTime(TSKABlendData* pNode, u64 tag) {
     f32 time = 0.0f;
     int i = 0;
     TSKABlendData* pChild;
@@ -567,9 +567,9 @@ f32 SKABlender_GetTagTime(TSKABlendData* pNode, u64 uTag) {
         pChild = pNode->u.blender.apChild[i];
         if (pChild != NULL) {
             if (pChild->nType == SKABLENDTYPE_BLENDER) {
-                time = SKABlender_GetTagTime(pChild, uTag);
+                time = SKABlender_GetTagTime(pChild, tag);
             } else if (pChild->nType == SKABLENDTYPE_CHANNEL && pChild->nFormat == SKABLENDFORMAT_SKELETON) {
-                time = SKA_GetTagTime(pChild->u.channel.pAnim, uTag);
+                time = SKA_GetTagTime(pChild->u.channel.pAnim, tag);
             }
         }
         i++;
@@ -724,9 +724,10 @@ static f32 SKATime_MapTime(f32 srcT, f32 currT, f32 startT, f32 endT) {
     return srcT;
 }
 
-// Makes the tree pNode end at fTime, so that an animation added from then on follows straight away: what
-// plays later than that is cut short, and given back once it has ended. When nothing in the tree is playing
-// now, it is emptied instead and its player pTime set back to 0.
+// Makes the tree pNode end at fTime, so that an animation added from then on follows straight away: its
+// children that end later are cut short, and all are given back once they have ended. A child that is a
+// blender does not stay cut: SKABlender_Update takes its end from its own children again. When nothing in
+// the tree is playing now, it is emptied instead and its player pTime set back to 0.
 void SKABlender_ClampT1(TSKABlendData* pNode, TSKATime* pTime, f32 fTime) {
     s32 nFormat;
     SKABlendFn pfnBlend;

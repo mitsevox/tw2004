@@ -2070,15 +2070,15 @@ static u8 fn_80062B90(void) {
     return 0;
 }
 
-// Clear an animation event's bSet flag.
-int fn_80062B98(Character* pChar, u64 uEvent) {
-    pChar->aTags[(int)uEvent].bSet = 0;
+// Clear the bSet flag of a tag.
+int fn_80062B98(Character* pChar, u64 tag) {
+    pChar->aTags[(int)tag].bSet = 0;
     return 0;
 }
 
-// An animation event has been reached: it is set and the animation time is past it.
-int fn_80062BB0(Character* pChar, u64 uEvent) {
-    if (pChar->aTags[(int)uEvent].bSet != 0 && pChar->anim.fTime >= pChar->aTags[(int)uEvent].fTime) {
+// A tag has been reached: it is set and the animation time is past it.
+int fn_80062BB0(Character* pChar, u64 tag) {
+    if (pChar->aTags[(int)tag].bSet != 0 && pChar->anim.fTime >= pChar->aTags[(int)tag].fTime) {
         return 1;
     }
     return 0;

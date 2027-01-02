@@ -407,9 +407,9 @@ static void SKN_GetCharPosition(Character* pChar, f32* pOut) {
     }
 }
 
-// Blends two format 1 poses' morph weights into pOut, fWeight of the way from pA to pB (an
-// animation blend node): in each of the three blocks, each of the 20 morphs set in either pose is
-// blended and set in pOut (one set in only one pose blends with the other's value as it stands);
+// Blends two SKABLENDFORMAT_MORPHS poses' morph weights into pOut, fWeight of the way from pA to pB
+// (an animation blend node): in each of the three blocks, each of the 20 morphs set in either pose
+// is blended and set in pOut (one set in only one pose blends with the other's value as it stands);
 // then both inputs' bits are cleared.
 void SKN_BlendMorphWeights(SkelPose1* pA, SkelPose1* pB, SkelPose1* pOut, f32 fWeight) {
     u32 aBits[4];   // only 20 bits are used; the size is not known

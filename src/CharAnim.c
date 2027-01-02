@@ -192,7 +192,7 @@ void CharacterState_AddSKABlendData(Character* pChar, u8 bReset, int nGroup, SKA
     pNew = NULL;
     pChar->uCharFlags &= ~CHARACTER_STANCE_ON_SLOPE;
     pChar->nGroup = nGroup;
-    pChar->anim.uFlags &= SKATIME_EASE_IN | SKATIME_EASE_OUT | 0x800;
+    pChar->anim.uFlags &= SKATIME_EASE_IN | SKATIME_EASE_OUT | SKATIME_UNUSED_800;
     if (ANIMTIME_SWING_TOP == fFrom && pChar->pBlend != NULL) {
         pClip = pChar->pBlend;
     } else {

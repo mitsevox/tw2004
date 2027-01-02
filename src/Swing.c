@@ -1831,10 +1831,10 @@ int SW_fGetSpinMagnitude(int nPlayer) {
     return gPlayers[nPlayer].swing.nSpinBoost;
 }
 
-// The time a SKA tag (a timed event of the character's clip, by id: aTags[uEvent].fTime) comes.
+// The time a tag of the character's clip comes, by its id.
 // Read by the swing, the cameras and the golfer states.
-f32 Character_GetTagTime(Character* pChar, u64 uEvent) {
-    return pChar->aTags[(int)uEvent].fTime;
+f32 Character_GetTagTime(Character* pChar, u64 tag) {
+    return pChar->aTags[(int)tag].fTime;
 }
 
 // Sets Character.fUnread1 (nothing without a character). Its only caller, the backswing

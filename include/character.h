@@ -377,7 +377,7 @@ typedef struct TSkeletonAnimation {
     f32    fSwingArcFraction;   // 0xCC  how far along its swing profile's arc the last SKA_Update was,
                                 //       0..1 (a clip with a profile only)
     struct ClipTrack* pTracks;  // 0xD0
-    struct TSKATag* pTags;      // 0xD4  its timed events
+    struct TSKATag* pTags;      // 0xD4  its tags
     struct TSwingProfile* pSwingProfile; // 0xD8  a swing's, NULL in other clips
     u8*    p16BitFrames;        // 0xDC  } the frame streams (ARAM addresses with SKA_IN_ARAM, as are
     u16*   pBaseAngles;         // 0xE0  }   pRanges and pKeys); pBaseAngles: what the 8-bit angles are
@@ -525,7 +525,7 @@ void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeigh
 void SKABlender_Update(struct Character* pChar, TSKABlendData* pNode, CharModel* pModel, f32 fTime);
 f32  SKABlender_GetEndTime(TSKABlendData* pNode);
 void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime);
-f32  SKABlender_GetTagTime(TSKABlendData* pNode, u64 uTag);         // a tag's time in its clip, 0 none
+f32  SKABlender_GetTagTime(TSKABlendData* pNode, u64 tag);         // a tag's time in its clip, 0 none
 void SKABlender_ClampT1(TSKABlendData* pNode, struct TSKATime* pTime, f32 fTime);   // ends a tree early
 u8   SKABlender_IsNotSingleSKA(TSKABlendData* pNode);               // it does not play exactly one animation
 u8   SKABlender_HasClip(TSKABlendData* pNode, void* pClip);         // it plays this clip
@@ -600,6 +600,7 @@ LAYOUT_ASSERT(AnimPlayerEntry, 0x18);
 #define SKATIME_REWIND    0x100     // unused: after the last play, go back to time 0
 #define SKATIME_UNREAD_200  0x200   // the clip picked is a fallback for the group, style or club; not read
 #define SKATIME_UNREAD_400  0x400   // or for the key; not read (both set by Char_SetClip)
+#define SKATIME_UNUSED_800  0x800   // unused: nothing tests it, but it is kept when a clip starts
 #define SKATIME_WRAPPED   0x1000    // the last update started over from the other end
 
 // An animation player: the clock a blend tree plays by, which runs from the tree's start to its end.
@@ -810,7 +811,7 @@ typedef struct Character {
     TSKABlendData blend;        // 0x40C  the root of its blend tree
     s32   nGroup;               // 0x438  the clip group CharacterState_AddSKABlendData last added
     TExpandedFrame aExpandedFrames[CHARACTER_NUM_EXPANDED_FRAMES];  // 0x43C
-    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's timed events, by id
+    struct { u32 bSet; f32 fTime; u8 unk8[8]; } aTags[18];    // 0x4AC  the clip's tags, by id
                                 //         (whether set, and the time it comes)
     s32   nClampTag;            // 0x5CC  SKA_Update holds the clip at this tag's time once (the
                                 //        swing sets 2, the ball hit), then sets it to -1
@@ -1031,7 +1032,7 @@ int   Character_GetShadowClipResult(Character* pChar);    // nShadowClipResult
 int   Character_GetClipResult(Character* pChar);
 int   CharModel_GetBoneIndex(CharModel* pModel, int nBone);    // a bone's index
 int   CharModel_GetBoneIndexMapped(CharModel* pModel, int nBone);
-f32   SKA_GetTagTime(struct TSkeletonAnimation* pClip, u64 uEvent); // an event's time (by its 64-bit id)
+f32   SKA_GetTagTime(struct TSkeletonAnimation* pClip, u64 tag); // a tag's time (by its 64-bit id), 0 none
 // Plays a clip on the character: blended in from the current one, or (bNoBlend) from scratch.
 void  Character_PlayClip(Character* pChar, TSkeletonAnimation* pClip, int bNoBlend, f32 fTime);
 void  Quat_Copy(f32* pSrc, f32* pDst);            // copy a quaternion
@@ -1068,7 +1069,7 @@ void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonS
 void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
-int   Character_IsTagSet(Character* pChar, u64 uEvent);    // the character's animation has event uEvent
+int   Character_IsTagSet(Character* pChar, u64 tag);    // the character's animation has this tag
 // CharAnim.c: bFidgeting is not 1 (both callers mask the result).
 u8    CharacterState_IsNotFidgeting(Character* pChar);
 // CharAnim.c: the golfer's animation states.
@@ -1308,9 +1309,9 @@ AnimLib*  AnimLib_Load(u8* pData, ClipBank* pBank);
 void      ClipBank_Restore(int nSlot);
 
 // Swing.c
-f32   Character_GetTagTime(Character* pChar, u64 uEvent);    // the time of an animation event
-int   fn_80062B98(Character* pChar, u64 uEvent);
-int   fn_80062BB0(Character* pChar, u64 uEvent);   // event uEvent is set and its time has come
+f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag of its animation
+int   fn_80062B98(Character* pChar, u64 tag);
+int   fn_80062BB0(Character* pChar, u64 tag);   // the tag is set and its time has come
 int   fn_80062C10(Character* pChar);    // uFlags & 4
 int   fn_80062C1C(Character* pChar);    // uFlags & 1
 f32   fn_80062C28(Character* pChar);    // how far the animation still has to run

@@ -406,7 +406,7 @@ static void ComicCam_Init9ScreenRapidMode(void) {
     Gaud_UpdtSpecialShot(0, (int)(gpComicCam->aPanel[0].fLeft * 3.0f));
 }
 
-// Is the comic camera finished? Layout 1: once the golfer is half a second past animation event 2
+// Is the comic camera finished? Layout 1: once the golfer is half a second past tag 2
 // and the current panel fills the screen; layout 0: once the last panel has run its course (bDone).
 static u8 ComicCam_IsComicCamOver(VM_SViewport* pRect, int nPlayer) {
     switch (gpComicCam->nKind) {

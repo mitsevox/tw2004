@@ -146,7 +146,7 @@ void SKA_Update(Character* pChar, TSkeletonAnimation* pSKA, TSkeletonState* pPos
     for (i = 0; i < 2; i++) {
         if (aSlot[i] < 0) {
             aSlot[i] = aFree[0];
-            for (j = 0; j < 1; j++) {
+            for (j = 0; j < sizeof(aFree) / sizeof(aFree[0]) - 1; j++) {
                 aFree[j] = aFree[j + 1];
             }
             pChar->aExpandedFrames[aSlot[i]].nFrame = aFrame[i];
