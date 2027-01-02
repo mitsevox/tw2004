@@ -6,6 +6,7 @@
 #include "terrain.h"
 #include "psmgr.h"
 #include "camera.h"
+#include "core/audtrack.h"
 #include "core/gameaudio.h"
 #include "game/modes/challenge.h"
 
@@ -77,7 +78,7 @@ static void Kernel_DownloadActors(TStreamData* pData) {
         PlayNow_LoadBallSpot(pData);
         return;
     case DYNOBJ_TYPE_SOUND:
-        Gaud_ActorDownloadCallback(pData, 1);
+        Gaud_ActorDownloadCallback(pData, AUD_POSTYPE_EVERY_FRAME);
         Circular_MemFreeFunc(pData);
         return;
     }
