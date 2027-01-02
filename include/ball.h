@@ -413,7 +413,7 @@ enum {
 void Physics_SetSimulating(u8 bOn);             // the balls moved from now on are rehearsals, or not
 void Physics_SetSimFullCup(u8 bOn);             // rehearsals feel the cup as a real ball does, or not
 f32  Physics_EstimatePuttPower(f32 targetDistance);             // the power for a putt of so many yards
-f32  Physics_EstimateShotDistance100(int whichShot, int whichClub);     // a club's carry at full power
+f32  Physics_EstimateShotDistance100(int whichShot, int whichClub);     // yards at full power, roll included
 f32  Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub);
 f32  Physics_GetLiePowerPercentage(Ball* pBall);    // the share of a shot's speed the lie leaves
 void Physics_ThrowBall(Ball* pBall, f32* pDir, f32 fSpeed, f32* pFrom);

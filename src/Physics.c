@@ -134,8 +134,8 @@ const f32 gPuttDistanceScale[TURF_NUM_SETTINGS] = {
     0.606f, 0.65f, 1.0f, 1.3f, 1.82f
 };
 
-// How far each club but the putter carries, in yards, at power 0.1, 0.2 ... 1.1: one table per shot kind
-// (Physics_GetShotTableAndSurfaceID).
+// How far each club but the putter sends the ball, bounce and roll included, in yards, at power 0.1, 0.2
+// ... 1.1: one table per shot kind (Physics_GetShotTableAndSurfaceID).
 const f32 gDriveDistances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
     {15.1f, 46.1f, 78.9f, 112.2f, 147.3f, 184.1f, 220.9f, 254.3f, 283.7f, 309.7f, 333.5f},  // driver 1
     {14.8f, 45.6f, 78.7f, 112.7f, 148.6f, 186.0f, 221.8f, 254.6f, 282.7f, 307.8f, 331.4f},  // driver 2
@@ -334,8 +334,9 @@ const f32 gUnused2Distances[CLUB_PUTTER_e][SHOT_NUM_POWERS] = {
 };
 
 // How fast each course setting makes the ground. The turf's wetness (gTurfSetting) counts on the green,
-// the fringe and the fairway; the others each on their own surface class. Most formulas use 2 - the
-// scale, so that faster ground has less friction.
+// the fringe and the fairway; the others each on their own surface class, and the green speed also on the
+// backspin and side spin the player puts in, at the first bounce on any solid surface
+// (Physics_ProcessCollision). Most formulas use 2 - the scale, so that faster ground has less friction.
 const f32 gTurfSpeedScale[TURF_NUM_SETTINGS] = {
     0.6f, 0.8f, 1.0f, 1.2f, 1.4f
 };
@@ -468,8 +469,8 @@ static void Physics_OutOfBounds(Ball* pBall, u8 sendEvent) {
     }
 }
 
-// On while a ball is moved as a rehearsal or a look-ahead: its events carry 0, not 1 (the real ball), its
-// lie and bounces are not random, and it gets no cup pull unless Physics_SetSimFullCup is on.
+// On while a ball is moved as a rehearsal or a look-ahead: a player's ball then fires its events with 0, not
+// 1, the lie and the bounces are not random, and there is no cup pull unless Physics_SetSimFullCup is on.
 void Physics_SetSimulating(u8 bOn) {
     gbSimulating = bOn;
 }
@@ -560,7 +561,8 @@ static u8 Physics_GetShotTableAndSurfaceID(int whichShot, int whichClub, u8 getB
     return 1;
 }
 
-// How far a club carries at full power with a shot kind, in yards; 1 for a putt or the putter.
+// How far a club sends the ball at full power with a shot kind, bounce and roll included, in yards; 1 for a
+// putt or the putter.
 f32 Physics_EstimateShotDistance100(int whichShot, int whichClub) {
     const f32* shotEstimateTable;
     if (Physics_GetShotTableAndSurfaceID(whichShot, whichClub, 0, &shotEstimateTable, NULL)) {
@@ -569,10 +571,10 @@ f32 Physics_EstimateShotDistance100(int whichShot, int whichClub) {
     return 1.0f;
 }
 
-// The power for a shot to carry targetDistance yards: the distance table's, interpolated, plus what the
-// surface under the ball takes from the speed beyond what the table's own surface does (the fairway
-// counts where there is no ground). 1.1 for a distance beyond the table, 1 for a putt or the putter, 0
-// without a ball.
+// The power for a shot to go targetDistance yards, roll included: the distance table's, interpolated, plus
+// what the surface under the ball takes from the speed beyond what the table's own surface does (the
+// fairway counts where there is no ground). 1.1 for a distance beyond the table, 1 for a putt or the
+// putter, 0 without a ball.
 f32 Physics_EstimateShotPower(f32 targetDistance, Ball* pBall, int whichShot, int whichClub) {
     s32          surfaceID;
     const TGD_MaterialInfo* pSurfaceInfo;
