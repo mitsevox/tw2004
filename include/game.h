@@ -167,7 +167,7 @@ void GUI_ShowReplayLogo(u8 show);
 void GUI_HidePostShotUI(int PlayerID);
 void GameMsg_Send2Ints(int nMsg, int nValue1, int nValue2);
 void GameMsg_SendInt(int nMsg, int nValue);
-void fn_80062B84(int a);
+void STATEFUNC_NotifySkipOrQuit_Empty(int a);
 
 // The hole's weather (weather.c): a flag for each kind (0x8 is not used).
 #define WEATHER_CLEAR  0x1

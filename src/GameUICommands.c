@@ -654,7 +654,7 @@ static void GM_vExitGame(MsgArg* pArgs, MsgArg* pResult) {
         GM_PgaTourSim_SetUserQuit(0, 1);
     }
     if (OnlineGolf_bIsOnlineGame()) {
-        fn_80062B84(6);
+        STATEFUNC_NotifySkipOrQuit_Empty(6);
         OnlineGolf_OnEndOfGame(0, 1);
     }
 }
@@ -815,11 +815,12 @@ static void GM_vIsPostShotCameraDone(MsgArg* pArgs, MsgArg* pResult) {
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
     camTrackingPlayer = GolfCamera_IsCameraTrackingPlayer(
             ViewController_GetCameraControl(gPlayers[pArgs[0].i].viewControllerID[0]));
-    animPaused = fn_80062C1C(gPlayers[pArgs[0].i].pCharacterAnim);
+    animPaused = Character_IsAnimationPaused(gPlayers[pArgs[0].i].pCharacterAnim);
     isNotReactionAnimation = gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REACTION &&
                        gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_TAP_IN &&
                        gPlayers[pArgs[0].i].pCharacterAnim->nCurState != CHARANIM_REMOVE_BALL;
-    animAlmostDone = fn_80062C28(gPlayers[pArgs[0].i].pCharacterAnim) < gpCamTuning->fFadeTime;
+    animAlmostDone = Character_GetAnimationTimeLeft(gPlayers[pArgs[0].i].pCharacterAnim)
+                     < gpCamTuning->fFadeTime;
     if ((postShotCamDone && (!camTrackingPlayer || animPaused || animAlmostDone)) || isNotReactionAnimation) {
         pResult->i = 1;
         return;

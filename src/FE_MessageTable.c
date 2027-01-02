@@ -4765,7 +4765,7 @@ static void GM_vSetMenuScriptFlag(MsgArg* pArgs, MsgArg* pResult) {
 
 // FE message 335: whether the memory card in port pArgs[0] has had an I/O error.
 void GM_vMCHadIOError(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_8009F728(pArgs[0].i);
+    pResult->i = MC_GetCardIOError(pArgs[0].i);
 }
 
 // FE message 336: always answers 0.

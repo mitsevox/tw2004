@@ -1384,8 +1384,8 @@ f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag o
 int   Character_ResetTag(Character* pChar, u64 tag);
 int   Character_CheckTag(Character* pChar, u64 tag); // the tag is set and its time has come
 int   fn_80062C10(Character* pChar);    // uFlags & 4
-int   fn_80062C1C(Character* pChar);    // uFlags & 1
-f32   fn_80062C28(Character* pChar);    // how far the animation still has to run
+int   Character_IsAnimationPaused(Character* pChar); // held where it is (SKATIME_HELD)
+f32   Character_GetAnimationTimeLeft(Character* pChar); // how far the animation still has to run
 
 // ---- mtalib.c --------------------------------------------------------------------------------
 

@@ -1447,7 +1447,8 @@ void GolfCamera_ProcessPreShotCamera(View* pView, int nPlayer) {
                 pView->script.nFade = CAMFADE_IN;
             }
         }
-        if (pView->script.nModeStep < 1 && fn_80062C28(gPlayers[nPlayer].pCharacterAnim) < 1.0f) {
+        if (pView->script.nModeStep < 1 && Character_GetAnimationTimeLeft(gPlayers[nPlayer].pCharacterAnim)
+            < 1.0f) {
             bStart = 0;
         }
         pView->script.nHandledEvent = pView->script.nRequestedEvent;
@@ -2187,8 +2188,8 @@ void GolfCamera_ProcessBallFlightCamera(View* pView, int nPlayer) {
                             || nA == CAMINTERP_CUT) {
                             CameraScript_UpdateLandingEstimate(&pView->script, nPlayer);
                         }
-                        if (f3 > fn_80062C28(gPlayers[nPlayer].pCharacterAnim)) {
-                            f3 = fn_80062C28(gPlayers[nPlayer].pCharacterAnim);
+                        if (f3 > Character_GetAnimationTimeLeft(gPlayers[nPlayer].pCharacterAnim)) {
+                            f3 = Character_GetAnimationTimeLeft(gPlayers[nPlayer].pCharacterAnim);
                         }
                         if (DynamicCam_ChoosePairedSequenceOrCamera(nPlayer, 0, &pAltSeq, &pAltShot)) {
                             if (pAltShot == NULL) {
@@ -2280,7 +2281,8 @@ void GolfCamera_InitPostShotCamera(View* pView, int nPlayer) {
                 pView->script.fFlyByDist = 0.0f;
             } else {
                 pShot = StaticCam_ChooseScript(nPlayer, STATICCAM_EVENT_POST_SHOT, 1, pView->script.pShot);
-                if (pShot != NULL && fn_80062C28(gPlayers[nPlayer].pCharacterAnim) < 1.0f) {
+                if (pShot != NULL && Character_GetAnimationTimeLeft(gPlayers[nPlayer].pCharacterAnim)
+                    < 1.0f) {
                     pView->script.nModeState = 1;
                 }
                 if (pShot == NULL || pShot->nLookAtKind == CAMPOINT_GOLFER_WAIST_LAGGED) {
@@ -2333,7 +2335,8 @@ void GolfCamera_ProcessPostShotCamera(View* pView, int nPlayer) {
             pView->script.pShot->vPos[1] += 0.01f;
         }
     }
-    if ((fn_80062C1C(gPlayers[nPlayer].pCharacterAnim) || fn_80062C10(gPlayers[nPlayer].pCharacterAnim))
+    if ((Character_IsAnimationPaused(gPlayers[nPlayer].pCharacterAnim)
+         || fn_80062C10(gPlayers[nPlayer].pCharacterAnim))
         && CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION
         && (pView->script.pShot == NULL
             || (pView->script.pShot->bShowGolfer && pView->script.pShot->nStateType && nPlayer
@@ -2420,7 +2423,8 @@ void GolfCamera_ProcessInHoleCamera(View* pView, int nPlayer) {
     if (pView->script.nModeStep != 1) {
         GolfCamera_InitInHoleCamera(pView, nPlayer);
     }
-    if ((fn_80062C1C(gPlayers[nPlayer].pCharacterAnim) || fn_80062C10(gPlayers[nPlayer].pCharacterAnim))
+    if ((Character_IsAnimationPaused(gPlayers[nPlayer].pCharacterAnim)
+         || fn_80062C10(gPlayers[nPlayer].pCharacterAnim))
         && (CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REACTION
             || CharacterState_GetCurrentSKAState(gPlayers[nPlayer].pCharacterAnim) == CHARANIM_REMOVE_BALL)
         && (pView->script.pShot == NULL || pView->script.pShot->bShowGolfer) && pView->script.nModeState < 1) {
