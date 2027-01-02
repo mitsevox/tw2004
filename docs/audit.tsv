@@ -129,6 +129,7 @@ LLFileIO_Gc.c	done	10f64b46	claude-review
 LLFont.c	open		
 LLInput_Gc.c	done	5bf26c73	claude-review
 LLMath_Gc.c	done	626ba02e	claude-review
+LLMem.c	open		
 LLMem_Gc.c	done	4e15bbc0	claude-review
 LLObj_Gc.c	open		
 LLPictInt.c	done	24e66173	claude-review

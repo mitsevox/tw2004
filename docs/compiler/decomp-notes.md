@@ -714,7 +714,7 @@ The fixes that come up most often. Each points to its full entry below.
 - **[verified] `li r3/r4` missing before a call is not a missing argument**: CW reuses a still-live
   argument register (char Character_SetClubsAndClothes).
 - **[verified] A `(u8)` cast on each argument to an `int` parameter is computed once (CSE)**; a `u8`
-  parameter masks at every call (Particle fn_80094534 91.3 -> 96.4).
+  parameter masks at every call (Particle_DrawParticles 91.3 -> 96.4).
 - **[verified] A call whose result EA ignores is a bare call statement**; assigning it to a later-overwritten
   pointer keeps a dead `mulli`/`add` (FEgolferanim FE_CharPositionOverwrite).
 - **[verified] `const` on read-only pointer parameters changes argument-load order** (EASBStorage
@@ -1356,7 +1356,7 @@ Which lever first, by symptom (each has its entry below):
   merged, a parameter copy excepted), and a copy whose source stays live is not coalesced; a copy's
   destination does not interfere with its direct source. A parameter vreg that dies before the
   first call is always merged with its incoming register (UISScreen fn_8016A2D4, UISApi
-  fn_80169DC4, Particle fn_80094534). The frontend keeps a user copy variable only when its right
+  fn_80169DC4, Particle_DrawParticles). The frontend keeps a user copy variable only when its right
   side is the first occurrence of a CSE'd cast; `int` and `long` casts form one CSE group, `(u8*)`
   another, `unsigned int` none (fn_80169DC4).
 - **[verified, fake-match class] A two-definition phi keeps a hoisted stack address**:
@@ -1398,7 +1398,7 @@ Which lever first, by symptom (each has its entry below):
   phantoms.** A copy is coalesced only into a frontend temp (inline parameters are temps) and only
   if it survives copy propagation (the destination has a second definition): `Calc(f32 x, f32 y)
   { if (x <= y) x = y; return x; }` around an identity `Read(expr)` makes one permanent neighbour
-  per call, which fixed the saved-FPR order of the loop constants: Particle fn_80094534 99.36 ->
+  per call, which fixed the saved-FPR order of the loop constants: Particle_DrawParticles 99.36 ->
   100 (`fRed = Calc(Read(v10 * t + v0), v20)` for each channel; a named copy local does nothing).
 - **[verified] Spill slots are handed out in vreg order** (locals in reverse declaration order),
   so declaration order sets EA's slot map (skalib AnimLib_PlanBank; uiArc's f64 corners). A local
@@ -1419,7 +1419,7 @@ Which lever first, by symptom (each has its entry below):
   height). GoShaderObject_Particle_Gc SD_vShaderObject_Particle_Dynamic_Render; `sched750.py` models it.
 - **[verified] Replay the allocator offline**: mwccdbg's `regalloc-*-pass-1-all/assigned.txt` are
   enough to rebuild the priority list and colouring exactly (all 122 GPRs of LLDynTex DynTex_RecolorTexture,
-  all 98 FPRs of Particle fn_80094534); a search over declaration orders against the replay found
+  all 98 FPRs of Particle_DrawParticles); a search over declaration orders against the replay found
   EA's registers where objdiff-score climbs stalled (DynTex_RecolorTexture aligned 30 -> 4, then exact). `rasim.py` does it.
 - **[verified] One `rlwinm; srawi` fold per basic block per peephole-forward pass, the last one**:
   where EA keeps a srawi, EA's block had later signed candidates (the RGB565 decode written

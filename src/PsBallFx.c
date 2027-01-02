@@ -28,210 +28,315 @@ PsBallFxEmit gPsBallFxEffectEmitters[14][5] = {
     { {13, 0.0f}, {-1, 0.0f}, {-1, 0.0f}, {-1, 0.0f}, {-1, 0.0f} },
 };
 
+// The emitters' settings, a line for each group of fields: name, lifetime, spin and size; bursts, speed and
+// radius; angles and reservoir; flags; counts, spread and texture; position and wind; acceleration, the
+// color's change and its least; its most and its start; fade-in, drag and growth.
 ParticleParams gPsBallFxEmitterParams[25] = {
     {
-        'rpss', 1.5f, {0, 0, 0, 0}, 0.5f, 0.02f, 0.05f, 0.017f, 0.0f, 0.02f, 10.0f, 2.0f, 10.0f,
-        0.0f, 0.01f, 0.0f, 0.125f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 19, 0xC7F, 8, 128,
-        {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {327.886f, 4.574f, -121.354f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -16.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {90.0f, 80.0f, 60.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 1.5f, 1.0f, 0.25f, 0.0f
+        'rpss', 1.5f, {0, 0, 0, 0}, 0.5f, 0.02f, 0.05f,
+        0.017f, 0.0f, 0.02f, 10.0f, 2.0f, 10.0f, 0.0f, 0.01f,
+        0.0f, 0.125f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 19,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        8, 128, {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {327.886f, 4.574f, -121.354f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -16.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {90.0f, 80.0f, 60.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 1.5f, 1.0f, 0.25f, 0.0f
     },
     {
-        'rpsg', 1.5f, {0, 0, 0, 0}, 10.0f, 0.01f, 0.05f, 1.0f, 0.0f, 0.2f, 10.0f, 5.0f, 7.0f, 0.0f,
-        0.05f, 0.0f, 0.3f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 14, 0xC7F, 30, 128, {0.0f, 0.0f, 0.0f},
-        15, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {39.397f, 2.635f, -55.573f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {75.0f, 75.0f, 75.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 2.0f, 0.15f, 0.0f, 0.0f
+        'rpsg', 1.5f, {0, 0, 0, 0}, 10.0f, 0.01f, 0.05f,
+        1.0f, 0.0f, 0.2f, 10.0f, 5.0f, 7.0f, 0.0f, 0.05f,
+        0.0f, 0.3f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 14,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        30, 128, {0.0f, 0.0f, 0.0f}, 15, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {39.397f, 2.635f, -55.573f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {75.0f, 75.0f, 75.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 2.0f, 0.15f, 0.0f, 0.0f
     },
     {
-        '1taw', 0.5f, {0, 0, 0, 0}, 1.571f, 0.02f, 0.0f, 1.0f, 0.0f, 0.1f, 10.0f, 1.0f, 3.0f, 0.0f,
-        0.0f, 0.0f, 0.4f, -1.817f, 0.0f, 0.0f, 0.0f, 0.0f, 18, 0xCFF, 3, 128, {0.0f, 0.0f, 0.0f}, 2,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {-102.005f, -5.617f, -32.437f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -10.6f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {32.0f, 32.0f, 32.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.0f, 0.0f
+        '1taw', 0.5f, {0, 0, 0, 0}, 1.571f, 0.02f, 0.0f,
+        1.0f, 0.0f, 0.1f, 10.0f, 1.0f, 3.0f, 0.0f, 0.0f,
+        0.0f, 0.4f, -1.817f, 0.0f, 0.0f, 0.0f, 0.0f, 18,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL,
+        3, 128, {0.0f, 0.0f, 0.0f}, 2, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-102.005f, -5.617f, -32.437f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -10.6f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {32.0f, 32.0f, 32.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.0f, 0.0f
     },
     {
-        '2taw', 4.0f, {0, 0, 0, 0}, 1.571f, 0.02f, 0.0f, 0.3f, 0.0f, 0.0f, 10.0f, 0.5f, 0.0f, 0.0f,
-        0.0f, 1.571f, 0.0f, -1.817f, 0.0f, 0.0f, 0.0f, 0.0f, 112, 0xCFF, 34, 128,
-        {0.0f, 0.0f, 0.0f}, 2, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {-102.005f, -5.617f, -32.437f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {32.0f, 32.0f, 32.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.0f, 0.0f
+        '2taw', 4.0f, {0, 0, 0, 0}, 1.571f, 0.02f, 0.0f,
+        0.3f, 0.0f, 0.0f, 10.0f, 0.5f, 0.0f, 0.0f, 0.0f,
+        1.571f, 0.0f, -1.817f, 0.0f, 0.0f, 0.0f, 0.0f, 112,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL,
+        34, 128, {0.0f, 0.0f, 0.0f}, 2, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-102.005f, -5.617f, -32.437f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {32.0f, 32.0f, 32.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.0f, 0.0f
     },
     {
-        'pssd', 1.5f, {0, 0, 0, 0}, 0.5f, 0.02f, 0.05f, 0.017f, 0.0f, 0.02f, 10.0f, 2.0f, 10.0f,
-        0.0f, 0.01f, 0.0f, 0.125f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 19, 0xC7F, 8, 128,
-        {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {327.886f, 4.574f, -121.354f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -16.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {30.0f, 30.0f, 30.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 1.5f, 1.0f, 0.25f, 0.0f
+        'pssd', 1.5f, {0, 0, 0, 0}, 0.5f, 0.02f, 0.05f,
+        0.017f, 0.0f, 0.02f, 10.0f, 2.0f, 10.0f, 0.0f, 0.01f,
+        0.0f, 0.125f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 19,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        8, 128, {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {327.886f, 4.574f, -121.354f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -16.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {30.0f, 30.0f, 30.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 1.5f, 1.0f, 0.25f, 0.0f
     },
     {
-        '2psd', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f, 0.05f, 0.1f, 0.02f, 10.0f, 2.0f, 12.0f,
-        0.0f, 0.0f, 0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1, 0xC7F, 12, 128,
-        {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {34.186f, 1.731f, -24.351f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {30.0f, 30.0f, 30.0f, 64.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 2.5f, 0.7f, 0.0f
+        '2psd', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f,
+        0.05f, 0.1f, 0.02f, 10.0f, 2.0f, 12.0f, 0.0f, 0.0f,
+        0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        12, 128, {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {34.186f, 1.731f, -24.351f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {30.0f, 30.0f, 30.0f, 64.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 2.5f, 0.7f, 0.0f
     },
     {
-        'lpss', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f, 0.05f, 0.1f, 0.02f, 10.0f, 1.0f, 4.0f,
-        0.0f, 0.0f, 0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1, 0xC7F, 8, 128,
-        {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {34.186f, 1.731f, -24.351f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {120.0f, 110.0f, 90.0f, 64.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 1.5f, 0.4f, 0.0f
+        'lpss', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f,
+        0.05f, 0.1f, 0.02f, 10.0f, 1.0f, 4.0f, 0.0f, 0.0f,
+        0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        8, 128, {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {34.186f, 1.731f, -24.351f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {120.0f, 110.0f, 90.0f, 64.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 1.5f, 0.4f, 0.0f
     },
     {
-        'tsud', 0.5f, {0, 0, 0, 0}, 2.0f, 0.05f, 0.0f, 0.025f, 0.0f, 0.0f, 10.0f, 0.0f, 0.1f, 0.0f,
-        0.01f, 0.0f, 1.57f, -1.291f, 0.4f, 0.0f, 0.0f, 0.0f, 19, 0xC7F, 20, 128, {0.0f, 0.0f, 0.0f},
-        1, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {192.0f, 192.0f, 192.0f, 16.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.1f, 0.0f
+        'tsud', 0.5f, {0, 0, 0, 0}, 2.0f, 0.05f, 0.0f,
+        0.025f, 0.0f, 0.0f, 10.0f, 0.0f, 0.1f, 0.0f, 0.01f,
+        0.0f, 1.57f, -1.291f, 0.4f, 0.0f, 0.0f, 0.0f, 19,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        20, 128, {0.0f, 0.0f, 0.0f}, 1, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {192.0f, 192.0f, 192.0f, 16.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.1f, 0.0f
     },
     {
-        'lpsd', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f, 0.05f, 0.1f, 0.02f, 10.0f, 1.0f, 4.0f,
-        0.0f, 0.0f, 0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1, 0xC7F, 8, 128,
-        {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {34.186f, 1.731f, -24.351f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {30.0f, 30.0f, 30.0f, 64.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 1.5f, 0.4f, 0.0f
+        'lpsd', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f,
+        0.05f, 0.1f, 0.02f, 10.0f, 1.0f, 4.0f, 0.0f, 0.0f,
+        0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        8, 128, {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {34.186f, 1.731f, -24.351f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {30.0f, 30.0f, 30.0f, 64.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 1.5f, 0.4f, 0.0f
     },
     {
-        '1pxe', 0.8f, {0, 0, 0, 0}, 0.0f, 0.03f, 0.0f, 0.15f, 0.0f, 0.01f, 10.0f, 1.0f, 0.0f, 0.0f,
-        0.0f, 1.4f, 0.0f, 0.0f, 0.0f, 0.0f, 20.0f, 20.0f, 128, 0x68CFF, 100, 128,
-        {0.0f, 0.0f, 0.0f}, 19, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {34.158f, 1.73f, -24.334f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, -64.0f, 0.0f, -256.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {128.0f, 64.0f, 64.0f, 128.0f}, 0.0f, 128.0f, 0.0f, 2.0f, 1.0f, 0.2f, 0.03f, 0.0f
+        '1pxe', 0.8f, {0, 0, 0, 0}, 0.0f, 0.03f, 0.0f,
+        0.15f, 0.0f, 0.01f, 10.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+        1.4f, 0.0f, 0.0f, 0.0f, 0.0f, 20.0f, 20.0f, 128,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES
+            | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        100, 128, {0.0f, 0.0f, 0.0f}, 19, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {34.158f, 1.73f, -24.334f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, -64.0f, 0.0f, -256.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 64.0f, 64.0f, 128.0f},
+        0.0f, 128.0f, 0.0f, 2.0f, 1.0f, 0.2f, 0.03f, 0.0f
     },
     {
-        '2ltb', 0.5f, {0, 0, 0, 0}, 4.0f, 0.1f, 0.0f, 0.017f, 0.0f, 0.5f, 10.0f, 0.0f, 0.2f, 0.0f,
-        0.0f, 0.0f, 3.14f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 29, 0x20C7F, 1, 128, {0.0f, 0.0f, 0.0f}, 1,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -255.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {92.0f, 92.0f, 92.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.5f, 0.0f
+        '2ltb', 0.5f, {0, 0, 0, 0}, 4.0f, 0.1f, 0.0f,
+        0.017f, 0.0f, 0.5f, 10.0f, 0.0f, 0.2f, 0.0f, 0.0f,
+        0.0f, 3.14f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 29,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL
+            | PARTICLEPARAMS_MOVES,
+        1, 128, {0.0f, 0.0f, 0.0f}, 1, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -255.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {92.0f, 92.0f, 92.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 5.0f, 0.5f, 0.0f
     },
     {
-        '2pxe', 0.5f, {0, 0, 0, 0}, 0.2f, 0.0f, 0.2f, 1.0f, 0.0f, 0.05f, 10.0f, 2.0f, 3.0f, 0.0f,
-        0.0f, 0.0f, 1.57f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 15, 0x18CFF, 5, 128, {0.0f, 0.0f, 0.0f}, 9,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {-200.0f, -1200.0f, -1600.0f, -500.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
-        {255.0f, 255.0f, 255.0f, 255.0f}, {255.0f, 255.0f, 200.0f, 128.0f}, 0.01f, 128.0f, 0.0f,
-        2.0f, 6.0f, 0.2f, 0.0f, 0.0f
+        '2pxe', 0.5f, {0, 0, 0, 0}, 0.2f, 0.0f, 0.2f,
+        1.0f, 0.0f, 0.05f, 10.0f, 2.0f, 3.0f, 0.0f, 0.0f,
+        0.0f, 1.57f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 15,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_START_FULL,
+        5, 128, {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {-200.0f, -1200.0f, -1600.0f, -500.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {255.0f, 255.0f, 200.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 6.0f, 0.2f, 0.0f, 0.0f
     },
     {
-        '3pxe', 0.3f, {0, 0, 0, 0}, 0.2f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 6, 0x809F, 6, 128, {0.0f, 0.0f, 0.0f}, 5, 0,
-        {0.0f, 1.0f, 0.0f, 1.0f}, {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {-64.0f, -128.0f, -255.0f, -255.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
-        {255.0f, 255.0f, 255.0f, 255.0f}, {128.0f, 110.0f, 100.0f, 32.0f}, 0.01f, 128.0f, 0.0f,
-        2.0f, 0.3f, 0.5f, 4.0f, 0.0f
+        '3pxe', 0.3f, {0, 0, 0, 0}, 0.2f, 0.0f, 0.0f,
+        1.0f, 0.0f, 0.0f, 10.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 6,
+        PARTICLEPARAMS_RANDOM_ANGLE | PARTICLEPARAMS_RANDOM_SPIN | PARTICLEPARAMS_RANDOM_SIZE
+            | PARTICLEPARAMS_RANDOM_SPEED | PARTICLEPARAMS_EVEN_RADIUS | PARTICLEPARAMS_BLEND_ADD
+            | PARTICLEPARAMS_UNREAD_8000,
+        6, 128, {0.0f, 0.0f, 0.0f}, 5, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {316.924f, 7.71f, -151.519f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {-64.0f, -128.0f, -255.0f, -255.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {128.0f, 110.0f, 100.0f, 32.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 0.3f, 0.5f, 4.0f, 0.0f
     },
     {
-        'psgb', 1.5f, {0, 0, 0, 0}, 6.0f, 0.01f, 0.1f, 1.0f, 0.0f, 0.2f, 10.0f, 5.0f, 7.0f, 0.0f,
-        0.05f, 0.0f, 0.3f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 14, 0xC7F, 20, 128, {0.0f, 0.0f, 0.0f},
-        15, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {39.397f, 2.635f, -55.573f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {75.0f, 75.0f, 75.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 2.0f, 0.15f, 0.0f, 0.0f
+        'psgb', 1.5f, {0, 0, 0, 0}, 6.0f, 0.01f, 0.1f,
+        1.0f, 0.0f, 0.2f, 10.0f, 5.0f, 7.0f, 0.0f, 0.05f,
+        0.0f, 0.3f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 14,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        20, 128, {0.0f, 0.0f, 0.0f}, 15, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {39.397f, 2.635f, -55.573f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {75.0f, 75.0f, 75.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 2.0f, 0.15f, 0.0f, 0.0f
     },
     {
-        '2pss', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f, 0.05f, 0.1f, 0.02f, 10.0f, 2.0f, 12.0f,
-        0.0f, 0.0f, 0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1, 0xC7F, 12, 128,
-        {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {34.186f, 1.731f, -24.351f, 1.0f}, 0,
-        0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {120.0f, 110.0f, 90.0f, 64.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 2.5f, 0.7f, 0.0f
+        '2pss', 2.25f, {0, 0, 0, 0}, 0.0f, 0.05f, 0.02f,
+        0.05f, 0.1f, 0.02f, 10.0f, 2.0f, 12.0f, 0.0f, 0.0f,
+        0.0f, 0.175f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 1,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL,
+        12, 128, {0.0f, 0.0f, 0.0f}, 8, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {34.186f, 1.731f, -24.351f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -8.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {120.0f, 110.0f, 90.0f, 64.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 3.0f, 2.5f, 0.7f, 0.0f
     },
     {
-        'lerg', 4.0f, {0, 0, 0, 0}, 3.0f, 0.01f, 0.05f, 1.0f, 0.0f, 1.0f, 10.0f, 0.1f, 1.0f, 0.0f,
-        0.05f, 0.0f, 0.3f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 20, 0x20C7F, 1, 128, {0.0f, 0.0f, 0.0f},
-        15, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {39.397f, 2.635f, -55.573f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -7.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {255.0f, 255.0f, 255.0f, 255.0f},
-        {75.0f, 75.0f, 75.0f, 128.0f}, 0.01f, 128.0f, 0.0f, 2.0f, 2.0f, 0.1f, 0.0f, 0.0f
+        'lerg', 4.0f, {0, 0, 0, 0}, 3.0f, 0.01f, 0.05f,
+        1.0f, 0.0f, 1.0f, 10.0f, 0.1f, 1.0f, 0.0f, 0.05f,
+        0.0f, 0.3f, 0.0f, 0.75f, 0.0f, 0.0f, 0.0f, 20,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL
+            | PARTICLEPARAMS_MOVES,
+        1, 128, {0.0f, 0.0f, 0.0f}, 15, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {39.397f, 2.635f, -55.573f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -7.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {255.0f, 255.0f, 255.0f, 255.0f}, {75.0f, 75.0f, 75.0f, 128.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 2.0f, 0.1f, 0.0f, 0.0f
     },
     {
-        '2nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f, 2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2, 0x68CFE, 1, 16, {0.0f, 0.0f, 0.0f}, 16,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {2.0f, -3.0f, -169.0f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {128.0f, 128.0f, 128.0f, 128.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
+        '2nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f,
+        2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2,
+        PARTICLEPARAMS_RANDOM_SPIN | PARTICLEPARAMS_RANDOM_SIZE | PARTICLEPARAMS_RANDOM_SPEED
+            | PARTICLEPARAMS_EVEN_RADIUS | PARTICLEPARAMS_RANDOM_RADIUS | PARTICLEPARAMS_RANDOM_DISPERSION
+            | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL
+            | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        1, 16, {0.0f, 0.0f, 0.0f}, 16, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {2.0f, -3.0f, -169.0f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
     },
     {
-        '3nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f, 2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2, 0x68CFE, 1, 16, {0.0f, 0.0f, 0.0f}, 17,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {1.0f, -3.0f, -163.0f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {128.0f, 128.0f, 128.0f, 128.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
+        '3nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f,
+        2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2,
+        PARTICLEPARAMS_RANDOM_SPIN | PARTICLEPARAMS_RANDOM_SIZE | PARTICLEPARAMS_RANDOM_SPEED
+            | PARTICLEPARAMS_EVEN_RADIUS | PARTICLEPARAMS_RANDOM_RADIUS | PARTICLEPARAMS_RANDOM_DISPERSION
+            | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL
+            | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        1, 16, {0.0f, 0.0f, 0.0f}, 17, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {1.0f, -3.0f, -163.0f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
     },
     {
-        '4nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f, 2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2, 0x68CFE, 1, 16, {0.0f, 0.0f, 0.0f}, 18,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {1.0f, -3.0f, -157.0f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {128.0f, 128.0f, 128.0f, 128.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
+        '4nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f,
+        2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2,
+        PARTICLEPARAMS_RANDOM_SPIN | PARTICLEPARAMS_RANDOM_SIZE | PARTICLEPARAMS_RANDOM_SPEED
+            | PARTICLEPARAMS_EVEN_RADIUS | PARTICLEPARAMS_RANDOM_RADIUS | PARTICLEPARAMS_RANDOM_DISPERSION
+            | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL
+            | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        1, 16, {0.0f, 0.0f, 0.0f}, 18, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {1.0f, -3.0f, -157.0f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
     },
     {
-        '5nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f, 2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2, 0x68CFE, 1, 16, {0.0f, 0.0f, 0.0f}, 18,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {1.0f, -3.0f, -157.0f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {128.0f, 128.0f, 128.0f, 128.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
+        '5nob', 1.5f, {0, 0, 0, 0}, 0.0f, 0.5f, 0.0f,
+        2.0f, 0.0f, 0.02f, 10.0f, 2.0f, 0.0f, 0.0f, 0.0f,
+        0.0f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 2,
+        PARTICLEPARAMS_RANDOM_SPIN | PARTICLEPARAMS_RANDOM_SIZE | PARTICLEPARAMS_RANDOM_SPEED
+            | PARTICLEPARAMS_EVEN_RADIUS | PARTICLEPARAMS_RANDOM_RADIUS | PARTICLEPARAMS_RANDOM_DISPERSION
+            | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND | PARTICLEPARAMS_SPREAD_FILL
+            | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        1, 16, {0.0f, 0.0f, 0.0f}, 18, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {1.0f, -3.0f, -157.0f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 4.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -110.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 3.0f, 1.0f, 0.0f
     },
     {
-        '1wrf', 2.0f, {0, 0, 0, 0}, 1.0f, 0.01f, 0.03f, 0.05f, 0.0f, 0.01f, 10.0f, 10.0f, 5.0f,
-        0.0f, 0.0f, 0.1f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 60, 0x68CFF, 3, 247,
-        {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -64.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {120.0f, 120.0f, 120.0f, 127.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 4.0f, 0.5f, 0.0f
+        '1wrf', 2.0f, {0, 0, 0, 0}, 1.0f, 0.01f, 0.03f,
+        0.05f, 0.0f, 0.01f, 10.0f, 10.0f, 5.0f, 0.0f, 0.0f,
+        0.1f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 60,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES
+            | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        3, 247, {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -64.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {120.0f, 120.0f, 120.0f, 127.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 4.0f, 0.5f, 0.0f
     },
     {
-        '2wrf', 3.0f, {0, 0, 0, 0}, 1.0f, 0.01f, 0.03f, 1.0f, 0.0f, 0.01f, 10.0f, 15.0f, 0.0f, 0.0f,
-        0.0f, 0.1f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10, 0x68CFF, 5, 41, {0.0f, 0.0f, 0.0f}, 9,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 0.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -64.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {255.0f, 0.0f, 0.0f, 255.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 4.0f, 0.5f, 0.0f
+        '2wrf', 3.0f, {0, 0, 0, 0}, 1.0f, 0.01f, 0.03f,
+        1.0f, 0.0f, 0.01f, 10.0f, 15.0f, 0.0f, 0.0f, 0.0f,
+        0.1f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES
+            | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        5, 41, {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 0.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -64.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {255.0f, 0.0f, 0.0f, 255.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 4.0f, 0.5f, 0.0f
     },
     {
-        '3wrf', 3.0f, {0, 0, 0, 0}, 1.0f, 0.01f, 0.03f, 1.0f, 0.0f, 0.01f, 10.0f, 15.0f, 0.0f, 0.0f,
-        0.0f, 0.1f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10, 0x68CFF, 5, 41, {0.0f, 0.0f, 0.0f}, 9,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 1.0f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {0.0f, 0.0f, 0.0f, -64.0f}, {0.0f, 0.0f, 0.0f, 0.0f}, {128.0f, 128.0f, 128.0f, 128.0f},
-        {50.0f, 50.0f, 255.0f, 255.0f}, 0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 4.0f, 0.5f, 0.0f
+        '3wrf', 3.0f, {0, 0, 0, 0}, 1.0f, 0.01f, 0.03f,
+        1.0f, 0.0f, 0.01f, 10.0f, 15.0f, 0.0f, 0.0f, 0.0f,
+        0.1f, 0.2f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 10,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES
+            | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        5, 41, {0.0f, 0.0f, 0.0f}, 9, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 1.0f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {0.0f, 0.0f, 0.0f, -64.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {50.0f, 50.0f, 255.0f, 255.0f},
+        0.5f, 128.0f, 0.0f, 2.0f, 2.0f, 4.0f, 0.5f, 0.0f
     },
     {
-        '4wrf', 1.0f, {0, 0, 0, 0}, 1.0f, 0.02f, 0.07f, 0.3f, 0.0f, 0.01f, 10.0f, 10.0f, 5.0f, 0.0f,
-        0.0f, 0.1f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 20, 0x68CFF, 6, 49, {0.0f, 0.0f, 0.0f}, 19,
-        0, {0.0f, 1.0f, 0.0f, 1.0f}, {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 0.5f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, -8.0f, 0.0f, -32.0f},
-        {-10.0f, -64.0f, -96.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
-        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 127.0f}, 0.01f, 128.0f, 0.0f,
-        2.0f, 1.0f, 1.0f, 0.07f, 0.0f
+        '4wrf', 1.0f, {0, 0, 0, 0}, 1.0f, 0.02f, 0.07f,
+        0.3f, 0.0f, 0.01f, 10.0f, 10.0f, 5.0f, 0.0f, 0.0f,
+        0.1f, 0.3f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 20,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD_ROUND
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES
+            | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        6, 49, {0.0f, 0.0f, 0.0f}, 19, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-2.0f, -2.0f, -177.0f, 1.0f}, 0, 0.5f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, -8.0f, 0.0f, -32.0f}, {-10.0f, -64.0f, -96.0f, -32.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 127.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 1.0f, 1.0f, 0.07f, 0.0f
     },
     {
-        '5wrf', 2.0f, {0, 0, 0, 0}, 0.0f, 0.01f, 0.2f, 0.017f, 0.0f, 0.01f, 10.0f, 0.0f, 0.0f, 2.0f,
-        0.0f, 360.0f, 0.0f, 0.0f, 1.57f, 0.0f, 0.0f, 0.0f, 60, 0x68AFF, 1, 243, {1.2f, 1.0f, 1.2f},
-        19, 0, {0.0f, 1.0f, 0.0f, 1.0f}, {-2.0f, 2.0f, -177.0f, 1.0f}, 0, 0.5f,
-        {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f, -32.0f},
-        {-10.0f, -64.0f, -96.0f, -500.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
-        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 127.0f}, 0.01f, 128.0f, 0.0f,
-        2.0f, 1.0f, 5.0f, 3.0f, 0.0f
+        '5wrf', 2.0f, {0, 0, 0, 0}, 0.0f, 0.01f, 0.2f,
+        0.017f, 0.0f, 0.01f, 10.0f, 0.0f, 0.0f, 2.0f, 0.0f,
+        360.0f, 0.0f, 0.0f, 1.57f, 0.0f, 0.0f, 0.0f, 60,
+        PARTICLEPARAMS_RANDOM_ALL | PARTICLEPARAMS_BLEND_ADD | PARTICLEPARAMS_SPREAD
+            | PARTICLEPARAMS_SPREAD_FILL | PARTICLEPARAMS_UNREAD_8000 | PARTICLEPARAMS_MOVES
+            | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN,
+        1, 243, {1.2f, 1.0f, 1.2f}, 19, 0, {0.0f, 1.0f, 0.0f, 1.0f},
+        {-2.0f, 2.0f, -177.0f, 1.0f}, 0, 0.5f, {0, 0, 0, 0, 0, 0, 0, 0}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {0.0f, 0.0f, 0.0f, -32.0f}, {-10.0f, -64.0f, -96.0f, -500.0f}, {0.0f, 0.0f, 0.0f, 0.0f},
+        {128.0f, 128.0f, 128.0f, 128.0f}, {128.0f, 128.0f, 128.0f, 127.0f},
+        0.01f, 128.0f, 0.0f, 2.0f, 1.0f, 5.0f, 3.0f, 0.0f
     },
 };
 
@@ -608,13 +713,13 @@ void PsBallFx_Draw(void) {
     DynRenderDrawIn* pDraw;
 
     pEmitter = gpPsBallFxState->pBallTrailEmitter[0];
-    if (pEmitter != NULL && (pEmitter->params.uFlags & 0x20000)) {
+    if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.vPos, pEmitter->params.vPos);
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(0)].ball.vPos,
                        gpPsBallFxState->pBallTrailEmitter[0]->mtx[3]);
     }
     pEmitter = gpPsBallFxState->pBallTrailEmitter[1];
-    if (pEmitter != NULL && (pEmitter->params.uFlags & 0x20000)) {
+    if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos, pEmitter->params.vPos);
         LLMath_CopyVec(gPlayers[ViewController_GetActivePlayerNumber(1)].ball.vPos,
                        gpPsBallFxState->pBallTrailEmitter[1]->mtx[3]);
@@ -682,7 +787,7 @@ void fn_800A3CB0(f32* pPos, int nPlayer) {
 void fn_800A3D6C(f32* pPos, int nPlayer) {
     int nView = gPlayers[nPlayer].viewControllerID[0];
     if (gpPsBallFxState->pGrassSprinkleEmitter[nView] != NULL
-        && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & 0x20000)) {
+        && (gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.uFlags & PARTICLEPARAMS_MOVES)) {
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->params.vPos);
         LLMath_CopyVec(pPos, gpPsBallFxState->pGrassSprinkleEmitter[nView]->mtx[3]);
     }
@@ -690,7 +795,7 @@ void fn_800A3D6C(f32* pPos, int nPlayer) {
 
 void fn_800A3DF4(int nPlayer) {
     PsEmitter* pEmitter = gpPsBallFxState->pGrassSprinkleEmitter[gPlayers[nPlayer].viewControllerID[0]];
-    if (pEmitter != NULL && (pEmitter->params.uFlags & 0x20000)) {
+    if (pEmitter != NULL && (pEmitter->params.uFlags & PARTICLEPARAMS_MOVES)) {
         pEmitter->nEmitted = 1000000;
     }
 }

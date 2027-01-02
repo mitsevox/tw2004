@@ -79,12 +79,12 @@ void FstPart_FreeAllEmitters(void) {
 }
 
 void fn_80098C70(void) {
-    gPsEmitterPool[0]->params.uFlags |= 0x80000000;
-    gPsEmitterPool[1]->params.uFlags |= 0x80000000;
-    gPsEmitterPool[2]->params.uFlags |= 0x80000000;
-    gPsEmitterPool[3]->params.uFlags |= 0x80000000;
-    gPsEmitterPool[4]->params.uFlags |= 0x80000000;
-    gPsEmitterPool[5]->params.uFlags |= 0x80000000;
+    gPsEmitterPool[0]->params.uFlags |= PARTICLEPARAMS_FINISHED;
+    gPsEmitterPool[1]->params.uFlags |= PARTICLEPARAMS_FINISHED;
+    gPsEmitterPool[2]->params.uFlags |= PARTICLEPARAMS_FINISHED;
+    gPsEmitterPool[3]->params.uFlags |= PARTICLEPARAMS_FINISHED;
+    gPsEmitterPool[4]->params.uFlags |= PARTICLEPARAMS_FINISHED;
+    gPsEmitterPool[5]->params.uFlags |= PARTICLEPARAMS_FINISHED;
 }
 
 // A new particle's position and velocity (w 1 and 0) for pParams, both in the direction of a random
@@ -110,14 +110,14 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
     f32 y;
     f32 z;
 
-    if (pParams->uFlags & 8) {
+    if (pParams->uFlags & PARTICLEPARAMS_RANDOM_SPEED) {
         fSpeed = pParams->fSpeedRange * Misc_RandFuncf(RANDOM_PRESENTATION) + pParams->fMinSpeed;
     } else {
         fSpeed = pParams->fMinSpeed;
     }
-    if (pParams->uFlags & 0x20) {
+    if (pParams->uFlags & PARTICLEPARAMS_RANDOM_RADIUS) {
         fRand = Misc_RandFuncf(RANDOM_PRESENTATION);
-        if (pParams->uFlags & 0x10) {
+        if (pParams->uFlags & PARTICLEPARAMS_EVEN_RADIUS) {
             fRand = Math_Sqrt(fRand);
         }
         fDist = pParams->fRadiusRange * fRand + pParams->fMinRadius;
@@ -127,7 +127,7 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
     fTurn = 2.0f * PI * Misc_RandFuncf(RANDOM_PRESENTATION);
     fSinTurn = sinf(fTurn);
     fCosTurn = cosf(fTurn);
-    if (pParams->uFlags & 0x40) {
+    if (pParams->uFlags & PARTICLEPARAMS_RANDOM_DISPERSION) {
         fPitch = pParams->fDispersionAngleRange * Misc_RandFuncf(RANDOM_PRESENTATION)
                 + pParams->fMinDispersionAngle;
     } else {
@@ -145,15 +145,15 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
     pVel[1] = fSpeed * fSinPitch;
     pVel[2] = fSpeedXZ * fSinTurn;
     pVel[3] = 0.0f;
-    if (pParams->uFlags & 0x200) {
-        if (pParams->uFlags & 0x400) {
+    if (pParams->uFlags & PARTICLEPARAMS_SPREAD) {
+        if (pParams->uFlags & PARTICLEPARAMS_SPREAD_ROUND) {
             fTurn = 2.0f * PI * Misc_RandFuncf(RANDOM_PRESENTATION);
             fSinTurn = sinf(fTurn);
             fCosTurn = cosf(fTurn);
             fPitch = 2.0f * PI * Misc_RandFuncf(RANDOM_PRESENTATION);
             fSinPitch = sinf(fPitch);
             fCosPitch = cosf(fPitch);
-            if (pParams->uFlags & 0x800) {
+            if (pParams->uFlags & PARTICLEPARAMS_SPREAD_FILL) {
                 fRand = Misc_RandFuncf(RANDOM_PRESENTATION);
                 fRandXZ = fRand * fSinPitch;
                 y = fRand * fCosPitch;
@@ -192,17 +192,17 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
             }
         }
     }
-    if (pParams->uFlags & 1) {
+    if (pParams->uFlags & PARTICLEPARAMS_RANDOM_ANGLE) {
         *p18 = 2.0f * PI * Misc_RandFuncf(RANDOM_PRESENTATION);
     } else {
         *p18 = 0.0f;
     }
-    if (pParams->uFlags & 2) {
+    if (pParams->uFlags & PARTICLEPARAMS_RANDOM_SPIN) {
         *p1C = pParams->fRotSpeed * -(2.0f * Misc_RandFuncf(RANDOM_PRESENTATION) - 1.0f);
     } else {
         *p1C = pParams->fRotSpeed;
     }
-    if (pParams->uFlags & 4) {
+    if (pParams->uFlags & PARTICLEPARAMS_RANDOM_SIZE) {
         *p20 = pParams->fInitialSizeRange * Misc_RandFuncf(RANDOM_PRESENTATION) + pParams->fInitialSize;
     } else {
         *p20 = pParams->fInitialSize;
@@ -214,7 +214,7 @@ void fn_80098CDC(ParticleParams* pParams, f32* pPos, f32* pVel, f32* p18, f32* p
 static void fn_800990BC(PsEmitter* pEmitter, int n, f32 f10, f32 fAgeSpread) {
     ParticleMsg msg;
 
-    msg.nWhat = 1;
+    msg.nWhat = PARTICLEMSG_ADD_BURST;
     msg.pParams = &pEmitter->params;
     msg.u.emit.pMtx = pEmitter->mtx;
     msg.u.emit.nCount = n;
@@ -237,7 +237,7 @@ static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     f32 fRate;
     u32 nCount;
 
-    msg.nWhat = 0;
+    msg.nWhat = PARTICLEMSG_PASS_TIME;
     msg.pParams = &pEmitter->params;
     bEmpty = 0;
     msg.u.age.fCarried = fStep;
@@ -254,7 +254,7 @@ static u32 fn_8009912C(PsEmitter* pEmitter, int n, f32 fStep, f32 fLiveStep) {
     }
     // fake match: 0U, as EA compares nEmitted unsigned here (cmplwi) but signed against
     // nParticleReservoir below
-    if ((pEmitter->params.uFlags & 0x10000) && pEmitter->nEmitted == 0U) {
+    if ((pEmitter->params.uFlags & PARTICLEPARAMS_START_FULL) && pEmitter->nEmitted == 0U) {
         fLife = pEmitter->params.fLifetime;
         fCycles = fLife / (0.5f * pEmitter->params.fBurstPeriodRange + pEmitter->params.fBurstPeriod);
         fRate = (pEmitter->params.fBurstDuration <= 1.0f / 60.0f) ? 1.0f
@@ -297,8 +297,8 @@ void FstPart_UpdateAll(f32 fTime) {
     while (pEmitter != NULL) {
         uFlags = pEmitter->params.uFlags;
         pNext = pEmitter->pNext;
-        if (uFlags & 0x80000000) {
-            if (uFlags & 0x40000000) {
+        if (uFlags & PARTICLEPARAMS_FINISHED) {
+            if (uFlags & PARTICLEPARAMS_FREE) {
                 fn_80098BDC(pEmitter);
                 if (pPrev != NULL) {
                     pPrev->pNext = pNext;
@@ -307,13 +307,13 @@ void FstPart_UpdateAll(f32 fTime) {
                 }
             } else {
                 pPrev = pEmitter;
-                pEmitter->params.uFlags = uFlags | 0x40000000;
+                pEmitter->params.uFlags = uFlags | PARTICLEPARAMS_FREE;
             }
         } else {
-            if (!(uFlags & 0x2000) || pEmitter->nFramesSinceDrawn < 119) {
+            if (!(uFlags & PARTICLEPARAMS_PAUSE_UNSEEN) || pEmitter->nFramesSinceDrawn < 119) {
                 if (fn_8009912C(pEmitter, pEmitter->nFramesSinceDrawn++, fTime, fTime
                                 + pEmitter->fLastStep)) {
-                    pEmitter->params.uFlags |= 0x80000000;
+                    pEmitter->params.uFlags |= PARTICLEPARAMS_FINISHED;
                 }
                 pEmitter->fLastStep = fTime;
             }
@@ -329,10 +329,11 @@ void FstPart_StartActorEmitter(PsEmitterRecord* pRecord, u32 uSize) {
     ParticleParams params;
     PsEmitter* pEmitter;
 
-    if (gSession.nSplitScreen != 0 && (pRecord->uFlags & 0x44000)) {
+    if (gSession.nSplitScreen != 0
+        && (pRecord->uFlags & (PARTICLEPARAMS_OFF | PARTICLEPARAMS_NOT_IN_SPLIT_SCREEN))) {
         return;
     }
-    if (gSession.nSplitScreen == 0 && (pRecord->uFlags & 0x4000)) {
+    if (gSession.nSplitScreen == 0 && (pRecord->uFlags & PARTICLEPARAMS_OFF)) {
         return;
     }
     if (uSize != 0xFC && uSize != 0xF0) {
@@ -543,7 +544,7 @@ void FstPart_DrawAll(Camera* pCamera) {
     // 16 is pNext's index in words
     gpPsEmitterList = fn_80099C50(gpPsEmitterList, 16, fn_80099E34);
     for (pEmitter = gpPsEmitterList; pEmitter != NULL; pEmitter = pEmitter->pNext) {
-        if (!(pEmitter->params.uFlags & 0x80000000) && fn_80099AE4(pEmitter, pCamera)) {
+        if (!(pEmitter->params.uFlags & PARTICLEPARAMS_FINISHED) && fn_80099AE4(pEmitter, pCamera)) {
             fn_80099B74(pEmitter);
         }
     }
