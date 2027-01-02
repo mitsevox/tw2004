@@ -206,7 +206,7 @@ order	area	file	task	scope	state
 205	Career	PGATourSimulation.c	whole-file review	the whole file	done
 206	Career	Earnings.c	chunk 1/4	EarningsManager_CopyCalculatedAwardsToCurrent .. EarningsManager_CheckEndOfGameAwards	done
 207	Career	Earnings.c	chunk 2/4	EarningsManager_ConvertLieTerrainID .. GM_Earnings_CheckEagleEveryPar5	done
-208	Career	Earnings.c	chunk 3/4	GM_Earnings_CheckWinAllTournaments .. HighScoreRecords_GetSkillZoneRecordType	open
+208	Career	Earnings.c	chunk 3/4	GM_Earnings_CheckWinAllTournaments .. HighScoreRecords_GetSkillZoneRecordType	done
 209	Career	Earnings.c	chunk 4/4	Earnings_GetLongDriveRecordType .. Earnings_GetAwardMessageId	open
 210	Career	Earnings.c	whole-file review	the whole file	open
 211	Career	FE_Calendar.c	pass	the whole file	done
