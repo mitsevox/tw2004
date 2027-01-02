@@ -14,7 +14,7 @@
 static const s32 gDemoCourses[DEMO_NUM_SETUPS] = {
     COURSE_BETHPAGE_BLACK,
     COURSE_EMERALD_DRAGON,
-    19,     // Kapalua Plantation
+    COURSE_KAPALUA_PLANTATION,
     COURSE_SAINTANDREWS,
 };
 static const s32 gDemoHoles[DEMO_NUM_SETUPS] = {17, 17, 17, 17};
@@ -86,11 +86,11 @@ void DEMO_Start(void) {
         GM_SelectHoleSet(0);
         switch (gDemoNextSetup) {
         case 0:
-            GM_SetCurrentCourse(20);    // Pinehurst No. 2
+            GM_SetCurrentCourse(COURSE_PINEHURST_NO_2);
             GM_SelectSingleHole(0);
             break;
         case 1:
-            GM_SetCurrentCourse(19);    // Kapalua Plantation
+            GM_SetCurrentCourse(COURSE_KAPALUA_PLANTATION);
             GM_SelectSingleHole(17);
             break;
         case 2:

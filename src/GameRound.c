@@ -59,7 +59,13 @@ asm void GM_Vec4Sub(register f32* pA, register f32* pB, register f32* pOut) {
 typedef struct CourseList {
     u32 a[20];
 } CourseList;
-const CourseList lbl_80184D40 = {{0, 1, 2, 3, 0, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}};
+const CourseList lbl_80184D40 = {{
+    COURSE_PEBBLE, COURSE_PRINCEVILLE, COURSE_SAWGRASS, COURSE_BLACK_ROCK_COVE, COURSE_PEBBLE,
+    COURSE_BETHPAGE_BLACK, COURSE_ROYAL_BIRKDALE, COURSE_BAY_HILL, COURSE_THE_PREDATOR,
+    COURSE_SPYGLASS_HILL, COURSE_POPPY_HILLS, COURSE_THE_HIGHLANDS, COURSE_SCOTTSDALE, COURSE_TORREY_PINES,
+    COURSE_SAINTANDREWS, COURSE_SAHALEE, COURSE_EMERALD_DRAGON, COURSE_WALLABY_CREEK,
+    COURSE_KAPALUA_PLANTATION, COURSE_PINEHURST_NO_2,
+}};
 
 // A course counts as unlocked when any of the five profiles (or the second block) has its flag.
 #define COURSE_UNLOCKED(c, k) (gpSaveData[k].aCourseUnlocked[c] || gpPasswordUnlocks->aCourseUnlocked[c])
@@ -608,7 +614,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 17: return 18;
         default: return -1;
         }
-    case 12:
+    case COURSE_THE_HIGHLANDS:
         switch (nHole + 1) {
         case 2: return 19;
         case 6: return 20;
@@ -616,7 +622,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 22;
         default: return -1;
         }
-    case 9:
+    case COURSE_THE_PREDATOR:
         switch (nHole + 1) {
         case 4: return 23;
         case 6: return 24;
@@ -624,7 +630,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 16: return 26;
         default: return -1;
         }
-    case 10:
+    case COURSE_SPYGLASS_HILL:
         switch (nHole + 1) {
         case 1: return 27;
         case 7: return 28;
@@ -632,7 +638,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 14: return 30;
         default: return -1;
         }
-    case 11:
+    case COURSE_POPPY_HILLS:
         switch (nHole + 1) {
         case 4: return 31;
         case 9: return 32;
@@ -641,7 +647,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 35;
         default: return -1;
         }
-    case 13:
+    case COURSE_SCOTTSDALE:
         switch (nHole + 1) {
         case 3: return 36;
         case 13: return 37;
@@ -662,14 +668,14 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 44;
         default: return -1;
         }
-    case 16:
+    case COURSE_SAHALEE:
         switch (nHole + 1) {
         case 2: return 45;
         case 6: return 46;
         case 11: return 47;
         default: return -1;
         }
-    case 17:
+    case COURSE_EMERALD_DRAGON:
         switch (nHole + 1) {
         case 1: return 48;
         case 6: return 49;
@@ -686,7 +692,7 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 56;
         default: return -1;
         }
-    case 19:
+    case COURSE_KAPALUA_PLANTATION:
         switch (nHole + 1) {
         case 5: return 57;
         case 9: return 58;
@@ -694,21 +700,21 @@ int GM_ConvertCourseAndHoleToPar5EagleIndex(int nCourse, int nHole) {
         case 18: return 60;
         default: return -1;
         }
-    case 20:
+    case COURSE_PINEHURST_NO_2:
         switch (nHole + 1) {
         case 4: return 61;
         case 10: return 62;
         case 16: return 63;
         default: return -1;
         }
-    case 5:
+    case COURSE_BETHPAGE_BLACK:
         switch (nHole + 1) {
         case 4: return 64;
         case 7: return 65;
         case 13: return 66;
         default: return -1;
         }
-    case 8:
+    case COURSE_BAY_HILL:
         switch (nHole + 1) {
         case 4: return 67;
         case 6: return 68;
@@ -861,24 +867,24 @@ char* GM_GetCourseName(void) {
     case COURSE_PEBBLE: return "01_Peb";
     case COURSE_PRINCEVILLE: return "02_Pri";
     case COURSE_SAWGRASS: return "03_Saw";
-    case COURSE_BLACK_ROCK_COVE:  return "04_Vol";
+    case COURSE_BLACK_ROCK_COVE: return "04_Vol";
     case COURSE_PENGUIN_FALLS: return "22_Ant";
-    case 5:  return "06_Bet";
+    case COURSE_BETHPAGE_BLACK: return "06_Bet";
     case COURSE_ROYAL_BIRKDALE: return "07_Bir";
-    case 7:  return "08_Dri";
-    case 8:  return "09_Bay";
-    case 9:  return "10_For";
-    case 10: return "11_Spy";
-    case 11: return "12_Pop";
-    case 12: return "13_Hig";
-    case 13: return "14_Sco";
+    case COURSE_SKILLZ: return "08_Dri";
+    case COURSE_BAY_HILL: return "09_Bay";
+    case COURSE_THE_PREDATOR: return "10_For";
+    case COURSE_SPYGLASS_HILL: return "11_Spy";
+    case COURSE_POPPY_HILLS: return "12_Pop";
+    case COURSE_THE_HIGHLANDS: return "13_Hig";
+    case COURSE_SCOTTSDALE: return "14_Sco";
     case COURSE_TORREY_PINES: return "15_Tor";
     case COURSE_SAINTANDREWS: return "16_Sai";
-    case 16: return "17_Sah";
-    case 17: return "18_Jpn";
+    case COURSE_SAHALEE: return "17_Sah";
+    case COURSE_EMERALD_DRAGON: return "18_Jpn";
     case COURSE_WALLABY_CREEK: return "19_Aus";
-    case 19: return "20_Kap";
-    case 20: return "21_Pin";
+    case COURSE_KAPALUA_PLANTATION: return "20_Kap";
+    case COURSE_PINEHURST_NO_2: return "21_Pin";
     }
     return "none";
 }
@@ -1131,7 +1137,7 @@ void GM_BuildRandom18(void) {
         }
     }
     for (n = 0; n < 18; n++) {
-        gpGame->nHoleCourse[n] = 0;
+        gpGame->nHoleCourse[n] = COURSE_PEBBLE;
         gpGame->nHoleNum[n] = -1;
     }
 

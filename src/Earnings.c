@@ -1294,7 +1294,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 17: nItem = 18; break;
                 }
                 break;
-            case 12:
+            case COURSE_THE_HIGHLANDS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 19; break;
                 case 6: nItem = 20; break;
@@ -1302,7 +1302,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 22; break;
                 }
                 break;
-            case 9:
+            case COURSE_THE_PREDATOR:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 23; break;
                 case 6: nItem = 24; break;
@@ -1311,7 +1311,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 }
                 break;
             // No case for course 10, though GM_ConvertCourseAndHoleToPar5EagleIndex has its items 27..30.
-            case 11:
+            case COURSE_POPPY_HILLS:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 31; break;
                 case 9: nItem = 32; break;
@@ -1320,7 +1320,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 35; break;
                 }
                 break;
-            case 13:
+            case COURSE_SCOTTSDALE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 3: nItem = 36; break;
                 case 13: nItem = 37; break;
@@ -1341,14 +1341,14 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 44; break;
                 }
                 break;
-            case 16:
+            case COURSE_SAHALEE:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 2: nItem = 45; break;
                 case 6: nItem = 46; break;
                 case 11: nItem = 47; break;
                 }
                 break;
-            case 17:
+            case COURSE_EMERALD_DRAGON:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 1: nItem = 48; break;
                 case 6: nItem = 49; break;
@@ -1365,7 +1365,7 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 56; break;
                 }
                 break;
-            case 19:
+            case COURSE_KAPALUA_PLANTATION:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 5: nItem = 57; break;
                 case 9: nItem = 58; break;
@@ -1373,21 +1373,21 @@ static u8 GM_Earnings_CheckEagleEveryPar5(int nPlayer, u8 bPreview) {
                 case 18: nItem = 60; break;
                 }
                 break;
-            case 20:
+            case COURSE_PINEHURST_NO_2:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 61; break;
                 case 10: nItem = 62; break;
                 case 16: nItem = 63; break;
                 }
                 break;
-            case 5:
+            case COURSE_BETHPAGE_BLACK:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 64; break;
                 case 7: nItem = 65; break;
                 case 13: nItem = 66; break;
                 }
                 break;
-            case 8:
+            case COURSE_BAY_HILL:
                 switch (Game_GetCurHoleNum() + 1) {
                 case 4: nItem = 67; break;
                 case 6: nItem = 68; break;
@@ -1579,13 +1579,13 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_ROYAL_BIRKDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +3];
         break;
-    case 10:
+    case COURSE_SPYGLASS_HILL:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +4];
         break;
-    case 11:
+    case COURSE_POPPY_HILLS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +5];
         break;
-    case 13:
+    case COURSE_SCOTTSDALE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +6];
         break;
     case COURSE_SAINTANDREWS:
@@ -1594,19 +1594,19 @@ f32 GM_Earnings_GetCourseModifier(void) {
     case COURSE_TORREY_PINES:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +8];
         break;
-    case 3:
+    case COURSE_BLACK_ROCK_COVE:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +9];
         break;
-    case 12:
+    case COURSE_THE_HIGHLANDS:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +10];
         break;
-    case 9:
+    case COURSE_THE_PREDATOR:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +11];
         break;
     case COURSE_TIGERS_DREAM_18:
         fMult = gEarningsTable.aMult[EARN_MULT_COURSE +12];
         break;
-    case 7:
+    case COURSE_SKILLZ:
         if (Game_GetCurHoleNum() == 0) {
             fMult = gEarningsTable.aMult[EARN_MULT_COURSE +13];
         }

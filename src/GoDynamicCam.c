@@ -507,7 +507,7 @@ void DynamicCam_ProcessScript(CamShot* link, int ePlayerID, CameraScriptSettings
     pTerrainGameData = Ter_GetTGD();
     if (pTerrainGameData != NULL) {
         if (CameraScript_SnapToScript(settings, link) && link != settings->pNextShot) {
-            if (Game_GetCourse() == 12 && Game_GetCurHoleNum() == 10) {
+            if (Game_GetCourse() == COURSE_THE_HIGHLANDS && Game_GetCurHoleNum() == 10) {
                 LLMath_Subtract3(&pTerrainGameData->tee[gSession.nTeeSet[ePlayerID]].x, position, vTeeOffset);
                 vTeeOffset[1] = 0.0f;
                 if ((f32)Math_Sqrt(LLMath_LengthSquared3(vTeeOffset)) < 40.0f) {
@@ -2012,7 +2012,7 @@ static void DynamicCam_CalculateFlippedOffsets(CamShot* pScript, int ePlayerID, 
 // The shot's highest height maxHeight, times 10 on three holes: course 9's hole 12 and Black Rock
 // Cove's holes 13 and 15 (Game_GetCourse, Game_GetCurHoleNum).
 static f32 DynamicCam_fAdjustMaxHeightByHole(f32 maxHeight) {
-    if (Game_GetCourse() == 9 && Game_GetCurHoleNum() == 12) {
+    if (Game_GetCourse() == COURSE_THE_PREDATOR && Game_GetCurHoleNum() == 12) {
         return 10.0f * maxHeight;
     }
     if (Game_GetCourse() == COURSE_BLACK_ROCK_COVE

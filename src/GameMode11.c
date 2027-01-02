@@ -200,7 +200,7 @@ static void Lessons_Reset(void) {
 // (0); one player, golfer 1, played by the CPU (who demonstrates each lesson); no mulligans; the
 // continue / stop answers cleared.
 static void Lessons_StartGamePreData(void) {
-    GM_SetCurrentCourse(10);
+    GM_SetCurrentCourse(COURSE_SPYGLASS_HILL);
     GM_SelectHoleSet(0);
     gpGame->bHoleSelected[13] = 1;
     GM_InitializeCurrentHoleToFirstSelected();
