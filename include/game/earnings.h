@@ -57,32 +57,32 @@ typedef enum t_BonusShot_Lies {
 } t_BonusShot_Lies;
 
 // The hole's pars a bonus rule counts on: bits of its uPars.
-enum {
+typedef enum t_Bonus_Pars {
     BONUSPAR_3 = 0,
     BONUSPAR_4,
     BONUSPAR_5
-};
+} t_Bonus_Pars;
 
 // The multipliers a bonus rule's money takes: bits of its uMults.
-enum {
+typedef enum t_Bonus_Modifiers {
     BONUSMULT_COURSE = 0,
     BONUSMULT_TEE,
     BONUSMULT_PINSET,
     BONUSMULT_TOURCARD
-};
+} t_Bonus_Modifiers;
 
 // What else a shot rule asks of the shot: bits of t_Earnings_BonusShot_Rule.uFlags.
-enum {
+typedef enum t_BonusShot_Factors {
     BONUSSHOT_UNDER_GIR = 0,    // makes the green in less than regulation
     BONUSSHOT_GIR,              // makes the green in regulation
-    BONUSSHOT_FAIRWAY_DRIVE,    // a drive onto the fairway
+    BONUSSHOT_FAIRWAY_DRIVE,    // a drive onto the fairway or the green, or in
     BONUSSHOT_GREEN_NOT_MADE,   // the player had not made the green yet
     BONUSSHOT_HIT_OBSTACLE,
     BONUSSHOT_HIT_FLAG,
     BONUSSHOT_FIRST_STROKE,     // the hole's first stroke
     BONUSSHOT_ALL_GREENS,       // all 18 greens in regulation
     BONUSSHOT_ALL_FAIRWAYS      // every par 4 and par 5's fairway, of at least 10
-};
+} t_BonusShot_Factors;
 
 // What else a hole rule asks of the hole: bits of t_Earnings_BonusHole_Rule.uFlags.
 enum {
