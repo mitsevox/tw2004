@@ -66,9 +66,11 @@ typedef enum EASBSlotKind {
 #define EASB_NEED_NO_FILE 1     // no file may be open
 #define EASB_NEED_ANY 2         // either
 
+#define EASB_IMAGE_HEADER_SIZE 0x36     // a BMP's file and info headers
+
 // A game's picture in the Bio: a Windows BMP.
 typedef struct EASBImage_t {
-    u8 aBitMapFileHeader[0x36];     // 0x0000
+    u8 aBitMapFileHeader[EASB_IMAGE_HEADER_SIZE];   // 0x0000
     u8 aColorTable[0x400];          // 0x0036: 256 BGRA entries
     u8 aData[0x4000];               // 0x0436: 128x128 pixels, 8 bits each
 } EASBImage_t;
@@ -221,7 +223,7 @@ typedef struct EASBStorageArgs {
     EASBProduct* pProduct;          // 0x08: one record, or EASB_StartLoadProducts's EASB_MAX_PRODUCTS
     EASBImageSlot* pImageSlots;     // 0x0C: EASB_MAX_PRODUCTS pictures (fn_8012AE40)
     EASBImage_t* pImage;            // 0x10
-    void* pHeader;                  // 0x14: the save's banner and icon block (fn_8016CFF8_SetSaveDescriptor)
+    void* pHeader;                  // 0x14: the save's comment and icon block (EASB_SetSystemData)
     int eDevice;                    // 0x18: where to create the file (TagFileCreateStart)
 } EASBStorageArgs;                  // size 0x1C
 
@@ -289,6 +291,10 @@ typedef struct EASBStorage {
 LAYOUT_ASSERT(EASBStorage, 0x1A8);
 
 extern EASBStorage* gpEASBStorage;
+
+// NGC/EASB/llEASB.c: the GameCube part.
+EASBErrorE EASB_SetSystemData(void* pHeader);
+const u8* EASB_GetBitMapFileHeader(void);
 
 // EASBStorage.c: the code before EASB.c.
 EASBErrorE EASB_CheckProduct(EASBProduct* pProduct); // EASB_ERROR_INVALID_PRODUCT if the record is bad

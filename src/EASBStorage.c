@@ -1485,7 +1485,7 @@ static EASBErrorE fn_8012B27C(EASBProcessE* peProcess) {
         return EASB_ERROR_INTERNAL;
     }
     if (*peProcess == EASB_PROCESS_NONE) {
-        eError = fn_8016CFF8_SetSaveDescriptor(gpEASBStorage->args.pHeader);
+        eError = EASB_SetSystemData(gpEASBStorage->args.pHeader);
         if (eError == EASB_ERROR_NONE) {
             eError = EASB_ErrorFromTagError(TagFileCreateStart("EASB", gpEASBStorage->args.eDevice,
                                                                SFIO_SORT_ASCENDING));
@@ -2170,7 +2170,7 @@ EASBErrorE EASB_GetStorageSlotKind(u32* pOut) {
 }
 
 // The size of the Bio file: a HEAD record and 25 PROD records as the tag file pads them; with
-// bCard set, what that takes on the card (fn_8017124C, which reads only the sizes it is given).
+// bCard set, what that takes on the card (SFIOCalculateSaveSize, which reads only the sizes it is given).
 EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
     u32 uRecordSize;
     u32 uEntries;
@@ -2187,7 +2187,7 @@ EASBErrorE fn_8012C8D0(u32* puSize, u8 bCard) {
     if (bCard == 1) {
         desc.uNumBytesData = *puSize;
         desc.uNumBytesIcon = SFIO_HEADER_SIZE;
-        fn_8017124C(&desc, puSize, &uEntries);
+        SFIOCalculateSaveSize(&desc, puSize, &uEntries);
     }
     return EASB_ERROR_NONE;
 }
