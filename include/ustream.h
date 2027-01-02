@@ -47,7 +47,7 @@ typedef struct StreamChunkS {
     u32  uFlags;                // 0x14  SHDR: where the object's block comes from (a TTypeAcces;
                                 //       TStreamData.uFlags)
     u32  uType;                 // 0x18  SHDR: the object's type ('ter ', 'txf ', ...); SONO: 'shdr' / 'samp'
-    u32  uId;                   // 0x1C  SHDR: the object's id (TStreamData.uId); SONO: which sound memory
+    u32  uId;                   // 0x1C  SHDR: the object's id (TStreamData.uId); SONO: which bank
                                 //       (USTREAM_SONO_STREAM_HDR: Ses_AllocStreamFileHdr)
     u32  uSize;                 // 0x20  SHDR: the object's (unpacked) size
     u32  aScriptRefs[3];        // 0x24  SHDR: TStreamData.aScriptRefs
@@ -65,7 +65,7 @@ typedef struct UStreamSound {
     u32  uSize;                 // 0x04
     u32  uPos;                  // 0x08  bytes so far
     u32  uKind;                 // 0x0C  'shdr' or 'samp' (StreamChunk.uType)
-    u32  uMemory;               // 0x10  StreamChunk.uId: which sound memory
+    u32  uMemory;               // 0x10  StreamChunk.uId: which bank, or USTREAM_SONO_STREAM_HDR
 } UStreamSound;
 
 // One read buffer: 0x40 bytes of bookkeeping followed by 0x6000 bytes of file data.

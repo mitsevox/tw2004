@@ -141,7 +141,7 @@ void DiscCheck_RequestOtherDisc(void) {
     gDiscCheckCurrentDisc = nDisc;
     DVDChangeDiskAsync(&block, &id, (DVDCBCallback)DiscCheck_ChangeDiscCallback);
     Displ_FrameEnd();
-    Aud_ExitSession(1);
+    Aud_ExitSession(AUD_SUBSESSION_PART);
     do {
         nStatus = DVDGetDriveStatus();
         Displ_FrameStart();
@@ -176,7 +176,7 @@ void DiscCheck_StartPendingChange(void) {
     memcpy(&gDiscCheckRequestedDiscID, DVDGetCurrentDiskID(), sizeof(DVDDiskID));
     gDiscCheckCurrentDisc = nDisc;
     gDiscCheckRequestedDiscID.nDiskNumber = nDisc;
-    Aud_ExitSession(1);
+    Aud_ExitSession(AUD_SUBSESSION_PART);
     DVDChangeDiskAsync(&gDiscCheckCommandBlock, &gDiscCheckRequestedDiscID,
                        (DVDCBCallback)DiscCheck_ChangeDiscCallback);
     DVDGetDriveStatus();
