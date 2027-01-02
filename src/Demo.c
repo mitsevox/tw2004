@@ -98,7 +98,7 @@ void DEMO_Start(void) {
             GM_SelectSingleHole(1);
             break;
         case 3:
-            GM_SetCurrentCourse(18);    // Wallaby Creek
+            GM_SetCurrentCourse(COURSE_WALLABY_CREEK);
             GM_SelectSingleHole(17);
             break;
         }

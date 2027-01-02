@@ -1,6 +1,4 @@
-// grassshader.h: the grass shader object (GoShaderObject_Grass_Gc.c): the grass drawn in shells
-// over the hole's terrain. Its type data holds the vertex buffer the shells are packed into and a
-// pool of per-object render records.
+// grassshader.h: the grass shader object (GoShaderObject_Grass_Gc.c) and the grass manager (GoGrass.c).
 
 #ifndef GRASSSHADER_H
 #define GRASSSHADER_H
@@ -14,60 +12,76 @@
 // The width and height of the texture the grass is drawn into from above (Grass_RenderTopTexture).
 #define GRASS_TOP_TEXTURE_SIZE 256
 
-// One word of the grass vertex buffer. A vertex is four words: x, y, z, then four bytes: nRowOffset at
-// the time, 1, the row's vertex count (on a row's first vertex) and 1 on a row's first vertex.
-// The buffer is walked in words (GrassPacket_iEndPacket divides the word count by 4).
+// The grass is laid out in square cells. A cell's grass is two sets of rows, one along x and one along z,
+// each stored as two runs of vertices: the rows in order, and in reverse.
+#define GRASS_CELL_SIZE       2.5f
+#define GRASS_NUM_SETS        2
+#define GRASS_NUM_RUNS        2
+#define GRASS_NUM_ROWS        10
+#define GRASS_MAX_ROW_EDGES   128   // the edges of the ground's triangles that a row can cross (not checked)
+#define GRASS_NUM_ROW_OFFSETS 8     // the texture offsets that the rows take in turn
+#define GRASS_NUM_SWAYS       16    // the sway offsets that the vertices take in turn; a power of 2
+
+// One word of a grass vertex, which is four: x, y and z, then the info (GRASSVERT_INFO).
 typedef union GrassWord {
     f32 f;
-    s8  b[4];
+    struct {
+        s8 nRowOffset;          // 0x0  which of the GRASS_NUM_ROW_OFFSETS its row uses
+        s8 nUnread;             // 0x1  always 1
+        s8 nStripVerts;         // 0x2  on a strip's first vertex: how many it has; one alone is not drawn
+        s8 bStripStart;         // 0x3  starts a strip (not set on a row's first vertex)
+    } info;
 } GrassWord;
 
-// One shell's run of vertices in the buffer.
-typedef struct GrassShell {
+#define GRASSVERT_INFO      3
+#define GRASSVERT_NUM_WORDS 4
+#define GRASSVERT_SIZE      16      // in bytes
+
+// One row's vertices.
+typedef struct Grass_SRowInPacketInfo {
     GrassWord* pStart;          // 0x0
     u32        nVerts;          // 0x4
-} GrassShell;
+} Grass_SRowInPacketInfo;
 
-// The grass parameters SD_vShaderObject_Grass_Type_SetParameters is given (what the drawing reads).
-typedef struct GrassParams {
-    u32 uUnreadDrawParam;
-    f32 aOriginAndTexWidth[3];  // 0x04  [0] and [1]: the cell's x and z; [2]: the width of one repeat of the
-                                //       blade texture. [0] (set 0) or [2] (set 1) is also subtracted for the
-                                //       texture's s
-    f32 aSetAlphas[2];          // 0x10  per shell set: the opacity
-    s32 aSetRuns[2];            // 0x18  per shell set: which of its two vertex runs to draw
+// Which cell to draw and how (SD_vShaderObject_Grass_Type_SetParameters).
+typedef struct SD_SShaderTypeParameters_Grass {
+    u32 uUnreadDrawParam;       // 0x00
+    f32 aOriginAndTexWidth[3];  // 0x04  the cell's x and z, then the width of one repeat of the blade texture
+    f32 aSetAlphas[GRASS_NUM_SETS]; // 0x10  each set's opacity
+    s32 aSetRuns[GRASS_NUM_SETS];   // 0x18  which of its two runs each set draws
     f32 fBladeHeight;           // 0x20  how far the upper vertices are raised
-    s32 nSet;                   // 0x24  which shell set to draw
-} GrassParams;
+    s32 nSet;                   // 0x24  the set to draw
+} SD_SShaderTypeParameters_Grass;
 
-// A grass object's render record (one 32-byte node of the type's pool): two sets of two vertex runs.
-typedef struct GrassRenderData {
-    GrassWord* apVerts[2][2];   // 0x00
-    s32        anVerts[2][2];   // 0x10
-} GrassRenderData;
+// A grass object's vertices, by set and run.
+typedef struct SD_SShaderObjectData_Grass_StaticRenderData {
+    GrassWord* apVerts[GRASS_NUM_SETS][GRASS_NUM_RUNS];  // 0x00
+    s32        anVerts[GRASS_NUM_SETS][GRASS_NUM_RUNS];  // 0x10
+} SD_SShaderObjectData_Grass_StaticRenderData;
 
-// The grass type's data.
+// The grass type's data: mostly what it needs while it makes a cell's grass.
 typedef struct SD_SShaderTypeData_Grass_Static {
-    u16        aRowPoints[2][128]; // 0x000  the terrain points of the row being built and of the row before
-    u8         aRowSteps[2][128]; // 0x200  per point: the 0/1 step to its edge's other end
-    GrassShell aShells[10];     // 0x300
+    u16        aRowEdges[2][GRASS_MAX_ROW_EDGES]; // 0x000  the edges crossed by the row being made and by the
+                                //        one before it, each as its first vertex; the two swap each row
+    u8         aRowSteps[2][GRASS_MAX_ROW_EDGES]; // 0x200  each edge's end: 0 for the next vertex, 1 for the
+                                //        one after that
+    Grass_SRowInPacketInfo aRows[GRASS_NUM_ROWS];  // 0x300
     GrassWord* pBase;           // 0x350  the start of the packet being built
     GrassWord* pCur;            // 0x354  the next free vertex
-    GrassWord* pEnd;            // 0x358  the end of the buffer
+    GrassWord* pEnd;            // 0x358  the end of the buffer (never read)
     GrassWord* pUnreadRowStart; // 0x35C
-    GrassWord* pRow;            // 0x360  the first vertex of the current row
+    GrassWord* pStrip;          // 0x360  the first vertex of the current strip
     u32        unk364;
-    MemPoolPtr pPool;           // 0x368  32 render records
-    GrassParams* pParams;       // 0x36C  set by SD_vShaderObject_Grass_Type_SetParameters
+    MemPoolPtr pPool;           // 0x368  the objects' render data
+    SD_SShaderTypeParameters_Grass* pParams;  // 0x36C
     f32        fUnreadBladeHeight; // 0x370
-    s8         nRowOffset;      // 0x374  the row's number % 8, kept in its vertices: picks the row's texture
-                                //        offset
+    s8         nRowOffset;      // 0x374  for the current row's vertices: its number % GRASS_NUM_ROW_OFFSETS
     u8         unk375[3];
 } SD_SShaderTypeData_Grass_Static;
 LAYOUT_ASSERT(SD_SShaderTypeData_Grass_Static, 0x378);
 
-extern SD_SShaderTypeData_Grass_Static SD_gGrassTypeData;
-extern SD_SShaderTypeData_Grass_Static* SD_gpGrassTypeData;
+extern SD_SShaderTypeData_Grass_Static gSDGrassTypeData;
+extern SD_SShaderTypeData_Grass_Static* gpSDGrassTypeData;
 
 // The data after the last node of a grass network (Grass_LoadNetworkData).
 typedef struct GrassChunkData {
@@ -91,7 +105,7 @@ typedef struct GrassTile {
     f32 fMinHeight;             // 0x4  } the cell's bounding sphere spans fMinHeight to fMaxHeight +
     f32 fMaxHeight;             // 0x8  } the blade height (Grass_BuildVisibleList)
     u8  unkC[0x10 - 0xC];
-    u32 aSetData[2];            // 0x10  per shell set: offsets from the file's start (after its first
+    u32 aSetData[GRASS_NUM_SETS]; // 0x10  per set of rows: offsets from the file's start (after its first
                                 //       16 bytes), made into addresses on load
 } GrassTile;
 
@@ -105,22 +119,22 @@ typedef struct GrassBuffer {
     s32   nPlacedKind;          // 0x0C  always 1 (Grass_PlaceCell)
     u8    bPlaced;              // 0x10  in this frame's list; one left at 0 is queued for release
     u8    unk11[0x14 - 0x11];
-    u8    aMeshPart[0x40 - 0x14]; // 0x14  a render object: ObjPart_Init sets it up (SD_TYPE_GRASS),
-                                //       ObjPart_Shutdown when the buffer is put back
+    SD_SShaderObject_Static object; // 0x14  its shader object (SD_TYPE_GRASS): ObjPart_Init sets it up,
+                                //       ObjPart_Shutdown closes it when the buffer is put back
     void* pVerts;               // 0x40  nVerts 16-byte vertices (Grass_AllocBuffers); freed with the buffers
     s32   nVerts;               // 0x44  its vertex count: Grass_TakeFreeBuffer picks the smallest big enough
     struct GrassTile* pTile;    // 0x48  the file record it was built from
 } GrassBuffer;
 
 // What Grass_PlaceCell hands to a buffer's render object when it builds it.
-typedef struct GrassBufferDesc {
+typedef struct SD_SInitShaderObjectData_Grass {
     struct GrassTile* pTile;    // 0x00
     void*             pVerts;   // 0x04  GrassBuffer.pVerts
     s32               nVerts;   // 0x08  GrassBuffer.nVerts
     f32               fX;       // 0x0C
     f32               fZ;       // 0x10
     f32               fBladeHeight; // 0x14  GrassManager.fBladeHeight
-} GrassBufferDesc;
+} SD_SInitShaderObjectData_Grass;
 LAYOUT_ASSERT(GrassBuffer, 0x4C);
 
 // GoGrass.c's state (*gpGrassMgr).
@@ -169,15 +183,16 @@ typedef struct GrassManager {
                                    //        view, then -1 / its view
     u8           unk128[0x148 - 0x128];
     f32          aFade[2][4];   // 0x148  0, 0, 0, 1 + fFadeStart, then 1, 1, 1, -1 / fFadeLength
-    f32          aRowOffsets[8]; // 0x168  added to the blade texture's s, by row % 8; made at random
-                                 //        (Grass_UpdateView)
+    f32          aRowOffsets[GRASS_NUM_ROW_OFFSETS]; // 0x168  added to the blade texture's s, by row; made
+                                 //        at random (Grass_UpdateView)
     u8           unk188[0x208 - 0x188];
     f32          vUnreadColor[4]; // 0x208  fColorLevel / 255 three times, then 0.5
     f32          vUnreadLookColor[4]; // 0x218  fLookColorLevel * fLookYFraction / 255 three times, then 0.5
     f32          fSwayStepX;    // 0x228  16 * fSwayStepScale * cos(fSwayAngle) (Grass_UpdateView)
     f32          fSwayStepZ;    // 0x22C  16 * fSwayStepScale * sin(fSwayAngle)
-    f32          aSwayOffsets[16][4]; // 0x230  16 offsets along the line at fSwayAngle: fSwayAmplitude times
-                                      //        the sine of 16 steps of a turn from fSwayPhase
+    f32          aSwayOffsets[GRASS_NUM_SWAYS][4]; // 0x230  offsets along the line at fSwayAngle:
+                                      //        fSwayAmplitude times the sine of 16 steps of a turn from
+                                      //        fSwayPhase
     u8           unk330[0x348 - 0x330];
     // 0x348..0x370: the block Grass_DrawBuffers hands to SD_SetShaderTypeParameters (SD_TYPE_GRASS) once
     // per buffer and pass.
@@ -241,22 +256,22 @@ extern GXTexObj gGrassTopTexObj; // its texture
 extern UObjMesh     gGrassCellMesh;
 extern UObjMeshInfo gGrassCellMeshInfo;
 
-void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
-                            f32 (*a16)[4], f32 fA, f32 fB);
-// GoShaderObject_Grass_Gc.c: SD_TYPE_GRASS's hooks.
+// GoShaderObject_Grass_Gc.c: SD_TYPE_GRASS's hooks, then the parameters every cell shares
 void SD_vShaderObject_Grass_Type_Init(void);
 void SD_vShaderObject_Grass_Type_Close(void);
 void SD_vShaderObject_Grass_Type_SetParameters(void* pParams);
-void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassBufferDesc* pDesc);
+void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject,
+                                        SD_SInitShaderObjectData_Grass* pDesc);
 void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject);
 void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject);
 
-// The grass parameters GoGrass.c hands over once per hole (SD_vSetGrassParamsOnce).
-extern f32 SD_gavGrassSway[16][4];
-extern f32 SD_gafGrassSwayStep[4];
-extern f32 SD_gafGrassRowOffset[8];
-extern f32 SD_gafGrassFade[2][4];
-extern f32 SD_gafGrassTexGen[2][4];
+void SD_vSetGrassParamsOnce(f32* pUnreadColor, f32* pUnreadLookColor, f32 (*aTopTexGen)[4], f32* aRowOffsets,
+                            f32 (*aFade)[4], f32 (*aSwayOffsets)[4], f32 fSwayStepX, f32 fSwayStepZ);
+extern f32 gSDGrassSwayOffsets[GRASS_NUM_SWAYS][4];
+extern f32 gSDGrassUnreadSwayStep[4];
+extern f32 gSDGrassRowOffsets[GRASS_NUM_ROW_OFFSETS];
+extern f32 gSDGrassFade[2][4];
+extern f32 gSDGrassTopTexGen[2][4];
 
 // GoGrass.c
 void Grass_DeInitForHole(void);

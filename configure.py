@@ -1014,6 +1014,7 @@ config.libs = [
             Object(Matching, "goballfx.c"),
             Object(Matching, "GoBallShadow.c"),
             Object(Matching, "GoShaderObject_Particle_Gc.c"),
+            Object(Matching, "LLMem.c"),
             Object(Matching, "LLTime.c"),
             Object(Matching, "char_state.c"),
             Object(Matching, "GoShaderObjectCommon_MorphAnimManager_Gc.c"),

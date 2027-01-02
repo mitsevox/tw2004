@@ -907,8 +907,8 @@ typedef struct GameState {
                                 //        go on to the shot setup (STATEFUNC_PreShotUpdate)
     void (*pfnBallCollision)(int nPlayer);  // 0x23C  the ball hit something (event.c, ball events
                                 //        35..38)
-    s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns a hit
-                                //        effect to play too (PsBallFx.c)
+    s32  (*pfnTriggerSplash)(int nPlayer);  // 0x240  the ball touched a surface: returns an
+                                //        effect to play too (CollisionEffect_t)
     void (*pfnCheckShotAwards)(int nPlayer);    // 0x244  a shot is over, in bounds
                                 //        (GM_Earnings_PayShotGoals)
     void (*pfnEndGolferTurn)(int nPlayer); // 0x248  end of a golfer's turn

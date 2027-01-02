@@ -178,10 +178,10 @@ static s32 GameMode12_BallHitSurface(int nPlayer) {
         nHits = GameMode12_CountSurfaceHits(nPlayer, gGameMode12Surface);
         GameMode12_GetSurfacePrize(gGameMode12Surface, &nPoints, &nMeterPoints, &nMultiplier);
         if (!GameMode12_IsSurfaceUsedUp(&nPoints, nHits) && nPoints != 0) {
-            return 0;
+            return PSBALLFX_NONE;
         }
     }
-    return 0;
+    return PSBALLFX_NONE;
 }
 
 // The hole is over: each player's points for it are scaled by the score against par, a hole in one

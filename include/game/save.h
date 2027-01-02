@@ -21,6 +21,7 @@ typedef enum GM_CourseType_t {
     COURSE_ROYAL_BIRKDALE = 6,
     COURSE_TORREY_PINES = 14,
     COURSE_SAINTANDREWS = 15,
+    COURSE_WALLABY_CREEK = 18,
     COURSE_NA = 21,                 // "NA": no course; its unlock is GM_vIsCourseChoiceUnlocked's choice 2
     COURSE_TIGERS_DREAM_18 = 22,    // "Tiger's Dream 18": row 0 of the compilation table
     COURSE_RANDOM_18 = 23,          // "Random 18": holes drawn at random (GM_BuildRandom18)

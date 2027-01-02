@@ -104,6 +104,7 @@ early in link order (0x80005628-0x80013720), between the LL rendering files.
 | File | Name | What it is |
 |---|---|---|
 | LLMem_Gc.c | ours (after TW06 `llmem_xbox.c`) | memory copy, fill and compare |
+| LLMem.c | T7 | the main-memory heap made from the OS arena |
 | LLFileIO_Gc.c | EA | disc file reads, from a queue run by a reader thread |
 | MathQuat.c | T7 | quaternion rotations (slerp, products, matrices, Euler angles); the float sin, cos, acos, asin and sqrt |
 | UCirc.c | T7 | the game's own heap (one ~20 MB block, sorted free spans, blocks from either end) |
@@ -182,7 +183,7 @@ Course geometry is drawn as "shader objects", a table of hooks by type
 | GoShaderObject_PrelitUVAnimation_Gc.c | EA | prelit geometry with scrolling textures; the shader object system's start and shutdown, and its table of hooks |
 | GoShaderObjectCommon_ShaderObjectsData_Gc.c | EA | builds the display lists that draw shader objects |
 | GoShaderObjectCommon_TexAnimManager_Gc.c | EA | scrolling-texture matrices |
-| GoShaderObject_Particle_Gc.c | EA | the particle shader; also the main-memory heap made from the OS arena |
+| GoShaderObject_Particle_Gc.c | EA | the particle shader object: the particles' buffers, emitting, aging and drawing them |
 | GoShaderObjectCommon_MorphAnimManager_Gc.c | EA | the manager of the morph animations, which move vertices of model parts |
 | GoShaderObject_Glows_Gc.c | EA | the glows' shapes and drawing |
 | ColGlow.c | T6 | the list of glows to draw this frame, drawn through a glow shader object |

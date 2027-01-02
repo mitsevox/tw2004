@@ -218,74 +218,78 @@ static void DynRenderBuffer_GXPosition1x16(u16 nIndex) {
 void SD_vShaderObject_BumpMapping_Type_SetParameters(void* pParams) {
 }
 
-void SD_vShaderObject_BumpMapping_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+void SD_vShaderObject_BumpMapping_Static_Init(SD_SShaderObject_Static* pObj,
+                                              SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-void SD_vShaderObject_BumpMapping_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+void SD_vShaderObject_BumpMapping_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
 // Draws the object's display list, first pointing GX at its first frame's positions when the list
 // sets no position array. The other types' static render hooks below do the same.
-void SD_vShaderObject_BumpMapping_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+void SD_vShaderObject_BumpMapping_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }
 
-void SD_vShaderObject_LambertTextured_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+void SD_vShaderObject_LambertTextured_Static_Init(SD_SShaderObject_Static* pObj,
+                                                  SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-void SD_vShaderObject_LambertTextured_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+void SD_vShaderObject_LambertTextured_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
-void SD_vShaderObject_LambertTextured_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+void SD_vShaderObject_LambertTextured_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }
 
-void SD_vShaderObject_PrelitNonTextured_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+void SD_vShaderObject_PrelitNonTextured_Static_Init(SD_SShaderObject_Static* pObj,
+                                                    SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-void SD_vShaderObject_PrelitNonTextured_Static_Close(StaticShaderObject* pObj) {
-    ShaderData_CloseDisplayList(&pObj->anim);
+void SD_vShaderObject_PrelitNonTextured_Static_Close(SD_SShaderObject_Static* pObj) {
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
-void SD_vShaderObject_PrelitNonTextured_Static_Render(StaticShaderObject* pObj) {
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+void SD_vShaderObject_PrelitNonTextured_Static_Render(SD_SShaderObject_Static* pObj) {
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
-    SD_CallDisplayList(pObj->anim.pList, pObj->anim.nListSize);
+    SD_CallDisplayList(pObj->data.anim.pList, pObj->data.anim.nListSize);
 }
 
 void SD_vShaderObject_PrelitNonTexturedMorph_Type_SetParameters(f32* pfWeight) {
     gSDPrelitNonTexturedMorphWeight = *pfWeight;
 }
 
-void SD_vShaderObject_PrelitNonTexturedMorph_Static_Init(StaticShaderObject* pObj, ShaderCmds* pCmds) {
-    ShaderData_BuildDisplayList(pObj->pArrays, pObj->eType, &pObj->anim, pCmds);
+void SD_vShaderObject_PrelitNonTexturedMorph_Static_Init(SD_SShaderObject_Static* pObj,
+                                                         SD_SCommonInitShaderObjectData_Static* pInit) {
+    ShaderData_BuildDisplayList(&pObj->pSet->arrays, pObj->nType, &pObj->data.anim, pInit);
 }
 
-void SD_vShaderObject_PrelitNonTexturedMorph_Static_Close(StaticShaderObject* pObj) {
-    MorphAnim_Free(&pObj->anim);
-    ShaderData_CloseDisplayList(&pObj->anim);
+void SD_vShaderObject_PrelitNonTexturedMorph_Static_Close(SD_SShaderObject_Static* pObj) {
+    MorphAnim_Free(&pObj->data.anim);
+    ShaderData_CloseDisplayList(&pObj->data.anim);
 }
 
 // As the other render hooks, but while any morph animation exists the object's vertices are first
 // morphed to gSDPrelitNonTexturedMorphWeight: in one frame of every three, each animation on its own
 // frame of the cycle, and at most once a frame.
-void SD_vShaderObject_PrelitNonTexturedMorph_Static_Render(StaticShaderObject* pObj) {
-    MorphAnim* pAnim = &pObj->anim;
+void SD_vShaderObject_PrelitNonTexturedMorph_Static_Render(SD_SShaderObject_Static* pObj) {
+    MorphAnim* pAnim = &pObj->data.anim;
 
-    if (pObj->anim.bNoPosArray != 0) {
-        GXSetArray(GX_VA_POS, pObj->pArrays->apPos[0], 12);
+    if (pObj->data.anim.bNoPosArray != 0) {
+        GXSetArray(GX_VA_POS, pObj->pSet->arrays.apPos[0], 12);
     }
     if (MorphAnim_GetCount() != 0 && (u32)gSession.nFrameCount % 3 == pAnim->nIndex % 3 &&
         (u32)gSession.nFrameCount > MorphAnim_GetLastUpdateFrame(pAnim->nIndex)) {

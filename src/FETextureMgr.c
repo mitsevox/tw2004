@@ -117,7 +117,7 @@ void FEtm_StreamLoadScreen(void) {
         case 8:  nFile = 14; break;     // Bay Hill Club
         case 16: nFile = 16; break;     // Sahalee CC
         case 17: nFile = 19; break;     // Emerald Dragon
-        case 18: nFile = 15; break;     // Wallaby Creek
+        case COURSE_WALLABY_CREEK: nFile = 15; break;
         case 19: nFile = 18; break;     // Kapalua Plantation
         case 20: nFile = 17; break;     // Pinehurst No. 2
         default: nFile = 0;  break;

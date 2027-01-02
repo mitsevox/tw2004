@@ -112,7 +112,7 @@ static void EVENT_PracticeSwing(int nPlayer, int nEvent, void* pData, int nArg) 
 // Event 10 (Ball.c: the ball is struck), only for the real ball (nArg 1; 0 is the AI's simulated
 // ball): in the demo (SESSION_DEMO_SETUP) of mode 26 the demo's timer restarts
 // (DEMO_ResetE3DemoTiming); then the mode's ball-hit hook (gpGame->pfnHitBall), the lessons (their
-// crowd sound), the swing effect at the ball (fn_800A31E0), SitDev starts watching the ball
+// crowd sound), what the swing throws up (PsBallFx_HitBall), SitDev starts watching the ball
 // (SitDev_SetBallHitTime), a commentary situation event, and GameMode26's split-screen flag
 // (GameMode26_NoteSplitScreenShot, which ignores the player).
 static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
@@ -122,7 +122,7 @@ static void EVENT_HitBall(int nPlayer, int nEvent, void* pData, int nArg) {
         }
         gpGame->pfnHitBall(nPlayer);
         Lessons_OnEvent(nPlayer, 10);
-        fn_800A31E0(pData, nPlayer);
+        PsBallFx_HitBall(pData, nPlayer);
         SitDev_SetBallHitTime(&gPlayers[nPlayer].ball);
         SitDev_QueueEvent(nPlayer, 2, SITDEV_EVENT_HIT_BALL);
         GameMode26_NoteSplitScreenShot(nPlayer);
@@ -621,11 +621,11 @@ static void EVENT_EndSuperZoomCam(int nPlayer, int nEvent, void* pData, int nArg
 }
 
 // Event 59 (the special swing is over: GoGolfCam.c with nArg 1 when the matrix or super-zoom camera
-// ends, stateFunc.c with 0 at the hit when neither ran): the ball effects of emitters 9 and 10 at
-// the ball when nArg is set (fn_800A2FFC), and with nArg 1 the special shot's audio ends
+// ends, stateFunc.c with 0 at the hit when neither ran): when nArg is set, an explosion at the ball and
+// a trail behind it (PsBallFx_StartSpecialShotTrail), and with nArg 1 the special shot's audio ends
 // (Gaud_ExitSpecialShot).
 static void EVENT_SpecialSwingEnded(int nPlayer, int nEvent, void* pData, int nArg) {
-    fn_800A2FFC(nPlayer, nArg);
+    PsBallFx_StartSpecialShotTrail(nPlayer, nArg);
     if (nArg == 1) {
         Gaud_ExitSpecialShot(nPlayer);
     }
@@ -821,18 +821,18 @@ void EVENT_Trigger(int nPlayer, int nEvent, void* pData, int nArg) {
 
 // The landings, events 35..38 (EVENT_Collision the ground, EVENT_CollisionObject a course object,
 // EVENT_CollisionTree a tree, EVENT_CollisionPin the flagstick). For the real ball (nArg 1): camera
-// event 7 for the player's view, Gaud_BallBounce, the surface's collision effect (fn_800A3348),
-// the golfer's emotion; on an object that object's nTargetPose (Ter_SetObjectHit) and Player.hitObstacle
-// set; on the flagstick Player.hitFlag set and Gaud_BallHitPole; a commentary situation event
-// for a tree, one for an object or a tree, one for the flagstick; then the game mode's landing hook
-// (gpGame->pfnBallCollision). For the AI's simulated ball, hitting an object aborts the simulation
-// (AIBrain_HandleCollision).
+// event 7 for the player's view, Gaud_BallBounce, the surface's collision effect
+// (PsBallFx_BallCollision), the golfer's emotion; on an object that object's nTargetPose
+// (Ter_SetObjectHit) and Player.hitObstacle set; on the flagstick Player.hitFlag set and
+// Gaud_BallHitPole; a commentary situation event for a tree, one for an object or a tree, one for the
+// flagstick; then the game mode's landing hook (gpGame->pfnBallCollision). For the AI's simulated ball,
+// hitting an object aborts the simulation (AIBrain_HandleCollision).
 static void Collision(int nPlayer, int nEvent, void* pData, int nArg) {
     if (nArg == 1) {
         CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 7,
                                    nPlayer);
         Gaud_BallBounce(nPlayer);
-        fn_800A3348(pData, nPlayer);
+        PsBallFx_BallCollision(pData, nPlayer);
         Emotion_PostBallEvent(nPlayer, BALLEMOTIONEVENT_COLLISION);
         if (nEvent == 36 && gPlayers[nPlayer].ball.pHitObject != NULL) {
             Ter_SetObjectHit(gPlayers[nPlayer].ball.pHitObject->nPatch,
