@@ -359,18 +359,18 @@ static void GM_CheckBallForUIHints(int PlayerID) {
 // shows it.
 static void GM_ShowYardage(int PlayerID) {
     if (gpGame->bShowYardage) {
-        Player* p = &gPlayers[PlayerID];
+        Player* pPlayer = &gPlayers[PlayerID];
         f32     x;
         f32     y;
-        x = p->ball.vPos[0] - p->Pos[0];
-        y = p->ball.vPos[2] - p->Pos[2];
+        x = pPlayer->ball.vPos[0] - pPlayer->Pos[0];
+        y = pPlayer->ball.vPos[2] - pPlayer->Pos[2];
         GUI_StartPostShotUI(GUI_POST_SHOT_YARDAGE, Math_Sqrt(x * x + y * y), PlayerID);
     }
 }
 
-// Moves a ball that has come to rest against an object, or beside ground it can't be played from, to a
-// place near by where it can, or back to where the shot was played from. The long-drive modes and the
-// target games leave it where it is.
+// Moves a ball that has come to rest close to an object, on or beside ground it can't be played from, or
+// where the ground around it is too steep, to a place near by where it can be played, or back to where the
+// shot was played from. The long-drive modes and the target games leave it where it is.
 void GM_BumpBallForObstructions(int PlayerID) {
     f32 dropPosition[4];
     if (gpGame->bBumpObstructions) {
@@ -728,9 +728,9 @@ f32 GM_GetGolferDistanceToPin(int PlayerID) {
     return GameAnalysis_GetCurrentDistanceToPin(PlayerID);
 }
 
-// Puts a ball that went out of play back. If it touched water, or lies in bounds and cost no penalty, it is
-// dropped near by; otherwise, or where there is no place for it, it goes back to where the shot was played
-// from, on its tee if that was the tee.
+// Puts a ball that cost a penalty back in play. If it touched water it is dropped near by; otherwise, or
+// where there is no place for it, it goes back to where the shot was played from, on its tee if that was the
+// tee. No caller brings a ball that lies in bounds and cost no penalty, so that test never passes.
 void GM_ReplaceOOBBall(int PlayerID) {
     f32 dropPosition[4];
     if ((gPlayers[PlayerID].hitWaterThisShot ||
@@ -819,7 +819,8 @@ void GM_MovePlayerToBall(int PlayerID) {
 
 // The buttons of a human player who is setting up a shot: the club, the kind of shot, the aim and the
 // cameras. In the long-drive modes the club and the kind of shot can't be changed, and in the target games
-// the swing camera's button picks the next target instead. In the putt-line view only the aim can be changed.
+// the swing camera's button picks the next target instead. The GS_GREEN_MORPH test always passes: nothing
+// starts that state.
 void GM_CheckForShotChanges(int PlayerID) {
     u8 changed = 0;
     if (PLR_IsAIPlayer(PlayerID)) {
@@ -1213,8 +1214,9 @@ static u8 GM_bIsElevatorCamButtonPressed(int PlayerID) {
 #define RECORD_AT_LEAST(a, b) ((a) >= (b) && (a) >= (b) && (a) >= (b))
 
 // How many kinds of record the profile's golfer holds, found by name: the 8 all-time records, where a tie for
-// the best counts, the 3 target games' and the 2 long-drive contests'. In the contests a place in any
-// hole's table counts if it is at least as good as the record of one of the first three holes.
+// the best counts, the 3 target games' and the 2 long-drive contests'. In the target games and the contests
+// a place in any hole's table counts if it is at least as good as the best in one of the first three tables
+// (the 7th, 8th and 6th holes' for the contests, GameMode22_GetHoleRecordIndex).
 int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
     int numRecords = 0;
     int j, i, nHole, nRecordHole;
