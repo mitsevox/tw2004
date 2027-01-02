@@ -1944,8 +1944,9 @@ LAYOUT_ASSERT(PADStatus, 0xC);
 
 #define INPUT_NUM_PADS 4          // the controller ports
 
-// A pad's sticks and triggers rescaled to 0-255 with a dead zone of 15 (Input_vUpdate); 0x80 is a
-// centred stick, and y grows as the stick is pulled back.
+// A pad's sticks and triggers rescaled to 0-255 with a dead zone of 15 (Input_vUpdate). A stick's y
+// grows as it is pulled back.
+#define INPUT_STICK_CENTER 0x80   // a stick axis at rest
 typedef struct Controller_StickInfo {
     u8  nSubStickX;               // 0x00  the C stick
     u8  nSubStickY;               // 0x01
@@ -2105,11 +2106,17 @@ void GameEffects_SetDoubleTime(u8 bOn, int nPlayer);
 u8   GameEffects_IsGameBreakerOn(void);
 // The events EVENT_Trigger takes, rows of event.c's table.
 typedef enum EVENTID_e {
+    kEventID_PracticeSwing = 9,     // a backswing is called off (Swing.c)
     kEventID_SwingDone = 11,        // the golfer starts to hold a clip's last pose (CHARANIM_HOLD_END)
     kEventID_Idle = 26,             // once a second of game time, from the main loop
     EVENT_BREAKLINE_DONE = 40,      // the ball laying a putt's break line has stopped (GoBreakLine.c)
     EVENT_BREAKLINE_PASSED_CUP = 41,    // that ball gets no nearer the cup
     kEventID_PlayerEmotionUpdated = 42,     // the golfer's morph state and the crowd follow the emotion
+    kEventID_SpinWindowFinished = 43,   // a putt is struck (Swing.c)
+    kEventID_BeganBackswing = 44,       // a human's swing starts
+    kEventID_TappaTappaTappa = 45,      // a press for the power boost
+    kEventID_SpinnaSpinnaSpinna = 46,   // a press for spin on the ball in flight
+    kEventID_BeganDownSwing = 47,       // a human's downswing starts
     kEventID_SlowMotionStart = 53,  // half time, or super slow motion below the normal speed
     kEventID_SlowMotionEnd = 54,
     kEventID_FastMotionStart = 55,  // double time, or super slow motion at the normal speed or above

@@ -1566,18 +1566,19 @@ static void GM_vGetPlayerShotSetup(MsgArg* pArgs, MsgArg* pResult) {
     // fake match: states 2 to 4 tested as one unsigned compare
     if (((u32)(nState - GS_SHOT_SETUP) <= GS_ELEVATOR - GS_SHOT_SETUP || nState == GS_KNEE_CAM ||
          nState == GS_SWING) &&
-        gPlayers[pArgs[0].i].swing.nState == SW_IDLE_SWING) {
+        gPlayers[pArgs[0].i].swing.state == SW_IDLE_SWING) {
         pResult->i = 1;
         return;
     }
     pResult->i = 0;
 }
 
-// Whether player pArgs[0]'s swing is under way: back swing, back fidget or down swing (swing.nState
+// Whether player pArgs[0]'s swing is under way: back swing, back fidget or down swing (swing.state
 // SW_BACK_SWING .. SW_DOWN_SWING) (command 165).
 static void GM_vGetPlayerBackSwing(MsgArg* pArgs, MsgArg* pResult) {
-    if (gPlayers[pArgs[0].i].swing.nState == 2 || gPlayers[pArgs[0].i].swing.nState == 3 ||
-        gPlayers[pArgs[0].i].swing.nState == 1) {
+    if (gPlayers[pArgs[0].i].swing.state == SW_BACK_FIGIT_SWING ||
+        gPlayers[pArgs[0].i].swing.state == SW_DOWN_SWING ||
+        gPlayers[pArgs[0].i].swing.state == SW_BACK_SWING) {
         pResult->i = 1;
         return;
     }

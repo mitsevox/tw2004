@@ -253,7 +253,7 @@ void SKN_PoseCharacter(Character* pChar, int nUnused) {
         pClub = pChar->pClubSet->apSkins[pChar->nClubClass];
         if (pClub != NULL) {
             SKN_BuildMatrices(pClub, pChar->pModel,
-                              CharModel_GetBoneIndex(pChar->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
+                              SKEL_GetBoneIDIndex(pChar->pModel, SKEL_BONE_IGDRIVER) - SKEL_BONE_IGDRIVER,
                               SKEL_BONE_IGDRIVER, pChar->nView);
             SKN_SetChannelMatrices(pClub, pChar->nView);
         }
@@ -292,7 +292,7 @@ void SKN_ShutdownTris(void) {
 static void SKN_DrawBoneTri(Character* pChar, int nView) {
     f32* apPositions[3];
     DynRenderFill fill;
-    CharModel* pModel;
+    TSkeleton* pModel;
     int i;
 
     if (nView < 0 || nView >= VIEWCONTROLLER_NUM_COURSE_VIEWS) {

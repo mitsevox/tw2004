@@ -335,7 +335,7 @@ void GameMode12_ListScoredSurfaces(int nPlayer) {
 
 // Tells the front end, every frame, that the player's swing is under way.
 static void GameMode12_UpdateSwingUI(int nPlayer) {
-    if (gPlayers[nPlayer].swing.nState != SW_IDLE_SWING) {
+    if (gPlayers[nPlayer].swing.state != SW_IDLE_SWING) {
         GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }

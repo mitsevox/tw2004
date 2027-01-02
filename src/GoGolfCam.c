@@ -1671,7 +1671,7 @@ void GolfCamera_ProcessSwingCamera(View* pView, int nPlayer) {
         || pView->script.nInterpType == 10) {
         pView->script.pNextShot = pView->script.pShot->pNext;
     }
-    if (gPlayers[nPlayer].swing.nState == SW_DOWN_SWING) {
+    if (gPlayers[nPlayer].swing.state == SW_DOWN_SWING) {
         if (pView->script.nInterpType == 9) {
             pView->script.nInterpType = 0;
             pView->script.fCamTime = 0.0f;
@@ -2691,7 +2691,7 @@ void GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer) {
     f32 (*m)[4];
     pCam = CameraController_GetCameraOrigin(pView);
     pSub = CameraController_GetCameraLookPoint(pView);
-    m = Character_GetBoneMatrix(gPlayers[nPlayer].pCharacterAnim, 10);
+    m = Character_GetBoneMatrix(gPlayers[nPlayer].pCharacterAnim, SKEL_BONE_HEAD);
     LLMath_CopyVec(m[3], pSub);
     LLMath_AddScale3(pSub, m[1], 0.1f, pSub);
     Vec3_Scale(0.5f, m[2], pCam);

@@ -371,7 +371,7 @@ static void Lessons_PlaceBall(void) {
     gPlayers[0].modStats[ATTR_PUTTING] = 0;
     gPlayers[0].modStats[ATTR_RECOVERY] = 0;
     gPlayers[0].modStats[ATTR_LUCK] = 0;
-    gPlayers[0].swing.nState = 0;
+    gPlayers[0].swing.state = SW_IDLE_SWING;
     if (gPlayers[0].Controller != PLR_CONTROLLER_AI_e) {
         gLessonController = gPlayers[0].Controller;
     }
@@ -632,7 +632,7 @@ static void Lessons_Update(void) {
         break;
     case 5:
         if ((s8)GOLFERSTATE_GetCurrentState(0) != GS_PRE_SHOT) {
-            if (gPlayers[0].swing.nState == 1 || gPlayers[0].swing.nState == 2) {
+            if (gPlayers[0].swing.state == SW_BACK_SWING || gPlayers[0].swing.state == SW_BACK_FIGIT_SWING) {
                 Lessons_HighlightHudItem(2, 0);
                 Lessons_ShowSwingHint(1, gLessonBackswingHint);
                 GUI_ShowLessonText(gLessonPanel);
@@ -640,10 +640,11 @@ static void Lessons_Update(void) {
                 if (gLessonNum == 10) {
                     Lessons_HighlightHudItem(0, 1);
                 }
-            } else if (gPlayers[0].swing.nState == 3 || gPlayers[0].swing.nState == 4 ||
-                       gPlayers[0].swing.nState == 5) {
+            } else if (gPlayers[0].swing.state == SW_DOWN_SWING ||
+                       gPlayers[0].swing.state == SW_FOLLOW_SWING ||
+                       gPlayers[0].swing.state == SW_POST_SWING) {
                 Lessons_HighlightHudItem(0, 0);
-                if (gLessonNum == 11 && gPlayers[0].swing.nState == 5) {
+                if (gLessonNum == 11 && gPlayers[0].swing.state == SW_POST_SWING) {
                     if (gLessonSwingCommitted) {
                         Lessons_ShowSwingHint(1, gLessonBackswingHint);
                         GUI_ShowLessonText(gLessonPanel);
@@ -673,7 +674,7 @@ static void Lessons_Update(void) {
         gLessonSwingCommitted = 0;
         // falls through
     case 7:
-        if (gPlayers[0].swing.nState == 0) {
+        if (gPlayers[0].swing.state == SW_IDLE_SWING) {
             if (gLessonTryHintsSet) {
                 if (--gLessonHintSwapTimer <= 0) {
                     gLessonHintSwapTimer = 59;
@@ -745,8 +746,8 @@ static void Lessons_Update(void) {
             Lessons_HighlightHudItem(6, 0);
             Lessons_HighlightHudItem(7, 0);
             Lessons_HighlightHudItem(8, 0);
-            if (gPlayers[0].swing.nState == 2 || gPlayers[0].swing.nState == 3 ||
-                (gPlayers[0].swing.nState == 1 &&
+            if (gPlayers[0].swing.state == SW_BACK_FIGIT_SWING || gPlayers[0].swing.state == SW_DOWN_SWING ||
+                (gPlayers[0].swing.state == SW_BACK_SWING &&
                  ((gLessonNum == 5 && gPlayers[0].pCharacterAnim->fBackswing > 0.45f) ||
                   (gLessonNum != 5 && gPlayers[0].pCharacterAnim->fBackswing > 0.75f)))) {
                 Lessons_ShowSwingHint(1, gLessonDownswingHint);
@@ -758,7 +759,8 @@ static void Lessons_Update(void) {
                 } else if (gLessonNum == 11) {
                     Lessons_HighlightHudItem(2, 0);
                 }
-            } else if (gPlayers[0].swing.nState == 5 || gPlayers[0].swing.nState == 4) {
+            } else if (gPlayers[0].swing.state == SW_POST_SWING ||
+                       gPlayers[0].swing.state == SW_FOLLOW_SWING) {
                 gLessonHookSlice = SW_vGetHookSlice(0);
                 if (gLessonNum == 11) {
                     Lessons_HighlightHudItem(2, 1);
@@ -1065,11 +1067,11 @@ u8 Lessons_OnEvent(int nPlayer, int nEvent) {
         Lessons_JudgeShot();
         return 1;
     }
-    if (nEvent == 46) {
+    if (nEvent == kEventID_SpinnaSpinnaSpinna) {
         gLessonSpinUsed = 1;
         return 1;
     }
-    if (nEvent == 45) {
+    if (nEvent == kEventID_TappaTappaTappa) {
         gLessonBoostUsed = 1;
         return 1;
     }

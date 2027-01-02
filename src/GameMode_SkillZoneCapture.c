@@ -322,7 +322,7 @@ static void GameModeSkillZoneCapture_ClearPerHoleData(void) {
 
 // Tells the front end, every frame, that the player's swing is under way.
 static void GameModeSkillZoneCapture_UpdateSwingUI(int PlayerID) {
-    if (gPlayers[PlayerID].swing.nState != SW_IDLE_SWING) {
+    if (gPlayers[PlayerID].swing.state != SW_IDLE_SWING) {
         GameMsg_Send(GAMEMSG_SWING_UNDER_WAY);
     }
 }

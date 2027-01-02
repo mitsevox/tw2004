@@ -306,23 +306,25 @@ static void FE_CrAP_SaveBodySkinChoices(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     Skin* pSkin = gpCrAPState->pShown->pChar->pSkin;
 
-    Mem_cpy(pProfile->choices.aParts, pSkin->aParts[3], SkinPart_GetNumParts(pSkin) * sizeof(SkinChoice));
-    Mem_cpy(pProfile->choices.aSets, pSkin->aSets[3], SkinPart_GetNumSets(pSkin) * sizeof(SkinChoice));
+    Mem_cpy(pProfile->choices.aParts, pSkin->aParts[SKINCHOICE_NEWEST],
+            SkinPart_GetNumParts(pSkin) * sizeof(SkinChoice));
+    Mem_cpy(pProfile->choices.aSets, pSkin->aSets[SKINCHOICE_NEWEST],
+            SkinPart_GetNumSets(pSkin) * sizeof(SkinChoice));
 }
 
 // Save the six club skins' part and set choices of the golfer being edited in the profile
-// (choices.aSkinParts, aSkinSets), as FE_CrAP_SaveBodySkinChoices does for the body.
+// (choices.aClubParts, aClubSets), as FE_CrAP_SaveBodySkinChoices does for the body.
 static void FE_CrAP_SaveClubSkinChoices(void) {
     SaveProfile* pProfile = FE_GetCurrentProfile();
     Skin* pSkin;
     int i;
 
-    for (i = 0; i < 6; i++) {
+    for (i = 0; i < CLUBCLASS_NUM; i++) {
         pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[i];
-        Mem_cpy(pProfile->choices.aSkinParts[i], pSkin->aParts[3], SkinPart_GetNumParts(pSkin)
-                * sizeof(SkinChoice));
-        Mem_cpy(pProfile->choices.aSkinSets[i], pSkin->aSets[3], SkinPart_GetNumSets(pSkin)
-                * sizeof(SkinChoice));
+        Mem_cpy(pProfile->choices.aClubParts[i], pSkin->aParts[SKINCHOICE_NEWEST],
+                SkinPart_GetNumParts(pSkin) * sizeof(SkinChoice));
+        Mem_cpy(pProfile->choices.aClubSets[i], pSkin->aSets[SKINCHOICE_NEWEST],
+                SkinPart_GetNumSets(pSkin) * sizeof(SkinChoice));
     }
 }
 
@@ -1157,28 +1159,28 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
     }
     szCategory = FE_CrAP_GetStringFromTable(pAsset->nCategory);
     if (stricmp(szCategory, "drivers") == 0) {
-        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[0];
+        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
     } else if (stricmp(szCategory, "Fairway Woods") == 0) {
-        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[1];
+        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
     } else if (stricmp(szCategory, "Iron Sets") == 0) {
-        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[3];
+        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
     } else if (stricmp(szCategory, "Wedge Sets") == 0) {
-        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[5];
+        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
     } else if (stricmp(szCategory, "Putters") == 0) {
-        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[2];
+        pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
     } else if (stricmp(szCategory, "shafts") == 0) {
         SKA_UnpackSwappedName(&pAsset->aSet[0], szSet);
         if (stricmp(szSet, "fwd_shaft") == 0) {
-            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[0];
+            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         } else {
-            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[3];
+            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
         }
     } else if (stricmp(szCategory, "grips") == 0) {
         SKA_UnpackSwappedName(&pAsset->aSet[0], szSet);
         if (stricmp(szSet, "fwd_grip") == 0) {
-            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[0];
+            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         } else {
-            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[3];
+            pSkin = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
         }
     } else {
         pSkin = gpCrAPState->pShown->pChar->pSkin;
@@ -1188,8 +1190,8 @@ void FE_CrAP_GetPartColorRGBA(s16 nPart, int b, int i, int n, u8* pColor) {
     if (nSet >= 0 && nVariant >= 0) {
         nOption = SkinPart_FindSetOption(pSkin, nSet, nVariant, pAsset->aSetOption[0]);
         if (nOption >= 0) {
-            // the option's data is three RGB colors, 0..1 each
-            pOption = SkinPart_GetSetOptionData(pSkin, nSet, nVariant, nOption);
+            // the option's recoloring matrix is three RGB colors, 0..1 each
+            pOption = SkinPart_GetSetOptionRecolor(pSkin, nSet, nVariant, nOption);
             if (pOption == NULL) {
                 pColor[0] = pAsset->aColor[n][0];
                 pColor[1] = pAsset->aColor[n][1];
@@ -1558,7 +1560,7 @@ u8 FE_CrAP_GetUnlockMessageFrom(s16 nPart, int b, int i, char* pDst) {
 // A club asset (a category FE_CrAP_GetClubSkinsForAsset knows): put it on all six club skins, not only
 // the ones its category uses. 0 when it is not a club asset or the golfer has no club skins.
 static u8 FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset) {
-    Skin* apSkins[6];
+    Skin* apSkins[CLUBCLASS_NUM];
     int nSkins;
     int i;
 
@@ -1572,7 +1574,7 @@ static u8 FE_CrAP_TryClubSwappingAsset(CrAPAsset* pAsset) {
     }
     for (i = 0; i < nSkins; i++) {
         // i is the outer loop's too, so this runs once whatever nSkins is
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             FE_CrAP_ApplyAssetParts(pAsset, gpCrAPState->pShown->pChar->pClubSet->apSkins[i]);
             FE_CrAP_ApplyAssetSetsToClubSkin(pAsset, gpCrAPState->pShown->pChar->pClubSet->apSkins[i]);
         }
@@ -1591,33 +1593,33 @@ static int FE_CrAP_GetClubSkinsForAsset(CrAPAsset* pAsset, Skin** apSkins) {
         return 0;
     }
     if (stricmp(szCategory, "shafts") == 0 || stricmp(szCategory, "grips") == 0) {
-        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[0];
-        apSkins[1] = gpCrAPState->pShown->pChar->pClubSet->apSkins[1];
-        apSkins[2] = gpCrAPState->pShown->pChar->pClubSet->apSkins[2];
-        apSkins[3] = gpCrAPState->pShown->pChar->pClubSet->apSkins[3];
-        apSkins[4] = gpCrAPState->pShown->pChar->pClubSet->apSkins[4];
-        apSkins[5] = gpCrAPState->pShown->pChar->pClubSet->apSkins[5];
+        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
+        apSkins[1] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
+        apSkins[2] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
+        apSkins[3] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
+        apSkins[4] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
+        apSkins[5] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
         return 6;
     }
     if (stricmp(szCategory, "drivers") == 0) {
-        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[0];
+        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_DRIVER];
         return 1;
     }
     if (stricmp(szCategory, "Fairway Woods") == 0) {
-        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[1];
+        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_FAIRWAY_WOOD];
         return 1;
     }
     if (stricmp(szCategory, "Iron Sets") == 0) {
-        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[3];
-        apSkins[1] = gpCrAPState->pShown->pChar->pClubSet->apSkins[4];
+        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_3];
+        apSkins[1] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_IRON_7];
         return 2;
     }
     if (stricmp(szCategory, "Wedge Sets") == 0) {
-        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[5];
+        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_WEDGE];
         return 1;
     }
     if (stricmp(szCategory, "Putters") == 0) {
-        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[2];
+        apSkins[0] = gpCrAPState->pShown->pChar->pClubSet->apSkins[CLUBCLASS_PUTTER];
         return 1;
     }
     return 0;

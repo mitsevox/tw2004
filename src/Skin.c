@@ -173,7 +173,7 @@ static void SKN_FixupModel(SkinModel* pModel) {
 // further along there (not copied when the skin uses the model's own). Each later one that the
 // chosen channels use (its bit in aMatrixBits, SkinPart_UpdateMarks) is a weighted sum of up to three
 // others (SkinModel.pMatrixBlends). nView, the character's, is not used.
-void SKN_BuildMatrices(Skin* pSkin, CharModel* pCharModel, int nSkip, int nFirst, int nView) {
+void SKN_BuildMatrices(Skin* pSkin, TSkeleton* pCharModel, int nSkip, int nFirst, int nView) {
     int j;
     SkinMatrixBlend* pEntry;
     s32 nMatrices;

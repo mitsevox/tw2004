@@ -243,6 +243,12 @@ typedef struct SkinChoice {
 } SkinChoice;
 LAYOUT_ASSERT(SkinChoice, 8);
 
+// The room SkinChoices has for a skin's choices.
+#define SKINCHOICES_MAX_PARTS       40  // of the body's skin
+#define SKINCHOICES_MAX_SETS        116
+#define SKINCHOICES_MAX_CLUB_PARTS  10  // of each club skin
+#define SKINCHOICES_MAX_CLUB_SETS   10
+
 #define CRAP_NUM_SLIDERS 26     // the created golfer's body and face sliders
 #define CRAP_NUM_ITEM_SLOTS 53  // where the created golfer wears an asset, one in each
 #define CRAP_MAX_ASSETS 3000    // the most Create-A-Player assets a profile keeps bits for
@@ -258,7 +264,7 @@ typedef enum CustomAnim_Category_e {
 
 // A golfer's look as kept outside the skins: SaveProfile.choices from 0x5500 (the created golfer),
 // or what Character.pChoices points at. SkinPart_ApplyBodyChoices fills it from the body's skin
-// or the skin from it; SkinPart_ApplyClubChoices gives the other six skins theirs;
+// or the skin from it; SkinPart_ApplyClubChoices gives the six club skins theirs;
 // char_tex_manager.c puts its logos on the model.
 typedef struct SkinChoices {
     // The created golfer's custom animations, by their clips' names. They replace the golfer's own
@@ -272,10 +278,11 @@ typedef struct SkinChoices {
     s8   bLeftHanded;           // 0x113  the created golfer is left-handed
                                 //        (FE_SetProfileLeftHanded; FEgolferanim.c hands it on with
                                 //        FE_CRAPSetHandednessForScreen)
-    SkinChoice aParts[40];      // 0x114  the body's, per part (-1 -1 throughout: not set yet)
-    SkinChoice aSets[116];      // 0x254  the body's, per set
-    SkinChoice aSkinParts[6][10];   // 0x5F4  the six skins' of CharSkinSet
-    SkinChoice aSkinSets[6][10];    // 0x7D4
+    SkinChoice aParts[SKINCHOICES_MAX_PARTS];   // 0x114  the body's, per part (-1 -1 throughout: not set yet)
+    SkinChoice aSets[SKINCHOICES_MAX_SETS];     // 0x254  the body's, per set
+    SkinChoice aClubParts[CLUBCLASS_NUM][SKINCHOICES_MAX_CLUB_PARTS];   // 0x5F4  the club skins',
+                                //        per club class (CharSkinSet.apSkins)
+    SkinChoice aClubSets[CLUBCLASS_NUM][SKINCHOICES_MAX_CLUB_SETS];     // 0x7D4
     s8   aSliders[CRAP_NUM_SLIDERS];    // 0x9B4  the sliders, in percent (CharSliders.c)
     u8   unk9CE[2];
     LogoRecord aLogo[SAVE_NUM_LOGOS];   // 0x9D0  the user logos (textures "_usrtextr0".."_usrtextr4")

@@ -1,11 +1,6 @@
-// Swing.c: the stick swing. Its states (gSwingPhaseFns, by SwingData.nState: waiting for the
-// backswing, the backswing, holding at the top, the downswing, after impact); the impact
-// (SW_vImpact: clubface and stroke direction, the miss, the power, then Physics_ShotImpact); what
-// the golfer's attributes do to the miss, the power, the rumble and the spin
-// (gSwingAttributeTable); the power boost and spin inputs; the club trail and IK drawn during the
-// swing. The last functions are small helpers (Character_GetTagTime, Vec_Add,
-// RenderState_SetBankTexture, Math_Atan ...). The golfer state engine lives in StateGolfer.c and
-// stateFunc.c.
+// Swing.c: the stick swing, from the backswing to the spin put on the ball in flight: the swing's states,
+// how the stick and the golfer's attributes make the shot's power, face angle, miss and spin, the power
+// boost, and the trail drawn behind the club.
 
 #include "golfer.h"
 #include "ball.h"
@@ -16,48 +11,55 @@
 #include "uiObject.h"
 #include "unsorted/cull.h"
 
-// The swing module's data (gpSwing): the trail textures, meshes and buffers and the tuning
-// values. Set up in SW_vInitModule and SW_vUIInit.
-typedef struct SwingState {
+#define SWING_MAX_TRAIL_VERTS (SWING_MAX_TRAIL_POINTS + 1)   // the grip, then the club head at each point
+
+// Where a stick's dead zone ends, for the swing.
+#define SWING_STICK_DEAD_MIN  96
+#define SWING_STICK_DEAD_MAX  160
+
+// The swing module's data (gpSwing): the club trail's textures, meshes and vertex buffers, and the
+// tuning values.
+typedef struct SW_sSwingMgr {
     TX_STextureGroup* pBank;            // 0x000  the bank of the three textures below
-    TX_STextureGroupTexture* pClubBack; // 0x004  texture "clubback": the backswing trail's
-    TX_STextureGroupTexture* pClubDown; // 0x008  texture "clubdown": the downswing trail's
-    TX_STextureGroupTexture* pTBall;    // 0x00C  texture "tball"
+    TX_STextureGroupTexture* pClubBack; // 0x004  "clubback", the backswing's trail
+    TX_STextureGroupTexture* pClubDown; // 0x008  "clubdown", the downswing's
+    TX_STextureGroupTexture* pUnreadBall;   // 0x00C  "tball"
     u8   unk10[0x44 - 0x10];
-    ShaderObject mesh[VIEWCONTROLLER_NUM_COURSE_VIEWS];            // 0x044  the trail mesh, per view
-    f32* pTrailVertices[VIEWCONTROLLER_NUM_COURSE_VIEWS];  // 0x094  the trail's vertex positions, per view
-    u8*  pTrailColors[VIEWCONTROLLER_NUM_COURSE_VIEWS];    // 0x09C  its vertex colours (RGBA)
-    f32* pTrailTexCoords[VIEWCONTROLLER_NUM_COURSE_VIEWS]; // 0x0A4  its texture coordinates
-    f32  fCurveMin;             // 0x0AC  a club's shaping range, by gClubCurve
-    f32  fCurveMax;             // 0x0B0
+    ShaderObject mesh[VIEWCONTROLLER_NUM_COURSE_VIEWS];     // 0x044  the trail, per view
+    f32* pTrailVertices[VIEWCONTROLLER_NUM_COURSE_VIEWS];   // 0x094  } its vertices: three floats,
+    u8*  pTrailColors[VIEWCONTROLLER_NUM_COURSE_VIEWS];     // 0x09C  }   four bytes (RGBA)
+    f32* pTrailTexCoords[VIEWCONTROLLER_NUM_COURSE_VIEWS];  // 0x0A4  }   and two floats each
+    f32  fCurveMin;             // 0x0AC  } how far the clubface can turn: the club's place between the
+    f32  fCurveMax;             // 0x0B0  }   two is in gClubCurve
     f32  fUnread1;              // 0x0B4
-    f32  fKnot1Y;               // 0x0B8  } the backswing-angle response curve: two knots
-    f32  fKnot1X;               // 0x0BC  0.4
-    f32  fKnot2Y;               // 0x0C0
-    f32  fKnot2X;               // 0x0C4  0.6
-    f32  fTeeBonus;             // 0x0C8  0.1
-    f32  fUnread2;              // 0x0CC  40
-    s32  nUnread;               // 0x0D0  1
-    f32  fPutting;              // 0x0D4  player 1's golfer ratings, as floats
-    f32  fBallStriking;         // 0x0D8
-    f32  fApproach;             // 0x0DC
-    f32  fRecovery;             // 0x0E0
-    f32  fSpin;                 // 0x0E4
-    f32  fPower;                // 0x0E8
-    f32  fDownSwingRed;         // 0x0EC  0.5
-    f32  fDownSwingGreen;       // 0x0F0  0.5
-    f32  fDownSwingBlue;        // 0x0F4  0.5
-    f32  fDownSwingAlpha;       // 0x0F8  0.05
-    f32  fBackSwingAlpha;       // 0x0FC  0.5
-    f32  fUnread3;              // 0x100  0.02395
-    f32  fUnread4;              // 0x104  0.00161
-    f32  fUnread5;              // 0x108  0.95
-    f32  fUnread6;              // 0x10C  0.95
-    f32  fUnread7;              // 0x110  0.01
-    f32  fMaxError;             // 0x114  the meter's largest miss, radians
-    f32  fPuttFullPower;        // 0x118  0.75: a putt meter over this counts as full
+    f32  fKnot1Y;               // 0x0B8  } two points of the curve from the stick's angle (X) to the
+    f32  fKnot1X;               // 0x0BC  }   clubface's (Y), both as shares of a quarter turn
+    f32  fKnot2Y;               // 0x0C0  }   (SW_fCalculateSliceAmount)
+    f32  fKnot2X;               // 0x0C4  }
+    f32  fTeeBonus;             // 0x0C8  the most power a draw adds to a drive (SW_fPowerAdjustForDraw)
+    f32  fUnread2;              // 0x0CC
+    s32  nUnread;               // 0x0D0
+    f32  fUnreadPutting;        // 0x0D4  } player 0's base attributes
+    f32  fUnreadBallStriking;   // 0x0D8  }
+    f32  fUnreadApproach;       // 0x0DC  }
+    f32  fUnreadRecovery;       // 0x0E0  }
+    f32  fUnreadSpin;           // 0x0E4  }
+    f32  fUnreadPower;          // 0x0E8  }
+    f32  fDownSwingRed;         // 0x0EC  } the downswing trail's color
+    f32  fDownSwingGreen;       // 0x0F0  }
+    f32  fDownSwingBlue;        // 0x0F4  }
+    f32  fDownSwingAlpha;       // 0x0F8  } the most opaque each trail gets
+    f32  fBackSwingAlpha;       // 0x0FC  }
+    f32  fUnread3;              // 0x100
+    f32  fUnread4;              // 0x104
+    f32  fUnread5;              // 0x108
+    f32  fUnread6;              // 0x10C
+    f32  fUnread7;              // 0x110
+    f32  fMaxError;             // 0x114  the largest miss, in radians
+    f32  fPuttFullPower;        // 0x118  a putt's swing further back than this counts as a full one
     u8   unk11C[0x128 - 0x11C];
-} SwingState;
+} SW_sSwingMgr;
+LAYOUT_ASSERT(SW_sSwingMgr, 0x128);
 
 // Rows of gSwingAttributeTable, in pairs (threshold, scale) unless noted.
 enum {
@@ -116,16 +118,16 @@ static void  SW_vImpactForOnline(int nPlayer);
 static void  Vec_Sub(f32* pA, f32* pB, f32* pOut);      // a - b
 static void  Vec_Add(f32* pA, f32* pB, f32* pOut);      // a + b
 static void  SW_vUIInit(int nPlayer);
-static u8*   SW_vGetStickInfo(int nPlayer, int nController);   // [0]/[1] C stick x/y, [2]/[3] main stick
-static int   SW_vGetStickX(int nPlayer, u8* pPad);             // main or C stick by nStickUsed
-static int   SW_vGetStickY(int nPlayer, u8* pPad);
-static f32   SW_vGetControllerTopOfSwing(SwingData* pSw);      // fTimeSwingTop - 0.0076
-static f32   SW_vGetControllerStartOfSwing(SwingData* pSw);    // fTimeSwingStart + 0.0076
+static Controller_StickInfo* SW_vGetStickInfo(int PlayerID, int joyPad);
+static int   SW_vGetStickX(int PlayerID, Controller_StickInfo* info);
+static int   SW_vGetStickY(int PlayerID, Controller_StickInfo* info);
+static f32   SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo);
+static f32   SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo);
 static void  SW_vSetSwingStrength(int nPlayer);
 static void  SW_vCheckForSwingBoost(int nPlayer);
-static void  SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX);
+static void  SW_vUIAdjustClub(Character* pObj, SW_sSwingData* pSw, int nStickX);
 static int   GM_GetCurrentLesson(void);
-static void  SW_vStateInitBackSwingFigit(int nPlayer);
+static void  SW_vStateInitBackSwingFigit(int PlayerID);
 static f32   SW_vCalculateShotPower(int nPlayer);
 static f32   SW_fCalculateSliceAmount(s32* pClub, f32 fBackAngle);
 static f32   SW_fPowerAdjustForDraw(int nPlayer, f32 fPower);
@@ -134,16 +136,16 @@ static void  SW_vUpdateSpinControl(int nPlayer);
 static void  SW_vCalculateSpinFactor(int nPlayer);
 static void  SW_vAdjustMishitFromAttribute(int nPlayer);
 static void  SW_vAdjustVibrationFromAttribute(int nPlayer);
-static u8    SW_vStateIdleSwing(int nPlayer);
-static u8    SW_vStateBackSwing(int nPlayer);
-static u8    SW_vStateBackSwingFigit(int nPlayer);
-static u8    SW_vStateDownSwing(int nPlayer);
+static u8    SW_vStateIdleSwing(int PlayerID);
+static u8    SW_vStateBackSwing(int PlayerID);
+static u8    SW_vStateBackSwingFigit(int PlayerID);
+static u8    SW_vStateDownSwing(int PlayerID);
 static u8    SW_vStateThroughSwing(int nPlayer);
 static u8    SW_vStatePostSwing(int nPlayer);
 static u8    SW_vStateCancelSwing(int nPlayer);
 
 // The swing module's data; always reached through gpSwing.
-SwingState gSwingState;
+SW_sSwingMgr gSwingMgr;
 
 // per club, how far its clubface can turn, out of 26: 0 puts it at gpSwing->fCurveMin,
 // 26 would put it at fCurveMax (SW_fCalculateSliceAmount)
@@ -151,7 +153,7 @@ const s32 gClubCurve[CLUB_MAX_e] = {
     0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, 16, 17
 };
 
-SwingState* gpSwing = &gSwingState;
+SW_sSwingMgr* gpSwing = &gSwingMgr;
 
 s32 gBoostSteps[SWING_MAX_POWER_BOOST] = {1, 2, 4, 6, 9, 12, 16, 20};  // power boost per level
 
@@ -178,9 +180,8 @@ f32 gPuttXScale[SHOT_TYPES_MAX_e] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 
 // (SW_vCalculateMishitAngle): 0.03 for a putt, 0.2 otherwise
 f32 gSwingXScale[SHOT_TYPES_MAX_e] = {0.03f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f, 0.2f};
 
-// per shot kind, seconds the backswing animation takes with the stick fully back
-// (SW_vStateBackSwing scales its time by the animation's backswing length over this): drive
-// 0.85, chip 0.5, pitch 0.8; other kinds are not read
+// By shot type, the seconds a human's backswing takes with the stick held fully back. Only a drive, a
+// chip and a pitch use theirs: the rest play the animation at its own speed.
 f32 gBackswingTime[SHOT_TYPES_MAX_e] = {0.0f, 0.85f, 0.5f, 0.8f, 0.0f, 0.0f, 0.0f, 0.0f};
 
 // the power boost display's colour per level (RGB; the fourth value is not read):
@@ -197,36 +198,30 @@ f32 gBoostLevelColors[SWING_MAX_POWER_BOOST][4] = {
     {0.5f, 0.0f, 0.0f, 0.5f},
 };
 
-// The swing's states, by SwingData.nState; the swing's update runs the current one.
-u8 (*gSwingPhaseFns[7])(int nPlayer) = {
+// The swing's states, by SW_eSwingState: each runs a frame, and answers 1 when the ball is struck.
+u8 (*gSwingStateFns[SW_NUM_STATES])(int PlayerID) = {
     SW_vStateIdleSwing,    SW_vStateBackSwing, SW_vStateBackSwingFigit, SW_vStateDownSwing,
     SW_vStateThroughSwing, SW_vStatePostSwing, SW_vStateCancelSwing,
 };
 
-// fake match: stands in for a function the original linker stripped. The file's pool starts with
-// 1.0f, before the 40.0f SW_vInitModule uses first; its body is unknown.
-static f32 Swing_StrippedFn(f32 x) {
+static f32 Swing_StrippedFn(f32 x) {   // fake match: never called, puts 1.0f first among the constants
     return x + 1.0f;
 }
 
-// ---- starting the swing ---------------------------------------------------------------------------
-
-// Set the swing module up when the in-game code starts (GO_vInitIG): player 1's base ratings (as
-// floats) and the fixed tuning values into gpSwing, the two club-trail meshes (one per view), the
-// trail textures (SW_vUIInit, called per player though gpSwing keeps one set), each player's boosts
-// cleared and trail colour reset (grey, alpha 0), and per view the trail's three vertex buffers
-// (positions, colours, texture coordinates).
+// Sets the swing module up as play starts: the tuning values, the two club-trail meshes with their
+// textures and vertex buffers, and each player's boosts and trail color.
 void SW_vInitModule(void) {
-    s32 desc[2];
+    DynRenderSize size;
     int i;
+
     gpSwing->fUnread2 = 40.0f;
     gpSwing->nUnread = 1;
-    gpSwing->fPutting      = PLR_GetStat(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
-    gpSwing->fBallStriking = PLR_GetStat(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
-    gpSwing->fApproach     = PLR_GetStat(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
-    gpSwing->fRecovery     = PLR_GetStat(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
-    gpSwing->fSpin         = PLR_GetStat(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
-    gpSwing->fPower        = PLR_GetStat(&gPlayers[0], ATTR_POWER, ATTR_BASE);
+    gpSwing->fUnreadPutting      = PLR_GetStat(&gPlayers[0], ATTR_PUTTING, ATTR_BASE);
+    gpSwing->fUnreadBallStriking = PLR_GetStat(&gPlayers[0], ATTR_BALL_STRIKING, ATTR_BASE);
+    gpSwing->fUnreadApproach     = PLR_GetStat(&gPlayers[0], ATTR_APPROACH, ATTR_BASE);
+    gpSwing->fUnreadRecovery     = PLR_GetStat(&gPlayers[0], ATTR_RECOVERY, ATTR_BASE);
+    gpSwing->fUnreadSpin         = PLR_GetStat(&gPlayers[0], ATTR_SPIN, ATTR_BASE);
+    gpSwing->fUnreadPower        = PLR_GetStat(&gPlayers[0], ATTR_POWER, ATTR_BASE);
     gpSwing->fDownSwingRed = gpSwing->fDownSwingGreen = gpSwing->fDownSwingBlue = 0.5f;
     gpSwing->fDownSwingAlpha = 0.05f;
     gpSwing->fBackSwingAlpha = 0.5f;
@@ -245,10 +240,10 @@ void SW_vInitModule(void) {
     gpSwing->fKnot2X = 0.6f;
     gpSwing->fTeeBonus = 0.1f;
     gpSwing->fPuttFullPower = 0.75f;
-    desc[0] = 0x1A;
-    desc[1] = 1;
-    SD_InitShaderObject(&gpSwing->mesh[0], SD_TYPE_PRELIT_TEXTURED, desc);
-    SD_InitShaderObject(&gpSwing->mesh[1], SD_TYPE_PRELIT_TEXTURED, desc);
+    size.nMaxVerts = SWING_MAX_TRAIL_VERTS;
+    size.nMaxDraws = 1;
+    SD_InitShaderObject(&gpSwing->mesh[0], SD_TYPE_PRELIT_TEXTURED, &size);
+    SD_InitShaderObject(&gpSwing->mesh[1], SD_TYPE_PRELIT_TEXTURED, &size);
     for (i = 0; i < gSession.nNumPlayers; i++) {
         SW_vUIInit(i);
         SW_vClearBoosts(i);
@@ -258,16 +253,19 @@ void SW_vInitModule(void) {
         gPlayers[i].swing.fAlpha = 0.0f;
     }
     for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {
-        gpSwing->pTrailVertices[i] = Circular_MemAllocFunc(0x138, MEMTYPE_LOW, 0x10, "Swing.c", 555);
-        gpSwing->pTrailColors[i] = Circular_MemAllocFunc(0x68, MEMTYPE_LOW, 0x10, "Swing.c", 556);
-        gpSwing->pTrailTexCoords[i] = Circular_MemAllocFunc(0xD0, MEMTYPE_LOW, 0x10, "Swing.c", 557);
+        gpSwing->pTrailVertices[i] = Circular_MemAllocFunc(
+            SWING_MAX_TRAIL_VERTS * (3 * sizeof(f32)), MEMTYPE_LOW, 16, "Swing.c", 555);
+        gpSwing->pTrailColors[i] = Circular_MemAllocFunc(
+            SWING_MAX_TRAIL_VERTS * (4 * sizeof(u8)), MEMTYPE_LOW, 16, "Swing.c", 556);
+        gpSwing->pTrailTexCoords[i] = Circular_MemAllocFunc(
+            SWING_MAX_TRAIL_VERTS * (2 * sizeof(f32)), MEMTYPE_LOW, 16, "Swing.c", 557);
     }
 }
 
-// Close the swing module (the in-game shutdown in gomainloop): free what SW_vInitModule made, the
-// two trail meshes and the three trail buffers per view.
+// Frees the trail's meshes and vertex buffers as play ends.
 void SW_vCloseModule(void) {
     int i;
+
     SD_FreeShaderObject(&gpSwing->mesh[0]);
     SD_FreeShaderObject(&gpSwing->mesh[1]);
     for (i = 0; i < VIEWCONTROLLER_NUM_COURSE_VIEWS; i++) {
@@ -277,491 +275,470 @@ void SW_vCloseModule(void) {
     }
 }
 
-// At the end of each hole: hide every player's boost display (SW_vSetDisplayBoostUI(i, 0)).
+// Hides every player's boost display as the hole is closed.
 void SW_vDeInitForHole(void) {
     int i;
+
     for (i = 0; i < gSession.nNumPlayers; i++) {
         SW_vSetDisplayBoostUI(i, 0);
     }
 }
 
-// The animation time a stick pulled fully back maps to: the swing animation's top-of-backswing mark
-// less 0.0076, so a full pull stops just short of the top. Used by the backswing and the hold at
-// the top.
-static f32 SW_vGetControllerTopOfSwing(SwingData* pSw) {
-    return pSw->fTimeSwingTop - 0.0076f;
+// The animation time that the stick pulled fully back stands for: just short of the top of the
+// backswing.
+static f32 SW_vGetControllerTopOfSwing(SW_sSwingData* pSwingInfo) {
+    return pSwingInfo->time_swingTop - 0.0076f;
 }
 
-// The animation time a stick at rest maps to: the swing animation's start-of-backswing mark plus
-// 0.0076, just after the start.
-static f32 SW_vGetControllerStartOfSwing(SwingData* pSw) {
-    return 0.0076f + pSw->fTimeSwingStart;
+// The animation time that the centered stick stands for: just after the start of the backswing.
+static f32 SW_vGetControllerStartOfSwing(SW_sSwingData* pSwingInfo) {
+    return 0.0076f + pSwingInfo->time_swingStart;
 }
 
-u8 lbl_80281194[8] = {0x80, 0x80, 0x80, 0x80};    // a neutral pad: both sticks centred (0x80)
+// What a pad that cannot be read counts as: both sticks centered.
+Controller_StickInfo gNeutralStickInfo = {
+    INPUT_STICK_CENTER, INPUT_STICK_CENTER, INPUT_STICK_CENTER, INPUT_STICK_CENTER
+};
 
-// The sticks of pad nController as bytes 0..255 (Input_sGetStickInfo's Controller_StickInfo: [0]
-// and [1] the C stick's x and y, [2] and [3] the main stick's; y grows as the stick is pulled
-// back), or a neutral pad (both sticks centred at 128) when there is none or
-// Lessons_UseNeutralPad() says so (it always returns 0). nPlayer is unused.
-static u8* SW_vGetStickInfo(int nPlayer, int nController) {
-    u8* pPad = (u8*)Input_sGetStickInfo(nController);
-    if (pPad == NULL || Lessons_UseNeutralPad()) {
-        return lbl_80281194;
+// The sticks of pad joyPad, or centered ones when it has none to give or the lessons ask for that
+// (Lessons_UseNeutralPad, which never does).
+static Controller_StickInfo* SW_vGetStickInfo(int PlayerID, int joyPad) {
+    Controller_StickInfo* info = Input_sGetStickInfo(joyPad);
+
+    if (info == NULL || Lessons_UseNeutralPad()) {
+        return &gNeutralStickInfo;
     }
-    return pPad;
+    return info;
 }
 
-// The swing stick's x (0..255, 128 centre): the main stick (pad byte 2) when the swing was started
-// with it (nStickUsed), else the C stick (byte 0).
-static int SW_vGetStickX(int nPlayer, u8* pPad) {
-    if (gPlayers[nPlayer].swing.nStickUsed != 0) {
-        return pPad[2];
+// How far right the stick the player swings with is, 0..255.
+static int SW_vGetStickX(int PlayerID, Controller_StickInfo* info) {
+    if (gPlayers[PlayerID].swing.iStickUsed != SWING_STICK_C) {
+        return info->nStickX;
     }
-    return pPad[0];
+    return info->nSubStickX;
 }
 
-// The swing stick's y (0..255, 128 centre, larger is pulled further back): the main stick (pad byte
-// 3) when the swing was started with it (nStickUsed), else the C stick (byte 1).
-static int SW_vGetStickY(int nPlayer, u8* pPad) {
-    if (gPlayers[nPlayer].swing.nStickUsed != 0) {
-        return pPad[3];
+// How far back the stick the player swings with is pulled, 0..255.
+static int SW_vGetStickY(int PlayerID, Controller_StickInfo* info) {
+    if (gPlayers[PlayerID].swing.iStickUsed != SWING_STICK_C) {
+        return info->nStickY;
     }
-    return pPad[1];
+    return info->nSubStickY;
 }
 
-// Each frame of the swing (STATEFUNC_SwingUpdate, STATEFUNC_SimulateUpdate, GameMode8): run the
-// player's current swing state, gSwingPhaseFns[nState] (0 idle, 1 backswing, 2 hold at the top, 3
-// downswing, 4 through-swing, 5 post-swing, 6 cancelled). True on the frame the ball is struck.
-u8 SW_vUpdateSwing(int nPlayer) {
-    return gSwingPhaseFns[gPlayers[nPlayer].swing.nState](nPlayer);
+// Runs one frame of the player's swing. Answers 1 on the frame the ball is struck.
+u8 SW_vUpdateSwing(int PlayerID) {
+    return gSwingStateFns[gPlayers[PlayerID].swing.state](PlayerID);
 }
 
-// Reset a player's swing to state 0 (waiting for the backswing): the sticks' rest positions centred
-// (128), character animation 5 asked for, rumble stopped, boosts cleared, the spin stick centred,
-// the turn angles and the club twist smoothing (fClubOffScale, fClubOffTargetScale) zeroed, and the
-// boost display reset. Called as the golfer steps up (STATEFUNC_SwingInit, STATEFUNC_ShotSetupInit)
-// and by the lessons mode.
-void SW_vInitSwing(int nPlayer) {
-    gPlayers[nPlayer].swing.nState = 0;
-    gPlayers[nPlayer].swing.nRestCX = gPlayers[nPlayer].swing.nRestCY = 0x80;
-    gPlayers[nPlayer].swing.nRestX = gPlayers[nPlayer].swing.nRestY = 0x80;
-    CharacterState_SetSKAState(gPlayers[nPlayer].pCharacterAnim, CHARANIM_ADDRESS);
-    SW_KillVibration(nPlayer);
-    SW_vClearBoosts(nPlayer);
-    gPlayers[nPlayer].swing.nSpinCtrlX = 0x80;
-    gPlayers[nPlayer].swing.nSpinCtrlY = 0x80;
-    gPlayers[nPlayer].swing.fTargetTurnAngle = 0.0f;
-    gPlayers[nPlayer].swing.fCurrentTurnAngle = 0.0f;
-    gPlayers[nPlayer].swing.fClubOffScale = 0.0f;
-    gPlayers[nPlayer].swing.fClubOffTargetScale = 0.0f;
-    UI_Obj_ResetBoostRings(nPlayer);
+// Puts the player back at address, ready to swing: no boosts, no spin, no rumble.
+void SW_vInitSwing(int PlayerID) {
+    gPlayers[PlayerID].swing.state = SW_IDLE_SWING;
+    gPlayers[PlayerID].swing.iCalibrateLeftX = gPlayers[PlayerID].swing.iCalibrateLeftY = INPUT_STICK_CENTER;
+    gPlayers[PlayerID].swing.iCalibrateRightX = gPlayers[PlayerID].swing.iCalibrateRightY =
+        INPUT_STICK_CENTER;
+    CharacterState_SetSKAState(gPlayers[PlayerID].pCharacterAnim, CHARANIM_ADDRESS);
+    SW_KillVibration(PlayerID);
+    SW_vClearBoosts(PlayerID);
+    gPlayers[PlayerID].swing.iSpinCtrlX = INPUT_STICK_CENTER;
+    gPlayers[PlayerID].swing.iSpinCtrlY = INPUT_STICK_CENTER;
+    gPlayers[PlayerID].swing.fTargetTurnAngle = 0.0f;
+    gPlayers[PlayerID].swing.fCurrentTurnAngle = 0.0f;
+    gPlayers[PlayerID].swing.fClubOffScale = 0.0f;
+    gPlayers[PlayerID].swing.fClubOffTargetScale = 0.0f;
+    UI_Obj_ResetBoostRings(PlayerID);
 }
 
-// Start the backswing: state 1, character animation 6 (the backswing) asked for and the animation
-// state updated, the club twist smoothing zeroed, the animation's three marks read (start of
-// backswing, top, ball hit: fTimeSwingStart, fTimeSwingTop, fTimeBallHit), the 25-sample stick
-// history filled with the centre sample (nCalibrateX/Y), spin cleared (bSpun, bSpinning), boosts
-// cleared, the spin stick centred and the turn angles zeroed.
-static void SW_vStateInitBackSwing(int nPlayer) {
-    Player*    p      = &gPlayers[nPlayer];
-    Character* pChar  = p->pCharacterAnim;
-    SwingData* pSw    = &p->swing;
-    int        i;
+// Starts the backswing: its animation, the times in it of the swing's start, top and impact, and a
+// clean slate for the stick samples, the boosts and the spin.
+static void SW_vStateInitBackSwing(int PlayerID) {
+    Player*        pPlayer    = &gPlayers[PlayerID];
+    Character*     pCharacter = pPlayer->pCharacterAnim;
+    SW_sSwingData* pSwingInfo = &pPlayer->swing;
+    int            i;
 
-    pSw->nState = 1;
-    CharacterState_SetSKAState(pChar, CHARANIM_BACKSWING);
-    CharacterState_UpdateSKAState(pChar);
-    pSw->fClubOffScale = 0.0f;
-    pSw->fClubOffTargetScale = 0.0f;
-    pSw->fTimeSwingStart = Character_GetTagTime(pChar, SKATAG_SWING_START);
-    pSw->fTimeSwingTop = Character_GetTagTime(pChar, SKATAG_SWING_TOP);
-    pSw->fTimeBallHit = Character_GetTagTime(pChar, SKATAG_BALL_HIT);
-    for (i = 0; i < 25; i++) {
-        pSw->nCtrlListX[i] = pSw->nCalibrateX;
-        pSw->nCtrlListY[i] = pSw->nCalibrateY;
+    pSwingInfo->state = SW_BACK_SWING;
+    CharacterState_SetSKAState(pCharacter, CHARANIM_BACKSWING);
+    CharacterState_UpdateSKAState(pCharacter);
+    pSwingInfo->fClubOffScale = 0.0f;
+    pSwingInfo->fClubOffTargetScale = 0.0f;
+    pSwingInfo->time_swingStart = Character_GetTagTime(pCharacter, SKATAG_SWING_START);
+    pSwingInfo->time_swingTop = Character_GetTagTime(pCharacter, SKATAG_SWING_TOP);
+    pSwingInfo->time_ballHit = Character_GetTagTime(pCharacter, SKATAG_BALL_HIT);
+    for (i = 0; i < SWING_NUM_STICK_SAMPLES; i++) {
+        pSwingInfo->xCtrlListX[i] = pSwingInfo->iCalibrateX;
+        pSwingInfo->xCtrlListY[i] = pSwingInfo->iCalibrateY;
     }
-    pSw->nCtrlListIndex = 0;
-    pSw->fTimeSinceContact       = 0.0f;
-    pSw->bSpun       = 0;
-    pSw->bSpinning       = 0;
-    SW_vClearBoosts(nPlayer);
-    pSw->nSpinCtrlX = 128;
-    pSw->nSpinCtrlY = 128;
-    pSw->fTargetTurnAngle        = 0.0f;
-    pSw->fCurrentTurnAngle        = 0.0f;
+    pSwingInfo->iCurrentCtrlListIndex = 0;
+    pSwingInfo->fTimeSinceContact = 0.0f;
+    pSwingInfo->bSpun = 0;
+    pSwingInfo->bSpinning = 0;
+    SW_vClearBoosts(PlayerID);
+    pSwingInfo->iSpinCtrlX = INPUT_STICK_CENTER;
+    pSwingInfo->iSpinCtrlY = INPUT_STICK_CENTER;
+    pSwingInfo->fTargetTurnAngle = 0.0f;
+    pSwingInfo->fCurrentTurnAngle = 0.0f;
 }
 
-// Swing state 0, waiting for the backswing; always returns false. A CPU, or any player in the
-// replay mode (10), starts at once: state 1, SW_vStateInitBackSwing, character flag 1 cleared, the
-// trail emptied. A human starts on the frame either stick's y is pulled back past 160 (of 0..255,
-// centre 128): the stick used is kept in nStickUsed (the main stick when both are pulled), its rest
-// position becomes the centre sample (nCalibrateX/Y), event 0x2C fires, the backswing starts, the
-// trail is emptied and replay recording starts. While neither is pulled every rest position is held
-// at 128.
-static u8 SW_vStateIdleSwing(int nPlayer) {
-    Player* p          = &gPlayers[nPlayer];
-    int     nController = p->Controller;
-    Character* pChar   = p->pCharacterAnim;
-    u8*     pPad;
-    u8      bCStick, bMain;     // each stick's y pulled back past 160 (pad bytes 1 and 3)
+// At address, waiting for the swing. A CPU, or the replay mode, starts its backswing at once. A human
+// starts one by pulling either stick back out of the dead zone, and swings with that stick (the main
+// one when both are pulled).
+static u8 SW_vStateIdleSwing(int PlayerID) {
+    Player*    pPlayer = &gPlayers[PlayerID];
+    int        controllerNumber = pPlayer->Controller;
+    Character* pCharacter = pPlayer->pCharacterAnim;
+    Controller_StickInfo* info;
+    u8         bSubStickBack;
+    u8         bStickBack;
 
-    if (PLR_IsAIController(nController) || GM_GetModeType() == GM_Replay_mode) {
-        gPlayers[nPlayer].swing.nState = 1;
-        SW_vStateInitBackSwing(nPlayer);
-        pChar->anim.uFlags &= ~SKATIME_HELD;
-        SW_vUIBlurReset(nPlayer);
+    if (PLR_IsAIController(controllerNumber) || GM_GetModeType() == GM_Replay_mode) {
+        gPlayers[PlayerID].swing.state = SW_BACK_SWING;
+        SW_vStateInitBackSwing(PlayerID);
+        pCharacter->anim.uFlags &= ~SKATIME_HELD;
+        SW_vUIBlurReset(PlayerID);
         return 0;
     }
-    pPad    = SW_vGetStickInfo(nPlayer, nController);
-    bCStick = pPad[1] <= 0xFF && pPad[1] > 0xA0;
-    bMain   = pPad[3] <= 0xFF && pPad[3] > 0xA0;
-    if (bCStick || bMain) {
-        if (bMain) {
-            gPlayers[nPlayer].swing.nCalibrateY = gPlayers[nPlayer].swing.nRestCY;
-            gPlayers[nPlayer].swing.nCalibrateX = gPlayers[nPlayer].swing.nRestCX;
-            gPlayers[nPlayer].swing.nStickUsed  = 1;
+    info = SW_vGetStickInfo(PlayerID, controllerNumber);
+    bSubStickBack = info->nSubStickY <= 255 && info->nSubStickY > SWING_STICK_DEAD_MAX;
+    bStickBack    = info->nStickY <= 255 && info->nStickY > SWING_STICK_DEAD_MAX;
+    if (bSubStickBack || bStickBack) {
+        if (bStickBack) {
+            gPlayers[PlayerID].swing.iCalibrateY = gPlayers[PlayerID].swing.iCalibrateLeftY;
+            gPlayers[PlayerID].swing.iCalibrateX = gPlayers[PlayerID].swing.iCalibrateLeftX;
+            gPlayers[PlayerID].swing.iStickUsed  = SWING_STICK_MAIN;
         } else {
-            gPlayers[nPlayer].swing.nCalibrateY = gPlayers[nPlayer].swing.nRestY;
-            gPlayers[nPlayer].swing.nCalibrateX = gPlayers[nPlayer].swing.nRestX;
-            gPlayers[nPlayer].swing.nStickUsed  = 0;
+            gPlayers[PlayerID].swing.iCalibrateY = gPlayers[PlayerID].swing.iCalibrateRightY;
+            gPlayers[PlayerID].swing.iCalibrateX = gPlayers[PlayerID].swing.iCalibrateRightX;
+            gPlayers[PlayerID].swing.iStickUsed  = SWING_STICK_C;
         }
-        EVENT_Trigger(nPlayer, 0x2C, 0, 0);
-        SW_vStateInitBackSwing(nPlayer);
-        SW_vUIBlurReset(nPlayer);
+        EVENT_Trigger(PlayerID, kEventID_BeganBackswing, 0, 0);
+        SW_vStateInitBackSwing(PlayerID);
+        SW_vUIBlurReset(PlayerID);
         REPLAY_RecordStart();
     } else {
-        gPlayers[nPlayer].swing.nRestCY = 128;
-        gPlayers[nPlayer].swing.nRestCX = 128;
-        gPlayers[nPlayer].swing.nRestY  = 128;
-        gPlayers[nPlayer].swing.nRestX  = 128;
+        gPlayers[PlayerID].swing.iCalibrateLeftY  = INPUT_STICK_CENTER;
+        gPlayers[PlayerID].swing.iCalibrateLeftX  = INPUT_STICK_CENTER;
+        gPlayers[PlayerID].swing.iCalibrateRightY = INPUT_STICK_CENTER;
+        gPlayers[PlayerID].swing.iCalibrateRightX = INPUT_STICK_CENTER;
     }
     return 0;
 }
 
-// One stick axis through the dead zone: 96..160 reads as centre (128); forward of it runs
-// smoothly down to 1, back of it jumps to ~179 and runs to 255.
-static inline int Swing_DeadZone(int v) {
-    if (v > 160) return 127 + (v - 96) * 128 / 159;
-    if (v < 96) return 128 - (96 - v) * 127 / 96;
-    return 128;
+// One stick axis with its dead zone read as centered. Below the zone the value runs smoothly down from
+// the center; above it, it starts at about 179.
+static inline int SW_ApplyStickDeadZone(int nValue) {
+    if (nValue > SWING_STICK_DEAD_MAX) {
+        return 127 + (nValue - SWING_STICK_DEAD_MIN) * 128 / (255 - SWING_STICK_DEAD_MIN);
+    }
+    if (nValue < SWING_STICK_DEAD_MIN) {
+        return INPUT_STICK_CENTER - (SWING_STICK_DEAD_MIN - nValue) * 127 / SWING_STICK_DEAD_MIN;
+    }
+    return INPUT_STICK_CENTER;
 }
 
-// Swing state 1, the backswing; always returns false. A CPU (or the replay mode, 10) lets the
-// backswing animation run until it is 98% of the way from the start mark to the top (65% in lesson
-// 5 of the lessons mode) and then starts the downswing. A human's stick drives it: the stick's
-// distance from centre, dead-zoned (Swing_DeadZone) and capped at 100, says how far along the
-// backswing the animation should be, and the animation chases that at a rate that grows with the
-// gap (for a full swing, chip or pitch scaled by the backswing's length over gBackswingTime[kind]),
-// playing backwards when it must back down (character flag 0x40, which also starts the boost's 1/12
-// s die timer). Within 0.05 of the target it settles into the hold at the top (state 2). Each frame
-// the stick is back, its sample goes into the 25-sample ring and is the top for now, and the power
-// (SW_vSetSwingStrength) and the boost input (SW_vCheckForSwingBoost) are updated. Once the stick
-// comes forward to 96 or less (and the backswing is at least 0.1 along), the top is the ring's
-// furthest-back sample, the downswing animation (7) starts, event 0x2F fires, and it is state 3
-// with the impact sample seeded from this frame.
-static u8 SW_vStateBackSwing(int nPlayer) {
-    Player*    p;
-    Character*   pObj;
-    SwingData* pSw;
-    int        nController;
-    int        nX, nY;
-    u8*        pPad;
-    f32        fAnimTime, fTop, fStart, fMag, fTarget, fDelta, fRate, fRange;
+// The backswing. A CPU, or the replay mode, lets the animation run nearly to the top, or about two
+// thirds of the way in the short-backswing lesson, and starts down. For a human the animation follows
+// the stick, back or forward, the faster the further behind it is: how far the stick is from its center
+// is how far back the club should be. Once it has caught up, the golfer fidgets there. Pushing the stick
+// forward starts the downswing once the club is a little way back, and the furthest back the stick was of
+// late counts as the top.
+static u8 SW_vStateBackSwing(int PlayerID) {
+    Player*        pPlayer;
+    Character*     pCharacter;
+    SW_sSwingData* pSwingInfo;
+    int            controllerNumber;
+    int            iStickX, iStickY;
+    int            nShotType;
+    Controller_StickInfo* info;
+    f32            fTime, fTop, fStart, fDist, fControllerTargetTime, fDiff, fSwingSpeed;
+    f32            fSpeedCalibration;       // first the backswing's length, then the speed it is played at
 
-    p           = &gPlayers[nPlayer];
-    pObj        = p->pCharacterAnim;
-    pSw         = &p->swing;
-    nController = p->Controller;
-    if (pObj->pModel->pSkel != NULL) {
-        pObj->pModel->pSkel->nShoulderFrames = 4;
+    pPlayer          = &gPlayers[PlayerID];
+    pCharacter       = pPlayer->pCharacterAnim;
+    pSwingInfo       = &pPlayer->swing;
+    controllerNumber = pPlayer->Controller;
+    if (pCharacter->pModel->pIKSkeleton != NULL) {
+        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
     }
-    if (pObj->pBlend != NULL) {
-        pObj->fBackswing = pObj->pBlend->fSwingArcFraction;
+    if (pCharacter->pBlend != NULL) {
+        pCharacter->fBackswing = pCharacter->pBlend->fSwingArcFraction;
     } else {
-        pObj->fBackswing = 0.0f;
+        pCharacter->fBackswing = 0.0f;
     }
-    fAnimTime = pObj->anim.fTime;
-    if (PLR_IsAIController(nController) || GM_GetModeType() == GM_Replay_mode) {
-        f32 fFrac;
-        EXPERT_PlrClubDistance(nPlayer, gPlayers[nPlayer].type, gPlayers[nPlayer].club);
+    fTime = pCharacter->anim.fTime;
+    if (PLR_IsAIController(controllerNumber) || GM_GetModeType() == GM_Replay_mode) {
+        f32 fTarget;
+
+        EXPERT_PlrClubDistance(PlayerID, gPlayers[PlayerID].type, gPlayers[PlayerID].club);
         if (Lessons_IsShortBackswingLesson()) {
-            fFrac = 0.65f;
+            fTarget = 0.65f;
         } else {
-            fFrac = 0.98f;
+            fTarget = 0.98f;
         }
-        if (fAnimTime >= pSw->fTimeSwingStart + fFrac * (pSw->fTimeSwingTop - pSw->fTimeSwingStart)) {
-            SKATime_SetTimeScale(&pObj->anim, 1.0f);
-            CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
-            if (SKA_SampleSwingProfile(pObj->pBlend, &pObj->swingTop,
-                                       pObj->pBlend->pSwingProfile->fStartTime +
-                                           (pObj->anim.fTime - pSw->fTimeSwingStart))) {
-                pSw->fTimeBallHit = pObj->anim.fTime +
-                                    (pObj->pBlend->pTags[SKATAG_BALL_HIT].fTime -
-                                     pObj->swingTop.fDownswingTime) +
-                                    pObj->swingTop.fDownswingLag;
+        if (fTime >= pSwingInfo->time_swingStart +
+                         fTarget * (pSwingInfo->time_swingTop - pSwingInfo->time_swingStart)) {
+            SKATime_SetTimeScale(&pCharacter->anim, 1.0f);
+            CharacterState_SetSKAState(pCharacter, CHARANIM_DOWNSWING);
+            if (SKA_SampleSwingProfile(pCharacter->pBlend, &pCharacter->swingTop,
+                                       pCharacter->pBlend->pSwingProfile->fStartTime +
+                                           (pCharacter->anim.fTime - pSwingInfo->time_swingStart))) {
+                pSwingInfo->time_ballHit = pCharacter->anim.fTime +
+                                           (pCharacter->pBlend->pTags[SKATAG_BALL_HIT].fTime -
+                                            pCharacter->swingTop.fDownswingTime) +
+                                           pCharacter->swingTop.fDownswingLag;
             }
-            CharacterState_UpdateSKAState(pObj);
-            pObj->nClampTag = SKATAG_BALL_HIT;
-            pSw->fTimeSwingTop = pObj->anim.fTime;
-            Character_Set1634(pObj, 0.0f);
-            Character_Set1630(pObj, 0.0f);
-            Character_Set162C(pObj, 1.4f * Character_GetBackswing(pObj));
-            pSw->nState = 3;
+            CharacterState_UpdateSKAState(pCharacter);
+            pCharacter->nClampTag = SKATAG_BALL_HIT;
+            pSwingInfo->time_swingTop = pCharacter->anim.fTime;
+            Character_Set1634(pCharacter, 0.0f);
+            Character_Set1630(pCharacter, 0.0f);
+            Character_Set162C(pCharacter, 1.4f * Character_GetBackswing(pCharacter));
+            pSwingInfo->state = SW_DOWN_SWING;
         }
         return 0;
     }
-    pPad   = SW_vGetStickInfo(nPlayer, nController);
-    nX     = SW_vGetStickX(nPlayer, pPad);
-    nY     = SW_vGetStickY(nPlayer, pPad);
-    fTop   = SW_vGetControllerTopOfSwing(pSw);
-    fStart = SW_vGetControllerStartOfSwing(pSw);
-    if ((nY <= 255 && nY > 96) || (Character_GetBackswing(pObj) < 0.1f && nY < 96)) {
-        if (nY < 96) {
-            fMag = 0.0f;
+    info    = SW_vGetStickInfo(PlayerID, controllerNumber);
+    iStickX = SW_vGetStickX(PlayerID, info);
+    iStickY = SW_vGetStickY(PlayerID, info);
+    fTop    = SW_vGetControllerTopOfSwing(pSwingInfo);
+    fStart  = SW_vGetControllerStartOfSwing(pSwingInfo);
+    if ((iStickY <= 255 && iStickY > SWING_STICK_DEAD_MIN) ||
+        (Character_GetBackswing(pCharacter) < 0.1f && iStickY < SWING_STICK_DEAD_MIN)) {
+        if (iStickY < SWING_STICK_DEAD_MIN) {
+            fDist = 0.0f;
         } else {
-            int nDX = Swing_DeadZone(nX);
-            int nDY = Swing_DeadZone(nY);
-            fMag = (f32)Math_Sqrt((nDX - 128) * (nDX - 128) + (nDY - 128) * (nDY - 128));
+            int tmpX = SW_ApplyStickDeadZone(iStickX);
+            int tmpY = SW_ApplyStickDeadZone(iStickY);
+
+            fDist = (f32)Math_Sqrt((tmpX - INPUT_STICK_CENTER) * (tmpX - INPUT_STICK_CENTER) +
+                                   (tmpY - INPUT_STICK_CENTER) * (tmpY - INPUT_STICK_CENTER));
         }
-        if (fMag > 100.0f) {
-            fMag = 100.0f;
+        if (fDist > 100.0f) {
+            fDist = 100.0f;
         }
-        fRange  = fTop - fStart;
-        fTarget = fStart + (fMag / 100.0f) * fRange;
-        fDelta  = fTarget - fAnimTime;
-        fRate   = 1.0f + (f32)fabs(fDelta) / fRange;
-        fRate   = fRate * fRate - 1.0f;
-        fRate   = (fRate < 1.0f) ? fRate : 1.0f;
-        {
-            int nKind = gPlayers[nPlayer].type;
-            // fake match: written as == 1 || == 2 || == 3, CW merges the first two tests into one
-            // range compare; the negated form keeps three compares on the loaded kind
-            if (!(nKind != SHOT_TYPE_DRIVE_e && nKind != SHOT_TYPE_CHIP_e
-                  && nKind != SHOT_TYPE_PITCH_e)) {
-                fRange = fRange / gBackswingTime[nKind];
-            } else {
-                fRange = 1.0f;
-            }
+        fSpeedCalibration     = fTop - fStart;
+        fControllerTargetTime = fStart + (fDist / 100.0f) * fSpeedCalibration;
+        fDiff       = fControllerTargetTime - fTime;
+        fSwingSpeed = 1.0f + (f32)fabs(fDiff) / fSpeedCalibration;
+        fSwingSpeed = fSwingSpeed * fSwingSpeed - 1.0f;
+        fSwingSpeed = (fSwingSpeed < 1.0f) ? fSwingSpeed : 1.0f;
+        nShotType = gPlayers[PlayerID].type;
+        if (gPlayers[PlayerID].type == SHOT_TYPE_DRIVE_e || gPlayers[PlayerID].type == SHOT_TYPE_CHIP_e ||
+            gPlayers[PlayerID].type == SHOT_TYPE_PITCH_e) {
+            fSpeedCalibration = fSpeedCalibration / gBackswingTime[nShotType];
+        } else {
+            fSpeedCalibration = 1.0f;
         }
-        SKATime_SetTimeScale(&pObj->anim, fRate * fRange);
-        if (fMag > 93.0f) {
-            SKATime_SetTimeScale(&pObj->anim, fRange);
+        SKATime_SetTimeScale(&pCharacter->anim, fSwingSpeed * fSpeedCalibration);
+        if (fDist > 93.0f) {
+            SKATime_SetTimeScale(&pCharacter->anim, fSpeedCalibration);
         }
-        if (fDelta > -0.05f && fDelta < 0.05f) {
-            pSw->fFidgetPauseTime = pObj->anim.fTime;
-            pSw->nFidgetPauseStickY = nY;
-            SW_vStateInitBackSwingFigit(nPlayer);
-            pSw->nState = 2;
-        } else if ((pObj->anim.uFlags & SKATIME_BACKWARD) && fDelta > 0.0f) {
-            pObj->anim.uFlags &= ~SKATIME_BACKWARD;
-        } else if (!(pObj->anim.uFlags & SKATIME_BACKWARD) && fDelta < 0.0f) {
-            pObj->anim.uFlags |= SKATIME_BACKWARD;
-            pSw->fPowerBoostDieTime = 1.0f / 12.0f;
+        if (fDiff > -0.05f && fDiff < 0.05f) {
+            pSwingInfo->fFigitPauseTime = pCharacter->anim.fTime;
+            pSwingInfo->iFigitControllerPauseVal = iStickY;
+            SW_vStateInitBackSwingFigit(PlayerID);
+            pSwingInfo->state = SW_BACK_FIGIT_SWING;
+        } else if ((pCharacter->anim.uFlags & SKATIME_BACKWARD) && fDiff > 0.0f) {
+            pCharacter->anim.uFlags &= ~SKATIME_BACKWARD;
+        } else if (!(pCharacter->anim.uFlags & SKATIME_BACKWARD) && fDiff < 0.0f) {
+            pCharacter->anim.uFlags |= SKATIME_BACKWARD;
+            pSwingInfo->fPowerBoostDieTime = 1.0f / 12.0f;
         }
-        pSw->nCtrlListX[pSw->nCtrlListIndex] = nX;
-        pSw->nCtrlListY[pSw->nCtrlListIndex] = nY;
-        pSw->nCtrlListIndex++;
-        pSw->nCtrlListIndex %= 25;
-        SW_vSetSwingStrength(nPlayer);
-        pSw->nBackSwingX = nX;
-        pSw->nBackSwingY = nY;
-        SW_vCheckForSwingBoost(nPlayer);
-    } else if (nY <= 96) {
-        // The stick has come forward: the top of the backswing is the furthest-back sample.
+        pSwingInfo->xCtrlListX[pSwingInfo->iCurrentCtrlListIndex] = iStickX;
+        pSwingInfo->xCtrlListY[pSwingInfo->iCurrentCtrlListIndex] = iStickY;
+        pSwingInfo->iCurrentCtrlListIndex++;
+        pSwingInfo->iCurrentCtrlListIndex %= SWING_NUM_STICK_SAMPLES;
+        SW_vSetSwingStrength(PlayerID);
+        pSwingInfo->backSwingX = iStickX;
+        pSwingInfo->backSwingY = iStickY;
+        SW_vCheckForSwingBoost(PlayerID);
+    } else if (iStickY <= SWING_STICK_DEAD_MIN) {
         int i;
-        pSw->nBackSwingY = pSw->nCalibrateY;
-        for (i = 0; i < 25; i++) {
-            if (pSw->nCtrlListY[i] > pSw->nBackSwingY) {
-                pSw->nBackSwingX = pSw->nCtrlListX[i];
-                pSw->nBackSwingY = pSw->nCtrlListY[i];
+
+        pSwingInfo->backSwingY = pSwingInfo->iCalibrateY;
+        for (i = 0; i < SWING_NUM_STICK_SAMPLES; i++) {
+            if (pSwingInfo->xCtrlListY[i] > pSwingInfo->backSwingY) {
+                pSwingInfo->backSwingX = pSwingInfo->xCtrlListX[i];
+                pSwingInfo->backSwingY = pSwingInfo->xCtrlListY[i];
             }
         }
-        SW_vSetSwingStrength(nPlayer);
-        SKATime_SetTimeScale(&pObj->anim, 1.0f);
-        CharacterState_SetSKAState(pObj, CHARANIM_DOWNSWING);
-        if (SKA_SampleSwingProfile(pObj->pBlend, &pObj->swingTop,
-                                   pObj->pBlend->pSwingProfile->fStartTime +
-                                       (pObj->anim.fTime - pSw->fTimeSwingStart))) {
-            pSw->fTimeBallHit = pObj->anim.fTime +
-                                (pObj->pBlend->pTags[SKATAG_BALL_HIT].fTime -
-                                 pObj->swingTop.fDownswingTime) +
-                                pObj->swingTop.fDownswingLag;
+        SW_vSetSwingStrength(PlayerID);
+        SKATime_SetTimeScale(&pCharacter->anim, 1.0f);
+        CharacterState_SetSKAState(pCharacter, CHARANIM_DOWNSWING);
+        if (SKA_SampleSwingProfile(pCharacter->pBlend, &pCharacter->swingTop,
+                                   pCharacter->pBlend->pSwingProfile->fStartTime +
+                                       (pCharacter->anim.fTime - pSwingInfo->time_swingStart))) {
+            pSwingInfo->time_ballHit = pCharacter->anim.fTime +
+                                       (pCharacter->pBlend->pTags[SKATAG_BALL_HIT].fTime -
+                                        pCharacter->swingTop.fDownswingTime) +
+                                       pCharacter->swingTop.fDownswingLag;
         }
-        CharacterState_UpdateSKAState(pObj);
-        pObj->nClampTag = SKATAG_BALL_HIT;
-        pSw->fTimeSwingTop = pObj->anim.fTime;
-        Character_Set1634(pObj, 0.0f);
-        Character_Set1630(pObj, 0.0f);
-        Character_Set162C(pObj, 1.4f * Character_GetBackswing(pObj));
-        pSw->nState = 3;
-        EVENT_Trigger(nPlayer, 0x2F, 0, 0);
-        pSw->nFollowThroughX = nX;
-        pSw->nFollowThroughY = nY;
-        pSw->nMishitX = nX;
-        pSw->nMishitY = nY;
-        SW_vUIBlurReset(nPlayer);
+        CharacterState_UpdateSKAState(pCharacter);
+        pCharacter->nClampTag = SKATAG_BALL_HIT;
+        pSwingInfo->time_swingTop = pCharacter->anim.fTime;
+        Character_Set1634(pCharacter, 0.0f);
+        Character_Set1630(pCharacter, 0.0f);
+        Character_Set162C(pCharacter, 1.4f * Character_GetBackswing(pCharacter));
+        pSwingInfo->state = SW_DOWN_SWING;
+        EVENT_Trigger(PlayerID, kEventID_BeganDownSwing, 0, 0);
+        pSwingInfo->followThroughX = iStickX;
+        pSwingInfo->followThroughY = iStickY;
+        pSwingInfo->mishitX = iStickX;
+        pSwingInfo->mishitY = iStickY;
+        SW_vUIBlurReset(PlayerID);
     }
     return 0;
 }
 
-// ---- the backswing --------------------------------------------------------------------------------
+// Starts the fidget where the backswing has caught up with the stick: the animation creeps backward
+// from there.
+static void SW_vStateInitBackSwingFigit(int PlayerID) {
+    Player*        pPlayer    = &gPlayers[PlayerID];
+    Character*     pCharacter = pPlayer->pCharacterAnim;
+    SW_sSwingData* pSwingInfo = &pPlayer->swing;
 
-// Enter the hold at the top of the backswing (state 2): the animation is set to the time it settled
-// at (fFidgetPauseTime, the waggle's first target) and runs backwards (character flag 0x40) at rate
-// 0.008; the hold timers are cleared.
-static void SW_vStateInitBackSwingFigit(int nPlayer) {
-    Player*    p    = &gPlayers[nPlayer];
-    Character* pObj = p->pCharacterAnim;
-    SwingData* pSw  = &p->swing;
-    pSw->fFidgetTargetTime = pSw->fFidgetPauseTime;
-    SKATime_SetTime(&pObj->anim, pSw->fFidgetTargetTime);
-    Character_UpdateAnimation(pObj, 0, 0.0f);
-    SKATime_SetTimeScale(&pObj->anim, 0.008f);
-    pObj->anim.uFlags |= SKATIME_BACKWARD;
-    pSw->fFidgetTimeElapsed = 0.0f;
-    pSw->fFidgetWaitToIdle = 0.0f;
+    pSwingInfo->fFigitTargetTime = pSwingInfo->fFigitPauseTime;
+    SKATime_SetTime(&pCharacter->anim, pSwingInfo->fFigitTargetTime);
+    Character_UpdateAnimation(pCharacter, 0, 0.0f);
+    SKATime_SetTimeScale(&pCharacter->anim, 0.008f);
+    pCharacter->anim.uFlags |= SKATIME_BACKWARD;
+    pSwingInfo->fFigitTimeElapsed = 0.0f;
+    pSwingInfo->fFigitWaitToIdleReturn = 0.0f;
 }
 
-// ---- at the top, and the downswing ----------------------------------------------------------------
+// The fidget: while the stick is held still, the club sways a little to and fro where the backswing
+// stopped. Any move of the stick back or forward goes back to the backswing. With the stick let go for
+// a tenth of a second the swing is called off, and the golfer is back at address. Holding a full
+// backswing costs power (SW_vSetSwingStrength).
+static u8 SW_vStateBackSwingFigit(int PlayerID) {
+    Player*        pPlayer;
+    Character*     pCharacter;
+    SW_sSwingData* pSwingInfo;
+    int            controllerNumber;
+    int            iStickX, iStickY;
+    Controller_StickInfo* info;
+    f32            fTop, fStart, fTime;
 
-// Swing state 2, the hold at the top of the backswing; always returns false. Any change in the
-// stick's y sends it back to state 1 (the animation running backwards if the stick came forward)
-// and starts the boost's 1/12 s die timer. While the stick is steady the animation waggles 0.0076
-// either side of the pause time, kept between the start and top marks. When the stick is held near
-// centre (y at most 160, x within 64..192) for over 0.1 s the swing is abandoned: state 0,
-// animation 5, normal speed, event 9. The power (SW_vSetSwingStrength) is updated every frame, so a
-// long hold costs power.
-static u8 SW_vStateBackSwingFigit(int nPlayer) {
-    Player*    p;
-    Character*   pObj;
-    SwingData* pSw;
-    int        nController;
-    int        nX, nY;
-    u8*        pPad;
-    f32        fTop, fStart, fAnimTime;
-
-    p           = &gPlayers[nPlayer];
-    pObj        = p->pCharacterAnim;
-    pSw         = &p->swing;
-    nController = p->Controller;
-    if (pObj->pModel->pSkel != NULL) {
-        pObj->pModel->pSkel->nShoulderFrames = 4;
+    pPlayer          = &gPlayers[PlayerID];
+    pCharacter       = pPlayer->pCharacterAnim;
+    pSwingInfo       = &pPlayer->swing;
+    controllerNumber = pPlayer->Controller;
+    if (pCharacter->pModel->pIKSkeleton != NULL) {
+        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
     }
-    pPad   = SW_vGetStickInfo(nPlayer, nController);
-    nX     = SW_vGetStickX(nPlayer, pPad);
-    nY     = SW_vGetStickY(nPlayer, pPad);
-    fTop   = SW_vGetControllerTopOfSwing(pSw);
-    fStart = SW_vGetControllerStartOfSwing(pSw);
-    fAnimTime = pObj->anim.fTime;
-    pSw->fFidgetTimeElapsed += gSession.fFrameTime;
-    if (pSw->nFidgetPauseStickY != nY) {
-        if (nY < gPlayers[nPlayer].swing.nFidgetPauseStickY) {
-            pObj->anim.uFlags |= SKATIME_BACKWARD;
+    info    = SW_vGetStickInfo(PlayerID, controllerNumber);
+    iStickX = SW_vGetStickX(PlayerID, info);
+    iStickY = SW_vGetStickY(PlayerID, info);
+    fTop    = SW_vGetControllerTopOfSwing(pSwingInfo);
+    fStart  = SW_vGetControllerStartOfSwing(pSwingInfo);
+    fTime   = pCharacter->anim.fTime;
+    pSwingInfo->fFigitTimeElapsed += gSession.fFrameTime;
+    if (pSwingInfo->iFigitControllerPauseVal != iStickY) {
+        if (iStickY < gPlayers[PlayerID].swing.iFigitControllerPauseVal) {
+            pCharacter->anim.uFlags |= SKATIME_BACKWARD;
         } else {
-            pObj->anim.uFlags &= ~SKATIME_BACKWARD;
+            pCharacter->anim.uFlags &= ~SKATIME_BACKWARD;
         }
-        pSw->fPowerBoostDieTime = 1.0f / 12.0f;
-        pSw->nState    = 1;
-    } else if (((pObj->anim.uFlags & SKATIME_BACKWARD) && fAnimTime < pSw->fFidgetTargetTime)
-               || fAnimTime < fStart) {
-        pSw->fFidgetTargetTime = 0.0076f + pSw->fFidgetPauseTime;
-        pObj->anim.uFlags &= ~SKATIME_BACKWARD;
-    } else if ((!(pObj->anim.uFlags & SKATIME_BACKWARD) && fAnimTime > pSw->fFidgetTargetTime)
-               || fAnimTime > fTop) {
-        pSw->fFidgetTargetTime = pSw->fFidgetPauseTime - 0.0076f;
-        pObj->anim.uFlags |= SKATIME_BACKWARD;
-    } else if (pSw->nFidgetPauseStickY <= 160 && nX <= 192 && nX >= 64) {
-        pSw->fFidgetWaitToIdle += gSession.fFrameTime;
-        if (pSw->fFidgetWaitToIdle > 0.1f) {
-            pSw->nState = 0;
-            CharacterState_SetSKAState(pObj, CHARANIM_ADDRESS);
-            SKATime_SetTimeScale(&pObj->anim, 1.0f);
-            EVENT_Trigger(nPlayer, 9, 0, 0);
+        pSwingInfo->fPowerBoostDieTime = 1.0f / 12.0f;
+        pSwingInfo->state = SW_BACK_SWING;
+    } else if (((pCharacter->anim.uFlags & SKATIME_BACKWARD) && fTime < pSwingInfo->fFigitTargetTime)
+               || fTime < fStart) {
+        pSwingInfo->fFigitTargetTime = 0.0076f + pSwingInfo->fFigitPauseTime;
+        pCharacter->anim.uFlags &= ~SKATIME_BACKWARD;
+    } else if ((!(pCharacter->anim.uFlags & SKATIME_BACKWARD) && fTime > pSwingInfo->fFigitTargetTime)
+               || fTime > fTop) {
+        pSwingInfo->fFigitTargetTime = pSwingInfo->fFigitPauseTime - 0.0076f;
+        pCharacter->anim.uFlags |= SKATIME_BACKWARD;
+    } else if (pSwingInfo->iFigitControllerPauseVal <= SWING_STICK_DEAD_MAX && iStickX <= 192
+               && iStickX >= 64) {
+        pSwingInfo->fFigitWaitToIdleReturn += gSession.fFrameTime;
+        if (pSwingInfo->fFigitWaitToIdleReturn > 0.1f) {
+            pSwingInfo->state = SW_IDLE_SWING;
+            CharacterState_SetSKAState(pCharacter, CHARANIM_ADDRESS);
+            SKATime_SetTimeScale(&pCharacter->anim, 1.0f);
+            EVENT_Trigger(PlayerID, kEventID_PracticeSwing, 0, 0);
         }
     }
-    SW_vSetSwingStrength(nPlayer);
+    SW_vSetSwingStrength(PlayerID);
     return 0;
 }
 
-// Swing state 3, the downswing; returns true on the frame the ball is struck. For a human (outside
-// the replay mode), each frame the stick is forward (y at most 96) and more than about 17 units
-// (squared distance over 300) from the centre sample, that reading becomes the follow-through and
-// mis-hit sample, so what counts is the last such reading before impact. When the animation reports
-// impact (nClampTag < 0): IK relaxed, state 5, SW_vImpact, spin allowed for a human outside a
-// replay, the mis-hit rumble on a pad outside a replay, and event 0x2B on a putt.
-static u8 SW_vStateDownSwing(int nPlayer) {
-    Player*    p;
-    int        nController;
-    Character* pObj;
-    SwingData* pSw;
-    s32        nX, nY;
-    u8*        pPad;
+// The downswing, until the club meets the ball. A human's last stick reading forward of the dead zone
+// and clear of the center is where the stroke went, which makes the miss. At impact the ball is launched;
+// a human may then put spin on it, and a miss rumbles the pad.
+static u8 SW_vStateDownSwing(int PlayerID) {
+    Player*        pPlayer;
+    int            controllerNumber;
+    Character*     pCharacter;
+    SW_sSwingData* pSwingInfo;
+    s32            iStickX, iStickY;
+    Controller_StickInfo* info;
 
-    p           = &gPlayers[nPlayer];
-    pSw         = &p->swing;
-    pObj        = p->pCharacterAnim;
-    nController = p->Controller;
-    if (pObj->pModel->pSkel != NULL) {
-        pObj->pModel->pSkel->nShoulderFrames = 4;
+    pPlayer          = &gPlayers[PlayerID];
+    pSwingInfo       = &pPlayer->swing;
+    pCharacter       = pPlayer->pCharacterAnim;
+    controllerNumber = pPlayer->Controller;
+    if (pCharacter->pModel->pIKSkeleton != NULL) {
+        pCharacter->pModel->pIKSkeleton->nShoulderFrames = 4;
     }
-    if (!PLR_IsAIController(nController) && GM_GetModeType() != GM_Replay_mode) {
-        int nDX, nDY;
-        f32 fDist2;
-        pPad   = SW_vGetStickInfo(nPlayer, nController);
-        nX     = SW_vGetStickX(nPlayer, pPad);
-        nY     = SW_vGetStickY(nPlayer, pPad);
-        nDX    = nX - pSw->nCalibrateX;
-        nDY    = nY - pSw->nCalibrateY;
-        fDist2 = nDX * nDX + nDY * nDY;
-        if (nY <= 96 && fDist2 > 300.0f) {
-            pSw->nFollowThroughX  = nX;
-            pSw->nFollowThroughY  = nY;
-            pSw->nMishitX = nX;
-            pSw->nMishitY = nY;
+    if (!PLR_IsAIController(controllerNumber) && GM_GetModeType() != GM_Replay_mode) {
+        int nOffsetX, nOffsetY;
+        f32 fMagnitude;         // squared
+
+        info     = SW_vGetStickInfo(PlayerID, controllerNumber);
+        iStickX  = SW_vGetStickX(PlayerID, info);
+        iStickY  = SW_vGetStickY(PlayerID, info);
+        nOffsetX = iStickX - pSwingInfo->iCalibrateX;
+        nOffsetY = iStickY - pSwingInfo->iCalibrateY;
+        fMagnitude = nOffsetX * nOffsetX + nOffsetY * nOffsetY;
+        if (iStickY <= SWING_STICK_DEAD_MIN && fMagnitude > 300.0f) {
+            pSwingInfo->followThroughX = iStickX;
+            pSwingInfo->followThroughY = iStickY;
+            pSwingInfo->mishitX = iStickX;
+            pSwingInfo->mishitY = iStickY;
         }
     }
-    if (pObj->nClampTag < 0) {
-        SKEL_RelaxIK(pObj->pModel->pSkel);
-        gPlayers[nPlayer].swing.nState = 5;
-        SW_vImpact(nPlayer);
-        if (!PLR_IsAIController(nController) && gSession.bReplay == 0) {
-            gPlayers[nPlayer].swing.bCanSpin = 1;
+    if (pCharacter->nClampTag < 0) {        // the animation has reached the ball
+        SKEL_RelaxIK(pCharacter->pModel->pIKSkeleton);
+        gPlayers[PlayerID].swing.state = SW_POST_SWING;
+        SW_vImpact(PlayerID);
+        if (!PLR_IsAIController(controllerNumber) && gSession.bReplay == 0) {
+            gPlayers[PlayerID].swing.bCanSpin = 1;
         }
-        if (PLR_IsLocalHumanController(nController) && gSession.bReplay == 0) {
-            SW_vAdjustVibrationFromAttribute(nPlayer);
+        if (PLR_IsLocalHumanController(controllerNumber) && gSession.bReplay == 0) {
+            SW_vAdjustVibrationFromAttribute(PlayerID);
         }
-        if (gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e) {
-            EVENT_Trigger(nPlayer, 0x2B, 0, 0);
+        if (gPlayers[PlayerID].type == SHOT_TYPE_PUTT_e) {
+            EVENT_Trigger(PlayerID, kEventID_SpinWindowFinished, 0, 0);
         }
         return 1;
     }
     return 0;
 }
 
-// Stop a player's rumble: the buzz and wave motors off, bVibrating and the countdown cleared.
-// Nothing for a CPU or an online player.
-void SW_KillVibration(int nPlayer) {
-    if (PLR_IsLocalHumanPlayer(nPlayer)) {
-        // fake match: an empty test, for the address of nVibrateCount before the calls
-        if (gPlayers[nPlayer].swing.nVibrateCount) {
-        } else {
-        }
-        Input_vVibrateBuzz(gPlayers[nPlayer].Controller, 0);
-        Input_vVibrateWave(gPlayers[nPlayer].Controller, 0);
-        gPlayers[nPlayer].swing.bVibrating = 0;
-        gPlayers[nPlayer].swing.nVibrateCount = 0;
+// Stops the rumble of a human at this console.
+void SW_KillVibration(int PlayerID) {
+    int temp;
+
+    if (PLR_IsLocalHumanPlayer(PlayerID)) {
+        // fake match: EA's local, set and not read; what it was set to is a guess
+        temp = gPlayers[PlayerID].swing.iVibrateCount > 0 ? 1 : 0;
+        Input_vVibrateBuzz(gPlayers[PlayerID].Controller, 0);
+        Input_vVibrateWave(gPlayers[PlayerID].Controller, 0);
+        gPlayers[PlayerID].swing.bVibrating = 0;
+        gPlayers[PlayerID].swing.iVibrateCount = 0;
     }
 }
 
-// Count the mis-hit rumble down and stop it when it runs out.
-void SW_UpdateVibration(int nPlayer) {
-    if (PLR_IsLocalHumanPlayer(nPlayer)) {
-        if (gPlayers[nPlayer].swing.bVibrating) {
-            if (gPlayers[nPlayer].swing.nVibrateCount <= 0) {
-                SW_KillVibration(nPlayer);
+// Each frame: counts the rumble down, and stops it when it has run out.
+void SW_UpdateVibration(int PlayerID) {
+    if (PLR_IsLocalHumanPlayer(PlayerID)) {
+        if (gPlayers[PlayerID].swing.bVibrating) {
+            if (gPlayers[PlayerID].swing.iVibrateCount <= 0) {
+                SW_KillVibration(PlayerID);
             } else {
-                gPlayers[nPlayer].swing.nVibrateCount--;
+                gPlayers[PlayerID].swing.iVibrateCount--;
             }
         }
     }
@@ -780,13 +757,13 @@ static u8 SW_vStateThroughSwing(int nPlayer) {
 // can be put on the ball (SW_vUpdateSpinControl, SW_vCalculateSpinFactor).
 static u8 SW_vStatePostSwing(int nPlayer) {
     int nController = gPlayers[nPlayer].Controller;
-    u8* pPad;
+    Controller_StickInfo* info;
     if (PLR_IsAIPlayer(nPlayer) || gSession.bReplay != 0) {
         return 0;
     }
-    pPad = SW_vGetStickInfo(nPlayer, nController);
-    SW_vGetStickX(nPlayer, pPad);
-    SW_vGetStickY(nPlayer, pPad);
+    info = SW_vGetStickInfo(nPlayer, nController);
+    SW_vGetStickX(nPlayer, info);
+    SW_vGetStickY(nPlayer, info);
     SW_UpdateVibration(nPlayer);
     SW_vUpdateSpinControl(nPlayer);
     SW_vCalculateSpinFactor(nPlayer);
@@ -809,16 +786,16 @@ static void SW_vUIInit(int nPlayer) {
     uHash = FEtm_PackName("clubdown");
     TG_iFindTextureGroupAndTexture(uHash, &gpSwing->pBank, &gpSwing->pClubDown);
     uHash = FEtm_PackName("tball");
-    TG_iFindTextureGroupAndTexture(uHash, &gpSwing->pBank, &gpSwing->pTBall);
+    TG_iFindTextureGroupAndTexture(uHash, &gpSwing->pBank, &gpSwing->pUnreadBall);
 }
 
-// Empty a player's club trail history (nNumInBlurQueue = 0).
+// Empty a player's club trail history (iNumInBlurQueue = 0).
 void SW_vUIBlurReset(int nPlayer) {
-    gPlayers[nPlayer].swing.nNumInBlurQueue = 0;
+    gPlayers[nPlayer].swing.iNumInBlurQueue = 0;
 }
 
 // Each frame (gomainloop), record the club for its trail: the club head (bone 0x53) and grip
-// (SKEL_BONE_IGDRIVER) positions go on the front of the 25-entry history (prevClub), dropping the
+// (SKEL_BONE_IGDRIVER) positions go on the front of the 25-entry history (xPrevClubInfo), dropping the
 // oldest. When the head has moved more than 0.3 since the last entry (and the history is not
 // empty), five in-between entries are added instead, each blended from the last entry to now with
 // the shaft re-extended to the club's current length, so a fast swing still draws a smooth arc.
@@ -836,25 +813,25 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
     f32        v18[4];
     f32        v8[4];
     Character*   pObj = gPlayers[nPlayer].pCharacterAnim;
-    SwingData* pSw  = &gPlayers[nPlayer].swing;
-    int        nHead = CharModel_GetBoneIndex(pObj->pModel, 0x53);
-    int        nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
+    SW_sSwingData* pSw  = &gPlayers[nPlayer].swing;
+    int        nHead = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_CLUBHEAD);
+    int        nGrip = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     f32        f;                  // the head's move, then the blend step
     f32        fLen;
     int        k;
     int        i;
 
     LLMath_CopyVec(pObj->pModel->pMatrices[nHead][3], v98);
-    Vec_Sub(v98, pSw->prevClub[0].vClubPos, vB8);
+    Vec_Sub(v98, pSw->xPrevClubInfo[0].xClubPos, vB8);
     f = Math_Sqrt(Vec4_LengthSqClamped(vB8));
     LLMath_CopyVec(v98, vA8);
-    if (f > 0.3f && pSw->nNumInBlurQueue != 0) {
+    if (f > 0.3f && pSw->iNumInBlurQueue != 0) {
         v18[3] = 0.0f;
         v28[3] = 0.0f;
         LLMath_CopyVec(pObj->pModel->pMatrices[nHead][3], v88);
         LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], v68);
-        LLMath_CopyVec(pSw->prevClub[0].vClubPos, v78);
-        LLMath_CopyVec(pSw->prevClub[0].vHandPos, v58);
+        LLMath_CopyVec(pSw->xPrevClubInfo[0].xClubPos, v78);
+        LLMath_CopyVec(pSw->xPrevClubInfo[0].xHandPos, v58);
         Vec_Sub(v68, v58, v48);
         Vec_Sub(v88, v78, v38);
         Vec_Sub(v88, v68, v8);
@@ -872,25 +849,25 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
             }
             Vec3_Scale(fLen, v8, v8);
             Vec_Add(v8, v28, v8);
-            for (k = 24; k > 0; k--) {
-                Mem_cpy(&pSw->prevClub[k], &pSw->prevClub[k - 1], sizeof(pSw->prevClub[k]));
+            for (k = SWING_MAX_TRAIL_POINTS - 1; k > 0; k--) {
+                Mem_cpy(&pSw->xPrevClubInfo[k], &pSw->xPrevClubInfo[k - 1], sizeof(pSw->xPrevClubInfo[k]));
             }
-            LLMath_CopyVec(v8, pSw->prevClub[0].vClubPos);
-            pSw->prevClub[0].vClubPos[3] = 1.0f;
-            LLMath_CopyVec(v68, pSw->prevClub[0].vHandPos);
-            if (pSw->nNumInBlurQueue < 25) {
-                pSw->nNumInBlurQueue++;
+            LLMath_CopyVec(v8, pSw->xPrevClubInfo[0].xClubPos);
+            pSw->xPrevClubInfo[0].xClubPos[3] = 1.0f;
+            LLMath_CopyVec(v68, pSw->xPrevClubInfo[0].xHandPos);
+            if (pSw->iNumInBlurQueue < SWING_MAX_TRAIL_POINTS) {
+                pSw->iNumInBlurQueue++;
             }
         }
     } else {
-        for (k = 24; k > 0; k--) {
-            Mem_cpy(&pSw->prevClub[k], &pSw->prevClub[k - 1], sizeof(pSw->prevClub[k]));
+        for (k = SWING_MAX_TRAIL_POINTS - 1; k > 0; k--) {
+            Mem_cpy(&pSw->xPrevClubInfo[k], &pSw->xPrevClubInfo[k - 1], sizeof(pSw->xPrevClubInfo[k]));
         }
-        LLMath_CopyVec(vA8, pSw->prevClub[0].vClubPos);
-        pSw->prevClub[0].vClubPos[3] = 1.0f;
-        LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], pSw->prevClub[0].vHandPos);
-        if (pSw->nNumInBlurQueue < 25) {
-            pSw->nNumInBlurQueue++;
+        LLMath_CopyVec(vA8, pSw->xPrevClubInfo[0].xClubPos);
+        pSw->xPrevClubInfo[0].xClubPos[3] = 1.0f;
+        LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], pSw->xPrevClubInfo[0].xHandPos);
+        if (pSw->iNumInBlurQueue < SWING_MAX_TRAIL_POINTS) {
+            pSw->iNumInBlurQueue++;
         }
     }
 }
@@ -904,10 +881,10 @@ void SW_vUIUpdateBlurBuffer(int nPlayer) {
 // lessons mode (11), with the stick hard left (8) or right (9).
 void SW_vUIUpdateIK(int nPlayer) {
     Character*   pObj  = gPlayers[nPlayer].pCharacterAnim;
-    int        nBone = CharModel_GetBoneIndex(pObj->pModel, 0x53);
-    SwingData* pSw;
+    int        nBone = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_CLUBHEAD);
+    SW_sSwingData* pSw;
     int        nStickX;
-    u8*        pPad;
+    Controller_StickInfo* info;
     f32        vPos[3];
     f32        fT;
 
@@ -937,31 +914,31 @@ void SW_vUIUpdateIK(int nPlayer) {
                 nStickX = 0xFF;
             }
         } else {
-            pPad    = SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller);
-            nStickX = SW_vGetStickX(nPlayer, pPad);
-            SW_vGetStickY(nPlayer, pPad);
+            info    = SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller);
+            nStickX = SW_vGetStickX(nPlayer, info);
+            SW_vGetStickY(nPlayer, info);
         }
         LLMath_CopyVec(pObj->pModel->pMatrices[nBone][3], vPos);
         if (pObj->nTargetState == CHARANIM_BACKSWING) {
-            if (nStickX < pSw->nCalibrateX) {
+            if (nStickX < pSw->iCalibrateX) {
                 pSw->fRedColor = 0.0f;
                 pSw->fGreenColor = 0.0f;
                 pSw->fBlueColor = 0.5f;
-                pSw->fAlpha = gpSwing->fBackSwingAlpha * (f32)(pSw->nCalibrateX - nStickX)
-                        / (f32)pSw->nCalibrateX;
+                pSw->fAlpha = gpSwing->fBackSwingAlpha * (f32)(pSw->iCalibrateX - nStickX)
+                        / (f32)pSw->iCalibrateX;
             } else {
                 pSw->fRedColor = 0.5f;
                 pSw->fGreenColor = 0.5f;
                 pSw->fBlueColor = 0.0f;
-                pSw->fAlpha = gpSwing->fBackSwingAlpha * (f32)(nStickX - pSw->nCalibrateX) /
-                              (f32)(0xFF - pSw->nCalibrateX);
+                pSw->fAlpha = gpSwing->fBackSwingAlpha * (f32)(nStickX - pSw->iCalibrateX) /
+                              (f32)(0xFF - pSw->iCalibrateX);
             }
             SW_vUIAdjustClub(pObj, pSw, nStickX);
         } else if (pObj->nTargetState == CHARANIM_DOWNSWING) {
             pSw->fBlueColor = gpSwing->fDownSwingBlue;
             pSw->fGreenColor = gpSwing->fDownSwingGreen;
             pSw->fRedColor = gpSwing->fDownSwingRed;
-            fT = pObj->anim.fTime - pSw->fTimeBallHit;
+            fT = pObj->anim.fTime - pSw->time_ballHit;
             if (fT >= 0.0f && fT <= 1.0f) {
                 pSw->fAlpha = gpSwing->fDownSwingAlpha * (1.0f - fT);
             } else if (fT < 0.0f) {
@@ -969,7 +946,7 @@ void SW_vUIUpdateIK(int nPlayer) {
             } else {
                 pSw->fAlpha = 0.0f;
             }
-            SW_vUIAdjustClub(pObj, pSw, pSw->nBackSwingX);
+            SW_vUIAdjustClub(pObj, pSw, pSw->backSwingX);
         }
     }
 }
@@ -984,7 +961,7 @@ void SW_vSetDisplayBoostUI(int nPlayer, int bDisplay) {
 // switched on (SW_vSetDisplayBoostUI), outside a replay, unpaused, and not while the golf camera's
 // GolfCamera_bIs3ScreenCamOn() flag is set.
 void SW_vUIRender2D(int nPlayer) {
-    if ((gPlayers[nPlayer].swing.nPowerBoost > 0 || gPlayers[nPlayer].swing.nSpinBoost > 0) &&
+    if ((gPlayers[nPlayer].swing.iPowerBoost > 0 || gPlayers[nPlayer].swing.iSpinBoost > 0) &&
         gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
         gSession.bReplay == 0 &&
         gSession.nPaused == 0 && !(u8)GolfCamera_bIs3ScreenCamOn()) {
@@ -999,7 +976,7 @@ void SW_vUIRender2D(int nPlayer) {
 // length, blended and without depth writes. A CPU's trail is drawn only in lessons 8 and 9 of the
 // lessons mode (11).
 void SW_vUIRender3D(int nPlayer) {
-    u16             idx[26];
+    u16             idx[SWING_MAX_TRAIL_VERTS];
     DynRenderFill   mesh;
     f32             vGrip[4];
     DynRenderDrawIn draw;
@@ -1007,7 +984,7 @@ void SW_vUIRender3D(int nPlayer) {
     u8              nBlue;
     s8              nRed;
     u8              nGreen;
-    SwingData*      pSw;
+    SW_sSwingData*      pSw;
     int             nView;
     int             nGrip;
     int             i;
@@ -1015,7 +992,7 @@ void SW_vUIRender3D(int nPlayer) {
     pSw   = &gPlayers[nPlayer].swing;
     pObj  = gPlayers[nPlayer].pCharacterAnim;
     nView = gPlayers[nPlayer].viewControllerID[0];
-    nGrip = CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
+    nGrip = SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (PLR_IsAIPlayer(nPlayer)) {
         if (GM_GetModeType() != GM_Lessons_mode) return;
         if (GM_GetCurrentLesson() != 8) {
@@ -1030,7 +1007,7 @@ void SW_vUIRender3D(int nPlayer) {
     {
         if ((pObj->nTargetState == CHARANIM_BACKSWING || pObj->nTargetState == CHARANIM_DOWNSWING) &&
             Character_GetClipResult(pObj) != CLIP_OUT_OF_VIEW &&
-            pSw->nNumInBlurQueue >= 2 && gSession.options.aOptionFlags[OPTION_SWING_TRAIL] != 0) {
+            pSw->iNumInBlurQueue >= 2 && gSession.options.aOptionFlags[OPTION_SWING_TRAIL] != 0) {
             LLMath_CopyVec(pObj->pModel->pMatrices[nGrip][3], vGrip);
             nBlue = 255.0f * pSw->fBlueColor;
             nRed = 255.0f * pSw->fRedColor;
@@ -1044,19 +1021,19 @@ void SW_vUIRender3D(int nPlayer) {
             gpSwing->pTrailColors[nView][0] = 0x80;
             gpSwing->pTrailColors[nView][1] = 0x80;
             gpSwing->pTrailColors[nView][2] = 0x80;
-            gpSwing->pTrailColors[nView][3] = 128.0f * pSw->fAlpha * (1.0f / pSw->nNumInBlurQueue);
+            gpSwing->pTrailColors[nView][3] = 128.0f * pSw->fAlpha * (1.0f / pSw->iNumInBlurQueue);
             idx[0] = 0;
-            for (i = 0; i < pSw->nNumInBlurQueue; i++) {
-                gpSwing->pTrailVertices[nView][i * 3 + 3] = pSw->prevClub[i].vClubPos[0];
-                gpSwing->pTrailVertices[nView][i * 3 + 4] = pSw->prevClub[i].vClubPos[1];
-                gpSwing->pTrailVertices[nView][i * 3 + 5] = pSw->prevClub[i].vClubPos[2];
+            for (i = 0; i < pSw->iNumInBlurQueue; i++) {
+                gpSwing->pTrailVertices[nView][i * 3 + 3] = pSw->xPrevClubInfo[i].xClubPos[0];
+                gpSwing->pTrailVertices[nView][i * 3 + 4] = pSw->xPrevClubInfo[i].xClubPos[1];
+                gpSwing->pTrailVertices[nView][i * 3 + 5] = pSw->xPrevClubInfo[i].xClubPos[2];
                 gpSwing->pTrailTexCoords[nView][i * 2 + 2] = 0.0f;
-                gpSwing->pTrailTexCoords[nView][i * 2 + 3] = 1.0f - 0.2f * i / pSw->nNumInBlurQueue;
+                gpSwing->pTrailTexCoords[nView][i * 2 + 3] = 1.0f - 0.2f * i / pSw->iNumInBlurQueue;
                 gpSwing->pTrailColors[nView][i * 4 + 4] = nRed;    // vertex colour R
                 gpSwing->pTrailColors[nView][i * 4 + 5] = nGreen;  // G
                 gpSwing->pTrailColors[nView][i * 4 + 6] = nBlue;   // B
                 gpSwing->pTrailColors[nView][i * 4 + 7] =
-                    128.0f * pSw->fAlpha * (1.0f - (f32)i / pSw->nNumInBlurQueue);
+                    128.0f * pSw->fAlpha * (1.0f - (f32)i / pSw->iNumInBlurQueue);
                 idx[i + 1] = i + 1;
             }
             RenderState_SetClipMode(GX_CLIP_ENABLE);
@@ -1074,9 +1051,9 @@ void SW_vUIRender3D(int nPlayer) {
             RenderState_Flush();
             draw.nPrim     = DYNRENDER_PRIM_TRIANGLE_FAN;
             draw.nStart    = 0;
-            draw.nCount    = pSw->nNumInBlurQueue + 1;
+            draw.nCount    = pSw->iNumInBlurQueue + 1;
             mesh.nCount    = 1;
-            mesh.nVerts    = pSw->nNumInBlurQueue + 1;
+            mesh.nVerts    = pSw->iNumInBlurQueue + 1;
             mesh.pDraws    = &draw;
             mesh.pIndices  = idx;
             mesh.pPos      = gpSwing->pTrailVertices[nView];
@@ -1101,19 +1078,19 @@ static f32 Swing_StrippedFn2(f32 x) {
 // downswing (7, eased out) the animation is, times 0.75 and a smoothed copy of the stick's X,
 // becomes a Z rotation on the model (SKEL_SetExtraRightShoulderRotation), negated when
 // Character_IsLeftHanded().
-static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
+static void SW_vUIAdjustClub(Character* pObj, SW_sSwingData* pSw, int nStickX) {
     f32 fAmount = 0.0f;
     f32 fDelta;
     f32 fRate;
-    f32 vRot[3];
-    CharModel_GetBoneIndexMapped(pObj->pModel, 0x24);
-    CharModel_GetBoneIndexMapped(pObj->pModel, 0x11);
-    CharModel_GetBoneIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
+    Quat qOff;
+    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, SKEL_BONE_LSHLD);
+    SKEL_GetBoneIDSwapIfLefty(pObj->pModel, SKEL_BONE_RSHLD);
+    SKEL_GetBoneIDIndex(pObj->pModel, SKEL_BONE_IGDRIVER);
     if (pObj->nTargetState == CHARANIM_BACKSWING) {
-        fAmount = (pObj->anim.fTime - pSw->fTimeSwingStart) / (pSw->fTimeSwingTop - pSw->fTimeSwingStart);
+        fAmount = (pObj->anim.fTime - pSw->time_swingStart) / (pSw->time_swingTop - pSw->time_swingStart);
         fAmount *= fAmount;
     } else if (pObj->nTargetState == CHARANIM_DOWNSWING) {
-        fAmount = (pObj->anim.fTime - pSw->fTimeSwingTop) / (pSw->fTimeBallHit - pSw->fTimeSwingTop);
+        fAmount = (pObj->anim.fTime - pSw->time_swingTop) / (pSw->time_ballHit - pSw->time_swingTop);
         fAmount *= fAmount;
         fAmount = 1.0f - fAmount;
         if (fAmount < 0.0f) {
@@ -1132,8 +1109,8 @@ static void SW_vUIAdjustClub(Character* pObj, SwingData* pSw, int nStickX) {
     if (Character_IsLeftHanded(pObj)) {
         fAmount = -fAmount;
     }
-    Quat_EulerAngles(0.0f, 0.0f, fAmount, vRot);
-    SKEL_SetExtraRightShoulderRotation(pObj->pModel, vRot);
+    Quat_EulerAngles(0.0f, 0.0f, fAmount, qOff);
+    SKEL_SetExtraRightShoulderRotation(pObj->pModel, qOff);
 }
 
 // ---- the hit -----------------------------------------------------------------------------------
@@ -1220,11 +1197,11 @@ static void SW_vSetSwingStrength(int nPlayer) {
     if (1.0f - fPower < 0.03f) {
         fPower = 1.0f;
     }
-    if (gPlayers[nPlayer].swing.fFidgetTimeElapsed < 0.05f ||
+    if (gPlayers[nPlayer].swing.fFigitTimeElapsed < 0.05f ||
         gPlayers[nPlayer].type == SHOT_TYPE_PUTT_e || 1.0f != fPower) {
         fPenalty = 0.0f;
     } else {
-        fPenalty = gPlayers[nPlayer].swing.fFidgetTimeElapsed - 0.05f;
+        fPenalty = gPlayers[nPlayer].swing.fFigitTimeElapsed - 0.05f;
         fPenalty = -(fPenalty * fPenalty);
     }
     if (fPenalty < -0.3f) {
@@ -1238,8 +1215,8 @@ static void SW_vSetSwingStrength(int nPlayer) {
 
 // The shot's final power, for SW_vImpact. A CPU or a perfect shot takes its planned power times
 // EXPERT_StrengthMultiplier (a putt that is not a tap-in gets 5% more, at least 0.1). For a human,
-// fNonPowerShotPower is set to the boosted power less the mis-hit angle's size; then by shot kind:
-// a putt (a meter over gpSwing->fPuttFullPower counts as full) is scaled by the putt table for its
+// fNonPowerAttribAffectedShotPower is set to the boosted power less the mis-hit angle's size; then by
+// shot kind: a putt (a meter over gpSwing->fPuttFullPower counts as full) is scaled by the putt table for its
 // distance, a chip (scaled by Physics_EstimateShotPower) or a pitch gets the boost, each at least
 // 0.1. Any other shot takes the boost (all but a flop and the two unused kinds also
 // EXPERT_StrengthMultiplier and the tee sweet spot) and then loses power to the mis-hit angle: a
@@ -1271,7 +1248,8 @@ static f32 SW_vCalculateShotPower(int nPlayer) {
     // 94.2%; one Player* local: 84.9%)
     pPower = &PLAYER(nPlayer)->strength;
     fError = fabs(gPlayers[nPlayer].swing.fMishitAngle);
-    gPlayers[nPlayer].swing.fNonPowerShotPower = SW_fPowerBoostAdjustment(nPlayer, fPower) - fError;
+    gPlayers[nPlayer].swing.fNonPowerAttribAffectedShotPower =
+        SW_fPowerBoostAdjustment(nPlayer, fPower) - fError;
     nKind = gPlayers[nPlayer].type;
     switch (nKind) {
     case SHOT_TYPE_PUTT_e: {
@@ -1368,13 +1346,13 @@ static void SW_vGetClubDirection(int nPlayer, f32* pOut) {
         pOut[3] = 0.0f;
         return;
     }
-    fTopX    = gPlayers[nPlayer].swing.nBackSwingX;
-    fTopY    = gPlayers[nPlayer].swing.nBackSwingY;
-    fCentreX = gPlayers[nPlayer].swing.nCalibrateX;
+    fTopX    = gPlayers[nPlayer].swing.backSwingX;
+    fTopY    = gPlayers[nPlayer].swing.backSwingY;
+    fCentreX = gPlayers[nPlayer].swing.iCalibrateX;
     if (0.0f == fCentreX) {
         fCentreX = 1.0f;
     }
-    if (0.0f == (fDY = fTopY - (f32)gPlayers[nPlayer].swing.nCalibrateY)) {
+    if (0.0f == (fDY = fTopY - (f32)gPlayers[nPlayer].swing.iCalibrateY)) {
         pOut[0] = 0.0f;
         pOut[1] = 0.0f;
         pOut[2] = 1.0f;
@@ -1478,12 +1456,12 @@ static f32 SW_vCalculateMishitAngle(int nPlayer) {
     f32 vBack[4], vThrough[4], vDiff[4], vDir[4];
     f32 fAngle, fMax;
 
-    fTopX    = gPlayers[nPlayer].swing.nBackSwingX;
-    fTopY    = gPlayers[nPlayer].swing.nBackSwingY;
-    fImpactX = gPlayers[nPlayer].swing.nFollowThroughX;
-    fImpactY = gPlayers[nPlayer].swing.nFollowThroughY;
-    fCentreX = gPlayers[nPlayer].swing.nCalibrateX;
-    fCentreY = gPlayers[nPlayer].swing.nCalibrateY;
+    fTopX    = gPlayers[nPlayer].swing.backSwingX;
+    fTopY    = gPlayers[nPlayer].swing.backSwingY;
+    fImpactX = gPlayers[nPlayer].swing.followThroughX;
+    fImpactY = gPlayers[nPlayer].swing.followThroughY;
+    fCentreX = gPlayers[nPlayer].swing.iCalibrateX;
+    fCentreY = gPlayers[nPlayer].swing.iCalibrateY;
 
     fTopX    += Misc_RandFuncf(RANDOM_GAME) * 30.0f - 15.0f;
     fImpactX += Misc_RandFuncf(RANDOM_GAME) * 30.0f - 15.0f;
@@ -1544,7 +1522,7 @@ static f32 SW_fPowerAdjustForDraw(int nPlayer, f32 fPower) {
 // ---- the power boost input --------------------------------------------------------------------
 
 // Every backswing frame, for a human with the power boost option on: each press of the boost button
-// (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (nPowerBoost)
+// (INPUT_POWER_BOOST) with the stick more than 93 from centre raises the boost level (iPowerBoost)
 // by one, up to 8, and sends event 0x2D. A running
 // fPowerBoostDieTime (1/12 s once the backswing backs down) counts down; when it runs out the level
 // and the turn angles are cleared and the boost display is reset (UI_Obj_ResetBoostRings).
@@ -1558,17 +1536,18 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     nY   = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     nX   = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
-    fMag = (f32)Math_Sqrt((nX - 128) * (nX - 128) + (nY - 128) * (nY - 128));
+    fMag = (f32)Math_Sqrt((nX - INPUT_STICK_CENTER) * (nX - INPUT_STICK_CENTER) +
+                          (nY - INPUT_STICK_CENTER) * (nY - INPUT_STICK_CENTER));
     if ((uButtons & Input_uiMap(INPUT_POWER_BOOST, 0)) && fMag > 93.0f) {
-        if (gPlayers[nPlayer].swing.nPowerBoost < SWING_MAX_POWER_BOOST) {
-            (gPlayers[nPlayer].swing.nPowerBoost)++;
-            EVENT_Trigger(nPlayer, 0x2D, 0, 0);
+        if (gPlayers[nPlayer].swing.iPowerBoost < SWING_MAX_POWER_BOOST) {
+            (gPlayers[nPlayer].swing.iPowerBoost)++;
+            EVENT_Trigger(nPlayer, kEventID_TappaTappaTappa, 0, 0);
         }
     }
     if (gPlayers[nPlayer].swing.fPowerBoostDieTime > 0.0f) {
         gPlayers[nPlayer].swing.fPowerBoostDieTime -= gSession.fFrameTime;
         if (gPlayers[nPlayer].swing.fPowerBoostDieTime <= 0.0f) {
-            gPlayers[nPlayer].swing.nPowerBoost = 0;
+            gPlayers[nPlayer].swing.iPowerBoost = 0;
             gPlayers[nPlayer].swing.fTargetTurnAngle = 0.0f;
             gPlayers[nPlayer].swing.fCurrentTurnAngle = 0.0f;
             UI_Obj_ResetBoostRings(nPlayer);
@@ -1580,8 +1559,8 @@ static void SW_vCheckForSwingBoost(int nPlayer) {
 // display again (SW_vSetDisplayBoostUI) and resets it (UI_Obj_ResetBoostRings). Called when a shot is set up
 // and when the swing starts.
 void SW_vClearBoosts(int nPlayer) {
-    gPlayers[nPlayer].swing.nPowerBoost = 0;
-    gPlayers[nPlayer].swing.nSpinBoost = 0;
+    gPlayers[nPlayer].swing.iPowerBoost = 0;
+    gPlayers[nPlayer].swing.iSpinBoost = 0;
     gPlayers[nPlayer].swing.fPowerBoostDieTime   = 0.0f;
     SW_vSetDisplayBoostUI(nPlayer, 1);
     UI_Obj_ResetBoostRings(nPlayer);
@@ -1593,7 +1572,7 @@ void SW_vClearBoosts(int nPlayer) {
 static f32 SW_fPowerBoostAdjustment(int nPlayer, f32 fPower) {
     int nLevel;
     int nBoost = PLR_GetStat(&gPlayers[nPlayer], ATTR_POWER_BOOST, ATTR_BASE);
-    nLevel = gPlayers[nPlayer].swing.nPowerBoost;
+    nLevel = gPlayers[nPlayer].swing.iPowerBoost;
     if (nLevel > 0) {
         f32 fScale = TABLE_AT(ROW_BOOST, nBoost);
         f32 fAdd   = fScale * (f32)gBoostSteps[nLevel - 1];
@@ -1628,7 +1607,7 @@ f32 SW_vGetMishitAngle(int nPlayer) {
 }
 
 f32 SW_vGetNonPowerAttributeAffectedShotPower(int nPlayer) {
-    return gPlayers[nPlayer].swing.fNonPowerShotPower;
+    return gPlayers[nPlayer].swing.fNonPowerAttribAffectedShotPower;
 }
 
 // Ends the spin input for this shot (bCanSpin = 0): SW_vUpdateSpinControl takes no more stick.
@@ -1639,8 +1618,8 @@ void SW_vCloseSpinWindow(int nPlayer) {
 
 // Spin input, every frame after impact (SW_vStatePostSwing), for a human with the spin option on.
 // Each press of the spin button (INPUT_SPIN) while the window is open (bCanSpin) sends event 0x2E,
-// raises the amount (nSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
-// (nSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
+// raises the amount (iSpinBoost) by one, up to 20 for full spin, and takes the stick as the direction
+// (iSpinCtrlX/Y) if either axis is outside 96..160. The first press starts the direction at x 128,
 // y 255 (full y deflection), which stays until a press with the stick out of that dead zone.
 static void SW_vUpdateSpinControl(int nPlayer) {
     u32     uButtons;
@@ -1650,19 +1629,20 @@ static void SW_vUpdateSpinControl(int nPlayer) {
     uButtons    = Input_ReadControlPad(gPlayers[nPlayer].Controller);
     if (!(uButtons & Input_uiMap(INPUT_SPIN, 0))) return;
     if (gPlayers[nPlayer].swing.bCanSpin == 0) return;
-    EVENT_Trigger(nPlayer, 0x2E, 0, 0);
+    EVENT_Trigger(nPlayer, kEventID_SpinnaSpinnaSpinna, 0, 0);
     nX = SW_vGetStickX(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
     nY = SW_vGetStickY(nPlayer, SW_vGetStickInfo(nPlayer, gPlayers[nPlayer].Controller));
-    if (gPlayers[nPlayer].swing.nSpinBoost == 0) {
-        gPlayers[nPlayer].swing.nSpinCtrlX = 128;
-        gPlayers[nPlayer].swing.nSpinCtrlY = 255;
+    if (gPlayers[nPlayer].swing.iSpinBoost == 0) {
+        gPlayers[nPlayer].swing.iSpinCtrlX = INPUT_STICK_CENTER;
+        gPlayers[nPlayer].swing.iSpinCtrlY = 255;
     }
-    if (nX < 96 || nX > 160 || nY < 96 || nY > 160) {
-        gPlayers[nPlayer].swing.nSpinCtrlX = nX;
-        gPlayers[nPlayer].swing.nSpinCtrlY = nY;
+    if (nX < SWING_STICK_DEAD_MIN || nX > SWING_STICK_DEAD_MAX || nY < SWING_STICK_DEAD_MIN ||
+        nY > SWING_STICK_DEAD_MAX) {
+        gPlayers[nPlayer].swing.iSpinCtrlX = nX;
+        gPlayers[nPlayer].swing.iSpinCtrlY = nY;
     }
-    if (gPlayers[nPlayer].swing.nSpinBoost < 20) {
-        (gPlayers[nPlayer].swing.nSpinBoost)++;
+    if (gPlayers[nPlayer].swing.iSpinBoost < 20) {
+        (gPlayers[nPlayer].swing.iSpinBoost)++;
     }
 }
 // How much spin the SPIN attribute allows: 0.15 at 0, 0.6 at 100, 1.0 at 110.
@@ -1671,26 +1651,26 @@ f32 SW_GetSpinScale(s8 nSpin) {
 }
 
 // Turns the spin input into the shot's spin: each stick axis (-1..1 from centre) times the amount
-// asked for (nSpinBoost / 20) times the SPIN scale (SW_GetSpinScale: 0.15 at 0, 0.6 at 100, 1.0 at
+// asked for (iSpinBoost / 20) times the SPIN scale (SW_GetSpinScale: 0.15 at 0, 0.6 at 100, 1.0 at
 // 110) gives fSideSpin (x) and fForwardSpin (y, sign flipped). No input gives no spin; a replay
 // keeps the recorded spin.
 static void SW_vCalculateSpinFactor(int nPlayer) {
-    SwingData* pSw = &gPlayers[nPlayer].swing;
+    SW_sSwingData* pSw = &gPlayers[nPlayer].swing;
     f32        fInv = 1.0f / 128.0f;
     s8         nSpin;
     f32        fScale;
     if (gSession.bReplay) return;
-    if (pSw->nSpinBoost == 0) {
+    if (pSw->iSpinBoost == 0) {
         pSw->fForwardSpin = 0.0f;
         pSw->fSideSpin = 0.0f;
         return;
     }
     nSpin       = PLR_GetStat(&gPlayers[nPlayer], ATTR_SPIN, ATTR_TOTAL);
     {
-        f32 fX = (f32)(pSw->nSpinCtrlX - 128) * fInv;
-        f32 fY = (f32)(pSw->nSpinCtrlY - 128) * fInv;
-        pSw->fSideSpin = fX * (f32)pSw->nSpinBoost / 20.0f;
-        pSw->fForwardSpin = fY * (f32)pSw->nSpinBoost / 20.0f;
+        f32 fX = (f32)(pSw->iSpinCtrlX - INPUT_STICK_CENTER) * fInv;
+        f32 fY = (f32)(pSw->iSpinCtrlY - INPUT_STICK_CENTER) * fInv;
+        pSw->fSideSpin = fX * (f32)pSw->iSpinBoost / 20.0f;
+        pSw->fForwardSpin = fY * (f32)pSw->iSpinBoost / 20.0f;
     }
     fScale = SW_GetSpinScale(nSpin);
     pSw->fSideSpin *= fScale;
@@ -1786,7 +1766,7 @@ static void SW_vAdjustMishitFromAttribute(int nPlayer) {
     }
 }
 
-// Rumbles the pad for a miss: nVibrateCount = |fMishitAngle| times a rate from the shot's attribute
+// Rumbles the pad for a miss: iVibrateCount = |fMishitAngle| times a rate from the shot's attribute
 // (135 frames per radian at 0, 35 at 100, 30 at 110; PUTTING on a putt, APPROACH on a chip or
 // pitch, RECOVERY for a flop or an unused kind, BALL STRIKING otherwise), at most 30; any at all
 // starts the buzz and the wave (0xFF) and sets bVibrating. Called from the downswing
@@ -1813,11 +1793,11 @@ static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
         break;
     }
     fScale = TABLE_AT(ROW_RUMBLE, nAttr);
-    gPlayers[nPlayer].swing.nVibrateCount = (int)(fScale * fabs(gPlayers[nPlayer].swing.fMishitAngle));
-    if (gPlayers[nPlayer].swing.nVibrateCount > 30) {
-        gPlayers[nPlayer].swing.nVibrateCount = 30;
+    gPlayers[nPlayer].swing.iVibrateCount = (int)(fScale * fabs(gPlayers[nPlayer].swing.fMishitAngle));
+    if (gPlayers[nPlayer].swing.iVibrateCount > 30) {
+        gPlayers[nPlayer].swing.iVibrateCount = 30;
     }
-    if (gPlayers[nPlayer].swing.nVibrateCount > 0) {
+    if (gPlayers[nPlayer].swing.iVibrateCount > 0) {
         gPlayers[nPlayer].swing.bVibrating = 1;
         Input_vVibrateBuzz(nPad, 1);
         Input_vVibrateWave(nPad, 0xFF);
@@ -1825,11 +1805,11 @@ static void SW_vAdjustVibrationFromAttribute(int nPlayer) {
 }
 
 int SW_fGetBoostMagnitude(int nPlayer) {
-    return gPlayers[nPlayer].swing.nPowerBoost;
+    return gPlayers[nPlayer].swing.iPowerBoost;
 }
 
 int SW_fGetSpinMagnitude(int nPlayer) {
-    return gPlayers[nPlayer].swing.nSpinBoost;
+    return gPlayers[nPlayer].swing.iSpinBoost;
 }
 
 // The time a tag of the character's clip comes, by its id.

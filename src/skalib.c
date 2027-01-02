@@ -43,7 +43,7 @@ u32 gCurLibSlot = ANIM_SLOT_FEMALE;
 
 f32            gSlot0BankShare;
 u32            gAnimLibClearedInMenus;
-char (*gLastReactionClips)[2][SKAEMOTION_NUM][6][16];
+char (*gLastReactionClips)[2][SKAEMOTION_NUM][CLUBCLASS_NUM][16];
 u32            gLentBankAramSizes[2];
 u32            gLentBankAram[2];
 s16*           gBuildClubNode;
@@ -258,7 +258,7 @@ static int AnimLib_WalkPair(AnimLib* pA, AnimLib* pB, AnimLibWalkFn pfn, void* p
             if (pStyleA == NULL && pStyleB == NULL) continue;
             nRet = pfn(pA, pB, NULL, NULL, pCtx, 2, nStyle);
             if (nRet > 0) return nRet;
-            for (nClub = 0; nClub < 6; nClub++) {
+            for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 gWalkClub = nClub;
                 gWalkKey = -1;
                 pClubA = fn_80021F50_Read(pA, pStyleA, nClub);
@@ -854,7 +854,7 @@ static int AnimLib_BuildCb(AnimLib* pA, AnimLib* pB, AnimLeaf* pLeafA, AnimLeaf*
     case 2:
         gBuildGroupNode[1 + nIndex] = pLib->nTreeSize;
         SKA_ALLOC(pLib, gBuildStyleNode, 0xC);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             gBuildStyleNode[i] = -1;
         }
         break;
@@ -1762,7 +1762,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
         *ppUsed = NULL;
     }
     if (nGroup >= 0 && nGroup < 21 && nStyle >= 0 && nStyle < SKAEMOTION_NUM &&
-        nClub >= 0 && nClub < 6 && nKey >= 0 && nKey < 11) {
+        nClub >= 0 && nClub < CLUBCLASS_NUM && nKey >= 0 && nKey < 11) {
         *pCount = 1;
         nOff = pLib->groups[nGroup];
         if (nOff < 0) {
@@ -1993,7 +1993,7 @@ static void AnimLib_SwapTree(AnimLib* pLib, u8* pSrc, u8* pDst) {
             if (nOff <= 0) continue;
             pStyle = (s16*)(pDst + nOff);
             AnimLib_SwapStyleNode(pSrc + nOff, pStyle);
-            for (nClub = 0; nClub < 6; nClub++) {
+            for (nClub = 0; nClub < CLUBCLASS_NUM; nClub++) {
                 nOff = pStyle[nClub];
                 if (nOff <= 0) continue;
                 pClub = (s16*)(pDst + nOff);

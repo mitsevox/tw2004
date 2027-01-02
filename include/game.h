@@ -150,8 +150,8 @@ void STATEMAIN_Update(void);
 void STATEMAIN_CloseONCE(void);
 void STATEMAIN_Set(s8 nState);          // MAINSTATE_*
 
-u8   SW_vUpdateSwing(int nPlayer);          // the per-frame swing poll: the ball was struck
-void SW_vInitSwing(int nPlayer);          // reset the player's swing
+u8   SW_vUpdateSwing(int PlayerID);         // a frame of the swing; 1 when the ball is struck
+void SW_vInitSwing(int PlayerID);         // reset the player's swing
 f32  SW_vGetShotPower(int nPlayer);          // the swing's shot power
 void STATEFUNC_SimulateInit(int nPlayer);
 void STATEFUNC_SimulateUpdate(int nPlayer);

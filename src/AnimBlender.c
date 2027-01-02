@@ -316,7 +316,7 @@ void SKABlender_SetBlender(TSKABlendData* pNode, SKABlendFn pfnBlend, f32 fWeigh
 
 // Poses the blender pNode, and everything under it, at fTime on its player's clock. Children that have
 // ended are given back on the way, if they may be and another is playing.
-void SKABlender_Update(Character* pChar, TSKABlendData* pNode, CharModel* pModel, f32 fTime) {
+void SKABlender_Update(Character* pChar, TSKABlendData* pNode, TSkeleton* pModel, f32 fTime) {
     int nChannel;
     s32 i;
     TSKABlendData* pChild0;
@@ -511,7 +511,7 @@ static f32 SKABlender_CalcBlendWeight(TSKABlendData* pChild0, TSKABlendData* pCh
 
 // The blend function every tree uses: poses a blender from its children's poses, going evenly from one to
 // the other while both play or in the gap between them. While only one plays its pose is copied.
-void SKABlender_BlendLinear(TSKABlendData* pNode, CharModel* pModel, f32 fTime) {
+void SKABlender_BlendLinear(TSKABlendData* pNode, TSkeleton* pModel, f32 fTime) {
     int channel;
     u8 bBetween;
     f32 fWeight;

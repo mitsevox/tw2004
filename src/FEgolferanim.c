@@ -1087,12 +1087,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_WEDGE);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == 6) {
+        if (i == CLUBCLASS_NUM) {
             i = 0;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1112,12 +1112,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == 6) {
+        if (i == CLUBCLASS_NUM) {
             i = 0;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1158,12 +1158,12 @@ static void FE_SetupCharState(void) {
         Character_SelectClub(gpCrAPState->pShown->pChar, CLUBCLASS_IRON_3);
         pClip = Char_SetClip(gpCrAPState->pShown->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
         Character_PlayClip(gpCrAPState->pShown->pChar, pClip, 1, 0.0f);
-        for (i = 0; i < 6; i++) {
+        for (i = 0; i < CLUBCLASS_NUM; i++) {
             if (pClip->uClubBoneId == gClubBoneIds[i]) {
                 break;
             }
         }
-        if (i == 6) {
+        if (i == CLUBCLASS_NUM) {
             i = 0;
         }
         Character_SelectClub(gpCrAPState->pShown->pChar, i);
@@ -1178,37 +1178,37 @@ static void FE_SetupCharState(void) {
 }
 
 // The shown golfer's pre-bones callback (pfnPreBones, set by FE_vUpdateGolferAll), with bPinnedToSpot
-// set: pins him to his spot by zeroing the waist bone's (bone 1) x, z and w, and moves the club bone
-// (when the character's bit 0x4000 is set) and the ball bone (0x54, when he holds the ball:
-// Character_IsHoldingBall) with it, keeping their offsets from the waist.
+// set: pins him to his spot by zeroing the root bone's x, z and w, and moves the club bone
+// (with CHARACTER_CLUB_ON_ROOT) and the ball bone (when he holds the ball: Character_IsHoldingBall)
+// with it, keeping their offsets from it.
 static void FE_CharPositionOverwrite(void) {
     f32 vClubPos[4];
     f32 vBallPos[4];
-    CharModel* pModel;
-    Bone* pWaistBone;
-    Bone* pClubBone;
-    Bone* pBallBone;
+    TSkeleton* pModel;
+    TBone* pWaistBone;
+    TBone* pClubBone;
+    TBone* pBallBone;
     u8 bBallExists;
 
     pModel = gpCrAPState->pShown->pChar->pModel;
-    pWaistBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, 1)];
-    pClubBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_IGDRIVER)];
-    CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1);  // the bone found is not used
+    pWaistBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_ROOT)];
+    pClubBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_IGDRIVER)];
+    SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1);  // the bone found is not used
     bBallExists = Character_IsHoldingBall(gpCrAPState->pShown->pChar);
     if (gpCrAPState->bPinnedToSpot == 0) {
         return;
     }
     if (bBallExists) {
-        pBallBone = &pModel->pBones[CharModel_GetBoneIndex(pModel, SKEL_BONE_GBALL1)];
+        pBallBone = &pModel->pBones[SKEL_GetBoneIDIndex(pModel, SKEL_BONE_GBALL1)];
     }
-    if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         FE_Vec4Sub(pClubBone->vLocalPos, pWaistBone->vLocalPos, vClubPos);
     }
     if (bBallExists) {
         FE_Vec4Sub(pBallBone->vLocalPos, pWaistBone->vLocalPos, vBallPos);
     }
     // Each value minus itself: zero.
-    if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         pClubBone->vLocalPos[0] -= pClubBone->vLocalPos[0];
         pClubBone->vLocalPos[2] -= pClubBone->vLocalPos[2];
         pClubBone->vLocalPos[3] -= pClubBone->vLocalPos[3];
@@ -1221,7 +1221,7 @@ static void FE_CharPositionOverwrite(void) {
     pWaistBone->vLocalPos[0] -= pWaistBone->vLocalPos[0];
     pWaistBone->vLocalPos[2] -= pWaistBone->vLocalPos[2];
     pWaistBone->vLocalPos[3] -= pWaistBone->vLocalPos[3];
-    if (gpCrAPState->pShown->pChar->uCharFlags & 0x4000) {
+    if (gpCrAPState->pShown->pChar->uCharFlags & CHARACTER_CLUB_ON_ROOT) {
         pClubBone->vLocalPos[0] += vClubPos[0];
         pClubBone->vLocalPos[2] += vClubPos[2];
         pClubBone->vLocalPos[3] += vClubPos[3];
