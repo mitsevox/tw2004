@@ -1404,7 +1404,7 @@ typedef struct PostFxFade {
 } PostFxFade;
 LAYOUT_ASSERT(PostFxFade, 0x14);
 
-// The last field's picture drawn over the view, for motion blur.
+// The last frame's picture drawn over the view, for motion blur.
 typedef struct PostFxBlur {
     u8   bOn;                   // 0x00
     u8   unk1[3];
@@ -1418,7 +1418,7 @@ typedef struct PostFxFocus {
     u8   bOn;                   // 0x00
     u8   bBlur;                 // 0x01  draw over a small copy of the screen; no caller sets it
     u8   unk2[2];
-    f32  vColor[4];             // 0x04  the alpha is the one at the farthest corner
+    f32  vColor[4];             // 0x04  the alpha is the one at the screen's farthest corner
     f32  fX;                    // 0x14  } the clear point, as fractions of the view
     f32  fY;                    // 0x18  }
 } PostFxFocus;
@@ -1428,24 +1428,24 @@ extern f32 gPostFxDimming[4];           // per view: the share of the tuning's d
 extern PostFxFocus gPostFxFocus[4];
 extern PostFxBlur gPostFxBlur[4];
 extern PostFxFade gPostFxFade[4];
-extern void* gpPostFxScreenCopy;        // a 256 x 224 screen copy, only while a round runs
+extern void* gpPostFxScreenCopy;        // a 256 x 224 screen copy, only while a hole is played
 
 void PostFx_Init(void);
 void PostFx_Reset(void);
 void PostFx_DeInit(void);
-void PostFx_SetFadeAllViews(u8 on, f32* color);
+void PostFx_SetFadeAllViews(u8 bOn, f32* pColor);
 void PostFx_SetFade(u8 on, int viewController, f32* color);
 void PostFx_SetBlur(u8 on, int viewController, f32 shake, f32 blur);
 void PostFx_SetFocus(u8 on, f32* color, u8 blur, int viewController, f32 x, f32 y);
-void PostFx_GetFadeColor(int viewController, f32* pOut);
+void PostFx_GetFadeColor(int nView, f32* pOut);
 void PostFx_DrawSplitScreenLine(void);
 void PostFx_DrawPostFx(void);
 void PostFx_AddTintToFullScreenNow(f32* color);
 void PostFx_SetUpViewsForBlurring(void);
 void PostFx_RestoreViewsForBlurring(void);
-void PostFx_CopyScreen(void);
+void PostFx_CopyScreenToBuffer(void);
 void PostFx_SetScreenDimmingPercentage(int viewController, f32 fPercent);
-void PostFx_DrawScreenDimming(int viewController);
+void PostFx_DrawScreenDimming(int nView);
 
 // ---- the file streamer (UStream.c) -----------------------------------------------------------
 
