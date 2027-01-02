@@ -987,7 +987,7 @@ void SW_vUIRender2D(int nPlayer) {
     if ((gPlayers[nPlayer].swing.nPowerBoost > 0 || gPlayers[nPlayer].swing.nSpinBoost > 0) &&
         gPlayers[nPlayer].type != SHOT_TYPE_PUTT_e && gPlayers[nPlayer].swing.bDrawBoostUI != 0 &&
         gSession.bReplay == 0 &&
-        gSession.nPaused == 0 && !GolfCamera_bIs3ScreenCamOn()) {
+        gSession.nPaused == 0 && !(u8)GolfCamera_bIs3ScreenCamOn()) {
         UI_Obj_RenderBoostUI(gPlayers[nPlayer].viewControllerID[0]);
     }
 }

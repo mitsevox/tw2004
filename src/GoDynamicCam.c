@@ -1098,8 +1098,8 @@ static void DynamicCam_GetLocation(CameraTracking_e tracking, int ePlayerID, f32
         DynamicCam_GetSmoothBallLocation(settings, link, ePlayerID, position, 0);
         break;
     case CAMPOINT_GOLFER_FEET:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x39, rightFootPos);
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x47, leftFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_RANKL, rightFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_LANKL, leftFootPos);
         LLMath_Add3(rightFootPos, leftFootPos, footCenterPos);
         Vec3_Scale(0.5f, footCenterPos, footCenterPos);
         vec4flt_Copy3(footCenterPos, position);
@@ -1826,8 +1826,8 @@ static void DynamicCam_AddHeightOffset(f32* position, CameraScriptSettings_t* se
     }
     switch (link->nHeightRef) {
     case CAMHEIGHT_GOLFER_FEET:
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x39, rightFootPos);
-        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, 0x47, leftFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_RANKL, rightFootPos);
+        Character_GetBonePos(gPlayers[ePlayerID].pCharacterAnim, SKEL_BONE_LANKL, leftFootPos);
         LLMath_Add3(rightFootPos, leftFootPos, footCenterPos);
         Vec3_Scale(0.5f, footCenterPos, footCenterPos);
         position[1] = footCenterPos[1];

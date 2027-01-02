@@ -337,8 +337,8 @@ void  DynChain_Update(CharModel* pModel, DynChain* pChain, f32 fDelta);
 
 // The bone names, by bone id (the first is empty, and a NULL follows the last);
 // SKEL_GenerateBoneLookupTable finds the model's bones by them. The ids the golfer code uses: 0x15
-// rwrst (the right wrist), 0x36 rhip, 0x38 rknee, 0x39 rankl, 0x3A rtoe, 0x44-0x48 the left leg's
-// (lhip, lthitwst, lknee, lankl, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
+// rwrst (the right wrist), 0x36 rhip, 0x38 rknee, SKEL_BONE_RANKL, 0x3A rtoe, 0x44-0x48 the left leg's
+// (lhip, lthitwst, lknee, SKEL_BONE_LANKL, ltoe), SKEL_BONE_IGDRIVER, 0x53 clubhead,
 // SKEL_BONE_GBALL1. The model loader (SKEL_LoadFromMem) copies the first 8 bytes of SKEL_BONE_GBALL1's
 // name into each bone it adds as the bone's uId.
 extern char* gSkelBoneNames[SKEL_NUM_BONE_IDS + 1];
@@ -347,6 +347,8 @@ typedef enum SkelBoneId {
     SKEL_BONE_TAIL1 = 0xB,        // "tail1": a ponytail's first bone
     SKEL_BONE_RBICTWST = 0x12,    // "rbictwst": the right upper arm
     SKEL_BONE_LBICTWST = 0x25,    // "lbictwst": the left one
+    SKEL_BONE_RANKL = 0x39,       // "rankl": the right ankle
+    SKEL_BONE_LANKL = 0x47,       // "lankl": the left one
     SKEL_BONE_IGDRIVER = 0x52,    // "IGdriver": the club bone, gripped; a club skin's bones start at it
     SKEL_BONE_GBALL1 = 0x54,      // "GBall1": the ball in the golfer's hand
     SKEL_BONE_RBOOB = 0x57,       // "rboob"
@@ -592,7 +594,9 @@ LAYOUT_ASSERT(TSwingProfile, 0x1F0);
 typedef enum SKATagT {
     SKATAG_SWING_START = 0,     // the backswing starts
     SKATAG_SWING_TOP = 1,       // the top of the backswing
-    SKATAG_BALL_HIT = 2         // the club meets the ball
+    SKATAG_BALL_HIT = 2,        // the club meets the ball
+    SKATAG_SHAKE_FIRST = 5,     // } the moments the camera shakes at (CameraController_Idle): ten tags, each
+    SKATAG_SHAKE_LAST = 14      // } shaking it once
 } SKATagT;
 
 // One of a clip's tags: a moment something happens at.
@@ -913,8 +917,8 @@ typedef struct Character {
                                 //         are picked with
     f32   aTestPoints[5][4];    // 0x16E4  test points (Character_UpdateTestPoints): 0 the right
                                 //         toe, 1 the left toe, 2 the right ankle, 3 the left ankle
-                                //         (bones 0x3A, 0x48, 0x39, 0x47, swapped for a
-                                //         left-hander), 4 the club point;
+                                //         (bones 0x3A, 0x48, SKEL_BONE_RANKL, SKEL_BONE_LANKL,
+                                //         swapped for a left-hander), 4 the club point;
                                 //         Character_PlaceFeetOnGround sets their heights, the
                                 //         skeleton code moves them in x and z
     f32   aGroundNormal[4][4];  // 0x1734  } the ground under points 0-3 (Character_UpdateFeetTerrainInfo)
@@ -1122,7 +1126,7 @@ void       SKEL_BlendPoses(int nBone, int nCount, TSkeletonState* pA, TSkeletonS
 void       SKEL_InitHalfJoints(CharModel* pModel, TSkeletonState* pPose);
 void       vec4flt_Zero(f32* pVec);
 void       BitArray_CopyArray(u32* pSrc, u32* pDst, u32 nBits);
-int   Character_IsTagSet(Character* pChar, u64 tag);    // the character's animation has this tag
+int   Character_IsTagValid(Character* pChar, u64 tag);  // the character's animation has this tag
 // char_state.c: the golfer's animation states.
 void  CharacterState_SetSKAState(Character* pCharacter, CharacterAnimStateE animState);
 CharacterAnimStateE CharacterState_GetCurrentSKAState(Character* pCharacter);
@@ -1364,8 +1368,8 @@ void      ClipBank_Restore(int nSlot);
 
 // Swing.c
 f32   Character_GetTagTime(Character* pChar, u64 tag);    // the time of a tag of its animation
-int   fn_80062B98(Character* pChar, u64 tag);
-int   fn_80062BB0(Character* pChar, u64 tag);   // the tag is set and its time has come
+int   Character_ResetTag(Character* pChar, u64 tag);
+int   Character_CheckTag(Character* pChar, u64 tag); // the tag is set and its time has come
 int   fn_80062C10(Character* pChar);    // uFlags & 4
 int   fn_80062C1C(Character* pChar);    // uFlags & 1
 f32   fn_80062C28(Character* pChar);    // how far the animation still has to run

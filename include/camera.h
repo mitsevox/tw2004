@@ -84,14 +84,32 @@ typedef enum CameraShotState_e {
 // A camera event (CameraController_PostEvent; the script's nRequestedEvent; the event a sequence's
 // shot choice answers, CameraEventTrigger_t.nEvent).
 typedef enum CameraEvent_e {
+    CAMEVENT_FLIGHT_START = 0,  // the ball-flight camera or a predicted GameBreaker starts
+    CAMEVENT_TOP_OF_ARC = 1,    // the ball is at the top of its flight
+    CAMEVENT_BALL_LOW = 2,      // the ball comes down below the tuning's fBallLowEventHeight before it
+                                // has hit anything (CameraController_CheckForEvents); the shot set-up
+                                // camera asks its own sequence for this number too
+    CAMEVENT_FIRST_BOUNCE = 3,  // the ball's first bounce
+    CAMEVENT_POST_SHOT = 5,     // the post-shot camera starts (GolfCamera_InitPostShotCamera)
+    CAMEVENT_OUT_OF_BOUNDS = 6, // out of bounds or a drop; CameraController_PostEvent never takes it
+    CAMEVENT_COLLISION = 7,     // the ball hits the ground, an object, a tree or the flagstick
+    CAMEVENT_IN_HOLE = 8,       // the ball is in the cup
     CAMEVENT_ANY = 9,           // a choice for it answers every event but CAMEVENT_PRESHOT_TIMED
                                 // (DynamicCam_ChooseScriptInSequence)
+    CAMEVENT_WATER = 10,        // a CAMEVENT_COLLISION with the ball in water
+    CAMEVENT_PREDICTED_IN_HOLE = 11,    // the look-ahead ball (Player.estimatedBall) ends in the cup
+    CAMEVENT_GAMEBREAKER_HIT = 12,      // a shot of the GameBreaker's own, after a fade to gray; nothing
+                                        // posts it
     CAMEVENT_TIMED_FIRST = 13,  // } the events a choice's time trigger may ask for
     CAMEVENT_TIMED_LAST = 22,   // } (CameraEventTrigger_t.nTimeTrigger); the pre-shot camera starts
                                 //   with the first (GolfCamera_InitPreShotCamera)
     CAMEVENT_PRESHOT_TIMED = 23, // posted in the pre-shot when its sequence has a shot for it
                                  // (GolfCamera_IsThereACameraGoingToBeTimeTriggered)
-    CAMEVENT_NONE = 25          // none: no time trigger (CameraScript_InterpToNewScript)
+    CAMEVENT_FLIGHT_SHARE = 24, // a choice the ball-flight camera takes by how far the ball has flown
+                                // (CameraEventTrigger_t.fFlightShare)
+    CAMEVENT_NONE = 25,         // none: no time trigger (CameraScript_InterpToNewScript)
+    CAMEVENT_LATER_BOUNCE = 30,     // } posted for a bounce after the first (nothing fires that event)
+    CAMEVENT_LAST_SPIN_BOUNCE = 31  // } and for the last bounce spin can act on; no code tests for them
 } CameraEvent_e;
 
 // A point a shot places its camera by (CamShot.nFromPoint, nToPoint; DynamicCam_GetLocation) or looks
@@ -101,7 +119,7 @@ typedef enum CameraTracking_e {
     CAMPOINT_BALL = 0,          // the ball (DynamicCam_GetSmoothBallLocation; the look-at trails it in
                                 // flight, CameraScript_LagBallFlight)
     CAMPOINT_BALL_SPOT = 1,     // where the ball lies for the shot (Player.Pos)
-    CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (bones 0x39 and 0x47)
+    CAMPOINT_GOLFER_FEET = 2,   // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
     CAMPOINT_GOLFER_FEET_LAGGED = 3,    // look-at only: the same, trailed (CameraScript_LagTargetPoint)
     CAMPOINT_GOLFER_WAIST = 4,  // the golfer's waist (bone 1)
     CAMPOINT_GOLFER_WAIST_LAGGED = 5,   // look-at only: the same, trailed
@@ -165,7 +183,7 @@ typedef enum CamShotTimeMode {
 typedef enum CameraHeightTracking_e {
     CAMHEIGHT_NONE = 0,         // the camera keeps the height its tracking gave it (fHeightOffset is not
                                 // added)
-    CAMHEIGHT_GOLFER_FEET = 1,  // between the golfer's feet (bones 0x39 and 0x47)
+    CAMHEIGHT_GOLFER_FEET = 1,  // between the golfer's feet (SKEL_BONE_RANKL, SKEL_BONE_LANKL)
     CAMHEIGHT_GOLFER_WAIST = 2, // the golfer's waist (bone 1)
     CAMHEIGHT_GOLFER_HEAD = 3,  // the golfer's head (bone 10)
     CAMHEIGHT_ORIG_HEIGHT = 4,  // the camera's height before its tracking moved it this frame
@@ -186,8 +204,8 @@ typedef struct CamShot {
     struct CamShot* pNext;      // 0x40  the shot that follows
     struct CamShot* pPrev;      // 0x44  the shot before it: the first point of the spline through
                                 //       the shots around it (the fly-by routes chain it; the golf
-                                //       cameras set it to the shot they started from, and camera 13
-                                //       goes back to View.customShot's)
+                                //       cameras set it to the shot they started from, and the swing
+                                //       replay goes back to View.customShot's)
     f32  fInterpTime;           // 0x48  how long the move into the shot takes (a fly-by shot's: the
                                 //       flight on to the next one); the field of view goes from
                                 //       fFovStart to fFovEnd over it
@@ -465,12 +483,12 @@ typedef struct CameraSequence_t {
 } CameraSequence_t;
 LAYOUT_ASSERT(CameraSequence_t, 0x50);
 
-// The colour fade over a view (CameraScriptSettings_t.nFade), run by CamScript_Fade.
+// The color fade over a view (CameraScriptSettings_t.nFade), run by CamScript_Fade.
 typedef enum CameraFadeType_e {
     CAMFADE_NONE     = 0,
-    CAMFADE_OUT      = 1,       // the colour's alpha rising from 0 (CameraController_FadeOut)
+    CAMFADE_OUT      = 1,       // the color's alpha rising from 0 (CameraController_FadeOut)
     CAMFADE_IN       = 2,       // falling to 0 (CameraController_FadeIn)
-    CAMFADE_HOLD     = 3,       // the colour held until another fade starts
+    CAMFADE_HOLD     = 3,       // the color held until another fade starts
                                 // (CameraController_HoldFadeColor)
     CAMFADE_OUT_DONE = 4,       // } a fade out or in just ended; CamScript_Fade's next step
     CAMFADE_IN_DONE  = 5        // } ends the fade (CAMFADE_NONE)
@@ -480,12 +498,13 @@ typedef enum CameraFadeType_e {
 // it, and the move it makes between them. The camera script functions (gocamscripts.c) and the
 // dynamic camera's (GoDynamicCam.c) take it; every caller passes &pView->script.
 typedef struct CameraScriptSettings_t {
-    f32  vCamPos[4];            // 0x00  the current shot's camera position (camera 4 keeps the
+    f32  vCamPos[4];            // 0x00  the current shot's camera position (the green camera keeps the
                                 //       ball here)
-    f32  vNextCamPos[4];        // 0x10  the next shot's, blended to (camera 4 keeps the pin here)
+    f32  vNextCamPos[4];        // 0x10  the next shot's, blended to (the green camera keeps the pin
+                                //       here)
     f32  aLookAt[8];            // 0x20  where the camera looks: [0..3] for the current shot,
                                 //       [4..7] for the next (CamScript_GetLookAtPoint)
-    f32  vFadeColor[4];         // 0x40  the screen fade's colour, its alpha [3] the most it reaches
+    f32  vFadeColor[4];         // 0x40  the screen fade's color, its alpha [3] the most it reaches
     f32  vLandingEstimate[4];   // 0x50  the ball-flight camera: where the shot should land (the aim, at
                                 //       the club's full distance)
     f32  vCamMove[4];           // 0x60  CamScript_RunScript: how far the camera moved this frame (0 when
@@ -527,8 +546,9 @@ typedef struct CameraScriptSettings_t {
                                 //       (GolfCamera_ProcessBallFlightCamera)
     s32  nInterpType;           // 0xBC  how the script blends into the next shot (its
                                 //       nInterpType; CameraController_StartScriptOfKind)
-    s32  nFade;                 // 0xC0  the colour fade to vFadeColor over the view (CameraFadeType_e)
-    s32  nRequestedEvent;       // 0xC4  the camera event asked for (CameraController_StartScriptOfKind)
+    s32  nFade;                 // 0xC0  the color fade to vFadeColor over the view (CameraFadeType_e)
+    s32  nRequestedEvent;       // 0xC4  the camera event asked for (CameraEvent_e;
+                                //       CameraController_PostEvent)
     s32  nHandledEvent;         // 0xC8  the last nRequestedEvent acted on; a new request differs from it
     u8   bBlendPending;         // 0xCC  a blend into a new shot started and has not stepped a frame yet
     u8   bUnreadBallCut;        // 0xCD  set for a cut (interp type 5) to a shot looking at the ball;
@@ -581,19 +601,65 @@ LAYOUT_ASSERT(CameraScriptSettings_t, 0x118);
 // A camera controller's camera mode (View.nCurCamera, set by CameraController_SetCameraMode): one
 // of the golf cameras of GoGolfCam.c, numbered as CameraController_Idle switches on them.
 typedef enum CameraMode_t {
+    CAMMODE_SHOT_SETUP        = 0,      // a CPU golfer sets up his shot; also where the aiming cameras go
+                                        // back to when the swing has not begun
+    CAMMODE_ZOOM_TO_AIM       = 1,      // flies out to look at the aim point
     CAMMODE_GREEN_ZOOM_TO_AIM = 2,      // the zoom-to-aim camera on the green
+    CAMMODE_ELEVATOR          = 3,      // rises to look at the aim point from above
     CAMMODE_GREEN             = 4,      // the green camera: what it sees is scaled by View.vViewScale
+    CAMMODE_GREEN_ROLL        = 5,      // the putt preview: follows the ghost ball to the pin
+    CAMMODE_REVERSE_PUTT      = 6,      // the reverse putt view
+    CAMMODE_KNEE              = 7,      // low behind the ball, to read the green
+    CAMMODE_PLACE_BALL        = 8,      // placing the ball after a drop
+    CAMMODE_SPEED_GOLF_RUN    = 9,      // speed golf's run to the ball, in first person
+    CAMMODE_FLY_BY            = 10,     // the hole fly-by
+    CAMMODE_PRE_SHOT          = 11,     // the golfer's pre-shot animation
+    CAMMODE_SWING             = 12,
+    CAMMODE_REPLAY_SWING      = 13,     // the slow-motion replays of the swing before the ball flies
+    CAMMODE_BALL_FLIGHT       = 14,
+    CAMMODE_POST_SHOT         = 15,     // the ball has come to rest
+    CAMMODE_IN_HOLE           = 16,     // the ball is in the hole
+    CAMMODE_SCORE_CARD        = 17,     // the hole or the game is over
+    CAMMODE_TUTORIAL_WAIT     = 18,     // after a lesson
+    CAMMODE_STEEP_SLOPE       = 19,     // the elevator camera's stand-in when a slope hides the target
+    CAMMODE_3SCREEN           = 20,     // the swing in comic-book panels (GoComicCam.c)
+    CAMMODE_HEART_BEAT        = 21,     // the swing in super slow motion, a cut on each heartbeat
+    CAMMODE_SHUTTER           = 22,     // the swing with two cuts, each under a closing shutter
     CAMMODE_FRONT_END         = 23,     // the menu screens' camera
+    CAMMODE_GOLFER_BONE       = 24,     // close on one of the golfer's bones; nothing switches to it
     CAMMODE_STILL             = 25      // no camera of its own: the view stays put but for a shake; its fade
                                         // still runs
 } CameraMode_t;
+
+// The special swing camera a shot gets when it is hit (View.nSpecialSwingType, set by
+// GolfCamera_ChooseSpecialSwing). A player's shots take kinds 1 to 11 in turn; nothing picks 13 to 16.
+typedef enum CameraSpecialSwings_t {
+    SPECIALSWING_NONE = 0,
+    SPECIALSWING_MATRIX = 1,            // at the hit time stops and the camera goes round the golfer
+    SPECIALSWING_3_SWINGS = 2,          // the swing again three times at half speed, the last
+                                        // time from the angle it was hit at
+    SPECIALSWING_SHUTTER = 3,           // CAMMODE_SHUTTER
+    SPECIALSWING_3SCREEN = 4,           // CAMMODE_3SCREEN, three panels side by side
+    SPECIALSWING_2_SWINGS = 5,          // the swing again twice, slower the second time
+    SPECIALSWING_MATRIX_REVERSE = 6,    // the matrix camera, starting on the golfer's far side
+    SPECIALSWING_HEART_BEAT = 7,        // CAMMODE_HEART_BEAT
+    SPECIALSWING_3_SWINGS_SLOW_LAST = 8,    // as SPECIALSWING_3_SWINGS, slower the last time
+    SPECIALSWING_9SCREEN = 9,           // CAMMODE_3SCREEN with a 3x3 grid of panels
+    SPECIALSWING_MATRIX_LONG = 10,      // the matrix camera, taking twice as long
+    SPECIALSWING_SUPER_SWING = 11,      // as SPECIALSWING_3_SWINGS, faster the last time
+    SPECIALSWING_TURN_END = 12,         // past the last kind taken in turn: back to SPECIALSWING_MATRIX
+    SPECIALSWING_SUPER_ZOOM = 13,       // at the hit time stops and the camera zooms in on the golfer
+    SPECIALSWING_SUPER_ZOOM_REVERSE = 14,   // the same from the golfer's far side
+    SPECIALSWING_SLOW_BACKSWING = 15,   // one replay: the backswing slow, the downswing fast
+    SPECIALSWING_SLOW_DOWNSWING = 16    // one replay: the backswing fast, the downswing slow
+} CameraSpecialSwings_t;
 
 // A view's camera controller (CameraController_SetCameraMode): the camera mode, its shots and
 // script. It sits at +4 in a ViewController_t.
 typedef struct View {
     f32      vOrigin[4];        // 0x000  the camera's position (CameraController_GetCameraOrigin)
     f32      vLookPoint[4];     // 0x010  where it looks (CameraController_GetCameraLookPoint; the
-                                //        pin, for camera 5); while a script shot aims by angles
+                                //        pin, for the putt preview); while a script shot aims by angles
                                 //        (CameraController_IsFlybyDone false), the yaw, pitch and
                                 //        roll instead
     f32      vSide[4];          // 0x020  the camera's side vector
@@ -602,8 +668,9 @@ typedef struct View {
     f32      vGreenStartLook[4]; // 0x040  } started, which it blends from
     f32      vViewScale[3];     // 0x050  } the green camera: how much what it sees is scaled, and the
     f32      vViewOffset[3];    // 0x05C  } point of its view that stays put, negated
-    f32      fFade;             // 0x068  how far the view has faded (the ball-in-flight state waits for 0.5)
-    u8       bFade;             // 0x06C  the fade is on
+    f32      fDelayCounter;     // 0x068  seconds since bDelayCounterOn was set: 0.5 after the ball has
+                                //        stopped, the shot is over (STATEFUNC_SimulateUpdate)
+    u8       bDelayCounterOn;   // 0x06C  CameraController_Idle adds to fDelayCounter
     u8       unk6D[3];
     s32      nCurCamera;        // 0x070  the camera mode (CameraMode_t)
     CameraSequence_t* pSequence; // 0x074  the camera sequence the shots are picked from
@@ -615,9 +682,9 @@ typedef struct View {
                                 //        too
     CameraScriptSettings_t script;           // 0x084  the camera script the camera functions drive
     CamShot  customShot;        // 0x19C  a shot built by hand (the knee, steep-slope and elevator cameras)
-    s32      nSavedCamera;      // 0x25C
-    s32      nSpecialSwingType; // 0x260  the special swing camera picked for this shot (0 none;
-                                //        GolfCamera_ChooseSpecialSwing, the game modes)
+    s32      nSavedCamera;      // 0x25C  the camera mode to go back to after a mid-hole fly-by
+    s32      nSpecialSwingType; // 0x260  the special swing camera picked for this shot
+                                //        (CameraSpecialSwings_t; GolfCamera_ChooseSpecialSwing)
     s32      nAlternateSwing;   // 0x264  the alternate swing shot in use, 1..5
                                 //        (GolfCamera_GetAlternateSwingCamera), 0 none;
                                 //        GolfCamera_vSwitchToNextAlternateSwingCamera steps it
@@ -694,7 +761,7 @@ typedef struct sCameraTuningVars {
     f32  fReturnBlendTime;      // 0x058  the matrix and super zoom cameras: script.fInterpTime for the
                                 //        shot from before, when it is queued again
     f32  fMatrixBlendTime;      // 0x05C  the matrix camera's first script.fInterpTime (twice this for
-                                //        special swings other than 1 and 6)
+                                //        SPECIALSWING_MATRIX_LONG)
     f32  fMatrixStepTime;       // 0x060  the matrix camera steps its script by this once every this
                                 //        many seconds (0: every frame)
     f32  fMatrixBlur;           // 0x064  the matrix camera's motion blur
@@ -707,7 +774,7 @@ typedef struct sCameraTuningVars {
     f32  fSuperZoomBlendTime;   // 0x084  ... its blend from one to the other
     f32  fSuperZoomBlur;        // 0x088  ... its motion blur
     f32  fSuperZoomShake;       // 0x08C  ... its screen shake
-    f32  fBallLowEventHeight;   // 0x090  camera event 2 is posted while the falling ball is below
+    f32  fBallLowEventHeight;   // 0x090  CAMEVENT_BALL_LOW is posted while the falling ball is below
                                 //        this height, before its first bounce
     f32  fElevatorBlendTime;    // 0x094  the elevator camera's blend
     f32  fHeightKeepShare;      // 0x098  the ball-placement and speed-golf run cameras: the share of
@@ -720,9 +787,10 @@ typedef struct sCameraTuningVars {
     f32  fSwingCamLowChance;    // 0x0A8
     f32  fSwingCamMidChance;    // 0x0AC
     f32  fSwingCamHighChance;   // 0x0B0
-    f32  fSwingCamShortClubPower; // 0x0B4  ... above this power with a short club, always kind 11
+    f32  fSwingCamShortClubPower; // 0x0B4  ... above this power with a short club, always
+                                //        SPECIALSWING_SUPER_SWING
     f32  fPostShotSandWait;     // 0x0B8  the post-shot camera waits this long on a ball in a bunker
-                                //        (or for camera event 10)
+                                //        (or for CAMEVENT_WATER)
     s32  nBeats;                // 0x0BC  the heartbeat camera's beats
     s32  nBeatFrames;           // 0x0C0  ... steps per beat
     f32  fBeatFadeInTime;       // 0x0C4  ... each beat's fade in
@@ -800,7 +868,7 @@ typedef struct sCameraTuningVars {
     f32  fBallObstructionDist;  // 0x16C  an object or hazard this close to the ball stops the pre-shot
                                 //        animation (GM_DoPreshotAnimation) and turns the swing camera's
                                 //        pre-flight sequence into CAMSTATE_SWING_OBSTRUCTED's
-    f32  fFadeTime;             // 0x170  the colour fades out at the end of a shot (GameMode.c,
+    f32  fFadeTime;             // 0x170  the color fades out at the end of a shot (GameMode.c,
                                 //        stateFunc.c) and into the scorecard and tutorial cameras; the
                                 //        golfer's animation counts as almost done within this of its end
     f32  fHeightCeilingEase;    // 0x174  DynamicCam_ProcessScript: a camera eases into its most height
@@ -851,8 +919,8 @@ typedef struct sCameraTuningVars {
     f32  fMaxPitchUp;           // 0x1F8  GolfCamera_ClampLookAngle: the steepest camera angle above
                                 //        the horizontal (degrees)
     f32  fMaxPitchDown;         // 0x1FC  ... and below it
-    f32  fSwingShakeAmount;     // 0x200  the camera shake CameraController_Idle starts on the swing's
-                                //        events 5..14 ...
+    f32  fSwingShakeAmount;     // 0x200  the camera shake CameraController_Idle starts at the
+                                //        tags SKATAG_SHAKE_FIRST..SKATAG_SHAKE_LAST ...
     f32  fSwingShakeTime;       // 0x204  ... and how long it lasts
     f32  fScreenDarkenAlpha;    // 0x208  the alpha of the black cover PostFx_DrawScreenDimming
                                 //        draws, times the view's share (gPostFxDimming)
@@ -907,12 +975,13 @@ typedef struct GolfCamState {
                                 //        then one is picked at once); the swing camera clears it
     u8      unk5E[2];
     s32     nFlyByRoute;        // 0x060  the fly-by route (StaticCam_GetFlyByCam)
-    f32     fHeartBeatSlowMo;   // 0x064  camera 7's slow-motion rate while bHeartBeatCam is set
+    f32     fHeartBeatSlowMo;   // 0x064  the heartbeat camera's slow-motion rate while bHeartBeatCam is set
     f32     fUnread;            // 0x068
-    CamShot customShotA;        // 0x06C  } shots filled in by code: the tutorial wait's two (camera 18),
+    CamShot customShotA;        // 0x06C  } shots filled in by code: the tutorial wait's two,
     CamShot customShotB;        // 0x12C  }   and the matrix and super zoom cameras'
-    s32     nNextSpecialSwing[NUM_PLAYER_SLOTS]; // 0x1EC  per player: the next swing camera kind
-                                //        (View.nSpecialSwingType) to use, 1..11 in turn
+    s32     nNextSpecialSwing[NUM_PLAYER_SLOTS]; // 0x1EC  per player: the next special swing
+                                //        camera to use (CameraSpecialSwings_t), SPECIALSWING_MATRIX..
+                                //        SPECIALSWING_SUPER_SWING in turn
 } GolfCamState;
 
 // The golfer shown on the menu screens (FEgolferanim.c): the create-a-player (CrAP) screen's
@@ -1117,8 +1186,8 @@ void   RenderState_SetCameraMatrices(void);          // LLPrims_Gc.c
 void   RC_ApplyViewport(struct RC_SRenderCtx* pRenderCtx);      // Skin.c
 // A world position on screen (0..1 across and down; pZ, if not NULL, gets a third value). Returns
 // 1 when the point is in front of the camera (clip w below 0), else 0.
-u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(struct RC_SRenderCtx* pCamera, f32* pPos, f32* pX,
-                                                      f32* pY, f32* pZ);
+u8     RC_vComputeRenderCtxWorldToPrimitiveCoordinate(struct RC_SRenderCtx* spRenderCtx_p, f32* worldVec,
+                                                      f32* x, f32* y, f32* z);
 void   RC_vCoordPrimitiveToFrame(struct RC_SRenderCtx* pCamera, f32* pX, f32* pY);
 
 // ---- the dynamic cameras' shots and sequences (GoDynamicCam.c; its tables are in dyncam.h) ----
@@ -1254,90 +1323,91 @@ Curve*   StaticCam_GetFlybyTimeCurve(u32 iRouteNum_p);   // a route's timing cur
 void     StaticCam_GetFlybyInformation(CameraScriptSettings_t* settings, int nRoute, f32* position,
                                        f32* lookat, f32* fov, int ePlayerID, f32 fParam);
 
-// ---- the camera modes' setups (GoGolfCam.c), one per CameraController_SetCameraMode mode --------
+// ---- the camera modes' setups (GoGolfCam.c), one per camera mode (CameraMode_t) ------------
 
-void   GolfCamera_InitShotSetupCamera(View* pView, int nPlayer);                       // camera 0
-void   GolfCamera_InitZoomToAimCamera(View* pView, int nPlayer);    // 1
-void   GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer); // 2
-void   GolfCamera_InitElevatorCamera(View* pView, int nPlayer);     // 3
-void   GolfCamera_InitGreenCamera(View* pView, int nPlayer);                       // 4
-void   GolfCamera_InitGreenRollCamera(View* pView, int nPlayer);                       // 5
-void   GolfCamera_InitReversePuttCamera(View* pView, int nPlayer);                       // 6
-void   GolfCamera_InitKneeCamera(View* pView, int nPlayer);                       // 7
-void   GolfCamera_InitPlaceBallCamera(View* pView, int nPlayer);                       // 8
-void   GolfCamera_InitSpeedGolfRunCamera(View* pView, int nPlayer);                       // 9
-void   GolfCamera_InitFlyByCamera(View* pView, int nPlayer);                       // 10
-void   GolfCamera_InitPreShotCamera(View* pView, int nPlayer);      // 11
-void   GolfCamera_InitSwingCamera(View* pView, int nPlayer);        // 12
-void   GolfCamera_InitReplaySwingCamera(View* pView, int nPlayer);                       // 13
-void   GolfCamera_InitBallFlightCamera(View* pView, int nPlayer);   // 14
-void   GolfCamera_InitPostShotCamera(View* pView, int nPlayer);     // 15
-void   GolfCamera_InitInHoleCamera(View* pView, int nPlayer);       // 16
-void   GolfCamera_InitScoreCardCamera(View* pView, int nPlayer);                       // 17
-void   GolfCamera_InitTutorialWaitCamera(View* pView, int nPlayer); // 18
-void   GolfCamera_InitSteepSlopeCamera(View* pView, int nPlayer);   // 19
-void   GolfCamera_Init3ScreenCamera(View* pView, int nPlayer);                       // 20
-void   GolfCamera_InitHeartBeatCamera(View* pView, int nPlayer);    // 21
-void   GolfCamera_InitShutterCamera(View* pView, int nPlayer);      // 22
-void   GolfCamera_InitFECamera(View* pView, int nPlayer);                       // 23
-void   GolfCamera_InitGolferBoneCamera(View* pView, int nPlayer);                       // 24
+void   GolfCamera_InitShotSetupCamera(View* pView, int nPlayer);
+void   GolfCamera_InitZoomToAimCamera(View* pView, int nPlayer);
+void   GolfCamera_InitGreenZoomToAimCamera(View* pView, int nPlayer);
+void   GolfCamera_InitElevatorCamera(View* pView, int nPlayer);
+void   GolfCamera_InitGreenCamera(View* pView, int nPlayer);
+void   GolfCamera_InitGreenRollCamera(View* pView, int nPlayer);
+void   GolfCamera_InitReversePuttCamera(View* pView, int nPlayer);
+void   GolfCamera_InitKneeCamera(View* pView, int nPlayer);
+void   GolfCamera_InitPlaceBallCamera(View* pView, int nPlayer);
+void   GolfCamera_InitSpeedGolfRunCamera(View* pView, int nPlayer);
+void   GolfCamera_InitFlyByCamera(View* pView, int nPlayer);
+void   GolfCamera_InitPreShotCamera(View* pView, int nPlayer);
+void   GolfCamera_InitSwingCamera(View* pView, int nPlayer);
+void   GolfCamera_InitReplaySwingCamera(View* pView, int nPlayer);
+void   GolfCamera_InitBallFlightCamera(View* pView, int nPlayer);
+void   GolfCamera_InitPostShotCamera(View* pView, int nPlayer);
+void   GolfCamera_InitInHoleCamera(View* pView, int nPlayer);
+void   GolfCamera_InitScoreCardCamera(View* pView, int nPlayer);
+void   GolfCamera_InitTutorialWaitCamera(View* pView, int nPlayer);
+void   GolfCamera_InitSteepSlopeCamera(View* pView, int nPlayer);
+void   GolfCamera_Init3ScreenCamera(View* pView, int nPlayer);
+void   GolfCamera_InitHeartBeatCamera(View* pView, int nPlayer);
+void   GolfCamera_InitShutterCamera(View* pView, int nPlayer);
+void   GolfCamera_InitFECamera(View* pView, int nPlayer);
+void   GolfCamera_InitGolferBoneCamera(View* pView, int nPlayer);
 
 // ... and their per-frame updates (GoGolfCam.c), one per mode, run by CameraController_Idle.
-void   GolfCamera_ProcessShotSetupCamera(View* pView, int nPlayer);                       // camera 0
-void   GolfCamera_ProcessZoomToAimCamera(View* pView, int nPlayer); // 1
-void   GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer); // 2
-void   GolfCamera_ProcessElevatorCamera(View* pView, int nPlayer);                       // 3
-void   GolfCamera_ProcessGreenCamera(View* pView, int nPlayer);                       // 4
-void   GolfCamera_ProcessGreenRollCamera(View* pView, int nPlayer);                       // 5
-void   GolfCamera_ProcessReversePuttCamera(View* pView, int nPlayer);                       // 6
-void   GolfCamera_ProcessKneeCamera(View* pView, int nPlayer);                       // 7
-void   GolfCamera_ProcessPlaceBallCamera(View* pView, int nPlayer);                       // 8
-void   GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer);                       // 9
-void   GolfCamera_ProcessFlyByCamera(View* pView, int nPlayer);                       // 10
-void   GolfCamera_ProcessPreShotCamera(View* pView, int nPlayer);                       // 11
-void   GolfCamera_ProcessSwingCamera(View* pView, int nPlayer);                       // 12
-void   GolfCamera_ProcessReplaySwingCamera(View* pView, int nPlayer);                       // 13
-void   GolfCamera_ProcessBallFlightCamera(View* pView, int nPlayer); // 14
-void   GolfCamera_ProcessPostShotCamera(View* pView, int nPlayer);  // 15
-void   GolfCamera_ProcessInHoleCamera(View* pView, int nPlayer);    // 16
-void   GolfCamera_ProcessScoreCardCamera(View* pView, int nPlayer);                       // 17
-void   GolfCamera_ProcessTutorialWaitCamera(View* pView, int nPlayer);                       // 18
-void   GolfCamera_ProcessSteepSlopeCamera(View* pView, int nPlayer); // 19
-void   GolfCamera_Process3ScreenCamera(View* pView, int nPlayer);                       // 20
-void   GolfCamera_ProcessHeartBeatCamera(View* pView, int nPlayer); // 21
-void   GolfCamera_ProcessShutterCamera(View* pView, int nPlayer);                       // 22
-void   GolfCamera_ProcessFECamera(View* pView, int nPlayer);                       // 23
-void   GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer);                       // 24
+void   GolfCamera_ProcessShotSetupCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessZoomToAimCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessGreenZoomToAimCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessElevatorCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessGreenCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessGreenRollCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessReversePuttCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessKneeCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessPlaceBallCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessSpeedGolfRunCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessFlyByCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessPreShotCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessSwingCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessReplaySwingCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessBallFlightCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessPostShotCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessInHoleCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessScoreCardCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessTutorialWaitCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessSteepSlopeCamera(View* pView, int nPlayer);
+void   GolfCamera_Process3ScreenCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessHeartBeatCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessShutterCamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessFECamera(View* pView, int nPlayer);
+void   GolfCamera_ProcessGolferBoneCamera(View* pView, int nPlayer);
 
 // ---- the camera controller ---------------------------------------------------
 
-void   CameraController_InitOneCamera(View* pView);             // set up a view's camera controller
-void   CameraController_Idle(View* pView, int nPlayer);         // run it for a frame
-void   CameraController_SetCameraMode(View* pView, int nCamera, int nPlayer, int nView);
-void   CameraController_ResetCameraState(View* pView);
-void   CameraController_CameraCollision(int nView, f32* pBounds);    // the view's camera is inside an
-                                                                     // object's bounds
-void   CameraController_FadeIn(View* pView, f32 fTime, f32* pVec);
-void   CameraController_FadeOut(View* pView, f32 fTime, f32* pVec);
-u8     CameraController_IsFadeDone(View* pView);             // CAMFADE_HOLD, _OUT_DONE or _IN_DONE:
-                                                             // a fade held or ending
-u8     CameraController_IsFadeOutDone(View* pView);             // CAMFADE_OUT_DONE: a fade out just ended
-u8     CameraController_IsFadeOn(View* pView);             // CAMFADE_OUT, _IN or _OUT_DONE: a fade running or
-                                                           // just faded out
-void   CameraController_HoldFadeColor(View* pView, f32* pVec);  // CAMFADE_HOLD: hold the colour pVec over
-                                                                // the view
-void   CameraController_PostEvent(View* pView, int nKind, int nPlayer);
+void   CameraController_Init(void);                             // } the menus or a round start and end:
+void   CameraController_DeInit(void);                           // } the golf cameras' shared state
+void   CameraController_InitOneCamera(View* pCameraController); // set up a view's camera controller
+void   CameraController_Idle(View* pCameraController, int ePlayerID);   // run it for a frame
+void   CameraController_SetCameraMode(View* pCameraController, int eCameraMode, int ePlayerID,
+                                      int viewControllerID);
+void   CameraController_ResetCameraState(View* pCameraController);
+void   CameraController_CameraCollision(int viewID, f32* centerPos);     // the view's camera is inside an
+                                                                         // object's bounds
+void   CameraController_FadeIn(View* pCameraController, f32 time, f32* color);
+void   CameraController_FadeOut(View* pCameraController, f32 time, f32* color);
+u8     CameraController_IsFadeDone(View* pCameraController);     // a fade has ended or is held
+u8     CameraController_IsFadeOutDone(View* pCameraController);  // a fade out has just ended
+u8     CameraController_IsFadeOn(View* pCameraController);       // a fade is running or has just faded out
+void   CameraController_HoldFadeColor(View* pCameraController, f32* color);  // CAMFADE_HOLD: hold the
+                                                                             // color over the view
+void   CameraController_PostEvent(View* pCameraController, int event, int ePlayerID);
 int    CameraController_GetClippedShadow(void);
-void   CameraController_ResetAimMarkerInSwingCamera(View* pView, int nPlayer);
-u8     CameraController_bDontClearFrameBuffer(void);               // GolfCamera_bIs3ScreenCamOn's answer
+void   CameraController_ResetAimMarkerInSwingCamera(View* pCameraController, int ePlayerID);
+s32    CameraController_bDontClearFrameBuffer(void);               // GolfCamera_bIs3ScreenCamOn's answer
                                                                    // (gomainloop tests it)
-void   CameraController_LagSideVector(f32* pA, f32* pB, f32* pOut);   // the green zoom-to-aim camera:
-                                                                      // View.vSide as pA and pOut
-void   CameraController_StartScriptOfKind(View* pView, int nPlayer, int nKind);
-u8     CameraController_TargetIsOnScreen(int nPlayer);
-u8     CameraController_BallIsOnScreen(int nPlayer);
+void   CameraController_LagSideVector(f32* current, f32* desired, f32* result);  // turns View.vSide for
+                                                                // the green zoom-to-aim camera
+void   CameraController_StartScriptOfKind(View* pCameraController, int ePlayerID, int nStateType);
+u8     CameraController_TargetIsOnScreen(int ePlayerID);
+u8     CameraController_BallIsOnScreen(int ePlayerID);
 int    CameraController_GetClippedGolfer(void);
-void   CameraController_CheckForEvents(View* pView, int nPlayer);
+void   CameraController_CheckForEvents(View* pCameraController, int ePlayerID);
 
 // ---- the golf cameras (GoGolfCam.c) ---------------------------------------------------------
 
@@ -1363,7 +1433,7 @@ void   GolfCamera_ChooseSpecialSwing(View* pView, int nPlayer);
 int    GolfCamera_HowManyReplaySwings(View* pView);
 f32    GolfCamera_ReplaySwingSpeed(View* pView);        // the slow-motion rate for the swing camera kind
 void   GolfCamera_RestartHole(void);
-u8     GolfCamera_bIs3ScreenCamOn(void);
+s32    GolfCamera_bIs3ScreenCamOn(void);
 u8     GolfCamera_bIs3ScreenFreezeOn(void);
 u8     GolfCamera_IsMatrixCamActive(void);
 u8     GolfCamera_IsSuperZoomCamActive(void);

@@ -8,6 +8,7 @@
 #include "game.h"
 #include "engine.h"
 #include "breakline.h"
+#include "greengrid.h"
 #include "game/save.h"
 #include "game/earnings.h"
 #include "game/modes/pgatoursim.h"
@@ -137,8 +138,8 @@ void GM_DeInitModule(void) {
     GM_CourseInfo_DeInit();
 }
 
-// Moves the round to its next selected hole and asks for it to be loaded (HoleLoader_QueueNextHole); 1 when
-// there was one, 0 after the last. Crossing from the front nine to the back nine under the
+// Moves the round to its next selected hole and asks for it to be loaded (HoleLoader_QueueNextHole); 1
+// when there was one, 0 after the last. Crossing from the front nine to the back nine under the
 // one-mulligan-per-nine rule (2) gives the mulligans back. The pause menu calls it after the
 // end-of-hole scorecard.
 int GM_GotoNextSelectedHole(void) {
@@ -256,7 +257,7 @@ static void GM_EndOfGolferTurn_HoleFinished(int nPlayer) {
 // (GM_Earnings_PayRoundGoals, bRoundOver 1). Outside the demo and while the round is not already
 // ending (gSession.bEndLoop), the end-of-game scorecard is shown when the mode has scorecards
 // (bDisplayScorecard; bHuman 1 unless bDefaultScorecard is set outside a GameMode5 challenge), the
-// golfer waits and the view goes to camera mode 17; otherwise gSession.bEndLoop is set, which ends
+// golfer waits and the view goes to CAMMODE_SCORE_CARD; otherwise gSession.bEndLoop is set, which ends
 // the round.
 static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
     int i;
@@ -283,7 +284,8 @@ static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
         }
         GOLFERSTATE_Set(GS_WAIT, nPlayer);
         nView = gPlayers[nPlayer].viewControllerID[0];
-        CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x11, nPlayer, nView);
+        CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SCORE_CARD, nPlayer,
+                                      nView);
         return;
     }
     gSession.bEndLoop = 1;
@@ -291,7 +293,7 @@ static void GM_EndOfGolferTurn_GameFinished(int nPlayer) {
 
 // The hole is over and the game goes on: the mode's pfnEndTurnEndHoleNotGame hook, the
 // between-holes scorecard when the mode has scorecards (bDisplayScorecard) and none is up (bHuman as in
-// GM_EndOfGolferTurn_GameFinished), the golfer waits, the view goes to camera mode 17 and the HUD's
+// GM_EndOfGolferTurn_GameFinished), the golfer waits, the view goes to CAMMODE_SCORE_CARD and the HUD's
 // toggles are hidden.
 static void GM_HoleFinished_GameNotFinished(int nPlayer) {
     int nView;
@@ -305,7 +307,8 @@ static void GM_HoleFinished_GameNotFinished(int nPlayer) {
     }
     GOLFERSTATE_Set(GS_WAIT, nPlayer);
     nView = gPlayers[nPlayer].viewControllerID[0];
-    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), 0x11, nPlayer, nView);
+    CameraController_SetCameraMode(ViewController_GetCameraControl(nView), CAMMODE_SCORE_CARD, nPlayer,
+                                   nView);
     GUI_HideAllToggleUI();
 }
 
@@ -359,11 +362,11 @@ void GM_PlayerAddStroke(int nPlayer) {
 }
 
 // After a shot: out of bounds (GM_IsBallOOB, or no surface under the ball) or a drop (a surface
-// without MATERIAL_BALL_CAN_LIE, or any surface inside the free-drop network) stops the ball, and the camera
-// gets shot kind 6. Out of bounds, or a drop on a surface with MATERIAL_PENALTY, costs a stroke: the
-// penalty mark (lastShotOB) is set, OBCount counts penalties in a row (a CPU gets 25 points of
-// attributes per level, and concedes after three), the stroke is added (and reported to a PGA TOUR
-// event) and message 0xD (water) or 2 is shown; 1 is returned, but 0 once the
+// without MATERIAL_BALL_CAN_LIE, or any surface inside the free-drop network) stops the ball, and the
+// camera gets CAMEVENT_OUT_OF_BOUNDS. Out of bounds, or a drop on a surface with MATERIAL_PENALTY,
+// costs a stroke: the penalty mark (lastShotOB) is set, OBCount counts penalties in a row (a CPU gets
+// 25 points of attributes per level, and concedes after three), the stroke is added (and reported to a
+// PGA TOUR event) and message 0xD (water) or 2 is shown; 1 is returned, but 0 once the
 // mode's 10-stroke limit is reached (modes 7 and 8 return 1 straight after the stroke). A free drop
 // returns 0; a shot with neither resets OBCount and returns 0.
 u8 GM_CheckForBallOOB(int nPlayer) {
@@ -409,11 +412,14 @@ u8 GM_CheckForBallOOB(int nPlayer) {
             } else {
                 GUI_StartPostShotUI(2, nPlayer, 0.0f);
             }
-            CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 6,
+            CameraController_PostEvent(
+                    ViewController_GetCameraControl(
+                            gPlayers[nPlayer].viewControllerID[0]), CAMEVENT_OUT_OF_BOUNDS,
                                        nPlayer);
             return 1;
         }
-        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]), 6,
+        CameraController_PostEvent(ViewController_GetCameraControl(gPlayers[nPlayer].viewControllerID[0]),
+                                   CAMEVENT_OUT_OF_BOUNDS,
                                    nPlayer);
         return 0;
     }
@@ -566,8 +572,8 @@ void GM_PlayerTookShot(int nPlayer) {
 }
 
 // Takes a mulligan; 1 when taken. Refused when the mode has no mulligans, the golfer has conceded,
-// or the UI flag GUI_IsAwardUIAnimating reads is set; under the one-per-nine rule (2) a player who has used
-// theirs is refused, else it is marked used (mulligan). Then the crowd and commentary stop,
+// or the UI flag GUI_IsAwardUIAnimating reads is set; under the one-per-nine rule (2) a player who has
+// used theirs is refused, else it is marked used (mulligan). Then the crowd and commentary stop,
 // the ball and player go back to before the shot (REPLAY_Restore), the mulligan flags
 // (usedMulligan, usedMulliganThisHole) are set, the mode is told (pfnMulligan), a playing replay
 // stops, the camera and the golfer's animation are reset, the golfer goes back to the Swing state
@@ -813,8 +819,8 @@ void GM_Update(void) {
 
 // Restarts the current hole, when the mode allows it (bAllowHoleRestart): all five players' records
 // of the hole cleared, the balls to the tee, the mode's pfnRestartHole, the flyover again when the
-// mode has one (bDoFlyBy), the frame count in nLastUpdateFrame, the HUD re-initialised, effects and cameras
-// reset, each golfer's animation and green morph reset, and message helper GameMsg_SetPending(2).
+// mode has one (bDoFlyBy), the frame count in nLastUpdateFrame, the HUD re-initialised, effects and
+// cameras reset, each golfer's animation and green morph reset, and message helper GameMsg_SetPending(2).
 void GM_RestartHole(void) {
     int i;
     if (gpGame->bAllowHoleRestart) {
@@ -1159,8 +1165,8 @@ int GM_ChooseRemoveBallState(int nPlayer) {
 // ball took, until it comes to rest (event 0x3C and its outcome recorded). Then, when
 // SitDev_PredictedEmotionAvailable allows and the mode has post-shot reactions: a replay of a shot
 // the golfer reacted to early (REPLAYFLAG_EARLY_REACTION) starts animation 9 once the ball is nearer the
-// pin than it was then (timedReactionDist); otherwise, for the two early reactions, once per shot when the
-// ball is 2 to 5.5 from the pin and near the closest it got, a look-ahead holed at par or better
+// pin than it was then (timedReactionDist); otherwise, for the two early reactions, once per shot when
+// the ball is 2 to 5.5 from the pin and near the closest it got, a look-ahead holed at par or better
 // starts it half the time and a look-ahead miss that came within 0.2 always does.
 void GM_SimulateBallMovement(int nPlayer) {
     int nSteps = 0;
@@ -1388,7 +1394,7 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
                         if (RECORD_AT_LEAST(gSession.aSkillZoneRecords[k][i][j].nValue,
                                             gSession.aSkillZoneRecords[b][i][0].nValue)) {
                             n++;
-                            // fake match: leaves all three loops (ending them by setting their counters: 83%)
+                            // fake match: a goto that leaves all three loops
                             goto nextB;
                         }
                     }
@@ -1405,7 +1411,7 @@ int GM_vGetAllTimeRecordsHeld(SaveProfile* pProfile) {
                         if (RECORD_AT_LEAST(gSession.aLongDriveRecords[k][i][j].nValue,
                                             gSession.aLongDriveRecords[b][i][0].nValue)) {
                             n++;
-                            // fake match: as above
+                            // fake match: a goto that leaves all three loops
                             goto nextC;
                         }
                     }

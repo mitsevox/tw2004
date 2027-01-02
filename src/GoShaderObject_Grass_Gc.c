@@ -18,9 +18,9 @@
 SD_SShaderTypeData_Grass_Static SD_gGrassTypeData;
 f32 SD_gafGrassTexGen[2][4];    // the top texture's s, t = [0][0..1] + x, z * [1][0..1]
 f32 SD_gafGrassFade[2][4];      // the fade = [0][3] + distance * [1][3], held to 0..1
-f32 SD_gafGrassRowOffset[8];    // added to the blade texture's s, by a vertex's row % 8
+f32 SD_gafGrassRowOffset[GRASS_NUM_ROW_OFFSETS];    // added to the blade texture's s, by a vertex's row
 f32 SD_gafGrassSwayStep[4];     // the sway step along x, 1/16, along z, 16: never read
-f32 SD_gavGrassSway[16][4];     // the 16 sway offsets of the upper vertices, taken in turn
+f32 SD_gavGrassSway[GRASS_NUM_SWAYS][4];     // the sway offsets of the upper vertices, taken in turn
 
 SD_SShaderTypeData_Grass_Static* SD_gpGrassTypeData = &SD_gGrassTypeData;
 
@@ -55,9 +55,8 @@ void SD_vShaderObject_Grass_Type_Close(void) {
     DeleteMemPool(SD_gpGrassTypeData->pPool);
 }
 
-// The grass type's parameters: Grass_DrawBuffers passes the manager's GrassParams (from
-// fUnreadDrawParam on) before each buffer is drawn; SD_vShaderObject_Grass_Static_Render reads
-// them.
+// The grass type's parameters: Grass_DrawBuffers passes GrassManager.params before each
+// buffer is drawn; SD_vShaderObject_Grass_Static_Render reads them.
 void SD_vShaderObject_Grass_Type_SetParameters(void* pParams) {
     SD_gpGrassTypeData->pParams = pParams;
 }
@@ -130,21 +129,21 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
         if (nSet == 0) {
             nAxis = 0;
             fLo = pDesc->fX;
-            fHi = 2.5f + pDesc->fX;
+            fHi = GRASS_CELL_SIZE + pDesc->fX;
         } else {
             nAxis = 2;
             fLo = pDesc->fZ;
-            fHi = 2.5f + pDesc->fZ;
+            fHi = GRASS_CELL_SIZE + pDesc->fZ;
         }
         GrassPacket_vBeginPacket(&pRender->apVerts[nSet][0]);
         for (nRow = 0; nRow < 10; nRow++) {
-            SD_gpGrassTypeData->nRowOffset = nRow % 8;
+            SD_gpGrassTypeData->nRowOffset = nRow % GRASS_NUM_ROW_OFFSETS;
             GrassPacket_vSetNewRow();
             SD_gpGrassTypeData->aShells[nRow].pStart = GrassPacket_pGetNextAvailableVertSlot();
             if (nSet == 0) {
-                fAt = 2.5f * ((f32)nRow / 10.0f) + pDesc->fZ;
+                fAt = GRASS_CELL_SIZE * ((f32)nRow / 10.0f) + pDesc->fZ;
             } else {
-                fAt = 2.5f * ((f32)nRow / 10.0f) + pDesc->fX;
+                fAt = GRASS_CELL_SIZE * ((f32)nRow / 10.0f) + pDesc->fX;
             }
 
             // the row: a count word (points kept, points new), then both lists of point indexes
@@ -244,7 +243,8 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
             nBitBase += nOldRows + nNewRows;
             GrassPacket_vFlushRow();
             SD_gpGrassTypeData->aShells[nRow].nVerts = ((uptr)GrassPacket_pGetNextAvailableVertSlot() -
-                                                        (uptr)SD_gpGrassTypeData->aShells[nRow].pStart) / 16;
+                                                        (uptr)SD_gpGrassTypeData->aShells[nRow].pStart) /
+                                                       GRASS_VERT_SIZE;
 
             // the row's ends are clipped to the tile
             if (nCount >= 2) {
@@ -278,7 +278,7 @@ void SD_vShaderObject_Grass_Static_Init(SD_SShaderObject_Static* pObject, GrassB
 
 // Copies nVerts ready-made vertices into the packet.
 static void GrassPacket_vAddVerts(GrassWord* pVerts, int nVerts) {
-    Mem_cpy(SD_gpGrassTypeData->pCur, pVerts, nVerts * 16);
+    Mem_cpy(SD_gpGrassTypeData->pCur, pVerts, nVerts * GRASS_VERT_SIZE);
     SD_gpGrassTypeData->pCur += nVerts * 4;
 }
 
@@ -423,7 +423,7 @@ void SD_vShaderObject_Grass_Static_Close(SD_SShaderObject_Static* pObject) {
 
 // GrassRender_vBuildAndUploadOneTimeData hands over the grass shader's parameters each time the
 // grass is drawn: the top texture's coordinate offset and scale (a2), the fade with distance (b2:
-// [0][3] + distance * [1][3]), the eight row offsets (p8), the 16 sway offsets (a16), and fA / fB
+// [0][3] + distance * [1][3]), the row offsets (p8), the sway offsets (a16), and fA / fB
 // (the sway step along x and z) with 1/16 and 16 beside them, which nothing reads.
 void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8, f32 (*b2)[4],
                             f32 (*a16)[4], f32 fA, f32 fB) {
@@ -434,20 +434,20 @@ void SD_vSetGrassParamsOnce(f32* pUnused0, f32* pUnused1, f32 (*a2)[4], f32* p8,
     for (i = 0; i < 2; i++) {
         LLMath_CopyVec(b2[i], SD_gafGrassFade[i]);
     }
-    for (i = 0; i < 8; i++) {
+    for (i = 0; i < GRASS_NUM_ROW_OFFSETS; i++) {
         SD_gafGrassRowOffset[i] = p8[i];
     }
     SD_gafGrassSwayStep[0] = fA;
     SD_gafGrassSwayStep[1] = 1.0f / 16.0f;
     SD_gafGrassSwayStep[2] = fB;
     SD_gafGrassSwayStep[3] = 16.0f;
-    for (i = 0; i < 16; i++) {
+    for (i = 0; i < GRASS_NUM_SWAYS; i++) {
         LLMath_CopyVec(a16[i], SD_gavGrassSway[i]);
     }
 }
 
 // Draws a grass object: every row of its current vertex run as a strip of blades, each vertex twice
-// (at the ground, then raised and blown by one of the 16 wind offsets). The grass fades with the
+// (at the ground, then raised and blown by one of the sway offsets). The grass fades with the
 // distance from the camera.
 void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
     GrassRenderData* pData = pObject->pData;
@@ -491,19 +491,19 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
     GXSetVtxDesc(13, 1);
     GXSetVtxDesc(14, 1);
 
-    // How fast the camera distance changes along x and along z, from 2.5-unit steps.
+    // How fast the camera distance changes along x and along z, from steps of a cell.
     LLMath_CopyVec(Camera_GetCurrentLens()->mViewToWorld[3], vEye);
     vAt[0] = pParams->aOriginAndTexWidth[0];
     vAt[1] = pVert[1].f;
     vAt[2] = pParams->aOriginAndTexWidth[1];
     fDist = LLMath_DistanceBetween3(vEye, vAt);
-    vAt[0] = 2.5f + pParams->aOriginAndTexWidth[0];
+    vAt[0] = GRASS_CELL_SIZE + pParams->aOriginAndTexWidth[0];
     fPerX = LLMath_DistanceBetween3(vEye, vAt) - fDist;
     vAt[0] = pParams->aOriginAndTexWidth[0];
-    vAt[2] = 2.5f + pParams->aOriginAndTexWidth[1];
+    vAt[2] = GRASS_CELL_SIZE + pParams->aOriginAndTexWidth[1];
     fPerZ = LLMath_DistanceBetween3(vEye, vAt) - fDist;
-    fPerX /= 2.5f;
-    fPerZ /= 2.5f;
+    fPerX /= GRASS_CELL_SIZE;
+    fPerZ /= GRASS_CELL_SIZE;
 
     nAxis = (nSet == 0) ? 0 : 2;
     fBase = pParams->aOriginAndTexWidth[nAxis];
@@ -541,7 +541,7 @@ void SD_vShaderObject_Grass_Static_Render(SD_SShaderObject_Static* pObject) {
                                                pVert[1].f + pParams->fBladeHeight,
                                                pVert[2].f + SD_gavGrassSway[nWind][2]);
                     fBladeT = 0.025f;
-                    nWind = (nWind + 1) & 15;
+                    nWind = (nWind + 1) & (GRASS_NUM_SWAYS - 1);
                 } else {
                     GrassShader_GXPosition3f32(pVert[0].f, pVert[1].f, pVert[2].f);
                     fBladeT = 1.0f;

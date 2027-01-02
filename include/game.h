@@ -168,8 +168,6 @@ void fn_80062D0C(int nPlayer);
 void GameMsg_Send2Ints(int nMsg, int nA, int nB);    // send message nMsg with two values (GameMsg_Send2)
 void GameMsg_SendInt(int nMsg, int nValue);        // send message nMsg with one value (GameMsg_Send1)
 void fn_80062B84(int a);
-void CameraController_Init(void);
-void CameraController_DeInit(void);
 
 // The hole's weather (weather.c): a flag for each kind (0x8 is not used).
 #define WEATHER_CLEAR  0x1
