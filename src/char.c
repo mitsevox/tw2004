@@ -2776,7 +2776,7 @@ static void Character_GolferStreamCallbackFE(TStreamData* pObject) {
         Character_ApplyCrAPSettings(gpCrAPState->pLoadingGolfer->pChar, &FE_GetCurrentProfile()->choices);
     }
     Character_SelectClub(gpCrAPState->pLoadingGolfer->pChar, CLUBCLASS_WEDGE);
-    pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, 0, 0, NULL);
+    pClip = Char_SetClip(gpCrAPState->pLoadingGolfer->pChar, 0, SKAEMOTION_NEUTRAL, NULL);
     Character_PlayClip(gpCrAPState->pLoadingGolfer->pChar, pClip, 1, 0.0f);
     if (gpCrAPState->pLoadingGolfer->nGolferId == gpCrAPState->nStreamingGolferId) {
         pChar = gpCrAPState->pLoadingGolfer->pChar;

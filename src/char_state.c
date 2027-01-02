@@ -190,8 +190,8 @@ void CharacterState_AddSKABlendData(Character* pCharacter, u8 reset, eIGSkaState
     if (ANIMTIME_SWING_TOP == localT0 && pCharacter->pBlend != NULL) {
         pClip = pCharacter->pBlend;
     } else {
-        if ((skaStateID == IGSKA_REACTION || skaStateID == IGSKA_REACTION_2 || skaStateID
-             == IGSKA_REMOVE_BALL) &&
+        if ((skaStateID == IGSKA_REACTION || skaStateID == IGSKA_REACTION_2 ||
+             skaStateID == IGSKA_REMOVE_BALL) &&
             pCharacter->pReactionClip != NULL) {
             pClip = pCharacter->pReactionClip;
         } else if (skaStateID == IGSKA_TAP_IN && pCharacter->pTapInClip != NULL) {
@@ -202,8 +202,8 @@ void CharacterState_AddSKABlendData(Character* pCharacter, u8 reset, eIGSkaState
                 pName = Lessons_GetAnimName();
             }
             pClip = Char_SetClip(pCharacter, skaStateID, pCharacter->nEmotion, pName);
-            if (skaStateID == IGSKA_REACTION || skaStateID == IGSKA_REACTION_2 || skaStateID
-                == IGSKA_REMOVE_BALL) {
+            if (skaStateID == IGSKA_REACTION || skaStateID == IGSKA_REACTION_2 ||
+                skaStateID == IGSKA_REMOVE_BALL) {
                 pCharacter->pReactionClip = pClip;
             } else if (skaStateID == IGSKA_TAP_IN) {
                 pCharacter->pTapInClip = pClip;

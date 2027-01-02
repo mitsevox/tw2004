@@ -2142,7 +2142,7 @@ void Ter_UpdateFlagForWind(void) {
         if (n < 0) {
             n = 0;
         }
-        Character_PlayClip(pFlag, Char_SetClip(pFlag, 3, 0, aClips[n]), 1, 0.0f);
+        Character_PlayClip(pFlag, Char_SetClip(pFlag, 3, SKAEMOTION_NEUTRAL, aClips[n]), 1, 0.0f);
     }
 }
 

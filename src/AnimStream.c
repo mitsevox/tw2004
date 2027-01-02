@@ -55,7 +55,7 @@ void AnimStream_Init(void) {
     gpAnimStream->nState = 0;
     for (i = 0; i < 2; i++) {
         for (j = 0; j < 2; j++) {
-            for (k = 0; k < 8; k++) {
+            for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < 6; m++) {
                     gpAnimStream->bufs[i][j][k][m].pData = NULL;
                     gpAnimStream->bufs[i][j][k][m].nSize = -1;
@@ -66,7 +66,7 @@ void AnimStream_Init(void) {
     for (nPlayer = 0; nPlayer < NUM_PLAYER_SLOTS; nPlayer++) {
         gpAnimStream->players[nPlayer].nSlot = -1;
         for (j = 0; j < 2; j++) {
-            for (k = 0; k < 8; k++) {
+            for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < 6; m++) {
                     gpAnimStream->players[nPlayer].clips[j][k][m].nNext = -1;
                     gpAnimStream->players[nPlayer].clips[j][k][m].nMaxSize = -1;
@@ -108,7 +108,7 @@ void AnimStream_Close(void) {
     }
     for (i = 0; i < 2; i++) {
         for (j = 0; j < 2; j++) {
-            for (k = 0; k < 8; k++) {
+            for (k = 0; k < SKAEMOTION_NUM; k++) {
                 for (m = 0; m < 6; m++) {
                     if (gpAnimStream->bufs[i][j][k][m].pData != NULL) {
                         Circular_MemFreeFunc(gpAnimStream->bufs[i][j][k][m].pData);

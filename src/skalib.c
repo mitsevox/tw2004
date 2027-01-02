@@ -1771,7 +1771,7 @@ void** AnimLib_Find(AnimLib* pLib, int nGroup, int nStyle, int nClub, int nKey, 
         } else {
             pNode = (s16*)(pLib->pTree + nOff);
             nOff  = pNode[1 + nStyle];
-            if (nOff < 0 && nStyle != 0) {
+            if (nOff < 0 && nStyle != SKAEMOTION_NEUTRAL) {
                 nOff = pNode[1];
             }
             if (nOff < 0) {
