@@ -661,8 +661,8 @@ u8 FE_CrAP_IsItemLocked(s32 nAsset, SaveProfile* pProfile) {
             bLocked = 0;
         }
         break;
-    case 12:
-        if (EASBio_IsBioLoaded() && n <= fn_801258E8()) {
+    case CRAP_LOCK_EASBIO_LEVEL:
+        if (EASBio_IsBioLoaded() && n <= EASBio_GetGameLevel()) {
             bLocked = 0;
         } else {
             bLocked = 1;

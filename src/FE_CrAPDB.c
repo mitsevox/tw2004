@@ -1767,7 +1767,7 @@ int FE_CrAP_GetNumEquippedItemsWithSponsor(s16 n) {
 }
 
 // How many assets offered for the current gender unlock with lock kind nKind and number nLock:
-// EASportsBio.c asks how many a bio level (kind 12) unlocks.
+// EASportsBio.c asks how many an EA Sports Bio level unlocks.
 s32 FE_CrAP_GetNumItemsWithLockModeAndLockVal(s32 nKind, s32 nLock) {
     int i;
     int nCount = 0;

@@ -1587,7 +1587,7 @@ static void GM_vMCGetFreeBlocks(MsgArg* pArgs, MsgArg* pResult) {
 }
 
 // Front-end message 51: the space the options save needs on the memory card in port pArgs[0], slot
-// pArgs[1]: file type 0, the options (MC_SetCurrentFileType), and its memory-required operation
+// pArgs[1]: the options' save kind and its memory-required operation
 // (MC_CallActionFnMemoryRequired, which runs MC_MemoryRequiredForOptions), between MC_ConnectCard
 // and MC_Disconnect.
 static void GM_vMCOptionsMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
@@ -1595,7 +1595,7 @@ static void GM_vMCOptionsMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
 
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
-    MC_SetCurrentFileType(0);
+    MC_SetCurrentFileType(MC_FILETYPE_OPTIONS);
     MC_ConnectCard(pos.nPort, pos.nSlot);
     pResult->i = MC_CallActionFnMemoryRequired(&pos);
     MC_Disconnect();
@@ -1780,9 +1780,9 @@ static void GM_vGetStringWidth(MsgArg* pArgs, MsgArg* pResult) {
     pResult->f = SCREEN_WIDTH * FO_fGetStringSize(((MsgString*)pArgs[0].p)->pStr);
 }
 
-// Front-end message 62: the space a profile save (save kind 1, the MC_SaveUser set of gMCFileTypeOps)
+// Front-end message 62: the space a profile save (MC_FILETYPE_USER)
 // needs on the memory card in port pArgs[0], slot pArgs[1]: its memory-required operation
-// (MC_CallActionFnMemoryRequired, which runs fn_800A270C: MC_BlocksNeededForSave kind 1), between
+// (MC_CallActionFnMemoryRequired, which runs fn_800A270C), between
 // MC_ConnectCard and MC_Disconnect. The twin of GM_vMCOptionsMemoryRequired.
 static void GM_vMCUserMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
     MCCardPos pos;
@@ -1790,7 +1790,7 @@ static void GM_vMCUserMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
     pos.nPort = pArgs[0].i;
     pos.nSlot = pArgs[1].i;
     MC_ConnectCard(pos.nPort, pos.nSlot);
-    MC_SetCurrentFileType(1);
+    MC_SetCurrentFileType(MC_FILETYPE_USER);
     pResult->i = MC_CallActionFnMemoryRequired(&pos);
     MC_Disconnect();
 }
@@ -5092,22 +5092,22 @@ static void GM_vFEMessage336_Return0(MsgArg* pArgs, MsgArg* pResult) {
 
 // Front-end message 337: for the card in port pArgs[0], slot pArgs[1] (connected for the look), the
 // new files a save of the game needs (MC_GetSaveFilesNeeded: 1 when the save file or its backup is
-// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave, kind 0: 40
+// not on the card yet) into *pArgs[2], and the blocks it needs (MC_BlocksNeededForSave: 40
 // when the file is not there yet) into *pArgs[3]. The round's GM_vIG_MCGetSaveNeeds runs it.
 void GM_vMCGetSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = MC_GetSaveFilesNeeded(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 0);
+    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, MC_FILETYPE_OPTIONS);
     MC_Disconnect();
 }
 
 // Front-end message 766: GM_vMCGetSaveNeeds for the EA Sports Bio: the new files its save needs
 // (fn_8009D50C: 1 when there is no "EASB" file on the card yet) into *pArgs[2], and its blocks
-// (MC_BlocksNeededForSave kind 3) into *pArgs[3].
+// (MC_BlocksNeededForSave) into *pArgs[3].
 static void GM_vMCGetEASBSaveNeeds(MsgArg* pArgs, MsgArg* pResult) {
     MC_ConnectCard(pArgs[0].i, pArgs[1].i);
     *(s32*)pArgs[2].p = fn_8009D50C(pArgs[0].i, pArgs[1].i);
-    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, 3);
+    *(s32*)pArgs[3].p = MC_BlocksNeededForSave(pArgs[0].i, pArgs[1].i, 0, MC_FILETYPE_EASBIO);
     MC_Disconnect();
 }
 
@@ -5588,74 +5588,71 @@ static void GM_vGbaResumeLink(MsgArg* pArgs, MsgArg* pResult) {
 // ---- the EA Sports Bio screens (EASportsBio.c does the work) ----
 
 // Front-end message 614: asks EASportsBio.c for the EA Sports Bio's list of games, from game
-// pArgs[0], with pArgs[1] as the game picked (fn_80125600); EASBio_UpdateFE sends the list to the menus
-// on its next frame.
+// pArgs[0], with pArgs[1] as the game picked; EASBio_UpdateFE sends the list to the menus on its next
+// frame.
 static void GM_vEASBioListProducts(MsgArg* pArgs, MsgArg* pResult) {
-    fn_80125600(pArgs[0].i, pArgs[1].i);
+    EASBio_RequestProducts(pArgs[0].i, pArgs[1].i);
 }
 
 // Front-end message 615: asks EASportsBio.c for the accomplishments of the game
 // GM_vEASBioListProducts picked, from entry pArgs[0] (pArgs[1] is kept but not used), sorted by
-// time unless pArgs[2] is set (fn_80125648); EASBio_UpdateFE sends them on its next frame.
+// time unless pArgs[2] is set; EASBio_UpdateFE sends them on its next frame.
 static void GM_vEASBioListAccomplishments(MsgArg* pArgs, MsgArg* pResult) {
-    fn_80125648(pArgs[0].i, pArgs[1].i, pArgs[2].i);
+    EASBio_RequestAccomplishments(pArgs[0].i, pArgs[1].i, pArgs[2].i);
 }
 
 // Front-end message 616: while pArgs[0] is set, EASBio_UpdateFE sends the menus the EA Sports Bio's
-// summary (its level, the number of games, the time played; hint 0xB1) every 16 frames
-// (fn_8012566C).
+// summary (its level, the number of games, the time played) every 16 frames.
 static void GM_vEASBioShowSummary(MsgArg* pArgs, MsgArg* pResult) {
-    fn_8012566C(pArgs[0].i);
+    EASBio_SetShowSummary(pArgs[0].i);
 }
 
 // Front-end message 617: while pArgs[0] is set, EASBio_UpdateFE sends the menus the details of the game
 // GM_vEASBioListProducts picked (its name, time played, last played date, games played and the
-// share won, level; hints 0xB3, 0xBF, 0xB2) every 16 frames (fn_80125680).
+// share won, the next level that unlocks something in it) every 16 frames.
 static void GM_vEASBioShowProductDetails(MsgArg* pArgs, MsgArg* pResult) {
-    fn_80125680(pArgs[0].i);
+    EASBio_SetShowProductDetails(pArgs[0].i);
 }
 
-// Front-end message 627: loads the EA Sports Bio from the card: opens it (fn_80125354, which marks
-// the Bio loaded and notes its level) and closes it again (fn_801253F0). 1 when both succeed, else
-// 0; the working profile's nEASBioError keeps the error. pArgs[0], pArgs[1] (the card) are handed
-// on but not used.
+// Front-end message 627: loads the EA Sports Bio from the card: opens it, which marks the Bio
+// loaded and notes its level, and closes it again. 1 when both succeed, else 0; the working profile's
+// nEASBioError keeps the error. pArgs[0], pArgs[1] (the card) are handed on but not used.
 static void GM_vEASBioLoad(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
 
-    nError = fn_80125354(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCOpenFile(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     if (nError != 0) {
         pResult->i = 0;
         return;
     }
-    nError = fn_801253F0(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCCloseFile(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     pResult->i = nError == 0;
 }
 
 // Front-end message 628: saves this game's record into the EA Sports Bio on the card. The Bio is
-// opened and closed first (fn_80125194): when that fails with anything but -18 (MC_ERR_BADDATA,
-// which most library errors become), a new Bio file is made (fn_801252D0), after deleting the old
-// one (fn_80125280) when the error was -43 (EASB_ERROR_WRONG_FILE) or -44
-// (EASB_ERROR_CANNOT_REOPEN); then the record is written (fn_801251EC). The answer is 1, or the
-// first error; the working profile's nEASBioError keeps the error.
+// opened and closed first: when that fails with anything but MC_ERR_BADDATA, which most library errors
+// become, a new Bio file is made, after deleting the old one when the error was MC_ERR_WRONGFILE or
+// MC_ERR_CANNOTREOPEN; then the record is written. The answer is 1, or the first error; the working
+// profile's nEASBioError keeps the error.
 static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
-    s32 aPos[2];
+    MCOpCard card;
     s32 nError;
 
-    aPos[0] = pArgs[0].i;
-    aPos[1] = pArgs[1].i;
-    nError = fn_80125194(aPos[0], aPos[1]);
-    if (nError != 0 && nError != -18) {
-        if (nError == -43 || nError == -44) {
-            nError = fn_80125280(pArgs[0].i, pArgs[1].i);
+    card.nPort = pArgs[0].i;
+    card.nSlot = pArgs[1].i;
+    nError = EASBio_MCCheckFile(card.nPort, card.nSlot);
+    if (nError != 0 && nError != MC_ERR_BADDATA) {
+        if (nError == MC_ERR_WRONGFILE || nError == MC_ERR_CANNOTREOPEN) {
+            nError = EASBio_MCDeleteFile(pArgs[0].i, pArgs[1].i);
             gpFEProfile->nEASBioError = nError;
             if (nError != 0) {
                 pResult->i = (nError != 0) ? nError : 1;
                 return;
             }
         }
-        nError = fn_801252D0(pArgs[0].i, pArgs[1].i);
+        nError = EASBio_MCCreateFile(pArgs[0].i, pArgs[1].i);
         gpFEProfile->nEASBioError = nError;
         if (nError != 0) {
             pResult->i = (nError != 0) ? nError : 1;
@@ -5663,39 +5660,38 @@ static void GM_vEASBioSave(MsgArg* pArgs, MsgArg* pResult) {
             return;
         }
     }
-    nError = fn_801251EC(aPos);
+    nError = EASBio_MCSaveFile(&card);
     pResult->i = (nError != 0) ? nError : 1;
     gpFEProfile->nEASBioError = nError;
 }
 
 // Front-end message 643: whether an EA Sports Bio file is on the card in port pArgs[0], slot
-// pArgs[1] (fn_80125118): TRUE when it opens (it is closed again) or fails to with -18
-// (MC_ERR_BADDATA, a Bio that cannot be read).
+// pArgs[1]: TRUE when it opens (it is closed again) or fails to with MC_ERR_BADDATA.
 static void GM_vEASBioIsOnCard(MsgArg* pArgs, MsgArg* pResult) {
-    s32 aPos[2];
+    MCOpCard card;
 
-    aPos[0] = pArgs[0].i;
-    aPos[1] = pArgs[1].i;
-    pResult->i = fn_80125118(aPos);
+    card.nPort = pArgs[0].i;
+    card.nSlot = pArgs[1].i;
+    pResult->i = EASBio_MCFileExists(&card);
 }
 
 // Front-end message 644: the space the EA Sports Bio needs on the card in port pArgs[0], slot
-// pArgs[1] (fn_801255C4: MC_BlocksNeededForSave for save kind 3).
+// pArgs[1].
 static void GM_vEASBioMemoryRequired(MsgArg* pArgs, MsgArg* pResult) {
-    s32 aPos[2];
+    MCOpCard card;
 
-    aPos[0] = pArgs[0].i;
-    aPos[1] = pArgs[1].i;
-    pResult->i = fn_801255C4(aPos);
+    card.nPort = pArgs[0].i;
+    card.nSlot = pArgs[1].i;
+    pResult->i = EASBio_MCMemoryRequired(&card);
 }
 
-// Front-end message 645: loads the EA Sports Bio's game records (fn_80125434: opened, every PROD
-// record read, closed). 1 when it succeeds, else 0; the working profile's nEASBioError keeps the
+// Front-end message 645: loads the EA Sports Bio's game records (the file is opened, every record
+// read, and the file closed). 1 when it succeeds, else 0; the working profile's nEASBioError keeps the
 // error.
 static void GM_vEASBioLoadProducts(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
 
-    nError = fn_80125434(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCLoadProducts(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     if (nError != 0) {
         pResult->i = 0;
@@ -5708,48 +5704,44 @@ static void GM_vEASBioIsLoaded(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = EASBio_IsBioLoaded();
 }
 
-// Front-end message 647: opens the EA Sports Bio on the card (fn_80125354): 0 when that fails with
-// -43 (EASB_ERROR_WRONG_FILE: the tag-file library's error 9), else 1. The Bio is closed afterwards
-// (fn_801253F0) even when the open failed.
+// Front-end message 647: opens the EA Sports Bio on the card (EASBio_MCOpenFile): 0 when that fails with
+// MC_ERR_WRONGFILE, else 1. EASBio_MCCloseFile is called even when the open failed.
 static void GM_vEASBioIsNotWrongFile(MsgArg* pArgs, MsgArg* pResult) {
-    if (fn_80125354(0, 0) == -43) {
+    if (EASBio_MCOpenFile(0, 0) == MC_ERR_WRONGFILE) {
         pResult->i = 0;
     } else {
         pResult->i = 1;
     }
-    fn_801253F0(0, 0);
+    EASBio_MCCloseFile(0, 0);
 }
 
 // Front-end message 648: 1 when the EA Sports Bio had no record of this game and no empty one, so
-// this game takes the slot of the oldest game (fn_80125528: EASBStorage.nSlotKind is 1). pArgs[0],
-// pArgs[1] are handed on but not used.
+// this game takes the slot of the oldest game. pArgs[0], pArgs[1] are handed on but not used.
 static void GM_vEASBioIsReplacingOldest(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_80125528(pArgs[0].i, pArgs[1].i);
+    pResult->i = EASBio_IsReplacingOldestProduct(pArgs[0].i, pArgs[1].i);
 }
 
-// Front-end message 649: 1 when opening the EA Sports Bio on the card fails with -18
-// (MC_ERR_BADDATA: most library errors, a corrupt file among them), else 0. When it opens, it is
-// closed again (fn_801253F0).
+// Front-end message 649: 1 when opening the EA Sports Bio on the card fails with MC_ERR_BADDATA
+// (most library errors, a corrupt file among them), else 0. When it opens, it is closed again.
 static void GM_vEASBioIsBadData(MsgArg* pArgs, MsgArg* pResult) {
-    s32 nError = fn_80125354(0, 0);
+    s32 nError = EASBio_MCOpenFile(0, 0);
 
-    if (nError == -18) {
+    if (nError == MC_ERR_BADDATA) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
     }
     if (nError == 0) {
-        fn_801253F0(0, 0);
+        EASBio_MCCloseFile(0, 0);
     }
 }
 
-// Front-end message 650: deletes the EA Sports Bio file from the card (fn_80125280; the Bio is then
-// no longer loaded). 1 when it succeeds, else 0; the working profile's nEASBioError keeps the
-// error.
+// Front-end message 650: deletes the EA Sports Bio file from the card. 1 when it succeeds (the Bio
+// is then no longer loaded), else 0; the working profile's nEASBioError keeps the error.
 static void GM_vEASBioDelete(MsgArg* pArgs, MsgArg* pResult) {
     s32 nError;
 
-    nError = fn_80125280(pArgs[0].i, pArgs[1].i);
+    nError = EASBio_MCDeleteFile(pArgs[0].i, pArgs[1].i);
     gpFEProfile->nEASBioError = nError;
     pResult->i = nError == 0;
 }
@@ -5759,22 +5751,22 @@ static void GM_vFEMessage655_Return0(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = 0;
 }
 
-// Front-end message 688: the EA Sports Bio's level (fn_80125928; 0 when no Bio is loaded) into the
-// word pArgs[0] points at.
+// Front-end message 688: the EA Sports Bio's level (0 when no Bio is loaded) into the word pArgs[0]
+// points at.
 static void GM_vEASBioGetLevel(MsgArg* pArgs, MsgArg* pResult) {
     s32* pN;
 
     pN = pArgs[0].p;
-    *pN = fn_80125928();
+    *pN = EASBio_GetBioLevel();
 }
 
-// Front-end message 658: whether an EA Sports Bio reward is waiting (fn_801256B8: a new
+// Front-end message 658: whether an EA Sports Bio reward is waiting (a new
 // accomplishment, a level-up, or a level-up that unlocked something); it becomes the current reward
 // message either way (EASBio_eReward_None when there is none).
 static void GM_vEASBioCheckReward(MsgArg* pArgs, MsgArg* pResult) {
-    EASBio_eReward eReward = fn_801256B8();
+    EASBio_eReward eReward = EASBio_CheckReward();
 
-    if (eReward != -1) {
+    if (eReward != EASBio_eReward_None) {
         pResult->i = 1;
     } else {
         pResult->i = 0;
@@ -5786,21 +5778,20 @@ static void GM_vEASBioCheckReward(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage667_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 668: frees the EA Sports Bio's loaded game records (fn_801254EC). The answer is
-// then replaced by fn_801254B8's, which is always -18 (pictures are not supported).
+// Front-end message 668: frees the EA Sports Bio's loaded game records. The answer is then
+// replaced by EASBio_UnloadImages's, which is always MC_ERR_BADDATA (pictures are not supported).
 static void GM_vEASBioUnloadProducts(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_801254EC();
-    pResult->i = fn_801254B8();
+    pResult->i = EASBio_UnloadProducts();
+    pResult->i = EASBio_UnloadImages();
 }
 
-// Front-end message 666: the EA Sports Bio's progress to its next level as a percentage
-// (fn_80124BDC), as a float.
+// Front-end message 666: the EA Sports Bio's progress to its next level as a percentage,
+// as a float.
 static void GM_vEASBioGetLevelProgress(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->f = fn_80124BDC();
+    pResult->f = EASBio_GetLevelProgress();
 }
 
-// Front-end message 671: the memory-card screens' save kind is pArgs[0] (MC_SetCurrentFileType: 0
-// the options, 1 a profile, 2 a replay, 3 the EA Sports Bio).
+// Front-end message 671: the memory-card screens' save kind is pArgs[0] (MC_FileTypeE).
 static void GM_vMCSetCurrentFileType(MsgArg* pArgs, MsgArg* pResult) {
     MC_SetCurrentFileType(pArgs[0].i);
 }
@@ -6075,10 +6066,10 @@ static void GM_vEASBioGetLastError(MsgArg* pArgs, MsgArg* pResult) {
     pResult->i = gpFEProfile->nEASBioError;
 }
 
-// Front-end message 759: opens the EA Sports Bio on the card and closes it again (fn_80125194);
+// Front-end message 759: opens the EA Sports Bio on the card and closes it again (EASBio_MCCheckFile);
 // answers the open's error (0 when it opened).
 static void GM_vEASBioCheck(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_80125194(0, 0);
+    pResult->i = EASBio_MCCheckFile(0, 0);
 }
 
 // Front-end message 761: the space the game's save and the EA Sports Bio need together on the card
@@ -6105,10 +6096,10 @@ static void GM_vMCGetLastSavedUser(MsgArg* pArgs, MsgArg* pResult) {
 static void GM_vFEMessage765_Empty(MsgArg* pArgs, MsgArg* pResult) {
 }
 
-// Front-end message 768: makes a new EA Sports Bio file on the card (fn_801252D0); 1 when it
+// Front-end message 768: makes a new EA Sports Bio file on the card; 1 when it
 // succeeds, else 0. pArgs[0], pArgs[1] (the card) are handed on but not used.
 static void GM_vEASBioCreate(MsgArg* pArgs, MsgArg* pResult) {
-    pResult->i = fn_801252D0(pArgs[0].i, pArgs[1].i) == 0;
+    pResult->i = EASBio_MCCreateFile(pArgs[0].i, pArgs[1].i) == 0;
 }
 
 // Front-end message 769: the EA Sports Bio reward message to show (EASBio_eReward, as
@@ -6119,39 +6110,38 @@ static void GM_vEASBioGetRewardMessage(MsgArg* pArgs, MsgArg* pResult) {
 
 // Operation 4 of the save kind MC_SetCurrentFileType picked: the space it needs on the card
 // (MC_BlocksNeededForSave for that kind: MC_MemoryRequiredForOptions, fn_800A270C, fn_800A2740,
-// fn_801255C4). The payload starts with the card's port and slot (core/memcard.h).
+// EASBio_MCMemoryRequired). The payload starts with the card's port and slot (core/memcard.h).
 s32 MC_CallActionFnMemoryRequired(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[4](pArg);
 }
 
-// Picks the save kind the MC_CallActionFn* functions work on (the row of gMCFileTypeOps): 0 the
-// options, 1 a profile, 2 a replay, 3 the EA Sports Bio.
+// Picks the save kind the MC_CallActionFn* functions work on (the row of gMCFileTypeOps).
 void MC_SetCurrentFileType(int n) {
     gMCCurrentFileType = n;
 }
 
 // Operation 2 of the save kind MC_SetCurrentFileType picked: its files on the card (a count, or
-// whether the file is there: fn_800A1758, MC_GetNumUser, fn_800A09EC, fn_80125118). The payload is
+// whether the file is there: fn_800A1758, MC_GetNumUser, fn_800A09EC, EASBio_MCFileExists). The payload is
 // the card (MCOpCard).
 static s32 MC_CallActionFnNumFilesOnCard(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[2](pArg);
 }
 
 // Operation 3 of the save kind MC_SetCurrentFileType picked: whether its file on the card is bad
-// data (fn_800A2630, fn_800A26A0, fn_800A2668, fn_8012555C). The payload is an MCCardPos.
+// data (fn_800A2630, fn_800A26A0, fn_800A2668, EASBio_MCIsDataCorrupt). The payload is an MCCardPos.
 static s32 MC_CallActionFnDataCorrupt(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[3](pArg);
 }
 
 // Operation 1 of the save kind MC_SetCurrentFileType picked: load it from the card (MC_LoadOptions,
-// MC_LoadUser, MC_LoadReplay; 0 when it succeeds). The EA Sports Bio's row has none (NULL): kind 3
+// MC_LoadUser, MC_LoadReplay; 0 when it succeeds). The EA Sports Bio's row has none (NULL): it
 // must not be loaded this way. The payload is an MCCardPosStr (the card and a name).
 static s32 MC_CallActionFnLoad(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[1](pArg);
 }
 
 // Operation 0 of the save kind MC_SetCurrentFileType picked: save it to the card (MC_SaveOptions,
-// MC_SaveUser, MC_SaveReplay, or the EA Sports Bio's record, fn_801251EC; 0 when it succeeds). The
+// MC_SaveUser, MC_SaveReplay, or the EA Sports Bio's record, EASBio_MCSaveFile; 0 when it succeeds). The
 // payload is an MCCardPos.
 static s32 MC_CallActionFnSave(void* pArg) {
     return gMCFileTypeOps[gMCCurrentFileType].apfn[0](pArg);

@@ -174,7 +174,7 @@ static EASBErrorE fn_8012D290(u8 nProduct, EASBProduct** ppProduct) {
 
 // Starts the library: checks the game's parameters, starts the storage code and sets up this
 // game's own record with no accomplishments.
-EASBErrorE fn_8012D394(EASBInitParams* pParams) {
+EASBErrorE fn_8012D394(EASBInitParams_t* pParams) {
     EASBErrorE eError;
     u32 uNow;
     u8 i;
@@ -244,7 +244,7 @@ EASBErrorE fn_8012D5B0(void) {
 }
 
 // Creates the Bio file (operation 0) with the save's icon. A picture is not supported here.
-EASBErrorE fn_8012D5E4(void* pIcon, EASBImage* pImage) {
+EASBErrorE fn_8012D5E4(void* pIcon, EASBImage_t* pImage) {
     EASBErrorE eError;
 
     if (pIcon == NULL) return EASB_ERROR_NULL_PARAMETERS;

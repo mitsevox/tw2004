@@ -242,9 +242,9 @@ static s32 MC_CardProbe(s32 nPort, s32 nSlot) {
     }
 }
 
-// The space a save of kind nKind needs: 40 when its file is not on the card yet (the EA Sports
-// Bio's own size for kind 3), else 0; 40 also when there is no card. Mounts the card for the look
-// if needed.
+// The space a save of kind nKind (MC_FileTypeE) needs: 40 when its file is not on the card yet (the EA
+// Sports Bio's own size for that kind), else 0; 40 also when there is no card. Mounts the card for the
+// look if needed.
 s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     u32 uFlags = gMCCards[nPort][nSlot].uFlags;
     u32 bMounted = (uFlags >> 2) & 1;   // MC_CARD_MOUNTED
@@ -254,12 +254,12 @@ s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     if (MC_CardProbe(nPort, nSlot) != 0) return 0;
     if (!bMounted && MC_MountCard(nPort, nSlot) != 0) return 0;
     switch (nKind) {
-    case 0:
-    case 1:
-    case 2:
+    case MC_FILETYPE_OPTIONS:
+    case MC_FILETYPE_USER:
+    case MC_FILETYPE_REPLAY:
         nResult = MC_FileExists(nPort, nSlot, MC_FILE_NAME);
         break;
-    case 3:
+    case MC_FILETYPE_EASBIO:
         nResult = MC_FileExists(nPort, nSlot, "EASB");
         break;
     default:
@@ -268,37 +268,37 @@ s32 MC_BlocksNeededForSave(s32 nPort, s32 nSlot, s32 arg2, s32 nKind) {
     }
     if (nResult != 0) {
         switch (nKind) {
-        case 0:
-        case 1:
-        case 2:
+        case MC_FILETYPE_OPTIONS:
+        case MC_FILETYPE_USER:
+        case MC_FILETYPE_REPLAY:
             return 40;
-        case 3:
-            return fn_801255F8();
+        case MC_FILETYPE_EASBIO:
+            return EASBio_GetNumBlocks();
         default:
             return 0;
         }
     }
     switch (nKind) {
-    case 0:
-    case 1:
-    case 2:
+    case MC_FILETYPE_OPTIONS:
+    case MC_FILETYPE_USER:
+    case MC_FILETYPE_REPLAY:
         if (MC_FileExists(nPort, nSlot, MC_BACKUP_NAME) != 0) return 0;
         break;
-    case 3:
+    case MC_FILETYPE_EASBIO:
         return 0;
     }
     if (!bMounted && MC_UnmountCard(nPort, nSlot) != 0) return 0;
     return 0;
 }
 
-// MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's (fn_801255C4).
+// MC_BlocksNeededForSave's count for the game's save, plus the EA Sports Bio's.
 s32 MC_GetTotalBlocksNeeded(s32 nPort, s32 nSlot) {
-    s32 aPos[2];
+    MCOpCard card;
     s32 nCount = 0;
-    aPos[0] = nPort;
-    aPos[1] = nSlot;
-    nCount += MC_BlocksNeededForSave(nPort, nSlot, 0, 0);
-    nCount += fn_801255C4(aPos);
+    card.nPort = nPort;
+    card.nSlot = nSlot;
+    nCount += MC_BlocksNeededForSave(nPort, nSlot, 0, MC_FILETYPE_OPTIONS);
+    nCount += EASBio_MCMemoryRequired(&card);
     return nCount;
 }
 
@@ -333,15 +333,16 @@ s32 fn_8009D50C(s32 nPort, s32 nSlot) {
 }
 
 // Whether file pName is on the card (0), tried by opening and closing it. The name "EASB" means
-// the EA Sports Bio file, asked of its own code (fn_80125194), whose -44, -43 and -18 count as there.
+// the EA Sports Bio file, asked of its own code: one that fails to open as the wrong file, as bad data or
+// because it cannot be reopened counts as there.
 s32 MC_FileExists(s32 nPort, s32 nSlot, const char* pName) {
     CARDFileInfo file;
     s32 nResult;
     nResult = MC_CheckCardReady(nPort, nSlot);
     if (nResult != 0) return nResult;
     if (strcmp("EASB", pName) == 0) {
-        nResult = fn_80125194(0, 0);
-        if (nResult == -44 || nResult == -43 || nResult == -18) {
+        nResult = EASBio_MCCheckFile(0, 0);
+        if (nResult == MC_ERR_CANNOTREOPEN || nResult == MC_ERR_WRONGFILE || nResult == MC_ERR_BADDATA) {
             nResult = 0;
         }
         return nResult;

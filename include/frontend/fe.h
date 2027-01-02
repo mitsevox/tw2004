@@ -368,6 +368,7 @@ LAYOUT_ASSERT(CrAPAsset, 0x118);
 
 // CrAPAsset.nLockKind: how an asset is unlocked.
 enum {
+    CRAP_LOCK_EASBIO_LEVEL = 12,    // by EA Sports Bio level nLock (EASBio_GetGameLevel)
     CRAP_LOCK_RTE_AWARD = 17    // by real-time event award nLock
 };
 
